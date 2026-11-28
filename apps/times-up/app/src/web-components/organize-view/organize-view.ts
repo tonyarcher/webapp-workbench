@@ -7,6 +7,7 @@ import type { Feed, Folder } from '../../types';
 import { anchorFromEvent, syncMenuPopover, type MenuAnchor } from '../menu-popover';
 import { movedFolderOrder } from './organize-view-helpers';
 import { renderFeedTools, clearFeedTools } from './organize-feeds';
+import { renderInterestImport, clearInterestImport } from './organize-interests';
 import styles from './organize-view.css?inline';
 
 export class OrganizeView extends HTMLElement {
@@ -25,6 +26,7 @@ export class OrganizeView extends HTMLElement {
         this.stopAddFeed?.();
         this.stopAddFeed = null;
         clearFeedTools();
+        clearInterestImport();
     }
 
     connectedCallback() {
@@ -186,6 +188,12 @@ export class OrganizeView extends HTMLElement {
         });
         body.appendChild(
             renderFeedTools({ status: (text, error) => this.announce(text, error), reload: () => this.load() }),
+        );
+        body.appendChild(
+            renderInterestImport({
+                status: (text, error) => this.announce(text, error),
+                connected: () => this.isConnected,
+            }),
         );
         this.root.appendChild(body);
         this.paintPopover();

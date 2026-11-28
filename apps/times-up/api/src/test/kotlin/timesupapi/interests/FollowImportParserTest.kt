@@ -52,4 +52,58 @@ class FollowImportParserTest {
         assertEquals(1, report.unique)
         assertEquals("Grid Storage", labels.first().display)
     }
+
+    @Test
+    fun parseCasefoldsUnicodeAndKeepsFirstDisplayLabel() {
+        val (report, labels) = FollowImportParser.parse("Straße\nSTRASSE")
+        assertEquals(1, report.unique)
+        assertEquals(1, report.duplicates)
+        assertEquals("strasse", labels.single().key)
+        assertEquals("Straße", labels.single().display)
+        assertEquals(2, labels.single().count)
+    }
+
+    @Test
+    fun parseReportsQuarantineReasons() {
+        val (report, _) = FollowImportParser.parse("https://example.com\n12345\n" + "a".repeat(201))
+        assertEquals(3, report.quarantined)
+        assertEquals(3, report.quarantinedRows.size)
+        assertTrue(report.quarantinedRows.all { it.reason.isNotBlank() })
+        assertTrue(report.quarantinedRows.any { it.reason.contains("URLs") })
+        assertTrue(report.quarantinedRows.any { it.reason.contains("Digits") })
+        assertTrue(report.quarantinedRows.any { it.reason.contains("200") })
+    }
+
+    @Test
+    fun parseRealGoogleNewsExports() {
+        val topics = exportFile("google-news-topics.txt").readText()
+        val sources = exportFile("google-news-sources.txt").readText()
+        val (topicReport, topicLabels) = FollowImportParser.parse(topics)
+        val (sourceReport, sourceLabels) = FollowImportParser.parse(sources)
+        assertTrue(topicReport.count > 1_000 && topicLabels.size > 1_000)
+        assertTrue(sourceReport.count > 1_000 && sourceLabels.size > 1_000)
+        assertTrue(topicLabels.any { it.display == "Wisconsin elections, 2018" })
+        assertTrue(sourceLabels.any { it.display == "American Academy Of Family Physicians | AAFP" })
+    }
+
+    private fun exportFile(name: String): java.io.File {
+        var dir = java.nio.file.Path.of("").toAbsolutePath()
+        repeat(8) {
+            val file = dir.resolve("google-news-export/$name").toFile()
+            if (file.isFile) return file
+            dir = dir.parent ?: error("Google News export fixture missing: $name")
+        }
+        error("Google News export fixture missing: $name")
+    }
+
+    @Test
+    fun parseCapsBatchAndQuarantineList() {
+        val text = (1..5005).joinToString("\n") { "topic $it" }
+        val (report, labels) = FollowImportParser.parse(text)
+        assertEquals(5000, labels.size)
+        val junk = (1..25).joinToString("\n") { "https://example.com/$it" }
+        val (junkReport, _) = FollowImportParser.parse(junk)
+        assertEquals(25, junkReport.quarantined)
+        assertEquals(20, junkReport.quarantinedRows.size)
+    }
 }

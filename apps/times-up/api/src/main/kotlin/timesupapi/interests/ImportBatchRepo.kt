@@ -5,5 +5,5 @@ import java.util.UUID
 
 interface ImportBatchRepo : JpaRepository<ImportBatchEntity, UUID> {
     fun findByUserIdOrderByCreatedAtDesc(userId: UUID): List<ImportBatchEntity>
-    fun findByFingerprint(fingerprint: String): ImportBatchEntity?
+    fun findByUserIdAndFingerprint(userId: UUID, fingerprint: String): ImportBatchEntity?
 }

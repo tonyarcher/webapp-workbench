@@ -1,6 +1,7 @@
 package timesupapi.interests
 
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import java.security.MessageDigest
 import java.time.Clock
 import java.time.Instant
@@ -13,41 +14,47 @@ private const val MAX_INITIAL_WEIGHT = 5.0
 private const val MIN_WEIGHT = 0.01
 
 @Service
-class InterestService(private val repo: InterestRepo, private val sourceService: SourceService) {
+class InterestService(
+    private val repo: InterestRepo,
+    private val sourceService: SourceService,
+    private val batches: ImportBatchService,
+) {
     internal var clock: Clock = Clock.systemUTC()
 
-    fun import(userId: UUID, topics: String, sources: String): ImportResponse {
+    /** Parse and report only. No interest, source, or batch row is written. */
+    fun preview(topics: String, sources: String): ImportResult {
         val (topicReport, topicLabels) = FollowImportParser.parse(topics)
-        val sourceEntities = sourceService.importSources(
-            userId,
-            sources.lines().map {
-                it.trim()
-            }.filter { it.isNotEmpty() },
-        )
-        val now = clock.instant()
-        for ((i, pl) in topicLabels.withIndex()) {
-            upsertTopic(userId, pl, i, now)
-        }
-        val fingerprint = sha256(topics + "\n---\n" + sources)
-        val sourceReport = ImportReport(
-            count = sources.lines().count { it.trim().isNotEmpty() },
-            unique = sourceEntities.size,
-            duplicates = 0,
-            quarantined = sourceEntities.count { !it.validated },
-            top = sourceEntities.take(10).map { it.label },
-            quarantinedLabels = sourceEntities.filter { !it.validated }.take(20).map { it.label },
-        )
-        return ImportResponse(fingerprint, topicReport, sourceReport)
+        val (sourceReport, sourceLabels) = FollowImportParser.parse(sources)
+        val canonical = topicLabels.joinToString("\n") { "${it.key}:${it.count}" } + "\n---\n" +
+            sourceLabels.joinToString("\n") { "${it.key}:${it.count}" }
+        return ImportResult(sha256(canonical), topicReport, sourceReport)
     }
 
-    private fun upsertTopic(userId: UUID, pl: ParsedLabel, position: Int, now: Instant) {
-        val existing = repo.findByUserIdAndKindAndKey(userId, "TOPIC", pl.key)
+    /** Apply a previewed import once per reader+fingerprint; exact re-imports are no-ops. */
+    @Transactional
+    fun import(userId: UUID, topics: String, sources: String): ImportResult {
+        val preview = preview(topics, sources)
+        val existing = batches.find(userId, preview.fingerprint)
+        if (existing != null) return preview.copy(batchId = existing.id)
+        val (_, topicLabels) = FollowImportParser.parse(topics)
+        val (_, sourceLabels) = FollowImportParser.parse(sources)
+        val batch = batches.start(userId, preview.fingerprint, topicLabels.size + sourceLabels.size)
+        val now = clock.instant()
+        topicLabels.forEachIndexed { i, label -> upsertInterest(userId, InterestKind.TOPIC.name, label, i, now) }
+        sourceLabels.forEachIndexed { i, label -> upsertInterest(userId, InterestKind.SOURCE.name, label, i, now) }
+        sourceService.importSources(userId, sourceLabels)
+        batches.complete(requireNotNull(batch.id))
+        return preview.copy(applied = true, batchId = batch.id)
+    }
+
+    private fun upsertInterest(userId: UUID, kind: String, pl: ParsedLabel, position: Int, now: Instant) {
+        val existing = repo.findByUserIdAndKindAndKey(userId, kind, pl.key)
         val weight = initialWeight(position, pl.count)
         if (existing == null) {
             repo.save(
                 InterestEntity(
                     userId = userId,
-                    kind = "TOPIC",
+                    kind = kind,
                     label = pl.display,
                     key = pl.key,
                     weight = weight,
@@ -63,6 +70,8 @@ class InterestService(private val repo: InterestRepo, private val sourceService:
     }
 
     fun list(userId: UUID): List<InterestEntity> = repo.findByUserIdOrderByWeightDesc(userId)
+
+    fun sources(userId: UUID): List<SourceEntity> = sourceService.list(userId)
 
     fun decay(userId: UUID, halfLifeDays: Int = 30) {
         val now = clock.instant()

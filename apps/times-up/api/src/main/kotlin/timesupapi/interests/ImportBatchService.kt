@@ -6,8 +6,11 @@ import java.util.UUID
 
 @Service
 class ImportBatchService(private val repo: ImportBatchRepo) {
+    fun find(userId: UUID, fingerprint: String): ImportBatchEntity? =
+        repo.findByUserIdAndFingerprint(userId, fingerprint)
+
     fun start(userId: UUID, fingerprint: String, parsed: Int): ImportBatchEntity {
-        val existing = repo.findByFingerprint(fingerprint)
+        val existing = repo.findByUserIdAndFingerprint(userId, fingerprint)
         if (existing != null) return existing
         return repo.save(
             ImportBatchEntity(
@@ -33,6 +36,7 @@ class ImportBatchService(private val repo: ImportBatchRepo) {
     fun complete(batchId: UUID) {
         val row = repo.findById(batchId).orElse(null) ?: return
         row.state = "done"
+        row.pending = 0
         row.updatedAt = Instant.now()
         repo.save(row)
     }

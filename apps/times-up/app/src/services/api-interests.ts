@@ -10,6 +10,22 @@ export interface InterestJson {
     enabled: boolean;
 }
 
+export interface InterestSourceJson {
+    id: string;
+    label: string;
+    key: string;
+    host: string | null;
+    feedId: string | null;
+    resolved: boolean;
+    validated: boolean;
+    confidence: number;
+}
+
+export interface QuarantinedLabel {
+    label: string;
+    reason: string;
+}
+
 export interface ImportReport {
     count: number;
     unique: number;
@@ -17,12 +33,15 @@ export interface ImportReport {
     quarantined: number;
     top: string[];
     quarantinedLabels: string[];
+    quarantinedRows: QuarantinedLabel[];
 }
 
 export interface ImportResult {
     fingerprint: string;
     topics: ImportReport;
     sources: ImportReport;
+    applied: boolean;
+    batchId?: string | null | undefined;
 }
 
 export interface CandidateFeed {
@@ -58,8 +77,15 @@ export async function fetchInterests(): Promise<InterestJson[]> {
     return (await res.json()) as InterestJson[];
 }
 
-export async function importInterests(topics: string, sources: string): Promise<ImportResult> {
-    const res = await authedFetch('/interests/import', {
+export async function fetchInterestSources(): Promise<InterestSourceJson[]> {
+    const res = await authedFetch('/interests/sources');
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return (await res.json()) as InterestSourceJson[];
+}
+
+async function postImport(path: string, topics: string, sources: string): Promise<ImportResult> {
+    const res = await authedFetch(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
         body: JSON.stringify({ topics, sources }),
@@ -67,6 +93,16 @@ export async function importInterests(topics: string, sources: string): Promise<
     if (res.status === 401) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as ImportResult;
+}
+
+/** Parse and review only; the API writes nothing. */
+export function previewInterests(topics: string, sources: string): Promise<ImportResult> {
+    return postImport('/interests/import/preview', topics, sources);
+}
+
+/** Apply the reviewed lists; exact re-imports return applied=false. */
+export function importInterests(topics: string, sources: string): Promise<ImportResult> {
+    return postImport('/interests/import', topics, sources);
 }
 
 export async function fetchCandidates(labels: string[]): Promise<CandidateResult[]> {
