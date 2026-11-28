@@ -32,7 +32,7 @@ function sectionScore(section: EditionSection): number {
 function withFallbackExcerpts(sections: EditionSection[]): EditionSection[] {
     return sections.map((section) => {
         if (section.excerpts?.length) return section;
-        const text = section.summary?.trim() || section.title;
+        const text = section.title;
         if (!text) return section;
         return {
             ...section,

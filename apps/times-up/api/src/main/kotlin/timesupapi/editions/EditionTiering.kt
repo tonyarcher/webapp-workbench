@@ -69,11 +69,12 @@ object EditionTiering {
         return out
     }
 
-    /** Sections with no cited excerpt still link their own row via a title/summary excerpt. */
+    /** Sections with no cited excerpt still link their own row via the cited row title. */
     private fun withFallbackExcerpts(sections: List<EditionSectionJson>): List<EditionSectionJson> =
         sections.map { section ->
             if (section.excerpts.isNotEmpty()) return@map section
-            val text = section.summary?.trim()?.takeIf { it.isNotEmpty() } ?: section.title
+            val text = section.title
+            if (text.isEmpty()) return@map section
             section.copy(
                 excerpts = listOf(
                     EditionExcerptJson(

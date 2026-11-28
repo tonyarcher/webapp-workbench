@@ -99,13 +99,21 @@ class EditionTieringTest {
     }
 
     @Test
-    fun `sections without excerpts fall back to summary then title`() {
+    fun `sections without excerpts fall back to the cited row title`() {
         val withSummary =
             EditionSectionJson(id = "old", title = "Old story", summary = "Old summary", articleIds = listOf("old-a1"))
         val tiers = EditionTiering.tiersFor(listOf(withSummary))
-        assertEquals("Old summary", tiers.minute[0].items[0].text)
+        assertEquals("Old story", tiers.minute[0].items[0].text)
         assertEquals("old-a1", tiers.minute[0].items[0].articleId)
         assertTrue(EditionTiering.linkParity(tiers))
+    }
+
+    @Test
+    fun `empty titles do not invent a fallback excerpt`() {
+        val blank = EditionSectionJson(id = "blank", title = "", articleIds = listOf("a"))
+        val tiers = EditionTiering.tiersFor(listOf(blank))
+        assertTrue(tiers.minute.isEmpty())
+        assertTrue(tiers.five[0].items.isEmpty() && tiers.deep[0].items.isEmpty())
     }
 
     @Test

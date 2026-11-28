@@ -32,7 +32,10 @@ assert(BRIEF_TIERS.length === 3, 'the briefing has exactly three tiers');
 const legacyTiers = buildBriefTiers([
     { id: 'old', title: 'Old story', summary: 'Old summary', articleIds: ['old-a1'] },
 ]);
-assert(legacyTiers.minute[0]?.items[0]?.text === 'Old summary', 'editions without excerpts fall back to summaries');
+assert(
+    legacyTiers.minute[0]?.items[0]?.text === 'Old story',
+    'editions without excerpts fall back to the cited row title',
+);
 assert(briefLinkParity(legacyTiers), 'legacy fallback keeps tier link parity');
 
 const oneSection = buildBriefTiers([section('only', 9, 6)]);
