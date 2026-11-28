@@ -16,7 +16,7 @@ async function waitFor(done: () => boolean): Promise<void> {
     throw new Error('timed out waiting for interests settings');
 }
 
-describe('interests settings source split', function () {
+describe('interests settings', function () {
     this.timeout(5000);
     const originalFetch = globalThis.fetch;
     let view: InterestsSettings;
@@ -28,20 +28,6 @@ describe('interests settings source split', function () {
         );
         globalThis.fetch = async (input: RequestInfo | URL) => {
             const url = String(input);
-            if (url.endsWith('/interests/sources')) {
-                return json([
-                    {
-                        id: 's1',
-                        label: 'Reuters',
-                        key: 'reuters',
-                        host: null,
-                        feedId: null,
-                        resolved: false,
-                        validated: false,
-                        confidence: 0,
-                    },
-                ]);
-            }
             if (url.endsWith('/interests/lane')) return json({ builtAt: 1, rows: [] });
             if (url.endsWith('/interests')) {
                 return json([
@@ -77,15 +63,13 @@ describe('interests settings source split', function () {
         localStorage.removeItem('times-up.auth.tokens');
     });
 
-    it('renders source profiles separately from weighted interests', async () => {
-        await waitFor(() => view.shadowRoot?.textContent?.includes('Sources (1)') ?? false);
+    it('lists only non-source interests', async () => {
+        await waitFor(() => view.shadowRoot?.textContent?.includes('Your interests (1)') ?? false);
         const root = view.shadowRoot!;
-        expect(root.querySelector('h3')?.textContent).to.contain('Topics & sources');
+        expect(root.querySelector('h3')?.textContent).to.equal('Interests');
         expect(root.querySelectorAll('.interest').length).to.equal(1);
         expect(root.querySelector('.interest')?.textContent).to.contain('Grid storage');
-        expect(root.querySelector('.interest')?.textContent).not.to.contain('Reuters');
-        expect(root.querySelectorAll('.source-profile').length).to.equal(1);
-        expect(root.querySelector('.source-profile')?.textContent).to.contain('Reuters');
-        expect(root.querySelector('.source-profile')?.textContent).to.contain('Not resolved yet');
+        expect(root.textContent).not.to.contain('Reuters');
+        expect(root.querySelector('.source-profile')).to.equal(null);
     });
 });

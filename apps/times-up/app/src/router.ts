@@ -13,6 +13,7 @@ const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     'stats',
     'glossary',
     'interests',
+    'sources',
 ];
 
 /**

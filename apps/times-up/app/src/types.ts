@@ -136,7 +136,8 @@ export type SettingsSection =
     | 'ai-connections'
     | 'stats'
     | 'glossary'
-    | 'interests';
+    | 'interests'
+    | 'sources';
 
 export type View =
     | { kind: 'all' }
