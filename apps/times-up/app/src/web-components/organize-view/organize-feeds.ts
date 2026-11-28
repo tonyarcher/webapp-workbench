@@ -1,6 +1,6 @@
 import { addFeed, discoverFeeds, previewScrape, addScrapeSource, type DiscoveredFeed } from '../../services/api';
 import { exportOpmlFile, importOpmlFile, syncAllFeeds } from '../../mutations';
-import { el } from './organize-view-dom';
+import { element } from './organize-view-dom';
 
 /** Feed management controls that live under Organize, not General. */
 export interface FeedToolsHost {
@@ -23,17 +23,17 @@ export function clearFeedTools(): void {
 }
 
 export function renderFeedTools(host: FeedToolsHost): HTMLElement {
-    const section = el('section', 'feed-tools');
-    section.append(el('h3', undefined, 'Feed management'));
-    section.append(el('p', 'intro', 'Add, discover, import and export feeds. Feed health is a separate tab.'));
+    const section = element('section', 'feed-tools');
+    section.append(element('h3', undefined, 'Feed management'));
+    section.append(element('p', 'intro', 'Add, discover, import and export feeds. Feed health is a separate tab.'));
 
-    const add = el('form', 'feed-form');
-    const url = el('input', 'add-url');
+    const add = element('form', 'feed-form');
+    const url = element('input', 'add-url');
     url.type = 'url';
     url.placeholder = 'https://example.com/feed';
     url.setAttribute('data-add-url', '');
     url.setAttribute('aria-label', 'Feed URL');
-    const addBtn = el('button', 'btn primary', 'Subscribe');
+    const addBtn = element('button', 'btn primary', 'Subscribe');
     addBtn.type = 'submit';
     addBtn.setAttribute('aria-label', 'Add feed URL');
     add.append(url, addBtn);
@@ -53,13 +53,13 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
     });
     section.append(add);
 
-    const discover = el('form', 'feed-form');
-    const site = el('input');
+    const discover = element('form', 'feed-form');
+    const site = element('input');
     site.type = 'url';
     site.placeholder = 'https://example.com';
     site.setAttribute('data-discover-url', '');
     site.setAttribute('aria-label', 'Site address');
-    const find = el('button', 'btn', 'Find feeds');
+    const find = element('button', 'btn', 'Find feeds');
     find.type = 'submit';
     discover.append(site, find);
     discover.addEventListener('submit', async (e) => {
@@ -77,14 +77,14 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         await host.reload();
     });
     section.append(discover);
-    if (discoverStatus) section.append(el('p', 'status', discoverStatus));
+    if (discoverStatus) section.append(element('p', 'status', discoverStatus));
     for (const feed of discovered) {
-        const row = el('div', 'discovered');
-        row.append(el('span', undefined, feed.title), el('span', 'meta', `rss | ${feed.source}`));
+        const row = element('div', 'discovered');
+        row.append(element('span', undefined, feed.title), element('span', 'meta', `rss | ${feed.source}`));
         if (feed.recentTitles.length) {
-            row.append(el('div', 'recent-titles', feed.recentTitles.join(' · ')));
+            row.append(element('div', 'recent-titles', feed.recentTitles.join(' · ')));
         }
-        const sub = el('button', 'btn', 'Subscribe');
+        const sub = element('button', 'btn', 'Subscribe');
         sub.addEventListener('click', async () => {
             try {
                 await addFeed(feed.url);
@@ -101,14 +101,14 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         section.append(row);
     }
 
-    const scrape = el('form', 'feed-form');
-    const page = el('input');
+    const scrape = element('form', 'feed-form');
+    const page = element('input');
     page.type = 'url';
     page.value = scrapeUrl;
     page.placeholder = 'https://example.com/blog';
     page.setAttribute('data-scrape-url', '');
     page.setAttribute('aria-label', 'Page URL');
-    const preview = el('button', 'btn', 'Preview');
+    const preview = element('button', 'btn', 'Preview');
     preview.type = 'submit';
     scrape.append(page, preview);
     scrape.addEventListener('submit', async (e) => {
@@ -125,10 +125,10 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         await host.reload();
     });
     section.append(scrape);
-    if (scrapeStatus) section.append(el('p', 'status', scrapeStatus));
+    if (scrapeStatus) section.append(element('p', 'status', scrapeStatus));
     if (strategyCount) {
-        section.append(el('p', undefined, `${strategyCount} strategies found.`));
-        const follow = el('button', 'btn primary', 'Follow page');
+        section.append(element('p', undefined, `${strategyCount} strategies found.`));
+        const follow = element('button', 'btn primary', 'Follow page');
         follow.addEventListener('click', async () => {
             try {
                 await addScrapeSource(scrapeUrl);
@@ -144,9 +144,9 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         section.append(follow);
     }
 
-    const tools = el('div', 'feed-tools-actions');
-    const importBtn = el('button', 'btn', 'Import OPML');
-    const file = el('input');
+    const tools = element('div', 'feed-tools-actions');
+    const importBtn = element('button', 'btn', 'Import OPML');
+    const file = element('input');
     file.type = 'file';
     file.accept = '.opml,.xml,text/xml';
     file.hidden = true;
@@ -164,7 +164,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         file.value = '';
     });
     importBtn.addEventListener('click', () => file.click());
-    const exportBtn = el('button', 'btn', 'Export OPML');
+    const exportBtn = element('button', 'btn', 'Export OPML');
     exportBtn.addEventListener('click', async () => {
         try {
             const xml = await exportOpmlFile();

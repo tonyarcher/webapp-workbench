@@ -1,23 +1,37 @@
-import { LitElement, html, css } from 'lit';
+import { LitElement, html, css, type TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
-import { fetchInterestSources, type InterestSourceJson } from '../../services/api-interests';
+import {
+    approveSourceFeed,
+    fetchInterestSources,
+    fetchSourceCandidates,
+    type CandidateFeedJson,
+    type InterestSourceJson,
+} from '../../services/api-interests';
 
 @customElement('sources-settings')
 export class SourcesSettings extends LitElement {
     @state() private sources: InterestSourceJson[] = [];
+    @state() private candidates = new Map<string, CandidateFeedJson[]>();
+    @state() private selected = new Map<string, string>();
+    @state() private folders = new Map<string, string>();
+    @state() private busy = new Set<string>();
     @state() private loading = true;
     @state() private error = '';
+    @state() private notice = '';
 
     static override styles = css`
         :host {
             display: block;
             padding: 1rem;
         }
+        .actions {
+            margin: 0 0 1rem;
+        }
         .source-row {
             display: grid;
             grid-template-columns: minmax(0, 1fr) auto;
             gap: 0.5rem;
-            padding: 0.4rem 0;
+            padding: 0.6rem 0;
             border-bottom: 1px solid var(--border, #eee);
         }
         .source-label {
@@ -28,8 +42,44 @@ export class SourcesSettings extends LitElement {
             color: var(--text-muted, #888);
             font-size: 0.85rem;
         }
-        .source-host {
+        .source-host,
+        .source-actions,
+        .candidates {
             grid-column: 1 / -1;
+        }
+        .source-actions,
+        .candidate-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: end;
+        }
+        .candidates {
+            display: grid;
+            gap: 0.5rem;
+        }
+        .candidate {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            gap: 0.5rem;
+        }
+        .candidate-meta {
+            color: var(--text-muted, #888);
+            font-size: 0.85rem;
+        }
+        .folder-label {
+            display: grid;
+            gap: 0.25rem;
+            font-size: 0.85rem;
+        }
+        button,
+        input {
+            font: inherit;
+        }
+        button:focus-visible,
+        input:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
         }
     `;
 
@@ -39,8 +89,10 @@ export class SourcesSettings extends LitElement {
     }
 
     private async load(): Promise<void> {
+        this.loading = true;
         try {
             this.sources = await fetchInterestSources();
+            this.error = '';
         } catch {
             this.error = 'Failed to load sources';
         } finally {
@@ -55,20 +107,126 @@ export class SourcesSettings extends LitElement {
         return 'Not resolved yet';
     }
 
+    private setBusy(id: string, value: boolean): void {
+        this.busy = value ? new Set(this.busy).add(id) : new Set([...this.busy].filter((item) => item !== id));
+    }
+
+    private async findFeeds(source: InterestSourceJson): Promise<void> {
+        this.setBusy(source.id, true);
+        this.error = '';
+        this.notice = '';
+        try {
+            const result = await fetchSourceCandidates(source.id);
+            this.candidates = new Map(this.candidates).set(source.id, result.feeds);
+            this.selected = new Map([...this.selected].filter(([id]) => id !== source.id));
+            if (!result.feeds.length) this.notice = `No feeds found for ${source.label}.`;
+        } catch (err) {
+            this.error = err instanceof Error ? err.message : 'Feed discovery failed';
+        } finally {
+            this.setBusy(source.id, false);
+        }
+    }
+
+    private async subscribe(source: InterestSourceJson): Promise<void> {
+        const url = this.selected.get(source.id);
+        if (!url) return;
+        const candidate = this.candidates.get(source.id)?.find((feed) => feed.url === url);
+        if (!candidate) return;
+        this.setBusy(source.id, true);
+        this.error = '';
+        this.notice = '';
+        try {
+            await approveSourceFeed(source.id, candidate.url, candidate.title, this.folders.get(source.id) ?? '');
+            this.notice = `Subscribed to ${source.label}.`;
+            this.candidates = new Map([...this.candidates].filter(([id]) => id !== source.id));
+            await this.load();
+        } catch (err) {
+            this.error = err instanceof Error ? err.message : 'Subscription failed';
+        } finally {
+            this.setBusy(source.id, false);
+        }
+    }
+
+    private candidateList(source: InterestSourceJson): TemplateResult | '' {
+        const feeds = this.candidates.get(source.id) ?? [];
+        if (!feeds.length) return '';
+        return html`<div class="candidates">
+            ${feeds.map(
+                (feed) => html`<label class="candidate">
+                    <input
+                        type="radio"
+                        name=${`source-${source.id}`}
+                        .checked=${this.selected.get(source.id) === feed.url}
+                        @change=${() => {
+                            this.selected = new Map(this.selected).set(source.id, feed.url);
+                        }}
+                    />
+                    <span>
+                        ${feed.title}
+                        <span class="candidate-meta">
+                            ${feed.type}${feed.recentTitles.length ? html` · ${feed.recentTitles.join(' · ')}` : ''}
+                        </span>
+                    </span>
+                </label>`,
+            )}
+            <div class="candidate-actions">
+                <label class="folder-label">
+                    Folder
+                    <input
+                        type="text"
+                        maxlength="100"
+                        .value=${this.folders.get(source.id) ?? ''}
+                        @input=${(event: Event) => {
+                            this.folders = new Map(this.folders).set(
+                                source.id,
+                                (event.target as HTMLInputElement).value,
+                            );
+                        }}
+                    />
+                </label>
+                <button
+                    type="button"
+                    ?disabled=${this.busy.has(source.id) || !this.selected.has(source.id)}
+                    @click=${() => void this.subscribe(source)}
+                >
+                    Subscribe selected
+                </button>
+            </div>
+        </div>`;
+    }
+
+    private sourceRow(source: InterestSourceJson): TemplateResult {
+        return html`<div class="source-row">
+            <span class="source-label">${source.label}</span>
+            <span class="source-status">${this.statusOf(source)}</span>
+            ${source.host ? html`<span class="source-host">${source.host}</span>` : ''}
+            ${
+                !source.feedId
+                    ? html`<div class="source-actions">
+                          <button
+                              type="button"
+                              ?disabled=${!source.resolved || this.busy.has(source.id)}
+                              @click=${() => void this.findFeeds(source)}
+                          >
+                              Find feeds
+                          </button>
+                      </div>
+                      ${this.candidateList(source)}`
+                    : ''
+            }
+        </div>`;
+    }
+
     override render() {
         return html`
             <h3>Sources</h3>
             <p>Publishers and outlets. Source profiles are separate from topic interests.</p>
+            <div class="actions"><button type="button" ?disabled=${this.loading} @click=${() => void this.load()}>Refresh</button></div>
             ${this.loading ? html`<p>Loading…</p>` : ''}
-            ${this.error ? html`<p>${this.error}</p>` : ''}
+            ${this.error ? html`<p role="alert">${this.error}</p>` : ''}
+            ${this.notice ? html`<p role="status">${this.notice}</p>` : ''}
             <h4>Your sources (${this.sources.length})</h4>
-            ${this.sources.map(
-                (source) => html`<div class="source-row">
-                    <span class="source-label">${source.label}</span>
-                    <span class="source-status">${this.statusOf(source)}</span>
-                    ${source.host ? html`<span class="source-host">${source.host}</span>` : ''}
-                </div>`,
-            )}
+            ${this.sources.map((source) => this.sourceRow(source))}
         `;
     }
 }

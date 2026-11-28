@@ -1,5 +1,5 @@
 import { previewInterests, importInterests, type ImportReport, type ImportResult } from '../../services/api-interests';
-import { el } from './organize-view-dom';
+import { element } from './organize-view-dom';
 
 /** R1 import state survives Organize repaints and is cleared when the view disconnects. */
 let topics = '';
@@ -21,10 +21,10 @@ interface InterestImportHost {
 
 /** R1 review-before-apply panel. Preview is read-only; only Apply writes. */
 export function renderInterestImport(host: InterestImportHost): HTMLElement {
-    const section = el('section', 'interest-import');
-    section.append(el('h3', undefined, 'Import followed topics and sources'));
+    const section = element('section', 'interest-import');
+    section.append(element('h3', undefined, 'Import followed topics and sources'));
     section.append(
-        el(
+        element(
             'p',
             'intro',
             'Paste or upload the two Google News export lists. Preview the counts and quarantined labels before anything is saved.',
@@ -52,19 +52,19 @@ export function renderInterestImport(host: InterestImportHost): HTMLElement {
         }),
     );
 
-    const actions = el('div', 'interest-import-actions');
-    const preview = el('button', 'btn', 'Review import');
+    const actions = element('div', 'interest-import-actions');
+    const preview = element('button', 'btn', 'Review import');
     preview.type = 'button';
     preview.dataset['interestPreview'] = '';
     preview.disabled = busy;
-    const apply = el('button', 'btn primary', 'Apply import');
+    const apply = element('button', 'btn primary', 'Apply import');
     apply.type = 'button';
     apply.dataset['interestApply'] = '';
     apply.disabled = busy || !report;
     actions.append(preview, apply);
     section.appendChild(actions);
 
-    const reportNode = el('div', 'interest-import-report');
+    const reportNode = element('div', 'interest-import-report');
     reportNode.setAttribute('aria-live', 'polite');
     if (report) reportNode.appendChild(importReport(report));
     section.appendChild(reportNode);
@@ -134,9 +134,9 @@ function textarea(
     value: string,
     onInput: (value: string) => void,
 ): HTMLElement {
-    const field = el('fieldset');
-    const legend = el('legend', undefined, label);
-    const input = el('textarea');
+    const field = element('fieldset');
+    const legend = element('legend', undefined, label);
+    const input = element('textarea');
     input.rows = 6;
     input.value = value;
     input.placeholder = `${label} (one per line)`;
@@ -148,9 +148,9 @@ function textarea(
 }
 
 function fileInput(label: string, onText: (text: string) => void): HTMLElement {
-    const wrap = el('label', 'interest-file');
+    const wrap = element('label', 'interest-file');
     wrap.append(document.createTextNode(label));
-    const input = el('input');
+    const input = element('input');
     input.type = 'file';
     input.accept = '.txt,text/plain';
     input.addEventListener('change', () => {
@@ -169,22 +169,22 @@ function fileInput(label: string, onText: (text: string) => void): HTMLElement {
 }
 
 function importReport(result: ImportResult): HTMLElement {
-    const node = el('div');
+    const node = element('div');
     node.append(reportLine('Topics', result.topics), reportLine('Sources', result.sources));
     const top = [...result.topics.top, ...result.sources.top];
-    if (top.length) node.appendChild(el('p', 'interest-top', `Top labels: ${top.join(' · ')}`));
+    if (top.length) node.appendChild(element('p', 'interest-top', `Top labels: ${top.join(' · ')}`));
     const rows = [...result.topics.quarantinedRows, ...result.sources.quarantinedRows];
     if (rows.length) {
-        node.appendChild(el('h4', undefined, 'Quarantined'));
-        const list = el('ul', 'interest-quarantine');
-        for (const row of rows) list.appendChild(el('li', undefined, `${row.label}: ${row.reason}`));
+        node.appendChild(element('h4', undefined, 'Quarantined'));
+        const list = element('ul', 'interest-quarantine');
+        for (const row of rows) list.appendChild(element('li', undefined, `${row.label}: ${row.reason}`));
         node.appendChild(list);
     }
     return node;
 }
 
 function reportLine(label: string, report: ImportReport): HTMLElement {
-    return el(
+    return element(
         'p',
         undefined,
         `${label}: ${report.count} lines, ${report.unique} unique, ${report.duplicates} duplicates, ${report.quarantined} quarantined.`,

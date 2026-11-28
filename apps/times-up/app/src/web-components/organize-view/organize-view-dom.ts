@@ -1,5 +1,5 @@
 /** Small DOM builder shared by the Organize panels. */
-export function el<K extends keyof HTMLElementTagNameMap>(
+export function element<K extends keyof HTMLElementTagNameMap>(
     tag: K,
     className?: string,
     text?: string,

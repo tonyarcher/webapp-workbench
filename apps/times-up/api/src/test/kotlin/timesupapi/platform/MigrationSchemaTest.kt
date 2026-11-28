@@ -29,4 +29,11 @@ class MigrationSchemaTest {
         assertTrue(sql.contains("i.kind = 'SOURCE'"))
         assertTrue(sql.contains("ON CONFLICT (user_id, key)"))
     }
+
+    @Test
+    fun resolutionCacheStoresBackoff() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V37__resolution_backoff.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("next_attempt_at"))
+    }
 }

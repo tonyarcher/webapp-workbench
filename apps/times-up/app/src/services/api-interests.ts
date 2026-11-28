@@ -44,18 +44,26 @@ export interface ImportResult {
     batchId?: string | null | undefined;
 }
 
-export interface CandidateFeed {
-    label: string;
-    host: string;
+export interface CandidateFeedJson {
     url: string;
     title: string;
     type: string;
+    confidence: number;
+    recentTitles: string[];
+    lastPublished: number | null;
 }
 
-export interface CandidateResult {
+export interface SourceCandidateResponse {
     label: string;
     host: string | null;
-    feeds: CandidateFeed[];
+    feeds: CandidateFeedJson[];
+}
+
+export interface SourceApprovalResult {
+    feedId: string;
+    addedFeeds: number;
+    addedFolders: number;
+    subscribedFeeds: number;
 }
 
 export interface LaneRow {
@@ -105,16 +113,30 @@ export function importInterests(topics: string, sources: string): Promise<Import
     return postImport('/interests/import', topics, sources);
 }
 
-export async function fetchCandidates(labels: string[]): Promise<CandidateResult[]> {
-    const res = await authedFetch('/interests/candidates', {
+export async function fetchSourceCandidates(sourceId: string): Promise<SourceCandidateResponse> {
+    const res = await authedFetch(`/interests/sources/${encodeURIComponent(sourceId)}/candidates`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
-        body: JSON.stringify({ labels }),
+        headers: { [API_VERSION_HEADER]: API_VERSION },
     });
     if (res.status === 401) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
-    const json = (await res.json()) as { candidates: CandidateResult[] };
-    return json.candidates;
+    return (await res.json()) as SourceCandidateResponse;
+}
+
+export async function approveSourceFeed(
+    sourceId: string,
+    feedUrl: string,
+    title: string,
+    folder: string,
+): Promise<SourceApprovalResult> {
+    const res = await authedFetch(`/interests/sources/${encodeURIComponent(sourceId)}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
+        body: JSON.stringify({ feedUrl, title, folder, confirm: 'approve' }),
+    });
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return (await res.json()) as SourceApprovalResult;
 }
 
 export async function fetchLane(): Promise<LaneResult> {

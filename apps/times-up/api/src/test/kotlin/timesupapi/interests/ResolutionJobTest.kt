@@ -1,0 +1,105 @@
+package timesupapi.interests
+
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.Mock
+import org.mockito.junit.jupiter.MockitoExtension
+import org.mockito.kotlin.any
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.whenever
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@ExtendWith(MockitoExtension::class)
+class ResolutionJobTest {
+    @Mock
+    lateinit var sources: SourceRepo
+
+    @Mock
+    lateinit var resolver: ResolutionService
+
+    @Mock
+    lateinit var cache: ResolutionCacheRepo
+
+    @Mock
+    lateinit var flags: InterestFlagsService
+
+    private val now = Instant.parse("2026-11-28T12:00:00Z")
+
+    private fun job(): ResolutionJob = ResolutionJob(sources, resolver, cache, flags).also {
+        it.clock = Clock.fixed(now, ZoneOffset.UTC)
+        it.sleeper = {}
+        it.limiter = ResolutionRateLimiter({ it.clock.instant() }, 0L, 1_000L, 10)
+    }
+
+    @Test
+    fun `tick processes a bounded batch`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        val rows = (1..15).map { SourceEntity(userId = uuid(), label = "Source $it", key = "source-$it") }
+        whenever(sources.findTop50ByResolvedFalseOrderByCreatedAtAsc()).thenReturn(rows)
+        whenever(cache.findByLabelKey(any())).thenReturn(null)
+        whenever(sources.findByKeyIn(any())).thenReturn(emptyList())
+        whenever(resolver.resolve(any())).thenAnswer { ResolutionOutcome("publisher.example", 0.7, null) }
+        val job = job()
+        job.batchSize = 10
+
+        assertEquals(10, job.tick())
+        verify(resolver, times(10)).resolve(any())
+    }
+
+    @Test
+    fun `destroy stops future ticks`() {
+        val job = job()
+        job.destroy()
+
+        assertEquals(0, job.tick())
+        assertFalse(job.isRunning())
+        verifyNoInteractions(sources, resolver, cache)
+    }
+
+    @Test
+    fun `cache hit updates source without network`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        val row = SourceEntity(id = uuid(), userId = uuid(), label = "Reuters", key = "reuters")
+        whenever(sources.findTop50ByResolvedFalseOrderByCreatedAtAsc()).thenReturn(listOf(row))
+        whenever(cache.findByLabelKey("reuters")).thenReturn(
+            ResolutionCacheEntity(labelKey = "reuters", host = "reuters.com", confidence = 0.7),
+        )
+        whenever(sources.findByKeyIn(listOf("reuters"))).thenReturn(listOf(row))
+
+        job().tick()
+
+        assertTrue(row.resolved)
+        assertEquals("reuters.com", row.host)
+        verify(resolver, never()).resolve(any())
+    }
+
+    @Test
+    fun `backoff timestamp skips hot retry`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        val row = SourceEntity(userId = uuid(), label = "Reuters", key = "reuters")
+        whenever(sources.findTop50ByResolvedFalseOrderByCreatedAtAsc()).thenReturn(listOf(row))
+        whenever(cache.findByLabelKey("reuters")).thenReturn(
+            ResolutionCacheEntity(
+                labelKey = "reuters",
+                host = null,
+                nextAttemptAt = now.plus(Duration.ofMinutes(5)),
+            ),
+        )
+
+        job().tick()
+
+        assertFalse(row.resolved)
+        verify(resolver, never()).resolve(any())
+    }
+
+    private fun uuid(): java.util.UUID = java.util.UUID.randomUUID()
+}

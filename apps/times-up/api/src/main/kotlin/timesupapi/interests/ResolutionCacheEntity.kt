@@ -25,6 +25,8 @@ class ResolutionCacheEntity(
     var confidence: Double = 0.0,
     @Column(name = "last_checked_at", nullable = false)
     var lastCheckedAt: Instant = Instant.now(),
+    @Column(name = "next_attempt_at")
+    var nextAttemptAt: Instant? = null,
     @Column(name = "created_at", nullable = false)
     var createdAt: Instant = Instant.now(),
 )

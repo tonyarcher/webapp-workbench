@@ -1,8 +1,14 @@
 package timesupapi.interests
 
+import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
+import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
+import java.util.UUID
 
 data class InterestSourceJson(
     val id: String,
@@ -15,9 +21,29 @@ data class InterestSourceJson(
     val confidence: Double,
 )
 
-/** Full source profiles, separate from the weighted SOURCE interest signals. */
+data class CandidateFeedJson(
+    val url: String,
+    val title: String,
+    val type: String,
+    val confidence: Float,
+    val recentTitles: List<String>,
+    val lastPublished: Long?,
+)
+
+data class SourceCandidateResponse(val label: String, val host: String?, val feeds: List<CandidateFeedJson>)
+
+data class SourceApprovalRequest(val feedUrl: String, val title: String, val folder: String, val confirm: String)
+
+/** Source profile list, read-only feed discovery, and explicit feed approval. */
 @RestController
-class InterestSourceController(private val user: IdentityUser, private val service: InterestService) {
+class InterestSourceController(
+    private val user: IdentityUser,
+    private val service: InterestService,
+    private val sources: SourceService,
+    private val candidates: CandidateService,
+    private val approval: ApprovalService,
+    private val flags: InterestFlagsService,
+) {
     @GetMapping("/interests/sources", headers = ["X-Api-Version=1"])
     fun list(): List<InterestSourceJson> = service.sources(user.id).map {
         InterestSourceJson(
@@ -30,5 +56,33 @@ class InterestSourceController(private val user: IdentityUser, private val servi
             it.validated,
             it.confidence,
         )
+    }
+
+    @PostMapping("/interests/sources/{id}/candidates", headers = ["X-Api-Version=1"])
+    fun candidates(@PathVariable id: UUID): SourceCandidateResponse {
+        requireResolutionEnabled()
+        val source = sources.get(user.id, id) ?: throw ApiException(HttpStatus.NOT_FOUND, "no such source")
+        if (!source.resolved || source.host == null) throw ApiException(HttpStatus.CONFLICT, "source is not resolved")
+        val result = candidates.forSource(source)
+        if (result.feeds.isNotEmpty()) {
+            sources.markValidated(user.id, id, result.feeds.maxOf { it.confidence.toDouble() })
+        }
+        return SourceCandidateResponse(
+            result.label,
+            result.host,
+            result.feeds.map {
+                CandidateFeedJson(it.url, it.title, it.type, it.confidence, it.recentTitles, it.lastPublished)
+            },
+        )
+    }
+
+    @PostMapping("/interests/sources/{id}/approve", headers = ["X-Api-Version=1"])
+    fun approve(@PathVariable id: UUID, @RequestBody body: SourceApprovalRequest): SourceApprovalResult {
+        requireResolutionEnabled()
+        return approval.approve(user.id, id, body.feedUrl, body.title, body.folder, body.confirm)
+    }
+
+    private fun requireResolutionEnabled() {
+        if (!flags.flags().resolutionEnabled) throw ApiException(HttpStatus.NOT_FOUND, "source resolution is disabled")
     }
 }

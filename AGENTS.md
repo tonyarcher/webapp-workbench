@@ -196,6 +196,7 @@ do not split one cohesive template into unrelated files.
 - Client: `target: ES2022`, `moduleResolution: bundler`; `.ts` import specifiers are allowed where `allowImportingTsExtensions` is on.
 - Node APIs (`server/`): `module: NodeNext`, `.js` specifiers in compiled output.
 - Prefix unused params with `_`. Type-only imports: `import type {X} from '...'`.
+- Do not use `el` as an identifier or DOM-helper name in TypeScript. Use `element`, `node`, or a descriptive name.
 - Exact optional fields (`field?: T`); never `string | undefined` where `?` works.
 - `as const` when a narrower literal is wanted. `override` on Lit lifecycle methods.
 - No `any`. Do not use `!` to silence the compiler (tests may, for fixture access).

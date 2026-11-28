@@ -28,9 +28,6 @@ data class ImportResponse(
     val batchId: UUID? = null,
 )
 
-data class CandidateRequest(val labels: List<String> = emptyList())
-data class CandidateResponse(val candidates: List<CandidateResult>)
-
 data class LaneJson(val articleId: String, val title: String, val score: Double, val reason: String)
 data class LaneResponse(val builtAt: Long, val rows: List<LaneJson>)
 
@@ -53,7 +50,6 @@ private fun ImportResult.toResponse(): ImportResponse = ImportResponse(fingerpri
 class InterestController(
     private val user: IdentityUser,
     private val service: InterestService,
-    private val candidates: CandidateService,
     private val lane: PromotionLaneService,
     private val feedback: InterestFeedbackService,
     private val editor: InterestEditorService,
@@ -79,10 +75,6 @@ class InterestController(
     private fun requireImportEnabled() {
         if (!flags.flags().importEnabled) throw ApiException(HttpStatus.NOT_FOUND, "interest import is disabled")
     }
-
-    @PostMapping("/interests/candidates", headers = ["X-Api-Version=1"])
-    fun candidates(@RequestBody body: CandidateRequest): CandidateResponse =
-        CandidateResponse(candidates.candidates(body.labels))
 
     @GetMapping("/interests/lane", headers = ["X-Api-Version=1"])
     fun lane(): LaneResponse {

@@ -33,5 +33,24 @@ class SourceService(private val repo: SourceRepo) {
 
     fun list(userId: UUID): List<SourceEntity> = repo.findByUserId(userId)
 
+    fun get(userId: UUID, id: UUID): SourceEntity? = repo.findByUserIdAndId(userId, id)
+
+    fun markValidated(userId: UUID, id: UUID, confidence: Double): SourceEntity? {
+        val row = get(userId, id) ?: return null
+        row.validated = true
+        row.confidence = maxOf(row.confidence, confidence)
+        return repo.save(row)
+    }
+
+    fun linkFeed(userId: UUID, id: UUID, feedId: UUID, host: String?, confidence: Double): SourceEntity? {
+        val row = get(userId, id) ?: return null
+        row.feedId = feedId
+        row.host = host ?: row.host
+        row.resolved = true
+        row.validated = true
+        row.confidence = maxOf(row.confidence, confidence)
+        return repo.save(row)
+    }
+
     fun validated(userId: UUID): List<SourceEntity> = repo.findByUserId(userId).filter { it.validated }
 }
