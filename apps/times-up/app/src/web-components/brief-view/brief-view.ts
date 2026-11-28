@@ -231,12 +231,6 @@ export class BriefView extends HTMLElement {
             badge.textContent = 'New';
             node.appendChild(badge);
         }
-        if (section.summary) {
-            const summary = document.createElement('p');
-            summary.className = 'section-summary';
-            summary.textContent = section.summary;
-            node.appendChild(summary);
-        }
         const list = document.createElement('div');
         list.className = 'excerpts';
         for (const item of section.items) list.appendChild(this.excerpt(item));

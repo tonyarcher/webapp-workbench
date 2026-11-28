@@ -34,7 +34,6 @@ data class EditionTierSectionJson(
     val id: String,
     val title: String,
     val topic: String? = null,
-    val summary: String? = null,
     val delta: String? = null,
     val items: List<EditionExcerptJson> = emptyList(),
 )
@@ -83,7 +82,6 @@ private fun tierSectionJson(node: com.fasterxml.jackson.databind.JsonNode): Edit
         id = node.path("id").asText(""),
         title = node.path("title").asText("(untitled)"),
         topic = node.path("topic").takeIf { it.isTextual }?.asText(),
-        summary = node.path("summary").takeIf { it.isTextual }?.asText(),
         delta = node.path("delta").takeIf { it.isTextual }?.asText(),
         items = node.path("items").takeIf { it.isArray }?.map(::excerptJson) ?: emptyList(),
     )

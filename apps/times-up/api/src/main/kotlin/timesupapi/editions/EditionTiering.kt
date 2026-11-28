@@ -98,7 +98,6 @@ object EditionTiering {
         id = section.id,
         title = section.title,
         topic = section.topic,
-        summary = section.summary,
         delta = section.delta,
         items = section.excerpts.take(take),
     )

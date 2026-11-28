@@ -105,7 +105,6 @@ function tierSectionArrayOf(value: unknown): EditionTierSection[] {
                 id,
                 title: typeof o['title'] === 'string' ? o['title'] : '(untitled)',
                 ...(typeof o['topic'] === 'string' ? { topic: o['topic'] } : {}),
-                ...(typeof o['summary'] === 'string' ? { summary: o['summary'] } : {}),
                 ...(o['delta'] === 'new' || o['delta'] === 'steady' ? { delta: o['delta'] as 'new' | 'steady' } : {}),
                 items: excerptArrayOf(o['items']),
             },

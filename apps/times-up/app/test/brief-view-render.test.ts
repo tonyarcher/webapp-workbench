@@ -98,7 +98,8 @@ describe('brief view tiers', function () {
 
             five?.click();
             await waitFor(() => root.querySelectorAll('.excerpt').length === 9);
-            expect(root.querySelectorAll('.section-summary').length).to.equal(3);
+            // K1: tier text is cited excerpts only; no generated `section-summary` in tiers.
+            expect(root.querySelectorAll('.section-summary').length).to.equal(0);
             expect(localStorage.getItem('times-up:brief-tier')).to.equal('five');
 
             deep?.click();

@@ -224,7 +224,6 @@ export interface EditionTierSection {
     id: string;
     title: string;
     topic?: string | undefined;
-    summary?: string | undefined;
     delta?: 'new' | 'steady' | undefined;
     items: EditionExcerpt[];
 }

@@ -56,7 +56,6 @@ function tierSection(section: EditionSection, take: number): BriefTierSection {
         id: section.id,
         title: section.title,
         ...(section.topic ? { topic: section.topic } : {}),
-        ...(section.summary ? { summary: section.summary } : {}),
         ...(section.delta ? { delta: section.delta } : {}),
         items: (section.excerpts ?? []).slice(0, take),
     };
