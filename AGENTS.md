@@ -199,6 +199,10 @@ do not split one cohesive template into unrelated files.
 - Exact optional fields (`field?: T`); never `string | undefined` where `?` works.
 - `as const` when a narrower literal is wanted. `override` on Lit lifecycle methods.
 - No `any`. Do not use `!` to silence the compiler (tests may, for fixture access).
+- Prefer standalone functions over methods for stateless behavior. Pass dependencies
+  explicitly (`renderRow(host, item)`) instead of attaching behavior to an object
+  (`host.renderRow(item)`). Reserve methods for lifecycle behavior and operations
+  that depend on encapsulated instance state.
 
 ### Formatting
 

@@ -1,6 +1,6 @@
 import { anchorFromEvent } from '../menu-popover';
 import { safeHttpUrl } from '../../services/parser';
-import { articleImage, cardPlaceholderStyle } from '../../services/image';
+import { articleImage } from '../../services/image';
 import { articleVideo, watchUrlFor } from '../../services/video';
 import { readMinutes, domainOf, formatDate } from '../../util';
 import { isDeranked } from '../../services/interesting-settings';
@@ -16,6 +16,7 @@ import {
 } from './article-list-render-highlights';
 import { renderRowExcerpt } from './article-list-render-excerpts';
 import type { ArticleListRenderHost } from './article-list-render';
+import { createLazyMedia } from '../media-image-fallback';
 
 const DERANK_ACTIVE = 'M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z';
 const DERANK_SLASH = 'M4 4l16 16';
@@ -236,12 +237,7 @@ function detailMedia(
         (header as unknown as { videoLink: string | undefined }).videoLink = watchUrlFor(video, link);
         return header;
     }
-    if (image) {
-        const lazy = document.createElement('lazy-img');
-        lazy.className = 'detail-img';
-        (lazy as unknown as { src: string }).src = image;
-        return lazy;
-    }
+    if (image) return createLazyMedia('detail-img', article, image);
     if (video) {
         const header = document.createElement('video-header');
         header.className = 'detail-img detail-video';
@@ -399,15 +395,8 @@ export function cardRowTemplate(
         (header as unknown as { videoTitle: string }).videoTitle = article.title;
         (header as unknown as { videoLink: string | undefined }).videoLink = watchUrlFor(video, link);
         media.appendChild(header);
-    } else if (image) {
-        const lazy = document.createElement('lazy-img');
-        lazy.className = 'grid-card-img';
-        (lazy as unknown as { src: string }).src = image;
-        media.appendChild(lazy);
     } else {
-        const empty = el('div', 'grid-card-img grid-card-img-empty');
-        empty.setAttribute('style', cardPlaceholderStyle(article));
-        media.appendChild(empty);
+        media.appendChild(createLazyMedia('grid-card-img', article, image));
     }
     media.appendChild(cardActions(article, saved, onStar, onSave));
     card.appendChild(media);

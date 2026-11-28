@@ -2,7 +2,7 @@ import { fetchArticlesPage } from '../../services/api';
 import { fetchLibrary, fetchSavedArticlesList } from '../../query';
 import { fetchArticleExcerpt } from '../../services/api-excerpts';
 import { safeHttpUrl } from '../../services/parser';
-import { articleImage, cardPlaceholderStyle } from '../../services/image';
+import { articleImage } from '../../services/image';
 import { articleVideo, watchUrlFor } from '../../services/video';
 import { markShownRead } from '../../mutations';
 import { domainOf, formatDate, readMinutes } from '../../util';
@@ -16,6 +16,7 @@ import {
 import { buildTodaySections, type TodaySection } from '../../services/today';
 import { buildCoverageBar } from './today-view-coverage';
 import '../lazy-img/lazy-img';
+import { createLazyMedia } from '../media-image-fallback';
 import '../video-header/video-header';
 import type { Article, Feed, Folder } from '../../types';
 import {
@@ -368,16 +369,7 @@ export class TodayView extends HTMLElement {
         row.appendChild(copy);
         const media = el('div', 'medium-media');
         const image = articleImage(article, feed?.icon);
-        if (image) {
-            const lazy = document.createElement('lazy-img') as HTMLElement & { src: string };
-            lazy.className = 'medium-img';
-            lazy.src = image;
-            media.appendChild(lazy);
-        } else {
-            const empty = el('div', 'medium-img medium-img-empty');
-            empty.setAttribute('style', cardPlaceholderStyle(article));
-            media.appendChild(empty);
-        }
+        media.appendChild(createLazyMedia('medium-img', article, image));
         row.appendChild(media);
         const actions = el('div', 'medium-actions');
         actions.appendChild(this.starButton(article, 'star star-overlay'));
@@ -474,17 +466,7 @@ export class TodayView extends HTMLElement {
             media.appendChild(header);
         } else {
             const feed = this.feeds.find((f) => f.id === article.feedId);
-            const image = articleImage(article, feed?.icon);
-            if (image) {
-                const lazy = document.createElement('lazy-img') as HTMLElement & { src: string };
-                lazy.className = 'grid-card-img';
-                lazy.src = image;
-                media.appendChild(lazy);
-            } else {
-                const empty = el('div', 'grid-card-img grid-card-img-empty');
-                empty.setAttribute('style', cardPlaceholderStyle(article));
-                media.appendChild(empty);
-            }
+            media.appendChild(createLazyMedia('grid-card-img', article, articleImage(article, feed?.icon)));
         }
         card.appendChild(media);
         const body = el('div', 'grid-card-body');

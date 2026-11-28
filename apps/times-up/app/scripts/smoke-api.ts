@@ -124,3 +124,33 @@ assert(
         shims['window'] = realWindow;
     }
 }
+
+// ---- source-page image lookup ----
+{
+    const { fetchArticleImage } = await import('../src/services/api');
+    const shims = globalThis as Record<string, unknown>;
+    const realFetch = shims['fetch'];
+    const realWindow = shims['window'];
+    shims['window'] = { dispatchEvent: () => false };
+    (shims['localStorage'] as { setItem: (k: string, v: string) => void })?.setItem(
+        'times-up.auth.tokens',
+        JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+    );
+    const calls: string[] = [];
+    shims['fetch'] = async (url: unknown, init?: { method?: string }) => {
+        calls.push(`${init?.method ?? 'GET'} ${String(url)}`);
+        return new Response(JSON.stringify({ image: 'https://cdn.example.com/hero.jpg', fetched: true }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+        });
+    };
+    try {
+        const image = await fetchArticleImage('a1');
+        assert(image === 'https://cdn.example.com/hero.jpg', 'fetchArticleImage returns the discovered URL');
+        assert(calls[0]?.includes('POST ') ?? false, 'image lookup uses POST');
+        assert(calls[0]?.endsWith('/articles/a1/image') ?? false, 'image lookup targets the article route');
+    } finally {
+        shims['fetch'] = realFetch;
+        shims['window'] = realWindow;
+    }
+}

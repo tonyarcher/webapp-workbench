@@ -88,4 +88,5 @@ export type {
     StorageStatus,
 } from './api-domains';
 export { fetchArticleById } from './api-article-detail';
+export { fetchArticleImage } from './api-article-image';
 export * from './api-interests';

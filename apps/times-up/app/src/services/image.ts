@@ -124,6 +124,11 @@ export function cardPlaceholderStyle(article: { id: string; title: string }): st
     return `background: linear-gradient(135deg, hsl(${hue}, 32%, 86%), hsl(${hue2}, 38%, 74%));`;
 }
 
+/** A feed icon or favicon is not a usable card cover; ask the source page instead. */
+export function isFallbackImageUrl(url: string | undefined): boolean {
+    return !url || /favicon\.ico|[/-]32x32[/.]/i.test(url);
+}
+
 export function articleImage(
     article: { content?: string | undefined; link?: string | undefined } & { image?: string | undefined },
     feedIcon?: string,

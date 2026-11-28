@@ -1,10 +1,12 @@
 import { safeHttpUrl } from '../../services/parser';
 import { imageCandidates } from '../../services/image';
+import { fetchArticleImage } from '../../services/api';
 import styles from './lazy-img.css?inline';
 
 type LoadState = 'waiting' | 'loading' | 'loaded' | 'error';
 
 const loadedSrcs = new Set<string>();
+const imageLookedUp = new Set<string>();
 
 export class LazyImg extends HTMLElement {
     private _src = '';
@@ -60,6 +62,29 @@ export class LazyImg extends HTMLElement {
         }
         this.render();
         this.ensureObserved();
+        this.enrichFromSourcePage();
+    }
+
+    /** A card showing only a feed icon asks the API for the publisher's image. */
+    private enrichFromSourcePage(): void {
+        const id = this.getAttribute('data-article-id');
+        if (!id || this.getAttribute('data-image-fallback') !== '1' || imageLookedUp.has(id)) return;
+        imageLookedUp.add(id);
+        void fetchArticleImage(id)
+            .then((url) => {
+                if (!url || !this.isConnected) {
+                    // Allow a retry after a reconnect or an empty result.
+                    imageLookedUp.delete(id);
+                    return;
+                }
+                if (this.getAttribute('data-image-fallback') !== '1') return;
+                this.removeAttribute('data-image-fallback');
+                this.src = url;
+            })
+            .catch(() => {
+                imageLookedUp.delete(id);
+                // The soft frame around the fallback stays in place until a retry.
+            });
     }
 
     disconnectedCallback() {
