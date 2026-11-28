@@ -1,4 +1,4 @@
-import type { EditionExcerpt, EditionSection } from '../types';
+import type { EditionExcerpt, EditionSection, EditionTierSection, EditionTiers } from '../types';
 
 export type BriefTier = 'minute' | 'five' | 'deep';
 
@@ -10,20 +10,11 @@ export const BRIEF_TIER_LABELS: Record<BriefTier, string> = {
     deep: 'Deep read',
 };
 
-export interface BriefTierSection {
-    id: string;
-    title: string;
-    topic?: string | undefined;
-    summary?: string | undefined;
-    delta?: 'new' | 'steady' | undefined;
-    items: EditionExcerpt[];
-}
+/** K1 tier section; same shape the server emits. */
+export type BriefTierSection = EditionTierSection;
 
-export interface BriefTiers {
-    minute: BriefTierSection[];
-    five: BriefTierSection[];
-    deep: BriefTierSection[];
-}
+/** K1 three tiers; same shape the server emits. */
+export type BriefTiers = EditionTiers;
 
 const MINUTE_EXCERPTS = 5;
 const FIVE_EXCERPTS = 3;

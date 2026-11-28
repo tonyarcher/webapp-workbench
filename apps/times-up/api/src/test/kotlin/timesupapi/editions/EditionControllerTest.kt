@@ -229,6 +229,44 @@ class EditionControllerTest {
     }
 
     @Test
+    fun `latestExposesK1Tiers`() {
+        auth(UUID.randomUUID())
+        val ready = row(EDITION_READY, RICH_BODY)
+        whenever(editions.findTopByUserIdAndStatusOrderByCreatedAtDesc(any(), eq(EDITION_READY))).thenReturn(ready)
+
+        mvc.get("/editions/latest") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer t")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.tiers.minute") { isArray() }
+            jsonPath("$.tiers.five.length()") { value(2) }
+            jsonPath("$.tiers.deep.length()") { value(2) }
+            // no stored tiers in RICH_BODY -> recomputed; minute drawn from five
+            jsonPath("$.tiers.minute[0].items[0].articleId") { value("a1") }
+            jsonPath("$.tiers.five[0].items[0].articleId") { value("a1") }
+        }
+    }
+
+    @Test
+    fun `storedTiersArePreferred`() {
+        auth(UUID.randomUUID())
+        val body = """{"sections":[],"tiers":{"minute":[],"five":[],"deep":[]}}"""
+        val ready = row(EDITION_READY, body)
+        whenever(editions.findTopByUserIdAndStatusOrderByCreatedAtDesc(any(), eq(EDITION_READY))).thenReturn(ready)
+
+        mvc.get("/editions/latest") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer t")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.tiers.minute") { isArray() }
+            jsonPath("$.tiers.five") { isArray() }
+            jsonPath("$.tiers.deep") { isArray() }
+        }
+    }
+
+    @Test
     fun malformedBodyRendersEmpty() {
         auth(UUID.randomUUID())
         val ready = row(EDITION_READY, "{oops")

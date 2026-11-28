@@ -219,6 +219,23 @@ export interface EditionSection {
 
 export type EditionStatus = 'ready' | 'building' | 'failed';
 
+/** K1 one rendered tier section: a cited excerpt list plus its source section. */
+export interface EditionTierSection {
+    id: string;
+    title: string;
+    topic?: string | undefined;
+    summary?: string | undefined;
+    delta?: 'new' | 'steady' | undefined;
+    items: EditionExcerpt[];
+}
+
+/** K1 three tiers built server-side from the same cited sections. */
+export interface EditionTiers {
+    minute: EditionTierSection[];
+    five: EditionTierSection[];
+    deep: EditionTierSection[];
+}
+
 export interface Edition {
     id: string;
     generatedAt: number;
@@ -227,6 +244,7 @@ export interface Edition {
     model?: string | undefined;
     opinion?: string | undefined;
     sections: EditionSection[];
+    tiers?: EditionTiers | undefined;
 }
 
 export interface EditionMeta {

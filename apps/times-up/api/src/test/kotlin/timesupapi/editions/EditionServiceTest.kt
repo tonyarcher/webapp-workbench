@@ -180,6 +180,39 @@ class EditionServiceTest {
     }
 
     @Test
+    fun `stores K1 server-side tiers with link parity`() {
+        val feed = UUID.randomUUID()
+        stubQuota()
+        stubWindow(
+            listOf(
+                serviceArticle("a1", "story-1", feed, hoursAgo = 2),
+                serviceArticle("a2", "story-1", feed, hoursAgo = 1),
+                serviceArticle("b1", null, feed, hoursAgo = 3),
+            ),
+            excerpts = mapOf("a1" to "excerpt one", "a2" to "excerpt two", "b1" to "excerpt three"),
+        )
+        stubAi()
+
+        val body = bodyOf(service().buildEdition(SERVICE_UID, 24, 12))
+
+        val tiers = body.path("tiers")
+        assertTrue(tiers.isObject)
+        assertEquals(2, tiers.path("deep").size())
+        assertTrue(tiers.path("minute").size() <= 5)
+        assertTierParity(tiers)
+    }
+
+    private fun assertTierParity(tiers: com.fasterxml.jackson.databind.JsonNode) {
+        fun ids(node: com.fasterxml.jackson.databind.JsonNode) =
+            node.flatMap { s -> s.path("items").map { it.path("articleId").asText() } }.toSet()
+        val minute = ids(tiers.path("minute"))
+        val five = ids(tiers.path("five"))
+        val deep = ids(tiers.path("deep"))
+        assertTrue(minute.all { it in five && it in deep }, "minute links are a subset of deeper tiers")
+        assertTrue(five.all { it in deep }, "five-minute links are a subset of the deep tier")
+    }
+
+    @Test
     fun buildStampsOwnerAndPrunesOnlyTheirs() {
         stubQuota()
         stubWindow(listOf(serviceArticle("a1", "story-1", UUID.randomUUID())))

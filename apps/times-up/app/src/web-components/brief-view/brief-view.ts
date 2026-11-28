@@ -78,7 +78,8 @@ export class BriefView extends HTMLElement {
             this.hasClusterSnapshot = previous !== null;
             const first = this.editions[0];
             if (first) this.current = await fetchEdition(first.id);
-            this.tiers = buildBriefTiers(this.current?.sections ?? []);
+            // K1: prefer server-built tiers; rebuild locally for older payloads.
+            this.tiers = this.current?.tiers ?? buildBriefTiers(this.current?.sections ?? []);
             saveBriefClusterSnapshot(clusters);
             this.deltaReady = true;
         } catch {

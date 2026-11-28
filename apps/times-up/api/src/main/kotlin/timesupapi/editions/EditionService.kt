@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service
 import timesupapi.ai.AiConfig
 import timesupapi.ai.AiQuotaService
 import timesupapi.ai.AiService
+import timesupapi.ai.DecisionBackend
 import timesupapi.ai.SummaryLength
 import timesupapi.articles.ArticleListQuery
 import timesupapi.articles.ArticleScope
@@ -68,6 +69,7 @@ class EditionService(
     private val quotas: AiQuotaService,
     private val enrichment: EditionEnrichment,
     private val aiConfig: AiConfig,
+    private val decisionBackend: DecisionBackend? = null,
 ) {
     internal var clock: Clock = Clock.systemUTC()
     private val mapper = ObjectMapper()
@@ -217,9 +219,19 @@ class EditionService(
         now: Instant,
         previousKeys: Set<String>,
     ) {
+        val sectionJsons = sections.map { sectionJson(it, previousKeys) }
+        // K1: tiering is computed server-side once, stored, and rendered client-side.
+        val keyExcerpts = EditionKeyExcerpts.jevSelect(
+            decisionBackend,
+            aiConfig,
+            sectionJsons,
+            EditionTiering.MINUTE_EXCERPTS,
+        )
+        val tiers = EditionTiering.tiersFor(sectionJsons, keyExcerpts)
         row.body = mapper.writeValueAsString(
             mapOf(
-                "sections" to sections.map { sectionJson(it, previousKeys) },
+                "sections" to sectionJsons,
+                "tiers" to tiers,
                 "opinion" to opinion?.let { mapOf("text" to it) },
                 "generatedAt" to now.toEpochMilli(),
                 "model" to aiConfig.model,
@@ -232,24 +244,24 @@ class EditionService(
         editions.deleteOld(row.requireOwner(), EDITION_KEEP)
     }
 
-    private fun sectionJson(section: SectionDraft, previousKeys: Set<String>): Map<String, Any?> = mapOf(
-        "id" to section.item.cluster.key,
-        "topic" to section.item.topic,
-        "title" to section.item.cluster.articles.first().title,
-        "summary" to section.summary,
-        "articleIds" to section.item.cluster.articles.map { it.id },
-        "excerpts" to section.item.cluster.articles.mapNotNull { article ->
+    private fun sectionJson(section: SectionDraft, previousKeys: Set<String>): EditionSectionJson = EditionSectionJson(
+        id = section.item.cluster.key,
+        topic = section.item.topic,
+        title = section.item.cluster.articles.first().title,
+        summary = section.summary,
+        articleIds = section.item.cluster.articles.map { it.id },
+        excerpts = section.item.cluster.articles.mapNotNull { article ->
             article.excerpt.takeIf { it.isNotBlank() }?.let { text ->
-                mapOf("articleId" to article.id, "title" to article.title, "text" to text)
+                EditionExcerptJson(articleId = article.id, title = article.title, text = text)
             }
         }.take(EDITION_SECTION_EXCERPTS),
-        "scores" to mapOf(
-            "worthy" to section.item.worthy,
-            "interest" to section.item.interest,
-            "newness" to section.item.newness,
-            "popularity" to section.item.popularity,
+        scores = EditionSectionScoresJson(
+            worthy = section.item.worthy,
+            interest = section.item.interest,
+            newness = section.item.newness,
+            popularity = section.item.popularity,
         ),
-        "delta" to if (section.item.cluster.key in previousKeys) "steady" else "new",
+        delta = if (section.item.cluster.key in previousKeys) "steady" else "new",
     )
 
     private fun failRow(row: EditionEntity) {

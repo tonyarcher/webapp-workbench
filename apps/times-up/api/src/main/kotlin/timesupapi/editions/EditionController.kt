@@ -1,4 +1,5 @@
 package timesupapi.editions
+import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
@@ -10,7 +11,6 @@ import org.springframework.web.bind.annotation.RestController
 import timesupapi.articles.clampPageLimit
 import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
-import timesupapi.platform.toJson
 import java.util.UUID
 import timesupapi.editions.EDITION_READY as READY_STATUS
 
@@ -18,48 +18,6 @@ import timesupapi.editions.EDITION_READY as READY_STATUS
 private const val MIN_WINDOW_HOURS = 1
 private const val MAX_WINDOW_HOURS = 168
 private const val MS_PER_HOUR = 3_600_000L
-
-data class EditionBuildJson(val id: UUID?, val status: String)
-
-data class EditionSectionScoresJson(
-    val worthy: Double,
-    val interest: Double,
-    val newness: Double? = null,
-    val popularity: Double? = null,
-)
-
-data class EditionExcerptJson(val articleId: String, val title: String, val text: String)
-
-data class EditionSectionJson(
-    val id: String,
-    val topic: String? = null,
-    val title: String,
-    val summary: String? = null,
-    val articleIds: List<String>,
-    val excerpts: List<EditionExcerptJson> = emptyList(),
-    val scores: EditionSectionScoresJson? = null,
-)
-
-data class EditionDetailJson(
-    val id: UUID?,
-    val status: String,
-    val windowHours: Long,
-    val generatedAt: Long,
-    val model: String?,
-    val opinion: String?,
-    val sections: List<EditionSectionJson>,
-)
-
-data class EditionMetaJson(
-    val id: UUID?,
-    val status: String,
-    val windowHours: Long,
-    val generatedAt: Long,
-    val createdAt: Long,
-    val model: String?,
-)
-
-data class EditionListJson(val editions: List<EditionMetaJson>)
 
 @RestController
 class EditionController(
@@ -131,6 +89,7 @@ private fun EditionEntity.toDetail(): EditionDetailJson {
     } catch (_: Exception) {
         null
     }
+    val sections = body?.path("sections")?.takeIf { it.isArray }?.map(::detailSection) ?: emptyList()
     return EditionDetailJson(
         id = id,
         status = status,
@@ -138,11 +97,12 @@ private fun EditionEntity.toDetail(): EditionDetailJson {
         generatedAt = createdAt.toEpochMilli(),
         model = model,
         opinion = body?.path("opinion")?.path("text")?.takeIf { it.isTextual }?.asText(),
-        sections = body?.path("sections")?.takeIf { it.isArray }?.map(::detailSection) ?: emptyList(),
+        sections = sections,
+        tiers = detailTiers(body?.path("tiers"), sections),
     )
 }
 
-private fun detailSection(node: com.fasterxml.jackson.databind.JsonNode): EditionSectionJson = EditionSectionJson(
+private fun detailSection(node: JsonNode): EditionSectionJson = EditionSectionJson(
     id = node.path("id").asText(""),
     topic = node.path("topic").takeIf { it.isTextual }?.asText(),
     title = node.path("title").asText("(untitled)"),
@@ -150,15 +110,16 @@ private fun detailSection(node: com.fasterxml.jackson.databind.JsonNode): Editio
     articleIds = node.path("articleIds").takeIf { it.isArray }?.map { it.asText() } ?: emptyList(),
     excerpts = node.path("excerpts").takeIf { it.isArray }?.map(::detailExcerpt) ?: emptyList(),
     scores = detailScores(node.path("scores")),
+    delta = node.path("delta").takeIf { it.isTextual }?.asText(),
 )
 
-private fun detailExcerpt(node: com.fasterxml.jackson.databind.JsonNode): EditionExcerptJson = EditionExcerptJson(
+private fun detailExcerpt(node: JsonNode): EditionExcerptJson = EditionExcerptJson(
     articleId = node.path("articleId").asText(""),
     title = node.path("title").asText("(untitled)"),
     text = node.path("text").asText(""),
 )
 
-private fun detailScores(node: com.fasterxml.jackson.databind.JsonNode): EditionSectionScoresJson? {
+private fun detailScores(node: JsonNode): EditionSectionScoresJson? {
     if (!node.path("worthy").isNumber || !node.path("interest").isNumber) return null
     return EditionSectionScoresJson(
         node.path("worthy").asDouble(),
@@ -167,6 +128,10 @@ private fun detailScores(node: com.fasterxml.jackson.databind.JsonNode): Edition
         node.path("popularity").takeIf { it.isNumber }?.asDouble(),
     )
 }
+
+/** Stored K1 tiers when present, recomputed from sections for legacy bodies. */
+private fun detailTiers(node: JsonNode?, sections: List<EditionSectionJson>): EditionTiersJson =
+    if (node != null && node.isObject) parseTiersJson(node) else EditionTiering.tiersFor(sections)
 
 private fun EditionEntity.toMeta(): EditionMetaJson = EditionMetaJson(
     id = id,

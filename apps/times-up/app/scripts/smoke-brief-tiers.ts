@@ -2,6 +2,7 @@
 import { assert } from './smoke-assert';
 import { BRIEF_TIERS, briefLinkParity, buildBriefTiers, isBriefTier } from '../src/services/brief-tiers';
 import { normalizeEditionJson } from '../src/services/api';
+import { normalizeEditionTiers } from '../src/services/api-editions';
 import type { EditionSection } from '../src/types';
 
 const section = (id: string, score: number, count: number): EditionSection => ({
@@ -54,3 +55,24 @@ const parsed = normalizeEditionJson({
     ],
 });
 assert(parsed.sections[0]?.excerpts?.[0]?.text === 'Cited text', 'edition JSON guard keeps cited excerpts');
+
+// K1 server-side tiering: normalize server `tiers`, keep parity, render without rebuilding.
+const serverTiers = normalizeEditionTiers({
+    minute: [{ id: 'minute', title: 'The minute', items: [{ articleId: 'a1', title: 'S', text: 'Cited' }] }],
+    five: [{ id: 's1', title: 'T', items: [{ articleId: 'a1', title: 'S', text: 'Cited' }] }],
+    deep: [{ id: 's1', title: 'T', items: [{ articleId: 'a1', title: 'S', text: 'Cited' }] }],
+});
+assert(serverTiers?.minute.length === 1, 'server minute tier normalizes');
+assert(serverTiers?.five.length === 1 && serverTiers?.deep.length === 1, 'server five/deep tiers normalize');
+assert(normalizeEditionTiers(undefined) === undefined, 'missing server tiers fall back to client build');
+assert(normalizeEditionTiers({ minute: [], five: [], deep: [] }) === undefined, 'empty server tiers fall back');
+assert(briefLinkParity(serverTiers!), 'server tiers keep link parity');
+
+const withServerTiers = normalizeEditionJson({
+    id: 'e2',
+    status: 'ready',
+    sections: [],
+    tiers: serverTiers,
+});
+assert(withServerTiers.tiers?.minute.length === 1, 'normalizeEditionJson carries server tiers');
+assert(withServerTiers.sections.length === 0, 'server tiers render even without sections');
