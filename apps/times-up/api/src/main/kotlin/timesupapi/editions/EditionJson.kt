@@ -16,7 +16,13 @@ data class EditionSectionScoresJson(
     val popularity: Double? = null,
 )
 
-data class EditionExcerptJson(val articleId: String, val title: String, val text: String)
+data class EditionExcerptJson(
+    val articleId: String,
+    val title: String,
+    val text: String,
+    /** Jev key-line score for K1 tiers; null on legacy/section rows or when Jev is unavailable. */
+    val score: Double? = null,
+)
 
 data class EditionSectionJson(
     val id: String,
@@ -90,4 +96,5 @@ private fun excerptJson(node: com.fasterxml.jackson.databind.JsonNode): EditionE
     articleId = node.path("articleId").asText(""),
     title = node.path("title").asText("(untitled)"),
     text = node.path("text").asText(""),
+    score = node.path("score").takeIf { it.isNumber }?.asDouble()?.takeIf { it.isFinite() },
 )

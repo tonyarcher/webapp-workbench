@@ -5,11 +5,12 @@ package timesupapi.editions
  * cited sections always produce the same three tiers. Mirrors the client
  * `buildBriefTiers` fallback so a payload rendered with or without server
  * tiers shows identical sources. No model code lives here; Jev-selected
- * minute key excerpts arrive as `minuteKeyExcerpts` from the caller.
+ * minute key excerpts and Jev excerpt scores arrive from the caller.
  *
  *  - minute: up to [MINUTE_EXCERPTS] key excerpts (Jev-selected when given,
  *    otherwise round-robin by depth across ranked sections).
- *  - five: every section with up to [FIVE_EXCERPTS] excerpts each.
+ *  - five: every section with up to [FIVE_EXCERPTS] excerpts each, ordered
+ *    by Jev key-line score when available.
  *  - deep: every section with every cited excerpt and member row.
  *
  * Every tier draws from the same section set, so a shallower tier's source
@@ -24,13 +25,16 @@ object EditionTiering {
     fun tiersFor(
         sections: List<EditionSectionJson>,
         minuteKeyExcerpts: List<EditionExcerptJson>? = null,
+        excerptScores: Map<EditionExcerptJson, Double> = emptyMap(),
     ): EditionTiersJson {
         val ranked = rankedSections(withFallbackExcerpts(sections))
-        val five = ranked.map { tierSection(it, FIVE_EXCERPTS) }
-        val deep = ranked.map { tierSection(it, Int.MAX_VALUE) }
+        val five = ranked.map { tierSection(it, FIVE_EXCERPTS, excerptScores, reorder = true) }
+        val deep = ranked.map { tierSection(it, Int.MAX_VALUE, excerptScores, reorder = false) }
         // Minute links are drawn from the `five` tier so parity holds for any caller-supplied picks.
-        val fiveItems = five.flatMapTo(mutableSetOf()) { it.items }
-        val minuteItems = (minuteKeyExcerpts ?: roundRobinMinute(ranked)).filter { it in fiveItems }
+        val fiveIds = five.flatMapTo(mutableSetOf()) { section -> section.items.map { it.articleId } }
+        val minuteItems = (minuteKeyExcerpts?.takeIf { it.isNotEmpty() } ?: roundRobinMinute(ranked))
+            .filter { it.articleId in fiveIds }
+            .map { it.copy(score = excerptScores[it]) }
         val minute = if (minuteItems.isEmpty()) {
             emptyList()
         } else {
@@ -95,11 +99,32 @@ object EditionTiering {
     private fun rankedSections(sections: List<EditionSectionJson>): List<EditionSectionJson> =
         sections.sortedWith(compareByDescending<EditionSectionJson> { sectionScore(it) }.thenBy { it.id })
 
-    private fun tierSection(section: EditionSectionJson, take: Int): EditionTierSectionJson = EditionTierSectionJson(
-        id = section.id,
-        title = section.title,
-        topic = section.topic,
-        delta = section.delta,
-        items = section.excerpts.take(take),
-    )
+    private fun tierSection(
+        section: EditionSectionJson,
+        take: Int,
+        scores: Map<EditionExcerptJson, Double>,
+        reorder: Boolean,
+    ): EditionTierSectionJson {
+        val selected = section.excerpts.take(take)
+        val items = if (reorder && scores.isNotEmpty()) {
+            selected.mapIndexed { index, item -> Triple(item, scores[item], index) }
+                .sortedWith(
+                    compareByDescending<Triple<EditionExcerptJson, Double?, Int>> {
+                        it.second
+                            ?: Double.NEGATIVE_INFINITY
+                    }
+                        .thenBy { it.third },
+                )
+                .map { it.first.copy(score = it.second) }
+        } else {
+            selected.map { it.copy(score = scores[it]) }
+        }
+        return EditionTierSectionJson(
+            id = section.id,
+            title = section.title,
+            topic = section.topic,
+            delta = section.delta,
+            items = items,
+        )
+    }
 }

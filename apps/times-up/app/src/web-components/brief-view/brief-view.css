@@ -273,6 +273,17 @@
     background: var(--hover);
 }
 
+.excerpt .key-excerpt {
+    align-self: flex-start;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--hover);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 600;
+}
+
 .excerpt .cite {
     font-size: 12px;
     color: var(--text-muted);

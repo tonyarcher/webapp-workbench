@@ -24,6 +24,7 @@ import type { Edition, EditionExcerpt, EditionMeta, EditionSection } from '../..
 import styles from './brief-view.css?inline';
 
 const TIER_KEY = 'times-up:brief-tier';
+const KEY_EXCERPT_SCORE = 0.6;
 
 function loadTier(): BriefTier {
     try {
@@ -244,6 +245,12 @@ export class BriefView extends HTMLElement {
         const button = document.createElement('button');
         button.className = 'excerpt';
         button.type = 'button';
+        if (item.score !== undefined && item.score >= KEY_EXCERPT_SCORE) {
+            const badge = document.createElement('span');
+            badge.className = 'key-excerpt';
+            badge.textContent = 'Key excerpt';
+            button.appendChild(badge);
+        }
         const cite = document.createElement('span');
         cite.className = 'cite';
         cite.textContent = item.title;

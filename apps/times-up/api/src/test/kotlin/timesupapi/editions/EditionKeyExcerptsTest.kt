@@ -51,33 +51,35 @@ class EditionKeyExcerptsTest {
     }
 
     @Test
-    fun `jevSelect returns null without a key or backend`() {
+    fun `jevScore returns null without a key or backend`() {
         val sections = listOf(section("a", 3))
-        assertEquals(null, EditionKeyExcerpts.jevSelect(null, timesupapi.ai.AiConfig(), sections, 5))
+        assertEquals(null, EditionKeyExcerpts.jevScore(null, timesupapi.ai.AiConfig(), sections, 5))
     }
 
     @Test
-    fun `jevSelect maps Jev answers to verbatim candidates and falls back on failure`() {
+    fun `jevScore maps answers to verbatim candidates scores and minute picks`() {
         val sections = listOf(section("a", 3, score = 9.0))
         val config = timesupapi.ai.AiConfig(decisionApiKey = "test-key")
         val backend = timesupapi.ai.DecisionBackend(
             config,
-            keyPoster("""{"answers":{"key_0":{"noul":0.9},"key_1":{"noul":0.1}}}"""),
+            keyPoster("""{"answers":{"key_0":{"noul":0.9},"key_1":{"noul":0.1},"key_2":{"noul":0.7}}}"""),
         )
-        val picked = EditionKeyExcerpts.jevSelect(backend, config, sections, 5)
-        assertEquals("a-a0", picked?.single()?.articleId)
-        assertEquals("Excerpt a-0", picked?.single()?.text)
+        val result = EditionKeyExcerpts.jevScore(backend, config, sections, 5)
+        assertEquals("a-a0", result?.minute?.first()?.articleId)
+        assertEquals("Excerpt a-0", result?.minute?.first()?.text)
+        assertEquals(setOf("a-a0", "a-a1", "a-a2"), result?.scores?.keys?.map { it.articleId }?.toSet())
+        assertEquals(0.9, result?.scores?.values?.first())
 
         val failing = timesupapi.ai.DecisionBackend(config, keyPoster("""{"answers":{}}"""))
-        assertEquals(null, EditionKeyExcerpts.jevSelect(failing, config, sections, 5), "no picks -> fallback")
+        assertEquals(null, EditionKeyExcerpts.jevScore(failing, config, sections, 5), "no scores -> fallback")
 
-        val noKey = EditionKeyExcerpts.jevSelect(backend, config.copy(decisionApiKey = ""), sections, 5)
+        val noKey = EditionKeyExcerpts.jevScore(backend, config.copy(decisionApiKey = ""), sections, 5)
         assertEquals(null, noKey, "no decision key -> fallback")
 
         val throwing = timesupapi.ai.DecisionBackend(config, throwingPoster())
-        assertEquals(null, EditionKeyExcerpts.jevSelect(throwing, config, sections, 5), "transport error -> fallback")
+        assertEquals(null, EditionKeyExcerpts.jevScore(throwing, config, sections, 5), "transport error -> fallback")
 
-        assertEquals(null, EditionKeyExcerpts.jevSelect(backend, config, emptyList(), 5), "no candidates -> fallback")
+        assertEquals(null, EditionKeyExcerpts.jevScore(backend, config, emptyList(), 5), "no candidates -> fallback")
     }
 
     private fun throwingPoster() = object : timesupapi.ai.HttpPoster {

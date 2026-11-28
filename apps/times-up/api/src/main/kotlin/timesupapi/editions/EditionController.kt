@@ -117,6 +117,7 @@ private fun detailExcerpt(node: JsonNode): EditionExcerptJson = EditionExcerptJs
     articleId = node.path("articleId").asText(""),
     title = node.path("title").asText("(untitled)"),
     text = node.path("text").asText(""),
+    score = node.path("score").takeIf { it.isNumber }?.asDouble()?.takeIf { it.isFinite() },
 )
 
 private fun detailScores(node: JsonNode): EditionSectionScoresJson? {

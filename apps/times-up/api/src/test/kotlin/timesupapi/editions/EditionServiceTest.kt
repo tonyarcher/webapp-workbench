@@ -21,6 +21,7 @@ import timesupapi.ai.AiQuotaEntity
 import timesupapi.ai.AiQuotaRepo
 import timesupapi.ai.AiQuotaService
 import timesupapi.ai.AiService
+import timesupapi.ai.DecisionBackend
 import timesupapi.articles.ArticleListQuery
 import timesupapi.articles.ArticleListRow
 import timesupapi.editions.EDITION_READY
@@ -94,7 +95,11 @@ class EditionServiceTest {
     @Mock
     lateinit var quotaRepo: AiQuotaRepo
 
-    private fun service(enrichment: EditionEnrichment = SignalEnrichment()): EditionService {
+    private fun service(
+        enrichment: EditionEnrichment = SignalEnrichment(),
+        decisionBackend: DecisionBackend? = null,
+        decisionKey: String = "",
+    ): EditionService {
         val config = AiConfig(
             provider = "ollama",
             baseUrl = "http://ollama:11434",
@@ -102,10 +107,14 @@ class EditionServiceTest {
             hourlyLimit = 30,
             dailyLimit = 100,
             maxInputChars = 8_000,
+            decisionApiKey = decisionKey,
         )
         val quotas = AiQuotaService(quotaRepo)
         quotas.clock = Clock.fixed(SERVICE_NOW, ZoneOffset.UTC)
-        val out = EditionService(articles, affinity, folders, folderFeeds, editions, ai, quotas, enrichment, config)
+        val out = EditionService(
+            articles, affinity, folders, folderFeeds, editions, ai,
+            quotas, enrichment, config, decisionBackend,
+        )
         out.clock = Clock.fixed(SERVICE_NOW, ZoneOffset.UTC)
         return out
     }
@@ -210,6 +219,41 @@ class EditionServiceTest {
         val deep = ids(tiers.path("deep"))
         assertTrue(minute.all { it in five && it in deep }, "minute links are a subset of deeper tiers")
         assertTrue(five.all { it in deep }, "five-minute links are a subset of the deep tier")
+    }
+
+    @Test
+    fun `stores Jev-scored five-tier excerpts and minute picks`() {
+        val feed = UUID.randomUUID()
+        stubQuota()
+        stubWindow(
+            listOf(
+                serviceArticle("a1", "story-1", feed, hoursAgo = 1),
+                serviceArticle("a2", "story-1", feed, hoursAgo = 2),
+                serviceArticle("a3", "story-1", feed, hoursAgo = 3),
+            ),
+            excerpts = mapOf("a1" to "first", "a2" to "second", "a3" to "third"),
+        )
+        stubAi()
+        val config = AiConfig(decisionApiKey = "test-key")
+        val backend = DecisionBackend(config, keyScorePoster())
+        val body =
+            bodyOf(service(decisionBackend = backend, decisionKey = "test-key").buildEdition(SERVICE_UID, 24, 12))
+        val five = body.path("tiers").path("five")[0].path("items")
+        assertEquals(listOf("a1", "a3", "a2"), five.map { it.path("articleId").asText() })
+        assertEquals(0.9, five[0].path("score").asDouble())
+        val minute = body.path("tiers").path("minute")[0].path("items")
+        assertEquals(listOf("a1", "a3"), minute.map { it.path("articleId").asText() })
+    }
+
+    private fun keyScorePoster() = object : timesupapi.ai.HttpPoster {
+        override fun get(url: String, headers: Map<String, String>, timeoutMs: Long) = timesupapi.ai.HttpResult(200, "")
+        override fun post(url: String, headers: Map<String, String>, body: String, timeoutMs: Long) =
+            timesupapi.ai.HttpResult(
+                200,
+                """{"answers":{"key_0":{"noul":0.9},"key_1":{"noul":0.1},"key_2":{"noul":0.7}}}""",
+            )
+        override fun delete(url: String, headers: Map<String, String>, timeoutMs: Long) =
+            timesupapi.ai.HttpResult(200, "")
     }
 
     @Test

@@ -18,6 +18,7 @@ const edition = {
             articleId: `s${n}-a${i}`,
             title: `Source ${n}-${i}`,
             text: `Excerpt ${n}-${i}`,
+            ...(i === 1 ? { score: 0.9 } : {}),
         })),
         scores: { worthy: n / 10, interest: n / 10, newness: 0.1, popularity: 0.1 },
     })),
@@ -74,6 +75,8 @@ describe('brief view tiers', function () {
             await waitFor(() => view.shadowRoot?.querySelectorAll('.excerpt').length === 5);
             const root = view.shadowRoot!;
             expect(root.querySelector('.excerpt')?.textContent).to.contain('Source 3-1');
+            expect(root.querySelectorAll('.key-excerpt').length).to.equal(3);
+            expect(root.querySelector('.key-excerpt')?.textContent).to.equal('Key excerpt');
             const pressed = [...root.querySelectorAll<HTMLButtonElement>('.tier')].filter(
                 (button) => button.getAttribute('aria-pressed') === 'true',
             );

@@ -61,11 +61,14 @@ assert(parsed.sections[0]?.excerpts?.[0]?.text === 'Cited text', 'edition JSON g
 
 // K1 server-side tiering: normalize server `tiers`, keep parity, render without rebuilding.
 const serverTiers = normalizeEditionTiers({
-    minute: [{ id: 'minute', title: 'The minute', items: [{ articleId: 'a1', title: 'S', text: 'Cited' }] }],
+    minute: [
+        { id: 'minute', title: 'The minute', items: [{ articleId: 'a1', title: 'S', text: 'Cited', score: 0.9 }] },
+    ],
     five: [{ id: 's1', title: 'T', items: [{ articleId: 'a1', title: 'S', text: 'Cited' }] }],
     deep: [{ id: 's1', title: 'T', items: [{ articleId: 'a1', title: 'S', text: 'Cited' }] }],
 });
 assert(serverTiers?.minute.length === 1, 'server minute tier normalizes');
+assert(serverTiers?.minute[0]?.items[0]?.score === 0.9, 'Jev excerpt scores survive normalization');
 assert(serverTiers?.five.length === 1 && serverTiers?.deep.length === 1, 'server five/deep tiers normalize');
 assert(normalizeEditionTiers(undefined) === undefined, 'missing server tiers fall back to client build');
 assert(normalizeEditionTiers({ minute: [], five: [], deep: [] }) === undefined, 'empty server tiers fall back');

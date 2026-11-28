@@ -35,7 +35,7 @@ private fun editionJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
 
 private const val RICH_BODY = """{"generatedAt":1700000000000,"opinion":{"text":"op!"},"sections":[
     {"id":"s1","topic":"tech","title":"T1","summary":"S1","articleIds":["a1"],
-     "excerpts":[{"articleId":"a1","title":"Source","text":"Cited text"}],
+     "excerpts":[{"articleId":"a1","title":"Source","text":"Cited text","score":0.8}],
      "scores":{"worthy":0.8,"interest":0.6,"newness":0.9,"popularity":0.7}},
     {"id":"s2","title":"T2","articleIds":[]}
 ]}"""
@@ -221,6 +221,7 @@ class EditionControllerTest {
             jsonPath("$.sections[0].scores.worthy") { value(0.8) }
             jsonPath("$.sections[0].excerpts[0].articleId") { value("a1") }
             jsonPath("$.sections[0].excerpts[0].text") { value("Cited text") }
+            jsonPath("$.sections[0].excerpts[0].score") { value(0.8) }
             jsonPath("$.sections[0].scores.newness") { value(0.9) }
             jsonPath("$.sections[0].scores.popularity") { value(0.7) }
             jsonPath("$.sections[1].topic") { doesNotExist() }
@@ -251,7 +252,8 @@ class EditionControllerTest {
     @Test
     fun `storedTiersArePreferred`() {
         auth(UUID.randomUUID())
-        val body = """{"sections":[],"tiers":{"minute":[],"five":[],"deep":[]}}"""
+        val body = """{"sections":[],"tiers":{"minute":[{"id":"minute","title":"The minute","items":[
+            {"articleId":"a1","title":"S","text":"q","score":0.9}]}],"five":[],"deep":[]}}"""
         val ready = row(EDITION_READY, body)
         whenever(editions.findTopByUserIdAndStatusOrderByCreatedAtDesc(any(), eq(EDITION_READY))).thenReturn(ready)
 
@@ -261,6 +263,7 @@ class EditionControllerTest {
         }.andExpect {
             status { isOk() }
             jsonPath("$.tiers.minute") { isArray() }
+            jsonPath("$.tiers.minute[0].items[0].score") { value(0.9) }
             jsonPath("$.tiers.five") { isArray() }
             jsonPath("$.tiers.deep") { isArray() }
         }

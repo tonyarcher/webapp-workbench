@@ -201,6 +201,8 @@ export interface EditionExcerpt {
     articleId: string;
     title: string;
     text: string;
+    /** Jev key-line score for K1 tiers; absent on legacy rows or when Jev is unavailable. */
+    score?: number | undefined;
 }
 
 export interface EditionSection {

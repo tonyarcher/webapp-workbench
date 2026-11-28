@@ -52,6 +52,24 @@ class EditionTieringTest {
     }
 
     @Test
+    fun `five orders excerpts by Jev score while deep keeps corpus order`() {
+        val sections = listOf(section("a", 9.0, 4))
+        val candidates = sections[0].excerpts.take(3)
+        val scores = mapOf(candidates[0] to 0.1, candidates[1] to 0.9, candidates[2] to 0.5)
+        val tiers = EditionTiering.tiersFor(
+            sections,
+            minuteKeyExcerpts = listOf(candidates[1]),
+            excerptScores = scores,
+        )
+        assertEquals(listOf("a-a1", "a-a2", "a-a0"), tiers.five[0].items.map { it.articleId })
+        assertEquals(0.9, tiers.five[0].items[0].score)
+        assertEquals(listOf("a-a1"), tiers.minute[0].items.map { it.articleId })
+        assertEquals(0.9, tiers.minute[0].items[0].score)
+        assertEquals(listOf("a-a0", "a-a1", "a-a2", "a-a3"), tiers.deep[0].items.map { it.articleId })
+        assertTrue(EditionTiering.linkParity(tiers))
+    }
+
+    @Test
     fun `link parity holds across tiers`() {
         val tiers = EditionTiering.tiersFor(
             listOf(section("low", 1.0, 6), section("top", 9.0, 6), section("mid", 5.0, 6)),
@@ -88,6 +106,17 @@ class EditionTieringTest {
         val outside = EditionExcerptJson(articleId = "top-a9", title = "x", text = "not in five")
         val tiers = EditionTiering.tiersFor(sections, minuteKeyExcerpts = listOf(outside))
         assertTrue(tiers.minute.isEmpty(), "excerpt not in five cannot appear in minute")
+        assertTrue(EditionTiering.linkParity(tiers))
+    }
+
+    @Test
+    fun `empty Jev minute picks fall back while five keeps Jev scores`() {
+        val sections = listOf(section("a", 9.0, 4))
+        val candidates = sections[0].excerpts.take(3)
+        val scores = mapOf(candidates[0] to 0.2, candidates[1] to 0.3, candidates[2] to 0.4)
+        val tiers = EditionTiering.tiersFor(sections, minuteKeyExcerpts = emptyList(), excerptScores = scores)
+        assertEquals(listOf("a-a2", "a-a1", "a-a0"), tiers.five[0].items.map { it.articleId })
+        assertTrue(tiers.minute[0].items.isNotEmpty(), "no Jev key picks -> deterministic minute")
         assertTrue(EditionTiering.linkParity(tiers))
     }
 

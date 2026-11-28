@@ -74,6 +74,7 @@ function excerptArrayOf(value: unknown): EditionExcerpt[] {
                 articleId,
                 text,
                 title: typeof o['title'] === 'string' && o['title'] ? o['title'] : articleId,
+                ...(typeof o['score'] === 'number' && Number.isFinite(o['score']) ? { score: o['score'] } : {}),
             },
         ];
     });

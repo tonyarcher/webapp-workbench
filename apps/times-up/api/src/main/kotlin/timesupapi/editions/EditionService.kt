@@ -221,13 +221,13 @@ class EditionService(
     ) {
         val sectionJsons = sections.map { sectionJson(it, previousKeys) }
         // K1: tiering is computed server-side once, stored, and rendered client-side.
-        val keyExcerpts = EditionKeyExcerpts.jevSelect(
+        val keyResult = EditionKeyExcerpts.jevScore(
             decisionBackend,
             aiConfig,
             sectionJsons,
             EditionTiering.MINUTE_EXCERPTS,
         )
-        val tiers = EditionTiering.tiersFor(sectionJsons, keyExcerpts)
+        val tiers = EditionTiering.tiersFor(sectionJsons, keyResult?.minute, keyResult?.scores ?: emptyMap())
         row.body = mapper.writeValueAsString(
             mapOf(
                 "sections" to sectionJsons,
