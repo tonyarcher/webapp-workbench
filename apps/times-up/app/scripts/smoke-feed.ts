@@ -10,7 +10,7 @@ import {
     popularityScore,
     velocityBonus,
 } from '../src/services/ranking';
-import { firstImageUrl } from '../src/services/image';
+import { firstImageUrl, imageCandidates } from '../src/services/image';
 import { assert } from './smoke-assert';
 
 const rss = `<?xml version="1.0"?>
@@ -211,6 +211,20 @@ assert(firstImageUrl('<img src="data:image/gif;base64,xxx">') === undefined, 'fi
 assert(
     firstImageUrl('<img src="https://img.example/photo-150x150.jpg">') === 'https://img.example/photo-150x150.jpg',
     'firstImageUrl keeps the feed-provided URL so lazy-img can try a fallback',
+);
+assert(
+    JSON.stringify(imageCandidates('https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg')) ===
+        JSON.stringify([
+            'https://i.ytimg.com/vi/abcdefghijk/maxresdefault.jpg',
+            'https://i.ytimg.com/vi/abcdefghijk/sddefault.jpg',
+            'https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg',
+        ]),
+    'imageCandidates tries sharper YouTube posters before the feed URL',
+);
+assert(
+    JSON.stringify(imageCandidates('https://img.example/photo-300x200.jpg?token=abc')) ===
+        JSON.stringify(['https://img.example/photo.jpg?token=abc', 'https://img.example/photo-300x200.jpg?token=abc']),
+    'imageCandidates upgrades sized filenames and preserves signed queries',
 );
 
 // ---- video headers (click-to-play facade over sharp posters) ----

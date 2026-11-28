@@ -1,5 +1,5 @@
 import { safeHttpUrl } from '../../services/parser';
-import { upgradeImageUrl } from '../../services/image';
+import { imageCandidates } from '../../services/image';
 import styles from './lazy-img.css?inline';
 
 type LoadState = 'waiting' | 'loading' | 'loaded' | 'error';
@@ -8,9 +8,9 @@ const loadedSrcs = new Set<string>();
 
 export class LazyImg extends HTMLElement {
     private _src = '';
-    private _primary = '';
-    private _fallback: string | undefined;
-    private triedFallback = false;
+    private candidates: string[] = [];
+    private candidateIndex = 0;
+    private lowRes = false;
     private state: LoadState = 'waiting';
     private img: HTMLImageElement | null = null;
     private observer: IntersectionObserver | null = null;
@@ -36,11 +36,11 @@ export class LazyImg extends HTMLElement {
         const next = value ?? '';
         if (this._src === next) return;
         this._src = next;
-        // Try the crisp sibling first; the URL the feed actually served stays
-        // as fallback for CMSs where only the sized filename exists.
-        this._primary = upgradeImageUrl(next) ?? next;
-        this._fallback = this._primary === next ? undefined : next;
-        this.triedFallback = false;
+        // Try sharper siblings first. The URL the feed served is always last,
+        // so a guessed URL that 404s or serves a placeholder cannot strand the card.
+        this.candidates = imageCandidates(next);
+        this.candidateIndex = 0;
+        this.lowRes = false;
         this.reset();
     }
 
@@ -56,7 +56,7 @@ export class LazyImg extends HTMLElement {
             // restart, giving the fallback another chance if one is pending.
             this.state = 'waiting';
             this.img = null;
-            this.triedFallback = false;
+            this.lowRes = false;
         }
         this.render();
         this.ensureObserved();
@@ -90,8 +90,38 @@ export class LazyImg extends HTMLElement {
     }
 
     private resolvedSrc(): string | undefined {
-        const raw = (this.triedFallback && this._fallback ? this._fallback : this._primary).trim();
+        const raw = (this.candidates[this.candidateIndex] ?? '').trim();
         return safeHttpUrl(raw) ?? (raw.startsWith('data:image/') ? raw : undefined);
+    }
+
+    /** True when the best available image would be visibly enlarged in this card. */
+    private isLowRes(img: HTMLImageElement): boolean {
+        const displayed = this.clientWidth || this.getBoundingClientRect().width;
+        if (!displayed || !img.naturalWidth) return false;
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        return img.naturalWidth < displayed * ratio * 0.7;
+    }
+
+    /** Move to the next candidate when one fails or turns out to be a placeholder. */
+    private nextCandidate(current: HTMLImageElement): boolean {
+        if (this.candidateIndex + 1 >= this.candidates.length) return false;
+        this.candidateIndex += 1;
+        current.onload = null;
+        current.onerror = null;
+        current.src = '';
+        this.img = null;
+        this.state = 'waiting';
+        this.load();
+        return true;
+    }
+
+    private onLoaded(img: HTMLImageElement): void {
+        if (this.isLowRes(img) && this.nextCandidate(img)) return;
+        this.lowRes = this.isLowRes(img);
+        loadedSrcs.add(img.src);
+        this.state = 'loaded';
+        this.img = img;
+        this.render();
     }
 
     private restoreLoaded() {
@@ -110,6 +140,8 @@ export class LazyImg extends HTMLElement {
         this.img = img;
         this.state = 'loaded';
         loadedSrcs.add(src);
+        if (this.isLowRes(img) && this.nextCandidate(img)) return;
+        this.lowRes = this.isLowRes(img);
         this.render();
     }
 
@@ -137,37 +169,18 @@ export class LazyImg extends HTMLElement {
         const img = document.createElement('img');
         img.alt = this.getAttribute('alt') ?? '';
         img.decoding = 'async';
-        img.addEventListener(
-            'load',
-            () => {
-                loadedSrcs.add(img.src);
-                this.state = 'loaded';
-                this.img = img;
-                this.render();
-            },
-            { once: false },
-        );
-        img.addEventListener(
-            'error',
-            () => {
-                if (!this.triedFallback && this._fallback) {
-                    this.triedFallback = true;
-                    img.src = this._fallback;
-                    return;
-                }
-                this.state = 'error';
-                this.img = null;
-                this.render();
-            },
-            { once: false },
-        );
+        img.onload = () => this.onLoaded(img);
+        img.onerror = () => {
+            if (this.nextCandidate(img)) return;
+            this.state = 'error';
+            this.img = null;
+            this.render();
+        };
         img.src = src;
         this.img = img;
 
         if (img.complete) {
-            loadedSrcs.add(src);
-            this.state = 'loaded';
-            this.render();
+            this.onLoaded(img);
             return;
         }
 
@@ -181,6 +194,22 @@ export class LazyImg extends HTMLElement {
             this.root.removeChild(this.root.lastChild!);
         }
         if (this.state === 'loaded' && this.img) {
+            if (this.lowRes) {
+                // Keep the same palette in a blurred frame around the crisp
+                // thumbnail instead of showing a hard, stretched edge.
+                const frame = document.createElement('div');
+                frame.className = 'low-res-frame';
+                const backdrop = document.createElement('img');
+                backdrop.className = 'low-res-backdrop';
+                backdrop.src = this.img.src;
+                backdrop.alt = '';
+                backdrop.setAttribute('aria-hidden', 'true');
+                this.img.className = 'low-res-foreground';
+                frame.append(backdrop, this.img);
+                this.root.appendChild(frame);
+                return;
+            }
+            this.img.className = '';
             this.root.appendChild(this.img);
             return;
         }

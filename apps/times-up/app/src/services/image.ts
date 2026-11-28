@@ -63,6 +63,34 @@ export function upgradeImageUrl(url: string): string | undefined {
     }
 }
 
+/**
+ * Ordered candidates for a thumbnail, sharpest first. The feed URL is always
+ * last: a guessed sibling can 404 or be a placeholder, so the URL the feed
+ * actually served remains the final fallback. Query strings and fragments are
+ * preserved because signed CDN URLs break when they are rewritten.
+ */
+export function imageCandidates(url: string): string[] {
+    const out: string[] = [];
+    const add = (candidate: string | undefined): void => {
+        if (candidate && !out.includes(candidate)) out.push(candidate);
+    };
+    try {
+        const u = new URL(url);
+        if (/^i\.ytimg\.com$/i.test(u.hostname)) {
+            const id = /^\/vi\/([A-Za-z0-9_-]+)\/(?:hqdefault|mqdefault|sddefault|0)\.jpg$/i.exec(u.pathname)?.[1];
+            if (id) {
+                add(`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`);
+                add(`https://i.ytimg.com/vi/${id}/sddefault.jpg`);
+            }
+        }
+    } catch {
+        // Not an absolute URL; keep only what the caller supplied.
+    }
+    add(upgradeImageUrl(url));
+    add(url);
+    return out;
+}
+
 function resolveUrl(url: string, base?: string): string | undefined {
     const trimmed = url.trim();
     if (!trimmed) return undefined;

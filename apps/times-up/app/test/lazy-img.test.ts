@@ -31,6 +31,28 @@ describe('lazy-img', () => {
         );
     });
 
+    it('softens an image that would be stretched far beyond its native size', async () => {
+        host = document.createElement('div');
+        host.style.width = '240px';
+        host.style.height = '180px';
+        document.body.append(host);
+        const el = document.createElement('lazy-img') as HTMLElement & { src: string };
+        el.style.width = '240px';
+        el.style.height = '180px';
+        host.appendChild(el);
+        el.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="1" height="1"%3E%3C/svg%3E';
+        for (let i = 0; i < 50; i++) {
+            const frame = el.shadowRoot?.querySelector('.low-res-frame');
+            if (frame) {
+                expect(frame.querySelector('.low-res-backdrop')?.getAttribute('alt')).to.equal('');
+                expect(frame.querySelector('.low-res-foreground')).to.equal(frame.querySelectorAll('img')[1]);
+                return;
+            }
+            await new Promise((r) => setTimeout(r, 20));
+        }
+        throw new Error('low-resolution treatment was not applied');
+    });
+
     it('loads an image when src is set as an attribute', async () => {
         host = document.createElement('div');
         document.body.append(host);
