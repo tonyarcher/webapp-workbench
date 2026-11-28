@@ -80,6 +80,7 @@ describe('interests settings source split', function () {
     it('renders source profiles separately from weighted interests', async () => {
         await waitFor(() => view.shadowRoot?.textContent?.includes('Sources (1)') ?? false);
         const root = view.shadowRoot!;
+        expect(root.querySelector('h3')?.textContent).to.contain('Topics & sources');
         expect(root.querySelectorAll('.interest').length).to.equal(1);
         expect(root.querySelector('.interest')?.textContent).to.contain('Grid storage');
         expect(root.querySelector('.interest')?.textContent).not.to.contain('Reuters');

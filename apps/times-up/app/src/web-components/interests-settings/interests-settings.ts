@@ -113,7 +113,7 @@ export class InterestsSettings extends LitElement {
 
     override render() {
         return html`
-            <h3>Interests</h3>
+            <h3>Topics &amp; sources</h3>
             <p>Import followed topics and sources from exported lists.</p>
             <textarea .value=${this.topics} @input=${(e: Event) => {
                 this.topics = (e.target as HTMLTextAreaElement).value;

@@ -32,7 +32,7 @@ const SECTIONS: readonly SectionSpec[] = [
     { id: 'ai-connections', label: 'AI connections', tag: 'ai-connections-view' },
     { id: 'stats', label: 'Stats', tag: 'stats-view' },
     { id: 'glossary', label: 'Glossary', tag: 'glossary-view' },
-    { id: 'interests', label: 'Interests', tag: 'interests-settings' },
+    { id: 'interests', label: 'Topics & sources', tag: 'interests-settings' },
 ];
 
 function specOf(section: SettingsSection): SectionSpec {
