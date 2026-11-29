@@ -46,6 +46,7 @@ export class TotpForm extends HTMLElement {
     }
 
     private render(): void {
+        const existingCode = (this.root.querySelector('input[name="code"]') as HTMLInputElement | null)?.value ?? '';
         while (this.root.childNodes.length > 1) this.root.removeChild(this.root.lastChild!);
         const form = document.createElement('form');
         form.className = 'form';
@@ -88,6 +89,7 @@ export class TotpForm extends HTMLElement {
             form.appendChild(err);
         }
         form.appendChild(submit);
+        input.value = existingCode;
         this.root.appendChild(form);
     }
 }

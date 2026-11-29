@@ -46,6 +46,10 @@ export class LoginForm extends HTMLElement {
     }
 
     private render(): void {
+        const existingUsername =
+            (this.root.querySelector('input[name="username"]') as HTMLInputElement | null)?.value ?? '';
+        const existingPassword =
+            (this.root.querySelector('input[name="password"]') as HTMLInputElement | null)?.value ?? '';
         while (this.root.childNodes.length > 1) this.root.removeChild(this.root.lastChild!);
         const register = this._mode === 'register';
         const form = document.createElement('form');
@@ -103,6 +107,8 @@ export class LoginForm extends HTMLElement {
             form.appendChild(err);
         }
         form.appendChild(submit);
+        usernameInput.value = existingUsername;
+        passwordInput.value = existingPassword;
 
         const switchP = document.createElement('p');
         switchP.className = 'switch';

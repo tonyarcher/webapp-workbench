@@ -30,6 +30,32 @@ import { credentialToJson, decodeCreateOptions, decodeRequestOptions } from '../
 
 type View = 'loading' | 'form' | 'totp' | 'home' | 'enroll' | 'backups';
 
+function captureInputs(container: HTMLElement | null): Array<{ formSelector: string; name: string; value: string }> {
+    const values: Array<{ formSelector: string; name: string; value: string }> = [];
+    if (!container) return values;
+    for (const form of container.querySelectorAll('uw-login-form, uw-totp-form')) {
+        const tag = form.tagName.toLowerCase();
+        const root = form.shadowRoot;
+        if (!root) continue;
+        for (const input of root.querySelectorAll<HTMLInputElement>('input')) {
+            values.push({ formSelector: tag, name: input.name, value: input.value });
+        }
+    }
+    return values;
+}
+
+function restoreInputs(
+    container: HTMLElement | null,
+    values: Array<{ formSelector: string; name: string; value: string }>,
+): void {
+    if (!container) return;
+    for (const { formSelector, name, value } of values) {
+        const form = container.querySelector(formSelector);
+        const input = form?.shadowRoot?.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+        if (input) input.value = value;
+    }
+}
+
 export class AppShell extends HTMLElement {
     apiStatus: 'unknown' | 'ok' | 'down' = 'unknown';
     view: View = 'loading';
@@ -66,7 +92,10 @@ export class AppShell extends HTMLElement {
     }
 
     render(): void {
+        const container = this.root.querySelector('.container') as HTMLDivElement | null;
+        const values = captureInputs(container);
         renderShell(this);
+        restoreInputs(this.root.querySelector('.container') as HTMLDivElement | null, values);
     }
 
     private async boot(signal: AbortSignal): Promise<void> {
@@ -291,8 +320,13 @@ export class AppShell extends HTMLElement {
         this.totpOn = false;
         this.passkeyCount = 0;
         this.view = 'form';
-        this.csrf = (await this.loadCsrf(signal)) ?? this.csrf;
+        // Render the signed-out view regardless of whether CSRF refresh succeeds.
         this.render();
+        try {
+            this.csrf = (await this.loadCsrf(signal)) ?? this.csrf;
+        } catch {
+            // CSRF refresh is non-fatal; the next request will retry.
+        }
     }
 
     onAddPasskey = (): void => {
