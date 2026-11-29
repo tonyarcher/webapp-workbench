@@ -328,10 +328,13 @@ export class WatchView extends ClipElement {
 
         const viewport = this.viewport;
         if (viewport) {
-            viewport.items = this.scrollItems;
-            viewport.resetKey = this.resetKey;
-            viewport.startIndex = this.startIndex;
-            viewport.autoAdvance = this._autoAdvance;
+            // These setters invalidate the viewport even for an identical
+            // value. Assigning them on every render would make the viewport
+            // re-apply startIndex and jump back to slide zero after a jump.
+            if (viewport.items !== this.scrollItems) viewport.items = this.scrollItems;
+            if (viewport.resetKey !== this.resetKey) viewport.resetKey = this.resetKey;
+            if (viewport.startIndex !== this.startIndex) viewport.startIndex = this.startIndex;
+            if (viewport.autoAdvance !== this._autoAdvance) viewport.autoAdvance = this._autoAdvance;
         }
     }
 }

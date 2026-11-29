@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/watch-view/watch-view';
 import { AUTO_ADVANCE_KEY } from '../src/services/session-store';
-import { link, settle, shadow, waitForEvent } from './helpers';
+import { link, settle, shadow, waitForEvent, waitMs } from './helpers';
 
 function items(count: number) {
     // pageUrl set -> no oEmbed fetch during DOM tests.
@@ -11,17 +11,24 @@ function items(count: number) {
 }
 
 async function mount(count = 4): Promise<any> {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'test-host';
+    wrapper.style.height = '400px';
+    document.body.appendChild(wrapper);
     const view = document.createElement('cs-watch-view') as any;
     view.items = items(count);
     view.skippedCount = 1;
-    document.body.appendChild(view);
+    wrapper.appendChild(view);
     await settle();
     return view;
 }
 
 describe('cs-watch-view', () => {
     beforeEach(() => localStorage.clear());
-    afterEach(() => document.querySelectorAll('cs-watch-view').forEach((node) => node.remove()));
+    afterEach(() => {
+        document.querySelectorAll('cs-watch-view').forEach((node) => node.remove());
+        document.querySelectorAll('.test-host').forEach((node) => node.remove());
+    });
 
     it('builds the shell once and patches children when the active slide changes', async () => {
         const view = await mount();
@@ -39,6 +46,24 @@ describe('cs-watch-view', () => {
         expect(sidebar.activeIndex).to.equal(2);
         expect(sidebar.maxSeen).to.equal(2);
         expect(rail.getAttribute('aria-expanded')).to.equal('false');
+        view.remove();
+    });
+
+    it('keeps the viewport on the selected slide after a real jump', async () => {
+        const view = await mount(4);
+        const viewport = shadow(view, 'vsc-scroll-viewport') as any;
+        const scroller = viewport.shadowRoot.querySelector('.scroll-viewport') as HTMLElement;
+        expect(scroller.clientHeight).to.be.greaterThan(0);
+
+        viewport.goToIndex(2);
+        await settle();
+        await waitMs(50);
+        await settle();
+
+        expect(viewport.activeIndex, 'active slide stays on 2').to.equal(2);
+        expect(scroller.scrollTop, 'scroll position is not reset').to.be.greaterThan(0);
+        const sidebar = shadow(view, 'cs-progress-sidebar') as any;
+        expect(sidebar.activeIndex).to.equal(2);
         view.remove();
     });
 

@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/app-shell/app-shell';
 import { clearSession, loadSession } from '../src/services/session-store';
-import { settle, shadow, shadowAll } from './helpers';
+import { settle, shadow, shadowAll, waitMs } from './helpers';
 
 async function pasteAndStart(shell: HTMLElement, urls: string[]): Promise<void> {
     const importView = shadow(shell, 'cs-import-view') as HTMLElement;
@@ -19,12 +19,17 @@ describe('clipstack import-to-watch integration', () => {
     beforeEach(() => localStorage.clear());
     afterEach(() => {
         document.querySelectorAll('cs-app-shell').forEach((node) => node.remove());
+        document.querySelectorAll('.test-host').forEach((node) => node.remove());
         clearSession();
     });
 
     it('runs the full flow: import, watch, jump, reverse, and new list', async () => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'test-host';
+        wrapper.style.height = '400px';
+        document.body.appendChild(wrapper);
         const shell = document.createElement('cs-app-shell') as any;
-        document.body.appendChild(shell);
+        wrapper.appendChild(shell);
         await settle();
 
         await pasteAndStart(shell, [
@@ -41,12 +46,13 @@ describe('clipstack import-to-watch integration', () => {
         expect(shadow(sidebar, '.count')?.textContent).to.equal('1 / 3');
         expect(loadSession()?.items.length).to.equal(3);
 
-        let jumped = -1;
-        viewport.goToIndex = (index: number): void => {
-            jumped = index;
-        };
         (shadow(sidebar, 'li.row button[data-index="2"]') as HTMLButtonElement).click();
-        expect(jumped, 'sidebar jump reaches the viewport').to.equal(2);
+        await settle();
+        await waitMs(50);
+        await settle();
+        expect(viewport.activeIndex, 'sidebar jump moves the viewport').to.equal(2);
+        const scroller = viewport.shadowRoot.querySelector('.scroll-viewport') as HTMLElement;
+        expect(scroller.scrollTop, 'the selected clip stays on screen').to.be.greaterThan(0);
 
         (shadow(sidebar, '.reverse') as HTMLButtonElement).click();
         await settle();
