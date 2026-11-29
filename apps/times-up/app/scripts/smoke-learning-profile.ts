@@ -30,8 +30,9 @@ import type { Article } from '../src/types';
             profileFileName,
             serializeLearningProfile,
         } = await import('../src/services/learning-profile');
-        const { LEARNING_SIGNALS, isSignalEnabled, loadSignalToggles, setSignalEnabled } =
-            await import('../src/services/learning-signals');
+        const { LEARNING_SIGNALS, isSignalEnabled, loadSignalToggles, setSignalEnabled } = await import(
+            '../src/services/learning-signals'
+        );
         const {
             accrueEngagement,
             decayLearnedIfDue,

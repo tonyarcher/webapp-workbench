@@ -119,8 +119,9 @@ assert(
 
 // ---- resume and deep-link targeting ----
 {
-    const { applyResumeAction, insertArticleForReveal, prepareArticleTarget, revealArticleAction } =
-        await import('../src/web-components/article-list/article-list-targets');
+    const { applyResumeAction, insertArticleForReveal, prepareArticleTarget, revealArticleAction } = await import(
+        '../src/web-components/article-list/article-list-targets'
+    );
     const article = (id: string) =>
         ({ id, published: 2, hot: 2 }) as Parameters<typeof applyResumeAction>[0]['items'][number];
     const items = [article('a1'), article('a2'), article('a3'), article('a4')];
@@ -219,8 +220,9 @@ assert(
 
 // ---- freshness label reads the view's own feeds ----
 {
-    const { describeFreshness, freshestFetchAt, scopeFeedsFor } =
-        await import('../src/web-components/article-list/article-list-helpers');
+    const { describeFreshness, freshestFetchAt, scopeFeedsFor } = await import(
+        '../src/web-components/article-list/article-list-helpers'
+    );
     const library = {
         feeds: [
             {

@@ -171,7 +171,10 @@ export interface PopularServer {
 // ---- routing ----
 
 export type View =
-    { kind: 'feed' } | { kind: 'communities' } | { kind: 'community'; communityId: number } | { kind: 'settings' };
+    | { kind: 'feed' }
+    | { kind: 'communities' }
+    | { kind: 'community'; communityId: number }
+    | { kind: 'settings' };
 
 // ---- persistence ----
 

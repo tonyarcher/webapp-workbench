@@ -139,8 +139,9 @@ import { assert } from './smoke-assert';
 
 // ---- busted cold fetch restarts instead of stranding ----
 {
-    const { queryClient, libraryKey, fetchLibrary, bustCounts, invalidateLibrary, QueryController } =
-        await import('../src/query');
+    const { queryClient, libraryKey, fetchLibrary, bustCounts, invalidateLibrary, QueryController } = await import(
+        '../src/query'
+    );
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];

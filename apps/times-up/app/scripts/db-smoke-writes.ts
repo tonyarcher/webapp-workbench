@@ -59,9 +59,7 @@ export async function runLegacyFolderPhase() {
     await resetDb();
     const legacyFolder: Folder = { id: 'legacy-folder-x', title: 'LegacyX', createdAt: 1 };
     await putFolder(legacyFolder);
-    await (
-        await getDb()
-    ).put('feeds', {
+    await (await getDb()).put('feeds', {
         id: 'feed-legacy-x',
         title: 'Legacy Feed',
         url: 'https://legacyx.example/rss',

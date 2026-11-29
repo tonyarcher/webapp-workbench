@@ -139,6 +139,7 @@ Pick a hosts-file name, e.g. `workbench.lan`:
     - Windows: `Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n10.0.0.63`tworkbench.lan"`
     - Linux/macOS: `echo '10.0.0.63 workbench.lan' | sudo tee -a /etc/hosts`
 2. In `deploy/.env`:
+
     ```
     TLS_HOSTS=workbench.lan
     WEBAUTHN_RP_ID=workbench.lan
@@ -151,10 +152,12 @@ Pick a hosts-file name, e.g. `workbench.lan`:
     - Linux: copy `ca.crt` to `/usr/local/share/ca-certificates/` then `sudo update-ca-certificates`
     - macOS: `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain deploy/gateway/certs/ca.crt`
 5. Register the origin with identity (DB rows, not code):
+
     ```sql
     INSERT INTO oauth_redirect_uris (client_id, redirect_uri)
       VALUES ('times-up', 'https://workbench.lan/times-up/') ON CONFLICT DO NOTHING;
     ```
+
     (Repeat per app origin; run with `docker compose exec postgres psql -U rss -d users`.)
 6. Browse `https://workbench.lan/`. Set `TLS_REDIRECT=1` to send port-80 stragglers to https.
 
@@ -258,17 +261,20 @@ GitHub repos for fast browsing.
    `deploy/postgres/initdb/10-gitea.sql` (the postgres image builds from
    `deploy/`, like the gateway, because remote daemons cannot use host bind
    mounts). Existing volumes need one manual step after postgres is up:
+
     ```sh
     docker compose -f deploy/docker-compose.yml up -d postgres
     docker compose -f deploy/docker-compose.yml exec postgres psql -U ${POSTGRES_USER:-rss} -d postgres -c "SELECT 'CREATE DATABASE gitea' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'gitea')\gexec"
     ```
 2. Set in `deploy/.env`:
+
     ```
     GITEA_ROOT_URL=https://<host>/git/
     GITEA_SSH_DOMAIN=<vpn-host>
     GITEA_SSH_BIND=<vpn-address>
     GITEA_SSH_PORT=2222
     ```
+
     `GITEA_SSH_BIND` defaults to `127.0.0.1`. Set it to the VPN address
     (e.g. `10.13.13.1`) or `0.0.0.0` behind a firewall, or VPN clients
     cannot reach SSH.

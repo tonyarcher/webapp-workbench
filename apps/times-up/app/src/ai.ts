@@ -37,9 +37,9 @@ function languageModel(): LanguageModelGlobal | undefined {
 function hasCreator(): boolean {
     return Boolean(
         typeof languageModel()?.create === 'function' ||
-        aiWindow.model?.create ||
-        aiWindow.ai?.languageModel?.create ||
-        typeof aiWindow.ai?.createTextSession === 'function',
+            aiWindow.model?.create ||
+            aiWindow.ai?.languageModel?.create ||
+            typeof aiWindow.ai?.createTextSession === 'function',
     );
 }
 

@@ -249,15 +249,15 @@ class ScopedSpecsTest(unittest.TestCase):
             commands = {label: argv for label, _tool, argv in entries}
 
             self.assertIn("tsc[demo]", labels)
-            self.assertIn("prettier", labels)
+            self.assertIn("biome", labels)
             self.assertIn("taplo", labels)
             self.assertIn("ruff-check", labels)
             self.assertNotIn("gitleaks", labels)
-            self.assertIn(str(source), commands["prettier"])
-            self.assertNotIn(str(config), commands["prettier"])
+            self.assertIn(str(source), commands["biome"])
+            self.assertNotIn(str(config), commands["biome"])
             self.assertIn(str(config), commands["taplo"])
             self.assertIn(str(tool), commands["ruff-check"])
-            self.assertNotIn(".", commands["prettier"])
+            self.assertNotIn(".", commands["biome"])
 
     def test_shared_tsconfig_change_checks_its_workspace(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

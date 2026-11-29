@@ -145,8 +145,9 @@ assert(
 
 // ---- per-view settings persist the reading toggles, including mark-on-scroll ----
 {
-    const { loadViewSettingsFor, saveViewSettingsFor } =
-        await import('../src/web-components/article-list/article-list-helpers');
+    const { loadViewSettingsFor, saveViewSettingsFor } = await import(
+        '../src/web-components/article-list/article-list-helpers'
+    );
     const host = {
         view: { kind: 'folder', id: 'f9' },
         listView: 'headline',

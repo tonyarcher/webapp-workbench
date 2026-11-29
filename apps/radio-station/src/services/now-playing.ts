@@ -1,7 +1,8 @@
 import type { PlaylistEntry } from '../types';
 
 export type NowPlaying =
-    { kind: 'track'; entry: PlaylistEntry; elapsedMs: number; progress: number } | { kind: 'outside' };
+    | { kind: 'track'; entry: PlaylistEntry; elapsedMs: number; progress: number }
+    | { kind: 'outside' };
 
 function weekBounds(entries: PlaylistEntry[]): { start: number; end: number } | null {
     const first = entries[0];

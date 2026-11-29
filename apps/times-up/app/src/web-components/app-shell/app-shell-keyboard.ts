@@ -55,7 +55,8 @@ export function openPalette(host: AppShellKeyboardHost): void {
 
 export function autoSyncFeedIds(route: View): string[] | undefined {
     const lib = queryClient.getQueryData(libraryKey) as
-        { feeds?: Array<{ id: string; folderIds: string[] }> } | undefined;
+        | { feeds?: Array<{ id: string; folderIds: string[] }> }
+        | undefined;
     const feeds = lib?.feeds;
     if (!feeds?.length) return undefined;
     if (route.kind === 'feed') return feeds.filter((f) => f.id === route.id).map((f) => f.id);

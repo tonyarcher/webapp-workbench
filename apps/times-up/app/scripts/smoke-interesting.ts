@@ -248,8 +248,9 @@ import { assert } from './smoke-assert';
         setItem: (k: string, v: string) => void mem.set(k, String(v)),
         removeItem: (k: string) => void mem.delete(k),
     };
-    const { accrueEngagement, loadEngagementTotals, loadWordMap } =
-        await import('../src/services/interesting-settings');
+    const { accrueEngagement, loadEngagementTotals, loadWordMap } = await import(
+        '../src/services/interesting-settings'
+    );
     accrueEngagement('Rust Performance', 4, 'a1', OPEN_READ_CAP, 'open');
     assert(loadWordMap()['rust'] === 4, 'accrual teaches the word map');
     assert(loadEngagementTotals()['a1:open'] === 4, 'accrual ledgers the lifetime total');
@@ -357,8 +358,9 @@ import { assert } from './smoke-assert';
         strictnessKeepFraction,
         strictnessMinScore,
     } = await import('../src/services/interesting-words');
-    const { loadInterestingStrictness, saveInterestingStrictness } =
-        await import('../src/services/interesting-settings');
+    const { loadInterestingStrictness, saveInterestingStrictness } = await import(
+        '../src/services/interesting-settings'
+    );
     const { emptyTextFor } = await import('../src/web-components/article-list/article-list-render');
 
     assert(DEFAULT_INTERESTING_STRICTNESS === 50, 'selectivity defaults to the middle');

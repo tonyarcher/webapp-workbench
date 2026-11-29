@@ -205,9 +205,10 @@ export async function runImageDerivationPhase(feedA: Feed) {
     );
 
     // recomputeHotIfNeeded must clean legacy image fields and bump HOT_VERSION
-    await (
-        await getDb()
-    ).put('articles', { ...storedWithImg!, image: 'https://legacy.example/old.jpg' } as unknown as Article);
+    await (await getDb()).put('articles', {
+        ...storedWithImg!,
+        image: 'https://legacy.example/old.jpg',
+    } as unknown as Article);
     await (await getDb()).put('meta', { key: 'hot-version', value: 4 });
     const { recomputeHotIfNeeded } = await import('../src/db/db-query.js');
     await recomputeHotIfNeeded();

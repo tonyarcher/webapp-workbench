@@ -17,8 +17,8 @@
         "test": "npm run test --workspaces --if-present && npm run test:scripts",
         "typecheck": "npm run typecheck --workspaces --if-present",
         "lint": "oxlint apps --disable-nested-config && npm run lint --workspaces --if-present",
-        "format": "prettier --write .",
-        "format:check": "prettier --check .",
+        "format": "biome format --write .",
+        "format:check": "biome format .",
         "verify": "python tools/verify.py --changed",
         "dev:baseball": "npm run dev -w baseball-tracker",
         "dev:times-up": "npm run dev -w times-up",
@@ -42,6 +42,7 @@
         "test:scripts": "python3 -m unittest discover -s tools -t . -p \"*_test.py\""
     },
     "devDependencies": {
+        "@biomejs/biome": "2.6.9",
         "oxlint": "^1.90.0",
         "oxlint-tsgolint": "^7.0.2005",
         "prettier": "^3.9.10",

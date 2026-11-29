@@ -30,7 +30,15 @@ export type ArtKey =
 export type SpeciesId = 'chub' | 'whitefish' | 'rainbow' | 'blueback' | 'dolly' | 'mackinaw' | 'walleye';
 
 export type EncounterId =
-    SpeciesId | 'otter' | 'osprey' | 'angler-bait' | 'angler-fly' | 'algae' | 'plankton' | 'insects' | 'bottom-life';
+    | SpeciesId
+    | 'otter'
+    | 'osprey'
+    | 'angler-bait'
+    | 'angler-fly'
+    | 'algae'
+    | 'plankton'
+    | 'insects'
+    | 'bottom-life';
 
 export type FoodId = 'algae' | 'plankton' | 'insects' | 'bottom-life';
 

@@ -14,10 +14,12 @@ Object.defineProperty(globalThis, 'document', {
 const { classifyScrollItem } = await import('vertical-scroll-component');
 const { parseLinkList } = await import('../src/services/parse-list');
 const { toScrollItem } = await import('../src/services/to-scroll-item');
-const { AUTO_ADVANCE_KEY, loadAutoAdvance, parseSession, saveAutoAdvance, serializeSession } =
-    await import('../src/services/session-store');
-const { watchedOEmbedIndex, playerInfoFromPayload, resolveTiktokOEmbed } =
-    await import('../src/services/resolve-oembed');
+const { AUTO_ADVANCE_KEY, loadAutoAdvance, parseSession, saveAutoAdvance, serializeSession } = await import(
+    '../src/services/session-store'
+);
+const { watchedOEmbedIndex, playerInfoFromPayload, resolveTiktokOEmbed } = await import(
+    '../src/services/resolve-oembed'
+);
 
 function assert(cond: unknown, msg: string): void {
     if (!cond) throw new Error(`FAIL: ${msg}`);

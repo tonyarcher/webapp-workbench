@@ -38,7 +38,7 @@ style:
         # Extra rule ktlint does not cover, so detekt owns it. Named constants,
         # property defaults, annotations, ranges and enum entries are not magic.
         active: true
-        ignoreNumbers: ['-1', '0', '1', '2']
+        ignoreNumbers: ["-1", "0", "1", "2"]
         ignoreHashCodeFunction: true
         ignoreExtensionFunctions: true
         ignoreNamedArgument: true

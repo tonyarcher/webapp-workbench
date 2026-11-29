@@ -355,18 +355,13 @@ def specs(
     config = str(root / ".sqlfluff")
     flag = ["-F"] if fix else []
     edit = ["-w"] if fix else ["-d"]
-    prettier_paths = by_suffix(files, PRETTIER)
+    biome_paths = by_suffix(files, PRETTIER)
+    biome_head = ["biome", "format"] + (["--write"] if fix else [])
+    biome_dot = biome_head + ["."]
     prettier = (
-        multi(
-            "prettier",
-            "prettier",
-            ["prettier", "--write" if fix else "--check"],
-            prettier_paths,
-        )
+        multi("biome", "biome", biome_head, biome_paths)
         if scoped
-        else [
-            ("prettier", "prettier", ["prettier", "--write" if fix else "--check", "."])
-        ]
+        else [("biome", "biome", biome_dot)]
     )
     typechecks = (
         workspace_typechecks(root, files)

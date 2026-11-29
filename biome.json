@@ -1,0 +1,54 @@
+{
+    "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+    "files": {
+        "ignoreUnknown": true,
+        "includes": [
+            "**",
+            "!**/node_modules/**",
+            "!**/dist/**",
+            "!**/dist-server/**",
+            "!**/.output/**",
+            "!**/coverage/**",
+            "!**/data/**",
+            "!**/public/**",
+            "!**/*.gen.ts",
+            "!**/generated/**",
+            "!**/*.min.js",
+            "!**/package-lock.json",
+            "!deploy/nginx/default.conf",
+            "!deploy/grafana/provisioning/dashboards/**",
+            "!**/.gradle/**",
+            "!**/.kotlin/**",
+            "!**/smoke-mutations.ts"
+        ]
+    },
+    "formatter": {
+        "enabled": true,
+        "indentStyle": "space",
+        "indentWidth": 4,
+        "lineWidth": 120,
+        "lineEnding": "lf"
+    },
+    "javascript": {
+        "formatter": {
+            "quoteStyle": "single",
+            "jsxQuoteStyle": "double",
+            "quoteProperties": "asNeeded",
+            "trailingCommas": "all",
+            "semicolons": "always",
+            "arrowParentheses": "always",
+            "bracketSpacing": true,
+            "bracketSameLine": false
+        }
+    },
+    "json": {
+        "formatter": {
+            "trailingCommas": "none"
+        }
+    },
+    "css": {
+        "formatter": {
+            "quoteStyle": "single"
+        }
+    }
+}

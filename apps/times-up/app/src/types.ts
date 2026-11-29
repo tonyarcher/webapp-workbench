@@ -33,7 +33,8 @@ export interface Feed {
 }
 
 export type SnapshotSource =
-    { kind: 'saved'; articleId: string } | { kind: 'board'; boardId: string; articleId: string };
+    | { kind: 'saved'; articleId: string }
+    | { kind: 'board'; boardId: string; articleId: string };
 
 export interface Article {
     id: string;
@@ -215,7 +216,8 @@ export interface EditionSection {
     articleIds: string[];
     excerpts?: EditionExcerpt[] | undefined;
     scores?:
-        { worthy: number; interest: number; newness?: number | undefined; popularity?: number | undefined } | undefined;
+        | { worthy: number; interest: number; newness?: number | undefined; popularity?: number | undefined }
+        | undefined;
     verified?: boolean | undefined;
     delta?: 'new' | 'steady' | undefined;
 }
