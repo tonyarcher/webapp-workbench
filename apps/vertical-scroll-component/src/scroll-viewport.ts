@@ -9,7 +9,6 @@ const WHEEL_THRESHOLD_PX = 40;
 const WHEEL_COOLDOWN_MS = 900;
 const PREFETCH_LOOKAHEAD = 3;
 const DRAG_THRESHOLD_PX = 40;
-const SLIDE_WINDOW = 2;
 const VIEWPORT_PLAY_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" fill="currentColor"/></svg>`;
 const VIEWPORT_PAUSE_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 5h3.5v14H7ZM13.5 5H17v14h-3.5Z" fill="currentColor"/></svg>`;
 
@@ -322,12 +321,23 @@ export class ScrollViewport extends VscElement {
             );
         }
         if (index >= this._items.length - PREFETCH_LOOKAHEAD) this.onNearEnd();
-        // trigger re-render for activeIndex change
-        this.invalidate('activeIndex', index);
+        this.updateActive();
     }
 
     private onNearEnd(): void {
         this.dispatchEvent(new CustomEvent('near-end', { bubbles: true, composed: true }));
+    }
+
+    /** Update active styling and slide props without rebuilding slides. */
+    private updateActive(): void {
+        const inners = this.root.querySelectorAll('.slide-inner');
+        inners.forEach((inner, index) => {
+            const active = index === this._activeIndex;
+            inner.classList.toggle('active', active);
+            const slide = inner.querySelector('vsc-scroll-slide') as any;
+            if (slide) slide.active = active;
+        });
+        // no full re-render; chrome is updated imperatively when needed
     }
 
     private onDragMove = (move: PointerEvent): void => {
@@ -484,8 +494,8 @@ export class ScrollViewport extends VscElement {
 
     private renderSlides(): Node {
         const count = this._items.length;
-        const from = Math.max(0, this._activeIndex - SLIDE_WINDOW);
-        const to = Math.min(count - 1, this._activeIndex + SLIDE_WINDOW);
+        const from = 0;
+        const to = count - 1;
 
         const viewport = document.createElement('div');
         viewport.className = `scroll-viewport${this._dragging ? ' dragging' : ''}`;
