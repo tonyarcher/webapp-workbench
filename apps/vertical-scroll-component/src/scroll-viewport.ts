@@ -29,6 +29,7 @@ export class ScrollViewport extends VscElement {
     private _playing = false;
 
     private viewport: HTMLElement | null = null;
+    private chromeEl: HTMLElement | null = null;
     private wheelDelta = 0;
     private lastWheelMove = 0;
     private dragStartY = 0;
@@ -328,6 +329,14 @@ export class ScrollViewport extends VscElement {
         this.dispatchEvent(new CustomEvent('near-end', { bubbles: true, composed: true }));
     }
 
+    /** Rebuild only the chrome, leaving slides intact. */
+    private updateChrome(): void {
+        const chrome = this.chromeEl;
+        if (!chrome) return;
+        const fresh = this.renderChrome();
+        chrome.replaceChildren(...Array.from(fresh.children));
+    }
+
     /** Update active styling and slide props without rebuilding slides. */
     private updateActive(): void {
         const inners = this.root.querySelectorAll('.slide-inner');
@@ -374,7 +383,7 @@ export class ScrollViewport extends VscElement {
         const active = this.root.querySelector('.slide-inner.active');
         if (active && event.composedPath().includes(active)) {
             this._playing = event.detail.playing;
-            this.invalidate('playing', !event.detail.playing);
+            this.updateChrome();
         }
     }
 
@@ -462,7 +471,7 @@ export class ScrollViewport extends VscElement {
         return section;
     }
 
-    private renderChrome(): Node {
+    private renderChrome(): HTMLElement {
         const chrome = document.createElement('div');
         chrome.className = 'feed-chrome';
 
@@ -519,7 +528,9 @@ export class ScrollViewport extends VscElement {
         viewport.appendChild(slides);
 
         const wrap = document.createElement('div');
-        wrap.append(viewport, this.renderChrome());
+        const chrome = this.renderChrome();
+        this.chromeEl = chrome;
+        wrap.append(viewport, chrome);
         return wrap;
     }
 
