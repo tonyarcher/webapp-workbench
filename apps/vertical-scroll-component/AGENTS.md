@@ -8,6 +8,8 @@ Shared TypeScript / Lit / CSS / workflow: repo-root `AGENTS.md`.
 - This is a scroller primitive shared by more than one app. It carries no
   app-specific feed, import, or account UI. Consumers map their own types onto
   `ScrollItem`; do not absorb an app screen here.
+- **Lit is banned here.** This package is vanilla DOM + `VscElement`. Do not
+  import `lit` or add it back to `package.json`.
 - Importing the package must register the custom elements, via the side-effect
   imports in `src/index.ts`. A type-only import gets tree-shaken and nothing
   renders.

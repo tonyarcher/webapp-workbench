@@ -1,50 +1,148 @@
-import { LitElement, html, svg, unsafeCSS } from 'lit';
-import type { TemplateResult } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
-import { ref } from 'lit/directives/ref.js';
+import { VscElement } from './element';
 import { resolveVideoUrl, shouldEmitTimeEnded } from './media';
-import { embedPosterFor, embedProviderForUrl, embedUrlFor } from './embeds';
+import { embedProviderForUrl, embedUrlFor } from './embeds';
 import { playedCommands, syncCommands } from './embed-playback';
 import { VideoAutoAdvance } from './media-video-auto-advance';
 import type { EmbedCommand } from './embeds/types';
-import { safeUrl } from './url';
+
 import { getSoundOn, setSoundOn, subscribeSound } from './sound';
 import type { ScrollItem } from './types';
 import styles from './media-video.css?inline';
+import { renderMediaVideo } from './media-video-render';
 
-const SOUND_ON_ICON = svg`<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 8v4h3l4 3.5v-11L6 8H3Zm10.5 2a3 3 0 0 0-1.5-2.6v5.2a3 3 0 0 0 1.5-2.6Zm-1.5-5.8v1.7a4.8 4.8 0 0 1 0 8.2v1.7a6.5 6.5 0 0 0 0-11.6Z" fill="currentColor"/></svg>`;
-const SOUND_OFF_ICON = svg`<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 8v4h3l4 3.5v-11L6 8H3Zm13.3-.3L15 9l-1.3-1.3-.9.9L14.1 10l-1.3 1.3.9.9L15 10.9l1.3 1.3.9-.9L15.9 10l1.3-1.3-.9-.9Z" fill="currentColor"/></svg>`;
+export class ScrollMediaVideo extends VscElement {
+    static override styles = styles;
 
-@customElement('vsc-media-video')
-export class ScrollMediaVideo extends LitElement {
-    static override styles = unsafeCSS(styles);
+    public _item!: ScrollItem;
+    public _active = false;
+    public _autoAdvance = false;
 
-    @property({ attribute: false }) item!: ScrollItem;
-    @property({ attribute: false }) active = false;
-    @property({ attribute: false }) autoAdvance = false;
+    public _soundOn = getSoundOn();
+    public _src: string | null = null;
+    public _poster: string | null = null;
+    public _candidates: string[] = [];
+    public _resolveFailed = false;
+    public _playing = false;
+    public _embedTime = 0;
+    public _embedDuration = 0;
 
-    @state() private soundOn = getSoundOn();
-    @state() private src: string | null = null;
-    @state() private poster: string | null = null;
-    @state() private candidates: string[] = [];
-    @state() resolveFailed = false;
-    @state() playing = false;
-    @state() private embedTime = 0;
-    @state() private embedDuration = 0;
-
-    private video: HTMLVideoElement | null = null;
-    private videoSync: (() => void) | null = null;
-    private iframe: HTMLIFrameElement | null = null;
-    private stage: HTMLElement | null = null;
-    private embedReady = false;
-    private unsubscribeSound: (() => void) | null = null;
-    private resolveToken = 0;
+    public video: HTMLVideoElement | null = null;
+    public videoSync: (() => void) | null = null;
+    public iframe: HTMLIFrameElement | null = null;
+    public stage: HTMLElement | null = null;
+    public embedReady = false;
+    public unsubscribeSound: (() => void) | null = null;
+    public resolveToken = 0;
     naturalEnded = false;
     sawPlaybackProgress = false;
-    private readonly auto = new VideoAutoAdvance(this);
+    public seeking = false;
+    public readonly auto = new VideoAutoAdvance(this as any);
 
-    private setPlaying(next: boolean): void {
-        if (this.playing === next) return;
+    get item(): ScrollItem {
+        return this._item;
+    }
+    set item(next: ScrollItem) {
+        const old = this._item;
+        this._item = next;
+        this.invalidate('item', old);
+    }
+
+    get active(): boolean {
+        return this._active;
+    }
+    set active(next: boolean) {
+        const old = this._active;
+        this._active = next;
+        this.invalidate('active', old);
+    }
+
+    get autoAdvance(): boolean {
+        return this._autoAdvance;
+    }
+    set autoAdvance(next: boolean) {
+        const old = this._autoAdvance;
+        this._autoAdvance = next;
+        this.invalidate('autoAdvance', old);
+    }
+
+    get soundOn(): boolean {
+        return this._soundOn;
+    }
+    set soundOn(next: boolean) {
+        const old = this._soundOn;
+        this._soundOn = next;
+        this.invalidate('soundOn', old);
+    }
+
+    get src(): string | null {
+        return this._src;
+    }
+    set src(next: string | null) {
+        const old = this._src;
+        this._src = next;
+        this.invalidate('src', old);
+    }
+
+    get poster(): string | null {
+        return this._poster;
+    }
+    set poster(next: string | null) {
+        const old = this._poster;
+        this._poster = next;
+        this.invalidate('poster', old);
+    }
+
+    get candidates(): string[] {
+        return this._candidates;
+    }
+    set candidates(next: string[]) {
+        const old = this._candidates;
+        this._candidates = next;
+        this.invalidate('candidates', old);
+    }
+
+    get resolveFailed(): boolean {
+        return this._resolveFailed;
+    }
+    set resolveFailed(next: boolean) {
+        const old = this._resolveFailed;
+        this._resolveFailed = next;
+        this.invalidate('resolveFailed', old);
+    }
+
+    get playing(): boolean {
+        return this._playing;
+    }
+    set playing(next: boolean) {
+        const old = this._playing;
+        this._playing = next;
+        this.invalidate('playing', old);
+    }
+
+    get embedTime(): number {
+        return this._embedTime;
+    }
+    set embedTime(next: number) {
+        this._embedTime = next;
+        // Avoid a full re-render while dragging the seek bar: updating the
+        // value here would rebuild the input and steal focus.
+        const input = this.root.querySelector('.seek-input') as HTMLInputElement | null;
+        if (input) input.value = String(next);
+        const times = this.root.querySelectorAll('.seek-time');
+        if (times[0]) times[0].textContent = this.formatTime(next);
+    }
+
+    get embedDuration(): number {
+        return this._embedDuration;
+    }
+    set embedDuration(next: number) {
+        const old = this._embedDuration;
+        this._embedDuration = next;
+        this.invalidate('embedDuration', old);
+    }
+
+    public setPlaying(next: boolean): void {
+        if (this._playing === next) return;
         this.playing = next;
         this.auto.syncPhoto();
         this.dispatchEvent(
@@ -53,12 +151,13 @@ export class ScrollMediaVideo extends LitElement {
     }
 
     togglePlay(): void {
-        if (!this.active) return;
-        if (embedUrlFor(this.embedSource(), this.embedOptions())) {
+        if (!this._active) return;
+        const embedUrl = embedUrlFor(this.embedSource(), this.embedOptions());
+        if (embedUrl) {
             const win = this.iframe?.contentWindow;
             const provider = embedProviderForUrl(this.embedSource());
             if (!win || !provider?.commandPlayer) return;
-            if (this.playing) {
+            if (this._playing) {
                 provider.commandPlayer(win, 'pause');
                 this.setPlaying(false);
             } else {
@@ -79,18 +178,11 @@ export class ScrollMediaVideo extends LitElement {
             this.syncEmbedPlayback();
         });
         window.addEventListener('message', this.onEmbedMessage);
-        // The ref directive does not re-fire when the same node is moved
-        // and reconnected without a template-part change; rebind live
-        // media so toggle/sound/updated keep working after a DOM move.
-        const live = this.shadowRoot?.querySelector('video');
+        const live = this.root.querySelector('video');
         if (live && !this.video) this.onVideoRef(live);
-        const liveFrame = this.shadowRoot?.querySelector('iframe.media-iframe');
+        const liveFrame = this.root.querySelector('iframe.media-iframe');
         if (liveFrame && !this.iframe) {
-            this.onIframeRef(liveFrame);
-            // The iframe is already loaded (its content persists across the
-            // move), so treat it as ready; otherwise embed commands stay
-            // blocked behind embedReady=false until a ready event that may
-            // never resend.
+            this.onIframeRef(liveFrame as HTMLIFrameElement);
             this.onIframeLoad();
         }
     }
@@ -112,26 +204,20 @@ export class ScrollMediaVideo extends LitElement {
         this.resolveToken++;
     }
 
-    /**
-     * Embeds are classified from either field (`classifyScrollItem` checks
-     * `url` so a Link post whose page is an embed site still becomes a
-     * video slide). The player must read the same pair or those slides
-     * render as "Video unavailable".
-     */
     embedSource(): string | null {
-        return this.item?.videoUrl ?? this.item?.url ?? null;
+        return this._item?.videoUrl ?? this._item?.url ?? null;
     }
 
     embedOptions(): { loop: boolean } {
-        return { loop: !this.autoAdvance };
+        return { loop: !this._autoAdvance };
     }
 
-    private isSameEmbed(prev: ScrollItem | undefined, prevAutoAdvance: boolean, nextEmbed: string | null): boolean {
+    public isSameEmbed(prev: ScrollItem | undefined, prevAutoAdvance: boolean, nextEmbed: string | null): boolean {
         const prevEmbed = embedUrlFor(prev?.videoUrl ?? prev?.url ?? null, { loop: !prevAutoAdvance });
         return !!prevEmbed && prevEmbed === nextEmbed;
     }
 
-    private resetPlaybackState(): void {
+    public resetPlaybackState(): void {
         this.auto.reset();
         this.src = null;
         this.poster = null;
@@ -145,9 +231,9 @@ export class ScrollMediaVideo extends LitElement {
         this.sawPlaybackProgress = false;
     }
 
-    private resolveNativeSource(): void {
+    public resolveNativeSource(): void {
         const token = ++this.resolveToken;
-        const resolved = resolveVideoUrl(this.item?.videoUrl ?? this.item?.url ?? null);
+        const resolved = resolveVideoUrl(this._item?.videoUrl ?? this._item?.url ?? null);
         if (token !== this.resolveToken) return;
         this.src = resolved.src;
         this.poster = resolved.poster;
@@ -155,10 +241,12 @@ export class ScrollMediaVideo extends LitElement {
         this.resolveFailed = resolved.src === null;
     }
 
-    override willUpdate(changed: Map<string, unknown>): void {
+    protected override willUpdate(changed: ReadonlyMap<string, unknown>): void {
         if (!changed.has('item') && !changed.has('autoAdvance')) return;
-        const prev = (changed.get('item') as ScrollItem | undefined) ?? this.item;
-        const prevAutoAdvance = changed.has('autoAdvance') ? (changed.get('autoAdvance') as boolean) : this.autoAdvance;
+        const prev = (changed.get('item') as ScrollItem | undefined) ?? this._item;
+        const prevAutoAdvance = changed.has('autoAdvance')
+            ? (changed.get('autoAdvance') as boolean)
+            : this._autoAdvance;
         const nextEmbed = embedUrlFor(this.embedSource(), this.embedOptions());
         if (this.isSameEmbed(prev, prevAutoAdvance, nextEmbed)) return;
         this.resetPlaybackState();
@@ -166,10 +254,10 @@ export class ScrollMediaVideo extends LitElement {
         this.resolveNativeSource();
     }
 
-    override updated(changed: Map<string, unknown>): void {
+    protected override updated(changed: ReadonlyMap<string, unknown>): void {
         if (!this.isConnected) return;
         if (changed.has('active') || changed.has('src') || changed.has('soundOn')) {
-            if (this.active) {
+            if (this._active) {
                 void this.video?.play().catch(() => {});
             } else {
                 this.video?.pause();
@@ -177,8 +265,8 @@ export class ScrollMediaVideo extends LitElement {
             this.syncEmbedPlayback();
         }
         if (changed.has('active')) this.applyEmbedScale();
-        if (changed.has('active') && this.active) this.naturalEnded = false;
-        if (changed.has('active') && !this.active) {
+        if (changed.has('active') && this._active) this.naturalEnded = false;
+        if (changed.has('active') && !this._active) {
             this.embedTime = 0;
             this.embedDuration = 0;
         }
@@ -194,9 +282,7 @@ export class ScrollMediaVideo extends LitElement {
         }
     }
 
-    /** Stable identity so the ref directive only fires on attach/detach. */
-    private readonly onIframeRef = (el: Element | undefined): void => {
-        const iframe = (el as HTMLIFrameElement | undefined) ?? null;
+    public onIframeRef(iframe: HTMLIFrameElement | null): void {
         if (iframe === this.iframe) return;
         this.iframe = iframe;
         this.embedReady = false;
@@ -204,149 +290,23 @@ export class ScrollMediaVideo extends LitElement {
             this.applyEmbedScale();
             this.syncEmbedPlayback();
         }
-    };
+    }
 
-    /** Stable identity so the ref directive only fires on attach/detach. */
-    private readonly onStageRef = (el: Element | undefined): void => {
-        const stage = (el as HTMLElement | undefined) ?? null;
+    public onStageRef(stage: HTMLElement | null): void {
         if (stage === this.stage) return;
         this.stage = stage;
         this.applyEmbedScale();
-    };
-
-    /**
-     * TikTok's embed card is a fixed 325px-wide white card. Scale it so the
-     * 9:16 video fills the slide height; the white card-info below the video
-     * overflows the iframe viewport and is cropped. The center tap overlay
-     * keeps the wheel from scrolling the iframe internally (which would
-     * fight the viewport paging); left/right edges stay clickable so
-     * photo-carousel chevrons work.
-     */
-    private applyEmbedScale(): void {
-        const iframe = this.iframe;
-        const stage = this.stage;
-        const aspect = embedProviderForUrl(this.embedSource())?.iframeAspect;
-        if (!iframe || !stage || !aspect || stage.clientHeight === 0) return;
-        const CARD_WIDTH = 325;
-        const videoHeight = CARD_WIDTH / aspect;
-        // iframe is taller than the video so the white card-info sits below
-        // the viewport (no internal scrollbar); the parent clips it.
-        const iframeHeight = videoHeight + 280;
-        const scale = Math.min(stage.clientHeight / videoHeight, stage.clientWidth / CARD_WIDTH);
-        iframe.style.width = `${CARD_WIDTH}px`;
-        iframe.style.height = `${iframeHeight}px`;
-        iframe.style.transform = `translateX(-50%) scale(${scale})`;
     }
 
-    private sendCommands(commands: readonly EmbedCommand[]): void {
-        const win = this.iframe?.contentWindow;
-        const provider = embedProviderForUrl(this.embedSource());
-        if (!win || !provider?.commandPlayer) return;
-        for (const command of commands) provider.commandPlayer(win, command);
-    }
-
-    private handleParsedMessage(parsed: import('./embeds/types').EmbedPlayerEvent | null): boolean {
-        if (!parsed) return false;
-        if (parsed.type === 'ready') {
-            this.embedReady = true;
-            this.syncEmbedPlayback();
-            return true;
-        }
-        if (parsed.type === 'playing') {
-            this.sawPlaybackProgress = true;
-            this.auto.clearUnavailableTimer();
-            this.setPlaying(true);
-            if (this.active) this.sendCommands(playedCommands(this.soundOn));
-        }
-        if (parsed.type === 'paused') this.setPlaying(false);
-        if (parsed.type === 'ended') {
-            this.setPlaying(false);
-            this.auto.emitEnded();
-        }
-        if (parsed.type === 'time' && !this.seeking) {
-            const previousTime = this.embedTime;
-            this.embedTime = parsed.currentTime;
-            this.embedDuration = parsed.duration;
-            this.sawPlaybackProgress = true;
-            this.auto.clearUnavailableTimer();
-            const endedByTime =
-                this.autoAdvance &&
-                this.active &&
-                (shouldEmitTimeEnded(parsed.currentTime, parsed.duration) ||
-                    (previousTime >= parsed.duration - 1.5 && parsed.currentTime <= 1 && parsed.duration > 0));
-            if (endedByTime) {
-                this.auto.emitEnded();
-            }
-        }
-        return true;
-    }
-
-    private readonly onEmbedMessage = (event: MessageEvent): void => {
-        if (!this.iframe || event.source !== this.iframe.contentWindow) return;
-        const provider = embedProviderForUrl(this.embedSource());
-        const parsed = provider?.parsePlayerMessage?.(event.data);
-        if (this.handleParsedMessage(parsed ?? null)) return;
-        if (!provider?.isPlayerReadyMessage?.(event.data)) return;
-        this.embedReady = true;
-        this.syncEmbedPlayback();
-    };
-
-    private onIframeLoad(): void {
-        // player/v1 sometimes plays from autoplay=1 before posting ready;
-        // treat load as ready enough to send mute/play.
-        this.embedReady = true;
-        this.syncEmbedPlayback();
-    }
-
-    /**
-     * Drive a scriptable embed (TikTok player/v1) via postMessage. The command
-     * order lives in embed-playback so it stays unit-tested.
-     */
-    private syncEmbedPlayback(): void {
-        const provider = embedProviderForUrl(this.embedSource());
-        if (!this.iframe?.contentWindow || !provider?.commandPlayer || !this.embedReady) return;
-        this.sendCommands(syncCommands(this.active, this.soundOn));
-        this.setPlaying(this.active);
-    }
-
-    /** Advance to the next candidate when a source fails to load. */
-    private onVideoError(): void {
-        if (this.candidates.length > 1) {
-            const next = this.candidates.slice(1);
-            this.candidates = next;
-            this.src = next[0] ?? null;
-            return;
-        }
-        this.resolveFailed = true;
-        this.auto.syncUnavailable();
-    }
-
-    private onRetry(): void {
-        this.auto.clearUnavailableTimer();
-        this.resolveFailed = false;
-        this.src = null;
-        this.candidates = [];
-        const token = ++this.resolveToken;
-        const resolved = resolveVideoUrl(this.item?.videoUrl ?? null);
-        if (token !== this.resolveToken) return;
-        this.src = resolved.src;
-        this.poster = resolved.poster;
-        this.candidates = resolved.candidates;
-        this.resolveFailed = resolved.src === null;
-        this.auto.syncUnavailable();
-    }
-
-    /** Stable identity so the ref directive only fires on attach/detach. */
-    private readonly onVideoRef = (el: Element | undefined): void => {
+    public onVideoRef(video: HTMLVideoElement | null): void {
         if (this.video && this.videoSync) {
             this.video.removeEventListener('play', this.videoSync);
             this.video.removeEventListener('pause', this.videoSync);
         }
-        const video = (el as HTMLVideoElement | null) ?? null;
         this.video = video;
         this.videoSync = null;
         if (video) {
-            video.muted = !this.soundOn;
+            video.muted = !this._soundOn;
             const sync = (): void => {
                 if (!this.isConnected) return;
                 if (!video.paused) {
@@ -359,25 +319,131 @@ export class ScrollMediaVideo extends LitElement {
             video.addEventListener('play', sync);
             video.addEventListener('pause', sync);
             sync();
-            if (this.active && this.isConnected) void video.play().catch(() => {});
+            if (this._active && this.isConnected) void video.play().catch(() => {});
         }
+    }
+
+    public applyEmbedScale(): void {
+        const iframe = this.iframe;
+        const stage = this.stage;
+        const aspect = embedProviderForUrl(this.embedSource())?.iframeAspect;
+        if (!iframe || !stage || !aspect || stage.clientHeight === 0) return;
+        const CARD_WIDTH = 325;
+        const videoHeight = CARD_WIDTH / aspect;
+        const iframeHeight = videoHeight + 280;
+        const scale = Math.min(stage.clientHeight / videoHeight, stage.clientWidth / CARD_WIDTH);
+        iframe.style.width = `${CARD_WIDTH}px`;
+        iframe.style.height = `${iframeHeight}px`;
+        iframe.style.transform = `translateX(-50%) scale(${scale})`;
+    }
+
+    public sendCommands(commands: readonly EmbedCommand[]): void {
+        const win = this.iframe?.contentWindow;
+        const provider = embedProviderForUrl(this.embedSource());
+        if (!win || !provider?.commandPlayer) return;
+        for (const command of commands) provider.commandPlayer(win, command);
+    }
+
+    public handleParsedMessage(parsed: any): boolean {
+        if (!parsed) return false;
+        if (parsed.type === 'ready') {
+            this.embedReady = true;
+            this.syncEmbedPlayback();
+            return true;
+        }
+        if (parsed.type === 'playing') {
+            this.sawPlaybackProgress = true;
+            this.auto.clearUnavailableTimer();
+            this.setPlaying(true);
+            if (this._active) this.sendCommands(playedCommands(this._soundOn));
+        }
+        if (parsed.type === 'paused') this.setPlaying(false);
+        if (parsed.type === 'ended') {
+            this.setPlaying(false);
+            this.auto.emitEnded();
+        }
+        if (parsed.type === 'time' && !this.seeking) {
+            const previousTime = this._embedTime;
+            this.embedTime = parsed.currentTime;
+            this.embedDuration = parsed.duration;
+            this.sawPlaybackProgress = true;
+            this.auto.clearUnavailableTimer();
+            const endedByTime =
+                this._autoAdvance &&
+                this._active &&
+                (shouldEmitTimeEnded(parsed.currentTime, parsed.duration) ||
+                    (previousTime >= parsed.duration - 1.5 && parsed.currentTime <= 1 && parsed.duration > 0));
+            if (endedByTime) this.auto.emitEnded();
+        }
+        return true;
+    }
+
+    public onEmbedMessage = (event: MessageEvent): void => {
+        if (!this.iframe || event.source !== this.iframe.contentWindow) return;
+        const provider = embedProviderForUrl(this.embedSource());
+        const parsed = provider?.parsePlayerMessage?.(event.data);
+        if (this.handleParsedMessage(parsed ?? null)) return;
+        if (!provider?.isPlayerReadyMessage?.(event.data)) return;
+        this.embedReady = true;
+        this.syncEmbedPlayback();
     };
 
-    private seeking = false;
+    public onIframeLoad(): void {
+        this.embedReady = true;
+        this.syncEmbedPlayback();
+    }
 
-    private onEmbedTap(event: Event): void {
+    public onVideoEnded(): void {
+        this.setPlaying(false);
+        this.auto.emitEnded();
+    }
+
+    public syncEmbedPlayback(): void {
+        const provider = embedProviderForUrl(this.embedSource());
+        if (!this.iframe?.contentWindow || !provider?.commandPlayer || !this.embedReady) return;
+        this.sendCommands(syncCommands(this._active, this._soundOn));
+        this.setPlaying(this._active);
+    }
+
+    public onVideoError(): void {
+        if (this._candidates.length > 1) {
+            const next = this._candidates.slice(1);
+            this.candidates = next;
+            this.src = next[0] ?? null;
+            return;
+        }
+        this.resolveFailed = true;
+        this.auto.syncUnavailable();
+    }
+
+    public onRetry(): void {
+        this.auto.clearUnavailableTimer();
+        this.resolveFailed = false;
+        this.src = null;
+        this.candidates = [];
+        const token = ++this.resolveToken;
+        const resolved = resolveVideoUrl(this._item?.videoUrl ?? null);
+        if (token !== this.resolveToken) return;
+        this.src = resolved.src;
+        this.poster = resolved.poster;
+        this.candidates = resolved.candidates;
+        this.resolveFailed = resolved.src === null;
+        this.auto.syncUnavailable();
+    }
+
+    public onEmbedTap(event: Event): void {
         event.preventDefault();
         event.stopPropagation();
         this.togglePlay();
     }
 
-    private onSeekInput(event: Event): void {
+    public onSeekInput(event: Event): void {
         event.stopPropagation();
         this.seeking = true;
         this.embedTime = Number((event.target as HTMLInputElement).value);
     }
 
-    private onSeekCommit(event: Event): void {
+    public onSeekCommit(event: Event): void {
         event.stopPropagation();
         const win = this.iframe?.contentWindow;
         const provider = embedProviderForUrl(this.embedSource());
@@ -387,21 +453,21 @@ export class ScrollMediaVideo extends LitElement {
         if (win && provider?.seekPlayer) provider.seekPlayer(win, seconds);
     }
 
-    private formatTime(seconds: number): string {
+    public formatTime(seconds: number): string {
         if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
         const whole = Math.floor(seconds);
         return `${Math.floor(whole / 60)}:${(whole % 60).toString().padStart(2, '0')}`;
     }
 
-    private onToggleSound(event: Event): void {
+    public onToggleSound(event: Event): void {
         event.preventDefault();
         event.stopPropagation();
-        const next = !this.soundOn;
+        const next = !this._soundOn;
         setSoundOn(next);
         const video = this.video;
         if (video) {
             video.muted = !next;
-            if (next && this.active) void video.play().catch(() => {});
+            if (next && this._active) void video.play().catch(() => {});
         }
         const win = this.iframe?.contentWindow;
         const provider = embedProviderForUrl(this.embedSource());
@@ -410,85 +476,19 @@ export class ScrollMediaVideo extends LitElement {
         }
     }
 
-    private renderEmbedFrame(embedUrl: string, providerName: string | undefined, policy: string): TemplateResult {
-        return html`<div class="embed-frame${this.embedFrameClass()}">
-            <iframe
-                class="media-iframe"
-                src=${embedUrl}
-                title="${providerName ?? 'embedded'} video"
-                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                scrolling="no"
-                referrerpolicy=${policy}
-                @load=${this.onIframeLoad}
-                ${ref(this.onIframeRef)}
-            ></iframe>
-        </div>`;
-    }
-
-    private embedFrameClass(): string {
+    public embedFrameClass(): string {
         const provider = embedProviderForUrl(this.embedSource());
         const framed = provider?.iframeAspect ? ' framed' : '';
         const portrait = provider?.name === 'tiktok' || provider?.name === 'instagram' ? ' portrait' : '';
         return `${framed}${portrait}`;
     }
 
-    private renderEmbedControls(): TemplateResult {
-        if (!embedProviderForUrl(this.embedSource())?.commandPlayer) return html``;
-        return html`<button class="embed-tap" aria-label=${this.playing ? 'Pause video' : 'Play video'} @click=${this.onEmbedTap}></button>
-            <button class="sound-button${this.soundOn ? ' on' : ''}" aria-label=${this.soundOn ? 'Mute video' : 'Unmute video'} @click=${this.onToggleSound}>${this.soundOn ? SOUND_ON_ICON : SOUND_OFF_ICON}</button>
-            ${this.renderSeekBar()}`;
-    }
-
-    private renderSeekBar(): TemplateResult {
-        if (this.embedDuration <= 0) return html``;
-        return html`<div class="seek-bar">
-            <span class="seek-time">${this.formatTime(this.embedTime)}</span>
-            <input class="seek-input" type="range" min="0" max=${this.embedDuration} step="0.1" .value=${String(this.embedTime)} aria-label="Seek" @pointerdown=${(event: Event) => event.stopPropagation()} @input=${this.onSeekInput} @change=${this.onSeekCommit}>
-            <span class="seek-time">${this.formatTime(this.embedDuration)}</span>
-        </div>`;
-    }
-
-    private renderEmbedPlaceholder(poster: string | null): TemplateResult {
-        return html`<div class="embed-placeholder">${poster ? html`<img class="embed-poster" src=${poster} alt="" loading="lazy">` : html``}</div>`;
-    }
-
-    private renderEmbed(embedUrl: string): TemplateResult {
-        const videoUrl = this.embedSource();
-        const provider = embedProviderForUrl(videoUrl);
-        const poster = this.item?.thumbnailUrl ?? embedPosterFor(videoUrl);
-        return html`<div class="media-stage embed" ${ref(this.onStageRef)}>
-            ${this.active ? html`${this.renderEmbedFrame(embedUrl, provider?.name, provider?.iframeReferrerPolicy ?? 'no-referrer')}${this.renderEmbedControls()}` : this.renderEmbedPlaceholder(poster)}
-        </div>`;
-    }
-
-    private onVideoEnded(): void {
-        this.setPlaying(false);
-        this.auto.emitEnded();
-    }
-
-    private renderNativeMedia(original: string | null): TemplateResult {
-        if (this.resolveFailed)
-            return html`<div class="video-fallback"><p class="fallback-text">Video unavailable</p><div class="fallback-actions"><button class="fallback-button" @click=${this.onRetry}>Retry</button>${original ? html`<a class="fallback-link" href=${original} target="_blank" rel="noopener noreferrer">Open original ↗</a>` : html``}</div></div>`;
-        if (this.src)
-            return html`<video class="media-video" src=${this.src} poster=${this.poster ?? ''} playsinline ?loop=${!this.autoAdvance} preload="metadata" controls @error=${this.onVideoError} @ended=${this.onVideoEnded} ${ref(this.onVideoRef)}></video>`;
-        return html`<span class="video-spinner" aria-label="Loading video"></span>`;
-    }
-
-    private renderNativeSound(): TemplateResult {
-        if (!this.src || this.resolveFailed) return html``;
-        return html`<button class="sound-button${this.soundOn ? ' on' : ''}" aria-label=${this.soundOn ? 'Mute video' : 'Unmute video'} @click=${this.onToggleSound}>${this.soundOn ? SOUND_ON_ICON : SOUND_OFF_ICON}</button>`;
-    }
-
-    private renderNative(): TemplateResult {
-        const original = safeUrl(this.item.originalUrl ?? null);
-        return html`<div class="media-stage">${this.renderNativeMedia(original)}${this.renderNativeSound()}</div>`;
-    }
-
-    override render(): TemplateResult {
-        const embedUrl = embedUrlFor(this.embedSource(), this.embedOptions());
-        return embedUrl ? this.renderEmbed(embedUrl) : this.renderNative();
+    protected override render(): void {
+        this.setContent(renderMediaVideo(this));
     }
 }
+
+customElements.define('vsc-media-video', ScrollMediaVideo);
 
 declare global {
     interface HTMLElementTagNameMap {

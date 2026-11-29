@@ -1,25 +1,41 @@
-import { LitElement, html, unsafeCSS } from 'lit';
-import type { TemplateResult } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { VscElement } from './element';
 import type { ScrollItem } from './types';
 import styles from './media-text.css?inline';
 
-@customElement('vsc-media-text')
-export class ScrollMediaText extends LitElement {
-    static override styles = unsafeCSS(styles);
+export class ScrollMediaText extends VscElement {
+    static override styles = styles;
 
-    @property({ attribute: false }) item!: ScrollItem;
+    private _item!: ScrollItem;
 
-    override render(): TemplateResult {
-        const { item } = this;
-        return html`
-            <div class="text-stage">
-                <h2 class="text-title">${item.title}</h2>
-                ${item.body ? html`<p class="text-body">${item.body}</p>` : html`<p class="text-body empty">No body text.</p>`}
-            </div>
-        `;
+    get item(): ScrollItem {
+        return this._item;
+    }
+    set item(next: ScrollItem) {
+        const old = this._item;
+        this._item = next;
+        this.invalidate('item', old);
+    }
+
+    protected override render(): void {
+        const item = this._item;
+        if (!item) return;
+
+        const title = document.createElement('h2');
+        title.className = 'text-title';
+        title.textContent = item.title;
+
+        const body = document.createElement('p');
+        body.className = item.body ? 'text-body' : 'text-body empty';
+        body.textContent = item.body ?? 'No body text.';
+
+        const stage = document.createElement('div');
+        stage.className = 'text-stage';
+        stage.append(title, body);
+        this.setContent(stage);
     }
 }
+
+customElements.define('vsc-media-text', ScrollMediaText);
 
 declare global {
     interface HTMLElementTagNameMap {

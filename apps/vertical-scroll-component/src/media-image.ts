@@ -1,26 +1,46 @@
-import { LitElement, html, nothing, unsafeCSS } from 'lit';
-import type { TemplateResult } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { VscElement } from './element';
 import { safeUrl } from './url';
 import styles from './media-image.css?inline';
 
 const DRAG_THRESHOLD_PX = 40;
 
-@customElement('vsc-media-image')
-export class ScrollMediaImage extends LitElement {
-    static override styles = unsafeCSS(styles);
+export class ScrollMediaImage extends VscElement {
+    static override styles = styles;
 
-    @property({ attribute: false }) images: string[] = [];
+    private _images: string[] = [];
+    private index = 0;
+    private _dragged = false;
 
-    @state() private index = 0;
-    @state() private dragged = false;
+    private get dragged(): boolean {
+        return this._dragged;
+    }
+    private set dragged(next: boolean) {
+        if (this._dragged === next) return;
+        const old = this._dragged;
+        this._dragged = next;
+        this.invalidate('dragged', old);
+    }
 
     private dragStartX = 0;
     private dragDelta = 0;
+
+    private stage: HTMLElement | null = null;
+    private track: HTMLElement | null = null;
+    private dots: HTMLElement | null = null;
+    private renderedImages: string[] | null = null;
+
+    get images(): string[] {
+        return this._images;
+    }
+    set images(next: string[]) {
+        const old = this._images;
+        this._images = next;
+        this.invalidate('images', old);
+    }
+
     private readonly onDragMove = (move: PointerEvent): void => {
         this.dragDelta = move.clientX - this.dragStartX;
         if (Math.abs(this.dragDelta) > 6) this.dragged = true;
-        if (this.dragged) this.requestUpdate();
     };
     private readonly onDragEnd = (): void => {
         window.removeEventListener('pointermove', this.onDragMove);
@@ -32,13 +52,12 @@ export class ScrollMediaImage extends LitElement {
     };
 
     override disconnectedCallback(): void {
-        super.disconnectedCallback();
         window.removeEventListener('pointermove', this.onDragMove);
         window.removeEventListener('pointerup', this.onDragEnd);
         window.removeEventListener('pointercancel', this.onDragEnd);
     }
 
-    private onPointerDown(event: PointerEvent): void {
+    private readonly onPointerDown = (event: PointerEvent): void => {
         if (event.pointerType === 'mouse') event.preventDefault();
         this.dragStartX = event.clientX;
         this.dragDelta = 0;
@@ -46,22 +65,28 @@ export class ScrollMediaImage extends LitElement {
         window.addEventListener('pointermove', this.onDragMove);
         window.addEventListener('pointerup', this.onDragEnd);
         window.addEventListener('pointercancel', this.onDragEnd);
-    }
+    };
 
-    private onClick(event: Event): void {
+    private readonly onClick = (event: Event): void => {
         if (this.dragged) {
             event.preventDefault();
             event.stopPropagation();
             this.dragged = false;
         }
-    }
+    };
 
     private next(): void {
-        if (this.index < this.images.length - 1) this.index++;
+        if (this.index < this._images.length - 1) {
+            this.index++;
+            this.invalidate('index', this.index - 1);
+        }
     }
 
     private prev(): void {
-        if (this.index > 0) this.index--;
+        if (this.index > 0) {
+            this.index--;
+            this.invalidate('index', this.index + 1);
+        }
     }
 
     private stop(event: Event): void {
@@ -69,65 +94,102 @@ export class ScrollMediaImage extends LitElement {
         event.stopPropagation();
     }
 
-    private renderArrows(): TemplateResult {
-        if (this.images.length < 2) return html``;
-        return html`
-            <button class="carousel-arrow prev" aria-label="Previous image" @click=${(e: Event) => {
-                this.stop(e);
-                this.prev();
-            }}>‹</button>
-            <button class="carousel-arrow next" aria-label="Next image" @click=${(e: Event) => {
-                this.stop(e);
-                this.next();
-            }}>›</button>
-        `;
+    protected override render(): void {
+        const images = this._images;
+        if (!this.sameImages(images, this.renderedImages)) {
+            this.buildStage(images);
+            this.renderedImages = images.slice();
+            const maxIndex = Math.max(0, images.length - 1);
+            if (this.index > maxIndex) this.index = maxIndex;
+        }
+        this.updatePosition();
+        this.updateDragging();
     }
 
-    private renderDots(): TemplateResult | typeof nothing {
-        if (this.images.length < 2) return nothing;
-        return html`<div class="carousel-dots">
-            ${this.images.map((_, i) => html`<span class="dot${i === this.index ? ' active' : ''}"></span>`)}
-        </div>`;
+    private sameImages(a: readonly string[], b: readonly string[] | null): boolean {
+        if (!b || a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+        return true;
     }
 
-    override render(): TemplateResult {
-        const count = this.images.length;
-        if (count === 0) return html``;
-        const single = count === 1;
-        return html`
-            <!-- pointer-only: the stage is a drag surface for panning, and its
-                 click handler only cancels a click that followed a drag. Neither
-                 is an action of its own. The two actions a drag performs, next
-                 and previous, already exist as labelled .carousel-arrow buttons
-                 below, so a keyboard user is not locked out of anything. -->
-            <div
-                class="media-stage${this.dragged ? ' dragging' : ''}"
-                @pointerdown=${this.onPointerDown}
-                @click=${this.onClick}
-            >
-                ${this.carouselTrack()}
-                ${single ? nothing : this.renderArrows()}
-                ${this.renderDots()}
-            </div>
-        `;
+    private buildStage(images: readonly string[]): void {
+        const stage = document.createElement('div');
+        stage.className = 'media-stage';
+        stage.addEventListener('pointerdown', this.onPointerDown);
+        stage.addEventListener('click', this.onClick);
+
+        const track = document.createElement('div');
+        track.className = 'carousel-track';
+        for (const src of images) track.appendChild(this.carouselSlide(src));
+
+        stage.appendChild(track);
+
+        if (images.length >= 2) {
+            stage.appendChild(this.arrow('prev', 'Previous image', '‹', () => this.prev()));
+            stage.appendChild(this.arrow('next', 'Next image', '›', () => this.next()));
+            const dots = document.createElement('div');
+            dots.className = 'carousel-dots';
+            for (let i = 0; i < images.length; i++) {
+                const dot = document.createElement('span');
+                dot.className = 'dot';
+                dots.appendChild(dot);
+            }
+            stage.appendChild(dots);
+            this.dots = dots;
+        } else {
+            this.dots = null;
+        }
+
+        this.stage = stage;
+        this.track = track;
+        this.setContent(stage);
     }
 
-    private carouselTrack(): TemplateResult {
-        return html`
-            <div class="carousel-track" style="transform: translateX(${-this.index * 100}%)">
-                ${this.images.map((src) => this.carouselSlide(src))}
-            </div>
-        `;
+    private arrow(className: 'prev' | 'next', label: string, text: string, action: () => void): HTMLButtonElement {
+        const button = document.createElement('button');
+        button.className = `carousel-arrow ${className}`;
+        button.setAttribute('aria-label', label);
+        button.textContent = text;
+        button.addEventListener('click', (event: Event) => {
+            this.stop(event);
+            action();
+        });
+        return button;
     }
 
-    private carouselSlide(src: string): TemplateResult {
+    private carouselSlide(src: string): HTMLElement {
+        const slide = document.createElement('div');
+        slide.className = 'carousel-slide';
         const safe = safeUrl(src);
-        if (!safe) return html`<div class="carousel-slide"></div>`;
-        return html`<div class="carousel-slide">
-            <img class="media-img" src=${safe} alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer"/>
-        </div>`;
+        if (safe) {
+            const img = document.createElement('img');
+            img.className = 'media-img';
+            img.src = safe;
+            img.alt = '';
+            img.loading = 'lazy';
+            img.draggable = false;
+            img.referrerPolicy = 'no-referrer';
+            slide.appendChild(img);
+        }
+        return slide;
+    }
+
+    private updatePosition(): void {
+        if (this.track) this.track.style.transform = `translateX(${-this.index * 100}%)`;
+        if (this.dots) {
+            const children = this.dots.children;
+            for (let i = 0; i < children.length; i++) {
+                children[i]?.classList.toggle('active', i === this.index);
+            }
+        }
+    }
+
+    private updateDragging(): void {
+        if (this.stage) this.stage.classList.toggle('dragging', this.dragged);
     }
 }
+
+customElements.define('vsc-media-image', ScrollMediaImage);
 
 declare global {
     interface HTMLElementTagNameMap {
