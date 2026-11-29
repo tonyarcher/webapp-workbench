@@ -25,6 +25,8 @@ class SourceEntity(
     var host: String? = null,
     @Column(name = "feed_id")
     var feedId: UUID? = null,
+    @Column(name = "batch_id")
+    var batchId: UUID? = null,
     @Column(nullable = false)
     var resolved: Boolean = false,
     @Column(nullable = false)

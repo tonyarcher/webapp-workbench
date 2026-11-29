@@ -44,6 +44,18 @@ export interface ImportResult {
     batchId?: string | null | undefined;
 }
 
+export interface ImportBatchStatus {
+    id: string;
+    state: 'running' | 'done' | 'stopped';
+    parsed: number;
+    resolved: number;
+    discovered: number;
+    failed: number;
+    pending: number;
+    createdAt: number;
+    updatedAt: number;
+}
+
 export interface CandidateFeedJson {
     url: string;
     title: string;
@@ -192,6 +204,23 @@ export function previewInterests(topics: string, sources: string): Promise<Impor
 /** Apply the reviewed lists; exact re-imports return applied=false. */
 export function importInterests(topics: string, sources: string): Promise<ImportResult> {
     return postImport('/interests/import', topics, sources);
+}
+
+export async function fetchImportBatch(batchId: string): Promise<ImportBatchStatus> {
+    const res = await authedFetch(`/interests/import/${encodeURIComponent(batchId)}`);
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return (await res.json()) as ImportBatchStatus;
+}
+
+export async function cancelImportBatch(batchId: string): Promise<boolean> {
+    const res = await authedFetch(`/interests/import/${encodeURIComponent(batchId)}/cancel`, {
+        method: 'POST',
+        headers: { [API_VERSION_HEADER]: API_VERSION },
+    });
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return ((await res.json()) as { ok?: boolean }).ok === true;
 }
 
 export async function fetchSourceCandidates(sourceId: string): Promise<SourceCandidateResponse> {

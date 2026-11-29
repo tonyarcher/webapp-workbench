@@ -1,11 +1,13 @@
 package timesupapi.interests
 
 import org.springframework.stereotype.Service
-import java.time.Instant
+import java.time.Clock
 import java.util.UUID
 
 @Service
-class ImportBatchService(private val repo: ImportBatchRepo) {
+class ImportBatchService(private val repo: ImportBatchRepo, private val sources: SourceBatchRepo) {
+    internal var clock: Clock = Clock.systemUTC()
+
     fun find(userId: UUID, fingerprint: String): ImportBatchEntity? =
         repo.findByUserIdAndFingerprint(userId, fingerprint)
 
@@ -29,7 +31,21 @@ class ImportBatchService(private val repo: ImportBatchRepo) {
         row.discovered = discovered
         row.failed = failed
         row.pending = pending
-        row.updatedAt = Instant.now()
+        row.updatedAt = clock.instant()
+        repo.save(row)
+    }
+
+    /** Project current source rows into the batch's resumable progress counters. */
+    fun refresh(batchId: UUID) {
+        val row = repo.findById(batchId).orElse(null) ?: return
+        val resolved = sources.countByBatchIdAndResolvedTrue(batchId).toInt()
+        val pending = sources.countByBatchIdAndResolvedFalse(batchId).toInt()
+        row.resolved = resolved
+        row.discovered = sources.countByBatchIdAndValidatedTrue(batchId).toInt()
+        row.failed = sources.countByBatchIdAndResolvedFalseAndLastCheckedAtIsNotNull(batchId).toInt()
+        row.pending = pending
+        if (pending == 0 && row.state == "running") row.state = "done"
+        row.updatedAt = clock.instant()
         repo.save(row)
     }
 
@@ -37,16 +53,21 @@ class ImportBatchService(private val repo: ImportBatchRepo) {
         val row = repo.findById(batchId).orElse(null) ?: return
         row.state = "done"
         row.pending = 0
-        row.updatedAt = Instant.now()
+        row.updatedAt = clock.instant()
         repo.save(row)
     }
 
-    fun cancel(batchId: UUID) {
-        val row = repo.findById(batchId).orElse(null) ?: return
+    fun cancel(userId: UUID, batchId: UUID): Boolean {
+        val row = repo.findById(batchId).orElse(null) ?: return false
+        if (row.userId != userId) return false
         row.state = "stopped"
-        row.updatedAt = Instant.now()
+        row.updatedAt = clock.instant()
         repo.save(row)
+        return true
     }
+
+    fun status(userId: UUID, batchId: UUID): ImportBatchEntity? =
+        repo.findById(batchId).orElse(null)?.takeIf { it.userId == userId }
 
     fun status(userId: UUID): List<ImportBatchEntity> = repo.findByUserIdOrderByCreatedAtDesc(userId)
 }

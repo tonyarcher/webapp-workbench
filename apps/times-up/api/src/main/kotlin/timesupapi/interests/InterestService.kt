@@ -42,8 +42,8 @@ class InterestService(
         val now = clock.instant()
         topicLabels.forEachIndexed { i, label -> upsertInterest(userId, InterestKind.TOPIC.name, label, i, now) }
         sourceLabels.forEachIndexed { i, label -> upsertInterest(userId, InterestKind.SOURCE.name, label, i, now) }
-        sourceService.importSources(userId, sourceLabels)
-        batches.complete(requireNotNull(batch.id))
+        sourceService.importSources(userId, sourceLabels, batch.id)
+        batches.refresh(requireNotNull(batch.id))
         return preview.copy(applied = true, batchId = batch.id)
     }
 

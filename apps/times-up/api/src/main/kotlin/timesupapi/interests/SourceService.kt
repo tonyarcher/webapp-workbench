@@ -9,7 +9,7 @@ import java.util.UUID
  */
 @Service
 class SourceService(private val repo: SourceRepo) {
-    fun importSources(userId: UUID, labels: List<ParsedLabel>): List<SourceEntity> {
+    fun importSources(userId: UUID, labels: List<ParsedLabel>, batchId: UUID? = null): List<SourceEntity> {
         val out = mutableListOf<SourceEntity>()
         for (label in labels) {
             val existing = repo.findByUserIdAndKey(userId, label.key)
@@ -23,6 +23,7 @@ class SourceService(private val repo: SourceRepo) {
                             userId = userId,
                             label = label.display,
                             key = label.key,
+                            batchId = batchId,
                         ),
                     ),
                 )

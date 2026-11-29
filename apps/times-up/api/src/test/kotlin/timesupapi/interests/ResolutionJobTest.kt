@@ -14,6 +14,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -32,9 +33,12 @@ class ResolutionJobTest {
     @Mock
     lateinit var flags: InterestFlagsService
 
+    @Mock
+    lateinit var batches: ImportBatchService
+
     private val now = Instant.parse("2026-11-28T12:00:00Z")
 
-    private fun job(): ResolutionJob = ResolutionJob(sources, resolver, cache, flags).also {
+    private fun job(): ResolutionJob = ResolutionJob(sources, resolver, cache, flags, batches).also {
         it.clock = Clock.fixed(now, ZoneOffset.UTC)
         it.sleeper = {}
         it.limiter = ResolutionRateLimiter({ it.clock.instant() }, 0L, 1_000L, 10)
@@ -53,6 +57,37 @@ class ResolutionJobTest {
 
         assertEquals(10, job.tick())
         verify(resolver, times(10)).resolve(any())
+    }
+
+    @Test
+    fun `stopped import batches are skipped`() {
+        val batchId = UUID.randomUUID()
+        val row = SourceEntity(userId = uuid(), label = "Reuters", key = "reuters", batchId = batchId)
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(sources.findTop50ByResolvedFalseOrderByCreatedAtAsc()).thenReturn(listOf(row))
+        whenever(batches.status(row.userId, batchId)).thenReturn(
+            ImportBatchEntity(id = batchId, userId = row.userId, state = "stopped"),
+        )
+
+        assertEquals(0, job().tick())
+        verifyNoInteractions(resolver, cache)
+    }
+
+    @Test
+    fun `running batch progress refreshes after resolution`() {
+        val batchId = UUID.randomUUID()
+        val row = SourceEntity(userId = uuid(), label = "Reuters", key = "reuters", batchId = batchId)
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(sources.findTop50ByResolvedFalseOrderByCreatedAtAsc()).thenReturn(listOf(row))
+        whenever(batches.status(row.userId, batchId)).thenReturn(
+            ImportBatchEntity(id = batchId, userId = row.userId, state = "running"),
+        )
+        whenever(cache.findByLabelKey("reuters")).thenReturn(null)
+        whenever(sources.findByKeyIn(listOf("reuters"))).thenReturn(listOf(row))
+        whenever(resolver.resolve("reuters")).thenReturn(ResolutionOutcome("reuters.com", 0.7, null))
+
+        assertEquals(1, job().tick())
+        verify(batches).refresh(batchId)
     }
 
     @Test

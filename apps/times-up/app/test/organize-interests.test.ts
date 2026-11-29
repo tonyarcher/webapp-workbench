@@ -30,12 +30,14 @@ describe('R1 interest import panel', function () {
     const originalFetch = globalThis.fetch;
     let calls: string[] = [];
     let statuses: string[] = [];
+    let batchState: 'running' | 'done' | 'stopped';
     let panel: HTMLElement;
 
     beforeEach(() => {
         clearInterestImport();
         calls = [];
         statuses = [];
+        batchState = 'done';
         localStorage.setItem(
             'times-up.auth.tokens',
             JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 3600 }),
@@ -45,6 +47,23 @@ describe('R1 interest import panel', function () {
             calls.push(url);
             if (url.includes('/interests/import/preview')) {
                 return json({ fingerprint: 'f', topics: report, sources: report, applied: false });
+            }
+            if (url.includes('/interests/import/b/cancel')) {
+                batchState = 'stopped';
+                return json({ ok: true });
+            }
+            if (url.includes('/interests/import/b')) {
+                return json({
+                    id: 'b',
+                    state: batchState,
+                    parsed: 3,
+                    resolved: batchState === 'done' ? 3 : 1,
+                    discovered: 1,
+                    failed: 0,
+                    pending: batchState === 'done' ? 0 : 2,
+                    createdAt: 1,
+                    updatedAt: 1,
+                });
             }
             if (url.includes('/interests/import')) {
                 return json({ fingerprint: 'f', topics: report, sources: report, applied: true, batchId: 'b' });
@@ -81,8 +100,25 @@ describe('R1 interest import panel', function () {
 
         apply.click();
         await waitFor(() => statuses.some((text) => text.includes('Imported 2 topics')));
-        expect(calls.length).to.equal(2);
+        expect(calls.length).to.equal(3);
         expect(calls[1]).to.contain('/interests/import');
+        expect(calls[2]).to.contain('/interests/import/b');
+    });
+
+    it('polls progress and cancels without deleting discovered candidates', async () => {
+        batchState = 'running';
+        const topics = panel.querySelector<HTMLTextAreaElement>('[data-interest-topics]')!;
+        topics.value = 'Grid storage';
+        topics.dispatchEvent(new Event('input'));
+        panel.querySelector<HTMLButtonElement>('[data-interest-preview]')!.click();
+        await waitFor(() => panel.textContent?.includes('Top labels') ?? false);
+        panel.querySelector<HTMLButtonElement>('[data-interest-apply]')!.click();
+        await waitFor(() => panel.textContent?.includes('Cancel import') ?? false);
+        expect(panel.textContent).to.contain('3 parsed');
+        expect(panel.textContent).to.contain('1 resolved');
+        panel.querySelector<HTMLButtonElement>('.interest-import-batch button')!.click();
+        await waitFor(() => statuses.some((text) => text.includes('Import cancelled')) ?? false);
+        expect(statuses.at(-1)).to.contain('Discovered candidates were kept');
     });
 
     it('editing a reviewed list invalidates the preview', async () => {

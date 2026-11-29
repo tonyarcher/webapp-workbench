@@ -44,4 +44,12 @@ class MigrationSchemaTest {
         assertTrue(sql.contains("source_approvals"))
         assertTrue(sql.contains("undone_at"))
     }
+
+    @Test
+    fun sourcesTrackTheirImportBatch() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V39__source_import_batches.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("batch_id"))
+        assertTrue(sql.contains("idx_sources_batch"))
+    }
 }

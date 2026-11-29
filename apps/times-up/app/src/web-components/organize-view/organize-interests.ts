@@ -1,17 +1,32 @@
-import { previewInterests, importInterests, type ImportReport, type ImportResult } from '../../services/api-interests';
+import {
+    cancelImportBatch,
+    fetchImportBatch,
+    importInterests,
+    previewInterests,
+    type ImportBatchStatus,
+    type ImportReport,
+    type ImportResult,
+} from '../../services/api-interests';
 import { element } from './organize-view-dom';
 
 /** R1 import state survives Organize repaints and is cleared when the view disconnects. */
 let topics = '';
 let sources = '';
 let report: ImportResult | null = null;
+let batchStatus: ImportBatchStatus | null = null;
 let busy = false;
+let pollTimer: number | null = null;
+let pollDelay = 1_000;
 
 export function clearInterestImport(): void {
     topics = '';
     sources = '';
     report = null;
+    batchStatus = null;
     busy = false;
+    if (pollTimer !== null) window.clearTimeout(pollTimer);
+    pollTimer = null;
+    pollDelay = 1_000;
 }
 
 interface InterestImportHost {
@@ -68,17 +83,47 @@ export function renderInterestImport(host: InterestImportHost): HTMLElement {
     reportNode.setAttribute('aria-live', 'polite');
     if (report) reportNode.appendChild(importReport(report));
     section.appendChild(reportNode);
+    const batchNode = element('div', 'interest-import-batch');
+    batchNode.setAttribute('aria-live', 'polite');
+    if (batchStatus) batchNode.appendChild(batchStatusView(host, batchStatus));
+    section.appendChild(batchNode);
 
     function invalidate(): void {
         report = null;
+        batchStatus = null;
+        if (pollTimer !== null) window.clearTimeout(pollTimer);
+        pollTimer = null;
         apply.disabled = true;
         reportNode.replaceChildren();
+        batchNode.replaceChildren();
     }
 
     function setBusy(value: boolean): void {
         busy = value;
         preview.disabled = value;
         apply.disabled = value || !report;
+    }
+
+    function startPolling(batchId: string): void {
+        pollDelay = 1_000;
+        void pollOnce(batchId);
+    }
+
+    async function pollOnce(batchId: string): Promise<void> {
+        try {
+            const status = await fetchImportBatch(batchId);
+            if (host.connected?.() === false) return;
+            batchStatus = status;
+            batchNode.replaceChildren(batchStatusView(host, status));
+            host.status(batchStatusText(status));
+            if (status.state === 'running' && document.visibilityState !== 'hidden') {
+                pollTimer = window.setTimeout(() => void pollOnce(batchId), pollDelay);
+                pollDelay = Math.min(pollDelay * 2, 10_000);
+            }
+        } catch (err) {
+            if (host.connected?.() === false) return;
+            host.status(err instanceof Error ? err.message : 'Import status failed', true);
+        }
     }
 
     preview.addEventListener('click', () => {
@@ -111,6 +156,7 @@ export function renderInterestImport(host: InterestImportHost): HTMLElement {
                 report = next;
                 reportNode.replaceChildren(importReport(next));
                 setBusy(false);
+                if (next.batchId) startPolling(next.batchId);
                 host.status(
                     next.applied
                         ? `Imported ${next.topics.unique} topics and ${next.sources.unique} sources.`
@@ -126,6 +172,34 @@ export function renderInterestImport(host: InterestImportHost): HTMLElement {
     });
 
     return section;
+}
+
+function batchStatusText(status: ImportBatchStatus): string {
+    return `${status.state}: ${status.parsed} parsed · ${status.resolved} resolved · ${status.discovered} discovered · ${status.failed} failed · ${status.pending} pending`;
+}
+
+function batchStatusView(host: InterestImportHost, status: ImportBatchStatus): HTMLElement {
+    const node = element('div');
+    node.appendChild(element('p', undefined, batchStatusText(status)));
+    if (status.state === 'running') {
+        const cancel = element('button', 'btn', 'Cancel import');
+        cancel.type = 'button';
+        cancel.addEventListener('click', () => {
+            cancel.disabled = true;
+            void cancelImportBatch(status.id)
+                .then((ok) => {
+                    if (!ok || host.connected?.() === false) return;
+                    batchStatus = { ...status, state: 'stopped' };
+                    host.status('Import cancelled. Discovered candidates were kept.');
+                })
+                .catch((err: unknown) => {
+                    if (host.connected?.() !== false)
+                        host.status(err instanceof Error ? err.message : 'Cancel failed', true);
+                });
+        });
+        node.appendChild(cancel);
+    }
+    return node;
 }
 
 function textarea(

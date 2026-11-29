@@ -24,6 +24,7 @@ class ResolutionJob(
     private val resolver: ResolutionService,
     private val cache: ResolutionCacheRepo,
     private val flags: InterestFlagsService,
+    private val batches: ImportBatchService,
 ) : DisposableBean {
     internal var clock: Clock = Clock.systemUTC()
     internal var batchSize: Int = envInt("SOURCE_RESOLUTION_BATCH", DEFAULT_BATCH).coerceAtLeast(1)
@@ -52,6 +53,10 @@ class ResolutionJob(
 
     private fun processBatch(): Int {
         val labels = sources.findTop50ByResolvedFalseOrderByCreatedAtAsc()
+            .filter { row ->
+                val batchId = row.batchId
+                batchId == null || batches.status(row.userId, batchId)?.state != "stopped"
+            }
             .map { it.key }
             .distinct()
             .take(batchSize)
@@ -102,6 +107,7 @@ class ResolutionJob(
             row.lastCheckedAt = now
         }
         sources.saveAll(rows)
+        rows.mapNotNull { it.batchId }.distinct().forEach(batches::refresh)
     }
 
     override fun destroy() {

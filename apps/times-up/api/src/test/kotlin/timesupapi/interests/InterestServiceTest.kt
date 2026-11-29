@@ -27,13 +27,17 @@ class InterestServiceTest {
     @Mock
     lateinit var batches: ImportBatchRepo
 
+    @Mock
+    lateinit var sourceRepo: SourceBatchRepo
+
     private val userId = UUID.randomUUID()
 
-    private fun service(): InterestService = InterestService(interests, sources, ImportBatchService(batches))
+    private fun service(): InterestService =
+        InterestService(interests, sources, ImportBatchService(batches, sourceRepo))
 
     private fun stubWrites() {
         whenever(interests.save(any<InterestEntity>())).thenAnswer { it.getArgument<InterestEntity>(0) }
-        whenever(sources.importSources(any(), any())).thenReturn(emptyList())
+        whenever(sources.importSources(any(), any(), any())).thenReturn(emptyList())
         whenever(batches.save(any<ImportBatchEntity>())).thenAnswer {
             it.getArgument<ImportBatchEntity>(0).apply {
                 id = UUID.randomUUID()
@@ -72,7 +76,7 @@ class InterestServiceTest {
         verify(interests, times(3)).save(rows.capture())
         assertTrue(rows.allValues.any { it.kind == InterestKind.SOURCE.name && it.label == "Reuters" })
         val labels = argumentCaptor<List<ParsedLabel>>()
-        verify(sources).importSources(any(), labels.capture())
+        verify(sources).importSources(any(), labels.capture(), any())
         assertEquals(1, labels.firstValue.size)
         assertEquals(2, labels.firstValue.single().count)
         verify(batches, times(2)).save(any<ImportBatchEntity>())
@@ -90,7 +94,7 @@ class InterestServiceTest {
         assertFalse(again.applied)
         assertEquals(lastBatch?.id, again.batchId)
         verify(interests, times(2)).save(any<InterestEntity>())
-        verify(sources, times(1)).importSources(any(), any())
+        verify(sources, times(1)).importSources(any(), any(), any())
         verify(batches, times(2)).save(any<ImportBatchEntity>())
     }
 }
