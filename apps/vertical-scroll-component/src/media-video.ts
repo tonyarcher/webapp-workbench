@@ -1,14 +1,15 @@
 import { VscElement } from './element';
 import { resolveVideoUrl, shouldEmitTimeEnded } from './media';
-import { embedProviderForUrl, embedUrlFor } from './embeds';
+import { embedProviderForUrl, embedUrlFor, embedPosterFor } from './embeds';
 import { playedCommands, syncCommands } from './embed-playback';
 import { VideoAutoAdvance } from './media-video-auto-advance';
 import type { EmbedCommand } from './embeds/types';
 
 import { getSoundOn, setSoundOn, subscribeSound } from './sound';
+import { safeUrl } from './url';
 import type { ScrollItem } from './types';
 import styles from './media-video.css?inline';
-import { renderMediaVideo } from './media-video-render';
+import { renderMediaVideo, syncMediaVideo } from './media-video-render';
 
 export class ScrollMediaVideo extends VscElement {
     static override styles = styles;
@@ -36,12 +37,14 @@ export class ScrollMediaVideo extends VscElement {
     naturalEnded = false;
     sawPlaybackProgress = false;
     public seeking = false;
+    private renderedSignature = '';
     public readonly auto = new VideoAutoAdvance(this as any);
 
     get item(): ScrollItem {
         return this._item;
     }
     set item(next: ScrollItem) {
+        if (this._item === next) return;
         const old = this._item;
         this._item = next;
         this.invalidate('item', old);
@@ -51,6 +54,7 @@ export class ScrollMediaVideo extends VscElement {
         return this._active;
     }
     set active(next: boolean) {
+        if (this._active === next) return;
         const old = this._active;
         this._active = next;
         this.invalidate('active', old);
@@ -60,6 +64,7 @@ export class ScrollMediaVideo extends VscElement {
         return this._autoAdvance;
     }
     set autoAdvance(next: boolean) {
+        if (this._autoAdvance === next) return;
         const old = this._autoAdvance;
         this._autoAdvance = next;
         this.invalidate('autoAdvance', old);
@@ -69,6 +74,7 @@ export class ScrollMediaVideo extends VscElement {
         return this._soundOn;
     }
     set soundOn(next: boolean) {
+        if (this._soundOn === next) return;
         const old = this._soundOn;
         this._soundOn = next;
         this.invalidate('soundOn', old);
@@ -114,6 +120,7 @@ export class ScrollMediaVideo extends VscElement {
         return this._playing;
     }
     set playing(next: boolean) {
+        if (this._playing === next) return;
         const old = this._playing;
         this._playing = next;
         this.invalidate('playing', old);
@@ -127,7 +134,7 @@ export class ScrollMediaVideo extends VscElement {
         // Avoid a full re-render while dragging the seek bar: updating the
         // value here would rebuild the input and steal focus.
         const input = this.root.querySelector('.seek-input') as HTMLInputElement | null;
-        if (input) input.value = String(next);
+        if (input && document.activeElement !== input) input.value = String(next);
         const times = this.root.querySelectorAll('.seek-time');
         if (times[0]) times[0].textContent = this.formatTime(next);
     }
@@ -136,6 +143,7 @@ export class ScrollMediaVideo extends VscElement {
         return this._embedDuration;
     }
     set embedDuration(next: number) {
+        if (this._embedDuration === next) return;
         const old = this._embedDuration;
         this._embedDuration = next;
         this.invalidate('embedDuration', old);
@@ -483,8 +491,30 @@ export class ScrollMediaVideo extends VscElement {
         return `${framed}${portrait}`;
     }
 
+    /**
+     * Describes the DOM shape this element needs. Progress, sound, and play
+     * state do not change it, so those updates patch the existing media nodes
+     * instead of rebuilding the iframe/video and restarting playback.
+     */
+    private renderSignature(): string {
+        const embedUrl = embedUrlFor(this.embedSource(), this.embedOptions());
+        if (embedUrl) {
+            const poster = this._item?.thumbnailUrl ?? embedPosterFor(this.embedSource());
+            return `embed|${this._active ? '1' : '0'}|${embedUrl}|${this._active ? '' : (poster ?? '')}`;
+        }
+        if (this._resolveFailed) return `failed|${safeUrl(this._item?.originalUrl ?? null) ?? ''}`;
+        if (this._src) return `native|${this._src}|${this._poster ?? ''}`;
+        return 'loading';
+    }
+
     protected override render(): void {
-        this.setContent(renderMediaVideo(this));
+        const signature = this.renderSignature();
+        if (signature !== this.renderedSignature) {
+            this.renderedSignature = signature;
+            this.setContent(renderMediaVideo(this));
+            return;
+        }
+        syncMediaVideo(this);
     }
 }
 

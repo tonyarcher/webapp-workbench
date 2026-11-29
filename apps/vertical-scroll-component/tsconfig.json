@@ -25,7 +25,7 @@
         "outDir": "./dist",
         "experimentalDecorators": true,
         "useDefineForClassFields": false,
-        "types": ["vite/client"]
+        "types": ["vite/client", "mocha"]
     },
-    "include": ["src", "scripts"]
+    "include": ["src", "scripts", "test"]
 }

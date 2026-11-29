@@ -1,7 +1,9 @@
 import { VscElement } from './element';
 import type { ScrollItem } from './types';
+import type { ScrollSlide } from './scroll-slide';
 import { classifyScrollItem } from './media';
 import { embedProviderForUrl } from './embeds';
+import { renderChrome, renderSlides, renderState, SLIDE_WINDOW } from './scroll-viewport-render';
 
 import styles from './scroll-viewport.css?inline';
 
@@ -9,8 +11,6 @@ const WHEEL_THRESHOLD_PX = 40;
 const WHEEL_COOLDOWN_MS = 900;
 const PREFETCH_LOOKAHEAD = 3;
 const DRAG_THRESHOLD_PX = 40;
-const VIEWPORT_PLAY_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" fill="currentColor"/></svg>`;
-const VIEWPORT_PAUSE_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 5h3.5v14H7ZM13.5 5H17v14h-3.5Z" fill="currentColor"/></svg>`;
 
 export class ScrollViewport extends VscElement {
     static override styles = styles;
@@ -37,8 +37,11 @@ export class ScrollViewport extends VscElement {
     private scrollRaf: number | null = null;
     private scrollTimer: ReturnType<typeof setTimeout> | null = null;
     private prevResetKey = '';
-    private startApplied = false;
     private navIndex = 0;
+    private pendingStart: number | null = null;
+    private needsPosition = false;
+    private renderedMode = '';
+    private renderedCount = -1;
 
     get items(): ScrollItem[] {
         return this._items;
@@ -113,6 +116,7 @@ export class ScrollViewport extends VscElement {
         return this._playing;
     }
     set playing(next: boolean) {
+        if (this._playing === next) return;
         const old = this._playing;
         this._playing = next;
         this.invalidate('playing', old);
@@ -142,34 +146,45 @@ export class ScrollViewport extends VscElement {
         if (changed.has('resetKey')) {
             const keyChanged = this.prevResetKey !== '' && this.prevResetKey !== this.resetKey;
             if (keyChanged) {
-                this.startApplied = false;
+                this.pendingStart = this._startIndex;
+                this.needsPosition = true;
                 this.playing = false;
             }
             this.prevResetKey = this.resetKey;
         }
-        if (changed.has('startIndex')) this.startApplied = false;
+        if (changed.has('startIndex')) {
+            this.pendingStart = this._startIndex;
+            this.needsPosition = true;
+        }
     }
 
     protected override updated(_changed: ReadonlyMap<string, unknown>): void {
-        this.applyStartIndex();
+        if (this.needsPosition) this.applyScrollState();
     }
 
-    private onViewportRef(viewport: HTMLElement | null): void {
+    public onViewportRef(viewport: HTMLElement | null): void {
         if (viewport === this.viewport) return;
         this.viewport = viewport;
-        this.startApplied = false;
-        if (viewport) this.applyStartIndex();
+        if (viewport) this.needsPosition = true;
     }
 
-    private applyStartIndex(): void {
+    /**
+     * Place a new viewport at the pending start slide, or at the slide that was
+     * active before a rebuild. Runs after render, once the element has layout.
+     * A plain item enrichment keeps the current slide instead of jumping back
+     * to startIndex.
+     */
+    private applyScrollState(): void {
         const viewport = this.viewport;
-        if (this.startApplied || !viewport || viewport.clientHeight === 0 || this._items.length === 0) return;
-        const target = Math.max(0, Math.min(this._startIndex, this._items.length - 1));
-        viewport.scrollTop = target * viewport.clientHeight;
-        this._activeIndex = target;
-        this.navIndex = target;
-        this.startApplied = true;
-        this.onScroll();
+        if (!viewport || viewport.clientHeight === 0 || this._items.length === 0) return;
+        this.needsPosition = false;
+        const target = this.pendingStart ?? this._activeIndex;
+        this.pendingStart = null;
+        const index = Math.max(0, Math.min(target, this._items.length - 1));
+        viewport.scrollTop = index * viewport.clientHeight;
+        this._activeIndex = index;
+        this.navIndex = index;
+        this.updateActive();
     }
 
     goToIndex(index: number): void {
@@ -253,12 +268,12 @@ export class ScrollViewport extends VscElement {
         }
     }
 
-    private nextSlide(): void {
+    public nextSlide(): void {
         if (this.navIndex < this._items.length - 1) this.scrollToSlide(this.navIndex + 1);
         else this.onNearEnd();
     }
 
-    private prevSlide(): void {
+    public prevSlide(): void {
         if (this.navIndex > 0) this.scrollToSlide(this.navIndex - 1);
     }
 
@@ -309,7 +324,7 @@ export class ScrollViewport extends VscElement {
         if (this.handleKey(event.key)) event.preventDefault();
     };
 
-    private onScroll(): void {
+    public onScroll(): void {
         const viewport = this.viewport;
         if (!viewport || viewport.clientHeight === 0) return;
         const index = Math.round(viewport.scrollTop / viewport.clientHeight);
@@ -317,12 +332,13 @@ export class ScrollViewport extends VscElement {
             this._activeIndex = index;
             if (this.scrollRaf === null && this.scrollTimer === null) this.navIndex = index;
             if (!this.activeCanPlayPause()) this._playing = false;
+            this.updateActive();
+            this.updateChrome();
             this.dispatchEvent(
                 new CustomEvent('active-index-change', { detail: { index }, bubbles: true, composed: true }),
             );
         }
         if (index >= this._items.length - PREFETCH_LOOKAHEAD) this.onNearEnd();
-        this.updateActive();
     }
 
     private onNearEnd(): void {
@@ -333,20 +349,62 @@ export class ScrollViewport extends VscElement {
     private updateChrome(): void {
         const chrome = this.chromeEl;
         if (!chrome) return;
-        const fresh = this.renderChrome();
+        const fresh = renderChrome(this);
         chrome.replaceChildren(...Array.from(fresh.children));
     }
 
-    /** Update active styling and slide props without rebuilding slides. */
+    /** Move the mounted window and active styling without rebuilding the feed. */
     private updateActive(): void {
+        this.syncWindow();
         const inners = this.root.querySelectorAll('.slide-inner');
         inners.forEach((inner, index) => {
             const active = index === this._activeIndex;
             inner.classList.toggle('active', active);
-            const slide = inner.querySelector('vsc-scroll-slide') as any;
+            const slide = inner.querySelector('vsc-scroll-slide') as ScrollSlide | null;
             if (slide) slide.active = active;
         });
-        // no full re-render; chrome is updated imperatively when needed
+    }
+
+    private syncWindow(): void {
+        const count = this._items.length;
+        const from = Math.max(0, this._activeIndex - SLIDE_WINDOW);
+        const to = Math.min(count - 1, this._activeIndex + SLIDE_WINDOW);
+        const inners = this.root.querySelectorAll('.slide-inner');
+        inners.forEach((inner, index) => {
+            const mounted = inner.querySelector('vsc-scroll-slide');
+            const inWindow = index >= from && index <= to;
+            if (inWindow && !mounted) {
+                inner.replaceChildren(this.createSlide(this._items[index]!, index));
+            } else if (!inWindow && mounted) {
+                const placeholder = document.createElement('div');
+                placeholder.className = 'slide-placeholder';
+                inner.replaceChildren(placeholder);
+            }
+        });
+    }
+
+    private createSlide(item: ScrollItem, index: number): ScrollSlide {
+        const slide = document.createElement('vsc-scroll-slide') as ScrollSlide;
+        slide.item = item;
+        slide.active = index === this._activeIndex;
+        slide.autoAdvance = this._autoAdvance;
+        return slide;
+    }
+
+    /** Update item props, label, and chrome when the feed data changes in place. */
+    private syncSlides(): void {
+        const viewport = this.viewport;
+        if (viewport) viewport.setAttribute('aria-label', this._label);
+        const inners = this.root.querySelectorAll('.slide-inner');
+        inners.forEach((inner, index) => {
+            const item = this._items[index];
+            const slide = inner.querySelector('vsc-scroll-slide') as ScrollSlide | null;
+            if (slide && item) {
+                slide.item = item;
+                slide.autoAdvance = this._autoAdvance;
+            }
+        });
+        this.updateChrome();
     }
 
     private onDragMove = (move: PointerEvent): void => {
@@ -357,29 +415,29 @@ export class ScrollViewport extends VscElement {
         window.removeEventListener('pointerup', this.onDragEnd);
         window.removeEventListener('pointercancel', this.onDragEnd);
         this._dragging = false;
-        this.invalidate('dragging', true);
+        this.viewport?.classList.remove('dragging');
         if (this.dragDelta < -DRAG_THRESHOLD_PX) this.nextSlide();
         else if (this.dragDelta > DRAG_THRESHOLD_PX) this.prevSlide();
         this.dragDelta = 0;
     };
 
-    private onPointerDown(event: PointerEvent): void {
+    public onPointerDown(event: PointerEvent): void {
         if (event.pointerType !== 'mouse') return;
         event.preventDefault();
         this.dragStartY = event.clientY;
         this.dragDelta = 0;
         this._dragging = true;
-        this.invalidate('dragging', false);
+        this.viewport?.classList.add('dragging');
         window.addEventListener('pointermove', this.onDragMove);
         window.addEventListener('pointerup', this.onDragEnd);
         window.addEventListener('pointercancel', this.onDragEnd);
     }
 
-    private onRetry(): void {
+    public onRetry(): void {
         this.dispatchEvent(new CustomEvent('retry', { bubbles: true, composed: true }));
     }
 
-    private onPlaybackChange(event: CustomEvent<{ playing: boolean }>): void {
+    public onPlaybackChange(event: CustomEvent<{ playing: boolean }>): void {
         const active = this.root.querySelector('.slide-inner.active');
         if (active && event.composedPath().includes(active)) {
             this._playing = event.detail.playing;
@@ -387,156 +445,49 @@ export class ScrollViewport extends VscElement {
         }
     }
 
-    private onPlaybackEnded(event: Event): void {
+    public onPlaybackEnded(event: Event): void {
         if (!this._autoAdvance || !this.isConnected) return;
         const active = this.root.querySelector('.slide-inner.active');
         if (active && event.composedPath().includes(active)) this.nextSlide();
     }
 
-    private activeCanPlayPause(): boolean {
+    public activeCanPlayPause(): boolean {
         const item = this._items[this._activeIndex];
         if (!item || classifyScrollItem(item) !== 'video') return false;
         const provider = embedProviderForUrl(item.videoUrl ?? item.url ?? null);
         return provider ? !!provider.commandPlayer : true;
     }
 
-    private toggleActivePlay(event?: Event): void {
+    public toggleActivePlay(event?: Event): void {
         if (event?.currentTarget instanceof HTMLElement) event.currentTarget.blur();
         const slide = this.root.querySelector('.slide-inner.active vsc-scroll-slide') as any;
         slide?.togglePlay();
     }
 
-    private renderState(): Node | null {
-        if (this._loading && !this._items.length) {
-            const wrap = document.createElement('div');
-            wrap.className = 'scroll-state';
-            const skel = document.createElement('div');
-            skel.className = 'skeleton-slide';
-            wrap.appendChild(skel);
-            return wrap;
-        }
-        if (this._error) {
-            const wrap = document.createElement('div');
-            wrap.className = 'scroll-state';
-            const t = document.createElement('p');
-            t.className = 'state-title';
-            t.textContent = 'Could not load the feed';
-            const d = document.createElement('p');
-            d.className = 'state-detail';
-            d.textContent = this._error;
-            const actions = document.createElement('div');
-            actions.className = 'state-actions';
-            const btn = document.createElement('button');
-            btn.className = 'retry-button';
-            btn.textContent = 'Retry';
-            btn.addEventListener('click', () => this.onRetry());
-            actions.appendChild(btn);
-            wrap.append(t, d, actions);
-            return wrap;
-        }
-        if (!this._loading && this._items.length === 0) {
-            const wrap = document.createElement('div');
-            wrap.className = 'scroll-state';
-            const t = document.createElement('p');
-            t.className = 'state-title';
-            t.textContent = 'Nothing here yet';
-            wrap.appendChild(t);
-            return wrap;
-        }
-        return null;
-    }
-
-    private renderSlideItem(item: ScrollItem, index: number, from: number, to: number, count: number): Node {
-        const section = document.createElement('section');
-        section.className = 'slide';
-        section.style.transform = `translateY(${index * 100}%)`;
-        section.style.height = `${100 / count}%`;
-
-        const inner = document.createElement('div');
-        inner.className = `slide-inner${index === this._activeIndex ? ' active' : ''}`;
-
-        const visible = index >= from && index <= to;
-        if (visible) {
-            const slide = document.createElement('vsc-scroll-slide') as any;
-            slide.item = item;
-            slide.active = index === this._activeIndex;
-            slide.autoAdvance = this._autoAdvance;
-            inner.appendChild(slide);
-        } else {
-            const ph = document.createElement('div');
-            ph.className = 'slide-placeholder';
-            inner.appendChild(ph);
-        }
-        section.appendChild(inner);
-        return section;
-    }
-
-    private renderChrome(): HTMLElement {
-        const chrome = document.createElement('div');
-        chrome.className = 'feed-chrome';
-
-        const prev = document.createElement('button');
-        prev.className = 'nav-arrow prev';
-        prev.setAttribute('aria-label', 'Previous post');
-        prev.textContent = '↑';
-        prev.addEventListener('click', () => this.prevSlide());
-        chrome.appendChild(prev);
-
-        if (this.activeCanPlayPause()) {
-            const play = document.createElement('button');
-            play.className = 'nav-arrow play';
-            play.setAttribute('aria-label', this._playing ? 'Pause video' : 'Play video');
-            play.innerHTML = this._playing ? VIEWPORT_PAUSE_ICON : VIEWPORT_PLAY_ICON;
-            play.addEventListener('click', (e) => this.toggleActivePlay(e));
-            chrome.appendChild(play);
-        }
-
-        const next = document.createElement('button');
-        next.className = 'nav-arrow next';
-        next.setAttribute('aria-label', 'Next post');
-        next.textContent = '↓';
-        next.addEventListener('click', () => this.nextSlide());
-        chrome.appendChild(next);
-
-        return chrome;
-    }
-
-    private renderSlides(): Node {
-        const count = this._items.length;
-        const from = 0;
-        const to = count - 1;
-
-        const viewport = document.createElement('div');
-        viewport.className = `scroll-viewport${this._dragging ? ' dragging' : ''}`;
-        viewport.tabIndex = 0;
-        viewport.setAttribute('role', 'group');
-        if (this._label) viewport.setAttribute('aria-label', this._label);
-        viewport.addEventListener('scroll', () => this.onScroll());
-        viewport.addEventListener('pointerdown', (e) => this.onPointerDown(e as PointerEvent));
-        viewport.addEventListener('playback-change', (e) =>
-            this.onPlaybackChange(e as CustomEvent<{ playing: boolean }>),
-        );
-        viewport.addEventListener('playback-ended', (e) => this.onPlaybackEnded(e));
-        this.onViewportRef(viewport);
-
-        const slides = document.createElement('div');
-        slides.className = 'slides';
-        slides.style.height = `${count * 100}%`;
-        for (let i = 0; i < count; i++) {
-            slides.appendChild(this.renderSlideItem(this._items[i]!, i, from, to, count));
-        }
-        viewport.appendChild(slides);
-
-        const wrap = document.createElement('div');
-        const chrome = this.renderChrome();
-        this.chromeEl = chrome;
-        wrap.append(viewport, chrome);
-        return wrap;
+    private currentMode(): 'loading' | 'error' | 'empty' | 'slides' {
+        if (this._loading && !this._items.length) return 'loading';
+        if (this._error) return 'error';
+        if (!this._loading && this._items.length === 0) return 'empty';
+        return 'slides';
     }
 
     protected override render(): void {
-        const state = this.renderState();
-        this.setContent(state ?? this.renderSlides());
+        const mode = this.currentMode();
+        if (mode !== 'slides') {
+            if (mode === this.renderedMode) return;
+            this.renderedMode = mode;
+            this.renderedCount = -1;
+            const state = renderState(this);
+            if (state) this.setContent(state);
+            return;
+        }
+        if (this.renderedMode !== 'slides' || this.renderedCount !== this._items.length) {
+            this.renderedMode = 'slides';
+            this.renderedCount = this._items.length;
+            this.setContent(renderSlides(this));
+            return;
+        }
+        this.syncSlides();
     }
 }
 

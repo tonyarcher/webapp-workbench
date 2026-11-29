@@ -6,8 +6,8 @@ import { compactNumber, timeAgo } from './format';
 import { safeUrl } from './url';
 import type { ScrollItem } from './types';
 import { ScrollMediaVideo } from './media-video';
-import './media-image';
-import './media-text';
+import { ScrollMediaImage } from './media-image';
+import { ScrollMediaText } from './media-text';
 import styles from './scroll-slide.css?inline';
 
 const UP_ICON = `<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M6 2 11 10H1Z" fill="currentColor"/></svg>`;
@@ -23,11 +23,13 @@ export class ScrollSlide extends VscElement {
     private _active = false;
     private _autoAdvance = false;
     private _expanded = false;
+    private renderedItem: ScrollItem | null = null;
 
     get item(): ScrollItem {
         return this._item;
     }
     set item(next: ScrollItem) {
+        if (this._item === next) return;
         const old = this._item;
         this._item = next;
         this._expanded = classifyScrollItem(next) !== 'video';
@@ -38,6 +40,7 @@ export class ScrollSlide extends VscElement {
         return this._active;
     }
     set active(next: boolean) {
+        if (this._active === next) return;
         const old = this._active;
         this._active = next;
         this.invalidate('active', old);
@@ -47,6 +50,7 @@ export class ScrollSlide extends VscElement {
         return this._autoAdvance;
     }
     set autoAdvance(next: boolean) {
+        if (this._autoAdvance === next) return;
         const old = this._autoAdvance;
         this._autoAdvance = next;
         this.invalidate('autoAdvance', old);
@@ -127,28 +131,36 @@ export class ScrollSlide extends VscElement {
     }
 
     private renderMedia(): Node {
-        const item = this._item!;
+        const item = this._item;
         const kind = classifyScrollItem(item);
+        const existing = this.root.querySelector('.media-wrap > *');
         if (kind === 'video') {
-            const el = document.createElement('vsc-media-video') as ScrollMediaVideo;
-            el.item = item;
-            el.active = this._active;
-            el.autoAdvance = this._autoAdvance;
-            return el;
+            const element =
+                existing instanceof ScrollMediaVideo
+                    ? existing
+                    : (document.createElement('vsc-media-video') as ScrollMediaVideo);
+            element.item = item;
+            element.active = this._active;
+            element.autoAdvance = this._autoAdvance;
+            return element;
         }
-        if (kind === 'image') {
-            const el = document.createElement('vsc-media-image') as any;
-            el.images = item.imageUrls ?? [];
-            return el;
-        }
-        if (kind === 'link' && item.thumbnailUrl) {
-            const el = document.createElement('vsc-media-image') as any;
-            el.images = [item.thumbnailUrl];
-            return el;
-        }
-        const el = document.createElement('vsc-media-text') as any;
-        el.item = item;
-        return el;
+        if (kind === 'image') return this.imageElement(existing, item.imageUrls ?? []);
+        if (kind === 'link' && item.thumbnailUrl) return this.imageElement(existing, [item.thumbnailUrl]);
+        const element =
+            existing instanceof ScrollMediaText
+                ? existing
+                : (document.createElement('vsc-media-text') as ScrollMediaText);
+        element.item = item;
+        return element;
+    }
+
+    private imageElement(existing: Element | null, images: string[]): ScrollMediaImage {
+        const element =
+            existing instanceof ScrollMediaImage
+                ? existing
+                : (document.createElement('vsc-media-image') as ScrollMediaImage);
+        element.images = images;
+        return element;
     }
 
     private renderLinkChip(): Node | null {
@@ -356,9 +368,43 @@ export class ScrollSlide extends VscElement {
         return container;
     }
 
+    /** Toggle the overlay in place so the media node survives an expand/collapse. */
+    private syncExpanded(): void {
+        const overlay = this.root.querySelector('.slide-overlay');
+        if (!overlay) return;
+        overlay.classList.toggle('expanded', this._expanded);
+        const button = overlay.querySelector('.expand-button') as HTMLButtonElement | null;
+        if (button) {
+            button.setAttribute('aria-label', this._expanded ? 'Collapse post info' : 'Show post info');
+            button.innerHTML = this._expanded ? COLLAPSE_ICON : EXPAND_ICON;
+        }
+        const existing = overlay.querySelector('.slide-title');
+        if (this._expanded) {
+            if (existing) {
+                existing.textContent = this._item.title;
+            } else {
+                const title = document.createElement('h3');
+                title.className = 'slide-title';
+                title.textContent = this._item.title;
+                overlay.appendChild(title);
+            }
+        } else {
+            existing?.remove();
+        }
+    }
+
     protected override render(): void {
-        const node = this.isLetterbox() ? this.renderLetterboxSlide() : this.renderStandardSlide();
-        this.setContent(node);
+        if (this._item !== this.renderedItem) {
+            this.renderedItem = this._item;
+            const node = this.isLetterbox() ? this.renderLetterboxSlide() : this.renderStandardSlide();
+            this.setContent(node);
+        }
+        this.syncExpanded();
+        const video = this.root.querySelector('vsc-media-video') as ScrollMediaVideo | null;
+        if (video) {
+            video.active = this._active;
+            video.autoAdvance = this._autoAdvance;
+        }
     }
 }
 

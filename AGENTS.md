@@ -171,10 +171,11 @@ an app runtime or a workspace dependency.
 
 ## Shared conventions (Vite + Lit)
 
-Applies to Vite + Lit apps and Lit packages (`web-components`, `vertical-scroll-component`).
-Stock-game documents its own exceptions (decorator-free Lit,
-“no comments unless asked”). Pure `*-core` packages follow TypeScript, formatting,
-comments, and workflow only — not Lit/CSS/PWA.
+Applies to Vite + Lit apps and the `web-components` Lit package. Stock-game
+documents its own exceptions (decorator-free Lit, “no comments unless asked”).
+`vertical-scroll-component` is vanilla DOM, so the Lit rules do not apply to it.
+Pure `*-core` packages follow TypeScript, formatting, comments, and workflow
+only — not Lit/CSS/PWA.
 
 Aim for custom-element classes under 300 lines. `tools/verify.py` enforces 500
 as a hard ceiling, not a target. When an element grows, move handlers and DOM

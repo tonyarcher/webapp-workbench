@@ -2,7 +2,7 @@
     "name": "vertical-scroll-component",
     "version": "0.1.0",
     "type": "module",
-    "description": "Generic vertical scroller components for Lit — TikTok-style media slides with wheel/keyboard/drag paging.",
+    "description": "Generic vanilla-DOM vertical scroller components — TikTok-style media slides with wheel/keyboard/drag paging.",
     "license": "MIT",
     "files": [
         "dist"
@@ -18,11 +18,18 @@
     },
     "scripts": {
         "build": "vite build",
-        "test": "tsx scripts/smoke.ts",
+        "test": "npm run test:unit && npm run test:dom",
+        "test:unit": "tsx scripts/smoke.ts",
+        "test:dom": "wtr --coverage",
         "prepare": "npm run build"
     },
     "devDependencies": {
+        "@esm-bundle/chai": "^4.3.4-fix.0",
+        "@types/mocha": "^10.0.10",
         "@typescript/typescript6": "^6.0.2",
+        "@web/dev-server-esbuild": "^2.0.0",
+        "@web/test-runner": "^1.0.0",
+        "@web/test-runner-playwright": "^1.0.0",
         "tsx": "^4.23.15",
         "typescript": "7.0.2",
         "vite": "^8.3.5",

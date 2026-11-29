@@ -1,7 +1,7 @@
 # AGENTS.md
 
-`vertical-scroll-component` — Lit vertical scroller, media slides, and embed players.
-Shared TypeScript / Lit / CSS / workflow: repo-root `AGENTS.md`.
+`vertical-scroll-component` — vanilla-DOM vertical scroller, media slides, and embed players.
+Shared TypeScript / CSS / workflow: repo-root `AGENTS.md`.
 
 ## Rules
 

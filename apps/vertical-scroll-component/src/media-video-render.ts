@@ -11,6 +11,58 @@ export function renderMediaVideo(h: ScrollMediaVideo): Node {
     return embedUrl ? renderEmbed(h, embedUrl) : renderNative(h);
 }
 
+/**
+ * Patch state that does not change the media DOM shape. Rebuilding the iframe
+ * or <video> here would restart playback, so play/pause, sound, and progress
+ * updates go through this instead of `renderMediaVideo`.
+ */
+export function syncMediaVideo(h: ScrollMediaVideo): void {
+    const hh = host(h);
+    const root = hh.root as ShadowRoot;
+
+    const video = hh.video as HTMLVideoElement | null;
+    if (video) {
+        video.loop = !h.autoAdvance;
+        video.muted = !h.soundOn;
+        if (h.poster && video.poster !== h.poster) video.poster = h.poster;
+    }
+
+    const tap = root.querySelector('.embed-tap') as HTMLButtonElement | null;
+    if (tap) tap.setAttribute('aria-label', h.playing ? 'Pause video' : 'Play video');
+
+    root.querySelectorAll('.sound-button').forEach((node) => {
+        const button = node as HTMLButtonElement;
+        button.classList.toggle('on', h.soundOn);
+        button.setAttribute('aria-label', h.soundOn ? 'Mute video' : 'Unmute video');
+        button.innerHTML = h.soundOn ? SOUND_ON_ICON : SOUND_OFF_ICON;
+    });
+
+    syncSeekBar(h, root);
+}
+
+function syncSeekBar(h: ScrollMediaVideo, root: ShadowRoot): void {
+    const hh = host(h);
+    const bar = root.querySelector('.seek-bar') as HTMLElement | null;
+    if (h.embedDuration <= 0) {
+        bar?.remove();
+        return;
+    }
+    if (!bar) {
+        const stage = hh.stage as HTMLElement | null;
+        const created = renderSeekBar(h);
+        if (stage && created) stage.appendChild(created);
+        return;
+    }
+    const input = bar.querySelector('.seek-input') as HTMLInputElement | null;
+    if (input) {
+        input.max = String(h.embedDuration);
+        if (document.activeElement !== input) input.value = String(h.embedTime);
+    }
+    const times = bar.querySelectorAll('.seek-time');
+    if (times[0]) times[0].textContent = hh.formatTime(h.embedTime);
+    if (times[1]) times[1].textContent = hh.formatTime(h.embedDuration);
+}
+
 function renderEmbed(h: ScrollMediaVideo, embedUrl: string): Node {
     const hh = host(h);
     const videoUrl = hh.embedSource();
