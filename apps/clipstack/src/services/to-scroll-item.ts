@@ -12,6 +12,7 @@ export function toScrollItem(link: ClipLink, index: number, total: number): Scro
         originalUrl: link.url,
         metaLine: link.date ? `${index + 1} of ${total} · ${link.date}` : `${index + 1} of ${total}`,
     };
+    if (link.date !== undefined) item.date = link.date;
     if (link.author !== undefined) item.author = link.author;
     if (link.authorName !== undefined) item.authorName = link.authorName;
     if (link.thumbnailUrl !== undefined) item.thumbnailUrl = link.thumbnailUrl;

@@ -89,6 +89,11 @@ export class ScrollSlide extends LitElement {
         return item.author ? `@${item.author}` : null;
     }
 
+    private shorthandDate(date: string | null | undefined): string | null {
+        if (!date) return null;
+        return date.trim().split(/\s+/)[0] ?? date.trim();
+    }
+
     private displayNameFor(item: ScrollItem): string | null {
         return item.authorName?.trim() || null;
     }
@@ -141,9 +146,10 @@ export class ScrollSlide extends LitElement {
         const caption = this.captionFor(item, handle, displayName);
         const sourceId = this.sourceIdFor(item);
         const original = safeUrl(item.originalUrl ?? null);
-        if (this.isMetaEmpty(handle, showName, caption, sourceId, original)) return html``;
+        const date = this.shorthandDate(item.date ?? null);
+        if (this.isMetaEmpty(handle, showName, caption, sourceId, original) && !date) return html``;
         const authorUrl = this.profileUrl(item);
-        return html`<div class="slide-meta" @pointerdown=${(e: Event) => e.stopPropagation()}>${showName ? html`<div class="meta-name">${displayName}</div>` : nothing}${this.renderLetterboxAuthor(handle, authorUrl)}${caption ? html`<div class="meta-caption">${caption}</div>` : nothing}${sourceId ? html`<div class="meta-source">${sourceId}</div>` : nothing}${original ? html`<a class="meta-open" href=${original} target="_blank" rel="noopener noreferrer" @click=${(e: Event) => e.stopPropagation()}>Open original ↗</a>` : nothing}</div>`;
+        return html`<div class="slide-meta" @pointerdown=${(e: Event) => e.stopPropagation()}>${date ? html`<div class="meta-date">${date}</div>` : nothing}${showName ? html`<div class="meta-name">${displayName}</div>` : nothing}${this.renderLetterboxAuthor(handle, authorUrl)}${caption ? html`<div class="meta-caption">${caption}</div>` : nothing}${sourceId ? html`<div class="meta-source">${sourceId}</div>` : nothing}${original ? html`<a class="meta-open" href=${original} target="_blank" rel="noopener noreferrer" @click=${(e: Event) => e.stopPropagation()}>Open original ↗</a>` : nothing}</div>`;
     }
 
     private renderLetterboxAuthor(handle: string | null, authorUrl: string | null): TemplateResult {
