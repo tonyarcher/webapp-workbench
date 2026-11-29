@@ -1,0 +1,27 @@
+:host {
+    display: block;
+    padding: 1rem;
+}
+
+.status,
+.reason {
+    color: var(--text-muted, #888);
+    font-size: 0.8rem;
+}
+
+.source-pick {
+    display: grid;
+    gap: 0.2rem;
+    width: 100%;
+    margin: 0 0 0.5rem;
+    padding: 0.5rem;
+    text-align: left;
+}
+
+.wire-pick {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0 0 0.5rem;
+    padding: 0.5rem;
+    color: inherit;
+}

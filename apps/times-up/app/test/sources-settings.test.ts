@@ -131,7 +131,6 @@ describe('sources settings', function () {
 
         const radio = root.querySelector<HTMLInputElement>('input[type="radio"]')!;
         radio.click();
-        await view.updateComplete;
         const preview = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
             (button) => button.textContent?.trim() === 'Preview approval',
         );

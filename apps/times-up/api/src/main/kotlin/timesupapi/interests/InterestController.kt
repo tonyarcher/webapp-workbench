@@ -28,7 +28,13 @@ data class ImportResponse(
     val batchId: UUID? = null,
 )
 
-data class LaneJson(val articleId: String, val title: String, val score: Double, val reason: String)
+data class LaneJson(
+    val articleId: String,
+    val title: String,
+    val score: Double,
+    val reason: String,
+    val sourceLabel: String? = null,
+)
 data class LaneResponse(val builtAt: Long, val rows: List<LaneJson>)
 
 data class FeedbackRequest(val interestKey: String, val action: String)
@@ -43,6 +49,7 @@ data class EditInterestRequest(
 )
 data class AddInterestRequest(val kind: String, val label: String)
 data class ForgetInterestRequest(val id: String, val reason: String = "")
+data class MergeInterestRequest(val id: String, val targetId: String)
 
 private fun ImportResult.toResponse(): ImportResponse = ImportResponse(fingerprint, topics, sources, applied, batchId)
 
@@ -79,7 +86,10 @@ class InterestController(
     @GetMapping("/interests/lane", headers = ["X-Api-Version=1"])
     fun lane(): LaneResponse {
         val r = lane.build(user.id)
-        return LaneResponse(r.builtAt, r.rows.map { LaneJson(it.articleId, it.title, it.score, it.reason) })
+        return LaneResponse(
+            r.builtAt,
+            r.rows.map { LaneJson(it.articleId, it.title, it.score, it.reason, it.sourceLabel) },
+        )
     }
 
     @PostMapping("/interests/feedback", headers = ["X-Api-Version=1"])
@@ -106,6 +116,13 @@ class InterestController(
     @PostMapping("/interests/forget", headers = ["X-Api-Version=1"])
     fun forget(@RequestBody body: ForgetInterestRequest): Map<String, Boolean> {
         val id = UUID.fromString(body.id)
-        return mapOf("ok" to editor.forget(user.id, id))
+        return mapOf("ok" to editor.forget(user.id, id, body.reason))
+    }
+
+    @PostMapping("/interests/merge", headers = ["X-Api-Version=1"])
+    fun merge(@RequestBody body: MergeInterestRequest): Map<String, Boolean> {
+        val id = UUID.fromString(body.id)
+        val targetId = UUID.fromString(body.targetId)
+        return mapOf("ok" to editor.merge(user.id, id, targetId))
     }
 }

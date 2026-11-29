@@ -59,6 +59,7 @@ describe('interests settings', function () {
                     },
                 ]);
             }
+            if (url.endsWith('/interests/sources')) return json([]);
             if (url.endsWith('/articles/a1')) return json({ id: 'a1', title: 'Source story' });
             if (url.endsWith('/articles/a2')) return json({ id: 'a2', title: 'Promoted story' });
             if (url.endsWith('/interests')) {
@@ -128,13 +129,13 @@ describe('interests settings', function () {
         expect(link.rel).to.contain('noopener');
     });
 
-    it('lists only non-source interests', async () => {
-        await waitFor(() => view.shadowRoot?.textContent?.includes('Your interests (1)') ?? false);
-        const root = view.shadowRoot!;
-        expect(root.querySelector('h3')?.textContent).to.equal('Interests');
-        expect(root.querySelectorAll('.interest').length).to.equal(1);
-        expect(root.querySelector('.interest')?.textContent).to.contain('Grid storage');
-        expect(root.querySelector('.interest')?.textContent).not.to.contain('Reuters');
-        expect(root.querySelector('.source-profile')).to.equal(null);
+    it('mounts the vanilla interest editor with source profiles', async () => {
+        await waitFor(() => Boolean(view.shadowRoot?.querySelector('interest-editor')));
+        const editor = view.shadowRoot!.querySelector('interest-editor')!;
+        await waitFor(() => (editor.shadowRoot?.querySelectorAll('.row').length ?? 0) === 2);
+        expect(view.shadowRoot!.querySelector('h3')?.textContent).to.equal('Interests');
+        expect(editor.shadowRoot?.textContent).to.contain('Grid storage');
+        expect(editor.shadowRoot?.textContent).to.contain('Reuters');
+        expect(editor.shadowRoot?.textContent).to.contain('Source unresolved');
     });
 });

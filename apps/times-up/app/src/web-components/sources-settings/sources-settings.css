@@ -1,0 +1,66 @@
+:host {
+    display: block;
+    padding: 1rem;
+}
+
+.actions {
+    margin: 0 0 1rem;
+}
+
+.source-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--border, #eee);
+}
+
+.source-label {
+    overflow-wrap: anywhere;
+}
+
+.source-status,
+.source-host,
+.candidate-meta,
+.approval-preview,
+.error,
+.notice {
+    color: var(--text-muted, #888);
+    font-size: 0.85rem;
+}
+
+.source-host,
+.source-actions,
+.candidates {
+    grid-column: 1 / -1;
+}
+
+.source-actions,
+.candidate-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: end;
+}
+
+.candidates {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.candidate {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem;
+}
+
+button,
+input {
+    font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}

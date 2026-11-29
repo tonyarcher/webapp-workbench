@@ -114,6 +114,58 @@ export async function fetchInterests(): Promise<InterestJson[]> {
     return (await res.json()) as InterestJson[];
 }
 
+export interface InterestEdit {
+    label?: string | undefined;
+    weight?: number | undefined;
+    enabled?: boolean | undefined;
+    kind?: string | undefined;
+}
+
+export async function editInterest(id: string, changes: InterestEdit): Promise<boolean> {
+    const res = await authedFetch('/interests/edit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
+        body: JSON.stringify({ id, ...changes }),
+    });
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return ((await res.json()) as { ok?: boolean }).ok === true;
+}
+
+export async function addInterest(kind: string, label: string): Promise<string | null> {
+    const res = await authedFetch('/interests/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
+        body: JSON.stringify({ kind, label }),
+    });
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    const id = ((await res.json()) as { id?: string | null }).id;
+    return typeof id === 'string' ? id : null;
+}
+
+export async function forgetInterest(id: string, reason: string): Promise<boolean> {
+    const res = await authedFetch('/interests/forget', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
+        body: JSON.stringify({ id, reason }),
+    });
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return ((await res.json()) as { ok?: boolean }).ok === true;
+}
+
+export async function mergeInterests(id: string, targetId: string): Promise<boolean> {
+    const res = await authedFetch('/interests/merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
+        body: JSON.stringify({ id, targetId }),
+    });
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return ((await res.json()) as { ok?: boolean }).ok === true;
+}
+
 export async function fetchInterestSources(): Promise<InterestSourceJson[]> {
     const res = await authedFetch('/interests/sources');
     if (res.status === 401) throw new AuthError();

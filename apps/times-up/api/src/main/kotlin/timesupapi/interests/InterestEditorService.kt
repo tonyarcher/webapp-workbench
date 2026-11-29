@@ -1,22 +1,29 @@
 package timesupapi.interests
 
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.text.Normalizer
+import java.util.Locale
 import java.util.UUID
 
 private const val MIN_W = 0.01
 private const val MAX_W = 10.0
+private val KINDS = setOf("TOPIC", "ENTITY", "PLACE", "SOURCE")
 
 @Service
 class InterestEditorService(private val repo: InterestRepo) {
     fun rename(userId: UUID, interestId: UUID, newLabel: String): Boolean {
+        val label = newLabel.trim()
+        if (label.isEmpty()) return false
         val row = repo.findById(interestId).orElse(null) ?: return false
         if (row.userId != userId) return false
-        row.label = newLabel.trim()
+        row.label = label
         repo.save(row)
         return true
     }
 
     fun setWeight(userId: UUID, interestId: UUID, weight: Double): Boolean {
+        if (!weight.isFinite()) return false
         val row = repo.findById(interestId).orElse(null) ?: return false
         if (row.userId != userId) return false
         row.weight = weight.coerceIn(MIN_W, MAX_W)
@@ -33,15 +40,16 @@ class InterestEditorService(private val repo: InterestRepo) {
     }
 
     fun changeKind(userId: UUID, interestId: UUID, kind: String): Boolean {
+        if (kind !in KINDS) return false
         val row = repo.findById(interestId).orElse(null) ?: return false
         if (row.userId != userId) return false
-        if (kind !in listOf("TOPIC", "ENTITY", "PLACE", "SOURCE")) return false
         row.kind = kind
         repo.save(row)
         return true
     }
 
-    fun forget(userId: UUID, interestId: UUID): Boolean {
+    fun forget(userId: UUID, interestId: UUID, reason: String): Boolean {
+        if (reason.isBlank()) return false
         val row = repo.findById(interestId).orElse(null) ?: return false
         if (row.userId != userId) return false
         repo.delete(row)
@@ -49,18 +57,36 @@ class InterestEditorService(private val repo: InterestRepo) {
     }
 
     fun addManual(userId: UUID, kind: String, label: String): InterestEntity? {
-        if (kind !in listOf("TOPIC", "ENTITY", "PLACE", "SOURCE")) return null
-        val key = label.trim().lowercase()
+        if (kind !in KINDS) return null
+        val display = Normalizer.normalize(label.trim(), Normalizer.Form.NFKC).replace(Regex("\\s+"), " ")
+        if (display.isEmpty()) return null
+        val key = display.lowercase(Locale.ROOT).replace("ß", "ss").replace(Regex("\\s+"), " ")
         val existing = repo.findByUserIdAndKindAndKey(userId, kind, key)
         if (existing != null) return existing
-        val row = InterestEntity(
-            userId = userId,
-            kind = kind,
-            label = label.trim(),
-            key = key,
-            weight = 1.0,
-            origin = "manual",
+        return repo.save(
+            InterestEntity(
+                userId = userId,
+                kind = kind,
+                label = display,
+                key = key,
+                weight = 1.0,
+                origin = "manual",
+            ),
         )
-        return repo.save(row)
+    }
+
+    /** Merge [sourceId] into [targetId], preserving the target identity and summing bounded weight. */
+    @Transactional
+    fun merge(userId: UUID, sourceId: UUID, targetId: UUID): Boolean {
+        if (sourceId == targetId) return false
+        val source = repo.findById(sourceId).orElse(null) ?: return false
+        val target = repo.findById(targetId).orElse(null) ?: return false
+        if (source.userId != userId || target.userId != userId || source.kind != target.kind) return false
+        target.weight = (target.weight + source.weight).coerceAtMost(MAX_W)
+        target.enabled = target.enabled || source.enabled
+        if (target.feedId == null) target.feedId = source.feedId
+        repo.save(target)
+        repo.delete(source)
+        return true
     }
 }
