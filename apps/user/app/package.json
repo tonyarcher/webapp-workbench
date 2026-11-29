@@ -11,9 +11,7 @@
         "verify": "npm run build && npm run test",
         "test:e2e": "playwright test"
     },
-    "dependencies": {
-        "lit": "^3.3.3"
-    },
+    "dependencies": {},
     "devDependencies": {
         "tsx": "^4.23.15",
         "typescript": "7.0.2",

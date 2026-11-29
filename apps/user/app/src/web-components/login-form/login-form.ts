@@ -1,75 +1,131 @@
-import { LitElement, html, unsafeCSS } from 'lit';
-import type { TemplateResult } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
 import styles from './login-form.css?inline';
 
-@customElement('uw-login-form')
-export class LoginForm extends LitElement {
-    static override styles = unsafeCSS(styles);
+export class LoginForm extends HTMLElement {
+    private _mode: 'login' | 'register' = 'login';
+    private _error = '';
+    private _busy = false;
+    private readonly root: ShadowRoot;
 
-    @property() mode: 'login' | 'register' = 'login';
-    @property() error = '';
-    @property({ type: Boolean }) busy = false;
-
-    private onSubmit = (event: Event): void => {
-        event.preventDefault();
-        const form = event.target;
-        if (!(form instanceof HTMLFormElement)) return;
-        const data = new FormData(form);
-        const username = String(data.get('username') ?? '');
-        const password = String(data.get('password') ?? '');
-        this.dispatchEvent(
-            new CustomEvent('account-submit', {
-                detail: { mode: this.mode, username, password },
-                bubbles: true,
-                composed: true,
-            }),
-        );
-    };
-
-    private switchMode = (mode: 'login' | 'register'): void => {
-        this.dispatchEvent(
-            new CustomEvent('account-mode', {
-                detail: { mode },
-                bubbles: true,
-                composed: true,
-            }),
-        );
-    };
-
-    private renderSwitch(register: boolean): TemplateResult {
-        return html`
-            <p class="switch">
-                ${
-                    register
-                        ? html`<button type="button" class="link" @click=${() => this.switchMode('login')}>Have an account? Sign in</button>`
-                        : html`<button type="button" class="link" @click=${() => this.switchMode('register')}>Need an account? Register</button>`
-                }
-            </p>
-        `;
+    constructor() {
+        super();
+        this.root = this.attachShadow({ mode: 'open' });
+        const style = document.createElement('style');
+        style.textContent = styles;
+        this.root.appendChild(style);
     }
 
-    override render(): TemplateResult {
-        const register = this.mode === 'register';
-        return html`
-            <form class="form" @submit=${this.onSubmit}>
-                <label class="field">Username
-                    <input name="username" autocomplete="username" required minlength="3" maxlength="32"/>
-                </label>
-                <label class="field">Password
-                    <input name="password" type="password"
-                        autocomplete=${register ? 'new-password' : 'current-password'}
-                        required minlength="12" maxlength="128"/>
-                </label>
-                ${this.error ? html`<p class="error">${this.error}</p>` : ''}
-                <button class="submit" type="submit" ?disabled=${this.busy}>
-                    ${register ? 'Create account' : 'Sign in'}
-                </button>
-            </form>
-            ${this.renderSwitch(register)}
-        `;
+    get mode(): 'login' | 'register' {
+        return this._mode;
+    }
+    set mode(value: 'login' | 'register') {
+        if (this._mode === value) return;
+        this._mode = value;
+        this.render();
+    }
+
+    get error(): string {
+        return this._error;
+    }
+    set error(value: string) {
+        if (this._error === value) return;
+        this._error = value;
+        this.render();
+    }
+
+    get busy(): boolean {
+        return this._busy;
+    }
+    set busy(value: boolean) {
+        if (this._busy === value) return;
+        this._busy = value;
+        this.render();
+    }
+
+    connectedCallback(): void {
+        this.render();
+    }
+
+    private render(): void {
+        while (this.root.childNodes.length > 1) this.root.removeChild(this.root.lastChild!);
+        const register = this._mode === 'register';
+        const form = document.createElement('form');
+        form.className = 'form';
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const target = event.target;
+            if (!(target instanceof HTMLFormElement)) return;
+            const data = new FormData(target);
+            const username = String(data.get('username') ?? '');
+            const password = String(data.get('password') ?? '');
+            this.dispatchEvent(
+                new CustomEvent('account-submit', {
+                    detail: { mode: this._mode, username, password },
+                    bubbles: true,
+                    composed: true,
+                }),
+            );
+        });
+
+        const usernameLabel = document.createElement('label');
+        usernameLabel.className = 'field';
+        usernameLabel.textContent = 'Username';
+        const usernameInput = document.createElement('input');
+        usernameInput.name = 'username';
+        usernameInput.autocomplete = 'username';
+        usernameInput.required = true;
+        usernameInput.minLength = 3;
+        usernameInput.maxLength = 32;
+        usernameLabel.appendChild(usernameInput);
+
+        const passwordLabel = document.createElement('label');
+        passwordLabel.className = 'field';
+        passwordLabel.textContent = 'Password';
+        const passwordInput = document.createElement('input');
+        passwordInput.name = 'password';
+        passwordInput.type = 'password';
+        passwordInput.autocomplete = register ? 'new-password' : 'current-password';
+        passwordInput.required = true;
+        passwordInput.minLength = 12;
+        passwordInput.maxLength = 128;
+        passwordLabel.appendChild(passwordInput);
+
+        const submit = document.createElement('button');
+        submit.className = 'submit';
+        submit.type = 'submit';
+        submit.disabled = this._busy;
+        submit.textContent = register ? 'Create account' : 'Sign in';
+
+        form.append(usernameLabel, passwordLabel);
+        if (this._error) {
+            const err = document.createElement('p');
+            err.className = 'error';
+            err.textContent = this._error;
+            form.appendChild(err);
+        }
+        form.appendChild(submit);
+
+        const switchP = document.createElement('p');
+        switchP.className = 'switch';
+        const switchBtn = document.createElement('button');
+        switchBtn.type = 'button';
+        switchBtn.className = 'link';
+        switchBtn.textContent = register ? 'Have an account? Sign in' : 'Need an account? Register';
+        switchBtn.addEventListener('click', () => {
+            this.dispatchEvent(
+                new CustomEvent('account-mode', {
+                    detail: { mode: register ? 'login' : 'register' },
+                    bubbles: true,
+                    composed: true,
+                }),
+            );
+        });
+        switchP.appendChild(switchBtn);
+
+        this.root.append(form, switchP);
     }
 }
+
+customElements.define('uw-login-form', LoginForm);
 
 declare global {
     interface HTMLElementTagNameMap {

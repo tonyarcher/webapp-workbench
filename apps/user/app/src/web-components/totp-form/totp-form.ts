@@ -1,43 +1,98 @@
-import { LitElement, html, unsafeCSS } from 'lit';
-import type { TemplateResult } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
 import styles from './totp-form.css?inline';
 
-@customElement('uw-totp-form')
-export class TotpForm extends LitElement {
-    static override styles = unsafeCSS(styles);
+export class TotpForm extends HTMLElement {
+    private _error = '';
+    private _busy = false;
+    private _submitLabel = 'Verify';
+    private readonly root: ShadowRoot;
 
-    @property() error = '';
-    @property({ type: Boolean }) busy = false;
-    @property() submitLabel = 'Verify';
+    constructor() {
+        super();
+        this.root = this.attachShadow({ mode: 'open' });
+        const style = document.createElement('style');
+        style.textContent = styles;
+        this.root.appendChild(style);
+    }
 
-    private onSubmit = (event: Event): void => {
-        event.preventDefault();
-        const form = event.target;
-        if (!(form instanceof HTMLFormElement)) return;
-        const data = new FormData(form);
-        const code = String(data.get('code') ?? '');
-        this.dispatchEvent(
-            new CustomEvent('totp-submit', {
-                detail: { code },
-                bubbles: true,
-                composed: true,
-            }),
-        );
-    };
+    get error(): string {
+        return this._error;
+    }
+    set error(value: string) {
+        if (this._error === value) return;
+        this._error = value;
+        this.render();
+    }
 
-    override render(): TemplateResult {
-        return html`
-            <form class="form" @submit=${this.onSubmit}>
-                <label class="field">Authenticator or backup code
-                    <input name="code" inputmode="numeric" autocomplete="one-time-code" required/>
-                </label>
-                ${this.error ? html`<p class="error">${this.error}</p>` : ''}
-                <button class="submit" type="submit" ?disabled=${this.busy}>${this.submitLabel}</button>
-            </form>
-        `;
+    get busy(): boolean {
+        return this._busy;
+    }
+    set busy(value: boolean) {
+        if (this._busy === value) return;
+        this._busy = value;
+        this.render();
+    }
+
+    get submitLabel(): string {
+        return this._submitLabel;
+    }
+    set submitLabel(value: string) {
+        if (this._submitLabel === value) return;
+        this._submitLabel = value;
+        this.render();
+    }
+
+    connectedCallback(): void {
+        this.render();
+    }
+
+    private render(): void {
+        while (this.root.childNodes.length > 1) this.root.removeChild(this.root.lastChild!);
+        const form = document.createElement('form');
+        form.className = 'form';
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const target = event.target;
+            if (!(target instanceof HTMLFormElement)) return;
+            const data = new FormData(target);
+            const code = String(data.get('code') ?? '');
+            this.dispatchEvent(
+                new CustomEvent('totp-submit', {
+                    detail: { code },
+                    bubbles: true,
+                    composed: true,
+                }),
+            );
+        });
+
+        const label = document.createElement('label');
+        label.className = 'field';
+        label.textContent = 'Authenticator or backup code';
+        const input = document.createElement('input');
+        input.name = 'code';
+        input.inputMode = 'numeric';
+        input.autocomplete = 'one-time-code';
+        input.required = true;
+        label.appendChild(input);
+
+        const submit = document.createElement('button');
+        submit.className = 'submit';
+        submit.type = 'submit';
+        submit.disabled = this._busy;
+        submit.textContent = this._submitLabel;
+
+        form.append(label);
+        if (this._error) {
+            const err = document.createElement('p');
+            err.className = 'error';
+            err.textContent = this._error;
+            form.appendChild(err);
+        }
+        form.appendChild(submit);
+        this.root.appendChild(form);
     }
 }
+
+customElements.define('uw-totp-form', TotpForm);
 
 declare global {
     interface HTMLElementTagNameMap {

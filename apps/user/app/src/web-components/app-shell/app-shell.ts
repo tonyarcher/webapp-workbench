@@ -1,6 +1,6 @@
-import { LitElement, html, unsafeCSS } from 'lit';
-import type { TemplateResult } from 'lit';
-import { customElement, state } from 'lit/decorators.js';
+import { createShellRoot, renderShell } from './app-shell-render';
+import '../login-form/login-form';
+import '../totp-form/totp-form';
 import {
     API_VERSION_HEADERS,
     csrfUrl,
@@ -27,43 +27,46 @@ import {
 } from '../../services/api';
 import { returnPathFromSearch } from '../../services/return-path';
 import { credentialToJson, decodeCreateOptions, decodeRequestOptions } from '../../services/webauthn';
-import '../login-form/login-form';
-import '../totp-form/totp-form';
-import styles from './app-shell.css?inline';
 
 type View = 'loading' | 'form' | 'totp' | 'home' | 'enroll' | 'backups';
 
-@customElement('uw-app-shell')
-export class AppShell extends LitElement {
-    static override styles = unsafeCSS(styles);
+export class AppShell extends HTMLElement {
+    apiStatus: 'unknown' | 'ok' | 'down' = 'unknown';
+    view: View = 'loading';
+    mode: 'login' | 'register' = 'login';
+    error = '';
+    busy = false;
+    username = '';
+    totpOn = false;
+    passkeyCount = 0;
+    enrollSecret = '';
+    enrollOtpauth = '';
+    backupCodes: string[] = [];
 
-    @state() private apiStatus: 'unknown' | 'ok' | 'down' = 'unknown';
-    @state() private view: View = 'loading';
-    @state() private mode: 'login' | 'register' = 'login';
-    @state() private error = '';
-    @state() private busy = false;
-    @state() private username = '';
-    @state() private totpOn = false;
-    @state() private passkeyCount = 0;
-    @state() private enrollSecret = '';
-    @state() private enrollOtpauth = '';
-    @state() private backupCodes: string[] = [];
+    abort: AbortController | null = null;
+    csrf = '';
+    returnTo: string | null = null;
 
-    private abort: AbortController | null = null;
-    private csrf = '';
-    private returnTo: string | null = null;
+    root: ShadowRoot;
 
-    override connectedCallback(): void {
-        super.connectedCallback();
+    constructor() {
+        super();
+        this.root = createShellRoot(this);
+    }
+
+    connectedCallback(): void {
         this.returnTo = returnPathFromSearch(location.search);
         this.abort = new AbortController();
         void this.boot(this.abort.signal).catch(() => {});
     }
 
-    override disconnectedCallback(): void {
+    disconnectedCallback(): void {
         this.abort?.abort();
         this.abort = null;
-        super.disconnectedCallback();
+    }
+
+    render(): void {
+        renderShell(this);
     }
 
     private async boot(signal: AbortSignal): Promise<void> {
@@ -83,6 +86,7 @@ export class AppShell extends LitElement {
             if (!this.isConnected) return;
             this.view = 'form';
         }
+        this.render();
     }
 
     private signedIn(username: string, totpEnabled: boolean, passkeyCount = 0): void {
@@ -90,6 +94,7 @@ export class AppShell extends LitElement {
         this.totpOn = totpEnabled;
         this.passkeyCount = passkeyCount;
         this.view = 'home';
+        this.render();
     }
 
     private async ping(signal: AbortSignal): Promise<void> {
@@ -102,6 +107,7 @@ export class AppShell extends LitElement {
             if (!this.isConnected) return;
             this.apiStatus = 'down';
         }
+        this.render();
     }
 
     private async loadCsrf(signal: AbortSignal): Promise<string | null> {
@@ -123,14 +129,13 @@ export class AppShell extends LitElement {
         return readMe(body);
     }
 
-    private onMode = (event: CustomEvent<{ mode: 'login' | 'register' }>): void => {
+    onMode = (event: CustomEvent<{ mode: 'login' | 'register' }>): void => {
         this.mode = event.detail.mode;
         this.error = '';
+        this.render();
     };
 
-    private onSubmit = (
-        event: CustomEvent<{ mode: 'login' | 'register'; username: string; password: string }>,
-    ): void => {
+    onSubmit = (event: CustomEvent<{ mode: 'login' | 'register'; username: string; password: string }>): void => {
         const signal = this.abort?.signal;
         if (!signal) return;
         void this.submitPassword(event.detail, signal).catch(() => {});
@@ -140,6 +145,7 @@ export class AppShell extends LitElement {
         if (!this.isConnected) return;
         this.busy = false;
         this.error = 'network error';
+        this.render();
     }
 
     private async submitPassword(
@@ -148,6 +154,7 @@ export class AppShell extends LitElement {
     ): Promise<void> {
         this.busy = true;
         this.error = '';
+        this.render();
         try {
             const url = detail.mode === 'register' ? registerUrl() : loginUrl();
             const result = await this.postJson(url, { username: detail.username, password: detail.password }, signal);
@@ -157,16 +164,19 @@ export class AppShell extends LitElement {
         } catch {
             this.failNetwork();
         }
+        this.render();
     }
 
     private applyAuthResult(username: string, result: { ok: boolean; body: unknown }): void {
         if (!result.ok) {
             this.error = readErr(result.body);
+            this.render();
             return;
         }
         if (totpRequired(result.body)) {
             this.view = 'totp';
             this.error = '';
+            this.render();
             return;
         }
         if (this.returnTo) {
@@ -177,7 +187,7 @@ export class AppShell extends LitElement {
         this.signedIn(me?.username ?? username, me?.totpEnabled ?? false, me?.passkeyCount ?? 0);
     }
 
-    private onTotpLogin = (event: CustomEvent<{ code: string }>): void => {
+    onTotpLogin = (event: CustomEvent<{ code: string }>): void => {
         const signal = this.abort?.signal;
         if (!signal) return;
         void this.submitTotpLogin(event.detail.code, signal).catch(() => {});
@@ -186,6 +196,7 @@ export class AppShell extends LitElement {
     private async submitTotpLogin(code: string, signal: AbortSignal): Promise<void> {
         this.busy = true;
         this.error = '';
+        this.render();
         try {
             const result = await this.postJson(loginTotpUrl(), { code }, signal);
             if (!this.isConnected) return;
@@ -194,9 +205,10 @@ export class AppShell extends LitElement {
         } catch {
             this.failNetwork();
         }
+        this.render();
     }
 
-    private onEnroll = (): void => {
+    onEnroll = (): void => {
         const signal = this.abort?.signal;
         if (!signal) return;
         void this.beginEnroll(signal).catch(() => {});
@@ -204,16 +216,19 @@ export class AppShell extends LitElement {
 
     private async beginEnroll(signal: AbortSignal): Promise<void> {
         this.error = '';
+        this.render();
         try {
             const result = await this.postJson(totpBeginUrl(), {}, signal);
             if (!this.isConnected) return;
             if (!result.ok) {
                 this.error = readErr(result.body);
+                this.render();
                 return;
             }
             const begin = readTotpBegin(result.body);
             if (!begin) {
                 this.error = 'could not start authenticator setup';
+                this.render();
                 return;
             }
             this.enrollSecret = begin.secret;
@@ -222,9 +237,10 @@ export class AppShell extends LitElement {
         } catch {
             this.failNetwork();
         }
+        this.render();
     }
 
-    private onTotpConfirm = (event: CustomEvent<{ code: string }>): void => {
+    onTotpConfirm = (event: CustomEvent<{ code: string }>): void => {
         const signal = this.abort?.signal;
         if (!signal) return;
         void this.confirmEnroll(event.detail.code, signal).catch(() => {});
@@ -233,12 +249,14 @@ export class AppShell extends LitElement {
     private async confirmEnroll(code: string, signal: AbortSignal): Promise<void> {
         this.busy = true;
         this.error = '';
+        this.render();
         try {
             const result = await this.postJson(totpConfirmUrl(), { code }, signal);
             if (!this.isConnected) return;
             this.busy = false;
             if (!result.ok) {
                 this.error = readErr(result.body);
+                this.render();
                 return;
             }
             this.backupCodes = readBackupCodes(result.body) ?? [];
@@ -247,9 +265,10 @@ export class AppShell extends LitElement {
         } catch {
             this.failNetwork();
         }
+        this.render();
     }
 
-    private onLogout = (): void => {
+    onLogout = (): void => {
         const signal = this.abort?.signal;
         if (!signal) return;
         void this.logout(signal).catch(() => {});
@@ -265,6 +284,7 @@ export class AppShell extends LitElement {
         if (!this.isConnected) return;
         if (!result.ok) {
             this.error = 'sign out failed';
+            this.render();
             return;
         }
         this.username = '';
@@ -272,15 +292,16 @@ export class AppShell extends LitElement {
         this.passkeyCount = 0;
         this.view = 'form';
         this.csrf = (await this.loadCsrf(signal)) ?? this.csrf;
+        this.render();
     }
 
-    private onAddPasskey = (): void => {
+    onAddPasskey = (): void => {
         const signal = this.abort?.signal;
         if (!signal) return;
         void this.addPasskey(signal).catch(() => {});
     };
 
-    private onPasskeyLogin = (): void => {
+    onPasskeyLogin = (): void => {
         const signal = this.abort?.signal;
         if (!signal) return;
         void this.passkeyLogin(signal).catch(() => {});
@@ -289,18 +310,21 @@ export class AppShell extends LitElement {
     private async addPasskey(signal: AbortSignal): Promise<void> {
         this.error = '';
         this.busy = true;
+        this.render();
         try {
             const begin = await this.postJson(passkeyRegisterBeginUrl(), {}, signal);
             if (!this.isConnected) return;
             if (!begin.ok) {
                 this.busy = false;
                 this.error = readErr(begin.body);
+                this.render();
                 return;
             }
             await this.finishPasskeyCreate(begin.body, signal);
         } catch {
             this.failNetwork();
         }
+        this.render();
     }
 
     private async finishPasskeyCreate(body: unknown, signal: AbortSignal): Promise<void> {
@@ -316,12 +340,14 @@ export class AppShell extends LitElement {
         if (!parsed || !navigator.credentials) {
             this.busy = false;
             this.error = 'passkeys are not available';
+            this.render();
             return null;
         }
         const cred = await navigator.credentials.create(decodeCreateOptions(parsed.options));
         if (cred instanceof PublicKeyCredential) return cred;
         this.busy = false;
         this.error = 'passkey not created';
+        this.render();
         return null;
     }
 
@@ -335,26 +361,31 @@ export class AppShell extends LitElement {
         this.busy = false;
         if (!finish.ok) {
             this.error = readErr(finish.body);
+            this.render();
             return;
         }
         this.passkeyCount += 1;
+        this.render();
     }
 
     private async passkeyLogin(signal: AbortSignal): Promise<void> {
         this.error = '';
         this.busy = true;
+        this.render();
         try {
             const begin = await this.postJson(passkeyLoginBeginUrl(), {}, signal);
             if (!this.isConnected) return;
             if (!begin.ok) {
                 this.busy = false;
                 this.error = readErr(begin.body);
+                this.render();
                 return;
             }
             await this.finishPasskeyGet(begin.body, signal);
         } catch {
             this.failNetwork();
         }
+        this.render();
     }
 
     private async finishPasskeyGet(body: unknown, signal: AbortSignal): Promise<void> {
@@ -362,12 +393,14 @@ export class AppShell extends LitElement {
         if (!parsed || !navigator.credentials) {
             this.busy = false;
             this.error = 'passkeys are not available';
+            this.render();
             return;
         }
         const cred = await navigator.credentials.get(decodeRequestOptions(parsed.options));
         if (!(cred instanceof PublicKeyCredential)) {
             this.busy = false;
             this.error = 'passkey not used';
+            this.render();
             return;
         }
         const finish = await this.postJson(
@@ -389,17 +422,13 @@ export class AppShell extends LitElement {
             method: 'POST',
             signal,
             credentials: 'include',
-            headers: {
-                ...API_VERSION_HEADERS,
-                'Content-Type': 'application/json',
-                'X-CSRF-Token': this.csrf,
-            },
+            headers: { ...API_VERSION_HEADERS, 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf },
             body: JSON.stringify(payload),
         });
         return { ok: response.ok, body: await response.json() };
     }
 
-    private onBrandClick = (): void => {
+    onBrandClick = (): void => {
         if (this.view === 'loading') return;
         if (this.view === 'home') return;
         const signal = new AbortController().signal;
@@ -408,97 +437,23 @@ export class AppShell extends LitElement {
                 if (!this.isConnected) return;
                 if (me) this.signedIn(me.username, me.totpEnabled, me.passkeyCount);
                 else this.view = 'form';
+                this.render();
             })
             .catch(() => {
                 if (!this.isConnected) return;
                 this.view = 'form';
+                this.render();
             });
     };
 
-    override render(): TemplateResult {
-        return html`
-            <header class="bar">
-                <h1 class="brand"><button class="brand-btn" @click=${this.onBrandClick} aria-label="Go to main Accounts page">Accounts</button></h1>
-                <p class="status">API: ${this.apiLabel()}</p>
-            </header>
-            <main class="main">${this.body()}</main>
-        `;
-    }
-
-    private body(): TemplateResult {
-        if (this.view === 'loading') return html`<p class="lead">Loading…</p>`;
-        if (this.view === 'totp') return this.totpBody();
-        if (this.view === 'enroll') return this.enrollBody();
-        if (this.view === 'backups') return this.backupsBody();
-        if (this.view === 'home') return this.homeBody();
-        return this.loginBody();
-    }
-
-    private totpBody(): TemplateResult {
-        return html`
-            <p class="lead">Enter your authenticator or backup code.</p>
-            <uw-totp-form error=${this.error} .busy=${this.busy} @totp-submit=${this.onTotpLogin}></uw-totp-form>
-        `;
-    }
-
-    private loginBody(): TemplateResult {
-        return html`
-            <uw-login-form
-                mode=${this.mode}
-                error=${this.error}
-                .busy=${this.busy}
-                @account-submit=${this.onSubmit}
-                @account-mode=${this.onMode}
-            ></uw-login-form>
-            <p class="switch">
-                <button class="logout" type="button" ?disabled=${this.busy} @click=${this.onPasskeyLogin}>
-                    Sign in with passkey
-                </button>
-            </p>
-        `;
-    }
-
-    private homeBody(): TemplateResult {
-        return html`
-            <p class="lead">Signed in as ${this.username}</p>
-            <p class="status">Authenticator: ${this.totpOn ? 'on' : 'off'} · Passkeys: ${this.passkeyCount}</p>
-            ${this.totpOn ? '' : html`<button class="logout" type="button" @click=${this.onEnroll}>Add authenticator</button>`}
-            <button class="logout" type="button" ?disabled=${this.busy} @click=${this.onAddPasskey}>Add passkey</button>
-            <button class="logout" type="button" @click=${this.onLogout}>Sign out</button>
-            ${this.error ? html`<p class="lead">${this.error}</p>` : ''}
-        `;
-    }
-
-    private enrollBody(): TemplateResult {
-        return html`
-            <p class="lead">Scan or enter this secret in your authenticator app.</p>
-            <p class="secret">${this.enrollSecret}</p>
-            <p class="status">${this.enrollOtpauth}</p>
-            <uw-totp-form
-                submitLabel="Confirm"
-                error=${this.error}
-                .busy=${this.busy}
-                @totp-submit=${this.onTotpConfirm}
-            ></uw-totp-form>
-        `;
-    }
-
-    private backupsBody(): TemplateResult {
-        return html`
-            <p class="lead">Save these backup codes. They will not be shown again.</p>
-            <ul class="codes">${this.backupCodes.map((c) => html`<li>${c}</li>`)}</ul>
-            <button class="logout" type="button" @click=${() => {
-                this.view = 'home';
-            }}>Done</button>
-        `;
-    }
-
-    private apiLabel(): string {
+    apiLabel(): string {
         if (this.apiStatus === 'ok') return 'ok';
         if (this.apiStatus === 'down') return 'down';
         return 'checking';
     }
 }
+
+customElements.define('uw-app-shell', AppShell);
 
 declare global {
     interface HTMLElementTagNameMap {

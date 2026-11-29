@@ -61,6 +61,18 @@
             }
         },
         {
+            "files": ["apps/user/app/**/*.ts"],
+            "rules": {
+                "eslint/no-restricted-imports": [
+                    "error",
+                    {
+                        "paths": ["lit", "lit/decorators.js", "lit/directives.js"],
+                        "patterns": ["lit/*", "@lit/*"]
+                    }
+                ]
+            }
+        },
+        {
             "files": ["**/*.test.ts", "**/*.spec.ts", "**/scripts/**", "**/e2e/**"],
             "rules": {
                 "max-lines": "off",
