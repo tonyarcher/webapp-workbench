@@ -48,6 +48,13 @@ async function settle(el: SettingsGeneral): Promise<void> {
     await el.updateComplete;
 }
 
+async function waitFor(done: () => boolean): Promise<void> {
+    const deadline = Date.now() + 1_000;
+    while (!done() && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+}
+
 describe('settings-general notifications section', () => {
     let el: SettingsGeneral | undefined;
     let prior: PropertyDescriptor | undefined;
@@ -90,6 +97,7 @@ describe('settings-general notifications section', () => {
         FakeNotification.permission = 'granted';
         el = await mount();
         action(el).click();
+        await waitFor(() => FakeNotification.shown.length === 1);
         await settle(el);
         expect(FakeNotification.shown).to.deep.equal(['Times Up']);
         expect(notificationsSection(el).textContent).to.include('Test notification sent.');
