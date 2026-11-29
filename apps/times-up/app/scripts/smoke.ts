@@ -60,6 +60,7 @@ const uncancelled = new Map<unknown, number>();
 assert(API_VERSION_HEADER === 'X-Api-Version' && API_VERSION === '1', 'api version header');
 
 await import('./smoke-feed.js');
+await import('./smoke-image.js');
 await import('./smoke-ai.js');
 await import('./smoke-sw.js');
 await import('./smoke-snapshot.js');

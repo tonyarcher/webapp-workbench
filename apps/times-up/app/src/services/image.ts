@@ -126,7 +126,20 @@ export function cardPlaceholderStyle(article: { id: string; title: string }): st
 
 /** A feed icon or favicon is not a usable card cover; ask the source page instead. */
 export function isFallbackImageUrl(url: string | undefined): boolean {
-    return !url || /favicon\.ico|[/-]32x32[/.]/i.test(url);
+    if (!url) return true;
+    // Any favicon or site icon, regardless of extension or host (e.g. a
+    // WordPress site icon served as favicon.png?fit=32,32), is too small to
+    // be a card cover.
+    if (/favicon/i.test(url)) return true;
+    if (/site[-_]?icon/i.test(url)) return true;
+    // WordPress and similar serve 32x32 site icons with the size in the query
+    // string rather than the path (fit=32,32 / w=32&h=32).
+    if (/[?#][^#]*\b32\b/i.test(url) && /[?#][^#]*(?:fit|w|h|width|height|size)\b/i.test(url)) {
+        return true;
+    }
+    if (/\b32x32\b/i.test(url) || /\b32%2c32\b/i.test(url)) return true;
+    if (/[\/_-](?:16|32|48|64)x(?:16|32|48|64)(?:[\/._?&#]|$)/i.test(url)) return true;
+    return /favicon\.ico|[/-]32x32[/.]/i.test(url);
 }
 
 export function articleImage(
