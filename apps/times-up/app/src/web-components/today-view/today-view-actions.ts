@@ -1,7 +1,7 @@
 import type { Article, SavedArticleSnapshot } from '../../types';
 import { toggleStar } from '../../mutations';
 import { saveForLater, unsaveForLater } from '../../mutations-saved';
-import { el, setBookmarkVisual, setStarVisual } from './today-view-dom';
+import { element, setBookmarkVisual, setStarVisual } from './today-view-dom';
 
 export interface TodayActionsHost {
     articles: Article[];
@@ -11,7 +11,7 @@ export interface TodayActionsHost {
 }
 
 export function starButton(host: TodayActionsHost, article: Article, className = 'star'): HTMLElement {
-    const button = el('button', className, article.starred ? '★' : '☆');
+    const button = element('button', className, article.starred ? '★' : '☆');
     button.type = 'button';
     button.dataset['articleId'] = article.id;
     button.setAttribute('aria-label', article.starred ? 'Unstar' : 'Star');
@@ -20,7 +20,7 @@ export function starButton(host: TodayActionsHost, article: Article, className =
 }
 
 export function bookmarkButton(host: TodayActionsHost, article: Article): HTMLElement {
-    const button = el('button', 'bookmark-overlay');
+    const button = element('button', 'bookmark-overlay');
     button.type = 'button';
     button.dataset['articleId'] = article.id;
     setBookmarkVisual(button, host.savedIds.has(article.id));

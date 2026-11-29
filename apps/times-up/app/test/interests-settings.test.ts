@@ -28,7 +28,20 @@ describe('interests settings', function () {
         );
         globalThis.fetch = async (input: RequestInfo | URL) => {
             const url = String(input);
-            if (url.endsWith('/interests/lane')) return json({ builtAt: 1, rows: [] });
+            if (url.endsWith('/interests/lane')) {
+                return json({
+                    builtAt: 1,
+                    rows: [
+                        {
+                            articleId: 'a2',
+                            title: 'Promoted story',
+                            score: 1,
+                            reason: 'followed source: Reuters',
+                            sourceLabel: 'Reuters',
+                        },
+                    ],
+                });
+            }
             if (url.endsWith('/interests/source-picks')) {
                 return json([
                     { articleId: 'a1', title: 'Source story', sourceLabel: 'Reuters', score: 1, publishedAt: 1 },
@@ -47,6 +60,7 @@ describe('interests settings', function () {
                 ]);
             }
             if (url.endsWith('/articles/a1')) return json({ id: 'a1', title: 'Source story' });
+            if (url.endsWith('/articles/a2')) return json({ id: 'a2', title: 'Promoted story' });
             if (url.endsWith('/interests')) {
                 return json([
                     {
@@ -90,6 +104,20 @@ describe('interests settings', function () {
         view.shadowRoot!.querySelector<HTMLButtonElement>('.source-pick')!.click();
         await waitFor(() => opened === 'a1');
         expect(opened).to.equal('a1');
+    });
+
+    it('opens a promoted article with its typed reason', async () => {
+        await waitFor(() => view.shadowRoot?.textContent?.includes('Promoted story') ?? false);
+        let opened = '';
+        view.addEventListener('open-article', (event) => {
+            opened = (event as CustomEvent<{ article: { id: string } }>).detail.article.id;
+        });
+        const button = [...view.shadowRoot!.querySelectorAll<HTMLButtonElement>('.source-pick')].find((item) =>
+            item.textContent?.includes('Promoted story'),
+        );
+        expect(button?.textContent).to.contain('followed source: Reuters');
+        button!.click();
+        await waitFor(() => opened === 'a2');
     });
 
     it('renders safe external wire links', async () => {

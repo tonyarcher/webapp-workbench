@@ -1,5 +1,5 @@
 /** Small DOM and text helpers for the vanilla Today view. */
-export function el<K extends keyof HTMLElementTagNameMap>(
+export function element<K extends keyof HTMLElementTagNameMap>(
     tag: K,
     className?: string,
     text?: string,

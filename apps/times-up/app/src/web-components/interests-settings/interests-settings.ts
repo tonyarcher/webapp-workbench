@@ -91,6 +91,22 @@ export class InterestsSettings extends LitElement {
         }
     }
 
+    private async openLaneRow(row: LaneResult['rows'][number]): Promise<void> {
+        try {
+            const article = await fetchArticleById(row.articleId);
+            if (!this.isConnected) return;
+            this.dispatchEvent(
+                new CustomEvent('open-article', {
+                    detail: { article, index: 0, items: [article] },
+                    bubbles: true,
+                    composed: true,
+                }),
+            );
+        } catch {
+            this.status = 'This promoted article is no longer available.';
+        }
+    }
+
     private async openSourcePick(pick: SourcePick): Promise<void> {
         try {
             const article = await fetchArticleById(pick.articleId);
@@ -139,9 +155,12 @@ export class InterestsSettings extends LitElement {
                 this.lane
                     ? html`<h4>Promoted today (${this.lane.rows.length})</h4>
                           ${this.lane.rows.map(
-                              (row) => html`<div class="lane-row">
-                                  ${row.articleId} <span class="reason">${row.reason}</span>
-                              </div>`,
+                              (
+                                  row,
+                              ) => html`<button type="button" class="source-pick" @click=${() => void this.openLaneRow(row)}>
+                                  <span>${row.title}</span>
+                                  <span class="reason">${row.reason}</span>
+                              </button>`,
                           )}`
                     : ''
             }

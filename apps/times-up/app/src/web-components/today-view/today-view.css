@@ -80,6 +80,63 @@
     cursor: default;
 }
 
+.promoted-section {
+    border-color: var(--accent);
+}
+
+.promoted-list {
+    display: grid;
+    gap: 8px;
+    padding: 10px 12px 12px;
+}
+
+.promoted-row {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-bg);
+}
+
+.promoted-copy {
+    display: grid;
+    gap: 4px;
+}
+
+.promoted-title {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.promoted-reason,
+.promoted-dismiss {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.promoted-dismiss {
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.promoted-title:focus-visible,
+.promoted-dismiss:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 .unread-toggle {
     display: flex;
     align-items: center;

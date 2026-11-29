@@ -86,6 +86,7 @@ export interface LaneRow {
     title: string;
     score: number;
     reason: string;
+    sourceLabel?: string | null | undefined;
 }
 
 export interface LaneResult {

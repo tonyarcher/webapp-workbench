@@ -1,42 +1,120 @@
 package timesupapi.interests
 
 import org.springframework.stereotype.Service
+import timesupapi.articles.ArticlePickRepo
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
+import java.util.Locale
 import java.util.UUID
 
-data class LaneRow(val articleId: String, val title: String, val score: Double, val reason: String)
+data class LaneRow(
+    val articleId: String,
+    val title: String,
+    val score: Double,
+    val reason: String,
+    val sourceLabel: String? = null,
+)
 
 data class LaneResult(val builtAt: Long, val rows: List<LaneRow>)
 
+/**
+ * R8 daily promotion lane. Candidates come from interest-topic matches and
+ * approved background sources; ranking is deterministic and metadata-only.
+ * Every row carries a typed reason and a real article title.
+ */
 @Service
 class PromotionLaneService(
     private val interests: InterestRepo,
     private val matcher: InterestMatcher,
-    private val importance: ImportanceService,
+    private val sourcePicks: SourcePickService,
+    private val articles: ArticlePickRepo,
 ) {
     internal var clock: Clock = Clock.systemUTC()
     private val cache = mutableMapOf<String, LaneResult>()
 
+    @Synchronized
     fun build(userId: UUID, limit: Int = 20): LaneResult {
-        val dayKey = "$userId:${clock.instant().toString().take(10)}"
-        val cached = cache[dayKey]
-        if (cached != null) return cached
         val now = clock.instant()
-        val sinceMs = now.minusSeconds(7 * 24 * 3600).toEpochMilli()
-        val rows = interests.findByUserIdAndEnabled(userId, true)
-        val keys = rows.map { it.key }.toSet()
-        val matched = matcher.matchingArticles(keys, sinceMs)
-        val inputs = matched.take(100).map { id ->
-            ImportanceInput(id, id, "", rows.map { it.label })
-        }
-        val scores = importance.score(userId, inputs)
-        val lane = scores.sortedByDescending { it.score }.take(limit).map { r ->
-            val interest = r.matchedInterest ?: rows.firstOrNull()?.label ?: "interest"
-            LaneRow(r.articleId, r.articleId, r.score, "matched: $interest")
-        }
+        val dayKey = userId.toString() + ":" + now.toString().take(10)
+        cache[dayKey]?.let { return it }
+        val since = now.minus(Duration.ofDays(7))
+        val candidates = candidates(userId, since)
+        val lane = rank(candidates, now, since, limit)
         val result = LaneResult(now.toEpochMilli(), lane)
         cache[dayKey] = result
         return result
+    }
+
+    private fun candidates(userId: UUID, since: Instant): LaneCandidates {
+        val interestRows = interests.findByUserIdAndEnabled(userId, true)
+        val keys = interestRows.map { it.key }.toSet()
+        val matchedIds = matcher.matchingArticles(keys, since.toEpochMilli()).toSet()
+        val sourceRows = sourcePicks.picks(userId, MAX_CANDIDATES)
+        val sourceLabels = sourceRows.associate { it.articleId to it.sourceLabel }
+        val ids = (matchedIds + sourceRows.map { it.articleId }).take(MAX_CANDIDATES)
+        return LaneCandidates(ids, matchedIds, sourceLabels, interestRows)
+    }
+
+    private fun rank(candidates: LaneCandidates, now: Instant, since: Instant, limit: Int): List<LaneRow> {
+        val perSource = mutableMapOf<String, Int>()
+        return articles.findAllById(candidates.ids)
+            .asSequence()
+            .sortedByDescending { it.publishedAt }
+            .mapNotNull { laneRow(it, candidates, now, since) }
+            .filter { row ->
+                val label = row.sourceLabel ?: return@filter true
+                val count = perSource[label] ?: 0
+                if (count >= MAX_PER_SOURCE) {
+                    false
+                } else {
+                    perSource[label] = count + 1
+                    true
+                }
+            }
+            .sortedByDescending { it.score }
+            .take(limit.coerceAtLeast(0))
+            .toList()
+    }
+
+    private fun laneRow(
+        article: timesupapi.articles.ArticleEntity,
+        candidates: LaneCandidates,
+        now: Instant,
+        since: Instant,
+    ): LaneRow? {
+        val sourceLabel = candidates.sourceLabels[article.id]
+        if (article.id !in candidates.matchedIds && sourceLabel == null) return null
+        val title = article.title.lowercase(Locale.ROOT)
+        val matchedInterest = candidates.interests.firstOrNull {
+            title.contains(it.label.lowercase(Locale.ROOT))
+        }?.label
+        val reason = when {
+            sourceLabel != null -> "followed source: " + sourceLabel
+            matchedInterest != null -> "matched interest: " + matchedInterest
+            else -> "matched interest"
+        }
+        val windowMs = (now.toEpochMilli() - since.toEpochMilli()).coerceAtLeast(1L)
+        val ageMs = (now.toEpochMilli() - article.publishedAt.toEpochMilli()).coerceAtLeast(0L)
+        val recency = 1.0 - ageMs.toDouble() / windowMs
+        val heat = (article.hot.toDouble() / HOT_SCALE).coerceIn(0.0, 1.0)
+        val score = recency + heat * HOT_WEIGHT + if (sourceLabel != null) SOURCE_WEIGHT else INTEREST_WEIGHT
+        return LaneRow(article.id, article.title, score, reason, sourceLabel)
+    }
+
+    private data class LaneCandidates(
+        val ids: List<String>,
+        val matchedIds: Set<String>,
+        val sourceLabels: Map<String, String>,
+        val interests: List<InterestEntity>,
+    )
+
+    private companion object {
+        const val MAX_CANDIDATES = 200
+        const val MAX_PER_SOURCE = 3
+        const val HOT_SCALE = 10_000.0
+        const val HOT_WEIGHT = 0.1
+        const val SOURCE_WEIGHT = 0.2
+        const val INTEREST_WEIGHT = 0.1
     }
 }

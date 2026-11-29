@@ -62,3 +62,17 @@ export function buildTodaySections(
     const buckets = bucketArticles(articles, feedById, excluded, unreadOnly);
     return orderSections(folders, buckets, excluded, perFolder);
 }
+
+/** Same visible set as j/k navigation: dedupe a feed shared by folders. */
+export function visibleTodayArticles(sections: TodaySection[]): Article[] {
+    const seen = new Set<string>();
+    const out: Article[] = [];
+    for (const section of sections) {
+        for (const article of section.articles) {
+            if (seen.has(article.id)) continue;
+            seen.add(article.id);
+            out.push(article);
+        }
+    }
+    return out;
+}

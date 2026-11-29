@@ -36,6 +36,12 @@ function json(body: unknown): Response {
     });
 }
 
+function todayKey(): string {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    return date.toISOString().slice(0, 10);
+}
+
 async function waitFor(done: () => boolean): Promise<void> {
     const deadline = Date.now() + 3000;
     while (Date.now() < deadline) {
@@ -49,10 +55,12 @@ describe('today reading view', () => {
     const originalFetch = globalThis.fetch;
     let articlePageFetches = 0;
     let savedItems: SavedArticleSnapshot[] = [];
+    let laneRows: Array<{ articleId: string; title: string; score: number; reason: string; sourceLabel?: string }> = [];
 
     beforeEach(() => {
         articlePageFetches = 0;
         savedItems = [];
+        laneRows = [];
         localStorage.setItem(
             'times-up.auth.tokens',
             JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 3600 }),
@@ -75,6 +83,8 @@ describe('today reading view', () => {
                 summary: 'Short. Read More',
             };
             if (url.includes('/saved-articles')) return json({ items: savedItems });
+            if (url.includes('/interests/lane')) return json({ builtAt: 1, rows: laneRows });
+            if (url.includes('/articles/lane1')) return json({ ...article, id: 'lane1', title: 'Promoted story' });
             if (url.includes('/articles/state')) return json({ ok: true, updated: 1 });
             if (url.includes('/articles?')) {
                 articlePageFetches++;
@@ -90,6 +100,35 @@ describe('today reading view', () => {
         localStorage.removeItem('times-up.auth.tokens');
         localStorage.removeItem('times-up:today-settings');
         localStorage.removeItem('times-up:today-medium-migrated');
+        localStorage.removeItem('times-up:promoted-dismissed:' + todayKey());
+    });
+
+    it('shows promoted rows above folders and dismisses them for the day', async () => {
+        laneRows = [
+            {
+                articleId: 'lane1',
+                title: 'Promoted story',
+                score: 1,
+                reason: 'followed source: Reuters',
+                sourceLabel: 'Reuters',
+            },
+        ];
+        const view = document.createElement('today-view');
+        document.body.appendChild(view);
+        try {
+            await waitFor(() => Boolean(view.shadowRoot?.querySelector('.promoted-row')));
+            const root = view.shadowRoot!;
+            expect(root.querySelector('.promoted-title')?.textContent).to.equal('Promoted story');
+            expect(root.querySelector('.promoted-reason')?.textContent).to.equal('followed source: Reuters');
+            expect(
+                root.querySelector('.promoted-section')?.nextElementSibling?.classList.contains('today-section'),
+            ).to.equal(true);
+            root.querySelector<HTMLButtonElement>('.promoted-dismiss')!.click();
+            expect(root.querySelector('.promoted-row')).to.equal(null);
+            expect(localStorage.getItem('times-up:promoted-dismissed:' + todayKey())).to.contain('lane1');
+        } finally {
+            view.remove();
+        }
     });
 
     it('renders sectioned medium rows with image, summary, and source controls', async () => {

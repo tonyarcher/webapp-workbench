@@ -13,7 +13,9 @@ import {
     type TodayListView,
     type TodaySettings,
 } from '../../services/today-settings';
-import { buildTodaySections, type TodaySection } from '../../services/today';
+import { buildTodaySections, visibleTodayArticles, type TodaySection } from '../../services/today';
+import { openPromotedArticle, TodayPromotedController } from './today-view-promoted';
+import { TodayClock } from './today-view-clock';
 import { buildCoverageBar } from './today-view-coverage';
 import '../lazy-img/lazy-img';
 import { createLazyMedia } from '../media-image-fallback';
@@ -25,14 +27,8 @@ import {
     refreshBookmarks as applySavedArticles,
     starButton as buildStarButton,
 } from './today-view-actions';
-import { chevronIcon, cleanSummary, el, updateExpandHandle } from './today-view-dom';
+import { chevronIcon, cleanSummary, element, updateExpandHandle } from './today-view-dom';
 import styles from './today-view.css?inline';
-
-function startOfToday(): Date {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
-}
 
 /** Today's Feedly-shaped view: one capped section per folder, newest first. */
 export class TodayView extends HTMLElement {
@@ -41,33 +37,38 @@ export class TodayView extends HTMLElement {
     private feeds: Feed[] = [];
     savedIds = new Set<string>();
     private settings: TodaySettings = loadTodaySettings();
-    private today = startOfToday();
+    private clock = new TodayClock(() => {
+        this.promoted.reset(this.clock.today);
+        void this.load();
+    });
     private loading = true;
     private failed = false;
     root: HTMLDivElement | null = null;
-    private midnightTimer: number | null = null;
     private generation = 0;
+    private promoted = new TodayPromotedController(
+        () => this.clock.today,
+        () => this.paint(),
+    );
 
     connectedCallback(): void {
         const shadow = this.attachShadow({ mode: 'open' });
         const style = document.createElement('style');
         style.textContent = styles;
         shadow.appendChild(style);
-        this.root = el('div', 'view');
+        this.root = element('div', 'view');
         shadow.appendChild(this.root);
         window.addEventListener('today-settings-changed', this.onSettingsChanged);
         window.addEventListener('feeds-refreshed', this.onFeedsRefreshed);
         window.addEventListener('article-read', this.onDataChanged);
         window.addEventListener('article-starred', this.onArticleStarred);
         window.addEventListener('saved-articles-changed', this.onSavedArticlesChanged);
-        this.scheduleMidnightRollover();
+        this.clock.start();
         void this.load();
     }
 
     disconnectedCallback(): void {
         this.generation++;
-        if (this.midnightTimer !== null) window.clearTimeout(this.midnightTimer);
-        this.midnightTimer = null;
+        this.clock.stop();
         window.removeEventListener('today-settings-changed', this.onSettingsChanged);
         window.removeEventListener('feeds-refreshed', this.onFeedsRefreshed);
         window.removeEventListener('article-read', this.onDataChanged);
@@ -96,22 +97,6 @@ export class TodayView extends HTMLElement {
         void this.load();
     };
 
-    private scheduleMidnightRollover(): void {
-        if (this.midnightTimer !== null) window.clearTimeout(this.midnightTimer);
-        const now = new Date();
-        const next = new Date(now);
-        next.setHours(24, 0, 1, 0);
-        this.midnightTimer = window.setTimeout(() => {
-            this.midnightTimer = null;
-            const today = startOfToday();
-            if (today.getTime() !== this.today.getTime()) {
-                this.today = today;
-                void this.load();
-            }
-            if (this.isConnected) this.scheduleMidnightRollover();
-        }, next.getTime() - now.getTime());
-    }
-
     private async load(): Promise<void> {
         const gen = ++this.generation;
         this.loading = true;
@@ -120,8 +105,9 @@ export class TodayView extends HTMLElement {
         try {
             const [library, page, saved] = await Promise.all([
                 fetchLibrary(),
-                fetchArticlesPage({ since: this.today.getTime(), sort: 'newest', limit: 10_000 }),
+                fetchArticlesPage({ since: this.clock.today.getTime(), sort: 'newest', limit: 10_000 }),
                 fetchSavedArticlesList().catch(() => []),
+                this.promoted.load(),
             ]);
             if (gen !== this.generation || !this.isConnected) return;
             this.folders = library.folders;
@@ -154,16 +140,7 @@ export class TodayView extends HTMLElement {
 
     /** Same visible set as j/k navigation: dedupe a feed shared by folders. */
     private visibleArticles(): Article[] {
-        const seen = new Set<string>();
-        const out: Article[] = [];
-        for (const section of this.sections()) {
-            for (const article of section.articles) {
-                if (seen.has(article.id)) continue;
-                seen.add(article.id);
-                out.push(article);
-            }
-        }
-        return out;
+        return visibleTodayArticles(this.sections());
     }
 
     private persist(next: TodaySettings): void {
@@ -213,20 +190,24 @@ export class TodayView extends HTMLElement {
 
     private paint(): void {
         if (!this.root) return;
-        const toolbar = el('div', 'toolbar');
-        toolbar.appendChild(el('h2', undefined, 'Today'));
+        const toolbar = element('div', 'toolbar');
+        toolbar.appendChild(element('h2', undefined, 'Today'));
         toolbar.appendChild(
-            el('span', 'date', this.today.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })),
+            element(
+                'span',
+                'date',
+                this.clock.today.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }),
+            ),
         );
-        const viewLabel = el('label', 'view-mode');
-        const select = el('select');
+        const viewLabel = element('label', 'view-mode');
+        const select = element('select');
         for (const entry of [
             { value: 'medium', label: 'Medium' },
             { value: 'detailed', label: 'Detailed List' },
             { value: 'headline', label: 'Headline View' },
             { value: 'cards', label: 'Cards' },
         ]) {
-            const option = el('option', undefined, entry.label);
+            const option = element('option', undefined, entry.label);
             option.value = entry.value;
             select.appendChild(option);
         }
@@ -236,17 +217,17 @@ export class TodayView extends HTMLElement {
         );
         viewLabel.appendChild(select);
         toolbar.appendChild(viewLabel);
-        const mark = el('button', 'btn', 'Mark shown as read');
+        const mark = element('button', 'btn', 'Mark shown as read');
         mark.disabled = this.visibleArticles().every((a) => a.read !== 0);
         mark.addEventListener('click', () => void this.onMarkShownRead());
         toolbar.appendChild(mark);
 
-        const body = el('div', `body ${this.settings.listView}`);
+        const body = element('div', `body ${this.settings.listView}`);
         body.tabIndex = 0;
         const content = this.bodyContent();
         if (content) body.appendChild(content);
-        const markEnd = el('div', 'mark-end');
-        const endBtn = el('button', 'mark-end-btn', 'Mark shown as read');
+        const markEnd = element('div', 'mark-end');
+        const endBtn = element('button', 'mark-end-btn', 'Mark shown as read');
         endBtn.disabled = mark.disabled;
         endBtn.addEventListener('click', () => void this.onMarkShownRead());
         markEnd.appendChild(endBtn);
@@ -256,15 +237,21 @@ export class TodayView extends HTMLElement {
     }
 
     private bodyContent(): HTMLElement | null {
-        if (this.failed) return el('div', 'empty', "Could not load today's articles.");
-        if (this.loading) return el('div', 'empty', 'Loading…');
-        if (!this.folders.length) return el('div', 'empty', 'No folders yet. Import an OPML file to create some.');
-        if (this.settings.excludedFolderIds.length === this.folders.length) {
-            return el('div', 'empty', "All folders are hidden. Tick some back on in Today's ⋯ menu in the sidebar.");
-        }
+        if (this.failed) return element('div', 'empty', "Could not load today's articles.");
+        if (this.loading) return element('div', 'empty', 'Loading…');
+        const promoted = this.promoted.build((row) => void openPromotedArticle(this, row));
         const sections = this.sections();
-        if (!sections.length) {
-            return el(
+        if (!promoted && !sections.length) {
+            if (!this.folders.length)
+                return element('div', 'empty', 'No folders yet. Import an OPML file to create some.');
+            if (this.settings.excludedFolderIds.length === this.folders.length) {
+                return element(
+                    'div',
+                    'empty',
+                    "All folders are hidden. Tick some back on in Today's ⋯ menu in the sidebar.",
+                );
+            }
+            return element(
                 'div',
                 'empty',
                 this.settings.unreadOnly
@@ -272,16 +259,17 @@ export class TodayView extends HTMLElement {
                     : 'Nothing published today in these folders yet. Hit Refresh to sync.',
             );
         }
-        const wrap = el('div', 'sections');
+        const wrap = element('div', 'sections');
+        if (promoted) wrap.appendChild(promoted);
         for (const section of sections) wrap.appendChild(this.section(section));
         return wrap;
     }
 
     private section(section: TodaySection): HTMLElement {
-        const out = el('section', 'today-section');
-        out.appendChild(el('h3', 'section-head', section.folder.title));
+        const out = element('section', 'today-section');
+        out.appendChild(element('h3', 'section-head', section.folder.title));
         out.appendChild(buildCoverageBar(section.articles, this.feeds));
-        const list = el('div', `section-articles ${this.settings.listView}`);
+        const list = element('div', `section-articles ${this.settings.listView}`);
         for (const article of section.articles) {
             list.appendChild(this.item(article, this.settings.listView));
         }
@@ -297,11 +285,11 @@ export class TodayView extends HTMLElement {
     }
 
     private unreadDot(article: Article): HTMLElement | null {
-        return article.read === 0 ? el('span', 'unread-dot') : null;
+        return article.read === 0 ? element('span', 'unread-dot') : null;
     }
 
     private titleButton(article: Article, className: string): HTMLElement {
-        const button = el('button', `${className} title-open`, article.title);
+        const button = element('button', `${className} title-open`, article.title);
         button.addEventListener('click', (e) => {
             e.stopPropagation();
             this.openArticle(article);
@@ -318,15 +306,15 @@ export class TodayView extends HTMLElement {
     }
 
     private meta(article: Article): HTMLElement {
-        const row = el('div', 'meta');
+        const row = element('div', 'meta');
         const feed = this.feeds.find((f) => f.id === article.feedId);
-        if (feed) row.appendChild(el('span', 'feed-label', feed.title));
-        row.appendChild(el('span', undefined, domainOf(article.link)));
-        row.appendChild(el('span', undefined, formatDate(article.published)));
-        if (article.author) row.appendChild(el('span', undefined, `by ${article.author}`));
+        if (feed) row.appendChild(element('span', 'feed-label', feed.title));
+        row.appendChild(element('span', undefined, domainOf(article.link)));
+        row.appendChild(element('span', undefined, formatDate(article.published)));
+        if (article.author) row.appendChild(element('span', undefined, `by ${article.author}`));
         const link = safeHttpUrl(article.link);
         if (link) {
-            const a = el('a', 'orig-link', 'original ↗');
+            const a = element('a', 'orig-link', 'original ↗');
             a.href = link;
             a.target = '_blank';
             a.rel = 'noopener noreferrer';
@@ -337,28 +325,28 @@ export class TodayView extends HTMLElement {
 
     /** pointer-only: the row body opens on pointer; the title button is the keyboard path. */
     private medium(article: Article): HTMLElement {
-        const row = el('article', `medium-row ${article.read ? 'read' : ''}`);
+        const row = element('article', `medium-row ${article.read ? 'read' : ''}`);
         row.addEventListener('click', () => this.openArticle(article));
-        const copy = el('div', 'medium-copy');
-        const eyebrow = el('div', 'medium-eyebrow');
+        const copy = element('div', 'medium-copy');
+        const eyebrow = element('div', 'medium-eyebrow');
         const dot = this.unreadDot(article);
         if (dot) eyebrow.appendChild(dot);
         const feed = this.feeds.find((f) => f.id === article.feedId);
-        if (feed) eyebrow.appendChild(el('span', 'feed-label', feed.title));
-        eyebrow.appendChild(el('span', undefined, domainOf(article.link)));
-        eyebrow.appendChild(el('span', undefined, formatDate(article.published)));
-        const top = el('div', 'medium-top');
+        if (feed) eyebrow.appendChild(element('span', 'feed-label', feed.title));
+        eyebrow.appendChild(element('span', undefined, domainOf(article.link)));
+        eyebrow.appendChild(element('span', undefined, formatDate(article.published)));
+        const top = element('div', 'medium-top');
         top.appendChild(this.titleButton(article, 'medium-title'));
         copy.appendChild(eyebrow);
         copy.appendChild(top);
         const summary = cleanSummary(article.summary);
-        if (summary) copy.appendChild(el('p', 'medium-summary', summary));
-        const footer = el('div', 'medium-footer');
+        if (summary) copy.appendChild(element('p', 'medium-summary', summary));
+        const footer = element('div', 'medium-footer');
         const minutes = readMinutes(article.content, article.summary);
-        if (minutes > 0) footer.appendChild(el('span', 'read-time', `${minutes} min read`));
+        if (minutes > 0) footer.appendChild(element('span', 'read-time', `${minutes} min read`));
         const link = safeHttpUrl(article.link);
         if (link) {
-            const a = el('a', 'orig-link', 'original ↗');
+            const a = element('a', 'orig-link', 'original ↗');
             a.href = link;
             a.target = '_blank';
             a.rel = 'noopener noreferrer';
@@ -367,17 +355,17 @@ export class TodayView extends HTMLElement {
         }
         copy.appendChild(footer);
         row.appendChild(copy);
-        const media = el('div', 'medium-media');
+        const media = element('div', 'medium-media');
         const image = articleImage(article, feed?.icon);
         media.appendChild(createLazyMedia('medium-img', article, image));
         row.appendChild(media);
-        const actions = el('div', 'medium-actions');
+        const actions = element('div', 'medium-actions');
         actions.appendChild(this.starButton(article, 'star star-overlay'));
         actions.appendChild(this.bookmarkButton(article));
         row.appendChild(actions);
         let expandHandle: HTMLButtonElement | undefined;
         if (summary || article.content) {
-            const expand = el('button', 'expand-handle');
+            const expand = element('button', 'expand-handle');
             expandHandle = expand;
             expand.type = 'button';
             expand.disabled = true;
@@ -403,19 +391,19 @@ export class TodayView extends HTMLElement {
 
     /** pointer-only: the row body opens on pointer; the title button is the keyboard path. */
     private detailed(article: Article): HTMLElement {
-        const row = el('div', `row ${article.read ? 'read' : ''}`);
+        const row = element('div', `row ${article.read ? 'read' : ''}`);
         row.addEventListener('click', () => this.openArticle(article));
-        const body = el('div', 'detail-body');
+        const body = element('div', 'detail-body');
         const image = articleImage(article);
         if (image) {
-            const img = el('img', 'detail-img');
+            const img = element('img', 'detail-img');
             img.src = image;
             img.alt = '';
             img.loading = 'lazy';
             body.appendChild(img);
         }
-        const text = el('div', 'detail-text');
-        const top = el('div', 'row-top');
+        const text = element('div', 'detail-text');
+        const top = element('div', 'row-top');
         const dot = this.unreadDot(article);
         if (dot) top.appendChild(dot);
         top.appendChild(this.titleButton(article, 'title'));
@@ -423,7 +411,7 @@ export class TodayView extends HTMLElement {
         text.appendChild(top);
         text.appendChild(this.meta(article));
         const detailSummary = cleanSummary(article.summary);
-        if (detailSummary) text.appendChild(el('div', 'summary', detailSummary));
+        if (detailSummary) text.appendChild(element('div', 'summary', detailSummary));
         body.appendChild(text);
         row.appendChild(body);
         void this.excerptInto(row, article);
@@ -432,15 +420,15 @@ export class TodayView extends HTMLElement {
 
     /** pointer-only: the row body opens on pointer; the title button is the keyboard path. */
     private headline(article: Article): HTMLElement {
-        const row = el('div', `row headline ${article.read ? 'read' : ''}`);
+        const row = element('div', `row headline ${article.read ? 'read' : ''}`);
         row.addEventListener('click', () => this.openArticle(article));
-        const top = el('div', 'row-top');
+        const top = element('div', 'row-top');
         const dot = this.unreadDot(article);
         if (dot) top.appendChild(dot);
         const feed = this.feeds.find((f) => f.id === article.feedId);
-        if (feed) top.appendChild(el('span', 'feed-label', feed.title));
+        if (feed) top.appendChild(element('span', 'feed-label', feed.title));
         top.appendChild(this.titleButton(article, 'title'));
-        top.appendChild(el('span', 'headline-date', formatDate(article.published)));
+        top.appendChild(element('span', 'headline-date', formatDate(article.published)));
         top.appendChild(this.starButton(article));
         row.appendChild(top);
         return row;
@@ -448,9 +436,9 @@ export class TodayView extends HTMLElement {
 
     /** pointer-only: the card body opens on pointer; the title button is the keyboard path. */
     private card(article: Article): HTMLElement {
-        const card = el('div', `grid-card ${article.read ? 'read' : ''}`);
+        const card = element('div', `grid-card ${article.read ? 'read' : ''}`);
         card.addEventListener('click', () => this.openArticle(article));
-        const media = el('div', 'grid-card-media');
+        const media = element('div', 'grid-card-media');
         const video = articleVideo(article);
         const link = safeHttpUrl(article.link);
         if (video) {
@@ -469,15 +457,15 @@ export class TodayView extends HTMLElement {
             media.appendChild(createLazyMedia('grid-card-img', article, articleImage(article, feed?.icon)));
         }
         card.appendChild(media);
-        const body = el('div', 'grid-card-body');
-        const titleRow = el('div', 'grid-card-title-row');
+        const body = element('div', 'grid-card-body');
+        const titleRow = element('div', 'grid-card-title-row');
         const dot = this.unreadDot(article);
         if (dot) titleRow.appendChild(dot);
         titleRow.appendChild(this.titleButton(article, 'grid-card-title'));
         titleRow.appendChild(this.starButton(article));
         body.appendChild(titleRow);
         const cardSummary = cleanSummary(article.summary);
-        if (cardSummary) body.appendChild(el('div', 'grid-card-summary', cardSummary));
+        if (cardSummary) body.appendChild(element('div', 'grid-card-summary', cardSummary));
         body.appendChild(this.meta(article));
         card.appendChild(body);
         void this.excerptInto(card, article);
@@ -494,7 +482,7 @@ export class TodayView extends HTMLElement {
         try {
             const text = await fetchArticleExcerpt(article.id);
             if (gen !== this.generation || !this.isConnected || !text) return;
-            const node = el('div', className, text);
+            const node = element('div', className, text);
             host.appendChild(node);
             if (handle) updateExpandHandle(handle.parentElement ?? node, handle);
         } catch {
