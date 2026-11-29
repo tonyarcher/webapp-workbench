@@ -4,15 +4,22 @@ import {
     approveSourceFeed,
     fetchInterestSources,
     fetchSourceCandidates,
+    previewSourceApproval,
+    undoSourceApproval,
     type CandidateFeedJson,
     type InterestSourceJson,
+    type SourceApprovalPreview,
 } from '../../services/api-interests';
+
+import { loadSourceApprovals, saveSourceApprovals } from '../../services/source-approvals';
 
 @customElement('sources-settings')
 export class SourcesSettings extends LitElement {
     @state() private sources: InterestSourceJson[] = [];
     @state() private candidates = new Map<string, CandidateFeedJson[]>();
     @state() private selected = new Map<string, string>();
+    @state() private previews = new Map<string, SourceApprovalPreview>();
+    @state() private approvals = loadSourceApprovals();
     @state() private busy = new Set<string>();
     @state() private loading = true;
     @state() private error = '';
@@ -62,7 +69,8 @@ export class SourcesSettings extends LitElement {
             grid-template-columns: auto minmax(0, 1fr);
             gap: 0.5rem;
         }
-        .candidate-meta {
+        .candidate-meta,
+        .approval-preview {
             color: var(--text-muted, #888);
             font-size: 0.85rem;
         }
@@ -121,7 +129,7 @@ export class SourcesSettings extends LitElement {
         }
     }
 
-    private async approveSource(source: InterestSourceJson): Promise<void> {
+    private async previewSource(source: InterestSourceJson): Promise<void> {
         const url = this.selected.get(source.id);
         if (!url) return;
         const candidate = this.candidates.get(source.id)?.find((feed) => feed.url === url);
@@ -130,12 +138,52 @@ export class SourcesSettings extends LitElement {
         this.error = '';
         this.notice = '';
         try {
-            await approveSourceFeed(source.id, candidate.url, candidate.title);
+            const preview = await previewSourceApproval(source.id, candidate.url, candidate.title);
+            this.previews = new Map(this.previews).set(source.id, preview);
+        } catch (err) {
+            this.error = err instanceof Error ? err.message : 'Approval preview failed';
+        } finally {
+            this.setBusy(source.id, false);
+        }
+    }
+
+    private async approveSource(source: InterestSourceJson): Promise<void> {
+        const url = this.selected.get(source.id);
+        if (!url || !this.previews.has(source.id)) return;
+        const candidate = this.candidates.get(source.id)?.find((feed) => feed.url === url);
+        if (!candidate) return;
+        this.setBusy(source.id, true);
+        this.error = '';
+        this.notice = '';
+        try {
+            const result = await approveSourceFeed(source.id, candidate.url, candidate.title);
+            this.approvals = new Map(this.approvals).set(source.id, { ...result, sourceId: source.id });
+            saveSourceApprovals(this.approvals);
             this.notice = `Source approved: ${source.label}.`;
+            this.previews = new Map([...this.previews].filter(([id]) => id !== source.id));
             this.candidates = new Map([...this.candidates].filter(([id]) => id !== source.id));
             await this.load();
         } catch (err) {
             this.error = err instanceof Error ? err.message : 'Source approval failed';
+        } finally {
+            this.setBusy(source.id, false);
+        }
+    }
+
+    private async undoSource(source: InterestSourceJson): Promise<void> {
+        const approval = this.approvals.get(source.id);
+        if (!approval) return;
+        this.setBusy(source.id, true);
+        this.error = '';
+        this.notice = '';
+        try {
+            await undoSourceApproval(approval.approvalId);
+            this.approvals = new Map([...this.approvals].filter(([id]) => id !== source.id));
+            saveSourceApprovals(this.approvals);
+            this.notice = `Source approval undone: ${source.label}.`;
+            await this.load();
+        } catch (err) {
+            this.error = err instanceof Error ? err.message : 'Undo failed';
         } finally {
             this.setBusy(source.id, false);
         }
@@ -153,6 +201,7 @@ export class SourcesSettings extends LitElement {
                         .checked=${this.selected.get(source.id) === feed.url}
                         @change=${() => {
                             this.selected = new Map(this.selected).set(source.id, feed.url);
+                            this.previews = new Map([...this.previews].filter(([id]) => id !== source.id));
                         }}
                     />
                     <span>
@@ -164,12 +213,17 @@ export class SourcesSettings extends LitElement {
                 </label>`,
             )}
             <div class="candidate-actions">
+                ${
+                    this.previews.has(source.id)
+                        ? html`<span class="approval-preview">${this.previews.get(source.id)?.reason}</span>`
+                        : ''
+                }
                 <button
                     type="button"
                     ?disabled=${this.busy.has(source.id) || !this.selected.has(source.id)}
-                    @click=${() => void this.approveSource(source)}
+                    @click=${() => void (this.previews.has(source.id) ? this.approveSource(source) : this.previewSource(source))}
                 >
-                    Use this source
+                    ${this.previews.has(source.id) ? 'Use this source' : 'Preview approval'}
                 </button>
             </div>
         </div>`;
@@ -180,6 +234,15 @@ export class SourcesSettings extends LitElement {
             <span class="source-label">${source.label}</span>
             <span class="source-status">${this.statusOf(source)}</span>
             ${source.host ? html`<span class="source-host">${source.host}</span>` : ''}
+            ${
+                this.approvals.has(source.id)
+                    ? html`<div class="source-actions">
+                      <button type="button" ?disabled=${this.busy.has(source.id)} @click=${() => void this.undoSource(source)}>
+                          Undo approval
+                      </button>
+                  </div>`
+                    : ''
+            }
             ${
                 !source.feedId
                     ? html`<div class="source-actions">

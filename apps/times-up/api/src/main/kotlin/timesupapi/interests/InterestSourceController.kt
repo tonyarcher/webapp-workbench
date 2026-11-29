@@ -32,6 +32,7 @@ data class CandidateFeedJson(
 
 data class SourceCandidateResponse(val label: String, val host: String?, val feeds: List<CandidateFeedJson>)
 
+data class SourceFeedRequest(val feedUrl: String, val title: String)
 data class SourceApprovalRequest(val feedUrl: String, val title: String, val confirm: String)
 
 /** Source profile list, read-only feed discovery, and explicit feed approval. */
@@ -84,10 +85,22 @@ class InterestSourceController(
         )
     }
 
+    @PostMapping("/interests/sources/{id}/approval-preview", headers = ["X-Api-Version=1"])
+    fun preview(@PathVariable id: UUID, @RequestBody body: SourceFeedRequest): SourceApprovalPreview {
+        requireResolutionEnabled()
+        return approval.preview(user.id, id, body.feedUrl, body.title)
+    }
+
     @PostMapping("/interests/sources/{id}/approve", headers = ["X-Api-Version=1"])
     fun approve(@PathVariable id: UUID, @RequestBody body: SourceApprovalRequest): SourceApprovalResult {
         requireResolutionEnabled()
         return approval.approve(user.id, id, body.feedUrl, body.title, body.confirm)
+    }
+
+    @PostMapping("/interests/sources/approvals/{approvalId}/undo", headers = ["X-Api-Version=1"])
+    fun undo(@PathVariable approvalId: UUID): Map<String, Boolean> {
+        requireResolutionEnabled()
+        return mapOf("undone" to approval.undo(user.id, approvalId))
     }
 
     private fun requireResolutionEnabled() {

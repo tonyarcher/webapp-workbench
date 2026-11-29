@@ -26,6 +26,7 @@ describe('sources settings', function () {
     beforeEach(() => {
         approved = false;
         approvalBody = null;
+        localStorage.removeItem('times-up:source-approvals');
         localStorage.setItem(
             'times-up.auth.tokens',
             JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 3600 }),
@@ -48,10 +49,25 @@ describe('sources settings', function () {
                     ],
                 });
             }
+            if (url.endsWith('/interests/sources/s1/approval-preview')) {
+                return json({
+                    wouldCreate: true,
+                    feedUrl: 'https://reuters.com/feed',
+                    title: 'Reuters feed',
+                    host: 'reuters.com',
+                    reason: 'Create a background source feed',
+                    confirmToken: 'approve',
+                    undoWindowSeconds: 600,
+                });
+            }
             if (url.endsWith('/interests/sources/s1/approve')) {
                 approvalBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
                 approved = true;
-                return json({ feedId: 'f1', created: true });
+                return json({ feedId: 'f1', created: true, approvalId: 'approval1', undoUntil: Date.now() + 600_000 });
+            }
+            if (url.endsWith('/interests/sources/approvals/approval1/undo')) {
+                approved = false;
+                return json({ undone: true });
             }
             if (url.endsWith('/interests/sources')) {
                 return json([
@@ -87,6 +103,7 @@ describe('sources settings', function () {
         view.remove();
         globalThis.fetch = originalFetch;
         localStorage.removeItem('times-up.auth.tokens');
+        localStorage.removeItem('times-up:source-approvals');
     });
 
     it('renders a separate source list with profile status', async () => {
@@ -115,6 +132,12 @@ describe('sources settings', function () {
         const radio = root.querySelector<HTMLInputElement>('input[type="radio"]')!;
         radio.click();
         await view.updateComplete;
+        const preview = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+            (button) => button.textContent?.trim() === 'Preview approval',
+        );
+        expect(preview).to.not.equal(undefined);
+        preview!.click();
+        await waitFor(() => root.textContent?.includes('Create a background source feed') ?? false);
         const approve = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
             (button) => button.textContent?.trim() === 'Use this source',
         );
@@ -128,5 +151,12 @@ describe('sources settings', function () {
             confirm: 'approve',
         });
         expect(view.shadowRoot?.querySelectorAll('.source-row')[0]?.textContent).to.contain('Feed linked');
+        const undo = [...view.shadowRoot!.querySelectorAll<HTMLButtonElement>('button')].find(
+            (button) => button.textContent?.trim() === 'Undo approval',
+        );
+        expect(undo).to.not.equal(undefined);
+        undo!.click();
+        await waitFor(() => view.shadowRoot?.textContent?.includes('Source approval undone: Reuters') ?? false);
+        expect(view.shadowRoot?.querySelectorAll('.source-row')[0]?.textContent).not.to.contain('Feed linked');
     });
 });

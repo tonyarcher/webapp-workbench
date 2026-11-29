@@ -52,6 +52,9 @@ interface ArticleBodyRepo : JpaRepository<ArticleBodyEntity, String> {
     @Query("select count(b) from ArticleBodyEntity b where b.storageKey = :storageKey")
     fun countByStorageKey(@Param("storageKey") storageKey: String): Long
 
+    @Query("select b.storageKey from ArticleBodyEntity b where b.articleId in :articleIds and b.storageKey is not null")
+    fun findStorageKeysByArticleIds(@Param("articleIds") articleIds: Collection<String>): List<String?>
+
     interface ColdRow {
         val articleId: String
         val storageKey: String

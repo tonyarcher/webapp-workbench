@@ -59,9 +59,22 @@ export interface SourceCandidateResponse {
     feeds: CandidateFeedJson[];
 }
 
+export interface SourceApprovalPreview {
+    wouldCreate: boolean;
+    feedUrl: string;
+    title: string;
+    host: string;
+    reason: string;
+    confirmToken: string;
+    undoWindowSeconds: number;
+}
+
 export interface SourceApprovalResult {
     feedId: string;
     created: boolean;
+    approvalId: string;
+    undoUntil: number;
+    sourceId?: string | undefined;
 }
 
 export interface SourcePick {
@@ -139,6 +152,21 @@ export async function fetchSourceCandidates(sourceId: string): Promise<SourceCan
     return (await res.json()) as SourceCandidateResponse;
 }
 
+export async function previewSourceApproval(
+    sourceId: string,
+    feedUrl: string,
+    title: string,
+): Promise<SourceApprovalPreview> {
+    const res = await authedFetch(`/interests/sources/${encodeURIComponent(sourceId)}/approval-preview`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
+        body: JSON.stringify({ feedUrl, title }),
+    });
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return (await res.json()) as SourceApprovalPreview;
+}
+
 export async function approveSourceFeed(
     sourceId: string,
     feedUrl: string,
@@ -152,6 +180,17 @@ export async function approveSourceFeed(
     if (res.status === 401) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as SourceApprovalResult;
+}
+
+export async function undoSourceApproval(approvalId: string): Promise<boolean> {
+    const res = await authedFetch(`/interests/sources/approvals/${encodeURIComponent(approvalId)}/undo`, {
+        method: 'POST',
+        headers: { [API_VERSION_HEADER]: API_VERSION },
+    });
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    const json = (await res.json()) as { undone?: boolean };
+    return json.undone === true;
 }
 
 export async function fetchSourcePicks(): Promise<SourcePick[]> {

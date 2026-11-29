@@ -52,5 +52,13 @@ class SourceService(private val repo: SourceRepo) {
         return repo.save(row)
     }
 
+    fun unlinkFeed(userId: UUID, id: UUID, feedId: UUID): SourceEntity? {
+        val row = get(userId, id) ?: return null
+        if (row.feedId != feedId) return null
+        row.feedId = null
+        row.validated = false
+        return repo.save(row)
+    }
+
     fun validated(userId: UUID): List<SourceEntity> = repo.findByUserId(userId).filter { it.validated }
 }

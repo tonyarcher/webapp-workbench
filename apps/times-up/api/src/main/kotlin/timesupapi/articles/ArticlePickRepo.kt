@@ -18,4 +18,7 @@ interface ArticlePickRepo : JpaRepository<ArticleEntity, String> {
         @Param("since") since: Instant,
         page: Pageable,
     ): List<ArticleEntity>
+
+    @Query("select a.id from ArticleEntity a where a.feedId = :feedId")
+    fun findIdsByFeedId(@Param("feedId") feedId: UUID): List<String>
 }

@@ -36,4 +36,12 @@ class MigrationSchemaTest {
             .bufferedReader().use { it.readText() }
         assertTrue(sql.contains("next_attempt_at"))
     }
+
+    @Test
+    fun sourceApprovalsTrackReversibleDecisions() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V38__source_approvals.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("source_approvals"))
+        assertTrue(sql.contains("undone_at"))
+    }
 }

@@ -154,6 +154,36 @@ class InterestSourceControllerTest {
     }
 
     @Test
+    fun `preview delegates without approving`() {
+        val userId = UUID.randomUUID()
+        val sourceId = UUID.randomUUID()
+        val request = SourceFeedRequest("https://reuters.com/feed", "Reuters")
+        whenever(user.id).thenReturn(userId)
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(approval.preview(userId, sourceId, request.feedUrl, request.title)).thenReturn(
+            SourceApprovalPreview(true, request.feedUrl, request.title, "reuters.com", "create", "approve", 600),
+        )
+
+        val result = controller().preview(sourceId, request)
+
+        assertEquals("create", result.reason)
+        verify(approval, never()).approve(any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `undo delegates to approval service`() {
+        val userId = UUID.randomUUID()
+        val approvalId = UUID.randomUUID()
+        whenever(user.id).thenReturn(userId)
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(approval.undo(userId, approvalId)).thenReturn(true)
+
+        val result = controller().undo(approvalId)
+
+        assertEquals(true, result["undone"])
+    }
+
+    @Test
     fun `approve delegates to explicit approval service`() {
         val userId = UUID.randomUUID()
         val sourceId = UUID.randomUUID()
@@ -161,7 +191,7 @@ class InterestSourceControllerTest {
         whenever(user.id).thenReturn(userId)
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
         whenever(approval.approve(userId, sourceId, request.feedUrl, request.title, request.confirm))
-            .thenReturn(SourceApprovalResult("feed", true))
+            .thenReturn(SourceApprovalResult("feed", true, "approval", 1L))
 
         val result = controller().approve(sourceId, request)
 

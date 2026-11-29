@@ -9,6 +9,7 @@ import java.util.UUID
 interface ArticleStateRepo : JpaRepository<ArticleStateEntity, ArticleStateId> {
     fun findByUserIdAndArticleIdIn(userId: UUID, ids: Collection<String>): List<ArticleStateEntity>
     fun countByUserIdAndArticleIdInAndReadFalse(userId: UUID, ids: Collection<String>): Long
+    fun countByArticleIdIn(ids: Collection<String>): Long
 
     /**
      * Bulk mark-read without loading articles into memory. One statement for
