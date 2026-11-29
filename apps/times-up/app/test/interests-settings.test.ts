@@ -29,6 +29,24 @@ describe('interests settings', function () {
         globalThis.fetch = async (input: RequestInfo | URL) => {
             const url = String(input);
             if (url.endsWith('/interests/lane')) return json({ builtAt: 1, rows: [] });
+            if (url.endsWith('/interests/source-picks')) {
+                return json([
+                    { articleId: 'a1', title: 'Source story', sourceLabel: 'Reuters', score: 1, publishedAt: 1 },
+                ]);
+            }
+            if (url.endsWith('/interests/wire-picks')) {
+                return json([
+                    {
+                        id: 'w1',
+                        title: 'Wire story',
+                        url: 'https://news.example.com/story',
+                        source: 'Wire',
+                        interest: 'Energy',
+                        publishedAt: 1,
+                    },
+                ]);
+            }
+            if (url.endsWith('/articles/a1')) return json({ id: 'a1', title: 'Source story' });
             if (url.endsWith('/interests')) {
                 return json([
                     {
@@ -63,13 +81,32 @@ describe('interests settings', function () {
         localStorage.removeItem('times-up.auth.tokens');
     });
 
+    it('opens a selected source article', async () => {
+        await waitFor(() => view.shadowRoot?.textContent?.includes('From your sources (1)') ?? false);
+        let opened = '';
+        view.addEventListener('open-article', (event) => {
+            opened = (event as CustomEvent<{ article: { id: string } }>).detail.article.id;
+        });
+        view.shadowRoot!.querySelector<HTMLButtonElement>('.source-pick')!.click();
+        await waitFor(() => opened === 'a1');
+        expect(opened).to.equal('a1');
+    });
+
+    it('renders safe external wire links', async () => {
+        await waitFor(() => view.shadowRoot?.textContent?.includes('From the wire (1)') ?? false);
+        const link = view.shadowRoot!.querySelector<HTMLAnchorElement>('.wire-pick')!;
+        expect(link.href).to.equal('https://news.example.com/story');
+        expect(link.target).to.equal('_blank');
+        expect(link.rel).to.contain('noopener');
+    });
+
     it('lists only non-source interests', async () => {
         await waitFor(() => view.shadowRoot?.textContent?.includes('Your interests (1)') ?? false);
         const root = view.shadowRoot!;
         expect(root.querySelector('h3')?.textContent).to.equal('Interests');
         expect(root.querySelectorAll('.interest').length).to.equal(1);
         expect(root.querySelector('.interest')?.textContent).to.contain('Grid storage');
-        expect(root.textContent).not.to.contain('Reuters');
+        expect(root.querySelector('.interest')?.textContent).not.to.contain('Reuters');
         expect(root.querySelector('.source-profile')).to.equal(null);
     });
 });

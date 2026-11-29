@@ -6,6 +6,7 @@ import org.mockito.kotlin.whenever
 import timesupapi.articles.ArticleEntity
 import timesupapi.articles.ArticleRepo
 import timesupapi.feeds.SubscriptionRepo
+import timesupapi.interests.SourceRepo
 import timesupapi.platform.IdentityUser
 import timesupapi.storage.ArticleBodyEntity
 import timesupapi.storage.ArticleBodyRepo
@@ -23,6 +24,7 @@ class ColdBodyRestoreDrillTest {
         val articles: ArticleRepo = mock()
         val bodies: ArticleBodyRepo = mock()
         val subs: SubscriptionRepo = mock()
+        val sources: SourceRepo = mock()
         val user: IdentityUser = mock()
         val feedId = UUID.randomUUID()
         val userId = UUID.randomUUID()
@@ -46,9 +48,33 @@ class ColdBodyRestoreDrillTest {
             }
         }
         val store = DbBodyStore(articles, bodies, client, BodyObjectStoreConfig(bucket = "b"))
-        val controller = ArticleBodyController(user, articles, subs, store)
+        val controller = ArticleBodyController(user, articles, subs, sources, store)
 
         assertEquals("<p>cold body</p>", controller.body("a1").content)
+    }
+
+    @Test
+    fun approvedSourceBodyIsAuthorizedWithoutSubscription() {
+        val articles: ArticleRepo = mock()
+        val bodies: ArticleBodyRepo = mock()
+        val subs: SubscriptionRepo = mock()
+        val sources: SourceRepo = mock()
+        val user: IdentityUser = mock()
+        val feedId = UUID.randomUUID()
+        val userId = UUID.randomUUID()
+        whenever(articles.findById("a1")).thenReturn(Optional.of(ArticleEntity(id = "a1", feedId = feedId)))
+        whenever(user.id).thenReturn(userId)
+        whenever(subs.existsByUserIdAndFeedId(userId, feedId)).thenReturn(false)
+        whenever(sources.existsByUserIdAndFeedId(userId, feedId)).thenReturn(true)
+        val controller = ArticleBodyController(
+            user,
+            articles,
+            subs,
+            sources,
+            DbBodyStore(articles, bodies, NoopBodyObjectClient(), BodyObjectStoreConfig(bucket = "b")),
+        )
+
+        assertEquals(null, controller.body("a1").content)
     }
 
     @Test
@@ -56,6 +82,7 @@ class ColdBodyRestoreDrillTest {
         val articles: ArticleRepo = mock()
         val bodies: ArticleBodyRepo = mock()
         val subs: SubscriptionRepo = mock()
+        val sources: SourceRepo = mock()
         val user: IdentityUser = mock()
         val feedId = UUID.randomUUID()
         val userId = UUID.randomUUID()
@@ -66,7 +93,7 @@ class ColdBodyRestoreDrillTest {
         whenever(subs.existsByUserIdAndFeedId(userId, feedId)).thenReturn(true)
 
         val store = DbBodyStore(articles, bodies, NoopBodyObjectClient(), BodyObjectStoreConfig(bucket = "b"))
-        val controller = ArticleBodyController(user, articles, subs, store)
+        val controller = ArticleBodyController(user, articles, subs, sources, store)
 
         assertEquals(null, controller.body("a1").content)
     }

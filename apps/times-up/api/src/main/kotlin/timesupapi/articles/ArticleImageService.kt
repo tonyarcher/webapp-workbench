@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import timesupapi.feeds.SubscriptionRepo
 import timesupapi.fetch.PageFetcher
+import timesupapi.interests.SourceRepo
 import timesupapi.platform.ApiException
 import timesupapi.platform.safeHttpUrl
 import java.util.UUID
@@ -35,13 +36,16 @@ data class ArticleImageResult(val image: String?, val fetched: Boolean)
 class ArticleImageService(
     private val articles: ArticleRepo,
     private val subs: SubscriptionRepo,
+    private val sources: SourceRepo,
     private val pages: PageFetcher,
 ) {
     fun findForUser(userId: UUID, articleId: String): ArticleImageResult {
         val article = articles.findById(articleId).orElseThrow {
             ApiException(HttpStatus.NOT_FOUND, "Article not found")
         }
-        if (article.feedId !in subs.findFeedIdsByUserId(userId).toSet()) {
+        if (article.feedId !in subs.findFeedIdsByUserId(userId).toSet() &&
+            !sources.existsByUserIdAndFeedId(userId, article.feedId)
+        ) {
             throw ApiException(HttpStatus.NOT_FOUND, "Article not found")
         }
         val link = safeHttpUrl(article.link) ?: return ArticleImageResult(null, false)

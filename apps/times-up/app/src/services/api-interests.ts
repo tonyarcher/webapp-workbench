@@ -61,9 +61,24 @@ export interface SourceCandidateResponse {
 
 export interface SourceApprovalResult {
     feedId: string;
-    addedFeeds: number;
-    addedFolders: number;
-    subscribedFeeds: number;
+    created: boolean;
+}
+
+export interface SourcePick {
+    articleId: string;
+    title: string;
+    sourceLabel: string;
+    score: number;
+    publishedAt: number;
+}
+
+export interface WirePick {
+    id: string;
+    title: string;
+    url: string;
+    source: string;
+    interest: string;
+    publishedAt: number;
 }
 
 export interface LaneRow {
@@ -127,16 +142,29 @@ export async function approveSourceFeed(
     sourceId: string,
     feedUrl: string,
     title: string,
-    folder: string,
 ): Promise<SourceApprovalResult> {
     const res = await authedFetch(`/interests/sources/${encodeURIComponent(sourceId)}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
-        body: JSON.stringify({ feedUrl, title, folder, confirm: 'approve' }),
+        body: JSON.stringify({ feedUrl, title, confirm: 'approve' }),
     });
     if (res.status === 401) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as SourceApprovalResult;
+}
+
+export async function fetchSourcePicks(): Promise<SourcePick[]> {
+    const res = await authedFetch('/interests/source-picks');
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return (await res.json()) as SourcePick[];
+}
+
+export async function fetchWirePicks(): Promise<WirePick[]> {
+    const res = await authedFetch('/interests/wire-picks');
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return (await res.json()) as WirePick[];
 }
 
 export async function fetchLane(): Promise<LaneResult> {

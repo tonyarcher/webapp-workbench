@@ -5,7 +5,9 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
-import timesupapi.feeds.OpmlImportService
+import timesupapi.feeds.FeedEntity
+import timesupapi.feeds.FeedRepo
+import timesupapi.ingest.IngestSync
 import timesupapi.platform.ApiException
 import timesupapi.platform.domainOf
 import timesupapi.platform.safeHttpUrl
@@ -14,45 +16,45 @@ import java.util.UUID
 
 private const val CONFIRM_TOKEN = "approve"
 private const val MAX_TITLE = 200
-private const val MAX_FOLDER = 100
 private const val LINKED_CONFIDENCE = 0.8
 
-data class SourceApprovalResult(
-    val feedId: String,
-    val addedFeeds: Int,
-    val addedFolders: Int,
-    val subscribedFeeds: Int,
-)
+data class SourceApprovalResult(val feedId: String, val created: Boolean)
 
-/** R23 explicit approval through the existing OPML subscription path. */
+/**
+ * Approves a source feed as a background input. It creates/reuses a global
+ * feed row and sync row, but deliberately creates no user subscription or
+ * folder membership. Selected articles surface through source picks instead
+ * of filling the reader's normal feed lists.
+ */
 @Service
 class ApprovalService(
     private val sources: SourceService,
-    private val opmlImport: OpmlImportService,
+    private val feeds: FeedRepo,
+    private val sync: IngestSync,
     private val poller: FeedPoller,
 ) {
     @Transactional
-    fun approve(
-        userId: UUID,
-        sourceId: UUID,
-        feedUrl: String,
-        title: String,
-        folder: String,
-        confirm: String,
-    ): SourceApprovalResult {
+    fun approve(userId: UUID, sourceId: UUID, feedUrl: String, title: String, confirm: String): SourceApprovalResult {
         requireConfirm(confirm)
         val source = requireSource(userId, sourceId)
         val url = requireMatchingFeed(source, feedUrl)
-        val expectedHost = requireNotNull(source.host)
+        val host = requireResolvedHost(source)
         val cleanTitle = title.trim().ifEmpty { source.label }.take(MAX_TITLE)
-        val cleanFolder = folder.trim().take(MAX_FOLDER)
-        val imported = opmlImport.run(userId, buildOpml(url, cleanTitle, cleanFolder))
-        val feed = imported.feeds.firstOrNull { it.url == url }
-            ?: throw ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "approved feed was not imported")
-        val feedId = UUID.fromString(feed.id)
-        sources.linkFeed(userId, sourceId, feedId, expectedHost, maxOf(source.confidence, LINKED_CONFIDENCE))
+        val existing = feeds.findByXmlUrl(url)
+        val feed = existing ?: feeds.save(
+            FeedEntity(
+                xmlUrl = url,
+                siteUrl = "https://" + host,
+                title = cleanTitle,
+                connectorId = "rss",
+                connectorVersion = "1",
+            ),
+        )
+        val feedId = requireNotNull(feed.id)
+        sync.ensureRow(feedId)
+        sources.linkFeed(userId, sourceId, feedId, host, maxOf(source.confidence, LINKED_CONFIDENCE))
         queueAfterCommit(feedId)
-        return SourceApprovalResult(feed.id, imported.addedFeeds, imported.addedFolders, imported.subscribedFeeds)
+        return SourceApprovalResult(feedId.toString(), existing == null)
     }
 
     private fun queueAfterCommit(feedId: UUID) {
@@ -86,25 +88,4 @@ class ApprovalService(
 
     private fun requireResolvedHost(source: SourceEntity): String =
         source.host ?: throw ApiException(HttpStatus.CONFLICT, "source is not resolved")
-
-    private fun buildOpml(url: String, title: String, folder: String): String {
-        val item = itemXml(url, title)
-        val body = if (folder.isEmpty()) {
-            item
-        } else {
-            "<outline text=\"" + escape(folder) + "\" title=\"" + escape(folder) + "\">" + item + "</outline>"
-        }
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
-            "<opml version=\"2.0\"><head><title>Times Up source approval</title></head><body>" + body + "</body></opml>"
-    }
-
-    private fun itemXml(url: String, title: String): String =
-        "<outline type=\"rss\" text=\"" + escape(title) + "\" title=\"" + escape(title) +
-            "\" xmlUrl=\"" + escape(url) + "\"/>"
-
-    private fun escape(value: String): String = value
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
 }

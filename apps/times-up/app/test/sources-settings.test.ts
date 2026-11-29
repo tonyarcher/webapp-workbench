@@ -51,7 +51,7 @@ describe('sources settings', function () {
             if (url.endsWith('/interests/sources/s1/approve')) {
                 approvalBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
                 approved = true;
-                return json({ feedId: 'f1', addedFeeds: 1, addedFolders: 1, subscribedFeeds: 1 });
+                return json({ feedId: 'f1', created: true });
             }
             if (url.endsWith('/interests/sources')) {
                 return json([
@@ -114,21 +114,17 @@ describe('sources settings', function () {
 
         const radio = root.querySelector<HTMLInputElement>('input[type="radio"]')!;
         radio.click();
-        const folder = root.querySelector<HTMLInputElement>('input[type="text"]')!;
-        folder.value = 'News';
-        folder.dispatchEvent(new Event('input'));
         await view.updateComplete;
-        const subscribe = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
-            (button) => button.textContent?.trim() === 'Subscribe selected',
+        const approve = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+            (button) => button.textContent?.trim() === 'Use this source',
         );
-        expect(subscribe).to.not.equal(undefined);
-        subscribe!.click();
-        await waitFor(() => view.shadowRoot?.textContent?.includes('Subscribed to Reuters') ?? false);
+        expect(approve).to.not.equal(undefined);
+        approve!.click();
+        await waitFor(() => view.shadowRoot?.textContent?.includes('Source approved: Reuters') ?? false);
 
         expect(approvalBody).to.deep.equal({
             feedUrl: 'https://reuters.com/feed',
             title: 'Reuters feed',
-            folder: 'News',
             confirm: 'approve',
         });
         expect(view.shadowRoot?.querySelectorAll('.source-row')[0]?.textContent).to.contain('Feed linked');

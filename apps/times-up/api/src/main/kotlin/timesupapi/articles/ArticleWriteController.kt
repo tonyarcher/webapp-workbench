@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 import timesupapi.feeds.OkBody
 import timesupapi.feeds.SubscriptionRepo
+import timesupapi.interests.SourceRepo
 import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
 import timesupapi.platform.isUuid
@@ -20,6 +21,7 @@ class ArticleWriteController(
     private val articles: ArticleRepo,
     private val states: ArticleStateRepo,
     private val subs: SubscriptionRepo,
+    private val sources: SourceRepo,
 ) {
     @PostMapping("/articles/state", headers = ["X-Api-Version=1"])
     @Transactional
@@ -60,7 +62,8 @@ class ArticleWriteController(
 
     private fun ownedArticleIds(ids: Collection<String>): Set<String> {
         if (ids.isEmpty()) return emptySet()
-        val userFeeds = subs.findFeedIdsByUserId(user.id).toSet()
+        val userFeeds = subs.findFeedIdsByUserId(user.id).toSet() +
+            sources.findByUserId(user.id).mapNotNull { it.feedId }.toSet()
         return articles.findFeedIdsByIdIn(ids).filter { it.feedId in userFeeds }.map { it.id }.toSet()
     }
 

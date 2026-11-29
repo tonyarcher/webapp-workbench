@@ -14,6 +14,8 @@ import org.springframework.test.web.servlet.get
 import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
 import timesupapi.feeds.UserRepo
+import timesupapi.interests.SourceEntity
+import timesupapi.interests.SourceRepo
 import timesupapi.platform.IdentityUser
 import timesupapi.platform.RequestIdFilter
 import timesupapi.platform.SecurityConfig
@@ -46,6 +48,9 @@ class ArticleDetailControllerTest {
     @MockitoBean
     lateinit var subscriptions: SubscriptionRepo
 
+    @MockitoBean
+    lateinit var sources: SourceRepo
+
     private fun auth(uid: UUID) {
         val jwt = Jwt.withTokenValue("tok")
             .header("alg", "RS256")
@@ -76,6 +81,30 @@ class ArticleDetailControllerTest {
         assertEquals(200, res.response.status)
         assertTrue(res.response.contentAsString.contains("\"title\":\"Deep link\""))
         assertTrue(!res.response.contentAsString.contains("\"content\""))
+    }
+
+    @Test
+    fun approvedSourceArticleOpensWithoutSubscription() {
+        val uid = UUID.randomUUID()
+        val feedId = UUID.randomUUID()
+        auth(uid)
+        whenever(subscriptions.findFeedIdsByUserId(uid)).thenReturn(emptyList())
+        whenever(sources.findByUserId(uid)).thenReturn(
+            listOf(SourceEntity(userId = uid, label = "Reuters", key = "reuters", feedId = feedId)),
+        )
+        whenever(articles.findById("a1")).thenReturn(
+            Optional.of(ArticleEntity(id = "a1", feedId = feedId, guid = "g1", title = "Source story")),
+        )
+        whenever(states.findByUserIdAndArticleIdIn(uid, listOf("a1"))).thenReturn(emptyList())
+        whenever(scores.findById("a1")).thenReturn(Optional.empty())
+
+        val res = mvc.get("/articles/a1") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer t")
+        }.andReturn()
+
+        assertEquals(200, res.response.status)
+        assertTrue(res.response.contentAsString.contains("\"title\":\"Source story\""))
     }
 
     @Test

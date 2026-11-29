@@ -35,6 +35,12 @@ class InterestSourceControllerTest {
     lateinit var approval: ApprovalService
 
     @Mock
+    lateinit var picks: SourcePickService
+
+    @Mock
+    lateinit var wirePicks: WirePickService
+
+    @Mock
     lateinit var flags: InterestFlagsService
 
     @Test
@@ -49,7 +55,7 @@ class InterestSourceControllerTest {
             ),
         )
 
-        val rows = InterestSourceController(user, service, sources, candidates, approval, flags).list()
+        val rows = controller().list()
 
         assertEquals(2, rows.size)
         assertEquals("Reuters", rows[0].label)
@@ -70,7 +76,7 @@ class InterestSourceControllerTest {
         whenever(sources.get(userId, sourceId)).thenReturn(source)
         whenever(candidates.forSource(source)).thenReturn(candidateResult())
 
-        val result = InterestSourceController(user, service, sources, candidates, approval, flags).candidates(sourceId)
+        val result = controller().candidates(sourceId)
 
         assertEquals(1, result.feeds.size)
         assertEquals("https://reuters.com/feed", result.feeds[0].url)
@@ -88,7 +94,7 @@ class InterestSourceControllerTest {
         whenever(
             sources.get(userId, sourceId),
         ).thenReturn(SourceEntity(id = sourceId, userId = userId, label = "Reuters", key = "reuters"))
-        val controller = InterestSourceController(user, service, sources, candidates, approval, flags)
+        val controller = controller()
 
         assertThrows<ApiException> { controller.candidates(sourceId) }
         verify(candidates, never()).forSource(any())
@@ -101,7 +107,7 @@ class InterestSourceControllerTest {
         whenever(user.id).thenReturn(userId)
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
         whenever(sources.get(userId, sourceId)).thenReturn(null)
-        val controller = InterestSourceController(user, service, sources, candidates, approval, flags)
+        val controller = controller()
 
         assertThrows<ApiException> { controller.candidates(sourceId) }
         verify(candidates, never()).forSource(any())
@@ -116,7 +122,7 @@ class InterestSourceControllerTest {
         whenever(sources.get(userId, sourceId)).thenReturn(
             SourceEntity(id = sourceId, userId = userId, label = "Reuters", key = "reuters", resolved = true),
         )
-        val controller = InterestSourceController(user, service, sources, candidates, approval, flags)
+        val controller = controller()
 
         assertThrows<ApiException> { controller.candidates(sourceId) }
         verify(candidates, never()).forSource(any())
@@ -132,7 +138,7 @@ class InterestSourceControllerTest {
         whenever(sources.get(userId, sourceId)).thenReturn(source)
         whenever(candidates.forSource(source)).thenReturn(CandidateResult("Reuters", "reuters.com", emptyList()))
 
-        val result = InterestSourceController(user, service, sources, candidates, approval, flags).candidates(sourceId)
+        val result = controller().candidates(sourceId)
 
         assertTrue(result.feeds.isEmpty())
         verify(sources, never()).markValidated(any(), any(), any())
@@ -141,7 +147,7 @@ class InterestSourceControllerTest {
     @Test
     fun `resolution flag off returns not found`() {
         whenever(flags.flags()).thenReturn(InterestFlags(true, false, true, true))
-        val controller = InterestSourceController(user, service, sources, candidates, approval, flags)
+        val controller = controller()
 
         assertThrows<ApiException> { controller.candidates(UUID.randomUUID()) }
         verify(sources, never()).get(any(), any())
@@ -151,23 +157,27 @@ class InterestSourceControllerTest {
     fun `approve delegates to explicit approval service`() {
         val userId = UUID.randomUUID()
         val sourceId = UUID.randomUUID()
-        val request = SourceApprovalRequest("https://reuters.com/feed", "Reuters", "News", "approve")
+        val request = SourceApprovalRequest("https://reuters.com/feed", "Reuters", "approve")
         whenever(user.id).thenReturn(userId)
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        whenever(approval.approve(userId, sourceId, request.feedUrl, request.title, request.folder, request.confirm))
-            .thenReturn(SourceApprovalResult("feed", 1, 1, 1))
+        whenever(approval.approve(userId, sourceId, request.feedUrl, request.title, request.confirm))
+            .thenReturn(SourceApprovalResult("feed", true))
 
-        val result = InterestSourceController(
-            user,
-            service,
-            sources,
-            candidates,
-            approval,
-            flags,
-        ).approve(sourceId, request)
+        val result = controller().approve(sourceId, request)
 
         assertEquals("feed", result.feedId)
     }
+
+    private fun controller() = InterestSourceController(
+        user,
+        service,
+        sources,
+        candidates,
+        approval,
+        picks,
+        wirePicks,
+        flags,
+    )
 
     private fun resolvedSource(userId: UUID, sourceId: UUID) = SourceEntity(
         id = sourceId,

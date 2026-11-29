@@ -10,4 +10,5 @@ interface SourceRepo : JpaRepository<SourceEntity, UUID> {
     fun findTop50ByResolvedFalseOrderByCreatedAtAsc(): List<SourceEntity>
     fun findByKeyIn(keys: Collection<String>): List<SourceEntity>
     fun findByUserIdAndId(userId: UUID, id: UUID): SourceEntity?
+    fun existsByUserIdAndFeedId(userId: UUID, feedId: UUID): Boolean
 }

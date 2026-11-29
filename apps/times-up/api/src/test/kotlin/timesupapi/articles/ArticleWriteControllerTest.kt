@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.post
 import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
 import timesupapi.feeds.UserRepo
+import timesupapi.interests.SourceRepo
 import timesupapi.platform.IdentityUser
 import timesupapi.platform.RequestIdFilter
 import timesupapi.platform.SecurityConfig
@@ -48,6 +49,9 @@ class ArticleWriteControllerTest {
 
     @MockitoBean
     lateinit var subs: SubscriptionRepo
+
+    @MockitoBean
+    lateinit var sources: SourceRepo
 
     private fun stubAuth(uid: UUID) {
         whenever(decoder.decode(any())).thenReturn(writeJwt("u1"))

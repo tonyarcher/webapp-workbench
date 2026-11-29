@@ -14,6 +14,8 @@ import org.springframework.test.web.servlet.post
 import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
 import timesupapi.feeds.UserRepo
+import timesupapi.interests.SourceEntity
+import timesupapi.interests.SourceRepo
 import timesupapi.platform.IdentityUser
 import timesupapi.platform.RequestIdFilter
 import timesupapi.platform.SecurityConfig
@@ -49,6 +51,9 @@ class ArticleStateTest {
 
     @MockitoBean
     lateinit var subs: SubscriptionRepo
+
+    @MockitoBean
+    lateinit var sources: SourceRepo
 
     private fun auth(uid: UUID) {
         whenever(decoder.decode(any())).thenReturn(stateJwt("u1"))
@@ -117,6 +122,29 @@ class ArticleStateTest {
             contentType = MediaType.APPLICATION_JSON
             content = """{"updates":[{"id":"a1","read":false,"starred":false}]}"""
         }.andReturn()
+        assertEquals(200, res.response.status)
+        assertEquals(true, res.response.contentAsString.contains("\"updated\":1"))
+    }
+
+    @Test
+    fun sourceArticleCanBeStarredWithoutSubscription() {
+        val uid = UUID.randomUUID()
+        val feedId = UUID.randomUUID()
+        auth(uid)
+        whenever(subs.findFeedIdsByUserId(uid)).thenReturn(emptyList())
+        whenever(sources.findByUserId(uid)).thenReturn(
+            listOf(SourceEntity(userId = uid, label = "Reuters", key = "reuters", feedId = feedId)),
+        )
+        whenever(articles.findFeedIdsByIdIn(any())).thenReturn(listOf(feedRow("a1", feedId)))
+        whenever(states.findById(any())).thenReturn(Optional.empty())
+
+        val res = mvc.post("/articles/state") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer t")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"updates":[{"id":"a1","starred":true}]}"""
+        }.andReturn()
+
         assertEquals(200, res.response.status)
         assertEquals(true, res.response.contentAsString.contains("\"updated\":1"))
     }

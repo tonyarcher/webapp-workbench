@@ -14,6 +14,7 @@ import org.mockito.kotlin.whenever
 import org.springframework.http.HttpStatus
 import timesupapi.feeds.SubscriptionRepo
 import timesupapi.fetch.PageFetcher
+import timesupapi.interests.SourceRepo
 import timesupapi.platform.ApiException
 import java.time.Instant
 import java.util.Optional
@@ -67,7 +68,7 @@ class ArticleImageServiceTest {
         )
         whenever(articles.save(any<ArticleEntity>())).thenReturn(article)
 
-        val result = ArticleImageService(articles, subs, pages).findForUser(UUID.randomUUID(), "a1")
+        val result = ArticleImageService(articles, subs, mock<SourceRepo>(), pages).findForUser(UUID.randomUUID(), "a1")
 
         assertEquals("https://cdn.example.com/hero.jpg", result.image)
         assertEquals("https://cdn.example.com/hero.jpg", article.image)
@@ -104,7 +105,7 @@ class ArticleImageServiceTest {
         whenever(subs.findFeedIdsByUserId(any())).thenReturn(emptyList())
 
         val ex = assertThrows(ApiException::class.java) {
-            ArticleImageService(articles, subs, pages).findForUser(UUID.randomUUID(), "a1")
+            ArticleImageService(articles, subs, mock<SourceRepo>(), pages).findForUser(UUID.randomUUID(), "a1")
         }
         assertEquals(HttpStatus.NOT_FOUND, ex.status)
     }
@@ -124,7 +125,7 @@ class ArticleImageServiceTest {
         )
         whenever(articles.findById("a1")).thenReturn(Optional.of(article))
         whenever(subs.findFeedIdsByUserId(any())).thenReturn(listOf(feedId))
-        return ArticleImageService(articles, subs, pages)
+        return ArticleImageService(articles, subs, mock<SourceRepo>(), pages)
     }
 
     @Test
@@ -156,23 +157,28 @@ class ArticleImageServiceTest {
         val pages = mock<PageFetcher>()
         val feedId = UUID.randomUUID()
         val image = "https://cdn.example.com/hero.jpg"
-        val article = ArticleEntity(
-            id = "a1",
-            feedId = feedId,
-            guid = "g",
-            title = "A story",
-            link = page,
-            image = image,
-            publishedAt = Instant.parse("2026-01-01T00:00:00Z"),
-            fetchedAt = Instant.parse("2026-01-01T00:00:00Z"),
-        )
+        val article = articleWithImage(image, feedId)
         whenever(articles.findById("a1")).thenReturn(Optional.of(article))
         whenever(subs.findFeedIdsByUserId(any())).thenReturn(listOf(feedId))
         whenever(pages.fetchHtml(page)).thenReturn(
             """<html><head><meta property="og:image" content="$image"></head></html>""",
         )
 
-        assertEquals(image, ArticleImageService(articles, subs, pages).findForUser(UUID.randomUUID(), "a1").image)
+        assertEquals(
+            image,
+            ArticleImageService(articles, subs, mock<SourceRepo>(), pages).findForUser(UUID.randomUUID(), "a1").image,
+        )
         verify(articles, never()).save(any<ArticleEntity>())
     }
+
+    private fun articleWithImage(image: String, feedId: UUID) = ArticleEntity(
+        id = "a1",
+        feedId = feedId,
+        guid = "g",
+        title = "A story",
+        link = page,
+        image = image,
+        publishedAt = Instant.parse("2026-01-01T00:00:00Z"),
+        fetchedAt = Instant.parse("2026-01-01T00:00:00Z"),
+    )
 }

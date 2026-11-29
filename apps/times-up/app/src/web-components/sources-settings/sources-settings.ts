@@ -13,7 +13,6 @@ export class SourcesSettings extends LitElement {
     @state() private sources: InterestSourceJson[] = [];
     @state() private candidates = new Map<string, CandidateFeedJson[]>();
     @state() private selected = new Map<string, string>();
-    @state() private folders = new Map<string, string>();
     @state() private busy = new Set<string>();
     @state() private loading = true;
     @state() private error = '';
@@ -65,11 +64,6 @@ export class SourcesSettings extends LitElement {
         }
         .candidate-meta {
             color: var(--text-muted, #888);
-            font-size: 0.85rem;
-        }
-        .folder-label {
-            display: grid;
-            gap: 0.25rem;
             font-size: 0.85rem;
         }
         button,
@@ -127,7 +121,7 @@ export class SourcesSettings extends LitElement {
         }
     }
 
-    private async subscribe(source: InterestSourceJson): Promise<void> {
+    private async approveSource(source: InterestSourceJson): Promise<void> {
         const url = this.selected.get(source.id);
         if (!url) return;
         const candidate = this.candidates.get(source.id)?.find((feed) => feed.url === url);
@@ -136,12 +130,12 @@ export class SourcesSettings extends LitElement {
         this.error = '';
         this.notice = '';
         try {
-            await approveSourceFeed(source.id, candidate.url, candidate.title, this.folders.get(source.id) ?? '');
-            this.notice = `Subscribed to ${source.label}.`;
+            await approveSourceFeed(source.id, candidate.url, candidate.title);
+            this.notice = `Source approved: ${source.label}.`;
             this.candidates = new Map([...this.candidates].filter(([id]) => id !== source.id));
             await this.load();
         } catch (err) {
-            this.error = err instanceof Error ? err.message : 'Subscription failed';
+            this.error = err instanceof Error ? err.message : 'Source approval failed';
         } finally {
             this.setBusy(source.id, false);
         }
@@ -170,26 +164,12 @@ export class SourcesSettings extends LitElement {
                 </label>`,
             )}
             <div class="candidate-actions">
-                <label class="folder-label">
-                    Folder
-                    <input
-                        type="text"
-                        maxlength="100"
-                        .value=${this.folders.get(source.id) ?? ''}
-                        @input=${(event: Event) => {
-                            this.folders = new Map(this.folders).set(
-                                source.id,
-                                (event.target as HTMLInputElement).value,
-                            );
-                        }}
-                    />
-                </label>
                 <button
                     type="button"
                     ?disabled=${this.busy.has(source.id) || !this.selected.has(source.id)}
-                    @click=${() => void this.subscribe(source)}
+                    @click=${() => void this.approveSource(source)}
                 >
-                    Subscribe selected
+                    Use this source
                 </button>
             </div>
         </div>`;
@@ -220,7 +200,7 @@ export class SourcesSettings extends LitElement {
     override render() {
         return html`
             <h3>Sources</h3>
-            <p>Publishers and outlets. Source profiles are separate from topic interests.</p>
+            <p>Publishers and outlets. Approved feeds run in the background; selected articles appear under Interests.</p>
             <div class="actions"><button type="button" ?disabled=${this.loading} @click=${() => void this.load()}>Refresh</button></div>
             ${this.loading ? html`<p>Loading…</p>` : ''}
             ${this.error ? html`<p role="alert">${this.error}</p>` : ''}

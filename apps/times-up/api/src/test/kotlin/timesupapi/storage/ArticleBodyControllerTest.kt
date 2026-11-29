@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus
 import timesupapi.articles.ArticleEntity
 import timesupapi.articles.ArticleRepo
 import timesupapi.feeds.SubscriptionRepo
+import timesupapi.interests.SourceRepo
 import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
 import java.util.Optional
@@ -17,8 +18,9 @@ class ArticleBodyControllerTest {
     private val user: IdentityUser = mock()
     private val articles: ArticleRepo = mock()
     private val subs: SubscriptionRepo = mock()
+    private val sources: SourceRepo = mock()
     private val bodyStore: BodyStore = mock()
-    private val controller = ArticleBodyController(user, articles, subs, bodyStore)
+    private val controller = ArticleBodyController(user, articles, subs, sources, bodyStore)
 
     private val userId = UUID.randomUUID()
     private val feedId = UUID.randomUUID()

@@ -32,7 +32,7 @@ data class CandidateFeedJson(
 
 data class SourceCandidateResponse(val label: String, val host: String?, val feeds: List<CandidateFeedJson>)
 
-data class SourceApprovalRequest(val feedUrl: String, val title: String, val folder: String, val confirm: String)
+data class SourceApprovalRequest(val feedUrl: String, val title: String, val confirm: String)
 
 /** Source profile list, read-only feed discovery, and explicit feed approval. */
 @RestController
@@ -42,6 +42,8 @@ class InterestSourceController(
     private val sources: SourceService,
     private val candidates: CandidateService,
     private val approval: ApprovalService,
+    private val picks: SourcePickService,
+    private val wirePicks: WirePickService,
     private val flags: InterestFlagsService,
 ) {
     @GetMapping("/interests/sources", headers = ["X-Api-Version=1"])
@@ -57,6 +59,12 @@ class InterestSourceController(
             it.confidence,
         )
     }
+
+    @GetMapping("/interests/source-picks", headers = ["X-Api-Version=1"])
+    fun sourcePicks(): List<SourcePick> = picks.picks(user.id)
+
+    @GetMapping("/interests/wire-picks", headers = ["X-Api-Version=1"])
+    fun wirePicks(): List<WirePick> = wirePicks.picks(user.id)
 
     @PostMapping("/interests/sources/{id}/candidates", headers = ["X-Api-Version=1"])
     fun candidates(@PathVariable id: UUID): SourceCandidateResponse {
@@ -79,7 +87,7 @@ class InterestSourceController(
     @PostMapping("/interests/sources/{id}/approve", headers = ["X-Api-Version=1"])
     fun approve(@PathVariable id: UUID, @RequestBody body: SourceApprovalRequest): SourceApprovalResult {
         requireResolutionEnabled()
-        return approval.approve(user.id, id, body.feedUrl, body.title, body.folder, body.confirm)
+        return approval.approve(user.id, id, body.feedUrl, body.title, body.confirm)
     }
 
     private fun requireResolutionEnabled() {

@@ -10,6 +10,7 @@ import timesupapi.articles.ArticleBodyJson
 import timesupapi.articles.ArticleEntity
 import timesupapi.articles.ArticleRepo
 import timesupapi.feeds.SubscriptionRepo
+import timesupapi.interests.SourceRepo
 import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
 @RestController
@@ -17,6 +18,7 @@ class ArticleBodyController(
     private val user: IdentityUser,
     private val articles: ArticleRepo,
     private val subs: SubscriptionRepo,
+    private val sources: SourceRepo,
     private val bodyStore: BodyStore,
 ) {
     @GetMapping("/articles/{articleId}/body", headers = ["X-Api-Version=1"])
@@ -47,7 +49,9 @@ class ArticleBodyController(
         val article = articles.findById(articleId).orElseThrow {
             ApiException(HttpStatus.NOT_FOUND, "Article not found")
         }
-        if (!subs.existsByUserIdAndFeedId(user.id, article.feedId)) {
+        if (!subs.existsByUserIdAndFeedId(user.id, article.feedId) &&
+            !sources.existsByUserIdAndFeedId(user.id, article.feedId)
+        ) {
             throw ApiException(HttpStatus.NOT_FOUND, "Article not found")
         }
         return article
