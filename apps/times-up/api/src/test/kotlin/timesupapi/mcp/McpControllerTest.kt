@@ -9,7 +9,11 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.springframework.http.HttpStatus
+import org.springframework.mock.web.MockHttpServletRequest
+import org.springframework.mock.web.MockHttpServletResponse
 import timesupapi.platform.ApiException
+import timesupapi.platform.RequestIds
+import timesupapi.platform.requestLogFields
 import java.util.UUID
 
 private val RPC_UID: UUID = UUID.fromString("33333333-3333-3333-3333-333333333333")
@@ -47,6 +51,31 @@ class McpControllerTest {
         assertFalse(tools.any { it.name == "star_article" })
         assertTrue(McpToolRegistry.tools(true).any { it.name == "star_article" })
         assertTrue(tools.all { it.inputSchema["type"] == "object" })
+    }
+
+    @Test
+    fun graphToolContractsFollowConsent() {
+        val read = McpToolRegistry.tools(false)
+        val write = McpToolRegistry.tools(true)
+        val approve = write.first { it.name == "approve_source_candidate" }
+        val skip = write.first { it.name == "skip_source_candidate" }
+
+        assertTrue(read.any { it.name == "explain_promotion" })
+        assertTrue(read.any { it.name == "list_import_status" })
+        assertFalse(read.any { it.name == "approve_source_candidate" || it.name == "skip_source_candidate" })
+        assertEquals(listOf("sourceId", "feedUrl", "title", "confirm"), approve.inputSchema["required"])
+        assertEquals(listOf("sourceId", "reason", "confirm"), skip.inputSchema["required"])
+    }
+
+    @Test
+    fun mcpRequestLogsExcludePayloadsAndQueryValues() {
+        val request = MockHttpServletRequest("POST", "/mcp")
+        request.queryString = "token=private-query"
+        request.setContent("private-body".toByteArray())
+        val fields = requestLogFields(request, MockHttpServletResponse(), RequestIds("req"), System.nanoTime())
+
+        assertEquals(setOf("method", "path", "status", "duration_ms", "request_id"), fields.keys)
+        assertFalse(fields.values.any { it?.toString()?.contains("private") == true })
     }
 
     @Test

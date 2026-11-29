@@ -13,6 +13,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
+import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -48,12 +49,7 @@ class InterestSourceControllerTest {
         val userId = UUID.randomUUID()
         val feedId = UUID.randomUUID()
         whenever(user.id).thenReturn(userId)
-        whenever(service.sources(userId)).thenReturn(
-            listOf(
-                SourceEntity(id = UUID.randomUUID(), userId = userId, label = "Reuters", key = "reuters"),
-                linkedSource(userId, feedId),
-            ),
-        )
+        whenever(service.sources(userId)).thenReturn(sourceProfiles(userId, feedId))
 
         val rows = controller().list()
 
@@ -61,6 +57,8 @@ class InterestSourceControllerTest {
         assertEquals("Reuters", rows[0].label)
         assertEquals(null, rows[0].host)
         assertEquals(null, rows[0].feedId)
+        assertEquals(Instant.parse("2026-11-28T12:00:00Z").toEpochMilli(), rows[0].skippedAt)
+        assertEquals("not relevant", rows[0].skipReason)
         assertEquals("bbc.com", rows[1].host)
         assertEquals(feedId.toString(), rows[1].feedId)
         assertEquals(true, rows[1].validated)
@@ -207,6 +205,18 @@ class InterestSourceControllerTest {
         picks,
         wirePicks,
         flags,
+    )
+
+    private fun sourceProfiles(userId: UUID, feedId: UUID) = listOf(
+        SourceEntity(
+            id = UUID.randomUUID(),
+            userId = userId,
+            label = "Reuters",
+            key = "reuters",
+            skippedAt = Instant.parse("2026-11-28T12:00:00Z"),
+            skipReason = "not relevant",
+        ),
+        linkedSource(userId, feedId),
     )
 
     private fun resolvedSource(userId: UUID, sourceId: UUID) = SourceEntity(

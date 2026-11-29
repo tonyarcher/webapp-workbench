@@ -52,4 +52,13 @@ class MigrationSchemaTest {
         assertTrue(sql.contains("batch_id"))
         assertTrue(sql.contains("idx_sources_batch"))
     }
+
+    @Test
+    fun sourcesPersistCandidateSkips() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V40__source_candidate_skips.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("skipped_at"))
+        assertTrue(sql.contains("skip_reason"))
+        assertTrue(sql.contains("idx_sources_skipped"))
+    }
 }

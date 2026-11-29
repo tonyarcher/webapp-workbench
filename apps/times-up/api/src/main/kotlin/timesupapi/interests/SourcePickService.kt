@@ -27,7 +27,7 @@ class SourcePickService(
     internal var clock: Clock = Clock.systemUTC()
 
     fun picks(userId: UUID, limit: Int = 10): List<SourcePick> {
-        val sourceRows = sources.findByUserId(userId).filter { it.feedId != null }
+        val sourceRows = sources.findByUserId(userId).filter { it.feedId != null && it.skippedAt == null }
         if (sourceRows.isEmpty()) return emptyList()
         val feedSources = sourceRows.mapNotNull { row -> row.feedId?.let { it to row.label } }.toMap()
         val now = clock.instant()

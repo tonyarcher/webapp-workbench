@@ -91,6 +91,18 @@ describe('sources settings', function () {
                         validated: true,
                         confidence: 0.9,
                     },
+                    {
+                        id: 's3',
+                        label: 'Skipped Source',
+                        key: 'skipped',
+                        host: 'skipped.example.com',
+                        feedId: null,
+                        resolved: true,
+                        validated: false,
+                        confidence: 0.5,
+                        skippedAt: 123,
+                        skipReason: 'not relevant',
+                    },
                 ]);
             }
             return json({});
@@ -107,20 +119,21 @@ describe('sources settings', function () {
     });
 
     it('renders a separate source list with profile status', async () => {
-        await waitFor(() => view.shadowRoot?.textContent?.includes('Your sources (2)') ?? false);
+        await waitFor(() => view.shadowRoot?.textContent?.includes('Your sources (3)') ?? false);
         const root = view.shadowRoot!;
         expect(root.querySelector('h3')?.textContent).to.equal('Sources');
-        expect(root.querySelectorAll('.source-row').length).to.equal(2);
+        expect(root.querySelectorAll('.source-row').length).to.equal(3);
         expect(root.querySelectorAll('.source-row')[0]?.textContent).to.contain('Reuters');
         expect(root.querySelectorAll('.source-row')[0]?.textContent).to.contain('Publisher resolved');
         expect(root.querySelectorAll('.source-row')[1]?.textContent).to.contain('BBC');
         expect(root.querySelectorAll('.source-row')[1]?.textContent).to.contain('Feed linked');
         expect(root.querySelectorAll('.source-row')[1]?.textContent).to.contain('bbc.com');
+        expect(root.querySelectorAll('.source-row')[2]?.textContent).to.contain('Candidate skipped');
         expect(root.querySelector('.interest')).to.equal(null);
     });
 
     it('discovers feeds and subscribes only after explicit approval', async () => {
-        await waitFor(() => view.shadowRoot?.textContent?.includes('Your sources (2)') ?? false);
+        await waitFor(() => view.shadowRoot?.textContent?.includes('Your sources (3)') ?? false);
         const root = view.shadowRoot!;
         const find = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
             (button) => button.textContent?.trim() === 'Find feeds',

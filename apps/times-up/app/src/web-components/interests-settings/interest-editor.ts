@@ -57,7 +57,7 @@ export class InterestEditor extends HTMLElement {
             const [interests, sources] = await Promise.all([fetchInterests(), fetchInterestSources().catch(() => [])]);
             if (!this.isConnected) return;
             this.interests = interests;
-            this.sources = new Map(sources.map((source) => [source.id, source]));
+            this.sources = new Map(sources.map((source) => [source.key, source]));
             this.status = '';
         } catch {
             if (!this.isConnected) return;
@@ -160,7 +160,8 @@ export class InterestEditor extends HTMLElement {
 
     private sourceStatus(interest: InterestJson): string {
         if (interest.kind !== 'SOURCE') return interest.origin;
-        const source = this.sources.get(interest.id);
+        const source = this.sources.get(interest.key);
+        if (source?.skippedAt) return 'Candidate skipped';
         return source?.feedId ? 'Feed linked' : source?.resolved ? 'Publisher resolved' : 'Source unresolved';
     }
 

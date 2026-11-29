@@ -77,7 +77,22 @@ describe('interests settings', function () {
                     ],
                 });
             }
-            if (url.endsWith('/interests/sources')) return json([]);
+            if (url.endsWith('/interests/sources')) {
+                return json([
+                    {
+                        id: 'source-2',
+                        label: 'Reuters',
+                        key: 'reuters',
+                        host: 'reuters.com',
+                        feedId: null,
+                        resolved: true,
+                        validated: false,
+                        confidence: 0.5,
+                        skippedAt: 1,
+                        skipReason: 'not relevant',
+                    },
+                ]);
+            }
             if (url.endsWith('/articles/a1')) return json({ id: 'a1', title: 'Source story' });
             if (url.endsWith('/articles/a2')) return json({ id: 'a2', title: 'Promoted story' });
             if (url.endsWith('/interests')) {
@@ -162,6 +177,6 @@ describe('interests settings', function () {
         expect(view.shadowRoot!.querySelector('h3')?.textContent).to.equal('Interests');
         expect(editor.shadowRoot?.textContent).to.contain('Grid storage');
         expect(editor.shadowRoot?.textContent).to.contain('Reuters');
-        expect(editor.shadowRoot?.textContent).to.contain('Source unresolved');
+        expect(editor.shadowRoot?.textContent).to.contain('Candidate skipped');
     });
 });

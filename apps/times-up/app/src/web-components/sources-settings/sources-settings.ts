@@ -60,6 +60,7 @@ export class SourcesSettings extends HTMLElement {
     }
 
     private statusOf(source: InterestSourceJson): string {
+        if (source.skippedAt) return 'Candidate skipped';
         if (source.feedId) return 'Feed linked';
         if (source.validated) return 'Feed found';
         if (source.resolved) return 'Publisher resolved';

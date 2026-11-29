@@ -18,7 +18,8 @@ class McpToolsTest {
     private val article: McpArticleTools = mock()
     private val write: McpWriteTools = mock()
     private val interests: McpInterestTools = mock()
-    private val dispatcher = McpToolDispatcher(library, article, write, interests)
+    private val interestWrite: McpInterestWriteTools = mock()
+    private val dispatcher = McpToolDispatcher(library, article, write, interests, interestWrite)
 
     private fun client(writes: Boolean = false): McpPrincipal = McpPrincipal(
         userId = TOOLS_UID,
@@ -42,10 +43,14 @@ class McpToolsTest {
         dispatcher.execute(client(), "list_folders", emptyMap())
         dispatcher.execute(client(), "fetch_body", mapOf("articleId" to "a1"))
         dispatcher.execute(client(), "quote_highlight", mapOf("articleId" to "a1"))
+        dispatcher.execute(client(), "explain_promotion", mapOf("articleId" to "a1"))
+        dispatcher.execute(client(), "list_import_status", emptyMap())
 
         verify(library).folders(TOOLS_UID)
         verify(article).body(TOOLS_UID, "a1")
         verify(article).quote(TOOLS_UID, "a1")
+        verify(interests).explainPromotion(TOOLS_UID, "a1")
+        verify(interests).importStatus(TOOLS_UID)
     }
 
     @Test
@@ -55,6 +60,64 @@ class McpToolsTest {
 
         verify(write).star(TOOLS_UID, "a1")
         verify(write).save(TOOLS_UID, "a1")
+    }
+
+    @Test
+    fun candidateWritesRouteWithConsent() {
+        val sourceId = UUID.randomUUID()
+        dispatcher.execute(
+            client(true),
+            "approve_source_candidate",
+            mapOf(
+                "sourceId" to sourceId.toString(),
+                "feedUrl" to "https://reuters.com/feed",
+                "title" to "Reuters",
+                "confirm" to "approve_source_candidate",
+            ),
+        )
+        dispatcher.execute(
+            client(true),
+            "skip_source_candidate",
+            mapOf("sourceId" to sourceId.toString(), "reason" to "not relevant", "confirm" to "skip_source_candidate"),
+        )
+
+        verify(interestWrite).approve(TOOLS_UID, sourceId, "https://reuters.com/feed", "Reuters")
+        verify(interestWrite).skip(TOOLS_UID, sourceId, "not relevant")
+    }
+
+    @Test
+    fun candidateWriteIsRejectedWithoutConsent() {
+        val err = assertThrows<ApiException> {
+            dispatcher.execute(
+                client(),
+                "skip_source_candidate",
+                mapOf(
+                    "sourceId" to UUID.randomUUID().toString(),
+                    "reason" to "no",
+                    "confirm" to "skip_source_candidate",
+                ),
+            )
+        }
+        assertEquals(HttpStatus.FORBIDDEN, err.status)
+    }
+
+    @Test
+    fun candidateWriteNeedsConfirmAndValidSourceId() {
+        val sourceId = UUID.randomUUID().toString()
+        assertThrows<ApiException> {
+            dispatcher.execute(
+                client(true),
+                "skip_source_candidate",
+                mapOf("sourceId" to sourceId, "reason" to "no"),
+            )
+        }
+        assertThrows<ApiException> {
+            dispatcher.execute(
+                client(true),
+                "skip_source_candidate",
+                mapOf("sourceId" to "bad", "reason" to "no", "confirm" to "skip_source_candidate"),
+            )
+        }
     }
 
     @Test

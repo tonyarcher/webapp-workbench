@@ -19,6 +19,8 @@ data class InterestSourceJson(
     val resolved: Boolean,
     val validated: Boolean,
     val confidence: Double,
+    val skippedAt: Long? = null,
+    val skipReason: String? = null,
 )
 
 data class CandidateFeedJson(
@@ -58,6 +60,8 @@ class InterestSourceController(
             it.resolved,
             it.validated,
             it.confidence,
+            it.skippedAt?.toEpochMilli(),
+            it.skipReason,
         )
     }
 

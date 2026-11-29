@@ -1,7 +1,11 @@
 package timesupapi.interests
 
 import org.springframework.stereotype.Service
+import java.time.Clock
+import java.time.Instant
 import java.util.UUID
+
+private const val MAX_SKIP_REASON = 255
 
 /**
  * Stores imported source labels only. R1 must not resolve publishers or fetch
@@ -9,6 +13,8 @@ import java.util.UUID
  */
 @Service
 class SourceService(private val repo: SourceRepo) {
+    internal var clock: Clock = Clock.systemUTC()
+
     fun importSources(userId: UUID, labels: List<ParsedLabel>, batchId: UUID? = null): List<SourceEntity> {
         val out = mutableListOf<SourceEntity>()
         for (label in labels) {
@@ -50,6 +56,17 @@ class SourceService(private val repo: SourceRepo) {
         row.resolved = true
         row.validated = true
         row.confidence = maxOf(row.confidence, confidence)
+        row.skippedAt = null
+        row.skipReason = null
+        return repo.save(row)
+    }
+
+    fun skip(userId: UUID, id: UUID, reason: String): SourceEntity? {
+        val clean = reason.trim()
+        if (clean.isEmpty()) return null
+        val row = get(userId, id) ?: return null
+        row.skippedAt = clock.instant()
+        row.skipReason = clean.take(MAX_SKIP_REASON)
         return repo.save(row)
     }
 
@@ -61,5 +78,6 @@ class SourceService(private val repo: SourceRepo) {
         return repo.save(row)
     }
 
-    fun validated(userId: UUID): List<SourceEntity> = repo.findByUserId(userId).filter { it.validated }
+    fun validated(userId: UUID): List<SourceEntity> =
+        repo.findByUserId(userId).filter { it.validated && it.skippedAt == null }
 }

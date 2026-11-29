@@ -34,6 +34,8 @@ data class LaneJson(
     val score: Double,
     val reason: String,
     val sourceLabel: String? = null,
+    val interestKey: String? = null,
+    val interestLabel: String? = null,
 )
 data class LaneResponse(val builtAt: Long, val rows: List<LaneJson>)
 
@@ -88,7 +90,9 @@ class InterestController(
         val r = lane.build(user.id)
         return LaneResponse(
             r.builtAt,
-            r.rows.map { LaneJson(it.articleId, it.title, it.score, it.reason, it.sourceLabel) },
+            r.rows.map {
+                LaneJson(it.articleId, it.title, it.score, it.reason, it.sourceLabel, it.interestKey, it.interestLabel)
+            },
         )
     }
 

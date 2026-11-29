@@ -19,6 +19,8 @@ export interface InterestSourceJson {
     resolved: boolean;
     validated: boolean;
     confidence: number;
+    skippedAt?: number | null | undefined;
+    skipReason?: string | null | undefined;
 }
 
 export interface QuarantinedLabel {
@@ -112,6 +114,8 @@ export interface LaneRow {
     score: number;
     reason: string;
     sourceLabel?: string | null | undefined;
+    interestKey?: string | null | undefined;
+    interestLabel?: string | null | undefined;
 }
 
 export interface LaneResult {

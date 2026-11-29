@@ -53,6 +53,25 @@ class SourcePickServiceTest {
     }
 
     @Test
+    fun `sources without feeds and skipped sources produce no picks`() {
+        whenever(sources.findByUserId(userId)).thenReturn(
+            listOf(
+                SourceEntity(userId = userId, label = "Unlinked", key = "unlinked"),
+                SourceEntity(
+                    userId = userId,
+                    label = "A",
+                    key = "a",
+                    feedId = feedA,
+                    skippedAt = now,
+                    skipReason = "not relevant",
+                ),
+            ),
+        )
+
+        assertTrue(SourcePickService(sources, interests, articles).picks(userId).isEmpty())
+    }
+
+    @Test
     fun `zero limit returns no picks`() {
         stubData()
         assertTrue(SourcePickService(sources, interests, articles).picks(userId, 0).isEmpty())

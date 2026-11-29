@@ -9,7 +9,7 @@ private const val SOURCE_TOPIC_BOOST = 0.25
 @Service
 class SourceSignalService(private val sources: SourceRepo) {
     fun followedSourceBoost(userId: UUID, matchedInterest: String?): Pair<Double, String?> {
-        val validated = sources.findByUserId(userId).filter { it.validated && it.host != null }
+        val validated = sources.findByUserId(userId).filter { it.validated && it.host != null && it.skippedAt == null }
         if (validated.isEmpty()) return 0.0 to null
         // A source matters because of its perspective on a topic. When the
         // promoted row already matches an interest, a validated source that

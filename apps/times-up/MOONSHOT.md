@@ -1640,20 +1640,6 @@ loses an approved interest.
 - **First test.** Round-trip fixtures for both formats; version-rejection
   test; conflict-note smoke.
 
-### R17. MCP surface for the graph
-
-- **Why.** The assistant should answer "what do I follow and why did this
-  surface" from the same private corpus.
-- **What.** Extend G6 with read tools for interests, match reasons,
-  promotions, and import status. Write tools for accepting or skipping
-  candidates stay behind `mcp_writes` and require the per-call confirm
-  argument. No arbitrary URL fetch, no Google News query from an MCP tool,
-  and no payload-bearing log line; the resolver stays server-owned.
-- **Half.** `both`.
-- **Effort.** `M`.
-- **First test.** Tool-contract tests for the advertised schemas; write
-  rejected before consent; log-redaction assertion.
-
 ### R18. Safety, flags, and budgets
 
 - **Why.** This theme touches an undocumented endpoint, third-party

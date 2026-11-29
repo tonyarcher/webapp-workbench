@@ -9,8 +9,10 @@ object McpToolRegistry {
         tool("open_summary", "Title, summary and excerpt for one article. No body.", "articleId"),
         tool("fetch_body", "Stored article body, loaded on demand through the reader's tiering seam.", "articleId"),
         tool("quote_highlight", "Verbatim key lines with article provenance.", "articleId"),
-        tool("list_interests", "Interests the reader follows, with weights and origins."),
+        tool("list_interests", "Interests the reader follows, with weights, origins, and source dispositions."),
         tool("list_promotions", "Today's promoted lane with match reasons."),
+        tool("explain_promotion", "Why one article did or did not surface in today's promoted lane.", "articleId"),
+        tool("list_import_status", "Import batch progress for the signed-in reader."),
     )
 
     val write: List<McpTool> = listOf(
@@ -26,6 +28,21 @@ object McpToolRegistry {
             "Pin an article to a board. Requires consent and confirm.",
             "articleId",
             "boardId",
+            "confirm",
+        ),
+        tool(
+            "approve_source_candidate",
+            "Approve a discovered feed for a resolved source. Requires consent and confirm.",
+            "sourceId",
+            "feedUrl",
+            "title",
+            "confirm",
+        ),
+        tool(
+            "skip_source_candidate",
+            "Skip a source candidate with a reason. Requires consent and confirm.",
+            "sourceId",
+            "reason",
             "confirm",
         ),
     )
