@@ -69,10 +69,16 @@ export class ProgressSidebar extends LitElement {
         return html`<div class="brand"><svg class="brand-glyph" viewBox="0 0 64 64" role="img" aria-label="Clipstack"><rect width="64" height="64" rx="16" fill="#12131A"/><path d="M32 46L19.5 33.5C16.5 30.5 16.5 25.5 19.5 22.5C22.5 19.5 27.5 19.5 30.5 22.5L32 24L33.5 22.5C36.5 19.5 41.5 19.5 44.5 22.5C47.5 25.5 47.5 30.5 44.5 33.5L32 46Z" fill="#FF2E93"/><path d="M10 20V44" stroke="#3A3F58" stroke-width="3" stroke-linecap="round"/><path d="M10 16L6 22H14L10 16Z" fill="#00F0FF"/><circle cx="54" cy="20" r="2" fill="#3A3F58"/><circle cx="54" cy="32" r="2" fill="#3A3F58"/><circle cx="54" cy="44" r="2" fill="#3A3F58"/></svg><span class="brand-name">Clipstack</span><button class="close" aria-label="Close list" @click=${this.emitClose}>✕</button></div>`;
     }
 
+    /** Keep only the day portion of an export timestamp (drop the time + zone). */
+    private shorthandDate(date: string): string {
+        return date.trim().split(/\s+/)[0] ?? date.trim();
+    }
+
     private rowLabel(item: ClipLink): string {
         const user = item.author ? `@${item.author}` : null;
-        if (item.date && user) return `${item.date} / ${user}`;
-        if (item.date) return item.date;
+        const date = item.date ? this.shorthandDate(item.date) : null;
+        if (date && user) return `${date} / ${user}`;
+        if (date) return date;
         if (user) return user;
         return '';
     }
