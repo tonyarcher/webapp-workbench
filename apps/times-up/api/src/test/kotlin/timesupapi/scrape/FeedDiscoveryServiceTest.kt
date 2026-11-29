@@ -106,6 +106,27 @@ class FeedDiscoveryServiceTest {
     }
 
     @Test
+    fun probesFeedPathsWhenPageFetchIsBlocked() {
+        whenever(pages.fetchHtml(SITE)).thenThrow(IllegalStateException("HTTP 403"))
+        doThrow(IllegalStateException("down")).whenever(feeds).fetch(
+            argThat {
+                this != "https://example.com/rss.xml"
+            },
+            anyOrNull(),
+            anyOrNull(),
+        )
+        doReturn(
+            FetchResult(200, text = FEED_XML),
+        ).whenever(feeds).fetch(eq("https://example.com/rss.xml"), anyOrNull(), anyOrNull())
+
+        val result = service.discover(SITE)
+
+        assertEquals("Feed title", result.feeds.single().title)
+        assertEquals("path", result.feeds.single().source)
+        assertEquals(null, result.siteTitle)
+    }
+
+    @Test
     fun reportsASiteWithNoFeeds() {
         whenever(pages.fetchHtml(SITE)).thenReturn("<p>none</p>")
         assertEquals(422, statusOf { service.discover(SITE) })

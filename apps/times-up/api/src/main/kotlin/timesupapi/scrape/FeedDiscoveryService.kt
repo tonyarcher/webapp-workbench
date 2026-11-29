@@ -40,7 +40,13 @@ data class DiscoveryResult(val baseUrl: String, val siteTitle: String?, val feed
 class FeedDiscoveryService(private val pages: PageFetcher, private val feeds: FeedFetcher) {
     fun discover(url: String?): DiscoveryResult {
         val target = ScrapeFetch.target(url)
-        val doc = ScrapeFetch.doc(pages, target)
+        val doc = try {
+            ScrapeFetch.doc(pages, target)
+        } catch (err: ApiException) {
+            val feeds = probeCommonFeeds(target)
+            if (feeds.isNotEmpty()) return DiscoveryResult(target, null, feeds.take(MAX_PREVIEWS))
+            throw err
+        }
         val found = FeedDiscovery.candidates(doc, target)
         val feeds = if (found.isEmpty()) probeCommonFeeds(target) else found.take(MAX_PREVIEWS).map(::peek)
         if (feeds.isEmpty()) {
