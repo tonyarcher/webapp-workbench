@@ -1,7 +1,5 @@
-import { LitElement, html, unsafeCSS } from 'lit';
-import type { TemplateResult } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
-import { ref } from 'lit/directives/ref.js';
+import { ClipElement } from '../element';
+import { append, element as make } from '../dom';
 import { toScrollItem } from '../../services/to-scroll-item';
 import { resolveTiktokOEmbed, watchedOEmbedIndex } from '../../services/resolve-oembed';
 import { loadAutoAdvance, saveAutoAdvance, saveProgress, saveSessionItems } from '../../services/session-store';
@@ -9,26 +7,29 @@ import type { ClipLink } from '../../types';
 import type { ScrollItem, ScrollViewport } from 'vertical-scroll-component';
 import 'vertical-scroll-component';
 import '../progress-sidebar/progress-sidebar';
+import type { ProgressSidebar } from '../progress-sidebar/progress-sidebar';
 import styles from './watch-view.css?inline';
 
 const MAX_OEMBED_ATTEMPTS = 3;
 
-@customElement('cs-watch-view')
-export class WatchView extends LitElement {
-    static override styles = unsafeCSS(styles);
+export class WatchView extends ClipElement {
+    static override styles = styles;
 
-    @property({ attribute: false }) items: ClipLink[] = [];
-    @property({ attribute: false }) skippedCount = 0;
-    @property({ attribute: false }) startIndex = 0;
-    @property({ attribute: false }) startMaxSeen = 0;
+    /** Set by the shell when a new list replaces this view: skip the teardown flush. */
+    suppressTeardownSave = false;
 
-    @state() private links: ClipLink[] = [];
-    @state() private scrollItems: ScrollItem[] = [];
-    @state() private activeIndex = 0;
-    @state() private maxSeen = 0;
-    @state() private resetKey = '';
-    @state() private sidebarOpen = false;
-    @state() private autoAdvance = false;
+    private _items: ClipLink[] = [];
+    private _skippedCount = 0;
+    private _startIndex = 0;
+    private _startMaxSeen = 0;
+
+    private links: ClipLink[] = [];
+    private scrollItems: ScrollItem[] = [];
+    private activeIndex = 0;
+    private maxSeen = 0;
+    private resetKey = '';
+    private sidebarOpen = false;
+    private _autoAdvance = false;
 
     private viewport: ScrollViewport | null = null;
     private prevItems: ClipLink[] = [];
@@ -39,9 +40,53 @@ export class WatchView extends LitElement {
     private progressTimer: ReturnType<typeof setTimeout> | null = null;
     private linksSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
-    override willUpdate(changed: Map<string, unknown>): void {
+    private rendered = false;
+    private rail!: HTMLButtonElement;
+    private sidebar!: ProgressSidebar;
+
+    get items(): ClipLink[] {
+        return this._items;
+    }
+    set items(next: ClipLink[]) {
+        if (this._items === next) return;
+        const old = this._items;
+        this._items = next;
+        this.invalidate('items', old);
+    }
+
+    get skippedCount(): number {
+        return this._skippedCount;
+    }
+    set skippedCount(next: number) {
+        if (this._skippedCount === next) return;
+        const old = this._skippedCount;
+        this._skippedCount = next;
+        this.invalidate('skippedCount', old);
+    }
+
+    get startIndex(): number {
+        return this._startIndex;
+    }
+    set startIndex(next: number) {
+        if (this._startIndex === next) return;
+        const old = this._startIndex;
+        this._startIndex = next;
+        this.invalidate('startIndex', old);
+    }
+
+    get startMaxSeen(): number {
+        return this._startMaxSeen;
+    }
+    set startMaxSeen(next: number) {
+        if (this._startMaxSeen === next) return;
+        const old = this._startMaxSeen;
+        this._startMaxSeen = next;
+        this.invalidate('startMaxSeen', old);
+    }
+
+    protected override willUpdate(changed: ReadonlyMap<string, unknown>): void {
         if (changed.has('items')) {
-            const items = this.items;
+            const items = this._items;
             if (items !== this.prevItems) {
                 this.prevItems = items;
                 this.links = items.map((link) => ({ ...link }));
@@ -89,6 +134,7 @@ export class WatchView extends LitElement {
         const scrollItems = this.scrollItems.slice();
         scrollItems[itemIndex] = toScrollItem(next, itemIndex, links.length);
         this.scrollItems = scrollItems;
+        this.invalidate('links', null);
         this.scheduleLinksSave();
     }
 
@@ -120,17 +166,14 @@ export class WatchView extends LitElement {
         this.resolveOne(link, this.resolveAbort.signal, this.listGen);
     }
 
-    /** Stable identity so the ref directive only fires on attach/detach. */
-    private readonly onViewportRef = (el: Element | undefined): void => {
-        this.viewport = (el as ScrollViewport | undefined) ?? null;
-    };
-
-    private onActive(event: CustomEvent<{ index: number }>): void {
-        this.activeIndex = event.detail.index;
-        this.maxSeen = Math.max(this.maxSeen, event.detail.index);
-        this.resolveWatched(event.detail.index);
+    private readonly onActive = (event: Event): void => {
+        const index = (event as CustomEvent<{ index: number }>).detail.index;
+        this.activeIndex = index;
+        this.maxSeen = Math.max(this.maxSeen, index);
+        this.resolveWatched(index);
         this.scheduleProgress();
-    }
+        this.invalidate('active', null);
+    };
 
     private scheduleLinksSave(): void {
         if (!this.isConnected) return;
@@ -164,30 +207,33 @@ export class WatchView extends LitElement {
         }, 300);
     }
 
-    private onJump(event: CustomEvent<{ index: number }>): void {
-        this.viewport?.goToIndex(event.detail.index);
-    }
+    private readonly onJump = (event: Event): void => {
+        this.viewport?.goToIndex((event as CustomEvent<{ index: number }>).detail.index);
+    };
 
-    private onAutoAdvanceChange(event: CustomEvent<{ enabled: boolean }>): void {
-        this.autoAdvance = event.detail.enabled;
-        saveAutoAdvance(this.autoAdvance);
-    }
+    private readonly onAutoAdvanceChange = (event: Event): void => {
+        this._autoAdvance = (event as CustomEvent<{ enabled: boolean }>).detail.enabled;
+        saveAutoAdvance(this._autoAdvance);
+        this.invalidate('autoAdvance', null);
+    };
 
-    private onBackdrop(): void {
+    private readonly onBackdrop = (): void => {
         this.sidebarOpen = false;
-    }
+        this.invalidate('sidebar', null);
+    };
 
-    private onToggleSidebar(): void {
+    private readonly onToggleSidebar = (): void => {
         this.sidebarOpen = !this.sidebarOpen;
-    }
+        this.invalidate('sidebar', null);
+    };
 
-    private emitNewList(): void {
+    private readonly onNewList = (): void => {
         this.dispatchEvent(new CustomEvent('new-list', { bubbles: true, composed: true }));
-    }
+    };
 
     override connectedCallback(): void {
         super.connectedCallback();
-        this.autoAdvance = loadAutoAdvance();
+        this._autoAdvance = loadAutoAdvance();
         window.addEventListener('keydown', this.onWindowKeydown);
         window.addEventListener('pagehide', this.flushProgress);
     }
@@ -198,6 +244,7 @@ export class WatchView extends LitElement {
         window.removeEventListener('pagehide', this.flushProgress);
         this.resolveAbort?.abort();
         this.resolveAbort = null;
+        if (this.suppressTeardownSave) return;
         // Teardown flush writes straight to localStorage: dispatching a
         // bubbling event from a detached node reaches no parent listener,
         // so persist the pending cursor/items directly instead of dropping
@@ -230,62 +277,66 @@ export class WatchView extends LitElement {
     };
 
     private readonly onWindowKeydown = (event: KeyboardEvent): void => {
-        if (event.key === 'Escape' && this.sidebarOpen) this.sidebarOpen = false;
+        if (event.key === 'Escape' && this.sidebarOpen) {
+            this.sidebarOpen = false;
+            this.invalidate('sidebar', null);
+        }
     };
 
-    override render(): TemplateResult {
-        return html`
-            <div class="watch">
-                <h1 class="visually-hidden">Watch clips</h1>
-                ${this.railToggle()}
-                ${this.sidebar()}
-                ${this.scrollViewport()}
-            </div>
-        `;
+    protected override render(): void {
+        if (!this.rendered) {
+            this.build();
+            this.rendered = true;
+        }
+        this.sync();
     }
 
-    private railToggle(): TemplateResult {
-        return html`
-            <button
-                class="rail-toggle"
-                aria-label=${this.sidebarOpen ? 'Close list' : 'Open list'}
-                aria-expanded=${this.sidebarOpen}
-                @click=${this.onToggleSidebar}
-            >☰</button>
-        `;
+    private build(): void {
+        const watch = make('div', 'watch');
+        const heading = make('h1', 'visually-hidden', 'Watch clips');
+
+        const rail = make('button', 'rail-toggle', '☰');
+        rail.addEventListener('click', this.onToggleSidebar);
+
+        const sidebar = document.createElement('cs-progress-sidebar') as ProgressSidebar;
+        sidebar.addEventListener('jump', this.onJump);
+        sidebar.addEventListener('auto-advance-change', this.onAutoAdvanceChange);
+        sidebar.addEventListener('new-list', this.onNewList);
+        sidebar.addEventListener('close', this.onBackdrop);
+
+        const viewport = document.createElement('vsc-scroll-viewport') as ScrollViewport;
+        viewport.setAttribute('label', 'Clips');
+        viewport.addEventListener('active-index-change', this.onActive);
+
+        append(watch, heading, rail, sidebar, viewport);
+        this.rail = rail;
+        this.sidebar = sidebar;
+        this.viewport = viewport;
+        this.setContent(watch);
     }
 
-    private sidebar(): TemplateResult {
-        return html`
-            <cs-progress-sidebar
-                class=${this.sidebarOpen ? 'sidebar open' : 'sidebar'}
-                .items=${this.links}
-                .activeIndex=${this.activeIndex}
-                .maxSeen=${this.maxSeen}
-                .skippedCount=${this.skippedCount}
-                .autoAdvance=${this.autoAdvance}
-                @jump=${this.onJump}
-                @auto-advance-change=${this.onAutoAdvanceChange}
-                @new-list=${this.emitNewList}
-                @close=${this.onBackdrop}
-            ></cs-progress-sidebar>
-        `;
-    }
+    /** Patch existing children; rebuilding them would remount the media viewport. */
+    private sync(): void {
+        this.rail.setAttribute('aria-label', this.sidebarOpen ? 'Close list' : 'Open list');
+        this.rail.setAttribute('aria-expanded', String(this.sidebarOpen));
+        this.sidebar.className = this.sidebarOpen ? 'sidebar open' : 'sidebar';
+        this.sidebar.items = this.links;
+        this.sidebar.activeIndex = this.activeIndex;
+        this.sidebar.maxSeen = this.maxSeen;
+        this.sidebar.skippedCount = this._skippedCount;
+        this.sidebar.autoAdvance = this._autoAdvance;
 
-    private scrollViewport(): TemplateResult {
-        return html`
-            <vsc-scroll-viewport
-                .items=${this.scrollItems}
-                .resetKey=${this.resetKey}
-                .startIndex=${this.startIndex}
-                .autoAdvance=${this.autoAdvance}
-                label="Clips"
-                @active-index-change=${this.onActive}
-                ${ref(this.onViewportRef)}
-            ></vsc-scroll-viewport>
-        `;
+        const viewport = this.viewport;
+        if (viewport) {
+            viewport.items = this.scrollItems;
+            viewport.resetKey = this.resetKey;
+            viewport.startIndex = this.startIndex;
+            viewport.autoAdvance = this._autoAdvance;
+        }
     }
 }
+
+customElements.define('cs-watch-view', WatchView);
 
 declare global {
     interface HTMLElementTagNameMap {

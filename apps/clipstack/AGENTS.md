@@ -1,9 +1,11 @@
 # AGENTS.md
 
-Clipstack. Shared TypeScript / Lit / CSS / workflow: repo-root `AGENTS.md`.
+Clipstack. Shared TypeScript / CSS / workflow: repo-root `AGENTS.md`.
 
 ## Rules
 
+- **Lit is banned here.** The `cs-*` elements are vanilla DOM on top of `ClipElement`
+  in `src/web-components/element.ts`. Do not import `lit` or add it back to `package.json`.
 - No TanStack, no IndexedDB, and no router. The list and scroll position persist
   in localStorage so a refresh resumes where the user left off. Do not add a
   router or a query cache to "fix" state: the localStorage session is the design.

@@ -6,19 +6,25 @@
     "scripts": {
         "dev": "vite",
         "build": "tsc --noEmit && vite build && node scripts/stamp-sw.mjs",
-        "test": "tsx scripts/smoke.ts",
+        "test": "npm run test:unit && npm run test:dom",
+        "test:unit": "tsx scripts/smoke.ts",
+        "test:dom": "wtr --coverage",
         "verify": "npm run build && npm run test",
         "test:e2e": "playwright test"
     },
     "dependencies": {
-        "lit": "^3.3.3",
         "vertical-scroll-component": "*"
     },
     "devDependencies": {
+        "@axe-core/playwright": "^4.14.0",
+        "@esm-bundle/chai": "^4.3.4-fix.0",
+        "@playwright/test": "^1.64.1",
+        "@types/mocha": "^10.0.10",
+        "@web/dev-server-esbuild": "^2.0.0",
+        "@web/test-runner": "^1.0.0",
+        "@web/test-runner-playwright": "^1.0.0",
         "tsx": "^4.23.15",
         "typescript": "7.0.2",
-        "vite": "^8.3.5",
-        "@axe-core/playwright": "^4.14.0",
-        "@playwright/test": "^1.64.1"
+        "vite": "^8.3.5"
     }
 }
