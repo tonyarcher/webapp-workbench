@@ -59,6 +59,24 @@ describe('interests settings', function () {
                     },
                 ]);
             }
+            if (url.endsWith('/interests/report')) {
+                return json({
+                    version: 1,
+                    generatedAt: 1,
+                    rows: [
+                        {
+                            kind: 'TOPIC',
+                            label: '<img src=x onerror=alert(1)>',
+                            key: 'energy',
+                            decision: 'accepted',
+                            reason: 'import',
+                            weight: 1,
+                            host: null,
+                            feedUrl: null,
+                        },
+                    ],
+                });
+            }
             if (url.endsWith('/interests/sources')) return json([]);
             if (url.endsWith('/articles/a1')) return json({ id: 'a1', title: 'Source story' });
             if (url.endsWith('/articles/a2')) return json({ id: 'a2', title: 'Promoted story' });
@@ -127,6 +145,14 @@ describe('interests settings', function () {
         expect(link.href).to.equal('https://news.example.com/story');
         expect(link.target).to.equal('_blank');
         expect(link.rel).to.contain('noopener');
+    });
+
+    it('renders import report values as text', async () => {
+        await waitFor(() => Boolean(view.shadowRoot?.querySelector('.report-preview table')));
+        const table = view.shadowRoot!.querySelector<HTMLTableElement>('.report-preview table')!;
+        expect(table.querySelector('img')).to.equal(null);
+        expect(table.textContent).to.contain('<img src=x onerror=alert(1)>');
+        expect(table.textContent).to.contain('energy');
     });
 
     it('mounts the vanilla interest editor with source profiles', async () => {

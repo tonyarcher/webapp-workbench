@@ -1793,18 +1793,6 @@ loses an approved interest.
 - **First test.** Endpoint tests for each edit; merge-preservation test;
   editor and validation smoke.
 
-### R26. Import report and portability
-
-- **Why.** The reader should be able to see and keep exactly what the importer
-  decided.
-- **What.** A downloadable report in text and JSON with each label, normalized
-  key, decision, reason, resolved host, and feed URL. Include it in the
-  portable archive (D3) and accept the same report as valid import input.
-  Render values as text, never as markup, and keep bodies out of the report.
-- **Half.** `both`.
-- **Effort.** `S`.
-- **First test.** Report goldens; archive round-trip; text-rendering smoke.
-
 ## S. Browser-native surface (install, notifications, unread badge)
 
 A browser tab cannot stay resident or sit in a system tray. It can do the next

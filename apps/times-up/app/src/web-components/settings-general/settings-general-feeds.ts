@@ -8,6 +8,8 @@ import {
     syncAllFeeds,
 } from '../../mutations';
 import { addFolder, migrateLibrary } from '../../services/api';
+import { fetchInterestReport, importInterestReport } from '../../services/api-interests';
+import { parseInterestReport } from '../../services/interest-report';
 import { normalizeMastodonHost, type ShareTarget } from '../../services/share';
 import { fetchLibrary, invalidateArticles, invalidateLibrary } from '../../query';
 import { navigate } from '../../router';
@@ -15,7 +17,7 @@ import { ALL_SHARE_TARGETS, loadShareTargets, saveMastodonHost, saveShareTargets
 import { buildMigratePayload, readIdbForMigration } from '../../services/migrate-export';
 import { archiveToText, buildArchive, parseArchive } from '../../services/portable-export';
 import { importArchive, isArchiveFile } from '../../services/archive-import';
-import { saveMuteRules } from '../../services/mute-rules';
+import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
 
 export type ExportFormat = 'json' | 'text' | 'opml';
 
@@ -112,6 +114,13 @@ export async function importFile(host: FeedsHost, event: Event): Promise<void> {
     host.statusError = false;
     try {
         const text = await file.text();
+        const report = parseInterestReport(text);
+        if (report) {
+            const imported = await importInterestReport(report);
+            host.status = `Imported ${imported} interests from the report.`;
+            host.statusError = false;
+            return;
+        }
         const archiveFile = isArchiveFile(file.name);
         const archive = archiveFile ? parseArchive(text) : null;
         if (archiveFile && !archive) throw new Error('Invalid Times Up archive or unsupported version.');
@@ -123,9 +132,11 @@ export async function importFile(host: FeedsHost, event: Event): Promise<void> {
                 createSavedSearch,
                 setSavedSearchAlert,
                 saveMuteRules,
+                importInterestReport,
             });
             const skipped = result.skipped > 0 ? `, ${result.skipped} skipped` : '';
-            host.status = `Imported ${result.folders} folders, ${result.feeds} feeds, ${result.searches} searches, ${result.rules} mute rules${skipped}. Syncing articles.`;
+            const interests = result.interests > 0 ? `, ${result.interests} interests` : '';
+            host.status = `Imported ${result.folders} folders, ${result.feeds} feeds, ${result.searches} searches, ${result.rules} mute rules${interests}${skipped}. Syncing articles.`;
             await syncAllFeeds((done: number, total: number) => {
                 host.status = `Syncing ${done + 1}/${total}.`;
             });
@@ -159,8 +170,15 @@ export async function exportFile(host: FeedsHost, format: ExportFormat = 'opml')
             mime = 'text/xml';
             name = 'subscriptions.opml';
         } else {
-            const lib = await fetchLibrary();
-            const archive = buildArchive(lib.folders, lib.feeds, lib.savedSearches);
+            const [lib, interestReport] = await Promise.all([fetchLibrary(), fetchInterestReport()]);
+            const archive = buildArchive(
+                lib.folders,
+                lib.feeds,
+                lib.savedSearches,
+                loadMuteRules(),
+                new Date(),
+                interestReport,
+            );
             body = format === 'json' ? JSON.stringify(archive, null, 2) : archiveToText(archive);
             mime = format === 'json' ? 'application/json' : 'text/plain';
             name = format === 'json' ? 'times-up-archive.json' : 'times-up-archive.txt';

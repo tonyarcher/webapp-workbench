@@ -4,6 +4,7 @@ import { assert } from './smoke-assert';
 import { importArchive, isArchiveFile, type ArchiveImportDeps } from '../src/services/archive-import';
 import { archiveToText, buildArchive, parseArchive } from '../src/services/portable-export';
 import type { Feed, Folder, SavedSearch } from '../src/types';
+import type { InterestImportReport } from '../src/services/api-interests';
 import type { MuteRule } from '../src/services/mute-rules';
 
 const folders: Folder[] = [
@@ -19,7 +20,23 @@ const searches: SavedSearch[] = [
 const rules: MuteRule[] = [
     { id: 'r1', terms: ['spam'], match: 'title', enabled: true, scope: { kind: 'folders', folderIds: ['f1'] } },
 ];
-const archive = buildArchive(folders, feeds, searches, rules, new Date('2026-11-24T00:00:00Z'));
+const interestReport: InterestImportReport = {
+    version: 1,
+    generatedAt: 1,
+    rows: [
+        {
+            kind: 'TOPIC',
+            label: 'Energy',
+            key: 'energy',
+            decision: 'accepted',
+            reason: 'import',
+            weight: 2,
+            host: null,
+            feedUrl: null,
+        },
+    ],
+};
+const archive = buildArchive(folders, feeds, searches, rules, new Date('2026-11-24T00:00:00Z'), interestReport);
 
 const json = parseArchive(JSON.stringify(archive));
 assert(json !== null, 'JSON archive parses');
@@ -35,6 +52,7 @@ const memberships: Array<[string, string[]]> = [];
 const createdSearches: Array<{ title: string; scopeId?: string }> = [];
 const alerts: Array<[string, boolean]> = [];
 let savedRules: MuteRule[] = [];
+const importedReports: InterestImportReport[] = [];
 let folderIndex = 0;
 let feedIndex = 0;
 let searchIndex = 0;
@@ -55,13 +73,18 @@ const deps: ArchiveImportDeps = {
     saveMuteRules: (next) => {
         savedRules = next;
     },
+    importInterestReport: async (report) => {
+        importedReports.push(report);
+        return report.rows.length;
+    },
 };
 
 const result = await importArchive(archive, deps);
 assert(
-    result.folders === 2 && result.feeds === 1 && result.searches === 1 && result.rules === 1,
+    result.folders === 2 && result.feeds === 1 && result.searches === 1 && result.rules === 1 && result.interests === 1,
     'import counts each record',
 );
+assert(JSON.stringify(importedReports[0]) === JSON.stringify(interestReport), 'archive imports its interest report');
 assert(
     memberships[0]?.[0] === 'new-feed-1' && memberships[0]?.[1][0] === 'new-folder-1',
     'feed folders map to new ids',
@@ -89,9 +112,10 @@ const malformed = {
     ...archive,
     savedSearches: [null, archive.savedSearches[0]],
     muteRules: [null, archive.muteRules[0]],
+    interestReport: { ...interestReport, version: 2 },
 } as unknown as typeof archive;
 const malformedResult = await importArchive(malformed, deps);
-assert(malformedResult.skipped === 2, 'malformed search and mute entries are skipped');
+assert(malformedResult.skipped === 3, 'malformed search, mute, and report entries are skipped');
 assert(
     malformedResult.searches === 1 && malformedResult.rules === 1,
     'valid entries still import after malformed ones',

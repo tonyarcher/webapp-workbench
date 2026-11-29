@@ -126,6 +126,23 @@ export async function fetchInterests(): Promise<InterestJson[]> {
     return (await res.json()) as InterestJson[];
 }
 
+export interface InterestReportRow {
+    kind: string;
+    label: string;
+    key: string;
+    decision: string;
+    reason: string;
+    weight: number;
+    host?: string | null | undefined;
+    feedUrl?: string | null | undefined;
+}
+
+export interface InterestImportReport {
+    version: number;
+    generatedAt: number;
+    rows: InterestReportRow[];
+}
+
 export interface InterestEdit {
     label?: string | undefined;
     weight?: number | undefined;
@@ -176,6 +193,31 @@ export async function mergeInterests(id: string, targetId: string): Promise<bool
     if (res.status === 401) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return ((await res.json()) as { ok?: boolean }).ok === true;
+}
+
+export async function fetchInterestReport(): Promise<InterestImportReport> {
+    const res = await authedFetch('/interests/report');
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return (await res.json()) as InterestImportReport;
+}
+
+export async function fetchInterestReportText(): Promise<string> {
+    const res = await authedFetch('/interests/report.txt');
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return res.text();
+}
+
+export async function importInterestReport(report: InterestImportReport): Promise<number> {
+    const res = await authedFetch('/interests/import/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
+        body: JSON.stringify(report),
+    });
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return ((await res.json()) as { imported?: number }).imported ?? 0;
 }
 
 export async function fetchInterestSources(): Promise<InterestSourceJson[]> {

@@ -1,8 +1,11 @@
 import type { Feed, Folder, SavedSearch } from '../types';
+import type { InterestImportReport } from './api-interests';
 import { loadMuteRules, type MuteRule } from './mute-rules';
+import { parseInterestReport } from './interest-report';
 
 /** D3 portable export: a JSON archive and a line-separated text mirror. */
 export const ARCHIVE_VERSION = 1;
+const CELL_ESCAPE = /\\([\\tnr|,])/g;
 
 export interface LibraryArchive {
     version: number;
@@ -23,6 +26,7 @@ export interface LibraryArchive {
         alert: boolean;
     }>;
     muteRules: MuteRule[];
+    interestReport?: InterestImportReport | undefined;
 }
 
 /** Build a versioned archive from the library the app already holds. */
@@ -32,6 +36,7 @@ export function buildArchive(
     savedSearches: SavedSearch[],
     muteRules: MuteRule[] = loadMuteRules(),
     now: Date = new Date(),
+    interestReport?: InterestImportReport,
 ): LibraryArchive {
     const titleById = new Map(folders.map((f) => [f.id, f.title]));
     return {
@@ -53,6 +58,7 @@ export function buildArchive(
             alert: s.alert === true,
         })),
         muteRules,
+        ...(interestReport ? { interestReport } : {}),
     };
 }
 
@@ -75,6 +81,7 @@ export function archiveToText(archive: LibraryArchive): string {
         );
     }
     for (const r of archive.muteRules) lines.push(`mute\t${cell(r.id)}\t${cell(JSON.stringify(r))}`);
+    if (archive.interestReport) lines.push(`interestReport\t${cell(JSON.stringify(archive.interestReport))}`);
     return `${lines.join('\n')}\n`;
 }
 
@@ -83,6 +90,7 @@ function cell(value: string): string {
         .replace(/\\/g, '\\\\')
         .replace(/\t/g, '\\t')
         .replace(/\n/g, '\\n')
+        .replace(/\r/g, '\\r')
         .replace(/\|/g, '\\|')
         .replace(/,/g, '\\,');
 }
@@ -100,6 +108,7 @@ export function textToArchive(text: string): LibraryArchive | null {
     const feeds: LibraryArchive['feeds'] = [];
     const savedSearches: LibraryArchive['savedSearches'] = [];
     const muteRules: MuteRule[] = [];
+    let interestReport: InterestImportReport | undefined;
     for (const line of lines) {
         const [kind, ...fields] = line.split('\t');
         if (kind === 'folder') {
@@ -137,6 +146,11 @@ export function textToArchive(text: string): LibraryArchive | null {
                 // A damaged line is skipped; the rest of the archive still loads.
             }
         }
+        if (kind === 'interestReport') {
+            const report = parseInterestReport(uncell(fields[0] ?? ''));
+            if (!report) return null;
+            interestReport = report;
+        }
     }
     return {
         version,
@@ -145,6 +159,7 @@ export function textToArchive(text: string): LibraryArchive | null {
         feeds,
         savedSearches,
         muteRules,
+        ...(interestReport ? { interestReport } : {}),
     };
 }
 
@@ -163,6 +178,11 @@ export function parseArchive(text: string): LibraryArchive | null {
             !Array.isArray(parsed.muteRules)
         )
             return null;
+        if (parsed.interestReport !== undefined) {
+            const report = parseInterestReport(JSON.stringify(parsed.interestReport));
+            if (!report) return null;
+            return { ...parsed, interestReport: report } as LibraryArchive;
+        }
         return parsed as LibraryArchive;
     } catch {
         return null;
@@ -170,10 +190,20 @@ export function parseArchive(text: string): LibraryArchive | null {
 }
 
 function uncell(value: string): string {
-    return value
-        .replace(/\\t/g, '\t')
-        .replace(/\\n/g, '\n')
-        .replace(/\\\|/g, '|')
-        .replace(/\\,/g, ',')
-        .replace(/\\\\/g, '\\');
+    return value.replace(CELL_ESCAPE, (_match: string, escape: string) => {
+        switch (escape) {
+            case '\\':
+                return '\\';
+            case 't':
+                return '\t';
+            case 'n':
+                return '\n';
+            case 'r':
+                return '\r';
+            case '|':
+                return '|';
+            default:
+                return ',';
+        }
+    });
 }

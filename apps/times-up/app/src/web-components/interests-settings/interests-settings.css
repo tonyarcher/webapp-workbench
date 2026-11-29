@@ -3,6 +3,44 @@
     padding: 1rem;
 }
 
+.report-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0 0 1rem;
+}
+
+.report-preview {
+    overflow-x: auto;
+    margin: 0 0 1rem;
+}
+
+.report-preview:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.report-preview table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+}
+
+.report-preview caption {
+    padding: 0.5rem 0;
+    text-align: left;
+}
+
+.report-preview th,
+.report-preview td {
+    padding: 0.4rem;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
 .status,
 .reason {
     color: var(--text-muted, #888);

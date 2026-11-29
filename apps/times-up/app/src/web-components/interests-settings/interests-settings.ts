@@ -1,14 +1,20 @@
 import {
+    fetchInterestReport,
+    fetchInterestReportText,
     fetchLane,
+    importInterestReport,
     fetchSourcePicks,
     fetchWirePicks,
+    type InterestImportReport,
     type LaneResult,
     type SourcePick,
     type WirePick,
 } from '../../services/api-interests';
 import { fetchArticleById } from '../../services/api';
 import { safeHttpUrl } from '../../services/url';
+import { parseInterestReport } from '../../services/interest-report';
 import styles from './interests-settings.css?inline';
+import { renderInterestReport } from './interest-report-view';
 import './interest-editor';
 
 function node<K extends keyof HTMLElementTagNameMap>(
@@ -26,6 +32,8 @@ export class InterestsSettings extends HTMLElement {
     private lane: LaneResult | null = null;
     private sourcePicks: SourcePick[] = [];
     private wirePicks: WirePick[] = [];
+    private report: InterestImportReport | null = null;
+    private reportBusy = false;
     private status = '';
     private root: HTMLDivElement | null = null;
 
@@ -38,6 +46,7 @@ export class InterestsSettings extends HTMLElement {
         this.root = root;
         void this.load();
         void this.loadLane();
+        void this.loadReport();
     }
 
     private async load(): Promise<void> {
@@ -88,6 +97,71 @@ export class InterestsSettings extends HTMLElement {
         }
     }
 
+    private async loadReport(): Promise<void> {
+        try {
+            const report = await fetchInterestReport();
+            if (!this.isConnected) return;
+            this.report = report;
+        } catch {
+            if (!this.isConnected) return;
+            this.status = 'Failed to load import report.';
+        }
+        this.paint();
+    }
+
+    private async downloadReport(format: 'json' | 'text'): Promise<void> {
+        if (this.reportBusy) return;
+        this.reportBusy = true;
+        this.paint();
+        try {
+            const body =
+                format === 'json'
+                    ? JSON.stringify(await fetchInterestReport(), null, 2)
+                    : await fetchInterestReportText();
+            if (!this.isConnected) return;
+            const blob = new Blob([body], { type: format === 'json' ? 'application/json' : 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = format === 'json' ? 'times-up-interests.json' : 'times-up-interests.txt';
+            anchor.click();
+            URL.revokeObjectURL(url);
+            this.status = `Exported ${anchor.download}`;
+        } catch (err) {
+            if (this.isConnected) this.status = err instanceof Error ? err.message : 'Report export failed';
+        } finally {
+            this.reportBusy = false;
+            if (this.isConnected) this.paint();
+        }
+    }
+
+    private async importReportFile(event: Event): Promise<void> {
+        const input = event.target as HTMLInputElement;
+        const file = input.files?.[0];
+        if (!file) return;
+        if (this.reportBusy) {
+            input.value = '';
+            return;
+        }
+        this.reportBusy = true;
+        this.status = '';
+        this.paint();
+        try {
+            const report = parseInterestReport(await file.text());
+            if (!report) throw new Error('Invalid interest report');
+            const imported = await importInterestReport(report);
+            if (!this.isConnected) return;
+            this.status = `Imported ${imported} interests from the report.`;
+            await this.loadReport();
+        } catch (err) {
+            if (this.isConnected) this.status = err instanceof Error ? err.message : 'Report import failed';
+        } finally {
+            input.value = '';
+            this.reportBusy = false;
+            if (this.isConnected) this.paint();
+        }
+    }
+
     private paint(): void {
         if (!this.root) return;
         this.root.replaceChildren();
@@ -103,6 +177,31 @@ export class InterestsSettings extends HTMLElement {
             const status = node('p', 'status', this.status);
             status.setAttribute('role', 'status');
             this.root.appendChild(status);
+        }
+        const reportActions = node('div', 'report-actions');
+        const json = node('button', undefined, 'Download report JSON');
+        json.type = 'button';
+        json.disabled = this.reportBusy;
+        json.addEventListener('click', () => void this.downloadReport('json'));
+        const text = node('button', undefined, 'Download report text');
+        text.type = 'button';
+        text.disabled = this.reportBusy;
+        text.addEventListener('click', () => void this.downloadReport('text'));
+        const importLabel = node('label', undefined, 'Import report');
+        const importInput = node('input');
+        importInput.type = 'file';
+        importInput.accept = '.json,.txt,application/json,text/plain';
+        importInput.disabled = this.reportBusy;
+        importInput.addEventListener('change', (event) => void this.importReportFile(event));
+        importLabel.appendChild(importInput);
+        reportActions.append(json, text, importLabel);
+        this.root.appendChild(reportActions);
+        if (this.report) {
+            this.root.appendChild(node('h4', undefined, 'Import report'));
+            const preview = node('div', 'report-preview');
+            preview.tabIndex = 0;
+            preview.appendChild(renderInterestReport(this.ownerDocument, this.report));
+            this.root.appendChild(preview);
         }
         this.root.appendChild(document.createElement('interest-editor'));
         this.root.appendChild(node('h4', undefined, `From your sources (${this.sourcePicks.length})`));

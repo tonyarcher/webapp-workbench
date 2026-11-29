@@ -1,5 +1,12 @@
 // D3: JSON archive and line-separated text mirror of the reader's library.
-import { ARCHIVE_VERSION, archiveToText, buildArchive, textToArchive } from '../src/services/portable-export';
+import {
+    ARCHIVE_VERSION,
+    archiveToText,
+    buildArchive,
+    parseArchive,
+    textToArchive,
+} from '../src/services/portable-export';
+import type { InterestImportReport } from '../src/services/api-interests';
 import type { Feed, Folder, SavedSearch } from '../src/types';
 import { assert } from './smoke-assert';
 
@@ -39,7 +46,23 @@ const searches: SavedSearch[] = [
     },
 ];
 
-const archive = buildArchive(folders, feeds, searches, [], new Date('2026-11-23T00:00:00Z'));
+const interestReport: InterestImportReport = {
+    version: 1,
+    generatedAt: 1,
+    rows: [
+        {
+            kind: 'SOURCE',
+            label: 'C:\\\tNews',
+            key: 'news',
+            decision: 'accepted',
+            reason: 'import',
+            weight: 1,
+            host: 'example.com',
+            feedUrl: 'https://example.com/feed',
+        },
+    ],
+};
+const archive = buildArchive(folders, feeds, searches, [], new Date('2026-11-23T00:00:00Z'), interestReport);
 
 assert(archive.version === ARCHIVE_VERSION, 'archive is versioned');
 assert(archive.folders.length === 2 && archive.feeds.length === 2, 'archive holds folders and feeds');
@@ -57,4 +80,21 @@ assert(parsed !== null, 'text archive parses');
 assert(parsed?.folders[1]?.title === 'Tech, News', 'escaped commas survive text round trip');
 assert(parsed?.feeds[1]?.folders.join(',') === 'Tech, News,World', 'multi-folder feed survives text');
 assert(parsed?.savedSearches[0]?.alert === true, 'text keeps the alert flag');
+assert(
+    JSON.stringify(parsed?.interestReport) === JSON.stringify(interestReport),
+    'text archive keeps the interest report',
+);
+const parsedJson = parseArchive(JSON.stringify(archive));
+assert(
+    JSON.stringify(parsedJson?.interestReport) === JSON.stringify(interestReport),
+    'JSON archive keeps the interest report',
+);
+const futureReport = { ...archive, interestReport: { ...interestReport, version: 2 } };
+assert(parseArchive(JSON.stringify(futureReport)) === null, 'future report versions reject the JSON archive');
+assert(textToArchive(archiveToText(futureReport)) === null, 'future report versions reject the text archive');
+const malformedReport = {
+    ...archive,
+    interestReport: { ...interestReport, rows: [{ ...interestReport.rows[0]!, weight: 'bad' }] },
+};
+assert(parseArchive(JSON.stringify(malformedReport)) === null, 'malformed report rows reject the JSON archive');
 assert(textToArchive('version\t99\n') === null, 'unknown versions are rejected');

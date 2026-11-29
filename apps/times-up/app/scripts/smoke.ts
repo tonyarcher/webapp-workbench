@@ -104,6 +104,7 @@ await import('./smoke-clusters.js');
 await import('./smoke-alerts.js');
 await import('./smoke-portable-export.js');
 await import('./smoke-archive-import.js');
+await import('./smoke-interest-report.js');
 await import('./smoke-content-quality.js');
 await import('./smoke-stats-export.js');
 await import('./smoke-coverage-balance.js');

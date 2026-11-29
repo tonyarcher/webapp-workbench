@@ -2,6 +2,8 @@
 // from the portable JSON/text archive. API calls are injected so the mapping
 // and failure handling stay testable under the Node smoke harness.
 
+import type { InterestImportReport } from './api-interests';
+import { parseInterestReport } from './interest-report';
 import type { MuteRule } from './mute-rules';
 import type { LibraryArchive } from './portable-export';
 
@@ -10,6 +12,7 @@ export interface ArchiveImportResult {
     feeds: number;
     searches: number;
     rules: number;
+    interests: number;
     skipped: number;
 }
 
@@ -25,6 +28,7 @@ export interface ArchiveImportDeps {
     createSavedSearch(title: string, query: string, scopeKind: string, scopeId?: string): Promise<{ id: string }>;
     setSavedSearchAlert(id: string, alert: boolean): Promise<void>;
     saveMuteRules(rules: MuteRule[]): void;
+    importInterestReport(report: InterestImportReport): Promise<number>;
 }
 
 interface IdMaps {
@@ -163,11 +167,26 @@ function importMuteRules(archive: LibraryArchive, maps: IdMaps, deps: ArchiveImp
     result.rules = rules.length;
 }
 
+async function importReport(archive: LibraryArchive, deps: ArchiveImportDeps, result: ArchiveImportResult) {
+    if (!archive.interestReport) return;
+    try {
+        const report = parseInterestReport(JSON.stringify(archive.interestReport));
+        if (!report) {
+            result.skipped += 1;
+            return;
+        }
+        result.interests = await deps.importInterestReport(report);
+    } catch {
+        result.skipped += 1;
+    }
+}
+
 export async function importArchive(archive: LibraryArchive, deps: ArchiveImportDeps): Promise<ArchiveImportResult> {
-    const result: ArchiveImportResult = { folders: 0, feeds: 0, searches: 0, rules: 0, skipped: 0 };
+    const result: ArchiveImportResult = { folders: 0, feeds: 0, searches: 0, rules: 0, interests: 0, skipped: 0 };
     const maps = await importFolders(archive, deps, result);
     await importFeeds(archive, maps, deps, result);
     await importSearches(archive, maps, deps, result);
     importMuteRules(archive, maps, deps, result);
+    await importReport(archive, deps, result);
     return result;
 }

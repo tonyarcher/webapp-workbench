@@ -91,6 +91,10 @@ object FollowImportParser {
         quarantinedRows = quarantined.take(QUARANTINE_CAP),
     )
 
+    internal fun displayFor(raw: String): String = normalize(raw)
+
+    internal fun keyFor(raw: String): String = casefold(normalize(raw))
+
     private fun normalize(raw: String): String =
         Normalizer.normalize(raw, Normalizer.Form.NFKC).trim().replace(Regex("\\s+"), " ")
 
