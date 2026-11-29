@@ -1,8 +1,10 @@
 package timesupapi.scrape
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import timesupapi.fetch.FeedFetcher
@@ -80,6 +82,27 @@ class FeedDiscoveryServiceTest {
 
         assertEquals("Main feed", feed.title)
         assertTrue(feed.recentTitles.isEmpty())
+    }
+
+    @Test
+    fun probesCommonFeedPathsWhenPageHasNoLinks() {
+        whenever(pages.fetchHtml(SITE)).thenReturn("<p>none</p>")
+        doThrow(IllegalStateException("down")).whenever(feeds).fetch(
+            argThat {
+                this != "https://example.com/rss.xml"
+            },
+            anyOrNull(),
+            anyOrNull(),
+        )
+        doReturn(
+            FetchResult(200, text = FEED_XML),
+        ).whenever(feeds).fetch(eq("https://example.com/rss.xml"), anyOrNull(), anyOrNull())
+
+        val result = service.discover(SITE)
+
+        assertEquals("Feed title", result.feeds.single().title)
+        assertEquals("path", result.feeds.single().source)
+        assertEquals("https://example.com/rss.xml", result.feeds.single().url)
     }
 
     @Test

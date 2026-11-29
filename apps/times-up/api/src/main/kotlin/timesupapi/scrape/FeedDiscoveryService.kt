@@ -6,9 +6,22 @@ import timesupapi.fetch.FeedFetcher
 import timesupapi.fetch.PageFetcher
 import timesupapi.platform.ApiException
 import timesupapi.scrape.ScrapeFetch
+import java.net.URI
 private const val MAX_PREVIEWS = 3
 private const val MAX_TITLES = 3
 private const val NO_FEEDS_STATUS = 422
+private const val MAX_PATH_PROBES = 8
+private const val PATH_CONFIDENCE = 0.5f
+private val COMMON_FEED_PATHS = listOf(
+    "/feed",
+    "/rss",
+    "/rss.xml",
+    "/feed.xml",
+    "/index.xml",
+    "/atom.xml",
+    "/rss/",
+    "/news/rss.xml",
+)
 
 data class DiscoveredFeed(
     val url: String,
@@ -29,14 +42,39 @@ class FeedDiscoveryService(private val pages: PageFetcher, private val feeds: Fe
         val target = ScrapeFetch.target(url)
         val doc = ScrapeFetch.doc(pages, target)
         val found = FeedDiscovery.candidates(doc, target)
-        if (found.isEmpty()) {
+        val feeds = if (found.isEmpty()) probeCommonFeeds(target) else found.take(MAX_PREVIEWS).map(::peek)
+        if (feeds.isEmpty()) {
             throw ApiException(HttpStatus.valueOf(NO_FEEDS_STATUS), "No feeds found on this site")
         }
         return DiscoveryResult(
             baseUrl = target,
             siteTitle = doc.title().ifBlank { null },
-            feeds = found.take(MAX_PREVIEWS).map(::peek),
+            feeds = feeds.take(MAX_PREVIEWS),
         )
+    }
+
+    private fun probeCommonFeeds(target: String): List<DiscoveredFeed> = COMMON_FEED_PATHS.asSequence()
+        .map { path -> URI(target).resolve(path).toString() }
+        .distinct()
+        .take(MAX_PATH_PROBES)
+        .mapNotNull(::probeFeed)
+        .take(MAX_PREVIEWS)
+        .toList()
+
+    private fun probeFeed(url: String): DiscoveredFeed? = try {
+        val result = feeds.fetch(url)
+        val parsed = result.text?.let { parseFeedXml(it, 0L) } ?: return null
+        DiscoveredFeed(
+            url = url,
+            title = parsed.title.ifBlank { "Untitled feed" },
+            type = "rss",
+            source = "path",
+            confidence = PATH_CONFIDENCE,
+            recentTitles = parsed.items.take(MAX_TITLES).map { it.title },
+            lastPublished = parsed.items.firstOrNull()?.published,
+        )
+    } catch (_: Exception) {
+        null
     }
 
     private fun peek(candidate: FeedCandidate): DiscoveredFeed = try {
