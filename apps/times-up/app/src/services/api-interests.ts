@@ -147,6 +147,15 @@ export interface InterestImportReport {
     rows: InterestReportRow[];
 }
 
+export interface InterestAction {
+    kind: string;
+    state: string;
+    processed: number;
+    total: number;
+    durationMs: number;
+    createdAt: number;
+}
+
 export interface InterestEdit {
     label?: string | undefined;
     weight?: number | undefined;
@@ -222,6 +231,13 @@ export async function importInterestReport(report: InterestImportReport): Promis
     if (res.status === 401) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return ((await res.json()) as { imported?: number }).imported ?? 0;
+}
+
+export async function fetchInterestActions(limit = 20): Promise<InterestAction[]> {
+    const res = await authedFetch(`/interests/actions?limit=${limit}`);
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return (await res.json()) as InterestAction[];
 }
 
 export async function fetchInterestSources(): Promise<InterestSourceJson[]> {

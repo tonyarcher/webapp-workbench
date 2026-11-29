@@ -1,6 +1,7 @@
 package timesupapi.platform
 
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MigrationSchemaTest {
@@ -60,5 +61,27 @@ class MigrationSchemaTest {
         assertTrue(sql.contains("skipped_at"))
         assertTrue(sql.contains("skip_reason"))
         assertTrue(sql.contains("idx_sources_skipped"))
+    }
+
+    @Test
+    fun importBatchesPersistPayloadsAndOffsets() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V42__resumable_import_payloads.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("topics_text"))
+        assertTrue(sql.contains("sources_text"))
+        assertTrue(sql.contains("topic_offset"))
+        assertTrue(sql.contains("source_offset"))
+    }
+
+    @Test
+    fun interestActionLogStoresOnlyCounters() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V41__interest_action_log.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("interest_action_log"))
+        assertTrue(sql.contains("duration_ms"))
+        assertTrue(sql.contains("idx_interest_action_user_created"))
+        assertFalse(sql.contains("label"))
+        assertFalse(sql.contains("url"))
+        assertFalse(sql.contains("title"))
     }
 }

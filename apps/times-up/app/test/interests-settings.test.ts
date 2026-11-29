@@ -77,6 +77,19 @@ describe('interests settings', function () {
                     ],
                 });
             }
+            if (url.endsWith('/interests/actions?limit=20')) {
+                return json([
+                    {
+                        kind: 'promotion',
+                        state: 'done',
+                        processed: 2,
+                        total: 10,
+                        durationMs: 4,
+                        createdAt: 1,
+                        label: 'private-label',
+                    },
+                ]);
+            }
             if (url.endsWith('/interests/sources')) {
                 return json([
                     {
@@ -168,6 +181,13 @@ describe('interests settings', function () {
         expect(table.querySelector('img')).to.equal(null);
         expect(table.textContent).to.contain('<img src=x onerror=alert(1)>');
         expect(table.textContent).to.contain('energy');
+    });
+
+    it('renders only redacted safety-run counters', async () => {
+        await waitFor(() => view.shadowRoot?.textContent?.includes('Recent safety runs') ?? false);
+        const log = view.shadowRoot!.querySelector('.action-log')!;
+        expect(log.textContent).to.contain('promotion · done · 2/10 · 4ms');
+        expect(log.textContent).not.to.contain('private-label');
     });
 
     it('mounts the vanilla interest editor with source profiles', async () => {

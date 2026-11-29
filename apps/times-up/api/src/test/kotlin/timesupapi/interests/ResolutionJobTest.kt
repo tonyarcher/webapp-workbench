@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -36,9 +37,12 @@ class ResolutionJobTest {
     @Mock
     lateinit var batches: ImportBatchService
 
+    @Mock
+    lateinit var actionLog: InterestActionLogService
+
     private val now = Instant.parse("2026-11-28T12:00:00Z")
 
-    private fun job(): ResolutionJob = ResolutionJob(sources, resolver, cache, flags, batches).also {
+    private fun job(): ResolutionJob = ResolutionJob(sources, resolver, cache, flags, batches, actionLog).also {
         it.clock = Clock.fixed(now, ZoneOffset.UTC)
         it.sleeper = {}
         it.limiter = ResolutionRateLimiter({ it.clock.instant() }, 0L, 1_000L, 10)
@@ -88,6 +92,7 @@ class ResolutionJobTest {
 
         assertEquals(1, job().tick())
         verify(batches).refresh(batchId)
+        verify(actionLog).record(eq(row.userId), eq("resolution"), eq(1), eq(1), any())
     }
 
     @Test

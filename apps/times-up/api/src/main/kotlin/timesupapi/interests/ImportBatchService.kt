@@ -11,7 +11,13 @@ class ImportBatchService(private val repo: ImportBatchRepo, private val sources:
     fun find(userId: UUID, fingerprint: String): ImportBatchEntity? =
         repo.findByUserIdAndFingerprint(userId, fingerprint)
 
-    fun start(userId: UUID, fingerprint: String, parsed: Int): ImportBatchEntity {
+    fun start(
+        userId: UUID,
+        fingerprint: String,
+        parsed: Int,
+        topics: String = "",
+        sources: String = "",
+    ): ImportBatchEntity {
         val existing = repo.findByUserIdAndFingerprint(userId, fingerprint)
         if (existing != null) return existing
         return repo.save(
@@ -21,8 +27,18 @@ class ImportBatchService(private val repo: ImportBatchRepo, private val sources:
                 state = "running",
                 parsed = parsed,
                 pending = parsed,
+                topicsText = topics,
+                sourcesText = sources,
             ),
         )
+    }
+
+    fun advance(batchId: UUID, topicOffset: Int, sourceOffset: Int) {
+        val row = repo.findById(batchId).orElse(null) ?: return
+        row.topicOffset = topicOffset
+        row.sourceOffset = sourceOffset
+        row.updatedAt = clock.instant()
+        repo.save(row)
     }
 
     fun progress(batchId: UUID, resolved: Int, discovered: Int, failed: Int, pending: Int) {

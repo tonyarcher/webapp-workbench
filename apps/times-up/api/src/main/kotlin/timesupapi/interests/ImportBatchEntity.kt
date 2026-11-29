@@ -35,4 +35,12 @@ class ImportBatchEntity(
     var createdAt: Instant = Instant.now(),
     @Column(name = "updated_at", nullable = false)
     var updatedAt: Instant = Instant.now(),
+    @Column(columnDefinition = "text", nullable = false)
+    var topicsText: String = "",
+    @Column(columnDefinition = "text", nullable = false)
+    var sourcesText: String = "",
+    @Column(name = "topic_offset", nullable = false)
+    var topicOffset: Int = 0,
+    @Column(name = "source_offset", nullable = false)
+    var sourceOffset: Int = 0,
 )

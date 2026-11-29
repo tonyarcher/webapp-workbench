@@ -11,12 +11,13 @@ private const val MAX_REDIRECTS = 5
 private const val NOT_MODIFIED = 304
 private const val HTTP_OK = 200
 
-class HttpFeedFetcher(private val allowLocal: Boolean) : FeedFetcher {
+class HttpFeedFetcher(private val allowLocal: Boolean, private val robots: RobotsGate? = null) : FeedFetcher {
     private val resolver = PublicDnsResolver(allowLocal)
 
     override fun fetch(url: String, etag: String?, lastModified: String?): FetchResult {
         var current = url
         repeat(MAX_FETCH_HOPS) { hop ->
+            ensureAllowed(current)
             val headers = buildMap {
                 put("User-Agent", "times-up-server/0.1")
                 put(
@@ -37,6 +38,10 @@ class HttpFeedFetcher(private val allowLocal: Boolean) : FeedFetcher {
             return toResult(resp)
         }
         throw IllegalStateException("Too many redirects")
+    }
+
+    private fun ensureAllowed(url: String) {
+        if (robots?.beforeRequest(url) == false) throw IllegalStateException("blocked by robots.txt")
     }
 
     private fun send(url: String, headers: Map<String, String>): PinnedResponse = try {

@@ -1,10 +1,12 @@
 import {
+    fetchInterestActions,
     fetchInterestReport,
     fetchInterestReportText,
     fetchLane,
     importInterestReport,
     fetchSourcePicks,
     fetchWirePicks,
+    type InterestAction,
     type InterestImportReport,
     type LaneResult,
     type SourcePick,
@@ -28,11 +30,18 @@ function node<K extends keyof HTMLElementTagNameMap>(
     return element;
 }
 
+function actionSummary(action: InterestAction): string {
+    const timestamp = new Date(action.createdAt);
+    const when = Number.isFinite(timestamp.getTime()) ? timestamp.toISOString() : 'unknown time';
+    return `${action.kind} · ${action.state} · ${action.processed}/${action.total} · ${action.durationMs}ms · ${when}`;
+}
+
 export class InterestsSettings extends HTMLElement {
     private lane: LaneResult | null = null;
     private sourcePicks: SourcePick[] = [];
     private wirePicks: WirePick[] = [];
     private report: InterestImportReport | null = null;
+    private actions: InterestAction[] = [];
     private reportBusy = false;
     private status = '';
     private root: HTMLDivElement | null = null;
@@ -47,6 +56,7 @@ export class InterestsSettings extends HTMLElement {
         void this.load();
         void this.loadLane();
         void this.loadReport();
+        void this.loadActions();
     }
 
     private async load(): Promise<void> {
@@ -95,6 +105,17 @@ export class InterestsSettings extends HTMLElement {
             this.status = failure;
             this.paint();
         }
+    }
+
+    private async loadActions(): Promise<void> {
+        try {
+            const actions = await fetchInterestActions();
+            if (!this.isConnected) return;
+            this.actions = actions;
+        } catch {
+            this.actions = [];
+        }
+        if (this.isConnected) this.paint();
     }
 
     private async loadReport(): Promise<void> {
@@ -203,6 +224,11 @@ export class InterestsSettings extends HTMLElement {
             preview.appendChild(renderInterestReport(this.ownerDocument, this.report));
             this.root.appendChild(preview);
         }
+        this.root.appendChild(node('h4', undefined, 'Recent safety runs'));
+        const actions = node('ul', 'action-log');
+        for (const action of this.actions) actions.appendChild(node('li', undefined, actionSummary(action)));
+        if (!this.actions.length) actions.appendChild(node('li', undefined, 'No resolution or promotion runs yet.'));
+        this.root.appendChild(actions);
         this.root.appendChild(document.createElement('interest-editor'));
         this.root.appendChild(node('h4', undefined, `From your sources (${this.sourcePicks.length})`));
         for (const pick of this.sourcePicks) this.root.appendChild(this.pickButton(pick));

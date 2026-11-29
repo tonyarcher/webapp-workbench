@@ -99,7 +99,7 @@ describe('R1 interest import panel', function () {
         expect(statuses.at(-1)).to.contain('Nothing has been saved');
 
         apply.click();
-        await waitFor(() => statuses.some((text) => text.includes('Imported 2 topics')));
+        await waitFor(() => statuses.some((text) => text.includes('Import queued')));
         expect(calls.length).to.equal(3);
         expect(calls[1]).to.contain('/interests/import');
         expect(calls[2]).to.contain('/interests/import/b');

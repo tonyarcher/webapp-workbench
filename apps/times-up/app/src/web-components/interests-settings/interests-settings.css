@@ -41,6 +41,13 @@
     overflow-wrap: anywhere;
 }
 
+.action-log {
+    margin: 0 0 1rem;
+    padding-left: 1.25rem;
+    color: var(--text-muted, #888);
+    font-size: 0.8rem;
+}
+
 .status,
 .reason {
     color: var(--text-muted, #888);

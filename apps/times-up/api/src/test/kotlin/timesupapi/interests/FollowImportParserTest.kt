@@ -97,6 +97,17 @@ class FollowImportParserTest {
     }
 
     @Test
+    fun maximumImportParsesWithinOneSecond() {
+        val text = (1..5000).joinToString("\n") { "topic $it" }
+        val durations = (1..3).map {
+            val started = System.nanoTime()
+            FollowImportParser.parse(text)
+            (System.nanoTime() - started) / 1_000_000L
+        }
+        assertTrue(durations.min() < 1_000L, "maximum import parse took " + durations.min() + "ms")
+    }
+
+    @Test
     fun parseCapsBatchAndQuarantineList() {
         val text = (1..5005).joinToString("\n") { "topic $it" }
         val (report, labels) = FollowImportParser.parse(text)

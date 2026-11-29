@@ -1,10 +1,12 @@
 package timesupapi.interests
 
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import timesupapi.feeds.FeedEntity
 import timesupapi.feeds.FeedRepo
 import timesupapi.feeds.SubscriptionEntity
 import timesupapi.feeds.SubscriptionRepo
+import timesupapi.platform.ApiException
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.Clock
@@ -16,7 +18,11 @@ private const val WINDOW_DAYS = 1
 private const val MAX_SENSORS = 5
 
 @Service
-class TopicSensorService(private val feeds: FeedRepo, private val subs: SubscriptionRepo) {
+class TopicSensorService(
+    private val feeds: FeedRepo,
+    private val subs: SubscriptionRepo,
+    private val flags: InterestFlagsService,
+) {
     internal var clock: Clock = Clock.systemUTC()
 
     fun buildUrl(label: String): String {
@@ -26,6 +32,7 @@ class TopicSensorService(private val feeds: FeedRepo, private val subs: Subscrip
     }
 
     fun createSensor(userId: UUID, label: String): FeedEntity {
+        requireSensorsEnabled()
         val url = buildUrl(label)
         val existing = feeds.findByXmlUrl(url)
         val feed = if (existing != null) {
@@ -47,7 +54,12 @@ class TopicSensorService(private val feeds: FeedRepo, private val subs: Subscrip
     }
 
     fun rotate(userId: UUID, topics: List<String>, maxSensors: Int = MAX_SENSORS): List<FeedEntity> {
+        if (!flags.flags().sensorsEnabled) return emptyList()
         val ranked = topics.take(maxSensors)
         return ranked.map { createSensor(userId, it) }
+    }
+
+    private fun requireSensorsEnabled() {
+        if (!flags.flags().sensorsEnabled) throw ApiException(HttpStatus.NOT_FOUND, "interest sensors are disabled")
     }
 }

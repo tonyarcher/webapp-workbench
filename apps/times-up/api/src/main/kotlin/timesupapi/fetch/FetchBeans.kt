@@ -5,5 +5,6 @@ import timesupapi.platform.settingsFromEnv
 @Configuration
 class FetchBeans {
     @Bean
-    fun pageFetcher(): PageFetcher = HttpPageFetcher(settingsFromEnv(System.getenv()).allowLocalFetch)
+    fun pageFetcher(robots: RobotsGate): PageFetcher =
+        HttpPageFetcher(settingsFromEnv(System.getenv()).allowLocalFetch, robots = robots)
 }

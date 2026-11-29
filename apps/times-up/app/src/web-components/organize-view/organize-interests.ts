@@ -159,8 +159,8 @@ export function renderInterestImport(host: InterestImportHost): HTMLElement {
                 if (next.batchId) startPolling(next.batchId);
                 host.status(
                     next.applied
-                        ? `Imported ${next.topics.unique} topics and ${next.sources.unique} sources.`
-                        : 'Already imported. No duplicate interests were created.',
+                        ? 'Import queued. Progress appears below.'
+                        : 'Import already queued or complete. No duplicate batch was created.',
                 );
             })
             .catch((err: unknown) => {

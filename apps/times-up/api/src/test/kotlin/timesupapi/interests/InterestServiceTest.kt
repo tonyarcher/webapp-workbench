@@ -5,12 +5,10 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
-import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
-import java.util.Optional
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -30,29 +28,27 @@ class InterestServiceTest {
     @Mock
     lateinit var sourceRepo: SourceBatchRepo
 
+    @Mock
+    lateinit var importJob: InterestImportJob
+
     private val userId = UUID.randomUUID()
 
     private fun service(): InterestService =
-        InterestService(interests, sources, ImportBatchService(batches, sourceRepo))
+        InterestService(interests, sources, ImportBatchService(batches, sourceRepo), importJob)
 
     private fun stubWrites() {
-        whenever(interests.save(any<InterestEntity>())).thenAnswer { it.getArgument<InterestEntity>(0) }
-        whenever(sources.importSources(any(), any(), any())).thenReturn(emptyList())
         whenever(batches.save(any<ImportBatchEntity>())).thenAnswer {
             it.getArgument<ImportBatchEntity>(0).apply {
                 id = UUID.randomUUID()
                 lastBatch = this
             }
         }
-        whenever(batches.findById(any())).thenAnswer { inv ->
-            Optional.of(lastBatch ?: ImportBatchEntity(id = inv.getArgument(0), userId = userId))
-        }
     }
 
     private var lastBatch: ImportBatchEntity? = null
 
     @Test
-    fun `preview parses both lists without writing`() {
+    fun `preview parses both lists without writing or queueing`() {
         val result = service().preview("Grid Storage\nGrid Storage", "Reuters\nhttps://example.com")
 
         assertEquals(2, result.topics.count)
@@ -62,28 +58,25 @@ class InterestServiceTest {
         assertEquals(1, result.sources.unique)
         assertEquals(1, result.sources.quarantined)
         assertFalse(result.applied)
-        verifyNoInteractions(interests, sources, batches)
+        verifyNoInteractions(interests, sources, batches, importJob)
     }
 
     @Test
-    fun `apply writes one batch and parsed labels`() {
+    fun `apply persists one batch and queues a worker without synchronous writes`() {
         stubWrites()
         val result = service().import(userId, "Grid Storage\nBatteries", "Reuters\nReuters")
 
         assertTrue(result.applied)
         assertEquals(result.batchId, lastBatch?.id)
-        val rows = argumentCaptor<InterestEntity>()
-        verify(interests, times(3)).save(rows.capture())
-        assertTrue(rows.allValues.any { it.kind == InterestKind.SOURCE.name && it.label == "Reuters" })
-        val labels = argumentCaptor<List<ParsedLabel>>()
-        verify(sources).importSources(any(), labels.capture(), any())
-        assertEquals(1, labels.firstValue.size)
-        assertEquals(2, labels.firstValue.single().count)
-        verify(batches, times(2)).save(any<ImportBatchEntity>())
+        assertEquals("Grid Storage\nBatteries", lastBatch?.topicsText)
+        assertEquals("Reuters\nReuters", lastBatch?.sourcesText)
+        verify(importJob).enqueue(requireNotNull(result.batchId))
+        verifyNoInteractions(interests, sources)
+        verify(batches, times(1)).save(any<ImportBatchEntity>())
     }
 
     @Test
-    fun `exact re-import is a per-user no-op`() {
+    fun `exact re-import is a per-user no-op that resumes a running batch`() {
         stubWrites()
         val service = service()
         service.import(userId, "Grid Storage", "Reuters")
@@ -93,8 +86,8 @@ class InterestServiceTest {
 
         assertFalse(again.applied)
         assertEquals(lastBatch?.id, again.batchId)
-        verify(interests, times(2)).save(any<InterestEntity>())
-        verify(sources, times(1)).importSources(any(), any(), any())
-        verify(batches, times(2)).save(any<ImportBatchEntity>())
+        verify(importJob, times(2)).enqueue(requireNotNull(lastBatch?.id))
+        verifyNoInteractions(interests, sources)
+        verify(batches, times(1)).save(any<ImportBatchEntity>())
     }
 }

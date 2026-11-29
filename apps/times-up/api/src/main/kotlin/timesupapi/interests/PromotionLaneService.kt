@@ -9,6 +9,8 @@ import java.time.Instant
 import java.util.Locale
 import java.util.UUID
 
+private const val NANOS_PER_MILLI = 1_000_000L
+
 data class LaneRow(
     val articleId: String,
     val title: String,
@@ -32,6 +34,8 @@ class PromotionLaneService(
     private val matcher: InterestMatcher,
     private val sourcePicks: SourcePickService,
     private val articles: ArticlePickRepo,
+    private val flags: InterestFlagsService,
+    private val actionLog: InterestActionLogService,
 ) {
     internal var clock: Clock = Clock.systemUTC()
     private val cache = mutableMapOf<String, LaneResult>()
@@ -39,12 +43,17 @@ class PromotionLaneService(
     @Synchronized
     fun build(userId: UUID, limit: Int = 20): LaneResult {
         val now = clock.instant()
+        if (!flags.flags().promotionEnabled) return LaneResult(now.toEpochMilli(), emptyList())
         val dayKey = userId.toString() + ":" + now.toString().take(10)
         cache[dayKey]?.let { return it }
+        val started = System.nanoTime()
         val since = now.minus(Duration.ofDays(7))
         val candidates = candidates(userId, since)
         val lane = rank(candidates, now, since, limit)
         val result = LaneResult(now.toEpochMilli(), lane)
+        runCatching {
+            actionLog.record(userId, "promotion", lane.size, candidates.ids.size, elapsedMillis(started))
+        }
         cache[dayKey] = result
         return result
     }
@@ -128,3 +137,5 @@ class PromotionLaneService(
         const val INTEREST_WEIGHT = 0.1
     }
 }
+
+private fun elapsedMillis(started: Long): Long = (System.nanoTime() - started) / NANOS_PER_MILLI

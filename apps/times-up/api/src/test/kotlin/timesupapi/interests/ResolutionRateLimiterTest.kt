@@ -21,6 +21,20 @@ class ResolutionRateLimiterTest {
     }
 
     @Test
+    fun `hourly cap blocks a third request until the window rolls`() {
+        var now = Instant.parse("2026-11-28T12:00:00Z")
+        val limiter = ResolutionRateLimiter({ now }, 0L, 1_000L, 10, 3_600_000L, 2)
+
+        assertTrue(limiter.tryAcquire("one.example", now))
+        assertTrue(limiter.tryAcquire("two.example", now))
+        assertEquals(3_600_000L, limiter.delayMs("three.example", now))
+        assertFalse(limiter.tryAcquire("three.example", now))
+
+        now = now.plusSeconds(3_600)
+        assertTrue(limiter.tryAcquire("three.example", now))
+    }
+
+    @Test
     fun `global minimum delay applies across hosts`() {
         val now = Instant.parse("2026-11-28T12:00:00Z")
         val limiter = ResolutionRateLimiter({ now }, 200L, 1_000L, 1)

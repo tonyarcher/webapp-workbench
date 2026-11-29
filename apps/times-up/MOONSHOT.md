@@ -1640,26 +1640,6 @@ loses an approved interest.
 - **First test.** Round-trip fixtures for both formats; version-rejection
   test; conflict-note smoke.
 
-### R18. Safety, flags, and budgets
-
-- **Why.** This theme touches an undocumented endpoint, third-party
-  publishers, and a large one-time import. It must fail small.
-- **What.** Flag import, resolution, sensors, and promotion separately so each
-  can ship alone. Run import and resolution as bounded background jobs with
-  progress and cancellation; no request waits on a thousand resolutions.
-  Respect robots, terms, rate limits, and the existing SSRF and sanitizing
-  paths. Never bypass a paywall or access control. Keep a local, user-visible
-  action log of resolution and promotion runs without labels, URLs, or
-  titles. Budgets: import parse under a second, resolution bounded per hour,
-  promotion build under a second for a day's candidates, no body read on a
-  list path, and no Jev call per article per reader. Add these to H2's CI
-  budgets.
-- **Half.** `both`.
-- **Effort.** `M`.
-- **First test.** Flag-off tests at every seam; job cancellation and resume
-  tests; rate-limit and robots tests; budget assertions in the browser suite;
-  log-redaction test.
-
 ### R19. Server-side mute sync for promotion
 
 - **Why.** B1's mute rules live only in browser storage, so a server-built

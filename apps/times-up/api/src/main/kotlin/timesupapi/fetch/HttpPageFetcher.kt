@@ -10,12 +10,17 @@ private const val MAX_FETCH_HOPS = 6
 private const val MAX_REDIRECTS = 5
 
 /** SSRF-safe HTML page fetcher with pinned DNS and a streaming byte limit. */
-class HttpPageFetcher(private val allowLocal: Boolean, private val timeoutMs: Long = FETCH_TIMEOUT_MS) : PageFetcher {
+class HttpPageFetcher(
+    private val allowLocal: Boolean,
+    private val timeoutMs: Long = FETCH_TIMEOUT_MS,
+    private val robots: RobotsGate? = null,
+) : PageFetcher {
     private val resolver = PublicDnsResolver(allowLocal)
 
     override fun fetchHtml(url: String): String {
         var current = url
         repeat(MAX_FETCH_HOPS) { hop ->
+            if (robots?.beforeRequest(current) == false) throw IllegalStateException("blocked by robots.txt")
             val resp = send(
                 current,
                 mapOf(

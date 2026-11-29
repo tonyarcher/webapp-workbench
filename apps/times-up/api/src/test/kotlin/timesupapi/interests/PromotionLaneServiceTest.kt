@@ -5,15 +5,21 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import timesupapi.ai.AiService
 import timesupapi.articles.ArticleEntity
 import timesupapi.articles.ArticlePickRepo
+import timesupapi.storage.BodyStore
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @ExtendWith(MockitoExtension::class)
@@ -30,13 +36,20 @@ class PromotionLaneServiceTest {
     @Mock
     lateinit var articles: ArticlePickRepo
 
+    @Mock
+    lateinit var flags: InterestFlagsService
+
+    @Mock
+    lateinit var actionLog: InterestActionLogService
+
     private val now = Instant.parse("2026-11-28T12:00:00Z")
     private val userId = UUID.randomUUID()
 
     @Test
     fun `lane returns real titles and typed reasons`() {
         stubLane()
-        val service = PromotionLaneService(interests, matcher, sourcePicks, articles)
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        val service = PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog)
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
         val lane = service.build(userId)
@@ -50,6 +63,49 @@ class PromotionLaneServiceTest {
         assertEquals("energy", energy.interestKey)
         assertEquals("Energy", energy.interestLabel)
         assertEquals(lane, service.build(userId))
+        verify(actionLog).record(eq(userId), eq("promotion"), eq(2), eq(2), any())
+    }
+
+    @Test
+    fun `promotion list path has no body or per-article AI dependency`() {
+        val dependencies = PromotionLaneService::class.java.declaredConstructors.single().parameterTypes
+        assertFalse(dependencies.any { it == BodyStore::class.java || it == AiService::class.java })
+    }
+
+    @Test
+    fun `daily promotion build stays within one second`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(interests.findByUserIdAndEnabled(userId, true)).thenReturn(
+            listOf(InterestEntity(userId = userId, label = "Energy", key = "energy")),
+        )
+        val ids = (1..200).map { "a$it" }
+        whenever(
+            matcher.matchingArticles(setOf("energy"), now.minus(Duration.ofDays(7)).toEpochMilli()),
+        ).thenReturn(ids)
+        whenever(sourcePicks.picks(userId, 200)).thenReturn(emptyList())
+        whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(ids.map { article(it, "Energy $it", 1) })
+        val service = PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog)
+        service.clock = Clock.fixed(now, ZoneOffset.UTC)
+        val started = System.nanoTime()
+
+        val lane = service.build(userId)
+        val elapsed = (System.nanoTime() - started) / 1_000_000L
+
+        assertEquals(20, lane.rows.size)
+        assertTrue(elapsed < 1_000L, "promotion build took " + elapsed + "ms")
+    }
+
+    @Test
+    fun `promotion flag off avoids candidate reads`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, false))
+        val service = PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog)
+        service.clock = Clock.fixed(now, ZoneOffset.UTC)
+
+        val lane = service.build(userId)
+
+        assertTrue(lane.rows.isEmpty())
+        assertEquals(now.toEpochMilli(), lane.builtAt)
+        verifyNoInteractions(interests, matcher, sourcePicks, articles, actionLog)
     }
 
     @Test
@@ -60,7 +116,8 @@ class PromotionLaneServiceTest {
         ).thenReturn(emptyList())
         whenever(sourcePicks.picks(userId, 200)).thenReturn(emptyList())
         whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(emptyList())
-        val service = PromotionLaneService(interests, matcher, sourcePicks, articles)
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        val service = PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog)
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
         assertTrue(service.build(userId, 0).rows.isEmpty())
