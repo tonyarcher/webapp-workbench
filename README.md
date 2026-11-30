@@ -21,7 +21,7 @@ separately. Article text is treated as input: a one-time extractor learns topic
 keys and evidence, then the body and full excerpt can live in the object store.
 Features read learned metadata, so search, clusters, alerts, and provenance do
 not depend on retaining article text. The reader still opens full bodies on
-demand. `apps/times-up/MOONSHOT.md` records what is shipped and what is deferred.
+demand. `apps/times-up/OVERVIEW.md` explains the app, and `apps/times-up/FEATURES.md` records shipped behavior.
 
 Views, sorting rules, export formats, and the storage tiers are described in
 each app's own documentation; read `apps/times-up/README.md` and the `AGENTS.md`

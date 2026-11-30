@@ -39,8 +39,8 @@ Read from the code, not from memory:
 3. Storage: 10m x ~1 KB of `content_html` is ~10 GB of TOAST (measured
    average 1 KB on the live library, 21 MB for the 20k articles older than a
    year). The trigram index is the bigger multiplier: 189 MB for 215k articles.
-   Backups, vacuum and indexes become the limit before query latency does. Q1
-   in `MOONSHOT.md` covers dynamic body fetching and out-of-database offload.
+   Backups, vacuum and indexes become the limit before query latency does. The
+   Q1 entry in `FEATURES.md` covers dynamic body fetching and out-of-database offload.
 4. `article_state`: it grows with users x articles read and is the real
    long-term multiplier.
 5. Hot-sort scoped by a subscription subquery: sorts broadly before filtering.
@@ -70,8 +70,8 @@ article_id) WHERE read`. No counter table needed at this size; measure
 
 ## Q1 slices — body offload
 
-The work order is Q1 in `MOONSHOT.md`. Each slice lands on its own with a
-rollback path; none of them changes the global feed pool or per-user state.
+The shipped Q1 feature is recorded in `FEATURES.md`. Each slice landed on its
+own with a rollback path; none changes the global feed pool or per-user state.
 
 1. **Body-store seam (now).** A `BodyStore` port keyed by article id, a
    `DbBodyStore` that keeps today's behavior, and a `BodyReadThrough` helper
