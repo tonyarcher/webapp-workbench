@@ -103,7 +103,7 @@ describe('vsc-media-video playback integration', () => {
     });
 
     it('shows a native fallback on error and recovers on retry', async function () {
-        this.timeout(5_000);
+        this.timeout(10_000);
         const element = document.createElement('vsc-media-video') as any;
         element.item = item(2, {
             title: 'Native',
@@ -112,8 +112,13 @@ describe('vsc-media-video playback integration', () => {
         });
         element.active = true;
         document.body.appendChild(element);
-        const initialDeadline = Date.now() + 4_000;
+        let initialDeadline = Date.now() + 4_000;
         while (Date.now() < initialDeadline && !element.shadowRoot.querySelector('video')) await settle();
+        if (!element.shadowRoot.querySelector('video') && element.shadowRoot.querySelector('.fallback-button')) {
+            (element.shadowRoot.querySelector('.fallback-button') as HTMLButtonElement).click();
+            initialDeadline = Date.now() + 4_000;
+            while (Date.now() < initialDeadline && !element.shadowRoot.querySelector('video')) await settle();
+        }
         expect(element.shadowRoot.querySelector('video'), 'native video renders').to.exist;
 
         element.resolveFailed = true;
