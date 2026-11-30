@@ -405,7 +405,6 @@ export function cardRowTemplate(
     append(titleRow, article.read === 0 ? dot() : null);
     titleRow.appendChild(openButton(article, 'grid-card-title title-open', onOpen));
     body.appendChild(titleRow);
-    if (article.summary) body.appendChild(el('div', 'grid-card-summary', article.summary));
     append(body, renderRowExcerpt(excerpt));
     const minutes = readMinutes(article.content, article.summary);
     const meta = el('div', 'meta');

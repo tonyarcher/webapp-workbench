@@ -60,7 +60,6 @@ describe('article-list card cursor (VIEW2)', () => {
 
         const media = host.querySelector<HTMLElement>('.grid-card-media');
         const body = host.querySelector<HTMLElement>('.grid-card-body');
-        const summary = host.querySelector<HTMLElement>('.grid-card-summary');
         const meta = host.querySelector<HTMLElement>('.meta');
         const title = host.querySelector<HTMLElement>('.title-open');
         const action = host.querySelector<HTMLElement>('.card-action');
@@ -69,7 +68,7 @@ describe('article-list card cursor (VIEW2)', () => {
         expect(getComputedStyle(title!).cursor).to.equal('pointer');
         expect(getComputedStyle(action!).cursor).to.equal('pointer');
 
-        for (const el of [body!, summary!, meta!]) {
+        for (const el of [body!, meta!]) {
             expect(getComputedStyle(el).cursor).to.not.equal('pointer');
         }
     });
@@ -92,7 +91,7 @@ describe('article-list card cursor (VIEW2)', () => {
             ),
         );
 
-        host.querySelector<HTMLElement>('.grid-card-summary')?.click();
+        host.querySelector<HTMLElement>('.meta')?.click();
         expect(opened).to.equal(0);
 
         host.querySelector<HTMLElement>('.grid-card-media')?.click();
