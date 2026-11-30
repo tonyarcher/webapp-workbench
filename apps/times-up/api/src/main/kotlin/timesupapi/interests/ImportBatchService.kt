@@ -86,4 +86,9 @@ class ImportBatchService(private val repo: ImportBatchRepo, private val sources:
         repo.findById(batchId).orElse(null)?.takeIf { it.userId == userId }
 
     fun status(userId: UUID): List<ImportBatchEntity> = repo.findByUserIdOrderByCreatedAtDesc(userId)
+
+    fun results(userId: UUID, batchId: UUID): List<SourceEntity>? {
+        if (status(userId, batchId) == null) return null
+        return sources.findByBatchIdAndUserIdOrderByCreatedAtAsc(batchId, userId)
+    }
 }

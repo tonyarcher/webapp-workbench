@@ -67,11 +67,10 @@ class ResolutionJob(
 
     private fun processBatch(): Int {
         val now = clock.instant()
-        val sourceKeys = sources.findByResolvedFalseOrderByCreatedAtAsc()
+        val sourceKeys = sources.findDueUnresolved(now)
             .filter { row ->
                 val batchId = row.batchId
-                row.skippedAt == null &&
-                    (batchId == null || batches.status(row.userId, batchId)?.state != "stopped")
+                batchId == null || batches.status(row.userId, batchId)?.state != "stopped"
             }
             .map { it.key }
             .distinct()
@@ -120,6 +119,7 @@ class ResolutionJob(
             row.resolved = outcome.host != null
             row.confidence = outcome.confidence
             row.lastCheckedAt = now
+            row.nextAttemptAt = outcome.retryAt
         }
         sources.saveAll(rows)
         rows.groupBy { it.userId }.forEach { (userId, userRows) ->

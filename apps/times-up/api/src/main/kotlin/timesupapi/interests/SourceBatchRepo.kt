@@ -9,4 +9,5 @@ interface SourceBatchRepo : JpaRepository<SourceEntity, UUID> {
     fun countByBatchIdAndResolvedFalse(batchId: UUID): Long
     fun countByBatchIdAndValidatedTrue(batchId: UUID): Long
     fun countByBatchIdAndResolvedFalseAndLastCheckedAtIsNotNull(batchId: UUID): Long
+    fun findByBatchIdAndUserIdOrderByCreatedAtAsc(batchId: UUID, userId: UUID): List<SourceEntity>
 }

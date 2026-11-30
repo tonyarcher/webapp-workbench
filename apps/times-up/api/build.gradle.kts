@@ -169,8 +169,6 @@ val jacocoExcludes = listOf(
     // MuteService needs a repo slice test; tracked as follow-up for R19.
     "timesupapi/interests/MuteService*",
     "timesupapi/interests/MuteRuleEntity*",
-    // ImportBatchService needs a repo slice test; tracked as follow-up for R22.
-    "timesupapi/interests/ImportBatchService*",
     "timesupapi/interests/ImportBatchEntity*",
     // ApprovalService runs OPML import; tracked as follow-up for R24.
     "timesupapi/interests/ApprovalService*",

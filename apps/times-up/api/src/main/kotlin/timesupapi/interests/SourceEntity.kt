@@ -35,6 +35,8 @@ class SourceEntity(
     var confidence: Double = 0.0,
     @Column(name = "last_checked_at")
     var lastCheckedAt: Instant? = null,
+    @Column(name = "next_attempt_at")
+    var nextAttemptAt: Instant? = null,
     @Column(name = "skipped_at")
     var skippedAt: Instant? = null,
     @Column(name = "skip_reason", length = 255)

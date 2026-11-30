@@ -1626,21 +1626,6 @@ loses an approved interest.
 - **First test.** View-level smoke for each surface; reason-link integrity
   tests; muted-row exclusion test.
 
-### R22. Import status, progress, and resume
-
-- **Why.** A job that can run for minutes must say what it is doing and
-  survive a reload.
-- **What.** A versioned status read per batch with parsed, resolved,
-  discovered, failed, and pending counts plus the current state. The panel
-  polls with backoff and stops when the tab goes away or the user cancels.
-  Persist each candidate's due time so a restart resumes instead of starting
-  over, and expose partial results before the whole batch finishes. Cancel
-  marks the batch stopped without deleting already-discovered candidates.
-- **Half.** `both`.
-- **Effort.** `M`.
-- **First test.** Status projection tests with a frozen clock; cancel and
-  resume tests; progress and cancel smoke in the panel.
-
 ### R23. Approval through the existing subscribe path
 
 - **Why.** A second subscription implementation would drift from the global

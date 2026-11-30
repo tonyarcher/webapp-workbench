@@ -78,6 +78,14 @@ class MigrationSchemaTest {
     }
 
     @Test
+    fun sourcesPersistResolutionDueTimes() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V46__source_resolution_due_times.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("next_attempt_at"))
+        assertTrue(sql.contains("idx_sources_resolution_due"))
+    }
+
+    @Test
     fun muteRulesPreserveClientIdsAndSyncVersions() {
         val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V43__versioned_mute_sync.sql"))
             .bufferedReader().use { it.readText() }

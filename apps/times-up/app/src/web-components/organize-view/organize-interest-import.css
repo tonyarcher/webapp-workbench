@@ -154,6 +154,35 @@
     padding: 12px;
 }
 
+.interest-batch-results {
+    margin-top: 12px;
+}
+
+.interest-batch-results h4 {
+    margin: 8px 0;
+    font-size: 13px;
+}
+
+.interest-batch-results table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.interest-batch-results caption {
+    padding: 4px 0;
+    color: var(--text-muted);
+    text-align: left;
+}
+
+.interest-batch-results th,
+.interest-batch-results td {
+    padding: 6px;
+    border-top: 1px solid var(--border);
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
 .interest-import button:focus-visible,
 .interest-import input:focus-visible,
 .interest-import textarea:focus-visible,

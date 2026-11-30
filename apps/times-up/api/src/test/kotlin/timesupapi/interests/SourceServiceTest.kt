@@ -53,6 +53,7 @@ class SourceServiceTest {
         val source = source().apply {
             skippedAt = now.minusSeconds(60)
             skipReason = "old candidate"
+            nextAttemptAt = now.plusSeconds(60)
         }
         whenever(repo.findByUserIdAndId(userId, sourceId)).thenReturn(source)
         whenever(repo.save(any<SourceEntity>())).thenAnswer { it.getArgument(0) }
@@ -64,6 +65,7 @@ class SourceServiceTest {
         assertEquals(true, source.validated)
         assertNull(source.skippedAt)
         assertNull(source.skipReason)
+        assertNull(source.nextAttemptAt)
         verify(repo).save(source)
     }
 

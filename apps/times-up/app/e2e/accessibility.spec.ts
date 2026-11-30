@@ -254,5 +254,49 @@ test('the interest import workbench has no automatic accessibility violations', 
     await page.getByLabel('Sources', { exact: true }).fill('Reuters');
     await page.getByRole('button', { name: 'Review import', exact: true }).click();
     await expect(page.getByRole('button', { name: /Override quarantine https:\/\/example.com/ })).toBeVisible();
+    await page.route('**/api/interests/import', (route) =>
+        route.fulfill({
+            status: 200,
+            body: JSON.stringify({ fingerprint: 'f', topics: {}, sources: {}, applied: true, batchId: 'b' }),
+        }),
+    );
+    await page.route('**/api/interests/import/b', (route) =>
+        route.fulfill({
+            status: 200,
+            body: JSON.stringify({
+                id: 'b',
+                state: 'running',
+                parsed: 3,
+                resolved: 1,
+                discovered: 0,
+                failed: 0,
+                pending: 2,
+                createdAt: 1,
+                updatedAt: 1,
+            }),
+        }),
+    );
+    await page.route('**/api/interests/import/b/results', (route) =>
+        route.fulfill({
+            status: 200,
+            body: JSON.stringify([
+                {
+                    id: 's1',
+                    label: 'Reuters',
+                    host: 'reuters.com',
+                    feedId: null,
+                    resolved: true,
+                    validated: false,
+                    confidence: 0.7,
+                    lastCheckedAt: 1,
+                    nextAttemptAt: null,
+                    skippedAt: null,
+                    skipReason: null,
+                },
+            ]),
+        }),
+    );
+    await page.getByRole('button', { name: 'Apply import', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Partial results' })).toBeVisible();
     expect(await audit(page)).toEqual([]);
 });

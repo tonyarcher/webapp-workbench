@@ -58,6 +58,20 @@ export interface ImportBatchStatus {
     updatedAt: number;
 }
 
+export interface ImportCandidateJson {
+    id: string;
+    label: string;
+    host: string | null;
+    feedId: string | null;
+    resolved: boolean;
+    validated: boolean;
+    confidence: number;
+    lastCheckedAt: number | null;
+    nextAttemptAt: number | null;
+    skippedAt: number | null;
+    skipReason: string | null;
+}
+
 export interface CandidateFeedJson {
     url: string;
     title: string;
@@ -294,6 +308,13 @@ export async function fetchImportBatch(batchId: string): Promise<ImportBatchStat
     if (res.status === 401) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as ImportBatchStatus;
+}
+
+export async function fetchImportBatchResults(batchId: string): Promise<ImportCandidateJson[]> {
+    const res = await authedFetch(`/interests/import/${encodeURIComponent(batchId)}/results`);
+    if (res.status === 401) throw new AuthError();
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return (await res.json()) as ImportCandidateJson[];
 }
 
 export async function cancelImportBatch(batchId: string): Promise<boolean> {

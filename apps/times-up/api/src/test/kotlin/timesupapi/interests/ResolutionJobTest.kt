@@ -53,7 +53,7 @@ class ResolutionJobTest {
     fun `tick processes a bounded batch`() {
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
         val rows = (1..15).map { SourceEntity(userId = uuid(), label = "Source $it", key = "source-$it") }
-        whenever(sources.findByResolvedFalseOrderByCreatedAtAsc()).thenReturn(rows)
+        whenever(sources.findDueUnresolved(now)).thenReturn(rows)
         whenever(cache.findByLabelKey(any())).thenReturn(null)
         whenever(sources.findByKeyIn(any())).thenReturn(emptyList())
         whenever(resolver.resolve(any())).thenAnswer { ResolutionOutcome("publisher.example", 0.7, null) }
@@ -69,7 +69,7 @@ class ResolutionJobTest {
         val batchId = UUID.randomUUID()
         val row = SourceEntity(userId = uuid(), label = "Reuters", key = "reuters", batchId = batchId)
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        whenever(sources.findByResolvedFalseOrderByCreatedAtAsc()).thenReturn(listOf(row))
+        whenever(sources.findDueUnresolved(now)).thenReturn(listOf(row))
         whenever(batches.status(row.userId, batchId)).thenReturn(
             ImportBatchEntity(id = batchId, userId = row.userId, state = "stopped"),
         )
@@ -84,7 +84,7 @@ class ResolutionJobTest {
         val batchId = UUID.randomUUID()
         val row = SourceEntity(userId = uuid(), label = "Reuters", key = "reuters", batchId = batchId)
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        whenever(sources.findByResolvedFalseOrderByCreatedAtAsc()).thenReturn(listOf(row))
+        whenever(sources.findDueUnresolved(now)).thenReturn(listOf(row))
         whenever(batches.status(row.userId, batchId)).thenReturn(
             ImportBatchEntity(id = batchId, userId = row.userId, state = "running"),
         )
@@ -95,6 +95,22 @@ class ResolutionJobTest {
         assertEquals(1, job().tick())
         verify(batches).refresh(batchId)
         verify(actionLog).record(eq(row.userId), eq("resolution"), eq(1), eq(1), any())
+    }
+
+    @Test
+    fun `retry due time is persisted on each source candidate`() {
+        val row = SourceEntity(userId = uuid(), label = "Reuters", key = "reuters")
+        val retryAt = now.plus(Duration.ofMinutes(5))
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(sources.findDueUnresolved(now)).thenReturn(listOf(row))
+        whenever(cache.findByLabelKey("reuters")).thenReturn(null)
+        whenever(sources.findByKeyIn(listOf("reuters"))).thenReturn(listOf(row))
+        whenever(resolver.resolve("reuters")).thenReturn(ResolutionOutcome(null, 0.0, retryAt))
+
+        job().tick()
+
+        assertEquals(retryAt, row.nextAttemptAt)
+        assertEquals(false, row.resolved)
     }
 
     @Test
@@ -113,7 +129,7 @@ class ResolutionJobTest {
     fun `cache hit updates source without network`() {
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
         val row = SourceEntity(id = uuid(), userId = uuid(), label = "Reuters", key = "reuters")
-        whenever(sources.findByResolvedFalseOrderByCreatedAtAsc()).thenReturn(listOf(row))
+        whenever(sources.findDueUnresolved(now)).thenReturn(listOf(row))
         whenever(cache.findByLabelKey("reuters")).thenReturn(
             ResolutionCacheEntity(
                 labelKey = "reuters",
@@ -135,7 +151,7 @@ class ResolutionJobTest {
     fun `backoff timestamp skips hot retry`() {
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
         val row = SourceEntity(userId = uuid(), label = "Reuters", key = "reuters")
-        whenever(sources.findByResolvedFalseOrderByCreatedAtAsc()).thenReturn(listOf(row))
+        whenever(sources.findDueUnresolved(now)).thenReturn(listOf(row))
         whenever(cache.findByLabelKey("reuters")).thenReturn(
             ResolutionCacheEntity(
                 labelKey = "reuters",
@@ -175,7 +191,7 @@ class ResolutionJobTest {
     fun `destroy during a request prevents applying the result`() {
         val row = SourceEntity(userId = uuid(), label = "Reuters", key = "reuters")
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        whenever(sources.findByResolvedFalseOrderByCreatedAtAsc()).thenReturn(listOf(row))
+        whenever(sources.findDueUnresolved(now)).thenReturn(listOf(row))
         whenever(cache.findByLabelKey("reuters")).thenReturn(null)
         lateinit var job: ResolutionJob
         whenever(resolver.resolve("reuters")).thenAnswer {
@@ -192,7 +208,7 @@ class ResolutionJobTest {
     fun `due cached hosts retry feed discovery without an unresolved source`() {
         val cached = ResolutionCacheEntity(labelKey = "reuters", host = "reuters.com", feedUrls = null)
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        whenever(sources.findByResolvedFalseOrderByCreatedAtAsc()).thenReturn(emptyList())
+        whenever(sources.findDueUnresolved(now)).thenReturn(emptyList())
         whenever(cache.findDueWithoutRetry()).thenReturn(listOf(cached))
         whenever(cache.findByLabelKey("reuters")).thenReturn(cached)
         whenever(resolver.resolve("reuters")).thenReturn(ResolutionOutcome("reuters.com", 0.7, null))
@@ -241,12 +257,12 @@ class ResolutionJobTest {
     }
 
     @Test
-    fun `skipped source rows are not resolved`() {
-        val row = SourceEntity(userId = uuid(), label = "Reuters", key = "reuters", skippedAt = now)
+    fun `due query excludes skipped and future source rows`() {
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        whenever(sources.findByResolvedFalseOrderByCreatedAtAsc()).thenReturn(listOf(row))
+        whenever(sources.findDueUnresolved(now)).thenReturn(emptyList())
 
         assertEquals(0, job().tick())
+        verify(sources).findDueUnresolved(now)
         verifyNoInteractions(resolver)
     }
 
@@ -255,7 +271,7 @@ class ResolutionJobTest {
         val row = SourceEntity(userId = uuid(), label = "Reuters", key = "reuters")
         val cached = ResolutionCacheEntity(labelKey = "reuters", nextAttemptAt = now.plusSeconds(60))
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        whenever(sources.findByResolvedFalseOrderByCreatedAtAsc()).thenReturn(listOf(row))
+        whenever(sources.findDueUnresolved(now)).thenReturn(listOf(row))
         whenever(cache.findByLabelKeyIn(listOf("reuters"))).thenReturn(listOf(cached))
 
         assertEquals(0, job().tick())
@@ -267,7 +283,7 @@ class ResolutionJobTest {
     fun `due retry cache contributes work without a source row`() {
         val cached = ResolutionCacheEntity(labelKey = "reuters", host = "reuters.com", nextAttemptAt = now)
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        whenever(sources.findByResolvedFalseOrderByCreatedAtAsc()).thenReturn(emptyList())
+        whenever(sources.findDueUnresolved(now)).thenReturn(emptyList())
         whenever(cache.findDueBefore(now)).thenReturn(listOf(cached))
         whenever(cache.findByLabelKey("reuters")).thenReturn(cached)
         whenever(resolver.resolve("reuters")).thenReturn(ResolutionOutcome("reuters.com", 0.7, null))
@@ -280,7 +296,7 @@ class ResolutionJobTest {
     fun `resolver failure writes no source state`() {
         val row = SourceEntity(userId = uuid(), label = "Reuters", key = "reuters")
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        whenever(sources.findByResolvedFalseOrderByCreatedAtAsc()).thenReturn(listOf(row))
+        whenever(sources.findDueUnresolved(now)).thenReturn(listOf(row))
         whenever(cache.findByLabelKey("reuters")).thenReturn(null)
         whenever(resolver.resolve("reuters")).thenThrow(IllegalStateException("timeout"))
 
@@ -295,7 +311,7 @@ class ResolutionJobTest {
             SourceEntity(userId = uuid(), label = "Two", key = "two"),
         )
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        whenever(sources.findByResolvedFalseOrderByCreatedAtAsc()).thenReturn(rows)
+        whenever(sources.findDueUnresolved(now)).thenReturn(rows)
         whenever(cache.findByLabelKey("one")).thenReturn(null)
         lateinit var job: ResolutionJob
         whenever(resolver.resolve("one")).thenAnswer {
@@ -313,7 +329,7 @@ class ResolutionJobTest {
         val release = CountDownLatch(1)
         val row = SourceEntity(userId = uuid(), label = "Reuters", key = "reuters")
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        whenever(sources.findByResolvedFalseOrderByCreatedAtAsc()).thenReturn(listOf(row))
+        whenever(sources.findDueUnresolved(now)).thenReturn(listOf(row))
         whenever(cache.findByLabelKey("reuters")).thenReturn(null)
         whenever(resolver.resolve("reuters")).thenAnswer {
             entered.countDown()

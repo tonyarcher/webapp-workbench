@@ -69,6 +69,23 @@ describe('R20 interest import workbench', function () {
                 batchState = 'stopped';
                 return json({ ok: true });
             }
+            if (url.endsWith('/interests/import/b/results')) {
+                return json([
+                    {
+                        id: 'source-1',
+                        label: 'Reuters',
+                        host: 'reuters.com',
+                        feedId: null,
+                        resolved: true,
+                        validated: false,
+                        confidence: 0.7,
+                        lastCheckedAt: 1,
+                        nextAttemptAt: null,
+                        skippedAt: null,
+                        skipReason: null,
+                    },
+                ]);
+            }
             if (url.includes('/interests/import/b')) {
                 return json({
                     id: 'b',
@@ -209,10 +226,39 @@ describe('R20 interest import workbench', function () {
         await waitFor(() => panel.querySelector('.interest-import-batch')?.textContent?.includes('3 parsed') ?? false);
         expect(panel.textContent).to.contain('3 parsed');
         expect(panel.textContent).to.contain('1 resolved');
+        expect(panel.textContent).to.contain('Partial results');
+        expect(panel.textContent).to.contain('Reuters');
+        expect(calls.some((call) => call.url.endsWith('/interests/import/b/results'))).to.equal(true);
         expect(calls.find((call) => call.url.includes('/interests/import/b'))?.url).to.contain('/interests/import/b');
         panel.querySelector<HTMLButtonElement>('.interest-import-batch button')!.click();
         await waitFor(() => statuses.some((text) => text.includes('Import cancelled')) ?? false);
         expect(statuses.at(-1)).to.contain('Discovered candidates were kept');
+    });
+
+    it('pauses polling while hidden and resumes when visible', async () => {
+        batchState = 'running';
+        setText('topics', 'Grid storage');
+        panel.querySelector<HTMLButtonElement>('[data-interest-preview]')!.click();
+        panel.querySelector<HTMLButtonElement>('[data-interest-apply]')!.click();
+        await waitFor(() => panel.querySelector('.interest-import-batch')?.textContent?.includes('3 parsed') ?? false);
+        const statusCalls = () => calls.filter((call) => call.url.endsWith('/interests/import/b')).length;
+        const before = statusCalls();
+        const descriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+        let hidden = true;
+        Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            get: () => (hidden ? 'hidden' : 'visible'),
+        });
+        try {
+            document.dispatchEvent(new Event('visibilitychange'));
+            expect(state.pollTimer).to.equal(null);
+            hidden = false;
+            document.dispatchEvent(new Event('visibilitychange'));
+            await waitFor(() => statusCalls() > before);
+        } finally {
+            if (descriptor) Object.defineProperty(document, 'visibilityState', descriptor);
+            else Reflect.deleteProperty(document, 'visibilityState');
+        }
     });
 
     it('editing a reviewed list invalidates the review', () => {

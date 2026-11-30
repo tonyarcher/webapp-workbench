@@ -2,8 +2,10 @@ import {
     addInterest,
     cancelImportBatch,
     fetchImportBatch,
+    fetchImportBatchResults,
     importInterests,
     type ImportBatchStatus,
+    type ImportCandidateJson,
 } from '../../services/api-interests';
 import {
     buildInterestImportPayload,
@@ -16,6 +18,7 @@ import {
     type ReviewDisposition,
 } from '../../services/interest-import-workbench';
 import { renderInterestReview } from './organize-interest-review';
+import { importBatchStatusText, renderImportBatchResults, renderImportBatchStatus } from './organize-import-status';
 import { element } from './organize-view-dom';
 
 export interface InterestImportState {
@@ -25,9 +28,11 @@ export interface InterestImportState {
     filter: InterestImportFilter;
     busy: boolean;
     batchStatus: ImportBatchStatus | null;
+    batchResults: ImportCandidateJson[] | null;
     queuedBatchId: string | null;
     pollTimer: number | null;
     pollDelay: number;
+    visibilityHandler: (() => void) | null;
     applyController: AbortController | null;
 }
 
@@ -39,9 +44,11 @@ export function createInterestImportState(): InterestImportState {
         filter: { text: '', kind: 'all', disposition: 'all' },
         busy: false,
         batchStatus: null,
+        batchResults: null,
         queuedBatchId: null,
         pollTimer: null,
         pollDelay: 1_000,
+        visibilityHandler: null,
         applyController: null,
     };
 }
@@ -49,7 +56,7 @@ export function createInterestImportState(): InterestImportState {
 export function clearInterestImportState(state: InterestImportState): void {
     state.applyController?.abort();
     state.applyController = null;
-    if (state.pollTimer !== null) window.clearTimeout(state.pollTimer);
+    stopPolling(state);
     Object.assign(state, createInterestImportState());
 }
 
@@ -129,9 +136,9 @@ export function renderInterestImport(host: InterestImportHost, state: InterestIm
     function invalidate(): void {
         state.review = null;
         state.batchStatus = null;
+        state.batchResults = null;
         state.queuedBatchId = null;
-        if (state.pollTimer !== null) window.clearTimeout(state.pollTimer);
-        state.pollTimer = null;
+        stopPolling(state);
         reportNode.replaceChildren();
         batchNode.replaceChildren();
         apply.disabled = true;
@@ -214,7 +221,12 @@ export function renderInterestImport(host: InterestImportHost, state: InterestIm
     });
 
     renderReview();
-    if (state.batchStatus) batchNode.appendChild(batchStatusView(host, state, state.batchStatus));
+    const currentBatch = state.batchStatus;
+    if (currentBatch) {
+        batchNode.appendChild(renderImportBatchStatus(currentBatch, () => void cancelBatch(host, state, currentBatch)));
+        const results = renderImportBatchResults(state.batchResults);
+        if (results) batchNode.appendChild(results);
+    }
     return section;
 }
 
@@ -236,6 +248,7 @@ async function applyReview(
             const result = await importInterests(payload.topics, payload.sources, controller.signal);
             if (controller.signal.aborted || host.connected?.() === false) return;
             state.batchStatus = null;
+            state.batchResults = null;
             state.queuedBatchId = result.batchId ?? null;
             queued = true;
             if (result.batchId) startPolling(host, state, result.batchId);
@@ -295,23 +308,60 @@ function startPolling(host: InterestImportHost, state: InterestImportState, batc
     if (state.pollTimer !== null) window.clearTimeout(state.pollTimer);
     state.pollTimer = null;
     state.pollDelay = 1_000;
+    watchVisibility(host, state, batchId);
     void pollOnce(host, state, batchId);
+}
+
+function watchVisibility(host: InterestImportHost, state: InterestImportState, batchId: string): void {
+    if (state.visibilityHandler) return;
+    state.visibilityHandler = () => {
+        if (document.visibilityState === 'hidden') {
+            if (state.pollTimer !== null) window.clearTimeout(state.pollTimer);
+            state.pollTimer = null;
+            return;
+        }
+        if (
+            state.queuedBatchId === batchId &&
+            state.batchStatus?.state !== 'done' &&
+            state.batchStatus?.state !== 'stopped' &&
+            state.pollTimer === null
+        ) {
+            startPolling(host, state, batchId);
+        }
+    };
+    document.addEventListener('visibilitychange', state.visibilityHandler);
+}
+
+function stopPolling(state: InterestImportState): void {
+    if (state.pollTimer !== null) window.clearTimeout(state.pollTimer);
+    state.pollTimer = null;
+    if (state.visibilityHandler) document.removeEventListener('visibilitychange', state.visibilityHandler);
+    state.visibilityHandler = null;
 }
 
 async function pollOnce(host: InterestImportHost, state: InterestImportState, batchId: string): Promise<void> {
     state.pollTimer = null;
     try {
-        const status = await fetchImportBatch(batchId);
-        if (host.connected?.() === false) return;
+        const [status, results] = await Promise.all([fetchImportBatch(batchId), fetchImportBatchResults(batchId)]);
+        if (host.connected?.() === false || state.queuedBatchId !== batchId) return;
         state.batchStatus = status;
-        if (status.state !== 'running') state.queuedBatchId = null;
-        host.status(batchStatusText(status));
+        state.batchResults = results;
+        if (status.state !== 'running') {
+            state.queuedBatchId = null;
+            stopPolling(state);
+        }
+        host.status(importBatchStatusText(status));
         if (status.state === 'running' && document.visibilityState !== 'hidden') {
             state.pollTimer = window.setTimeout(() => void pollOnce(host, state, batchId), state.pollDelay);
             state.pollDelay = Math.min(state.pollDelay * 2, 10_000);
         }
     } catch (err) {
-        if (host.connected?.() !== false) host.status(errorText(err, 'Import status failed'), true);
+        if (host.connected?.() === false || state.queuedBatchId !== batchId) return;
+        host.status(errorText(err, 'Import status failed'), true);
+        if (state.queuedBatchId === batchId && document.visibilityState !== 'hidden') {
+            state.pollTimer = window.setTimeout(() => void pollOnce(host, state, batchId), state.pollDelay);
+            state.pollDelay = Math.min(state.pollDelay * 2, 10_000);
+        }
     }
 }
 
@@ -325,8 +375,7 @@ async function cancelBatch(
         if (!ok || host.connected?.() === false) return;
         state.batchStatus = { ...status, state: 'stopped' };
         state.queuedBatchId = null;
-        if (state.pollTimer !== null) window.clearTimeout(state.pollTimer);
-        state.pollTimer = null;
+        stopPolling(state);
         host.status('Import cancelled. Discovered candidates were kept.');
     } catch (err) {
         if (host.connected?.() !== false) host.status(errorText(err, 'Cancel failed'), true);
@@ -338,8 +387,7 @@ async function cancelQueuedBatch(host: InterestImportHost, state: InterestImport
         const ok = await cancelImportBatch(batchId);
         if (!ok || host.connected?.() === false) return;
         state.queuedBatchId = null;
-        if (state.pollTimer !== null) window.clearTimeout(state.pollTimer);
-        state.pollTimer = null;
+        stopPolling(state);
         if (state.batchStatus) state.batchStatus = { ...state.batchStatus, state: 'stopped' };
         host.status('Import cancelled. Discovered candidates were kept.');
     } catch (err) {
@@ -353,22 +401,6 @@ function canCancelImport(state: InterestImportState): boolean {
         (state.queuedBatchId !== null && state.batchStatus === null) ||
         state.batchStatus?.state === 'running'
     );
-}
-
-function batchStatusText(status: ImportBatchStatus): string {
-    return `${status.state}: ${status.parsed} parsed · ${status.resolved} resolved · ${status.discovered} discovered · ${status.failed} failed · ${status.pending} pending`;
-}
-
-function batchStatusView(host: InterestImportHost, state: InterestImportState, status: ImportBatchStatus): HTMLElement {
-    const node = element('div');
-    node.appendChild(element('p', undefined, batchStatusText(status)));
-    if (status.state === 'running') {
-        const cancel = element('button', 'btn', 'Cancel import');
-        cancel.type = 'button';
-        cancel.addEventListener('click', () => void cancelBatch(host, state, status));
-        node.appendChild(cancel);
-    }
-    return node;
 }
 
 function textarea(

@@ -36,9 +36,59 @@ class ImportBatchControllerTest {
     }
 
     @Test
+    fun `partial results project candidate state and due time`() {
+        val candidateId = UUID.randomUUID()
+        val due = java.time.Instant.parse("2026-11-28T12:05:00Z")
+        whenever(user.id).thenReturn(userId)
+        val feedId = UUID.randomUUID()
+        whenever(batches.results(userId, batchId)).thenReturn(candidateResults(candidateId, feedId, due))
+
+        val results = ImportBatchController(user, batches).results(batchId)
+        val result = results.first()
+
+        assertEquals(candidateId.toString(), result.id)
+        assertEquals("Reuters", result.label)
+        assertEquals("reuters.com", result.host)
+        assertEquals(due.toEpochMilli(), result.nextAttemptAt)
+        assertEquals(false, result.resolved)
+        assertEquals(feedId.toString(), results[1].feedId)
+        assertEquals(due.toEpochMilli(), results[1].lastCheckedAt)
+        assertEquals(due.toEpochMilli(), results[1].skippedAt)
+        assertEquals("not relevant", results[1].skipReason)
+    }
+
+    @Test
+    fun `foreign partial results are not found`() {
+        whenever(user.id).thenReturn(userId)
+        whenever(batches.results(userId, batchId)).thenReturn(null)
+        assertThrows<ApiException> { ImportBatchController(user, batches).results(batchId) }
+    }
+
+    @Test
     fun `cancel delegates`() {
         whenever(user.id).thenReturn(userId)
         whenever(batches.cancel(userId, batchId)).thenReturn(true)
         assertEquals(true, ImportBatchController(user, batches).cancel(batchId)["ok"])
     }
+
+    private fun candidateResults(candidateId: UUID, feedId: UUID, due: java.time.Instant): List<SourceEntity> = listOf(
+        SourceEntity(
+            id = candidateId,
+            userId = userId,
+            label = "Reuters",
+            key = "reuters",
+            host = "reuters.com",
+            nextAttemptAt = due,
+        ),
+        SourceEntity(
+            id = UUID.randomUUID(),
+            userId = userId,
+            label = "Skipped",
+            key = "skipped",
+            feedId = feedId,
+            lastCheckedAt = due,
+            skippedAt = due,
+            skipReason = "not relevant",
+        ),
+    )
 }

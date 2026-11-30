@@ -58,6 +58,7 @@ class SourceService(private val repo: SourceRepo) {
         row.confidence = maxOf(row.confidence, confidence)
         row.skippedAt = null
         row.skipReason = null
+        row.nextAttemptAt = null
         return repo.save(row)
     }
 
