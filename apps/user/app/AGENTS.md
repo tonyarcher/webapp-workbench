@@ -18,7 +18,10 @@ The API is `apps/user/api` — see its `AGENTS.md`.
   Never redirect to a value that is not on the list.
 - Abort in-flight fetches on disconnect. `app-shell` bootstraps the session and
   must not resolve into a torn-down element.
-- No PWA, and no OAuth UI. Do not add either without being asked.
+- No PWA. The fediverse sign-in control is the only OAuth UI in this app: it
+  POSTs an instance host to `external/fediverse/start` and follows the returned
+  `authorizeUrl` through `safeAuthorizeUrl`. It never sees a token. Do not add
+  any other OAuth UI without being asked.
 
 ## Verification
 

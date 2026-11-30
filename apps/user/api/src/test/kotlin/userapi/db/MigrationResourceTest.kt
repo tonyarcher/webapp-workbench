@@ -82,4 +82,17 @@ class MigrationResourceTest {
         assertTrue(sql.contains("window_started_at"))
         assertTrue(sql.contains("hits"))
     }
+
+    @Test
+    fun fediverseMigrationIsOnClasspath() {
+        val url = Thread.currentThread().contextClassLoader
+            .getResource("db/migration/V19__fediverse.sql")
+        assertNotNull(url)
+        val sql = url.readText()
+        assertTrue(sql.contains("CREATE TABLE fediverse_identities"))
+        assertTrue(sql.contains("CREATE TABLE fediverse_pending"))
+        assertTrue(sql.contains("UNIQUE (host, remote_account_id)"))
+        assertTrue(sql.contains("ON DELETE CASCADE"))
+        assertTrue(!sql.contains("access_token"))
+    }
 }

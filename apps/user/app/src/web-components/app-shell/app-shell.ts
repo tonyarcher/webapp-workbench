@@ -1,4 +1,5 @@
 import { createShellRoot, renderShell } from './app-shell-render';
+import { fediverseLanding, loadFediverse, submitFediverse } from './app-shell-fediverse';
 import '../login-form/login-form';
 import '../totp-form/totp-form';
 import {
@@ -72,6 +73,7 @@ export class AppShell extends HTMLElement {
     abort: AbortController | null = null;
     csrf = '';
     returnTo: string | null = null;
+    fediverseOn = false;
 
     root: ShadowRoot;
 
@@ -104,18 +106,40 @@ export class AppShell extends HTMLElement {
         try {
             this.csrf = (await this.loadCsrf(signal)) ?? '';
             if (!this.isConnected) return;
+            this.fediverseOn = await loadFediverse(signal);
+            if (!this.isConnected) return;
             const me = await this.loadMe(signal);
             if (!this.isConnected) return;
             if (me) {
                 this.signedIn(me.username, me.totpEnabled, me.passkeyCount);
                 return;
             }
-            this.view = 'form';
+            this.afterSignOut();
         } catch {
             if (!this.isConnected) return;
             this.view = 'form';
         }
         this.render();
+    }
+
+    /**
+     * Landing state after a sign-out, a fresh visit, or a fediverse callback.
+     * The callback shape lives in `./app-shell-fediverse`; nothing from the
+     * query is rendered.
+     */
+    private afterSignOut(): void {
+        const landing = fediverseLanding(location.search);
+        if (landing === null) {
+            this.view = 'form';
+            return;
+        }
+        if (landing.view === 'totp') {
+            this.view = 'totp';
+            this.error = '';
+            return;
+        }
+        this.view = 'form';
+        this.error = landing.error;
     }
 
     private signedIn(username: string, totpEnabled: boolean, passkeyCount = 0): void {
@@ -158,6 +182,12 @@ export class AppShell extends HTMLElement {
         return readMe(body);
     }
 
+    onFediverse = (event: CustomEvent<{ host: string }>): void => {
+        const signal = this.abort?.signal;
+        if (!signal) return;
+        void submitFediverse(this, event.detail.host, signal).catch(() => {});
+    };
+
     onMode = (event: CustomEvent<{ mode: 'login' | 'register' }>): void => {
         this.mode = event.detail.mode;
         this.error = '';
@@ -170,7 +200,7 @@ export class AppShell extends HTMLElement {
         void this.submitPassword(event.detail, signal).catch(() => {});
     };
 
-    private failNetwork(): void {
+    failNetwork(): void {
         if (!this.isConnected) return;
         this.busy = false;
         this.error = 'network error';
@@ -447,11 +477,7 @@ export class AppShell extends HTMLElement {
         this.applyAuthResult(this.username, finish);
     }
 
-    private async postJson(
-        url: string,
-        payload: unknown,
-        signal: AbortSignal,
-    ): Promise<{ ok: boolean; body: unknown }> {
+    async postJson(url: string, payload: unknown, signal: AbortSignal): Promise<{ ok: boolean; body: unknown }> {
         const response = await fetch(url, {
             method: 'POST',
             signal,

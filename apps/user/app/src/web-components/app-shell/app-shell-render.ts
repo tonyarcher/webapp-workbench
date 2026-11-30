@@ -68,8 +68,10 @@ function loginBody(shell: any): HTMLElement {
     form.mode = shell.mode;
     form.error = shell.error;
     form.busy = shell.busy;
+    form.fediverseOn = shell.fediverseOn === true;
     form.addEventListener('account-submit', (e: Event) => shell.onSubmit(e));
     form.addEventListener('account-mode', (e: Event) => shell.onMode(e));
+    form.addEventListener('fediverse-submit', (e: Event) => shell.onFediverse(e));
 
     const switchP = document.createElement('p');
     switchP.className = 'switch';

@@ -1,12 +1,18 @@
 package userapi.config
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import userapi.Settings
 import userapi.accounts.AccountServices
 import userapi.accounts.AccountStore
+import userapi.accounts.FediverseClient
+import userapi.accounts.FediverseService
+import userapi.accounts.FediverseStore
+import userapi.accounts.JdkFediverseClient
 import userapi.accounts.JpaAccountStore
 import userapi.accounts.JpaChallengeStore
+import userapi.accounts.JpaFediverseStore
 import userapi.accounts.JpaOAuthStore
 import userapi.accounts.JpaPasskeyStore
 import userapi.accounts.JpaTotpStore
@@ -26,6 +32,8 @@ import userapi.http.RateLimitCounter
 import userapi.http.RateLimiter
 import userapi.persist.AuthCodeRepo
 import userapi.persist.BackupCodeRepo
+import userapi.persist.FediverseIdentityRepo
+import userapi.persist.FediversePendingRepo
 import userapi.persist.JpaRateLimitStore
 import userapi.persist.LoginChallengeRepo
 import userapi.persist.OAuthClientRepo
@@ -38,7 +46,11 @@ import userapi.persist.SigningKeyRepo
 import userapi.persist.UserRepo
 import userapi.persist.WebauthnChallengeRepo
 import userapi.settingsFromEnv
+import java.net.InetAddress
+import java.net.http.HttpClient
+import java.net.http.HttpResponse
 import java.time.Clock
+import java.time.Duration
 import javax.sql.DataSource
 
 @Configuration
@@ -116,6 +128,7 @@ class StoreConfig {
         oauthService: OAuthService,
         rateLimitCounter: RateLimitCounter,
         clock: Clock,
+        fediverse: FediverseService,
     ): AccountServices = AccountServices(
         store = accountStore,
         hasher = Argon2Hasher(),
@@ -125,5 +138,54 @@ class StoreConfig {
         totp = Rfc6238Totp(),
         passkeys = passkeyService,
         oauth = oauthService,
+        fediverse = fediverse,
     )
+}
+
+@Configuration
+class StoreConfigFediverse {
+    @Bean
+    fun fediverseClient(mapper: ObjectMapper): FediverseClient {
+        // One shared client: 5 s connect, 10 s read, never follow redirects.
+        // `fetch` closes over it so every request inherits those limits.
+        val http = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(CONNECT_TIMEOUT_SEC))
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .build()
+        return JdkFediverseClient(
+            mapper = mapper,
+            readTimeout = Duration.ofSeconds(READ_TIMEOUT_SEC),
+            fetch = { request -> http.send(request, HttpResponse.BodyHandlers.ofInputStream()) },
+            resolveAddresses = { host -> InetAddress.getAllByName(host) },
+        )
+    }
+
+    @Bean
+    fun fediverseStore(
+        fediversePendingRepo: FediversePendingRepo,
+        fediverseIdentityRepo: FediverseIdentityRepo,
+    ): FediverseStore = JpaFediverseStore(fediversePendingRepo, fediverseIdentityRepo)
+
+    @Bean
+    fun fediverseService(
+        fediverseClient: FediverseClient,
+        fediverseStore: FediverseStore,
+        accountStore: AccountStore,
+        totpStore: TotpStore,
+        clock: Clock,
+        settings: Settings,
+    ): FediverseService = FediverseService(
+        client = fediverseClient,
+        fediverseStore = fediverseStore,
+        accountStore = accountStore,
+        hasher = Argon2Hasher(),
+        totpStore = totpStore,
+        clock = clock,
+        publicBase = settings.publicBase,
+    )
+
+    private companion object {
+        const val CONNECT_TIMEOUT_SEC: Long = 5
+        const val READ_TIMEOUT_SEC: Long = 10
+    }
 }

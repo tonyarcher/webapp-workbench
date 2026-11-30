@@ -4,6 +4,7 @@ export class LoginForm extends HTMLElement {
     private _mode: 'login' | 'register' = 'login';
     private _error = '';
     private _busy = false;
+    private _fediverseOn = false;
     private readonly root: ShadowRoot;
 
     constructor() {
@@ -41,6 +42,15 @@ export class LoginForm extends HTMLElement {
         this.render();
     }
 
+    get fediverseOn(): boolean {
+        return this._fediverseOn;
+    }
+    set fediverseOn(value: boolean) {
+        if (this._fediverseOn === value) return;
+        this._fediverseOn = value;
+        this.render();
+    }
+
     connectedCallback(): void {
         this.render();
     }
@@ -50,6 +60,8 @@ export class LoginForm extends HTMLElement {
             (this.root.querySelector('input[name="username"]') as HTMLInputElement | null)?.value ?? '';
         const existingPassword =
             (this.root.querySelector('input[name="password"]') as HTMLInputElement | null)?.value ?? '';
+        const existingHost =
+            (this.root.querySelector('input[name="instance"]') as HTMLInputElement | null)?.value ?? '';
         while (this.root.childNodes.length > 1) this.root.removeChild(this.root.lastChild!);
         const register = this._mode === 'register';
         const form = document.createElement('form');
@@ -128,6 +140,54 @@ export class LoginForm extends HTMLElement {
         switchP.appendChild(switchBtn);
 
         this.root.append(form, switchP);
+        if (this._fediverseOn) this.root.appendChild(this.fediverseSection(existingHost));
+    }
+
+    /**
+     * The fediverse sign-in control: an instance field plus a button that asks
+     * the API for an authorize URL and follows it. The API registers a per-login
+     * app at the instance; no token ever reaches this element.
+     */
+    private fediverseSection(existingHost: string): HTMLElement {
+        const wrap = document.createElement('div');
+        wrap.className = 'fediverse';
+        const or = document.createElement('p');
+        or.className = 'or';
+        or.textContent = 'or';
+        const fedForm = document.createElement('form');
+        fedForm.className = 'form';
+        fedForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const target = event.target;
+            if (!(target instanceof HTMLFormElement)) return;
+            const data = new FormData(target);
+            this.dispatchEvent(
+                new CustomEvent('fediverse-submit', {
+                    detail: { host: String(data.get('instance') ?? '') },
+                    bubbles: true,
+                    composed: true,
+                }),
+            );
+        });
+        const hostLabel = document.createElement('label');
+        hostLabel.className = 'field';
+        hostLabel.textContent = 'Instance';
+        const hostInput = document.createElement('input');
+        hostInput.name = 'instance';
+        hostInput.autocomplete = 'off';
+        hostInput.placeholder = 'mastodon.social';
+        hostInput.required = true;
+        hostInput.maxLength = 253;
+        hostInput.value = existingHost;
+        hostLabel.appendChild(hostInput);
+        const submit = document.createElement('button');
+        submit.className = 'submit';
+        submit.type = 'submit';
+        submit.disabled = this._busy;
+        submit.textContent = 'Continue with fediverse';
+        fedForm.append(hostLabel, submit);
+        wrap.append(or, fedForm);
+        return wrap;
     }
 }
 

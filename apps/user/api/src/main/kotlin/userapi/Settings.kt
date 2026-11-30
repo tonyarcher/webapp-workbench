@@ -63,7 +63,18 @@ data class Settings(
     val swaggerEnabled: Boolean = false,
     /** Audience of the MCP tokens issued for the reader. */
     val mcpAudience: String = "times-up",
-)
+) {
+    /**
+     * Fediverse login is offered only when this service's browser-facing base is
+     * HTTPS or loopback. Mastodon rejects non-HTTPS redirect URIs except
+     * localhost, so on a plain-HTTP non-loopback base the control is hidden and
+     * the routes refuse. The callback is `<publicBase>/external/fediverse/callback`.
+     */
+    val fediverseLoginEnabled: Boolean
+        get() = runCatching { originOf(publicBase) }
+            .getOrNull()
+            ?.let { it.startsWith("https://") || isLoopback(it) } ?: false
+}
 
 fun settingsFromEnv(env: Map<String, String>): Settings {
     val port = env["PORT"]?.toIntOrNull() ?: 3000

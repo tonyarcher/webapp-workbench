@@ -54,6 +54,50 @@ export function passkeyLoginFinishUrl(): string {
     return `${USER_API_PREFIX}/passkey/login/finish`;
 }
 
+export function fediverseConfigUrl(): string {
+    return `${USER_API_PREFIX}/external/fediverse/config`;
+}
+
+export function fediverseStartUrl(): string {
+    return `${USER_API_PREFIX}/external/fediverse/start`;
+}
+
+export function readFediverseConfig(body: unknown): boolean {
+    if (typeof body !== 'object' || body === null || !('enabled' in body)) return false;
+    return body.enabled === true;
+}
+
+export function readFediverseStart(body: unknown): string | null {
+    if (typeof body !== 'object' || body === null || !('authorizeUrl' in body)) return null;
+    const url = body.authorizeUrl;
+    return typeof url === 'string' && url.length > 0 ? url : null;
+}
+
+/**
+ * The authorize URL the API returned, only if it is safe to follow. The API
+ * builds it from a validated instance host, but the browser is the last line
+ * of defence: https always, http only to loopback (dev). Anything else —
+ * including a relative path, which would keep the user on this site — is
+ * refused.
+ */
+export function safeAuthorizeUrl(raw: string | null): string | null {
+    if (raw === null || raw === '') return null;
+    let url: URL;
+    try {
+        url = new URL(raw);
+    } catch {
+        return null;
+    }
+    if (url.protocol === 'https:') return raw;
+    if (
+        url.protocol === 'http:' &&
+        (url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]')
+    ) {
+        return raw;
+    }
+    return null;
+}
+
 export function isHealthOk(body: unknown): boolean {
     if (typeof body !== 'object' || body === null || !('ok' in body)) return false;
     return body.ok === true;

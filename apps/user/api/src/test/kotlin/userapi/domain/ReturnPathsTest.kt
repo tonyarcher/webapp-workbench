@@ -27,4 +27,15 @@ class ReturnPathsTest {
         assertNull(safeReturnPath("/foo://bar"))
         assertNull(safeReturnPath("/ok\u001f"))
     }
+
+    @Test
+    fun acceptsOAuthLengthPaths() {
+        // The ceiling matches the app's 1024: a full OAuth authorize URL
+        // measured 287, so a 300-char same-origin path must survive.
+        val long = "/" + "a".repeat(299)
+        assertEquals(300, long.length)
+        assertEquals(long, safeReturnPath(long))
+        assertEquals("/" + "a".repeat(1023), safeReturnPath("/" + "a".repeat(1023)))
+        assertNull(safeReturnPath("/" + "a".repeat(1024)))
+    }
 }

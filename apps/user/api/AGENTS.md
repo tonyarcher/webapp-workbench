@@ -31,6 +31,10 @@ Kotlin.
   two replicas interleave a read and a write and each allow a request.
 - CSRF is the `wb_csrf` cookie plus an `X-CSRF-Token` header on POSTs, enforced by
   a Spring Security filter chain. Do not bypass the chain per route.
+- Fediverse sign-in is a login connection, not a second issuer: the instance is
+  validated once per sign-in and forgotten. Identity is keyed on
+  `(host, remote_account_id)` in `fediverse_identities`; never store a fediverse
+  token, and never link by username alone.
 - JSON stdout logs carry `service` = `user-api`. **Never log a password or a
   session token.**
 - Detekt floors live in `detekt.yml`. Line length is deliberately not one of

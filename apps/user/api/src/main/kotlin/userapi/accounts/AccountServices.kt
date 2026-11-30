@@ -16,6 +16,7 @@ data class AccountServices(
     val totp: TotpEngine = Rfc6238Totp(),
     val passkeys: PasskeyService? = null,
     val oauth: OAuthService? = null,
+    val fediverse: FediverseService? = null,
 ) {
     val dummyHash: String by lazy { hasher.hash("not-a-real-password") }
 }

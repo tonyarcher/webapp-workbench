@@ -233,4 +233,16 @@ class SettingsBranchTest {
             requirePublicOriginAllowed("https://localhost.evil.example/user-api", setOf("https://workbench.lan"))
         }
     }
+
+    @Test
+    fun fediverseLoginNeedsHttpsOrLoopback() {
+        // Mastodon rejects non-HTTPS redirect URIs except localhost, so the
+        // control is hidden on a plain-HTTP non-loopback base.
+        assertTrue(settingsForTest(publicBase = "https://workbench.lan/user-api").fediverseLoginEnabled)
+        assertTrue(settingsForTest(publicBase = "http://localhost:3000").fediverseLoginEnabled)
+        assertTrue(settingsForTest(publicBase = "http://127.0.0.1:3000").fediverseLoginEnabled)
+        assertEquals(false, settingsForTest(publicBase = "http://10.0.0.63/user-api").fediverseLoginEnabled)
+        assertEquals(false, settingsForTest(publicBase = "http://workbench.lan/user-api").fediverseLoginEnabled)
+        assertEquals(false, settingsForTest(publicBase = "::::").fediverseLoginEnabled)
+    }
 }

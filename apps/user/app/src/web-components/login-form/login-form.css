@@ -50,6 +50,19 @@
     margin: 12px 0 0;
 }
 
+.fediverse {
+    margin-top: 16px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+}
+
+.or {
+    margin: 0 0 12px;
+    color: var(--text-soft);
+    font-size: 13px;
+    text-align: center;
+}
+
 .link {
     border: 0;
     background: transparent;

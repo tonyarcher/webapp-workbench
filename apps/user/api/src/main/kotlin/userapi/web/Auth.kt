@@ -16,7 +16,8 @@ import java.util.UUID
 /** A forwarded client IP is truncated before it is used as a rate-limit key. */
 private const val MAX_IP_CHARS = 64
 
-class ApiException(val status: HttpStatusCode, val type: String, message: String) : RuntimeException(message)
+class ApiException(val status: HttpStatusCode, val type: String, message: String, cause: Throwable? = null) :
+    RuntimeException(message, cause)
 
 class OAuthTokenException(val error: String) : RuntimeException(error)
 

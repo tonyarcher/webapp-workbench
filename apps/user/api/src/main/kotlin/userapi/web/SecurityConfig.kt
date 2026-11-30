@@ -64,10 +64,20 @@ class SecurityConfig(
         reg.requestMatchers(HttpMethod.GET, "/actuator/**").permitAll()
         reg.requestMatchers(HttpMethod.POST, "/register").permitAll()
         reg.requestMatchers(HttpMethod.POST, "/login").permitAll()
+        permitFediverse(reg)
         reg.requestMatchers(HttpMethod.POST, "/login/totp").permitAll()
         reg.requestMatchers(HttpMethod.POST, "/logout").permitAll()
         reg.requestMatchers(HttpMethod.POST, "/totp/**").permitAll()
         reg.requestMatchers(HttpMethod.POST, "/passkey/**").permitAll()
+        permitOAuth(reg)
+        reg.anyRequest().authenticated()
+    }
+
+    // Fediverse login: public, rate-limited `start`; `callback` is a top-level
+    // cross-site GET from the instance, which SameSite=Lax session cookies allow.
+    private fun permitOAuth(
+        reg: AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry,
+    ) {
         reg.requestMatchers(HttpMethod.GET, "/oauth/authorize").permitAll()
         reg.requestMatchers(HttpMethod.POST, "/oauth/token").permitAll()
         reg.requestMatchers(HttpMethod.GET, "/oauth/jwks").permitAll()
@@ -77,7 +87,14 @@ class SecurityConfig(
         // an absent or invalid token still answers 401 from the handler.
         reg.requestMatchers(HttpMethod.GET, "/.well-known/openid-configuration").permitAll()
         reg.requestMatchers(HttpMethod.GET, "/oauth/userinfo").permitAll()
-        reg.anyRequest().authenticated()
+    }
+
+    private fun permitFediverse(
+        reg: AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry,
+    ) {
+        reg.requestMatchers(HttpMethod.GET, "/external/fediverse/config").permitAll()
+        reg.requestMatchers(HttpMethod.POST, "/external/fediverse/start").permitAll()
+        reg.requestMatchers(HttpMethod.GET, "/external/fediverse/callback").permitAll()
     }
 
     private fun sessionEntryPoint(): AuthenticationEntryPoint =

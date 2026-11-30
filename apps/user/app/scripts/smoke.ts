@@ -1,5 +1,7 @@
 import {
     csrfUrl,
+    fediverseConfigUrl,
+    fediverseStartUrl,
     healthzUrl,
     isHealthOk,
     loginTotpUrl,
@@ -10,14 +12,24 @@ import {
     readBackupCodes,
     readCsrf,
     readErr,
+    readFediverseConfig,
+    readFediverseStart,
     readMe,
     readPasskeyBegin,
     readTotpBegin,
+    safeAuthorizeUrl,
     totpBeginUrl,
     totpRequired,
     USER_API_PREFIX,
 } from '../src/services/api.ts';
 import { returnPathFromSearch, safeReturnPath } from '../src/services/return-path.ts';
+import {
+    fediverseErrorMessage,
+    fediverseLanding,
+    loadFediverse,
+    submitFediverse,
+} from '../src/web-components/app-shell/app-shell-fediverse.ts';
+import type { FediverseHost } from '../src/web-components/app-shell/app-shell-fediverse.ts';
 import { b64urlRoundTrip } from '../src/services/webauthn.ts';
 
 function assert(cond: boolean, msg: string): asserts cond {
@@ -45,6 +57,162 @@ assert(readBackupCodes({ backupCodes: ['AAAA'] })?.[0] === 'AAAA', 'backup codes
 assert(passkeyRegisterBeginUrl() === '/user-api/passkey/register/begin', 'passkey register begin');
 assert(passkeyLoginBeginUrl() === '/user-api/passkey/login/begin', 'passkey login begin');
 assert(readPasskeyBegin({ requestId: 'r', options: { publicKey: {} } })?.requestId === 'r', 'passkey begin');
+assert(fediverseConfigUrl() === '/user-api/external/fediverse/config', 'fediverse config url');
+assert(fediverseStartUrl() === '/user-api/external/fediverse/start', 'fediverse start url');
+assert(readFediverseConfig({ enabled: true }) === true, 'fediverse config on');
+assert(readFediverseConfig({ enabled: false }) === false, 'fediverse config off');
+assert(readFediverseConfig({}) === false, 'fediverse config missing');
+assert(readFediverseConfig(null) === false, 'fediverse config null');
+assert(
+    readFediverseStart({ authorizeUrl: 'https://mastodon.social/oauth/authorize?x=1' }) ===
+        'https://mastodon.social/oauth/authorize?x=1',
+    'fediverse start url read',
+);
+assert(readFediverseStart({}) === null, 'fediverse start missing');
+assert(readFediverseStart({ authorizeUrl: '' }) === null, 'fediverse start empty');
+// The browser is the last line of defence: only https, or http to loopback.
+assert(
+    safeAuthorizeUrl('https://mastodon.social/oauth/authorize?x=1') === 'https://mastodon.social/oauth/authorize?x=1',
+    'authorize https allowed',
+);
+assert(
+    safeAuthorizeUrl('http://localhost:3000/oauth/authorize') === 'http://localhost:3000/oauth/authorize',
+    'authorize loopback allowed',
+);
+assert(safeAuthorizeUrl('http://10.0.0.63/oauth/authorize') === null, 'authorize lan http refused');
+assert(safeAuthorizeUrl('/user-api/external/fediverse/callback') === null, 'authorize relative refused');
+assert(safeAuthorizeUrl('javascript:alert(1)') === null, 'authorize scheme refused');
+assert(safeAuthorizeUrl('') === null, 'authorize empty refused');
+assert(safeAuthorizeUrl(null) === null, 'authorize null refused');
+
+// The shell helpers behind the fediverse control. Pure except for the fetch
+// and location seams, which are stubbed here the way the e2e stubs the API.
+assert(fediverseErrorMessage('host').includes('instance name'), 'fediverse host error');
+assert(fediverseErrorMessage('state').includes('expired'), 'fediverse state error');
+assert(fediverseErrorMessage('remote').includes('reach'), 'fediverse remote error');
+assert(fediverseErrorMessage('denied').includes('did not approve'), 'fediverse denied error');
+assert(fediverseErrorMessage('disabled').includes('not available'), 'fediverse disabled error');
+assert(fediverseErrorMessage('bogus').includes('failed'), 'fediverse unknown error');
+assert(fediverseLanding('') === null, 'plain visit has no landing');
+assert(fediverseLanding('?return=/times-up/') === null, 'plain return has no landing');
+assert(fediverseLanding('?fediverse_totp=1')?.view === 'totp', 'totp callback lands on the code prompt');
+const landingErr = fediverseLanding('?fediverse_error=remote&return=/times-up/');
+assert(landingErr?.view === 'form', 'error callback lands on the form');
+assert(
+    landingErr !== null && landingErr.view === 'form' && landingErr.error.includes('reach'),
+    'error callback carries a fixed message',
+);
+assert(fediverseLanding('?fediverse_totp=1&fediverse_error=denied')?.view === 'form', 'an error wins over a totp flag');
+
+const signal = new AbortController().signal;
+const realFetch = globalThis.fetch;
+async function withFetch(
+    stub: (url: string | URL | Request) => Promise<Response>,
+    body: () => Promise<void> | void,
+): Promise<void> {
+    globalThis.fetch = stub as typeof fetch;
+    try {
+        await body();
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+}
+function jsonResponse(ok: boolean, payload: unknown): Response {
+    return { ok, json: async () => payload } as Response;
+}
+await withFetch(
+    async () => jsonResponse(true, { enabled: true }),
+    async () => {
+        assert((await loadFediverse(signal)) === true, 'fediverse offered');
+    },
+);
+await withFetch(
+    async () => jsonResponse(true, {}),
+    async () => {
+        assert((await loadFediverse(signal)) === false, 'fediverse config without flag');
+    },
+);
+await withFetch(
+    async () => jsonResponse(false, {}),
+    async () => {
+        assert((await loadFediverse(signal)) === false, 'fediverse http error hides the control');
+    },
+);
+await withFetch(
+    async () => {
+        throw new Error('down');
+    },
+    async () => {
+        assert((await loadFediverse(signal)) === false, 'fediverse network error hides the control');
+    },
+);
+
+let assigned: string | null = null;
+globalThis.location = {
+    assign: (url: string): void => {
+        assigned = url;
+    },
+} as unknown as Location;
+function fediverseTestHost(
+    result: { ok: boolean; body: unknown } | 'throw',
+    connected = true,
+): FediverseHost & { failed: boolean; renders: number; posted: unknown } {
+    const host = {
+        csrf: 'test-csrf',
+        returnTo: '/times-up/',
+        busy: false,
+        error: '',
+        isConnected: connected,
+        failed: false,
+        renders: 0,
+        posted: null as unknown,
+        render(): void {
+            host.renders += 1;
+        },
+        failNetwork(): void {
+            host.failed = true;
+            host.busy = false;
+            host.error = 'network error';
+            host.render();
+        },
+        postJson(url: string, payload: unknown): Promise<{ ok: boolean; body: unknown }> {
+            assert(url === fediverseStartUrl(), 'fediverse posts to start');
+            host.posted = payload;
+            if (result === 'throw') throw new Error('down');
+            return Promise.resolve(result);
+        },
+    };
+    return host;
+}
+assigned = null;
+await submitFediverse(
+    fediverseTestHost({ ok: true, body: { authorizeUrl: 'https://mastodon.social/oauth/authorize?x=1' } }),
+    'mastodon.social',
+    signal,
+);
+assert(assigned === 'https://mastodon.social/oauth/authorize?x=1', 'fediverse follows the authorize url');
+await submitFediverse(fediverseTestHost({ ok: true, body: {} }), 'mastodon.social', signal);
+assert(assigned === 'https://mastodon.social/oauth/authorize?x=1', 'fediverse missing url assigns nothing');
+{
+    const host = fediverseTestHost({ ok: false, body: { err: { type: 'x', message: 'bad host' } } });
+    await submitFediverse(host, 'mastodon.social', signal);
+    assert(host.error === 'bad host', 'fediverse start failure surfaces');
+    assert(host.busy === false, 'fediverse failure releases the form');
+}
+{
+    const host = fediverseTestHost('throw');
+    await submitFediverse(host, 'mastodon.social', signal);
+    assert(host.failed && host.error === 'network error', 'fediverse network failure');
+}
+{
+    assigned = null;
+    await submitFediverse(
+        fediverseTestHost({ ok: true, body: { authorizeUrl: 'https://mastodon.social/oauth/authorize?x=1' } }, false),
+        'mastodon.social',
+        signal,
+    );
+    assert(assigned === null, 'torn-down shell assigns nothing');
+}
 assert(b64urlRoundTrip('YQ') === 'YQ', 'b64url roundtrip');
 assert(
     readErr({ err: { type: 'unauthorized', message: 'invalid credentials' } }) === 'invalid credentials',
