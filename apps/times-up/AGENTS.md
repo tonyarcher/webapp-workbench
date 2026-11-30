@@ -12,3 +12,8 @@ Times Up product: reader UI (`app`) plus JSON API and feed poller (`api`). Root
   signs in, and the API identifies a user from the JWT subject — there is no
   per-browser cookie.
 - Work on both halves together: `python deploy.py apps/times-up`, `python build.py apps/times-up`.
+- Comment on the relevant GitHub issue with progress, noteworthy findings,
+  stale assumptions, and important tradeoffs as they arise, and say how to
+  verify the changes.
+- Once pushed and deployed, move the relevant GitHub issue to in review for
+  a manual person tester.

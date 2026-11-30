@@ -199,6 +199,116 @@ describe('today reading view', () => {
         }
     });
 
+    it('VIEW1: groups capped per-folder sections, honors exclusions, refreshes on events', async () => {
+        const folderA: Folder = { id: 'fa', title: 'World', createdAt: 1 };
+        const folderB: Folder = { id: 'fb', title: 'Tech', createdAt: 2 };
+        const feedA: Feed = {
+            id: 'feeda',
+            title: 'Reuters',
+            url: 'https://a.example',
+            folderIds: ['fa'],
+            unread: 0,
+            addedAt: 1,
+        };
+        const feedB: Feed = {
+            id: 'feedb',
+            title: 'The Verge',
+            url: 'https://b.example',
+            folderIds: ['fb'],
+            unread: 0,
+            addedAt: 1,
+        };
+        const now = Date.now();
+        let articles: Article[] = [
+            { ...article, id: 'a1', feedId: 'feeda', title: 'A hot 1', hot: 9, published: now },
+            { ...article, id: 'a2', feedId: 'feeda', title: 'A hot 2', hot: 8, published: now },
+            { ...article, id: 'a3', feedId: 'feeda', title: 'A cold', hot: 1, published: now },
+            { ...article, id: 'a4', feedId: 'feeda', title: 'A lowest', hot: 0, published: now },
+            { ...article, id: 'b1', feedId: 'feedb', title: 'B story', hot: 5, published: now },
+        ];
+        localStorage.setItem(
+            'times-up:today-settings',
+            JSON.stringify({ excludedFolderIds: [], perFolder: 3, unreadOnly: false, listView: 'headline' }),
+        );
+        globalThis.fetch = async (input: RequestInfo | URL) => {
+            const url = String(input);
+            if (url.includes('/library/folders')) return json({ folders: [folderA, folderB], savedSearches: [] });
+            if (url.includes('/library/feeds')) return json({ feeds: [feedA, feedB] });
+            if (url.includes('/library/counts')) return json({ counts: {} });
+            if (url.includes('/saved-articles')) return json({ items: [] });
+            if (url.includes('/interests/lane')) return json({ builtAt: 1, rows: [] });
+            if (url.includes('/articles/state')) return json({ ok: true, updated: 1 });
+            if (url.includes('/articles?')) return json({ items: articles, nextCursor: null });
+            if (url.includes('/excerpt')) return json({ excerpt: '' });
+            return json({});
+        };
+
+        const view = document.createElement('today-view');
+        document.body.appendChild(view);
+        try {
+            await waitFor(() => view.shadowRoot!.querySelectorAll('.today-section').length === 2);
+            const root = view.shadowRoot!;
+            // Sections follow sidebar order.
+            expect([...root.querySelectorAll('.section-head')].map((n) => n.textContent)).to.deep.equal([
+                'World',
+                'Tech',
+            ]);
+            // Per-folder cap holds; the hottest rows in each folder win.
+            const sections = [...root.querySelectorAll('.today-section')];
+            expect(sections[0]!.querySelector('.section-articles')!.children.length).to.equal(3);
+            expect(sections[1]!.querySelector('.section-articles')!.children.length).to.equal(1);
+            expect(sections[0]!.querySelector('.title')?.textContent).to.equal('A hot 1');
+            expect(root.textContent).to.not.contain('A lowest');
+
+            // Excluded folders are absent after a settings change.
+            localStorage.setItem(
+                'times-up:today-settings',
+                JSON.stringify({ excludedFolderIds: ['fb'], perFolder: 3, unreadOnly: false, listView: 'headline' }),
+            );
+            window.dispatchEvent(new CustomEvent('today-settings-changed'));
+            await waitFor(() => view.shadowRoot!.querySelectorAll('.today-section').length === 1);
+            expect(view.shadowRoot!.querySelector('.section-head')?.textContent).to.equal('World');
+
+            // Live refresh on article-read.
+            articles = [...articles, { ...article, id: 'a5', feedId: 'feeda', title: 'Fresh read', hot: 100 }];
+            window.dispatchEvent(new Event('article-read'));
+            await waitFor(() => Boolean(view.shadowRoot!.textContent?.includes('Fresh read')));
+
+            // Live refresh on feeds-refreshed.
+            articles = [...articles, { ...article, id: 'a6', feedId: 'feeda', title: 'Fresh feed', hot: 101 }];
+            window.dispatchEvent(new Event('feeds-refreshed'));
+            await waitFor(() => Boolean(view.shadowRoot!.textContent?.includes('Fresh feed')));
+        } finally {
+            view.remove();
+        }
+    });
+
+    it('VIEW1: shows empty-day copy when nothing is unread today', async () => {
+        globalThis.fetch = async (input: RequestInfo | URL) => {
+            const url = String(input);
+            if (url.includes('/library/folders')) return json({ folders: [folder], savedSearches: [] });
+            if (url.includes('/library/feeds')) return json({ feeds: [feed] });
+            if (url.includes('/library/counts')) return json({ counts: {} });
+            if (url.includes('/saved-articles')) return json({ items: [] });
+            if (url.includes('/interests/lane')) return json({ builtAt: 1, rows: [] });
+            if (url.includes('/articles?')) return json({ items: [], nextCursor: null });
+            if (url.includes('/excerpt')) return json({ excerpt: '' });
+            return json({});
+        };
+
+        const view = document.createElement('today-view');
+        document.body.appendChild(view);
+        try {
+            await waitFor(() =>
+                Boolean(view.shadowRoot!.querySelector('.empty')?.textContent?.includes('Nothing unread today')),
+            );
+            expect(view.shadowRoot!.querySelector('.empty')?.textContent).to.contain('Nothing unread today');
+            expect(view.shadowRoot!.querySelectorAll('.today-section').length).to.equal(0);
+        } finally {
+            view.remove();
+        }
+    });
+
     it('keeps the other view modes available', async () => {
         const view = document.createElement('today-view');
         document.body.appendChild(view);
