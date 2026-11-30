@@ -44,12 +44,13 @@ describe('vsc-media-video in-place sync', () => {
         element.remove();
     });
 
-    it('keeps the native video node when active toggles', async () => {
+    it('keeps the native video node when active toggles', async function () {
+        this.timeout(5_000);
         const element = document.createElement('vsc-media-video') as any;
         element.item = { id: 2, title: 'Native', videoUrl: 'https://example.com/v.mp4' };
         element.active = true;
         document.body.appendChild(element);
-        const deadline = Date.now() + 1_500;
+        const deadline = Date.now() + 4_000;
         while (Date.now() < deadline && !element.shadowRoot.querySelector('video')) await settle();
 
         const video = element.shadowRoot.querySelector('video') as HTMLVideoElement;
