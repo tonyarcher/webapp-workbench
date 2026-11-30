@@ -11,7 +11,7 @@ class JsonLogTest {
     fun formatsAndFilters() {
         val now = Instant.parse("2026-09-01T00:00:00Z")
         val line = formatLog("radio-api", "info", "listening", mapOf("port" to 3002), "info", now)
-        assertTrue(line!!.contains("\"service\":\"radio-api\""))
+        assertTrue(line!!.contains(""""service":"radio-api""""))
         assertTrue(line.contains("\"port\":3002"))
         assertNull(formatLog("radio-api", "debug", "x", minLevel = "error", now = now))
         assertEquals("info", parseLogLevel("nope"))

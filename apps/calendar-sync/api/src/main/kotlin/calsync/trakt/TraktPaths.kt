@@ -8,7 +8,7 @@ const val TRAKT_HISTORY_PAGE_SIZE = 100
 
 private const val MILLIS_PER_SECOND = 1_000L
 
-private val DATE = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+private val DATE = Regex("""^\d{4}-\d{2}-\d{2}$""")
 
 /** The two collection kinds every data endpoint accepts. Anything else is not proxied. */
 fun isTraktKind(kind: String): Boolean = kind == "shows" || kind == "movies"

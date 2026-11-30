@@ -51,7 +51,7 @@ class RankingTest {
         assertEquals(null, firstImageUrl("<p>no images</p>"))
         assertEquals(
             "https://example.com/l.png",
-            firstImageUrl("<img data-src=\"https://example.com/l.png\" src=\"https://example.com/s.png\">"),
+            firstImageUrl("""<img data-src="https://example.com/l.png" src="https://example.com/s.png">"""),
         )
         assertEquals("https://example.com/s.png", firstImageUrl("<img src=\"https://example.com/s.png\">"))
         assertEquals(

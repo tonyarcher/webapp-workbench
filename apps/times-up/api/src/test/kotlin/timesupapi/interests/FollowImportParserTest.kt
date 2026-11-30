@@ -7,7 +7,14 @@ import org.junit.jupiter.api.Test
 class FollowImportParserTest {
     @Test
     fun parseDedupesAndCounts() {
-        val (report, labels) = FollowImportParser.parse("grid storage\nGrid Storage\n\njunk line that is fine")
+        val (report, labels) = FollowImportParser.parse(
+            """
+            grid storage
+            Grid Storage
+
+            junk line that is fine
+            """.trimIndent(),
+        )
         assertEquals(3, report.count)
         assertEquals(2, report.unique)
         assertEquals(1, report.duplicates)

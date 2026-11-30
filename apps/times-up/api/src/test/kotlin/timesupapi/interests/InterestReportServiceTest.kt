@@ -93,7 +93,9 @@ class InterestReportServiceTest {
     @Test
     fun `text report matches a portable golden and escapes control characters`() {
         assertEquals(goldenText(), service().text(goldenReport()))
-        assertEquals("A\tB\nC\\D", InterestReportSupport.uncell(InterestReportSupport.cell("A\tB\nC\\D")))
+        val control = """A	B
+C\D"""
+        assertEquals(control, InterestReportSupport.uncell(InterestReportSupport.cell(control)))
         assertEquals("\\t", InterestReportSupport.uncell(InterestReportSupport.cell("\\t")))
     }
 
@@ -337,7 +339,15 @@ class InterestReportServiceTest {
     private fun goldenReport() = InterestImportReport(
         generatedAt = 123,
         rows = listOf(
-            InterestReportRow("TOPIC", "A\tB\nC\\D", "a b", "accepted", "manual", 2.0),
+            InterestReportRow(
+                "TOPIC",
+                """A	B
+C\D""",
+                "a b",
+                "accepted",
+                "manual",
+                2.0,
+            ),
             InterestReportRow("SOURCE", "Reuters", "reuters", "disabled", "import", 1.0, "reuters.com", TEST_FEED_URL),
         ),
     )
@@ -345,9 +355,9 @@ class InterestReportServiceTest {
     private fun goldenText() = listOf(
         "version\t1",
         "generatedAt\t123",
-        "kind\tlabel\tkey\tdecision\treason\tweight\thost\tfeedUrl\teditedAt\tlastHitAt\tskippedAt\tskipReason",
-        "TOPIC\tA\\tB\\nC\\\\D\ta b\taccepted\tmanual\t2.0\t\t\t\t\t\t",
-        "SOURCE\tReuters\treuters\tdisabled\timport\t1.0\treuters.com\t" + TEST_FEED_URL + "\t\t\t\t",
+        """kind	label	key	decision	reason	weight	host	feedUrl	editedAt	lastHitAt	skippedAt	skipReason""",
+        """TOPIC	A\tB\nC\\D	a b	accepted	manual	2.0						""",
+        """SOURCE	Reuters	reuters	disabled	import	1.0	reuters.com	""" + TEST_FEED_URL + """				""",
     ).joinToString("\n", postfix = "\n")
 
     private fun reportInterests(feedId: UUID) = listOf(

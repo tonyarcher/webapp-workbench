@@ -33,7 +33,7 @@ class JsonLogBranchTest {
         )
         val text = assertNotNull(line)
         assertTrue(text.contains("\"a\":1"))
-        assertTrue(text.contains("\"service\":\"s\""))
+        assertTrue(text.contains(""""service":"s""""))
     }
 
     @Test
@@ -52,7 +52,7 @@ class JsonLogBranchTest {
             mapOf("nested" to mapOf(1 to "x", "k" to "v", "nil" to null), "list" to listOf(1, 2), "f" to 1.5),
             now = now,
         )
-        assertTrue(line?.contains("\"service\":\"s\"") == true)
+        assertTrue(line?.contains(""""service":"s"""") == true)
         assertTrue(formatLog("s", "info", "m", mapOf("k" to null), now = now) != null)
     }
 }

@@ -28,11 +28,12 @@ fun formatPlaylistTxt(input: TxtInput): String {
 
 private fun txtHeader(input: TxtInput, start: String, end: String): String {
     val weights = input.weights
-    return "${input.stationName} — $start to $end\n" +
-        "seed: ${input.seed}\n" +
-        "hitGravity=${weights.hitGravity} goldLeak=${weights.goldLeak} " +
-        "temperature=${weights.temperature} separation=${weights.separation} " +
-        "powerOrbitMin=${weights.powerOrbitMin}\n\n"
+    return """${input.stationName} — $start to $end
+seed: ${input.seed}
+""" + """hitGravity=${weights.hitGravity} goldLeak=${weights.goldLeak} """ +
+        """temperature=${weights.temperature} separation=${weights.separation} powerOrbitMin=${weights.powerOrbitMin}
+
+"""
 }
 
 private fun ymd(ms: Long, zone: ZoneId): String =

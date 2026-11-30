@@ -203,7 +203,13 @@ class EditionService(
     private fun opinionFor(userId: UUID, sections: List<SectionDraft>): String? {
         val usable = sections.mapNotNull { it.summary }.take(3)
         if (usable.isEmpty()) return null
-        val joined = usable.joinToString("\n\n---\n\n")
+        val joined = usable.joinToString(
+            """
+
+---
+
+""",
+        )
         val prompt = (EDITION_OPINION_PROMPT + "\n\n" + joined).take(aiConfig.maxInputChars)
         return try {
             ai.summarize(userId, EDITION_OPINION_TITLE, prompt, SummaryLength.STANDARD)

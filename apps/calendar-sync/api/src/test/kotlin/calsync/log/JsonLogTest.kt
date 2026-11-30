@@ -22,12 +22,12 @@ class JsonLogTest {
     @Test
     fun lineCarriesServiceLevelMsgAndExtra() {
         val line = formatLog("svc", "info", "hello", mapOf("n" to 3, "gone" to null), now = now)!!
-        assertTrue(line.contains("\"service\":\"svc\""))
-        assertTrue(line.contains("\"level\":\"info\""))
-        assertTrue(line.contains("\"msg\":\"hello\""))
+        assertTrue(line.contains(""""service":"svc""""))
+        assertTrue(line.contains(""""level":"info""""))
+        assertTrue(line.contains(""""msg":"hello""""))
         assertTrue(line.contains("\"n\":3"))
         assertFalse(line.contains("gone"))
-        assertTrue(line.contains("\"ts\":\"2026-10-12T00:00:00.000Z\""))
+        assertTrue(line.contains(""""ts":"2026-10-12T00:00:00.000Z""""))
     }
 
     @Test
@@ -39,9 +39,9 @@ class JsonLogTest {
             mapOf("flag" to true, "name" to "x", "nested" to mapOf("k" to 1)),
             now = now,
         )!!
-        assertTrue(line.contains("\"flag\":true"))
-        assertTrue(line.contains("\"name\":\"x\""))
-        assertTrue(line.contains("\"nested\":{\"k\":1}"))
+        assertTrue(line.contains(""""flag":true"""))
+        assertTrue(line.contains(""""name":"x""""))
+        assertTrue(line.contains(""""nested":{"k":1}"""))
     }
 
     @Test
@@ -74,7 +74,7 @@ class JsonLogTest {
         val (out, err) = captured(ByteArrayOutputStream(), ByteArrayOutputStream()) {
             log("svc", "info", "hello", minLevel = "info")
         }
-        assertTrue(out.contains("\"msg\":\"hello\""))
+        assertTrue(out.contains(""""msg":"hello""""))
         assertTrue(err.isEmpty())
     }
 
@@ -84,7 +84,7 @@ class JsonLogTest {
             log("svc", "error", "bad", minLevel = "info")
         }
         assertTrue(out.isEmpty())
-        assertTrue(err.contains("\"level\":\"error\""))
+        assertTrue(err.contains(""""level":"error""""))
     }
 
     @Test

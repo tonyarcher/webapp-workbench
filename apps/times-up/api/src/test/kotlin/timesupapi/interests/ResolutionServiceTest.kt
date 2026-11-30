@@ -29,7 +29,7 @@ class ResolutionServiceTest {
         "<rss><channel><item><source url=\"https://www.reuters.com\">Reuters</source></item></channel></rss>"
     private val feedXml = "<rss><channel><title>Reuters</title></channel></rss>"
     private val siteHtml =
-        "<html><head><link rel=\"alternate\" type=\"application/rss+xml\" href=\"/feed\" title=\"Reuters\"></head></html>"
+        """<html><head><link rel="alternate" type="application/rss+xml" href="/feed" title="Reuters"></head></html>"""
 
     private fun service(feeds: FeedFetcher, pages: PageFetcher = FakePageFetcher { siteHtml }): ResolutionService =
         ResolutionService(cache, feeds, pages).also {
@@ -106,8 +106,8 @@ class ResolutionServiceTest {
     fun `ambiguous publisher hosts abstain`() {
         whenever(cache.findByLabelKey("apple")).thenReturn(null)
         whenever(cache.save(any<ResolutionCacheEntity>())).thenAnswer { it.getArgument(0) }
-        val xml = "<rss><channel><item><source url=\"https://apple.com\">Apple</source></item>" +
-            "<item><source url=\"https://other.example\">Other</source></item></channel></rss>"
+        val xml = """<rss><channel><item><source url="https://apple.com">Apple</source></item>""" +
+            """<item><source url="https://other.example">Other</source></item></channel></rss>"""
 
         val result = service(FakeFeedFetcher { FetchResult(200, xml) }).resolve("Apple")
 

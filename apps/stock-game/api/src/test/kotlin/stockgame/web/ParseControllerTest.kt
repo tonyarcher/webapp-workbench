@@ -82,9 +82,9 @@ class ParseControllerTest {
         }.andReturn()
 
         assertEquals(200, res.response.status)
-        assertTrue(res.response.contentAsString.contains("\"method\":\"code\""))
+        assertTrue(res.response.contentAsString.contains(""""method":"code""""))
         assertTrue(res.response.contentAsString.contains("\"intent\":false"))
-        assertTrue(res.response.contentAsString.contains("\"symbol\":\"AAPL\""))
+        assertTrue(res.response.contentAsString.contains(""""symbol":"AAPL""""))
         verify(quotas, never()).consume(any(), any(), any())
         verify(provider, never()).parse(any())
     }
@@ -97,7 +97,7 @@ class ParseControllerTest {
         whenever(aiConfig.maxInputChars).thenReturn(8_000)
         whenever(provider.parse(any())).thenReturn(ParsedOrder(true, "buy", "AAPL", 10, "model"))
 
-        assertTrue(postParse("buy 10 AAPL").contains("\"method\":\"model\""))
+        assertTrue(postParse("buy 10 AAPL").contains(""""method":"model""""))
         verify(quotas).consume(any(), any(), any())
     }
 
@@ -108,7 +108,7 @@ class ParseControllerTest {
         whenever(aiConfig.decisionApiKey).thenReturn("")
         whenever(aiConfig.maxInputChars).thenReturn(8_000)
 
-        assertTrue(postParse("buy 10 AAPL").contains("\"method\":\"code\""))
+        assertTrue(postParse("buy 10 AAPL").contains(""""method":"code""""))
         verify(quotas, never()).consume(any(), any(), any())
     }
 
@@ -120,7 +120,7 @@ class ParseControllerTest {
         whenever(aiConfig.maxInputChars).thenReturn(8_000)
         whenever(provider.parse(any())).thenAnswer { throw stockgame.ai.AiException("down") }
 
-        assertTrue(postParse("buy 10 AAPL").contains("\"method\":\"code\""))
+        assertTrue(postParse("buy 10 AAPL").contains(""""method":"code""""))
     }
 
     @Test

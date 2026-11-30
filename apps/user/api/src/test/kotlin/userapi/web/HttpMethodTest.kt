@@ -75,7 +75,7 @@ class HttpMethodTest {
         registerAlice(cookies)
         val wrongMethod = mvc.getWithCookies(cookies, "/logout")
         assertEquals(HttpStatus.METHOD_NOT_ALLOWED.value(), wrongMethod.response.status)
-        assertTrue(wrongMethod.response.contentAsString.contains("\"type\":\"method\""))
+        assertTrue(wrongMethod.response.contentAsString.contains(""""type":"method""""))
         val wrongMedia = postPlain(cookies, "/register")
         assertEquals(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), wrongMedia.response.status)
         assertTrue(wrongMedia.response.contentAsString.contains("unsupported media type"))

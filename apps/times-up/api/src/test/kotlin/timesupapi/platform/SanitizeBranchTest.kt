@@ -27,7 +27,7 @@ class SanitizeBranchTest {
 
     @Test
     fun srcsetSafeAndUnsafe() {
-        val img = "<img src=\"https://example.com/a.png\" srcset=\"%s\">"
+        val img = """<img src="https://example.com/a.png" srcset="%s">"""
         val good = sanitizeHtml(img.format("https://example.com/a.png 1x, https://example.com/b.png 2x"))
         assertTrue(good.contains("srcset"))
         val bad = sanitizeHtml(img.format("javascript:alert(1) 1x"))

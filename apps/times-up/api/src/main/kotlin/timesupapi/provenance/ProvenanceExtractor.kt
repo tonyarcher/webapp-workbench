@@ -21,11 +21,11 @@ data class ExtractedProvenance(val quotes: List<Evidence> = emptyList(), val fig
 object ProvenanceExtractor {
     private val SENTENCE = Regex("(?<=[.!?])\\s+(?=[A-Z0-9\"“])")
     private val QUOTE = Regex(
-        "[\"“][^\"”]{8,}[\"”]|\\b(?:said|says|according to|told|reported|quoted)\\b",
+        """["“][^"”]{8,}["”]|\b(?:said|says|according to|told|reported|quoted)\b""",
         RegexOption.IGNORE_CASE,
     )
     private val FIGURE = Regex(
-        "\\b\\d+(?:[.,]\\d+)?\\s*(?:%|percent\\b|million\\b|billion\\b|trillion\\b|thousand\\b|points?\\b|years?\\b|days?\\b)",
+        """\b\d+(?:[.,]\d+)?\s*(?:%|percent\b|million\b|billion\b|trillion\b|thousand\b|points?\b|years?\b|days?\b)""",
         RegexOption.IGNORE_CASE,
     )
 

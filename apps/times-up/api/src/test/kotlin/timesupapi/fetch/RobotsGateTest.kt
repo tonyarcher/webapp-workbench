@@ -82,7 +82,14 @@ class RobotsGateTest {
     @Test
     fun `leading blanks malformed lines and late agents are handled`() {
         val gate = gate(
-            "\nUser-agent: *\nmalformed\nDisallow: /blocked\nUser-agent: Other\nAllow: /\n\n",
+            """
+User-agent: *
+malformed
+Disallow: /blocked
+User-agent: Other
+Allow: /
+
+""",
         )
         assertFalse(gate.beforeRequest("https://example.com/blocked"))
         assertTrue(gate.beforeRequest("https://example.com/open"))

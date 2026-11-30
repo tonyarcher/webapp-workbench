@@ -40,7 +40,7 @@ class JsonLogBranchTest {
             )
         val text = assertNotNull(line)
         assertTrue(text.contains("\"a\":1"))
-        assertTrue(text.contains("\"service\":\"s\""))
+        assertTrue(text.contains(""""service":"s""""))
     }
 
     @Test

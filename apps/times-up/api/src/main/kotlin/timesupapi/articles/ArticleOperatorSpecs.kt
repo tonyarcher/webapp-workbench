@@ -116,4 +116,4 @@ private fun starredPredicate(
 }
 
 internal fun likeContains(term: String): String =
-    "%${term.lowercase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")}%"
+    """%${term.lowercase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")}%"""

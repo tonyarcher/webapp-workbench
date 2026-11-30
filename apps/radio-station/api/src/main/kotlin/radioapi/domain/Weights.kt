@@ -30,9 +30,9 @@ fun canonicalizeWeights(raw: Map<String, Any?>?): Weights {
     )
 }
 
-fun weightsJson(weights: Weights): String = "{\"hitGravity\":${weights.hitGravity},\"goldLeak\":${weights.goldLeak}," +
-    "\"temperature\":${weights.temperature},\"separation\":${weights.separation}," +
-    "\"powerOrbitMin\":${weights.powerOrbitMin}}"
+fun weightsJson(weights: Weights): String = """{"hitGravity":${weights.hitGravity},"goldLeak":${weights.goldLeak},""" +
+    """"temperature":${weights.temperature},"separation":${weights.separation},""" +
+    """"powerOrbitMin":${weights.powerOrbitMin}}"""
 
 private fun clampInt(value: Any?, min: Int, max: Int, fallback: Int): Int {
     val number = when (value) {

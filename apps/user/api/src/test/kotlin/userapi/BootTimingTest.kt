@@ -54,9 +54,9 @@ class BootTimingTest {
         val line = out.trim()
 
         assertEquals(1, line.lines().size, "exactly one line, got: $out")
-        assertTrue("\"level\":\"info\"" in line, "startup must be info, got: $line")
-        assertTrue("\"msg\":\"ready\"" in line, "msg must be a stable phrase, got: $line")
-        assertTrue("\"service\":\"user-api\"" in line, "service must be set, got: $line")
+        assertTrue(""""level":"info"""" in line, "startup must be info, got: $line")
+        assertTrue(""""msg":"ready"""" in line, "msg must be a stable phrase, got: $line")
+        assertTrue(""""service":"user-api"""" in line, "service must be set, got: $line")
     }
 
     @Test
@@ -84,9 +84,9 @@ class BootTimingTest {
         }
         val line = out.trim()
 
-        assertTrue("\"level\":\"error\"" in line, "a failed boot is an error, got: $line")
-        assertTrue("\"msg\":\"boot_failed\"" in line, "got: $line")
-        assertTrue("\"type\":\"IllegalStateException\"" in line, "cause type, got: $line")
+        assertTrue(""""level":"error"""" in line, "a failed boot is an error, got: $line")
+        assertTrue(""""msg":"boot_failed"""" in line, "got: $line")
+        assertTrue(""""type":"IllegalStateException"""" in line, "cause type, got: $line")
     }
 
     @Test

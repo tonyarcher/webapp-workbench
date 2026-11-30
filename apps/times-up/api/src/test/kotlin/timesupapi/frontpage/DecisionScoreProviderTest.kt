@@ -165,7 +165,7 @@ class DecisionScoreProviderTest {
         val many = (0 until 100).map { candidate("c$it") }
         val out = providerOf(poster).scoreBatch(emptyList(), emptyMap(), many)
         assertEquals(16, out.size)
-        val questions = Regex("\"c\\d+_(worthy|interest|spam|topic)\"").findAll(poster.lastBody).count()
+        val questions = Regex(""""c\d+_(worthy|interest|spam|topic)"""").findAll(poster.lastBody).count()
         assertEquals(64, questions)
     }
 

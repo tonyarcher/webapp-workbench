@@ -8,20 +8,25 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
+private const val CRLF = "\r\n"
+
 class HttpResponseReaderTest {
     private fun read(text: String, maxBytes: Int = 1024) =
         readResponse(BufferedInputStream(ByteArrayInputStream(text.toByteArray(ISO_8859_1))), maxBytes)
 
     @Test
     fun readsSizedAndChunkedBodies() {
-        val sized = read("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nbody")
+        val sized = read("""HTTP/1.1 200 OK${CRLF}Content-Length: 4${CRLF}${CRLF}body""")
         assertContentEquals("body".toByteArray(), sized.body)
-        val chunked =
-            read("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nhi\r\n1\r\n!\r\n0\r\nX: y\r\n\r\n")
+        val chunked = read(
+            """HTTP/1.1 200 OK${CRLF}Transfer-Encoding: chunked${CRLF}$CRLF""" +
+                """2${CRLF}hi${CRLF}1$CRLF!${CRLF}0${CRLF}X: y${CRLF}$CRLF""",
+        )
         assertContentEquals("hi!".toByteArray(), chunked.body)
-        val noTrailers = read("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n")
+        val noTrailers = read("""HTTP/1.1 200 OK${CRLF}Transfer-Encoding: chunked${CRLF}${CRLF}0$CRLF""")
         assertEquals(0, noTrailers.body.size)
-        val notChunked = read("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\nContent-Length: 2\r\n\r\nhi")
+        val notChunked =
+            read("""HTTP/1.1 200 OK${CRLF}Transfer-Encoding: gzip${CRLF}Content-Length: 2${CRLF}${CRLF}hi""")
         assertContentEquals("hi".toByteArray(), notChunked.body)
     }
 
@@ -40,13 +45,16 @@ class HttpResponseReaderTest {
     @Test
     fun rejectsOversizedBodiesBeforeAndDuringRead() {
         assertFailsWith<BodyTooLargeException> {
-            read("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nbody", maxBytes = 3)
+            read("""HTTP/1.1 200 OK${CRLF}Content-Length: 4${CRLF}${CRLF}body""", maxBytes = 3)
         }
         assertFailsWith<BodyTooLargeException> {
             read("HTTP/1.1 200 OK\r\n\r\nbody", maxBytes = 3)
         }
         assertFailsWith<BodyTooLargeException> {
-            read("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nbody\r\n0\r\n\r\n", maxBytes = 3)
+            read(
+                """HTTP/1.1 200 OK${CRLF}Transfer-Encoding: chunked${CRLF}${CRLF}4${CRLF}body${CRLF}0${CRLF}$CRLF""",
+                maxBytes = 3,
+            )
         }
     }
 
@@ -54,8 +62,8 @@ class HttpResponseReaderTest {
     fun rejectsMalformedStatusAndHeaders() {
         assertFailsWith<Exception> { read("") }
         assertFailsWith<Exception> { read("HTTP/1.1 nope\r\n\r\n") }
-        assertFailsWith<Exception> { read("HTTP/1.1 200 OK\r\nBadHeader\r\n\r\n") }
-        assertFailsWith<Exception> { read("HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\n") }
+        assertFailsWith<Exception> { read("""HTTP/1.1 200 OK${CRLF}BadHeader${CRLF}$CRLF""") }
+        assertFailsWith<Exception> { read("""HTTP/1.1 200 OK${CRLF}Content-Length: -1${CRLF}$CRLF""") }
     }
 
     @Test
@@ -66,7 +74,7 @@ class HttpResponseReaderTest {
             append("\r\n")
         }
         assertFailsWith<Exception> { read(tooMany) }
-        val tooLarge = "HTTP/1.1 200 OK\r\nX: ${"a".repeat(70_000)}\r\n\r\n"
+        val tooLarge = """HTTP/1.1 200 OK${CRLF}X: ${"a".repeat(70_000)}${CRLF}$CRLF"""
         assertFailsWith<Exception> { read(tooLarge) }
         val tooManyBytes = buildString {
             append("HTTP/1.1 200 OK\r\n")
@@ -78,11 +86,11 @@ class HttpResponseReaderTest {
 
     @Test
     fun rejectsTruncatedAndMalformedChunks() {
-        val prefix = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+        val prefix = """HTTP/1.1 200 OK${CRLF}Transfer-Encoding: chunked${CRLF}$CRLF"""
         assertFailsWith<Exception> { read(prefix) }
         assertFailsWith<Exception> { read("${prefix}zz\r\n") }
         assertFailsWith<Exception> { read("$prefix-1\r\n") }
         assertFailsWith<Exception> { read("${prefix}4\r\nhi") }
-        assertFailsWith<Exception> { read("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nhi") }
+        assertFailsWith<Exception> { read("""HTTP/1.1 200 OK${CRLF}Content-Length: 4${CRLF}${CRLF}hi""") }
     }
 }

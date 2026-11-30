@@ -14,7 +14,7 @@ class FeedMediaBranchTest {
 
     @Test
     fun enclosureImage() {
-        val feed = parseFeedXml(rssWith("<enclosure url=\"https://example.com/i.png\" type=\"image/png\"/>"), 0L)
+        val feed = parseFeedXml(rssWith("""<enclosure url="https://example.com/i.png" type="image/png"/>"""), 0L)
         assertEquals("https://example.com/i.png", feed.items[0].media)
     }
 

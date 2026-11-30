@@ -26,7 +26,7 @@ private fun articleBodyHtml(data: String): String? {
 
 private fun paragraphsHtml(text: String): String {
     val escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    val parts = escaped.split(Regex("\\n\\s*\\n|\\r\\n\\s*\\r\\n")).map { it.trim() }.filter { it.isNotEmpty() }
+    val parts = escaped.split(Regex("""\n\s*\n|\r\n\s*\r\n""")).map { it.trim() }.filter { it.isNotEmpty() }
     if (parts.size <= 1) return "<p>${escaped.replace(Regex("\\n"), "<br>")}</p>"
     return parts.joinToString("") { "<p>${it.replace(Regex("\\n"), "<br>")}</p>" }
 }

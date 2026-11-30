@@ -9,7 +9,7 @@ import java.util.Locale
 
 internal const val INTEREST_REPORT_VERSION = 1
 internal const val INTEREST_REPORT_HEADER =
-    "kind\tlabel\tkey\tdecision\treason\tweight\thost\tfeedUrl\teditedAt\tlastHitAt\tskippedAt\tskipReason"
+    """kind	label	key	decision	reason	weight	host	feedUrl	editedAt	lastHitAt	skippedAt	skipReason"""
 private const val MAX_ROWS = 5_000
 private const val MAX_LABEL = 255
 private const val MAX_KEY = 255
@@ -23,7 +23,7 @@ private const val MAX_TIMESTAMP_MILLIS = 9_223_372_036_854_775L
 private val KINDS = setOf("TOPIC", "ENTITY", "PLACE", "SOURCE")
 private val CANDIDATE_DECISIONS = setOf("pending", "skipped")
 private val DECISIONS = setOf("accepted", "disabled") + CANDIDATE_DECISIONS
-private val CELL_ESCAPE = Regex("\\\\([\\\\tnr])")
+private val CELL_ESCAPE = Regex("""\\([\\tnr])""")
 
 /** Validation and text escaping shared by report reads and imports. */
 internal object InterestReportSupport {

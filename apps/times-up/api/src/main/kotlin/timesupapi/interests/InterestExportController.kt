@@ -18,5 +18,5 @@ class InterestExportController(private val user: IdentityUser, private val servi
 
     @GetMapping("/interests/export.txt", headers = ["X-Api-Version=1"], produces = [MediaType.TEXT_PLAIN_VALUE])
     fun exportText(): String =
-        service.list(user.id).joinToString("\n") { "${it.kind}\t${it.label}\t${it.key}\t${it.weight}" }
+        service.list(user.id).joinToString("\n") { """${it.kind}	${it.label}	${it.key}	${it.weight}""" }
 }

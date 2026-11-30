@@ -79,7 +79,7 @@ class ArticleDetailControllerTest {
         }.andReturn()
 
         assertEquals(200, res.response.status)
-        assertTrue(res.response.contentAsString.contains("\"title\":\"Deep link\""))
+        assertTrue(res.response.contentAsString.contains(""""title":"Deep link""""))
         assertTrue(!res.response.contentAsString.contains("\"content\""))
     }
 
@@ -104,7 +104,7 @@ class ArticleDetailControllerTest {
         }.andReturn()
 
         assertEquals(200, res.response.status)
-        assertTrue(res.response.contentAsString.contains("\"title\":\"Source story\""))
+        assertTrue(res.response.contentAsString.contains(""""title":"Source story""""))
     }
 
     @Test

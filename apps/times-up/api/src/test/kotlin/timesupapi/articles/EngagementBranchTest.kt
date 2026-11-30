@@ -17,7 +17,7 @@ class EngagementBranchTest {
         val rich = contentEngagement(
             EngagementInput(
                 title = "BREAKING: Top 10 best new updates?!",
-                content = "<p>" + "word ".repeat(300) + "</p><img src=\"x\"><a href=\"1\">a</a>".repeat(4),
+                content = "<p>" + "word ".repeat(300) + """</p><img src="x"><a href="1">a</a>""".repeat(4),
                 author = "Jo",
                 media = "https://example.com/i.png",
             ),
