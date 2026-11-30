@@ -65,11 +65,16 @@ export interface Article {
               model?: string | undefined;
           }
         | undefined;
+    /** Learned topic cluster label/growth from B7 metadata, when available. */
+    clusterLabel?: string | undefined;
+    clusterGrowth?: number | undefined;
+    /** Per-reader affinity boost used by NEED ranking/headsup metadata. */
+    affinity?: number | undefined;
     /** Server-backed saved/board body to load on open, never on list paint. */
     snapshotSource?: SnapshotSource | undefined;
 }
 
-export type ArticleSort = 'hot' | 'newest' | 'oldest';
+export type ArticleSort = 'hot' | 'newest' | 'oldest' | 'need';
 export type ListViewType = 'detailed' | 'headline' | 'cards' | 'slideshow';
 export type FeedSort = 'alpha' | 'unread';
 

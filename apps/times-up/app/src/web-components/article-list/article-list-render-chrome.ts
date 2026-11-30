@@ -59,6 +59,7 @@ export function renderToolbar(host: ArticleListRenderHost): HTMLElement {
                 ['hot', 'Hot'],
                 ['newest', 'Newest'],
                 ['oldest', 'Oldest'],
+                ['need', 'Need'],
             ] as Array<[string, string]>,
             (e) => {
                 host.sort = (e.target as HTMLSelectElement).value as ArticleSort;

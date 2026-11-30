@@ -1,5 +1,11 @@
 package timesupapi.articles
-fun ArticleEntity.toJson(state: ArticleStateEntity?, scores: ArticleScoreEntity? = null): ArticleJson = ArticleJson(
+fun ArticleEntity.toJson(
+    state: ArticleStateEntity?,
+    scores: ArticleScoreEntity? = null,
+    clusterLabel: String? = null,
+    clusterGrowth: Double? = null,
+    affinity: Double? = null,
+): ArticleJson = ArticleJson(
     id = id,
     feedId = feedId.toString(),
     guid = guid,
@@ -19,9 +25,18 @@ fun ArticleEntity.toJson(state: ArticleStateEntity?, scores: ArticleScoreEntity?
     comments = comments,
     engagement = engagement.toDouble().takeIf { it != 0.0 },
     scores = scores?.toScoresJson(),
+    clusterLabel = clusterLabel,
+    clusterGrowth = clusterGrowth,
+    affinity = affinity,
 )
 
-fun ArticleListRow.toJson(state: ArticleStateEntity?, scores: ArticleScoreEntity? = null): ArticleJson = ArticleJson(
+fun ArticleListRow.toJson(
+    state: ArticleStateEntity?,
+    scores: ArticleScoreEntity? = null,
+    clusterLabel: String? = null,
+    clusterGrowth: Double? = null,
+    affinity: Double? = null,
+): ArticleJson = ArticleJson(
     id = id,
     feedId = feedId.toString(),
     guid = guid,
@@ -41,6 +56,9 @@ fun ArticleListRow.toJson(state: ArticleStateEntity?, scores: ArticleScoreEntity
     comments = comments,
     engagement = engagement.toDouble().takeIf { it != 0.0 },
     scores = scores?.toScoresJson(),
+    clusterLabel = clusterLabel,
+    clusterGrowth = clusterGrowth,
+    affinity = affinity,
 )
 
 private fun ArticleScoreEntity.toScoresJson(): ArticleScoresJson = ArticleScoresJson(
@@ -56,10 +74,10 @@ private fun ArticleScoreEntity.toScoresJson(): ArticleScoresJson = ArticleScores
 fun nextCursor(items: List<ArticleEntity>, hasMore: Boolean, sort: ArticleSort): String? {
     if (!hasMore || items.isEmpty()) return null
     val last = items.last()
-    return if (sort == ArticleSort.HOT) {
-        encodeCursor(last.hot.toDouble(), last.id)
-    } else {
-        encodeCursor(last.publishedAt.toEpochMilli().toDouble(), last.id)
+    return when (sort) {
+        ArticleSort.HOT -> encodeCursor(last.hot.toDouble(), last.id)
+        ArticleSort.NEED -> null
+        else -> encodeCursor(last.publishedAt.toEpochMilli().toDouble(), last.id)
     }
 }
 
@@ -67,9 +85,9 @@ fun nextCursor(items: List<ArticleEntity>, hasMore: Boolean, sort: ArticleSort):
 fun nextCursor(items: List<ArticleListRow>, hasMore: Boolean, sort: ArticleSort): String? {
     if (!hasMore || items.isEmpty()) return null
     val last = items.last()
-    return if (sort == ArticleSort.HOT) {
-        encodeCursor(last.hot.toDouble(), last.id)
-    } else {
-        encodeCursor(last.publishedAt.toEpochMilli().toDouble(), last.id)
+    return when (sort) {
+        ArticleSort.HOT -> encodeCursor(last.hot.toDouble(), last.id)
+        ArticleSort.NEED -> null
+        else -> encodeCursor(last.publishedAt.toEpochMilli().toDouble(), last.id)
     }
 }

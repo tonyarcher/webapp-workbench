@@ -11,6 +11,9 @@ import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import timesupapi.clusters.TopicClusterMemberRepo
+import timesupapi.clusters.TopicClusterRepo
+import timesupapi.feeds.AffinityRepo
 import timesupapi.feeds.UserEntity
 import timesupapi.feeds.UserRepo
 import timesupapi.platform.IdentityUser
@@ -43,6 +46,18 @@ class ArticleListControllerTest {
 
     @MockitoBean
     lateinit var states: ArticleStateRepo
+
+    @MockitoBean
+    lateinit var scores: ArticleScoreRepo
+
+    @MockitoBean
+    lateinit var affinity: AffinityRepo
+
+    @MockitoBean
+    lateinit var clusterMembers: TopicClusterMemberRepo
+
+    @MockitoBean
+    lateinit var clusters: TopicClusterRepo
 
     private fun auth(uid: UUID) {
         whenever(decoder.decode(any())).thenReturn(listJwt("u1"))
@@ -169,6 +184,99 @@ class ArticleListControllerTest {
             }.andReturn().response
             assertEquals(200, res.status, "failed for q=$q")
             kotlin.test.assertTrue(res.contentAsString.contains("\"items\""), "missing items for q=$q")
+        }
+    }
+
+    @Test
+    fun needSortPagesWithinWindow() {
+        auth(UUID.randomUUID())
+        val now = java.time.Instant.now()
+        whenever(
+            listQuery.findAll(
+                any<org.springframework.data.jpa.domain.Specification<ArticleEntity>>(),
+                any<org.springframework.data.domain.Pageable>(),
+            ),
+        ).thenReturn(
+            listOf("a", "b", "c").mapIndexed { i, id ->
+                searchRow().copy(
+                    id = id,
+                    title = id.uppercase(),
+                    hot = 1f,
+                    publishedAt = now.minusSeconds((i + 1) * 100L),
+                )
+            },
+        )
+        stubNeedDefaults()
+        val first = getArticles("sort=need&limit=1")
+        val cursor = Regex(""""nextCursor":"([^"]+)"""").find(first.contentAsString)?.groupValues?.get(1)
+        kotlin.test.assertTrue(first.contentAsString.contains(""""id":"a""""))
+        kotlin.test.assertTrue(getArticles("sort=need&limit=1&cursor=$cursor").contentAsString.contains(""""id":"b""""))
+    }
+
+    @Test
+    fun needSortDiffersFromHotOnFixture() {
+        val uid = UUID.randomUUID()
+        auth(uid)
+        stubNeedFixture(uid)
+        val hotBody = getArticles("sort=hot&limit=10").contentAsString
+        val needBody = getArticles("sort=need&limit=10").contentAsString
+        kotlin.test.assertTrue(hotBody.indexOf(""""id":"hot"""") < hotBody.indexOf(""""id":"need""""))
+        kotlin.test.assertTrue(needBody.indexOf(""""id":"need"""") < needBody.indexOf(""""id":"hot""""))
+    }
+
+    private fun stubNeedDefaults() {
+        whenever(states.findByUserIdAndArticleIdIn(any<UUID>(), any<List<String>>())).thenReturn(emptyList())
+        whenever(scores.findAllById(any<Iterable<String>>())).thenReturn(emptyList())
+        whenever(clusterMembers.findByArticleIdIn(any<Collection<String>>())).thenReturn(emptyList())
+        whenever(affinity.findAllById(any<Iterable<timesupapi.feeds.AffinityId>>())).thenReturn(emptyList())
+    }
+
+    private fun stubNeedFixture(uid: UUID) {
+        stubNeedList()
+        stubNeedDefaults()
+        stubNeedStateAndScores(uid)
+    }
+
+    private fun stubNeedList() {
+        val now = java.time.Instant.now()
+        val hot = searchRow().copy(id = "hot", title = "Hot", hot = 500f, publishedAt = now.minusSeconds(86_400))
+        val need = searchRow().copy(
+            id = "need",
+            title = "Need",
+            hot = 10f,
+            publishedAt = now.minusSeconds(3_600),
+            feedId = UUID.randomUUID(),
+        )
+        whenever(
+            listQuery.findAll(
+                any<org.springframework.data.jpa.domain.Specification<ArticleEntity>>(),
+                any<org.springframework.data.domain.Pageable>(),
+            ),
+        ).thenAnswer { inv ->
+            val hotSort = inv.getArgument<org.springframework.data.domain.Pageable>(1).sort.any {
+                it.property == "hot" &&
+                    it.isDescending
+            }
+            if (hotSort) listOf(hot, need) else listOf(need, hot)
+        }
+    }
+
+    private fun stubNeedStateAndScores(uid: UUID) {
+        whenever(states.findByUserIdAndArticleIdIn(any<UUID>(), any<List<String>>())).thenAnswer { inv ->
+            inv.getArgument<List<String>>(1).filter {
+                it == "hot"
+            }.map { ArticleStateEntity(userId = uid, articleId = it, read = true) }
+        }
+        whenever(scores.findAllById(any<Iterable<String>>())).thenAnswer { inv ->
+            inv.getArgument<Iterable<String>>(0).mapNotNull { id ->
+                if (id == "need") {
+                    ArticleScoreEntity("need", worthy = 0.9, interest = 0.9)
+                } else if (id == "hot") {
+                    ArticleScoreEntity("hot", worthy = 0.1, interest = 0.1)
+                } else {
+                    null
+                }
+            }
         }
     }
 

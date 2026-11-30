@@ -13,7 +13,7 @@ sealed class ArticleScope {
     data class Folder(val id: UUID) : ArticleScope()
 }
 
-enum class ArticleSort { NEWEST, OLDEST, HOT }
+enum class ArticleSort { NEWEST, OLDEST, HOT, NEED }
 
 fun parseArticleScope(raw: String): ArticleScope {
     if (raw == "all") return ArticleScope.All
@@ -32,6 +32,7 @@ private fun prefixedUuid(raw: String, prefix: String): UUID? {
 fun parseArticleSort(raw: String?): ArticleSort = when (raw) {
     "oldest" -> ArticleSort.OLDEST
     "hot" -> ArticleSort.HOT
+    "need" -> ArticleSort.NEED
     else -> ArticleSort.NEWEST
 }
 

@@ -43,7 +43,8 @@ export function normalizeViewSettings(input: Partial<ViewSettings> | null | unde
         input?.listView === 'headline' || input?.listView === 'cards' || input?.listView === 'slideshow'
             ? input.listView
             : 'detailed';
-    const sort: ArticleSort = input?.sort === 'newest' || input?.sort === 'oldest' ? input.sort : 'hot';
+    const sort: ArticleSort =
+        input?.sort === 'newest' || input?.sort === 'oldest' || input?.sort === 'need' ? input.sort : 'hot';
     const maxCardCols =
         typeof input?.maxCardCols === 'number'
             ? Math.min(6, Math.max(2, Math.round(input.maxCardCols)))

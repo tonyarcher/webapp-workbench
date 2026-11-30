@@ -20,6 +20,8 @@ Times Up is a private feed reader and daily briefing app. The `app/` half is a V
 
 Read the route table in `app/src/router.ts`; the sidebar is the navigation. The app includes capped Today sections, a learned Interesting view, generated Frontpage editions, three-tier Brief, full-text search with operators and saved searches, keyword alerts, Feed health, boards, saved-for-later, focus sessions, catch-me-up, listen queue, coverage balance, and an installable PWA shell.
 
+Article rows show a one-line heads-up cue from learned metadata (unread, worthy/interest, cluster growth/label, affinity). The list sort control includes `Need`, which ranks by a deterministic blend of those signals and recency decay over the newest 400 in-scope articles.
+
 The API exposes versioned data routes. `/healthz`, `/readyz`, and the root discovery endpoint stay unversioned.
 
 ## Help and exports

@@ -154,27 +154,18 @@ private fun cursorPredicate(
     root: Root<ArticleEntity>,
     cb: CriteriaBuilder,
 ): jakarta.persistence.criteria.Predicate? {
-    if (cursor == null) return null
+    if (cursor == null || sort == ArticleSort.NEED) return null
     if (sort == ArticleSort.HOT) {
         return cb.or(
             cb.lessThan(root.get("hot"), cursor.k.toFloat()),
-            cb.and(
-                cb.equal(root.get<Float>("hot"), cursor.k.toFloat()),
-                cb.lessThan(root.get("id"), cursor.id),
-            ),
+            cb.and(cb.equal(root.get<Float>("hot"), cursor.k.toFloat()), cb.lessThan(root.get("id"), cursor.id)),
         )
     }
     val at = Instant.ofEpochMilli(cursor.k.toLong())
     val pub = root.get<Instant>("publishedAt")
     return if (sort == ArticleSort.OLDEST) {
-        cb.or(
-            cb.greaterThan(pub, at),
-            cb.and(cb.equal(pub, at), cb.greaterThan(root.get("id"), cursor.id)),
-        )
+        cb.or(cb.greaterThan(pub, at), cb.and(cb.equal(pub, at), cb.greaterThan(root.get("id"), cursor.id)))
     } else {
-        cb.or(
-            cb.lessThan(pub, at),
-            cb.and(cb.equal(pub, at), cb.lessThan(root.get("id"), cursor.id)),
-        )
+        cb.or(cb.lessThan(pub, at), cb.and(cb.equal(pub, at), cb.lessThan(root.get("id"), cursor.id)))
     }
 }

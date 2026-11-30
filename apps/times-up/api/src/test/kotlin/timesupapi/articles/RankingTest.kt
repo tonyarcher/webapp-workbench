@@ -38,6 +38,41 @@ class RankingTest {
     }
 
     @Test
+    fun needScoreIsDeterministicAndBounded() {
+        val now = 1_700_000_000_000L
+        val score = needScore(
+            unread = true,
+            affinity = 12.0,
+            clusterGrowth = 2.0,
+            worthy = 0.8,
+            interest = 0.7,
+            publishedMs = now - 3_600_000L,
+            nowMs = now,
+        )
+        assertEquals(score, needScore(true, 12.0, 2.0, 0.8, 0.7, now - 3_600_000L, now))
+        assertTrue(score in 0.0..1.0)
+    }
+
+    @Test
+    fun needScoreFavorsUnreadFreshHighSignalArticles() {
+        val now = 1_700_000_000_000L
+        val strong = needScore(true, 20.0, 3.0, 0.9, 0.9, now - 60_000L, now)
+        val weak = needScore(false, 0.0, 0.0, 0.1, 0.1, now - 6L * 24 * 3_600_000, now)
+        assertTrue(strong > weak)
+    }
+
+    @Test
+    fun needScoreRespondsToSignals() {
+        val now = 1_700_000_000_000L
+        val base = needScore(true, 0.0, 0.0, 0.5, 0.5, now - 3_600_000L, now)
+        assertTrue(needScore(true, 50.0, 0.0, 0.5, 0.5, now - 3_600_000L, now) > base)
+        assertTrue(needScore(true, 0.0, 5.0, 0.5, 0.5, now - 3_600_000L, now) > base)
+        assertTrue(needScore(true, 0.0, 0.0, 1.0, 1.0, now - 3_600_000L, now) > base)
+        assertTrue(needScore(true, 0.0, 0.0, 0.5, 0.5, now - 60_000L, now) > base)
+        assertTrue(needScore(false, 0.0, 0.0, 0.5, 0.5, now - 3_600_000L, now) < base)
+    }
+
+    @Test
     fun queryVariants() {
         assertEquals("example.com/a", normalizeLink("https://example.com/a?utm_source=x"))
         assertEquals("example.com/a?x=1&y=2", normalizeLink("https://example.com/a?x=1&utm_medium=y&y=2"))
