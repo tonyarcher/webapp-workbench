@@ -107,7 +107,6 @@ These slices are usable today. The linked issue tracks only the remaining gap.
 
 | ID  | Shipped baseline                             | Remaining work                                                  | Issue                                                             |
 | --- | -------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------- |
-| N1  | Panel and list highlights                    | Card-row expansion and broader coverage                         | [#118](https://github.com/tonyarcher/webapp-workbench/issues/118) |
 | N3  | Retrieval API                                | Reader UI and case scope                                        | [#120](https://github.com/tonyarcher/webapp-workbench/issues/120) |
 | N6  | Evidence and provenance reads                | Linked entities, cross-article sources, and case export         | [#122](https://github.com/tonyarcher/webapp-workbench/issues/122) |
 | O2  | Go/filter/act palette                        | Ask verb and richer briefing triggers                           | [#124](https://github.com/tonyarcher/webapp-workbench/issues/124) |

@@ -374,6 +374,7 @@ export function cardRowTemplate(
     excerpt?: string | null,
     saved = false,
     onSave?: (e: Event, article: Article) => void,
+    highlight?: RowHighlightRenderState,
 ): HTMLElement {
     const link = safeHttpUrl(article.link);
     const video = articleVideo(article);
@@ -414,9 +415,11 @@ export function cardRowTemplate(
         el('span', 'meta-domain', domainOf(article.link)),
         el('span', 'meta-date', `${formatDate(article.published)}${minutes > 0 ? ` · ${minutes} min` : ''}`),
         qualityBadge(article),
+        highlightToggle(minutes, highlight),
         link ? origLink(link) : null,
     );
     body.appendChild(meta);
+    if (highlight?.open) body.appendChild(renderRowHighlights(highlight));
     card.appendChild(body);
     return card;
 }
@@ -462,5 +465,6 @@ export function renderCardRow(host: ArticleListRenderHost, article: Article, sho
         (_e, a) => {
             void host.onSaveArticle(a);
         },
+        highlightArgs(host, article.id),
     );
 }
