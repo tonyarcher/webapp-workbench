@@ -111,7 +111,7 @@ function cardActions(
     onStar: (e: Event, article: Article) => void,
     onSave?: (e: Event, article: Article) => void,
 ): HTMLElement {
-    const layer = el('div', 'card-actions');
+    const layer = el('div', 'grid-card-actions');
     const star = starButton(article, onStar);
     star.className = 'card-action star';
     const derank = derankButton(article);

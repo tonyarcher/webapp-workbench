@@ -84,7 +84,7 @@ describe('article-list excerpts', () => {
                 },
             ),
         );
-        const save = host.querySelector<HTMLButtonElement>('.card-actions [aria-label="Save for later"]');
+        const save = host.querySelector<HTMLButtonElement>('.grid-card-actions [aria-label="Save for later"]');
         expect(save).not.to.equal(null);
         save!.click();
         expect(savedId).to.equal('a1');
@@ -106,7 +106,7 @@ describe('article-list excerpts', () => {
                 () => {},
             ),
         );
-        const actions = host.querySelector<HTMLElement>('.card-actions')!;
+        const actions = host.querySelector<HTMLElement>('.grid-card-actions')!;
         expect(
             [...actions.querySelectorAll('button')].map((button) => button.getAttribute('aria-label')),
         ).to.deep.equal(['Not interesting', 'Star', 'Save for later', 'Manage feed folders']);
