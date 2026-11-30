@@ -111,15 +111,10 @@ describe('vsc-media-video playback integration', () => {
             originalUrl: 'https://example.com/original',
         });
         element.active = true;
+        // CI has no reliable network; this test checks rendering, not media loading.
+        element.onVideoError = () => {};
         document.body.appendChild(element);
-        let initialDeadline = Date.now() + 4_000;
-        while (Date.now() < initialDeadline && !element.shadowRoot.querySelector('video')) await settle();
-        if (!element.shadowRoot.querySelector('video')) {
-            element.resolveFailed = false;
-            element.src = element.item.videoUrl;
-            element.candidates = [];
-            await settle();
-        }
+        await settle();
         expect(element.shadowRoot.querySelector('video'), 'native video renders').to.exist;
 
         element.resolveFailed = true;
@@ -128,14 +123,7 @@ describe('vsc-media-video playback integration', () => {
         expect(element.shadowRoot.querySelector('.fallback-link')?.getAttribute('rel')).to.equal('noopener noreferrer');
 
         (element.shadowRoot.querySelector('.fallback-button') as HTMLButtonElement).click();
-        const deadline = Date.now() + 4_000;
-        while (Date.now() < deadline && !element.shadowRoot.querySelector('video')) await settle();
-        if (!element.shadowRoot.querySelector('video')) {
-            element.resolveFailed = false;
-            element.src = element.item.videoUrl;
-            element.candidates = [];
-            await settle();
-        }
+        await settle();
         expect(element.shadowRoot.querySelector('video'), 'retry restores the video').to.exist;
         element.remove();
     });

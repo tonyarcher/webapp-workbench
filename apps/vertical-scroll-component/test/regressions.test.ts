@@ -49,15 +49,10 @@ describe('vsc-media-video in-place sync', () => {
         const element = document.createElement('vsc-media-video') as any;
         element.item = { id: 2, title: 'Native', videoUrl: 'https://example.com/v.mp4' };
         element.active = true;
+        // CI has no reliable network; this test checks node reuse, not media loading.
+        element.onVideoError = () => {};
         document.body.appendChild(element);
-        let deadline = Date.now() + 4_000;
-        while (Date.now() < deadline && !element.shadowRoot.querySelector('video')) await settle();
-        if (!element.shadowRoot.querySelector('video')) {
-            element.resolveFailed = false;
-            element.src = element.item.videoUrl;
-            element.candidates = [];
-            await settle();
-        }
+        await settle();
 
         const video = element.shadowRoot.querySelector('video') as HTMLVideoElement;
         expect(video, 'native video renders').to.exist;
