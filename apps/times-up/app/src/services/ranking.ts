@@ -154,3 +154,47 @@ export function hotScore(popularity: number, engagement: number, publishedMs: nu
     const p = Math.max(popularity + Math.max(0, engagement), 1);
     return Math.log10(p) + (publishedMs / 1000 - REDDIT_EPOCH) / HOT_GRAVITY;
 }
+
+const NEED_RECENCY_WINDOW_MS = 7 * 24 * 3_600_000;
+const NEED_UNREAD_WEIGHT = 0.3;
+const NEED_AFFINITY_WEIGHT = 0.2;
+const NEED_GROWTH_WEIGHT = 0.15;
+const NEED_QUALITY_WEIGHT = 0.2;
+const NEED_RECENCY_WEIGHT = 0.15;
+const NEED_GROWTH_SATURATION = 3;
+const AFFINITY_MAX = 4;
+
+/**
+ * Deterministic per-reader NEED rank. Higher means see it sooner. Blend
+ * (weights sum to 1): unread, normalized affinity, cluster growth, worthy/interest
+ * average, and 7-day recency decay. No article body is read.
+ */
+export function needScore(input: {
+    unread: boolean;
+    affinity: number;
+    clusterGrowth: number;
+    worthy: number;
+    interest: number;
+    publishedMs: number;
+    nowMs: number;
+}): number {
+    const unreadSignal = input.unread ? 1 : 0;
+    const affinitySignal = Math.min(1, Math.max(0, affinityBoostScore(input.affinity) / AFFINITY_MAX));
+    const growth = Math.max(0, input.clusterGrowth);
+    const growthSignal = growth <= 0 ? 0 : growth / (growth + NEED_GROWTH_SATURATION);
+    const qualitySignal = (clamp01(input.worthy) + clamp01(input.interest)) / 2;
+    const ageMs = Math.max(0, input.nowMs - input.publishedMs);
+    const recencySignal = Math.min(1, Math.max(0, 1 - ageMs / NEED_RECENCY_WINDOW_MS));
+    return (
+        NEED_UNREAD_WEIGHT * unreadSignal +
+        NEED_AFFINITY_WEIGHT * affinitySignal +
+        NEED_GROWTH_WEIGHT * growthSignal +
+        NEED_QUALITY_WEIGHT * qualitySignal +
+        NEED_RECENCY_WEIGHT * recencySignal
+    );
+}
+
+function clamp01(value: number): number {
+    if (!Number.isFinite(value)) return 0;
+    return Math.min(1, Math.max(0, value));
+}

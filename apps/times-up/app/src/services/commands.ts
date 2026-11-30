@@ -115,6 +115,7 @@ export function buildCommands(
         filter('sort-hot', 'Sort: Hot', () => ctx.setSort('hot'));
         filter('sort-newest', 'Sort: Newest', () => ctx.setSort('newest'));
         filter('sort-oldest', 'Sort: Oldest', () => ctx.setSort('oldest'));
+        filter('sort-need', 'Sort: Need', () => ctx.setSort('need'));
         filter('unread-only', 'Toggle Unread only', () => ctx.toggleUnread());
 
         const act = (id: string, title: string, run: () => void) => {

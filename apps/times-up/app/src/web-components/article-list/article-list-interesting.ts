@@ -5,6 +5,7 @@ import { loadStarredTitles, type StarredSeed } from '../../services/interesting-
 import { isSignalEnabled } from '../../services/learning-signals';
 import { saveInterestingCount } from '../../services/interesting-counts';
 import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../../services/mute-rules';
+import { needScore } from '../../services/ranking';
 import type { Article, ArticleSort, Feed, View } from '../../types';
 
 /** Bounded newest batch the ✨ Interesting folder view ranks at once. */
@@ -60,9 +61,34 @@ export function interestingWordMapOf(
 
 function sortInteresting(items: Article[], sort: ArticleSort): Article[] {
     const out = [...items];
+    const now = Date.now();
     if (sort === 'hot')
         return out.sort((a, b) => b.hot - a.hot || b.published - a.published || a.id.localeCompare(b.id));
     if (sort === 'oldest') return out.sort((a, b) => a.published - b.published || a.id.localeCompare(b.id));
+    if (sort === 'need')
+        return out.sort(
+            (a, b) =>
+                needScore({
+                    unread: b.read === 0,
+                    affinity: b.affinity ?? 0,
+                    clusterGrowth: b.clusterGrowth ?? 0,
+                    worthy: b.scores?.worthy ?? 0,
+                    interest: b.scores?.interest ?? 0,
+                    publishedMs: b.published,
+                    nowMs: now,
+                }) -
+                    needScore({
+                        unread: a.read === 0,
+                        affinity: a.affinity ?? 0,
+                        clusterGrowth: a.clusterGrowth ?? 0,
+                        worthy: a.scores?.worthy ?? 0,
+                        interest: a.scores?.interest ?? 0,
+                        publishedMs: a.published,
+                        nowMs: now,
+                    }) ||
+                b.published - a.published ||
+                a.id.localeCompare(b.id),
+        );
     return out.sort((a, b) => b.published - a.published || a.id.localeCompare(b.id));
 }
 

@@ -58,6 +58,7 @@ interface TopicClusterRepo : JpaRepository<TopicClusterEntity, String>
 interface TopicClusterMemberRepo : JpaRepository<TopicClusterMemberEntity, ClusterMemberId> {
     fun deleteByClusterId(clusterId: String)
     fun findByArticleId(articleId: String): List<TopicClusterMemberEntity>
+    fun findByArticleIdIn(articleIds: Collection<String>): List<TopicClusterMemberEntity>
     fun findByClusterId(clusterId: String): List<TopicClusterMemberEntity>
 
     interface MemberRow {

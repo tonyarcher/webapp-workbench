@@ -19,6 +19,9 @@ data class ArticleJson(
     val comments: Int? = null,
     val engagement: Double? = null,
     val scores: ArticleScoresJson? = null,
+    val clusterLabel: String? = null,
+    val clusterGrowth: Double? = null,
+    val affinity: Double? = null,
 )
 
 data class ArticlePageJson(val items: List<ArticleJson>, val nextCursor: String? = null)

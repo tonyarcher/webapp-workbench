@@ -172,7 +172,7 @@ export async function addScrapeSource(url: string, selector?: string, urls?: str
 export interface ArticlePageParams {
     scope?: string | undefined;
     unreadOnly?: boolean | undefined;
-    sort?: 'hot' | 'newest' | 'oldest' | undefined;
+    sort?: 'hot' | 'newest' | 'oldest' | 'need' | undefined;
     cursor?: string | undefined;
     limit?: number | undefined;
     since?: number | undefined;

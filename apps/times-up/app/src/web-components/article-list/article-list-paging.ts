@@ -1,6 +1,7 @@
 import { fetchArticlesPage } from '../../services/api';
 import { capItems, feedWindow, perFeedLimit } from '../../services/pagination';
 import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../../services/mute-rules';
+import { needScore } from '../../services/ranking';
 import { interleaveArticles } from '../../util';
 import { searchQuery } from './article-list-search';
 import type { Article, ArticleSort, Feed, View } from '../../types';
@@ -10,13 +11,29 @@ const PRIORITY_SCAN_LIMIT = 10_000;
 function mergeSorted(current: Article[], incoming: Article[], sort: ArticleSort): Article[] {
     const seen = new Map(current.map((a) => [a.id, a]));
     for (const article of incoming) seen.set(article.id, article);
+    const now = Date.now();
     const cmp =
         sort === 'hot'
             ? (a: Article, b: Article) => b.hot - a.hot || a.id.localeCompare(b.id)
             : sort === 'oldest'
               ? (a: Article, b: Article) => a.published - b.published || a.id.localeCompare(b.id)
-              : (a: Article, b: Article) => b.published - a.published || a.id.localeCompare(b.id);
+              : sort === 'need'
+                ? (a: Article, b: Article) =>
+                      needRank(b, now) - needRank(a, now) || b.published - a.published || a.id.localeCompare(b.id)
+                : (a: Article, b: Article) => b.published - a.published || a.id.localeCompare(b.id);
     return Array.from(seen.values()).sort(cmp);
+}
+
+function needRank(article: Article, now: number): number {
+    return needScore({
+        unread: article.read === 0,
+        affinity: article.affinity ?? 0,
+        clusterGrowth: article.clusterGrowth ?? 0,
+        worthy: article.scores?.worthy ?? 0,
+        interest: article.scores?.interest ?? 0,
+        publishedMs: article.published,
+        nowMs: now,
+    });
 }
 
 function lookupFromFeeds(feeds: readonly Feed[] | undefined): FeedFolderLookup {

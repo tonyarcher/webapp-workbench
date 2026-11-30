@@ -469,6 +469,19 @@
     cursor: auto;
 }
 
+.heads-up {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.3;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--accent);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .grid-card-title-row {
     display: flex;
     align-items: center;

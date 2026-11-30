@@ -5,13 +5,13 @@ import { articleVideo, watchUrlFor } from '../../services/video';
 import { readMinutes, domainOf, formatDate } from '../../util';
 import { isDeranked } from '../../services/interesting-settings';
 import { contentQuality } from '../../services/content-quality';
+import { headsUpLine } from '../../services/heads-up';
 import type { Article } from '../../types';
 import { append, el, svgIcon } from './article-list-dom';
 import {
     highlightArgs,
     highlightToggle,
     renderRowHighlights,
-    rowFragment,
     type RowHighlightRenderState,
 } from './article-list-render-highlights';
 import { renderRowExcerpt } from './article-list-render-excerpts';
@@ -213,6 +213,14 @@ function dot(): HTMLSpanElement {
     return el('span', 'unread-dot');
 }
 
+function headsUp(article: Article): HTMLElement | null {
+    const text = headsUpLine(article);
+    if (!text) return null;
+    const line = el('p', 'heads-up', text);
+    line.setAttribute('data-testid', 'heads-up-line');
+    return line;
+}
+
 function popSpan(): HTMLSpanElement {
     const pop = el('span', 'pop', '🔥');
     pop.title = 'Trending in your feeds';
@@ -326,6 +334,7 @@ export function detailRowTemplate(
     const media = detailMedia(video, image, article, link);
     if (media) body.appendChild(media);
     const text = el('div', 'detail-text');
+    append(text, headsUp(article));
     append(text, detailTitleRow(article, popular, onStar, onOpen));
     append(text, detailMeta(article, showFeed, feedTitle, link, highlight));
     if (article.summary) text.appendChild(el('div', 'summary', article.summary));
@@ -359,7 +368,11 @@ export function headlineRowTemplate(
         derankButton(article),
         starButton(article, onStar),
     );
-    return rowFragment(row, highlight?.open ? renderRowHighlights(highlight) : null);
+    const frag = document.createDocumentFragment();
+    append(frag, headsUp(article));
+    frag.appendChild(row);
+    if (highlight?.open) frag.appendChild(renderRowHighlights(highlight));
+    return frag;
 }
 
 export function cardRowTemplate(
@@ -402,6 +415,7 @@ export function cardRowTemplate(
     media.appendChild(cardActions(article, saved, onStar, onSave));
     card.appendChild(media);
     const body = el('div', 'grid-card-body');
+    append(body, headsUp(article));
     const titleRow = el('div', 'grid-card-title-row');
     append(titleRow, article.read === 0 ? dot() : null);
     titleRow.appendChild(openButton(article, 'grid-card-title title-open', onOpen));

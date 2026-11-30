@@ -164,6 +164,7 @@ private fun cursorPredicate(
             ),
         )
     }
+    if (sort == ArticleSort.NEED) return null
     val at = Instant.ofEpochMilli(cursor.k.toLong())
     val pub = root.get<Instant>("publishedAt")
     return if (sort == ArticleSort.OLDEST) {
