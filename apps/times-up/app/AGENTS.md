@@ -8,10 +8,11 @@ Node `pg` here.
 
 - Every reader signs in through `user-api` (OAuth2 Code + PKCE via
   `user-client`). API calls carry `Authorization: Bearer`.
-- `app-shell` gates on a session and clears IndexedDB and the query cache on
-  sign-out or session death, so cached articles never leak across accounts on
-  one browser. Ingest skips IndexedDB writes when the auth epoch changed
-  mid-sync.
+- `app-shell` gates on a session. Each signed-in account keeps its own
+  IndexedDB and account-scoped local state. Switching accounts swaps the active
+  account and in-memory caches without leaking data across accounts. Removing an
+  account or signing out the last account clears that account's local data.
+  Ingest skips IndexedDB writes when the auth epoch changed mid-sync.
 - Plain-HTTP LAN origins have no WebCrypto, so `user-client` falls back to its
   built-in SHA-256 for the S256 challenge. Same proof, no new dependency.
 - The OAuth `redirect_uri` is the app root (`/times-up/` behind the gateway)

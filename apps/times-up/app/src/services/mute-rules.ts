@@ -1,4 +1,5 @@
 import type { Article } from '../types';
+import { getScopedItem, setScopedItem } from './account-scope';
 
 export type MuteMatch = 'title' | 'body' | 'either';
 export type MuteScope = { kind: 'all' } | { kind: 'folders'; folderIds: string[] };
@@ -75,7 +76,7 @@ function normalizeScope(scope: unknown): MuteScope {
 
 export function loadMuteRules(): MuteRule[] {
     try {
-        const raw = localStorage.getItem(MUTE_RULES_KEY);
+        const raw = getScopedItem(MUTE_RULES_KEY);
         if (!raw) return [];
         const parsed = JSON.parse(raw) as unknown;
         if (!Array.isArray(parsed)) return [];
@@ -99,7 +100,7 @@ export function loadMuteRules(): MuteRule[] {
 
 export function saveMuteRules(rules: MuteRule[]): void {
     try {
-        localStorage.setItem(MUTE_RULES_KEY, JSON.stringify(rules));
+        setScopedItem(MUTE_RULES_KEY, JSON.stringify(rules));
     } catch {
         // storage unavailable; rules just won't persist
     }

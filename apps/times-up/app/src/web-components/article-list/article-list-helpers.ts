@@ -1,4 +1,5 @@
 import { elementScroll, observeElementOffset, observeElementRect, type Virtualizer } from '@tanstack/virtual-core';
+import { getScopedItem, removeScopedItem, setScopedItem } from '../../services/account-scope';
 import type { ArticleSort, Feed, Folder, ListViewType, View } from '../../types';
 
 export const DEFAULT_PAGE_SIZE = 50;
@@ -63,7 +64,7 @@ export function normalizeViewSettings(input: Partial<ViewSettings> | null | unde
 
 export function readViewSettings(): Record<string, ViewSettings> {
     try {
-        const raw = localStorage.getItem(VIEW_SETTINGS_KEY);
+        const raw = getScopedItem(VIEW_SETTINGS_KEY);
         if (!raw) return {};
         const parsed = JSON.parse(raw) as Record<string, ViewSettings>;
         return typeof parsed === 'object' && parsed ? parsed : {};
@@ -75,7 +76,7 @@ export function readViewSettings(): Record<string, ViewSettings> {
 /** Reading defaults the reader saved in Settings, or the built-in defaults. */
 export function readDefaultViewSettings(): ViewSettings {
     try {
-        const raw = localStorage.getItem(DEFAULT_VIEW_SETTINGS_KEY);
+        const raw = getScopedItem(DEFAULT_VIEW_SETTINGS_KEY);
         if (!raw) return { ...DEFAULT_VIEW_SETTINGS };
         return normalizeViewSettings(JSON.parse(raw) as Partial<ViewSettings>);
     } catch {
@@ -85,7 +86,7 @@ export function readDefaultViewSettings(): ViewSettings {
 
 export function saveDefaultViewSettings(settings: ViewSettings): void {
     try {
-        localStorage.setItem(DEFAULT_VIEW_SETTINGS_KEY, JSON.stringify(normalizeViewSettings(settings)));
+        setScopedItem(DEFAULT_VIEW_SETTINGS_KEY, JSON.stringify(normalizeViewSettings(settings)));
     } catch {
         // storage unavailable; the defaults just do not persist
     }
@@ -104,7 +105,7 @@ export function readViewSettingsFor(view: View): ViewSettings {
 export function applyDefaultToAllViews(settings: ViewSettings): void {
     saveDefaultViewSettings(settings);
     try {
-        localStorage.removeItem(VIEW_SETTINGS_KEY);
+        removeScopedItem(VIEW_SETTINGS_KEY);
     } catch {
         // storage unavailable; the badges just keep their old overrides
     }
@@ -248,7 +249,7 @@ export function saveViewSettingsFor(host: SettingsHost): void {
         priorityOnly: (host.view.kind === 'folder' || host.view.kind === 'feed') && host.priorityOnly,
     };
     try {
-        localStorage.setItem(VIEW_SETTINGS_KEY, JSON.stringify(map));
+        setScopedItem(VIEW_SETTINGS_KEY, JSON.stringify(map));
     } catch {
         // ignore
     }

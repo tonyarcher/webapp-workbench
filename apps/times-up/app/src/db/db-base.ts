@@ -1,4 +1,4 @@
-import { type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames, openDB } from 'idb';
+﻿import { type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames, openDB } from 'idb';
 import type { Article, Feed, Folder, SavedArticleSnapshot } from '../types';
 
 export interface ReaderDB extends DBSchema {
@@ -85,28 +85,49 @@ export function ensureSchema(db: IDBPDatabase<ReaderDB>, tx: UpgradeTx) {
 }
 
 const LEGACY_DB = 'rss-reader';
-const CURRENT_DB = 'times-up';
+const LEGACY_CURRENT_DB = 'times-up';
 const LEGACY_MIGRATED_KEY = 'legacy-db-migrated';
+const ACCOUNT_DB_PREFIX = 'times-up:';
 const CLEAR_CHANNEL = 'times-up-db-clear';
 const CLEAR_GRACE_MS = 300;
 
-type ClearMessage = { type: 'close'; sender: string };
+type ClearMessage = { type: 'close'; accountId: string | null; sender: string };
 
 let clearChannel: BroadcastChannel | null = null;
+let activeAccountId: string | null = null;
+
+export function accountDbName(accountId: string): string {
+    return `${ACCOUNT_DB_PREFIX}${accountId}`;
+}
+
+export function setActiveAccount(accountId: string | null): void {
+    if (activeAccountId === accountId) return;
+    activeAccountId = accountId;
+    dbPromise = undefined;
+}
+
+export function getActiveAccount(): string | null {
+    return activeAccountId;
+}
 
 function ensureClearChannel(): void {
     if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
     if (clearChannel) return;
     clearChannel = new BroadcastChannel(CLEAR_CHANNEL);
     clearChannel.onmessage = (event: MessageEvent<ClearMessage>) => {
-        if (event.data.type === 'close') void closeDb().catch(() => {});
+        if (
+            event.data.type === 'close' &&
+            (event.data.accountId === null || event.data.accountId === activeAccountId)
+        ) {
+            void closeDb().catch(() => {});
+        }
     };
 }
 
-async function askOtherTabsToClose(): Promise<void> {
+async function askOtherTabsToClose(accountId: string | null): Promise<void> {
     ensureClearChannel();
     if (!clearChannel) return;
-    clearChannel.postMessage({ type: 'close', sender: uid() } satisfies ClearMessage);
+    clearChannel.postMessage({ type: 'close', accountId, sender: uid() } satisfies ClearMessage);
     await new Promise<void>((resolve) => setTimeout(resolve, CLEAR_GRACE_MS));
 }
 
@@ -120,14 +141,14 @@ function deleteDatabase(name: string): Promise<void> {
     });
 }
 
-async function copyLegacyRows(legacy: IDBPDatabase<ReaderDB>, current: IDBPDatabase<ReaderDB>): Promise<void> {
-    for (const storeName of Array.from(legacy.objectStoreNames)) {
-        const sourceTx = legacy.transaction(storeName as never, 'readonly');
+async function copyRows(sourceDb: IDBPDatabase<ReaderDB>, targetDb: IDBPDatabase<ReaderDB>): Promise<void> {
+    for (const storeName of Array.from(sourceDb.objectStoreNames)) {
+        const sourceTx = sourceDb.transaction(storeName as never, 'readonly');
         const source = sourceTx.objectStore(storeName as never);
         const [keys, values] = await Promise.all([source.getAllKeys(), source.getAll()]);
         await sourceTx.done;
 
-        const targetTx = current.transaction(storeName as never, 'readwrite');
+        const targetTx = targetDb.transaction(storeName as never, 'readwrite');
         const target = targetTx.objectStore(storeName as never);
         const existing = new Set(await target.getAllKeys());
         const missing: unknown[] = [];
@@ -152,30 +173,41 @@ async function copyLegacyRows(legacy: IDBPDatabase<ReaderDB>, current: IDBPDatab
     }
 }
 
-/** Copy legacy rows once without overwriting newer data or replaying later deletions. */
-export async function migrateLegacyDatabase(): Promise<boolean> {
+async function migrateFromDb(name: string, current: IDBPDatabase<ReaderDB>): Promise<boolean> {
     if (!('databases' in indexedDB)) return false;
     const databases = await indexedDB.databases();
-    if (!databases.some((database) => database.name === LEGACY_DB)) return false;
-    const current = await openDB<ReaderDB>(CURRENT_DB, 5, {
+    if (!databases.some((database) => database.name === name)) return false;
+    const legacy = await openDB<ReaderDB>(name);
+    try {
+        await copyRows(legacy, current);
+    } finally {
+        legacy.close();
+    }
+    return true;
+}
+
+/** Copy legacy rows once without overwriting newer data or replaying later deletions. */
+export async function migrateLegacyDatabase(targetName: string): Promise<void> {
+    if (!('databases' in indexedDB)) return;
+    const databases = await indexedDB.databases();
+    const hasLegacyCurrent = databases.some((database) => database.name === LEGACY_CURRENT_DB);
+    const hasLegacyRss = databases.some((database) => database.name === LEGACY_DB);
+    if (!hasLegacyCurrent && !hasLegacyRss) return;
+
+    const current = await openDB<ReaderDB>(targetName, 5, {
         upgrade(db, _oldVersion, _newVersion, tx) {
             ensureSchema(db, tx);
         },
     });
     try {
-        if ((await current.get('meta', LEGACY_MIGRATED_KEY))?.value === true) return true;
-        const legacy = await openDB<ReaderDB>(LEGACY_DB);
-        try {
-            await copyLegacyRows(legacy, current);
-        } finally {
-            legacy.close();
+        const marker = (await current.get('meta', LEGACY_MIGRATED_KEY))?.value === true;
+        if (!marker) {
+            if (hasLegacyCurrent) await migrateFromDb(LEGACY_CURRENT_DB, current);
+            if (hasLegacyRss) await migrateFromDb(LEGACY_DB, current);
         }
         const tx = current.transaction('meta', 'readwrite');
         tx.objectStore('meta').put({ key: LEGACY_MIGRATED_KEY, value: true });
         await tx.done;
-        // Keep the old database as a read-only backup. Replaying it would bring
-        // back rows the user deleted after the move; sign-out clears both names.
-        return true;
     } finally {
         current.close();
     }
@@ -184,12 +216,21 @@ export async function migrateLegacyDatabase(): Promise<boolean> {
 let dbPromise: Promise<IDBPDatabase<ReaderDB>> | undefined;
 let clearPromise: Promise<void> | null = null;
 
+function requireActiveAccount(): string {
+    if (!activeAccountId) {
+        throw new Error('No active Times Up account. Sign in before accessing local data.');
+    }
+    return activeAccountId;
+}
+
 export function getDb(): Promise<IDBPDatabase<ReaderDB>> {
     ensureClearChannel();
     if (clearPromise) return clearPromise.then(() => getDb());
     if (!dbPromise) {
-        dbPromise = migrateLegacyDatabase().then(() =>
-            openDB<ReaderDB>(CURRENT_DB, 5, {
+        const accountId = requireActiveAccount();
+        const dbName = accountDbName(accountId);
+        dbPromise = migrateLegacyDatabase(dbName).then(() =>
+            openDB<ReaderDB>(dbName, 5, {
                 upgrade(db, _oldVersion, _newVersion, tx) {
                     ensureSchema(db, tx);
                 },
@@ -216,11 +257,18 @@ export async function clearClientDb(): Promise<void> {
     }
 }
 
+export async function deleteAccountDb(accountId: string): Promise<void> {
+    if (activeAccountId === accountId) await closeDb();
+    await deleteDatabase(accountDbName(accountId));
+}
+
 async function performClear(): Promise<void> {
+    const accountId = activeAccountId;
     await closeDb();
-    await askOtherTabsToClose();
+    await askOtherTabsToClose(accountId);
     await deleteDatabase(LEGACY_DB);
-    await deleteDatabase(CURRENT_DB);
+    await deleteDatabase(LEGACY_CURRENT_DB);
+    if (accountId) await deleteDatabase(accountDbName(accountId));
 }
 
 export const uid = () =>

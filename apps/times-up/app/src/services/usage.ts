@@ -1,3 +1,4 @@
+import { getScopedItem, setScopedItem } from './account-scope';
 import { authedFetch } from './api-client';
 
 export const USAGE_FEATURES = [
@@ -31,7 +32,7 @@ function emptyCounts(day = todayUtc()): UsageCounts {
 
 export function loadUsageEnabled(): boolean {
     try {
-        return localStorage.getItem(SETTINGS_KEY) === '1';
+        return getScopedItem(SETTINGS_KEY) === '1';
     } catch {
         return false;
     }
@@ -39,7 +40,7 @@ export function loadUsageEnabled(): boolean {
 
 export function saveUsageEnabled(enabled: boolean): void {
     try {
-        localStorage.setItem(SETTINGS_KEY, enabled ? '1' : '0');
+        setScopedItem(SETTINGS_KEY, enabled ? '1' : '0');
     } catch {
         // ignore
     }
@@ -47,7 +48,7 @@ export function saveUsageEnabled(enabled: boolean): void {
 
 export function loadUsageCounts(): UsageCounts {
     try {
-        const raw = localStorage.getItem(COUNTS_KEY);
+        const raw = getScopedItem(COUNTS_KEY);
         if (!raw) return emptyCounts();
         const parsed = JSON.parse(raw) as Partial<UsageCounts>;
         if (parsed.day !== todayUtc() || typeof parsed.counts !== 'object' || !parsed.counts) {
@@ -66,7 +67,7 @@ export function loadUsageCounts(): UsageCounts {
 
 function saveUsageCounts(value: UsageCounts): void {
     try {
-        localStorage.setItem(COUNTS_KEY, JSON.stringify(value));
+        setScopedItem(COUNTS_KEY, JSON.stringify(value));
     } catch {
         // ignore
     }

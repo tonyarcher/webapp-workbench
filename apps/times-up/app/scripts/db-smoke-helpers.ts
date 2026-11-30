@@ -1,5 +1,5 @@
 // Shared fixtures for db-smoke.ts: assertion, reset, article factory.
-import { getDb } from '../src/db/db';
+import { getDb, setActiveAccount } from '../src/db/db';
 import type { Article } from '../src/types';
 
 export function assert(cond: boolean, msg: string) {
@@ -11,6 +11,7 @@ export function assert(cond: boolean, msg: string) {
 }
 
 export async function resetDb() {
+    setActiveAccount('smoke-test');
     const db = await getDb();
     await Promise.all([db.clear('feeds'), db.clear('folders'), db.clear('articles'), db.clear('meta')]);
 }

@@ -8,6 +8,8 @@ describe('usage reporting authentication', () => {
     afterEach(() => {
         globalThis.fetch = originalFetch;
         localStorage.removeItem('times-up.auth.tokens');
+        localStorage.removeItem('times-up.auth.accounts');
+        localStorage.removeItem('times-up.auth.active');
         localStorage.removeItem('times-up:usage-enabled');
         localStorage.removeItem('times-up:usage-counts');
     });

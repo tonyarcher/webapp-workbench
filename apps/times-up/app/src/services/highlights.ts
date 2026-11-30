@@ -4,6 +4,7 @@
  * a scroll past a row does not re-query it.
  */
 import { fetchRowHighlights } from './api';
+import { getScopedItem, setScopedItem } from './account-scope';
 import type { RowHighlight } from '../types';
 
 const ENABLED_KEY = 'times-up:highlights-enabled';
@@ -18,7 +19,7 @@ const cache = new Map<string, CacheEntry>();
 
 export function areHighlightsEnabled(): boolean {
     try {
-        const raw = localStorage.getItem(ENABLED_KEY);
+        const raw = getScopedItem(ENABLED_KEY);
         return raw === null ? true : raw === 'true';
     } catch {
         return true;
@@ -27,7 +28,7 @@ export function areHighlightsEnabled(): boolean {
 
 export function setHighlightsEnabled(enabled: boolean): void {
     try {
-        localStorage.setItem(ENABLED_KEY, String(enabled));
+        setScopedItem(ENABLED_KEY, String(enabled));
     } catch {
         // storage unavailable; the session still honors the toggle
     }

@@ -1,10 +1,11 @@
+import { getScopedItem, setScopedItem } from './account-scope';
 import type { SourceApprovalResult } from './api-interests';
 
 const APPROVALS_KEY = 'times-up:source-approvals';
 
 export function loadSourceApprovals(): Map<string, SourceApprovalResult> {
     try {
-        const parsed = JSON.parse(localStorage.getItem(APPROVALS_KEY) ?? '[]') as unknown;
+        const parsed = JSON.parse(getScopedItem(APPROVALS_KEY) ?? '[]') as unknown;
         if (!Array.isArray(parsed)) return new Map();
         return new Map(
             parsed.flatMap((item) => {
@@ -26,7 +27,7 @@ export function loadSourceApprovals(): Map<string, SourceApprovalResult> {
 
 export function saveSourceApprovals(approvals: ReadonlyMap<string, SourceApprovalResult>): void {
     try {
-        localStorage.setItem(APPROVALS_KEY, JSON.stringify([...approvals.values()]));
+        setScopedItem(APPROVALS_KEY, JSON.stringify([...approvals.values()]));
     } catch {
         // Undo remains available for the current session.
     }

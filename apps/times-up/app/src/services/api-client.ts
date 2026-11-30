@@ -1,4 +1,4 @@
-import { getAccessToken, refreshTokens } from './auth';
+import { currentAccountId, getAccessToken, refreshTokens } from './auth';
 import { appConfig, resolveApiBase } from './config';
 
 // ---- base fetch ----
@@ -13,8 +13,9 @@ export class AuthError extends Error {
     }
 }
 
-function emitAuthRequired(): void {
-    window.dispatchEvent(new CustomEvent('times-up-auth-required'));
+function emitAuthRequired(accountId: string | null = currentAccountId()): void {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent('times-up-auth-required', { detail: { accountId } }));
 }
 
 /** Build/dev `VITE_API_BASE`, or undefined where `import.meta.env` is unavailable. */
@@ -72,9 +73,10 @@ export function withAuthHeaders(init: RequestInit | undefined, token: string): R
 }
 
 async function retryFetch(path: string, init: RequestInit | undefined): Promise<unknown> {
+    const accountId = currentAccountId();
     const next = await refreshTokens();
     if (next) return apiFetch(path, init, true);
-    emitAuthRequired();
+    emitAuthRequired(accountId);
     throw new AuthError();
 }
 
@@ -111,8 +113,9 @@ export async function authedFetch(path: string, init?: RequestInit, retried = fa
 }
 
 async function retryFetchRaw(path: string, init: RequestInit | undefined): Promise<Response> {
+    const accountId = currentAccountId();
     const next = await refreshTokens();
     if (next) return authedFetch(path, init, true);
-    emitAuthRequired();
+    emitAuthRequired(accountId);
     throw new AuthError();
 }

@@ -1,6 +1,18 @@
-import { clearClientDb } from '../../db/db';
+﻿import { closeDb, deleteAccountDb, getActiveAccount, setActiveAccount } from '../../db/db';
 import { bustCounts, queryClient } from '../../query';
-import { currentUsername, hasSession, logout, startLogin } from '../../services/auth';
+import { removeAccountScopedStorage } from '../../services/account-scope';
+import {
+    addAccount,
+    currentAccountId,
+    currentUsername,
+    hasSession,
+    listSavedAccounts,
+    logout,
+    logoutAll,
+    startLogin,
+    switchAccount,
+    type SavedAccount,
+} from '../../services/auth';
 import { clearToasts, type ToastNotice } from '../../services/toast';
 import { startForegroundSync, stopForegroundSync, triggerForegroundSync } from '../../services/foreground-sync';
 import { startInterestingCountsRefresh, stopInterestingCountsRefresh } from '../../services/interesting-counts-refresh';
@@ -18,6 +30,8 @@ import { forgetLearning } from '../../services/interesting-settings';
 export interface AppShellAuthHost {
     authed: boolean;
     username: string | null;
+    accounts: SavedAccount[];
+    activeAccountId: string | null;
     authError: string;
     localDataClearFailed: boolean;
     toasts: ToastNotice[];
@@ -44,28 +58,55 @@ function writeLocalClearFailure(failed: boolean): void {
     }
 }
 
+function stopAccountServices(): void {
+    stopInterestingCountsRefresh();
+    stopAppBadge();
+    stopAlertNotifications();
+    clearAlertSnapshot();
+    clearCatchUpUndo();
+    void stopBackgroundSync();
+    void clearAppBadge();
+    stopForegroundSync();
+}
+
+function startAccountServices(host: AppShellAuthHost): void {
+    startInterestingCountsRefresh();
+    startAppBadge();
+    startAlertNotifications();
+    void startBackgroundSync(triggerForegroundSync);
+    startForegroundSync(host.autoSyncFeedIds);
+}
+
+function clearInMemoryState(): void {
+    bustCounts();
+    queryClient.clear();
+    invalidateStarredTitles();
+    clearToasts();
+}
+
+function syncAuthState(host: AppShellAuthHost): void {
+    host.authed = hasSession();
+    host.username = currentUsername();
+    host.accounts = listSavedAccounts();
+    host.activeAccountId = currentAccountId();
+}
+
 export function onAuthError(host: AppShellAuthHost, e: Event): void {
     const detail = (e as CustomEvent<unknown>).detail;
     host.authError = typeof detail === 'string' && detail ? detail : 'Sign-in failed';
 }
 
 export function onAuthChanged(host: AppShellAuthHost): void {
-    host.authed = hasSession();
-    host.username = currentUsername();
-    clearToasts();
-    if (host.authed) {
-        startInterestingCountsRefresh();
-        startAppBadge();
-        startAlertNotifications();
-        void startBackgroundSync(triggerForegroundSync);
-        startForegroundSync(host.autoSyncFeedIds);
-    } else {
-        stopInterestingCountsRefresh();
-        stopAppBadge();
-        stopAlertNotifications();
-        void stopBackgroundSync();
-        stopForegroundSync();
+    const nextAccountId = currentAccountId();
+    if (getActiveAccount() !== nextAccountId) {
+        void closeDb().catch(() => {});
+        setActiveAccount(nextAccountId);
+        clearInMemoryState();
     }
+    syncAuthState(host);
+    clearToasts();
+    if (host.authed) startAccountServices(host);
+    else stopAccountServices();
 }
 
 export function signIn(host: AppShellAuthHost): void {
@@ -79,16 +120,88 @@ export function signIn(host: AppShellAuthHost): void {
     });
 }
 
+export function addAnotherAccount(host: AppShellAuthHost): void {
+    if (host.localDataClearFailed) {
+        host.authError = 'Close other Times Up tabs and reload before signing in again.';
+        return;
+    }
+    host.authError = '';
+    addAccount().catch((err: unknown) => {
+        host.authError = err instanceof Error ? err.message : 'Could not add account';
+    });
+}
+
+export async function switchToAccount(host: AppShellAuthHost, accountId: string): Promise<void> {
+    if (accountId === host.activeAccountId) return;
+    stopAccountServices();
+    await closeDb().catch(() => {});
+    const next = switchAccount(accountId);
+    setActiveAccount(next?.id ?? null);
+    clearInMemoryState();
+    syncAuthState(host);
+    host.authError = '';
+    if (host.authed) startAccountServices(host);
+}
+
 export function signOut(host: AppShellAuthHost): void {
-    stopInterestingCountsRefresh();
-    stopAppBadge();
-    stopAlertNotifications();
-    clearAlertSnapshot();
-    clearCatchUpUndo();
-    void stopBackgroundSync();
-    void clearAppBadge();
-    stopForegroundSync();
-    void resetAccount(host).catch(() => {
+    const removed = currentAccountId();
+    stopAccountServices();
+    void (async () => {
+        await closeDb().catch(() => {});
+        const result = await logout();
+        if (removed) {
+            await deleteAccountDb(removed).catch(() => {});
+            removeAccountScopedStorage(removed);
+        }
+        if (result.next) {
+            setActiveAccount(result.next.id);
+            clearInMemoryState();
+            syncAuthState(host);
+            host.authError = result.ended
+                ? ''
+                : 'Signed out on this device, but the identity service did not confirm it.';
+            startAccountServices(host);
+            return;
+        }
+        clearInMemoryState();
+        writeLocalClearFailure(false);
+        syncAuthState(host);
+        host.localDataClearFailed = false;
+        document.title = 'Times Up';
+        void clearAppBadge();
+        host.authError = result.ended
+            ? ''
+            : 'Signed out on this device, but the identity service did not confirm it. Reload before signing in again.';
+    })().catch(() => {
+        host.authError = 'Signed out on this device, but some local data could not be cleared.';
+        writeLocalClearFailure(true);
+        host.localDataClearFailed = true;
+        host.authed = false;
+        host.username = null;
+    });
+}
+
+export function signOutAll(host: AppShellAuthHost): void {
+    const accounts = listSavedAccounts();
+    stopAccountServices();
+    void (async () => {
+        await closeDb().catch(() => {});
+        const ended = await logoutAll();
+        for (const account of accounts) {
+            await deleteAccountDb(account.id).catch(() => {});
+            removeAccountScopedStorage(account.id);
+        }
+        forgetLearning();
+        clearInMemoryState();
+        writeLocalClearFailure(false);
+        syncAuthState(host);
+        host.localDataClearFailed = false;
+        document.title = 'Times Up';
+        void clearAppBadge();
+        host.authError = ended
+            ? ''
+            : 'Signed out on this device, but the identity service did not confirm it. Reload before signing in again.';
+    })().catch(() => {
         host.authError = 'Signed out on this device, but some local data could not be cleared.';
         writeLocalClearFailure(true);
         host.localDataClearFailed = true;
@@ -100,7 +213,8 @@ export function signOut(host: AppShellAuthHost): void {
 export async function recoverLocalDataClear(host: AppShellAuthHost): Promise<void> {
     if (!hasPersistentLocalClearFailure()) return;
     try {
-        await clearClientDb();
+        const accountId = currentAccountId();
+        if (accountId) await deleteAccountDb(accountId);
         writeLocalClearFailure(false);
         host.localDataClearFailed = false;
         host.authError = '';
@@ -108,29 +222,6 @@ export async function recoverLocalDataClear(host: AppShellAuthHost): Promise<voi
         host.localDataClearFailed = true;
         host.authError = 'Close other Times Up tabs and reload before signing in again.';
     }
-}
-
-async function resetAccount(host: AppShellAuthHost): Promise<void> {
-    const ended = await logout();
-    bustCounts();
-    queryClient.clear();
-    // The seeded likes list is in memory, not storage: drop it here or the
-    // next sign-in would rank with the previous account's likes.
-    invalidateStarredTitles();
-    // Every learned signal is account-scoped, including the ledger, deranks,
-    // and the decay clock. The stars themselves live on the server.
-    forgetLearning();
-    await clearClientDb();
-    writeLocalClearFailure(false);
-    host.authed = false;
-    host.username = null;
-    host.localDataClearFailed = false;
-    document.title = 'Times Up';
-    void clearAppBadge();
-    clearToasts();
-    host.authError = ended
-        ? ''
-        : 'Signed out on this device, but the identity service did not confirm it. Reload before signing in again.';
 }
 
 export function syncToastTimers(host: AppShellAuthHost, dismissToast: (id: number) => void): void {

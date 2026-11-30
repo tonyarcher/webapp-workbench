@@ -113,3 +113,70 @@ describe('account menu theme choices', () => {
         }
     });
 });
+describe('account menu account switching', () => {
+    let menu: AccountMenu;
+
+    beforeEach(() => {
+        localStorage.clear();
+        menu = document.createElement('account-menu') as AccountMenu;
+        document.body.append(menu);
+        menu.open = true;
+    });
+
+    afterEach(() => {
+        menu.remove();
+        localStorage.clear();
+    });
+
+    it('shows other saved accounts and add account', () => {
+        menu.host = {
+            username: 'alice',
+            accounts: [
+                { id: 'a', username: 'alice' },
+                { id: 'b', username: 'bob' },
+            ],
+            activeAccountId: 'a',
+            openPalette: () => {},
+            onShowShortcuts: () => {},
+            onSignOut: () => {},
+            onSignOutAll: () => {},
+            onAddAccount: () => {},
+            onSwitchAccount: () => {},
+        };
+        menu.open = false;
+        menu.open = true;
+        const labels = Array.from(menu.shadowRoot!.querySelectorAll<HTMLButtonElement>('.action')).map(
+            (node) => node.textContent?.trim() ?? '',
+        );
+        expect(labels.some((label) => label.includes('bob'))).to.equal(true);
+        expect(labels.some((label) => label.includes('Add account'))).to.equal(true);
+        expect(labels.some((label) => label.includes('Sign out of all accounts'))).to.equal(true);
+    });
+
+    it('switches to another saved account', () => {
+        let switched = '';
+        menu.host = {
+            username: 'alice',
+            accounts: [
+                { id: 'a', username: 'alice' },
+                { id: 'b', username: 'bob' },
+            ],
+            activeAccountId: 'a',
+            openPalette: () => {},
+            onShowShortcuts: () => {},
+            onSignOut: () => {},
+            onSignOutAll: () => {},
+            onAddAccount: () => {},
+            onSwitchAccount: (id) => {
+                switched = id;
+            },
+        };
+        menu.open = false;
+        menu.open = true;
+        const bob = Array.from(menu.shadowRoot!.querySelectorAll<HTMLButtonElement>('.action')).find((node) =>
+            node.textContent?.includes('bob'),
+        );
+        bob!.click();
+        expect(switched).to.equal('b');
+    });
+});

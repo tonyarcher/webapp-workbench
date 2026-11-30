@@ -20,6 +20,7 @@ import {
     type BriefTierSection,
     type BriefTiers,
 } from '../../services/brief-tiers';
+import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import type { Edition, EditionExcerpt, EditionMeta, EditionSection } from '../../types';
 import styles from './brief-view.css?inline';
 
@@ -28,7 +29,7 @@ const KEY_EXCERPT_SCORE = 0.6;
 
 function loadTier(): BriefTier {
     try {
-        const raw = localStorage.getItem(TIER_KEY);
+        const raw = getScopedItem(TIER_KEY);
         return isBriefTier(raw) ? raw : 'minute';
     } catch {
         return 'minute';
@@ -37,7 +38,7 @@ function loadTier(): BriefTier {
 
 function saveTier(tier: BriefTier): void {
     try {
-        localStorage.setItem(TIER_KEY, tier);
+        setScopedItem(TIER_KEY, tier);
     } catch {
         // The selected depth is a convenience, not a requirement.
     }

@@ -7,6 +7,8 @@
  * signal starts enabled and an old profile keeps learning exactly as before.
  */
 
+import { getScopedItem, setScopedItem } from './account-scope';
+
 export type LearningSignal = 'star' | 'open' | 'dwell' | 'share' | 'summary' | 'original' | 'derank' | 'decay';
 
 export interface LearningSignalSpec {
@@ -39,7 +41,7 @@ function defaultToggles(): Record<LearningSignal, boolean> {
 export function loadSignalToggles(): Record<LearningSignal, boolean> {
     const out = defaultToggles();
     try {
-        const raw = localStorage.getItem(SIGNALS_KEY);
+        const raw = getScopedItem(SIGNALS_KEY);
         if (!raw) return out;
         const parsed = JSON.parse(raw) as unknown;
         if (typeof parsed !== 'object' || parsed === null) return out;
@@ -61,7 +63,7 @@ export function setSignalEnabled(kind: LearningSignal, enabled: boolean): void {
     const toggles = loadSignalToggles();
     toggles[kind] = enabled;
     try {
-        localStorage.setItem(SIGNALS_KEY, JSON.stringify(toggles));
+        setScopedItem(SIGNALS_KEY, JSON.stringify(toggles));
     } catch {
         // storage unavailable; the switch just won't persist
     }

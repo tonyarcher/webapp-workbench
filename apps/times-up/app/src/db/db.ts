@@ -1,7 +1,16 @@
 import type { Feed, Folder, SavedArticleSnapshot } from '../types';
 import { getDb } from './db-base';
 
-export { clearClientDb, closeDb, getDb, uid } from './db-base';
+export {
+    accountDbName,
+    clearClientDb,
+    closeDb,
+    deleteAccountDb,
+    getActiveAccount,
+    getDb,
+    setActiveAccount,
+    uid,
+} from './db-base';
 export type { ReaderDB } from './db-base';
 export * from './db-ingest';
 export * from './db-mutations';

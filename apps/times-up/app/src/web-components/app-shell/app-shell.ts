@@ -6,7 +6,13 @@ import { startAppBadge, stopAppBadge } from '../../services/app-badge';
 import { startAlertNotifications, stopAlertNotifications } from '../../services/alert-notifications';
 import { startBackgroundSync, stopBackgroundSync } from '../../services/background-sync';
 import { startForegroundSync, stopForegroundSync, triggerForegroundSync } from '../../services/foreground-sync';
-import { currentUsername, hasSession } from '../../services/auth';
+import {
+    currentAccountId,
+    currentUsername,
+    hasSession,
+    listSavedAccounts,
+    type SavedAccount,
+} from '../../services/auth';
 import { fetchArticleById } from '../../services/api';
 import { sharedLinkFromParams } from '../../services/shared-links';
 import type { ArticleList } from '../article-list/article-list';
@@ -20,12 +26,15 @@ import {
 } from './article-panel-resize';
 import { loadArticlePanelWidth } from './article-panel-settings';
 import {
+    addAnotherAccount,
     hasPersistentLocalClearFailure,
     onAuthChanged,
     onAuthError,
     recoverLocalDataClear,
     signIn,
     signOut,
+    signOutAll as signOutAllAuth,
+    switchToAccount,
     syncToastTimers as syncToastTimersAuth,
 } from './app-shell-auth';
 import {
@@ -83,6 +92,8 @@ export class AppShell extends HTMLElement {
     declare resume: { view: string; id: string } | null;
     declare authed: boolean;
     declare username: string | null;
+    declare accounts: SavedAccount[];
+    declare activeAccountId: string | null;
     declare authError: string;
     declare localDataClearFailed: boolean;
     declare toasts: ToastNotice[];
@@ -121,6 +132,8 @@ export class AppShell extends HTMLElement {
         defineReactive(this, 'resume', null as { view: string; id: string } | null);
         defineReactive(this, 'authed', hasSession());
         defineReactive(this, 'username', currentUsername());
+        defineReactive(this, 'accounts', listSavedAccounts());
+        defineReactive(this, 'activeAccountId', currentAccountId());
         defineReactive(this, 'authError', '');
         defineReactive(this, 'localDataClearFailed', hasPersistentLocalClearFailure());
         defineReactive(this, 'toasts', [] as ToastNotice[]);
@@ -239,7 +252,10 @@ export class AppShell extends HTMLElement {
         onAuthChanged(this as never);
         void this.resolveDeepLink();
     };
-    private onAuthRequired = () => {
+    private onAuthRequired = (e: Event) => {
+        const detail = (e as CustomEvent<{ accountId?: string | null }>).detail;
+        if (detail?.accountId && detail.accountId !== currentAccountId()) return;
+        if (!hasSession()) return;
         signOut(this as never);
     };
     onSignIn = () => {
@@ -247,6 +263,15 @@ export class AppShell extends HTMLElement {
     };
     onSignOut = () => {
         signOut(this as never);
+    };
+    onSignOutAll = () => {
+        signOutAllAuth(this as never);
+    };
+    onAddAccount = () => {
+        addAnotherAccount(this as never);
+    };
+    onSwitchAccount = (id: string) => {
+        void switchToAccount(this as never, id);
     };
 
     private onKeyDown = (e: KeyboardEvent) => {

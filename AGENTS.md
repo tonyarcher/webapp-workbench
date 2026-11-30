@@ -406,6 +406,7 @@ Before commit: staged files must not include `.env` / `.env.*` except `.env.exam
 ## Git and monorepo rules
 
 - `main` is the default branch.
+- Create a git worktree at the top level of the project when starting work. Do not work in a hidden system or temp directory.
 - Do not edit root `package.json` workspace globs without checking every app still installs.
 - Do not reintroduce per-app `package-lock.json` files; the root lockfile is authoritative.
 - Keep `deploy/` at the repo root; compose build contexts assume the repo root.

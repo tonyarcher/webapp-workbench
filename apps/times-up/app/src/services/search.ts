@@ -6,6 +6,7 @@
  */
 import type { Article, Feed, Folder } from '../types';
 import { readMinutes } from '../util';
+import { getScopedItem, removeScopedItem, setScopedItem } from './account-scope';
 import { filterMutedArticles, loadMuteRules } from './mute-rules';
 import { parseVideo } from './video';
 
@@ -303,7 +304,7 @@ export function searchArticles(query: string, corpus: SearchCorpus): SearchResul
 
 export function loadRecentSearches(): string[] {
     try {
-        const raw = localStorage.getItem(RECENT_KEY);
+        const raw = getScopedItem(RECENT_KEY);
         if (!raw) return [];
         const parsed = JSON.parse(raw) as unknown;
         if (!Array.isArray(parsed)) return [];
@@ -318,7 +319,7 @@ export function saveRecentSearch(query: string): string[] {
     if (!q) return loadRecentSearches();
     const next = [q, ...loadRecentSearches().filter((s) => s.toLowerCase() !== q.toLowerCase())].slice(0, MAX_RECENT);
     try {
-        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+        setScopedItem(RECENT_KEY, JSON.stringify(next));
     } catch {
         // storage unavailable
     }
@@ -327,7 +328,7 @@ export function saveRecentSearch(query: string): string[] {
 
 export function clearRecentSearches(): void {
     try {
-        localStorage.removeItem(RECENT_KEY);
+        removeScopedItem(RECENT_KEY);
     } catch {
         // storage unavailable
     }

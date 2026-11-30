@@ -2,7 +2,7 @@
 // feed; undo is scoped to the same view and cleared on sign-out, so a batch can
 // never be restored from an unrelated reading context.
 
-import { safeLocalStorage } from './local-storage';
+import { getScopedItem, setScopedItem } from './account-scope';
 import type { View } from '../types';
 
 export const CATCH_UP_BUDGETS = [5, 10, 15, 30] as const;
@@ -28,24 +28,33 @@ function preferenceKey(view: View): string {
 }
 
 export function loadCatchUpBudget(view: View, storage?: Storage | null): number {
-    const store = storage === undefined ? safeLocalStorage() : storage;
-    if (!store) return DEFAULT_CATCH_UP_BUDGET;
-    try {
-        const value = Number(store.getItem(preferenceKey(view)));
-        return CATCH_UP_BUDGETS.includes(value as (typeof CATCH_UP_BUDGETS)[number]) ? value : DEFAULT_CATCH_UP_BUDGET;
-    } catch {
-        return DEFAULT_CATCH_UP_BUDGET;
+    if (storage !== undefined) {
+        if (!storage) return DEFAULT_CATCH_UP_BUDGET;
+        try {
+            const value = Number(storage.getItem(preferenceKey(view)));
+            return CATCH_UP_BUDGETS.includes(value as (typeof CATCH_UP_BUDGETS)[number])
+                ? value
+                : DEFAULT_CATCH_UP_BUDGET;
+        } catch {
+            return DEFAULT_CATCH_UP_BUDGET;
+        }
     }
+    const raw = getScopedItem(preferenceKey(view));
+    const value = Number(raw);
+    return CATCH_UP_BUDGETS.includes(value as (typeof CATCH_UP_BUDGETS)[number]) ? value : DEFAULT_CATCH_UP_BUDGET;
 }
 
 export function saveCatchUpBudget(view: View, minutes: number, storage?: Storage | null): void {
     if (!CATCH_UP_BUDGETS.includes(minutes as (typeof CATCH_UP_BUDGETS)[number])) return;
-    const store = storage === undefined ? safeLocalStorage() : storage;
-    try {
-        store?.setItem(preferenceKey(view), String(minutes));
-    } catch {
-        // The current page still uses the selected value.
+    if (storage !== undefined) {
+        try {
+            storage?.setItem(preferenceKey(view), String(minutes));
+        } catch {
+            // The current page still uses the selected value.
+        }
+        return;
     }
+    setScopedItem(preferenceKey(view), String(minutes));
 }
 
 export function rememberCatchUpUndo(view: View, ids: readonly string[]): void {

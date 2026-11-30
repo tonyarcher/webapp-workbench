@@ -1,3 +1,5 @@
+import { getScopedItem, setScopedItem } from '../../services/account-scope';
+
 export const ARTICLE_PANEL_WIDTH_KEY = 'times-up:article-width';
 export const MIN_ARTICLE_PANEL_WIDTH = 360;
 export const MAX_ARTICLE_PANEL_WIDTH = 1120;
@@ -9,7 +11,7 @@ export const ARTICLE_PANEL_KEY_STEP_LARGE = 96;
 
 export function loadArticlePanelWidth(): number {
     try {
-        const raw = localStorage.getItem(ARTICLE_PANEL_WIDTH_KEY);
+        const raw = getScopedItem(ARTICLE_PANEL_WIDTH_KEY);
         const width = raw ? Number(raw) : NaN;
         if (Number.isFinite(width)) return clampArticlePanelWidth(width);
         return DEFAULT_ARTICLE_PANEL_WIDTH;
@@ -20,7 +22,7 @@ export function loadArticlePanelWidth(): number {
 
 export function saveArticlePanelWidth(width: number): void {
     try {
-        localStorage.setItem(ARTICLE_PANEL_WIDTH_KEY, String(width));
+        setScopedItem(ARTICLE_PANEL_WIDTH_KEY, String(width));
     } catch {
         // storage unavailable; panel width just won't persist
     }

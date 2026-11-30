@@ -22,6 +22,8 @@ export interface AppShellRenderHost {
     paletteCommands: unknown[];
     resume: { view: string; id: string } | null;
     username: string | null;
+    accounts: Array<{ id: string; username: string }>;
+    activeAccountId: string | null;
     authError: string;
     toasts: ToastNotice[];
     articleWidth: number;
@@ -34,6 +36,9 @@ export interface AppShellRenderHost {
     onArticleResizeKey: (e: KeyboardEvent) => void;
     onSignIn: () => void;
     onSignOut: () => void;
+    onSignOutAll: () => void;
+    onAddAccount: () => void;
+    onSwitchAccount: (id: string) => void;
     onShowShortcuts: () => void;
     openPalette: () => void;
     onRunCommand: (e: Event) => void;
@@ -343,9 +348,14 @@ export class ShellDom {
     private renderHeader(): void {
         this.header.account.host = {
             username: this.host.username,
+            accounts: this.host.accounts,
+            activeAccountId: this.host.activeAccountId,
             openPalette: () => this.host.openPalette(),
             onShowShortcuts: () => this.host.onShowShortcuts(),
             onSignOut: () => this.host.onSignOut(),
+            onSignOutAll: () => this.host.onSignOutAll(),
+            onAddAccount: () => this.host.onAddAccount(),
+            onSwitchAccount: (id) => this.host.onSwitchAccount(id),
         };
     }
 

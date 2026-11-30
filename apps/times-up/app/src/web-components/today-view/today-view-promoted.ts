@@ -1,5 +1,6 @@
 import { fetchArticleById } from '../../services/api';
 import { fetchLane, type LaneRow } from '../../services/api-interests';
+import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import { element } from './today-view-dom';
 
 export class TodayPromotedController {
@@ -65,7 +66,7 @@ function laneDayKey(date: Date): string {
 
 function loadDismissedLane(day: string): Set<string> {
     try {
-        const parsed = JSON.parse(localStorage.getItem('times-up:promoted-dismissed:' + day) ?? '[]') as unknown;
+        const parsed = JSON.parse(getScopedItem('times-up:promoted-dismissed:' + day) ?? '[]') as unknown;
         return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []);
     } catch {
         return new Set();
@@ -74,7 +75,7 @@ function loadDismissedLane(day: string): Set<string> {
 
 function saveDismissedLane(day: string, ids: ReadonlySet<string>): void {
     try {
-        localStorage.setItem('times-up:promoted-dismissed:' + day, JSON.stringify([...ids]));
+        setScopedItem('times-up:promoted-dismissed:' + day, JSON.stringify([...ids]));
     } catch {
         // Dismissal still works for the current view when storage is unavailable.
     }
