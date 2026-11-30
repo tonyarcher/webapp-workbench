@@ -35,7 +35,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
     url.setAttribute('aria-label', 'Feed URL');
     const addBtn = element('button', 'btn primary', 'Subscribe');
     addBtn.type = 'submit';
-    addBtn.setAttribute('aria-label', 'Add feed URL');
+    addBtn.setAttribute('aria-label', 'Subscribe feed');
     add.append(url, addBtn);
     add.addEventListener('submit', async (e) => {
         e.preventDefault();

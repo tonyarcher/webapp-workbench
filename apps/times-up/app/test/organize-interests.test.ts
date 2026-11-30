@@ -1,6 +1,11 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { clearInterestImport, renderInterestImport } from '../src/web-components/organize-view/organize-interests';
+import {
+    clearInterestImportState,
+    createInterestImportState,
+    renderInterestImport,
+    type InterestImportState,
+} from '../src/web-components/organize-view/organize-interests';
 
 function json(body: unknown): Response {
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -25,26 +30,38 @@ const report = {
     quarantinedRows: [{ label: 'https://example.com', reason: 'URLs are not follow labels.' }],
 };
 
-describe('R1 interest import panel', function () {
+interface ImportCall {
+    url: string;
+    body: Record<string, unknown> | null;
+}
+
+describe('R20 interest import workbench', function () {
     this.timeout(5000);
     const originalFetch = globalThis.fetch;
-    let calls: string[] = [];
+    let calls: ImportCall[] = [];
     let statuses: string[] = [];
     let batchState: 'running' | 'done' | 'stopped';
+    let delayImport: boolean;
+    let state: InterestImportState;
     let panel: HTMLElement;
 
     beforeEach(() => {
-        clearInterestImport();
+        state = createInterestImportState();
         calls = [];
         statuses = [];
         batchState = 'done';
+        delayImport = false;
         localStorage.setItem(
             'times-up.auth.tokens',
             JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 3600 }),
         );
-        globalThis.fetch = async (input: RequestInfo | URL) => {
+        globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
             const url = String(input);
-            calls.push(url);
+            const raw = init?.body;
+            calls.push({
+                url,
+                body: raw && typeof raw === 'string' ? (JSON.parse(raw) as Record<string, unknown>) : null,
+            });
             if (url.includes('/interests/import/preview')) {
                 return json({ fingerprint: 'f', topics: report, sources: report, applied: false });
             }
@@ -66,73 +83,162 @@ describe('R1 interest import panel', function () {
                 });
             }
             if (url.includes('/interests/import')) {
+                if (delayImport) {
+                    return await new Promise<Response>((_resolve, reject) => {
+                        if (init?.signal?.aborted) {
+                            reject(new DOMException('Aborted', 'AbortError'));
+                            return;
+                        }
+                        init?.signal?.addEventListener('abort', () =>
+                            reject(new DOMException('Aborted', 'AbortError')),
+                        );
+                    });
+                }
                 return json({ fingerprint: 'f', topics: report, sources: report, applied: true, batchId: 'b' });
             }
+            if (url.includes('/interests/add')) return json({ id: 'manual-1' });
             return json({});
         };
-        panel = renderInterestImport({ status: (text) => statuses.push(text) });
+        const host: { status(text: string): void } = {
+            status: (text) => {
+                statuses.push(text);
+                const next = renderInterestImport(host, state);
+                panel.replaceWith(next);
+                panel = next;
+            },
+        };
+        panel = renderInterestImport(host, state);
         document.body.appendChild(panel);
     });
 
     afterEach(() => {
         panel.remove();
-        clearInterestImport();
+        clearInterestImportState(state);
         globalThis.fetch = originalFetch;
         localStorage.removeItem('times-up.auth.tokens');
     });
 
-    it('previews without writing, shows quarantine reasons, then applies explicitly', async () => {
-        const topics = panel.querySelector<HTMLTextAreaElement>('[data-interest-topics]')!;
-        const sources = panel.querySelector<HTMLTextAreaElement>('[data-interest-sources]')!;
-        topics.value = 'Grid storage\nGrid storage\nhttps://example.com';
-        topics.dispatchEvent(new Event('input'));
-        sources.value = 'Reuters';
-        sources.dispatchEvent(new Event('input'));
-        const apply = panel.querySelector<HTMLButtonElement>('[data-interest-apply]')!;
-        expect(apply.disabled).to.equal(true);
+    it('reviews without writing and applies only approved rows', async () => {
+        setText('topics', 'Grid storage\nGrid storage\nhttps://example.com\n123');
+        setText('sources', 'Reuters');
+        expect(panel.querySelector<HTMLButtonElement>('[data-interest-apply]')!.disabled).to.equal(true);
 
         panel.querySelector<HTMLButtonElement>('[data-interest-preview]')!.click();
-        await waitFor(() => panel.textContent?.includes('URLs are not follow labels.') ?? false);
-        expect(calls.length).to.equal(1);
-        expect(calls[0]).to.contain('/interests/import/preview');
-        expect(apply.disabled).to.equal(false);
+        await waitFor(() => panel.querySelectorAll('.interest-review-row').length === 4);
+        expect(calls.length).to.equal(0);
         expect(statuses.at(-1)).to.contain('Nothing has been saved');
+        const apply = applyButton();
+        expect(apply.disabled).to.equal(false);
+        expect(panel.textContent).to.contain('URLs are not follow labels.');
+        expect(panel.textContent).to.contain('Digits-only labels are not useful follows.');
 
+        rowButton('Grid storage', 'skip')!.click();
+        rowButton('https://example.com', 'accept')!.click();
         apply.click();
-        await waitFor(() => statuses.some((text) => text.includes('Import queued')));
-        expect(calls.length).to.equal(3);
-        expect(calls[1]).to.contain('/interests/import');
-        expect(calls[2]).to.contain('/interests/import/b');
+        await waitFor(() => statuses.some((text) => text.includes('Added 1 quarantine overrides')));
+
+        const importCall = calls.find((call) => call.url.includes('/interests/import') && !call.url.includes('/batch'));
+        expect(importCall?.body).to.deep.equal({ topics: '', sources: 'Reuters' });
+        const addCall = calls.find((call) => call.url.includes('/interests/add'));
+        expect(addCall?.body).to.deep.equal({ kind: 'TOPIC', label: 'https://example.com' });
+        expect(calls.some((call) => call.url.includes('/interests/import/preview'))).to.equal(false);
+        const batchCall = calls.find((call) => call.url.includes('/interests/import/b'));
+        expect(batchCall?.url).to.contain('/interests/import/b');
     });
 
-    it('polls progress and cancels without deleting discovered candidates', async () => {
-        batchState = 'running';
-        const topics = panel.querySelector<HTMLTextAreaElement>('[data-interest-topics]')!;
-        topics.value = 'Grid storage';
-        topics.dispatchEvent(new Event('input'));
+    it('bulk accepts by kind, filters rows, and moves focus with the keyboard', async () => {
+        setText('topics', 'Energy\nBatteries\nhttps://example.com');
+        setText('sources', 'Reuters');
         panel.querySelector<HTMLButtonElement>('[data-interest-preview]')!.click();
-        await waitFor(() => panel.textContent?.includes('Top labels') ?? false);
+        rowButton('Energy', 'skip')!.click();
+        expect(rowButton('Energy', 'skip')?.getAttribute('aria-pressed')).to.equal('true');
+
+        [...panel.querySelectorAll<HTMLButtonElement>('.interest-review-bulk button')][0]!.click();
+        expect(rowButton('Energy', 'accept')?.getAttribute('aria-pressed')).to.equal('true');
+        const filter = panel.querySelector<HTMLInputElement>('input[type="search"]')!;
+        filter.focus();
+        filter.value = 'reuters';
+        filter.dispatchEvent(new Event('input'));
+        expect(panel.querySelectorAll('.interest-review-row').length).to.equal(1);
+        expect(panel.textContent).to.contain('Reuters');
+        const currentFilter = panel.querySelector<HTMLInputElement>('input[type="search"]')!;
+        expect(document.activeElement === currentFilter).to.equal(true);
+
+        currentFilter.value = '';
+        currentFilter.dispatchEvent(new Event('input'));
+        const list = panel.querySelector<HTMLElement>('.interest-review-list')!;
+        list.focus();
+        list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        const buttons = panel.querySelectorAll<HTMLButtonElement>('[data-review-action]');
+        const first = buttons[0];
+        expect(Boolean(first && document.activeElement === first)).to.equal(true);
+        first?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        expect(Boolean(buttons[1] && document.activeElement === buttons[1])).to.equal(true);
+    });
+
+    it('supports override-only imports without creating a batch', async () => {
+        setText('topics', '123');
+        panel.querySelector<HTMLButtonElement>('[data-interest-preview]')!.click();
+        rowButton('123', 'accept')!.click();
         panel.querySelector<HTMLButtonElement>('[data-interest-apply]')!.click();
-        await waitFor(() => panel.textContent?.includes('Cancel import') ?? false);
+
+        await waitFor(() => statuses.some((text) => text.includes('Added 1 quarantine overrides')));
+        expect(calls.length).to.equal(1);
+        expect(calls[0]?.url).to.contain('/interests/add');
+        expect(calls[0]?.body).to.deep.equal({ kind: 'TOPIC', label: '123' });
+    });
+
+    it('cancels a queued request before a batch starts', async () => {
+        delayImport = true;
+        setText('topics', 'Energy');
+        panel.querySelector<HTMLButtonElement>('[data-interest-preview]')!.click();
+        panel.querySelector<HTMLButtonElement>('[data-interest-apply]')!.click();
+        panel.querySelector<HTMLButtonElement>('[data-interest-cancel]')!.click();
+
+        await waitFor(() => statuses.some((text) => text.includes('Import cancelled')));
+        expect(calls.length).to.equal(1);
+        expect(calls[0]?.url).to.contain('/interests/import');
+        expect(calls.some((call) => call.url.includes('/interests/import/b'))).to.equal(false);
+    });
+
+    it('polls batch-scoped progress and cancels without deleting discovered candidates', async () => {
+        batchState = 'running';
+        setText('topics', 'Grid storage');
+        panel.querySelector<HTMLButtonElement>('[data-interest-preview]')!.click();
+        panel.querySelector<HTMLButtonElement>('[data-interest-apply]')!.click();
+        await waitFor(() => panel.querySelector('.interest-import-batch')?.textContent?.includes('3 parsed') ?? false);
         expect(panel.textContent).to.contain('3 parsed');
         expect(panel.textContent).to.contain('1 resolved');
+        expect(calls.find((call) => call.url.includes('/interests/import/b'))?.url).to.contain('/interests/import/b');
         panel.querySelector<HTMLButtonElement>('.interest-import-batch button')!.click();
         await waitFor(() => statuses.some((text) => text.includes('Import cancelled')) ?? false);
         expect(statuses.at(-1)).to.contain('Discovered candidates were kept');
     });
 
-    it('editing a reviewed list invalidates the preview', async () => {
-        const topics = panel.querySelector<HTMLTextAreaElement>('[data-interest-topics]')!;
-        topics.value = 'Grid storage';
-        topics.dispatchEvent(new Event('input'));
+    it('editing a reviewed list invalidates the review', () => {
+        setText('topics', 'Grid storage');
         panel.querySelector<HTMLButtonElement>('[data-interest-preview]')!.click();
-        await waitFor(() => panel.textContent?.includes('Top labels') ?? false);
-        const apply = panel.querySelector<HTMLButtonElement>('[data-interest-apply]')!;
-        expect(apply.disabled).to.equal(false);
+        expect(applyButton().disabled).to.equal(false);
 
-        topics.value = 'Batteries';
-        topics.dispatchEvent(new Event('input'));
-        expect(apply.disabled).to.equal(true);
+        setText('topics', 'Batteries');
+        expect(applyButton().disabled).to.equal(true);
         expect(panel.querySelector('.interest-import-report')?.textContent).to.equal('');
     });
+
+    function setText(kind: 'topics' | 'sources', value: string): void {
+        const input = panel.querySelector<HTMLTextAreaElement>(`[data-interest-${kind}]`)!;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+    }
+
+    function applyButton(): HTMLButtonElement {
+        return panel.querySelector<HTMLButtonElement>('[data-interest-apply]')!;
+    }
+
+    function rowButton(label: string, action: string): HTMLButtonElement | null {
+        const row = [...panel.querySelectorAll<HTMLElement>('.interest-review-row')].find((item) =>
+            item.querySelector('.interest-review-label')?.textContent?.startsWith(label),
+        );
+        return row?.querySelector<HTMLButtonElement>(`[data-review-action="${action}"]`) ?? null;
+    }
 });

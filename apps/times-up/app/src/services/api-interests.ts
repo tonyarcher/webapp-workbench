@@ -267,11 +267,12 @@ export async function fetchInterestSources(): Promise<InterestSourceJson[]> {
     return (await res.json()) as InterestSourceJson[];
 }
 
-async function postImport(path: string, topics: string, sources: string): Promise<ImportResult> {
+async function postImport(path: string, topics: string, sources: string, signal?: AbortSignal): Promise<ImportResult> {
     const res = await authedFetch(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
         body: JSON.stringify({ topics, sources }),
+        ...(signal ? { signal } : {}),
     });
     if (res.status === 401) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
@@ -284,8 +285,8 @@ export function previewInterests(topics: string, sources: string): Promise<Impor
 }
 
 /** Apply the reviewed lists; exact re-imports return applied=false. */
-export function importInterests(topics: string, sources: string): Promise<ImportResult> {
-    return postImport('/interests/import', topics, sources);
+export function importInterests(topics: string, sources: string, signal?: AbortSignal): Promise<ImportResult> {
+    return postImport('/interests/import', topics, sources, signal);
 }
 
 export async function fetchImportBatch(batchId: string): Promise<ImportBatchStatus> {

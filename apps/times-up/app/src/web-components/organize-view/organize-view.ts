@@ -7,8 +7,14 @@ import type { Feed, Folder } from '../../types';
 import { anchorFromEvent, syncMenuPopover, type MenuAnchor } from '../menu-popover';
 import { movedFolderOrder } from './organize-view-helpers';
 import { renderFeedTools, clearFeedTools } from './organize-feeds';
-import { renderInterestImport, clearInterestImport } from './organize-interests';
+import {
+    clearInterestImportState,
+    createInterestImportState,
+    renderInterestImport,
+    type InterestImportState,
+} from './organize-interests';
 import styles from './organize-view.css?inline';
+import interestImportStyles from './organize-interest-import.css?inline';
 
 export class OrganizeView extends HTMLElement {
     private folders: Folder[] = [];
@@ -21,18 +27,19 @@ export class OrganizeView extends HTMLElement {
     private status = '';
     private statusError = false;
     private stopAddFeed: (() => void) | null = null;
+    private interestImport: InterestImportState = createInterestImportState();
 
     disconnectedCallback(): void {
         this.stopAddFeed?.();
         this.stopAddFeed = null;
         clearFeedTools();
-        clearInterestImport();
+        clearInterestImportState(this.interestImport);
     }
 
     connectedCallback() {
         const shadow = this.attachShadow({ mode: 'open' });
         const style = document.createElement('style');
-        style.textContent = styles;
+        style.textContent = styles + interestImportStyles;
         shadow.appendChild(style);
         this.root = document.createElement('div');
         this.root.className = 'view';
@@ -190,10 +197,13 @@ export class OrganizeView extends HTMLElement {
             renderFeedTools({ status: (text, error) => this.announce(text, error), reload: () => this.load() }),
         );
         body.appendChild(
-            renderInterestImport({
-                status: (text, error) => this.announce(text, error),
-                connected: () => this.isConnected,
-            }),
+            renderInterestImport(
+                {
+                    status: (text, error) => this.announce(text, error),
+                    connected: () => this.isConnected,
+                },
+                this.interestImport,
+            ),
         );
         this.root.appendChild(body);
         this.paintPopover();

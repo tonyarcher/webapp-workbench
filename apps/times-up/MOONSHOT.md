@@ -1626,23 +1626,6 @@ loses an approved interest.
 - **First test.** View-level smoke for each surface; reason-link integrity
   tests; muted-row exclusion test.
 
-### R20. Import workbench in the app
-
-- **Why.** A two-list import with thousands of labels needs a review surface,
-  not a text box and a spinner.
-- **What.** A sub-panel inside Organize, built like the existing feed tools:
-  upload the two lists or paste them, parse into a preview with counts,
-  duplicates, and quarantined rows, then review each row with accept, skip,
-  or quarantine-override controls. Add bulk accept by kind, filtering within
-  the review list, keyboard navigation, and a status line with cancel. Keep
-  parsing in a pure service module and all state in the host, never in a
-  detached component field. Nothing is written before an explicit approve.
-- **Half.** `app`.
-- **Effort.** `L`.
-- **First test.** Smoke tests for the parser over crafted lists and file text;
-  review-list render and selection tests; seeded accessibility audit for the
-  panel; cache-key assertions for the batch-scoped reads.
-
 ### R21. Sane rate-limited resolver
 
 - **Why.** Resolving a thousand labels against an undocumented Google News

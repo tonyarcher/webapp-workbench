@@ -84,6 +84,7 @@ await import('./smoke-storage-migration.js');
 await import('./smoke-toast.js');
 await import('./smoke-router.js');
 await import('./smoke-organize.js');
+await import('./smoke-interest-import-workbench.js');
 await import('./smoke-settings-search.js');
 await import('./smoke-shortcuts.js');
 await import('./smoke-summary.js');

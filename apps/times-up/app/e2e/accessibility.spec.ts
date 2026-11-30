@@ -13,7 +13,9 @@ import { test, expect, type Page } from '@playwright/test';
 
 /** `violations` as one assertion-friendly string, so a failure names the rule. */
 function describe(violations: Awaited<ReturnType<AxeBuilder['analyze']>>['violations']): string[] {
-    return violations.map((v) => `${v.id} (${v.impact}): ${v.help}`);
+    return violations.map(
+        (v) => `${v.id} (${v.impact}): ${v.help} [${v.nodes.map((node) => node.target.join(' ')).join(', ')}]`,
+    );
 }
 
 async function audit(page: Page): Promise<string[]> {
@@ -241,5 +243,16 @@ test('the settings area has no automatic accessibility violations', async ({ pag
     await expect(page.getByRole('heading', { name: 'General' })).toBeVisible();
     await page.getByLabel('Filter settings').fill('font');
     await expect(page.getByRole('link', { name: 'Reader font' })).toBeVisible();
+    expect(await audit(page)).toEqual([]);
+});
+
+test('the interest import workbench has no automatic accessibility violations', async ({ page }) => {
+    await seedAuth(page);
+    await stubLibrary(page, []);
+    await page.goto('/#/settings/organize');
+    await page.getByLabel('Topics', { exact: true }).fill('Grid storage\nhttps://example.com');
+    await page.getByLabel('Sources', { exact: true }).fill('Reuters');
+    await page.getByRole('button', { name: 'Review import', exact: true }).click();
+    await expect(page.getByRole('button', { name: /Override quarantine https:\/\/example.com/ })).toBeVisible();
     expect(await audit(page)).toEqual([]);
 });

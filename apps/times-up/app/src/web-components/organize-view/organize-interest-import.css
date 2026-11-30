@@ -1,0 +1,175 @@
+.interest-import {
+    margin-top: 20px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel-bg, var(--bg));
+}
+
+.interest-import h3 {
+    margin: 0 0 6px;
+    font-size: 15px;
+}
+
+.interest-import fieldset {
+    margin: 0 0 12px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.interest-import legend {
+    padding: 0 4px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.interest-import textarea,
+.interest-import input[type='search'],
+.interest-import select {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+}
+
+.interest-import textarea {
+    font-family: monospace;
+    resize: vertical;
+}
+
+.interest-file {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 13px;
+}
+
+.interest-import-actions,
+.interest-review-bulk,
+.interest-review-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.interest-import-report {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+}
+
+.interest-import-report p {
+    margin: 4px 0;
+}
+
+.interest-review-summary {
+    margin-bottom: 10px;
+}
+
+.interest-selection-count {
+    font-weight: 600;
+}
+
+.interest-review-filters {
+    display: grid;
+    grid-template-columns: minmax(180px, 2fr) minmax(120px, 1fr) minmax(150px, 1fr);
+    gap: 10px;
+    margin: 10px 0;
+}
+
+.interest-review-filters label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.interest-review-bulk {
+    margin-bottom: 10px;
+}
+
+.interest-review-list {
+    max-height: 420px;
+    overflow: auto;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    list-style: none;
+}
+
+.interest-review-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 10px;
+    border-top: 1px solid var(--border);
+}
+
+.interest-review-row:first-child {
+    border-top: none;
+}
+
+.interest-review-row.accept {
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.interest-review-row.skip {
+    opacity: 0.65;
+}
+
+.interest-review-row.quarantine .interest-review-reason {
+    color: var(--danger, #b42318);
+}
+
+.interest-review-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.interest-review-label {
+    font-weight: 600;
+}
+
+.interest-review-meta,
+.interest-review-reason,
+.interest-review-empty {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.interest-review-empty {
+    padding: 12px;
+}
+
+.interest-import button:focus-visible,
+.interest-import input:focus-visible,
+.interest-import textarea:focus-visible,
+.interest-import select:focus-visible,
+.interest-review-list:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+    .interest-review-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .interest-review-row {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
