@@ -68,10 +68,10 @@ describe('lvs-post-list', () => {
         list.software = 'lemmy';
         list.nsfwFilter = 'Include';
         document.body.appendChild(list);
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        await new Promise<void>((resolve) => setTimeout(resolve, 30));
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        for (let attempt = 0; attempt < 20 && !shadow(list, '.list-scroller'); attempt++) {
+            await new Promise<void>((resolve) => setTimeout(resolve, 25));
+            await settle();
+        }
 
         expect(shadow(list, '.list-scroller')).to.exist;
         expect(shadowAll(list, 'lvs-post-card').length).to.be.greaterThan(0);
