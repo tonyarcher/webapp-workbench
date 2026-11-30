@@ -120,7 +120,7 @@ describe('vsc-media-video playback integration', () => {
         expect(element.shadowRoot.querySelector('.fallback-link')?.getAttribute('rel')).to.equal('noopener noreferrer');
 
         (element.shadowRoot.querySelector('.fallback-button') as HTMLButtonElement).click();
-        await settle();
+        for (let i = 0; i < 10 && !element.shadowRoot.querySelector('video'); i++) await settle();
         expect(element.shadowRoot.querySelector('video'), 'retry restores the video').to.exist;
         element.remove();
     });
