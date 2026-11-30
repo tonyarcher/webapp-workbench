@@ -9,7 +9,7 @@ import {
 } from '../../mutations';
 import { addFolder, migrateLibrary } from '../../services/api';
 import { fetchInterestReport, importInterestReport } from '../../services/api-interests';
-import { parseInterestReport } from '../../services/interest-report';
+import { describeInterestImport, parseInterestReport } from '../../services/interest-report';
 import { normalizeMastodonHost, type ShareTarget } from '../../services/share';
 import { fetchLibrary, invalidateArticles, invalidateLibrary } from '../../query';
 import { navigate } from '../../router';
@@ -117,7 +117,7 @@ export async function importFile(host: FeedsHost, event: Event): Promise<void> {
         const report = parseInterestReport(text);
         if (report) {
             const imported = await importInterestReport(report);
-            host.status = `Imported ${imported} interests from the report.`;
+            host.status = describeInterestImport(imported);
             host.statusError = false;
             return;
         }
@@ -136,7 +136,11 @@ export async function importFile(host: FeedsHost, event: Event): Promise<void> {
             });
             const skipped = result.skipped > 0 ? `, ${result.skipped} skipped` : '';
             const interests = result.interests > 0 ? `, ${result.interests} interests` : '';
-            host.status = `Imported ${result.folders} folders, ${result.feeds} feeds, ${result.searches} searches, ${result.rules} mute rules${interests}${skipped}. Syncing articles.`;
+            const conflicts =
+                result.interestConflicts.length > 0
+                    ? `, ${result.interestConflicts.length} local interest conflicts kept`
+                    : '';
+            host.status = `Imported ${result.folders} folders, ${result.feeds} feeds, ${result.searches} searches, ${result.rules} mute rules${interests}${conflicts}${skipped}. Syncing articles.`;
             await syncAllFeeds((done: number, total: number) => {
                 host.status = `Syncing ${done + 1}/${total}.`;
             });

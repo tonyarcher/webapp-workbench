@@ -59,6 +59,12 @@ describe('interests settings', function () {
                     },
                 ]);
             }
+            if (url.endsWith('/interests/import/report')) {
+                return json({
+                    imported: 0,
+                    conflicts: [{ kind: 'TOPIC', key: 'energy', label: 'Local energy', reason: 'local edits' }],
+                });
+            }
             if (url.endsWith('/interests/report')) {
                 return json({
                     version: 1,
@@ -181,6 +187,39 @@ describe('interests settings', function () {
         expect(table.querySelector('img')).to.equal(null);
         expect(table.textContent).to.contain('<img src=x onerror=alert(1)>');
         expect(table.textContent).to.contain('energy');
+    });
+
+    it('shows a visible note when an import protects local edits', async () => {
+        await waitFor(() => Boolean(view.shadowRoot?.querySelector('.report-actions input[type="file"]')));
+        const input = view.shadowRoot!.querySelector<HTMLInputElement>('.report-actions input[type="file"]')!;
+        const transfer = new DataTransfer();
+        transfer.items.add(
+            new File(
+                [
+                    JSON.stringify({
+                        version: 1,
+                        generatedAt: 1,
+                        rows: [
+                            {
+                                kind: 'TOPIC',
+                                label: 'Energy',
+                                key: 'energy',
+                                decision: 'accepted',
+                                reason: 'import',
+                                weight: 2,
+                            },
+                        ],
+                    }),
+                ],
+                'interests.json',
+                { type: 'application/json' },
+            ),
+        );
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change'));
+
+        await waitFor(() => view.shadowRoot?.textContent?.includes('Kept 1 local records unchanged') ?? false);
+        expect(view.shadowRoot?.textContent).to.contain('Local energy');
     });
 
     it('renders only redacted safety-run counters', async () => {

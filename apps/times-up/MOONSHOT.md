@@ -1626,20 +1626,6 @@ loses an approved interest.
 - **First test.** View-level smoke for each surface; reason-link integrity
   tests; muted-row exclusion test.
 
-### R16. Portable interests
-
-- **Why.** An import the reader cannot export is lock-in by another name.
-- **What.** Add interests, candidate dispositions, and feedback to the
-  versioned JSON archive and line-separated mirror (D3), with a documented
-  schema, and accept the same file on import. Keep the plain two-list text
-  format valid so the original Google News export remains usable input.
-  Re-import is idempotent by fingerprint and never overwrites manual edits
-  without a visible conflict note.
-- **Half.** `both`.
-- **Effort.** `M`.
-- **First test.** Round-trip fixtures for both formats; version-rejection
-  test; conflict-note smoke.
-
 ### R20. Import workbench in the app
 
 - **Why.** A two-list import with thousands of labels needs a review surface,

@@ -14,7 +14,7 @@ import {
 } from '../../services/api-interests';
 import { fetchArticleById } from '../../services/api';
 import { safeHttpUrl } from '../../services/url';
-import { parseInterestReport } from '../../services/interest-report';
+import { describeInterestImport, parseInterestReport } from '../../services/interest-report';
 import styles from './interests-settings.css?inline';
 import { renderInterestReport } from './interest-report-view';
 import './interest-editor';
@@ -172,7 +172,7 @@ export class InterestsSettings extends HTMLElement {
             if (!report) throw new Error('Invalid interest report');
             const imported = await importInterestReport(report);
             if (!this.isConnected) return;
-            this.status = `Imported ${imported} interests from the report.`;
+            this.status = describeInterestImport(imported);
             await this.loadReport();
         } catch (err) {
             if (this.isConnected) this.status = err instanceof Error ? err.message : 'Report import failed';

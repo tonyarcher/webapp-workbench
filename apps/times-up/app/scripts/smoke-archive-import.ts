@@ -33,6 +33,20 @@ const interestReport: InterestImportReport = {
             weight: 2,
             host: null,
             feedUrl: null,
+            editedAt: 2,
+            lastHitAt: 3,
+        },
+        {
+            kind: 'SOURCE',
+            label: 'Candidate',
+            key: 'candidate',
+            decision: 'skipped',
+            reason: 'candidate',
+            weight: 0,
+            host: 'candidate.example.com',
+            feedUrl: null,
+            skippedAt: 4,
+            skipReason: 'not relevant',
         },
     ],
 };
@@ -75,13 +89,13 @@ const deps: ArchiveImportDeps = {
     },
     importInterestReport: async (report) => {
         importedReports.push(report);
-        return report.rows.length;
+        return { imported: report.rows.length, conflicts: [] };
     },
 };
 
 const result = await importArchive(archive, deps);
 assert(
-    result.folders === 2 && result.feeds === 1 && result.searches === 1 && result.rules === 1 && result.interests === 1,
+    result.folders === 2 && result.feeds === 1 && result.searches === 1 && result.rules === 1 && result.interests === 2,
     'import counts each record',
 );
 assert(JSON.stringify(importedReports[0]) === JSON.stringify(interestReport), 'archive imports its interest report');
@@ -95,6 +109,15 @@ assert(
     savedRules[0]?.scope.kind === 'folders' && savedRules[0].scope.folderIds[0] === 'new-folder-1',
     'mute scope maps to the new folder',
 );
+
+const conflictResult = await importArchive(archive, {
+    ...deps,
+    importInterestReport: async () => ({
+        imported: 0,
+        conflicts: [{ kind: 'TOPIC', key: 'energy', label: 'Local energy', reason: 'local edits' }],
+    }),
+});
+assert(conflictResult.interestConflicts[0]?.label === 'Local energy', 'archive keeps visible interest conflicts');
 
 const legacy = {
     ...archive,

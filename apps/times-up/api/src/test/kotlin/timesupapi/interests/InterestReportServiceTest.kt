@@ -21,6 +21,8 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val TEST_FEED_URL = "https://reuters.com/feed"
 private const val MAX_REPORT_ROWS = 5_000
@@ -47,7 +49,7 @@ class InterestReportServiceTest {
     }
 
     @Test
-    fun `report includes decisions reasons hosts and feed urls`() {
+    fun `report includes decisions reasons source dispositions and feedback state`() {
         val feedId = UUID.randomUUID()
         stubReportRows(feedId)
 
@@ -60,6 +62,32 @@ class InterestReportServiceTest {
         assertEquals("manual", report.rows[1].reason)
         assertEquals("reuters.com", report.rows[1].host)
         assertEquals(TEST_FEED_URL, report.rows[1].feedUrl)
+        assertEquals(now.toEpochMilli(), report.rows[1].editedAt)
+        assertEquals(now.minusSeconds(60).toEpochMilli(), report.rows[1].lastHitAt)
+        assertEquals(now.minusSeconds(30).toEpochMilli(), report.rows[1].skippedAt)
+        assertEquals("not relevant", report.rows[1].skipReason)
+    }
+
+    @Test
+    fun `report includes source candidates without inventing interests`() {
+        whenever(interests.findByUserIdOrderByWeightDesc(userId)).thenReturn(emptyList())
+        val pending =
+            SourceEntity(userId = userId, label = "Candidate", key = "candidate", host = "candidate.example.com")
+        val skipped = SourceEntity(
+            userId = userId,
+            label = "Skipped",
+            key = "skipped",
+            skippedAt = now,
+            skipReason = "not relevant",
+        )
+        whenever(sources.findByUserId(userId)).thenReturn(listOf(pending, skipped))
+
+        val report = service().report(userId)
+        val decisions = report.rows.associate { it.key to it.decision }
+
+        assertEquals("pending", decisions["candidate"])
+        assertEquals("skipped", decisions["skipped"])
+        assertTrue(report.rows.all { it.reason == "candidate" && it.weight == 0.0 })
     }
 
     @Test
@@ -76,8 +104,10 @@ class InterestReportServiceTest {
         stubSourceSave()
         stubApproval(feedId)
 
-        assertEquals(2, service().import(userId, sampleReport()))
+        val result = service().import(userId, sampleReport())
 
+        assertEquals(2, result.imported)
+        assertTrue(result.conflicts.isEmpty())
         val saved = argumentCaptor<InterestEntity>()
         verify(interests, times(2)).save(saved.capture())
         assertEquals(2.0, saved.firstValue.weight)
@@ -95,8 +125,9 @@ class InterestReportServiceTest {
             rows = listOf(InterestReportRow("ENTITY", "  Straße   News ", "", "disabled", "report", 99.0)),
         )
 
-        assertEquals(1, service().import(userId, report))
+        val result = service().import(userId, report)
 
+        assertEquals(1, result.imported)
         val saved = argumentCaptor<InterestEntity>()
         verify(interests).save(saved.capture())
         assertEquals("Straße News", saved.firstValue.label)
@@ -145,11 +176,125 @@ class InterestReportServiceTest {
     }
 
     @Test
+    fun `manual edits produce a visible conflict and are not overwritten`() {
+        val existing = InterestEntity(
+            userId = userId,
+            kind = "TOPIC",
+            label = "Local",
+            key = "energy",
+            weight = 3.0,
+            editedAt = now,
+        )
+        whenever(interests.findByUserIdAndKindAndKey(userId, "TOPIC", "energy")).thenReturn(existing)
+
+        val result = service().import(userId, topicReport())
+
+        assertEquals(0, result.imported)
+        assertEquals("local edits", result.conflicts.single().reason)
+        assertEquals("Local", existing.label)
+        verify(interests, never()).save(any<InterestEntity>())
+    }
+
+    @Test
+    fun `explicit overwrite applies a conflicting report row`() {
+        val existing = InterestEntity(
+            userId = userId,
+            kind = "TOPIC",
+            label = "Local",
+            key = "energy",
+            editedAt = now,
+            lastHitAt = now,
+        )
+        whenever(interests.findByUserIdAndKindAndKey(userId, "TOPIC", "energy")).thenReturn(existing)
+        stubInterestSave()
+
+        val result = service().import(userId, topicReport(), overwriteConflicts = true)
+
+        assertEquals(1, result.imported)
+        assertTrue(result.conflicts.isEmpty())
+        assertEquals("Energy", existing.label)
+        assertNull(existing.editedAt)
+        assertNull(existing.lastHitAt)
+    }
+
+    @Test
+    fun `newer local feedback also protects a row from silent replacement`() {
+        val existing = InterestEntity(
+            userId = userId,
+            kind = "TOPIC",
+            label = "Energy",
+            key = "energy",
+            weight = 4.0,
+            lastHitAt = now,
+        )
+        whenever(interests.findByUserIdAndKindAndKey(userId, "TOPIC", "energy")).thenReturn(existing)
+
+        val result = service().import(userId, topicReport())
+
+        assertEquals(0, result.imported)
+        assertEquals("local feedback", result.conflicts.single().reason)
+        verify(interests, never()).save(any<InterestEntity>())
+    }
+
+    @Test
+    fun `identical manually edited rows re-import without a conflict`() {
+        val existing = InterestEntity(
+            userId = userId,
+            kind = "TOPIC",
+            label = "Energy",
+            key = "energy",
+            weight = 2.0,
+            editedAt = now,
+        )
+        whenever(interests.findByUserIdAndKindAndKey(userId, "TOPIC", "energy")).thenReturn(existing)
+        stubInterestSave()
+
+        val report = topicReport()
+        val row = report.rows.single().copy(editedAt = now.toEpochMilli())
+        val result = service().import(userId, report.copy(rows = listOf(row)))
+
+        assertEquals(1, result.imported)
+        assertTrue(result.conflicts.isEmpty())
+    }
+
+    @Test
+    fun `an older report cannot downgrade a manual edit timestamp`() {
+        val existing = InterestEntity(
+            userId = userId,
+            kind = "TOPIC",
+            label = "Energy",
+            key = "energy",
+            weight = 2.0,
+            editedAt = now,
+        )
+        whenever(interests.findByUserIdAndKindAndKey(userId, "TOPIC", "energy")).thenReturn(existing)
+        val report = topicReport()
+        val row = report.rows.single().copy(editedAt = now.minusSeconds(60).toEpochMilli())
+
+        val result = service().import(userId, report.copy(rows = listOf(row)))
+
+        assertEquals("local edits", result.conflicts.single().reason)
+        assertEquals(now, existing.editedAt)
+        verify(interests, never()).save(any<InterestEntity>())
+    }
+
+    @Test
+    fun `re-import uses the normalized kind and key fingerprint`() {
+        val existing = InterestEntity(userId = userId, kind = "TOPIC", label = "Energy", key = "energy", weight = 2.0)
+        whenever(interests.findByUserIdAndKindAndKey(userId, "TOPIC", "energy")).thenReturn(null, existing)
+        stubInterestSave()
+        val reportService = service()
+
+        assertEquals(1, reportService.import(userId, topicReport()).imported)
+        assertEquals(1, reportService.import(userId, topicReport()).imported)
+
+        verify(interests, times(2)).findByUserIdAndKindAndKey(userId, "TOPIC", "energy")
+        verify(interests, times(2)).save(any<InterestEntity>())
+    }
+
+    @Test
     fun `unsupported report versions write nothing`() {
-        val report = sampleReport().copy(version = 2)
-
-        assertThrows<ApiException> { service().import(userId, report) }
-
+        assertThrows<ApiException> { service().import(userId, sampleReport().copy(version = 2)) }
         verifyNoInteractions(interests, sources, feeds, approval)
     }
 
@@ -158,10 +303,14 @@ class InterestReportServiceTest {
         val valid = sampleReport().rows.first()
         val invalid = listOf(
             valid.copy(kind = "UNKNOWN"),
-            valid.copy(decision = "skipped"),
+            valid.copy(decision = "unknown"),
+            valid.copy(decision = "pending"),
             valid.copy(label = " "),
             valid.copy(reason = "x".repeat(33)),
             valid.copy(weight = Double.NaN),
+            valid.copy(editedAt = -1),
+            valid.copy(lastHitAt = Long.MAX_VALUE),
+            valid.copy(skipReason = "x".repeat(256)),
         )
         for (row in invalid) {
             assertThrows<ApiException> {
@@ -181,9 +330,7 @@ class InterestReportServiceTest {
             InterestImportReport(generatedAt = 1, rows = listOf(source.copy(host = "example.com"))),
             InterestImportReport(generatedAt = 1, rows = listOf(source.copy(host = "reuters.com/path"))),
         )
-        for (report in reports) {
-            assertThrows<ApiException> { service().import(userId, report) }
-        }
+        for (report in reports) assertThrows<ApiException> { service().import(userId, report) }
         verifyNoInteractions(interests, sources, feeds, approval)
     }
 
@@ -198,9 +345,9 @@ class InterestReportServiceTest {
     private fun goldenText() = listOf(
         "version\t1",
         "generatedAt\t123",
-        "kind\tlabel\tkey\tdecision\treason\tweight\thost\tfeedUrl",
-        "TOPIC\tA\\tB\\nC\\\\D\ta b\taccepted\tmanual\t2.0\t\t",
-        "SOURCE\tReuters\treuters\tdisabled\timport\t1.0\treuters.com\t" + TEST_FEED_URL,
+        "kind\tlabel\tkey\tdecision\treason\tweight\thost\tfeedUrl\teditedAt\tlastHitAt\tskippedAt\tskipReason",
+        "TOPIC\tA\\tB\\nC\\\\D\ta b\taccepted\tmanual\t2.0\t\t\t\t\t\t",
+        "SOURCE\tReuters\treuters\tdisabled\timport\t1.0\treuters.com\t" + TEST_FEED_URL + "\t\t\t\t",
     ).joinToString("\n", postfix = "\n")
 
     private fun reportInterests(feedId: UUID) = listOf(
@@ -220,12 +367,21 @@ class InterestReportServiceTest {
             origin = "manual",
             feedId = feedId,
             enabled = false,
+            editedAt = now,
+            lastHitAt = now.minusSeconds(60),
         ),
     )
 
     private fun stubReportRows(feedId: UUID) {
         whenever(interests.findByUserIdOrderByWeightDesc(userId)).thenReturn(reportInterests(feedId))
-        whenever(sources.findByUserId(userId)).thenReturn(listOf(source(feedId)))
+        whenever(sources.findByUserId(userId)).thenReturn(
+            listOf(
+                source(feedId).apply {
+                    skippedAt = now.minusSeconds(30)
+                    skipReason = "not relevant"
+                },
+            ),
+        )
         whenever(feeds.findAllById(any<Iterable<UUID>>())).thenReturn(
             listOf(FeedEntity(id = feedId, xmlUrl = TEST_FEED_URL)),
         )
@@ -246,6 +402,8 @@ class InterestReportServiceTest {
             SourceApprovalResult(feedId.toString(), true, UUID.randomUUID().toString(), 1L),
         )
     }
+
+    private fun topicReport() = InterestImportReport(generatedAt = 1, rows = sampleReport().rows.take(1))
 
     private fun sampleReport() = InterestImportReport(
         generatedAt = 1,

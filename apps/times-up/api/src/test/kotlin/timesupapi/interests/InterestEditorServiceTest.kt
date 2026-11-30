@@ -7,8 +7,12 @@ import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.Optional
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -22,11 +26,12 @@ class InterestEditorServiceTest {
     lateinit var repo: InterestRepo
 
     private val userId = UUID.randomUUID()
+    private val now = Instant.parse("2026-11-28T12:00:00Z")
     private lateinit var service: InterestEditorService
 
     @BeforeEach
     fun setUp() {
-        service = InterestEditorService(repo)
+        service = InterestEditorService(repo).also { it.clock = Clock.fixed(now, ZoneOffset.UTC) }
     }
 
     @Test
@@ -44,6 +49,24 @@ class InterestEditorServiceTest {
         whenever(repo.findById(id)).thenReturn(Optional.of(row))
         assertTrue(service.setWeight(userId, id, 99.0))
         assertEquals(10.0, row.weight)
+        assertEquals(now, row.editedAt)
+    }
+
+    @Test
+    fun `rename enable and kind edits record a manual timestamp`() {
+        val id = UUID.randomUUID()
+        val row = InterestEntity(id = id, userId = userId, label = "Energy", key = "energy")
+        whenever(repo.findById(id)).thenReturn(Optional.of(row))
+
+        assertTrue(service.rename(userId, id, "Grid energy"))
+        assertTrue(service.setEnabled(userId, id, false))
+        assertTrue(service.changeKind(userId, id, "ENTITY"))
+
+        assertEquals("Grid energy", row.label)
+        assertEquals(false, row.enabled)
+        assertEquals("ENTITY", row.kind)
+        assertEquals(now, row.editedAt)
+        verify(repo, times(3)).save(row)
     }
 
     @Test
@@ -56,6 +79,7 @@ class InterestEditorServiceTest {
         assertEquals("Straße", row?.label)
         assertEquals("strasse", row?.key)
         assertEquals("manual", row?.origin)
+        assertEquals(now, row?.editedAt)
     }
 
     @Test
@@ -80,6 +104,7 @@ class InterestEditorServiceTest {
         assertEquals("Target", target.label)
         assertEquals(10.0, target.weight)
         assertEquals(feedId, target.feedId)
+        assertEquals(now, target.editedAt)
         verify(repo).save(target)
         verify(repo).delete(source)
     }

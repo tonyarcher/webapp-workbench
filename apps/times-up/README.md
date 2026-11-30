@@ -31,7 +31,9 @@ unversioned.
 Press `?` in the list or in the open article for the in-app help dialog: a short
 views guide plus the shortcut tables shared with the handlers. Organize offers
 three export formats — OPML for standardized feed interchange, a versioned JSON
-archive, and a line-separated text mirror of that archive. Import accepts OPML.
+archive, and a line-separated text mirror of that archive. Import accepts OPML,
+library archives, and portable interest reports. The interest schema and conflict
+rules live in `PORTABLE_INTERESTS.md`.
 
 ## Run
 

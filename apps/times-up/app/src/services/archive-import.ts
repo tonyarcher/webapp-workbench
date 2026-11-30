@@ -2,7 +2,7 @@
 // from the portable JSON/text archive. API calls are injected so the mapping
 // and failure handling stay testable under the Node smoke harness.
 
-import type { InterestImportReport } from './api-interests';
+import type { InterestImportConflict, InterestImportReport, InterestReportImportResult } from './api-interests';
 import { parseInterestReport } from './interest-report';
 import type { MuteRule } from './mute-rules';
 import type { LibraryArchive } from './portable-export';
@@ -13,6 +13,7 @@ export interface ArchiveImportResult {
     searches: number;
     rules: number;
     interests: number;
+    interestConflicts: InterestImportConflict[];
     skipped: number;
 }
 
@@ -28,7 +29,7 @@ export interface ArchiveImportDeps {
     createSavedSearch(title: string, query: string, scopeKind: string, scopeId?: string): Promise<{ id: string }>;
     setSavedSearchAlert(id: string, alert: boolean): Promise<void>;
     saveMuteRules(rules: MuteRule[]): void;
-    importInterestReport(report: InterestImportReport): Promise<number>;
+    importInterestReport(report: InterestImportReport): Promise<InterestReportImportResult>;
 }
 
 interface IdMaps {
@@ -175,14 +176,24 @@ async function importReport(archive: LibraryArchive, deps: ArchiveImportDeps, re
             result.skipped += 1;
             return;
         }
-        result.interests = await deps.importInterestReport(report);
+        const imported = await deps.importInterestReport(report);
+        result.interests = imported.imported;
+        result.interestConflicts = imported.conflicts;
     } catch {
         result.skipped += 1;
     }
 }
 
 export async function importArchive(archive: LibraryArchive, deps: ArchiveImportDeps): Promise<ArchiveImportResult> {
-    const result: ArchiveImportResult = { folders: 0, feeds: 0, searches: 0, rules: 0, interests: 0, skipped: 0 };
+    const result: ArchiveImportResult = {
+        folders: 0,
+        feeds: 0,
+        searches: 0,
+        rules: 0,
+        interests: 0,
+        interestConflicts: [],
+        skipped: 0,
+    };
     const maps = await importFolders(archive, deps, result);
     await importFeeds(archive, maps, deps, result);
     await importSearches(archive, maps, deps, result);

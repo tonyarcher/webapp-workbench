@@ -64,6 +64,13 @@ class MigrationSchemaTest {
     }
 
     @Test
+    fun interestsTrackManualEditsForPortableConflicts() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V44__interest_manual_edit_timestamps.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("edited_at"))
+    }
+
+    @Test
     fun muteRulesPreserveClientIdsAndSyncVersions() {
         val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V43__versioned_mute_sync.sql"))
             .bufferedReader().use { it.readText() }

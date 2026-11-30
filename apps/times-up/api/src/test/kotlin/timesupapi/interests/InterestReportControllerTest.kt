@@ -80,7 +80,7 @@ class InterestReportControllerTest {
         val userId = auth()
         val report = report()
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        whenever(reports.import(userId, report)).thenReturn(1)
+        whenever(reports.import(userId, report, false)).thenReturn(InterestReportImportResult(1, emptyList()))
         val payload = com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(report)
 
         mvc.post("/interests/import/report") {
@@ -92,7 +92,46 @@ class InterestReportControllerTest {
             status { isOk() }
             jsonPath("$.imported") { value(1) }
         }
-        verify(reports).import(userId, report)
+        verify(reports).import(userId, report, false)
+    }
+
+    @Test
+    fun `report import exposes conflicts without overwriting them`() {
+        val userId = auth()
+        val report = report()
+        val conflict = InterestImportConflict("TOPIC", "energy", "Local energy", "local edits")
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(reports.import(userId, report, false)).thenReturn(InterestReportImportResult(0, listOf(conflict)))
+        val payload = com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(report)
+
+        mvc.post("/interests/import/report") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer good")
+            contentType = MediaType.APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.imported") { value(0) }
+            jsonPath("$.conflicts[0].label") { value("Local energy") }
+            jsonPath("$.conflicts[0].reason") { value("local edits") }
+        }
+    }
+
+    @Test
+    fun `explicit overwrite reaches the report service`() {
+        val userId = auth()
+        val report = report()
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(reports.import(userId, report, true)).thenReturn(InterestReportImportResult(1, emptyList()))
+        val payload = com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(report)
+
+        mvc.post("/interests/import/report?overwrite=true") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer good")
+            contentType = MediaType.APPLICATION_JSON
+            content = payload
+        }.andExpect { status { isOk() } }
+        verify(reports).import(userId, report, true)
     }
 
     @Test
@@ -100,7 +139,9 @@ class InterestReportControllerTest {
         val userId = auth()
         val report = report().copy(version = 2)
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        whenever(reports.import(userId, report)).thenThrow(ApiException(HttpStatus.BAD_REQUEST, "unsupported version"))
+        whenever(
+            reports.import(userId, report, false),
+        ).thenThrow(ApiException(HttpStatus.BAD_REQUEST, "unsupported version"))
         val payload = com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(report)
 
         mvc.post("/interests/import/report") {

@@ -139,6 +139,22 @@ export interface InterestReportRow {
     weight: number;
     host?: string | null | undefined;
     feedUrl?: string | null | undefined;
+    editedAt?: number | undefined;
+    lastHitAt?: number | undefined;
+    skippedAt?: number | undefined;
+    skipReason?: string | undefined;
+}
+
+export interface InterestImportConflict {
+    kind: string;
+    key: string;
+    label: string;
+    reason: string;
+}
+
+export interface InterestReportImportResult {
+    imported: number;
+    conflicts: InterestImportConflict[];
 }
 
 export interface InterestImportReport {
@@ -222,15 +238,19 @@ export async function fetchInterestReportText(): Promise<string> {
     return res.text();
 }
 
-export async function importInterestReport(report: InterestImportReport): Promise<number> {
-    const res = await authedFetch('/interests/import/report', {
+export async function importInterestReport(
+    report: InterestImportReport,
+    overwrite = false,
+): Promise<InterestReportImportResult> {
+    const query = overwrite ? '?overwrite=true' : '';
+    const res = await authedFetch(`/interests/import/report${query}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
         body: JSON.stringify(report),
     });
     if (res.status === 401) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
-    return ((await res.json()) as { imported?: number }).imported ?? 0;
+    return (await res.json()) as InterestReportImportResult;
 }
 
 export async function fetchInterestActions(limit = 20): Promise<InterestAction[]> {

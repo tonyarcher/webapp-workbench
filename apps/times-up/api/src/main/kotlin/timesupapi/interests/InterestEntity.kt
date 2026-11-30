@@ -39,4 +39,6 @@ class InterestEntity(
     var createdAt: Instant = Instant.now(),
     @Column(name = "last_hit_at")
     var lastHitAt: Instant? = null,
+    @Column(name = "edited_at")
+    var editedAt: Instant? = null,
 )

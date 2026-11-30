@@ -8,14 +8,21 @@ import java.net.URI
 import java.util.Locale
 
 internal const val INTEREST_REPORT_VERSION = 1
+internal const val INTEREST_REPORT_HEADER =
+    "kind\tlabel\tkey\tdecision\treason\tweight\thost\tfeedUrl\teditedAt\tlastHitAt\tskippedAt\tskipReason"
 private const val MAX_ROWS = 5_000
 private const val MAX_LABEL = 255
 private const val MAX_KEY = 255
 private const val MAX_REASON = 32
 private const val MAX_HOST = 255
 private const val MAX_FEED_URL = 2_048
+private const val MAX_SKIP_REASON = 255
+
+// Postgres timestamptz upper bound, expressed in epoch milliseconds.
+private const val MAX_TIMESTAMP_MILLIS = 9_223_372_036_854_775L
 private val KINDS = setOf("TOPIC", "ENTITY", "PLACE", "SOURCE")
-private val DECISIONS = setOf("accepted", "disabled")
+private val CANDIDATE_DECISIONS = setOf("pending", "skipped")
+private val DECISIONS = setOf("accepted", "disabled") + CANDIDATE_DECISIONS
 private val CELL_ESCAPE = Regex("\\\\([\\\\tnr])")
 
 /** Validation and text escaping shared by report reads and imports. */
@@ -44,8 +51,23 @@ internal object InterestReportSupport {
 
     private fun validateScalars(row: InterestReportRow) {
         if (row.kind !in KINDS || row.decision !in DECISIONS) invalid("invalid interest kind or decision")
+        if (row.kind != InterestKind.SOURCE.name && row.decision in CANDIDATE_DECISIONS) {
+            invalid("candidate decisions require a source interest")
+        }
         if (row.label.isBlank() || row.reason.length > MAX_REASON) invalid("invalid interest label or reason")
         if (!row.weight.isFinite()) invalid("interest weight must be finite")
+        validatePortableState(row)
+    }
+
+    private fun validatePortableState(row: InterestReportRow) {
+        if (listOf(row.editedAt, row.lastHitAt, row.skippedAt).any {
+                it != null &&
+                    (it < 0L || it > MAX_TIMESTAMP_MILLIS)
+            }
+        ) {
+            invalid("invalid interest timestamp")
+        }
+        if (row.skipReason != null && row.skipReason.length > MAX_SKIP_REASON) invalid("invalid skip reason")
     }
 
     private fun normalizeHost(raw: String?): String? {
@@ -65,6 +87,21 @@ internal object InterestReportSupport {
         if (domainOf(url).isEmpty()) invalid("invalid feed URL")
         return url
     }
+
+    fun rowText(row: InterestReportRow): String = listOf(
+        cell(row.kind),
+        cell(row.label),
+        cell(row.key),
+        cell(row.decision),
+        cell(row.reason),
+        row.weight.toString(),
+        cell(row.host.orEmpty()),
+        cell(row.feedUrl.orEmpty()),
+        row.editedAt?.toString().orEmpty(),
+        row.lastHitAt?.toString().orEmpty(),
+        row.skippedAt?.toString().orEmpty(),
+        cell(row.skipReason.orEmpty()),
+    ).joinToString("\t")
 
     fun cell(value: String): String = value
         .replace("\\", "\\\\")
