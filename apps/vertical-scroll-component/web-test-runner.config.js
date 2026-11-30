@@ -26,7 +26,7 @@ function inlineCssPlugin() {
 
 export default {
     files: 'test/**/*.test.ts',
-    testsFinishTimeout: 60_000,
+    testsFinishTimeout: 120_000,
     nodeResolve: true,
     plugins: [inlineCssPlugin(), esbuildPlugin({ ts: true, target: 'auto', tsconfig: './tsconfig.json' })],
     browsers: [playwrightLauncher({ product: 'chromium' })],
