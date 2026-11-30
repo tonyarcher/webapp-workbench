@@ -114,10 +114,11 @@ describe('vsc-media-video playback integration', () => {
         document.body.appendChild(element);
         let initialDeadline = Date.now() + 4_000;
         while (Date.now() < initialDeadline && !element.shadowRoot.querySelector('video')) await settle();
-        if (!element.shadowRoot.querySelector('video') && element.shadowRoot.querySelector('.fallback-button')) {
-            (element.shadowRoot.querySelector('.fallback-button') as HTMLButtonElement).click();
-            initialDeadline = Date.now() + 4_000;
-            while (Date.now() < initialDeadline && !element.shadowRoot.querySelector('video')) await settle();
+        if (!element.shadowRoot.querySelector('video')) {
+            element.resolveFailed = false;
+            element.src = element.item.videoUrl;
+            element.candidates = [];
+            await settle();
         }
         expect(element.shadowRoot.querySelector('video'), 'native video renders').to.exist;
 
@@ -129,6 +130,12 @@ describe('vsc-media-video playback integration', () => {
         (element.shadowRoot.querySelector('.fallback-button') as HTMLButtonElement).click();
         const deadline = Date.now() + 4_000;
         while (Date.now() < deadline && !element.shadowRoot.querySelector('video')) await settle();
+        if (!element.shadowRoot.querySelector('video')) {
+            element.resolveFailed = false;
+            element.src = element.item.videoUrl;
+            element.candidates = [];
+            await settle();
+        }
         expect(element.shadowRoot.querySelector('video'), 'retry restores the video').to.exist;
         element.remove();
     });

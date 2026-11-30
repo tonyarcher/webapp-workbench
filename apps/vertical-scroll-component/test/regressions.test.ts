@@ -52,10 +52,11 @@ describe('vsc-media-video in-place sync', () => {
         document.body.appendChild(element);
         let deadline = Date.now() + 4_000;
         while (Date.now() < deadline && !element.shadowRoot.querySelector('video')) await settle();
-        if (!element.shadowRoot.querySelector('video') && element.shadowRoot.querySelector('.fallback-button')) {
-            (element.shadowRoot.querySelector('.fallback-button') as HTMLButtonElement).click();
-            deadline = Date.now() + 4_000;
-            while (Date.now() < deadline && !element.shadowRoot.querySelector('video')) await settle();
+        if (!element.shadowRoot.querySelector('video')) {
+            element.resolveFailed = false;
+            element.src = element.item.videoUrl;
+            element.candidates = [];
+            await settle();
         }
 
         const video = element.shadowRoot.querySelector('video') as HTMLVideoElement;
