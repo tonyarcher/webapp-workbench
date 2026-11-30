@@ -383,11 +383,11 @@ export function cardRowTemplate(
         `grid-card ${article.read ? 'read' : ''} ${selected ? 'selected' : ''} ${picked ? 'picked' : ''}`,
     );
     card.dataset['articleId'] = article.id;
-    card.addEventListener('click', (e: MouseEvent) => {
+    const media = el('div', 'grid-card-media');
+    media.addEventListener('click', (e: MouseEvent) => {
         if ((e.target as HTMLElement).closest('button')) return;
         onOpen(e, article);
     });
-    const media = el('div', 'grid-card-media');
     if (video) {
         const header = document.createElement('video-header');
         header.className = 'grid-card-img';

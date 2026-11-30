@@ -466,6 +466,7 @@
     flex-direction: column;
     gap: 10px;
     padding: 14px 16px 16px;
+    cursor: auto;
 }
 
 .grid-card-title-row {
