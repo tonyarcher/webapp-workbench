@@ -219,6 +219,7 @@ tasks.register("usage") {
 tasks.register("deploy") {
     group = "deployment"
     description = "Build host artifacts, render the gateway, and drive docker compose"
+    notCompatibleWithConfigurationCache("deploy reads env/files and shells out to Docker at execution time")
     val skipBuild = deployHas("no-build") || deployHas("down") || deployHas("status")
     if (deployHas("help")) {
         doLast { println(deployHelp()) }
