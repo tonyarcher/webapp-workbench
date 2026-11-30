@@ -1626,28 +1626,6 @@ loses an approved interest.
 - **First test.** View-level smoke for each surface; reason-link integrity
   tests; muted-row exclusion test.
 
-### R21. Sane rate-limited resolver
-
-- **Why.** Resolving a thousand labels against an undocumented Google News
-  endpoint with a tight loop is how you get the reader blocked and the server
-  hammered.
-- **What.** A scheduled `DisposableBean` job shaped like the feed poller:
-  single-thread worker, single-flight guard, a bounded batch per tick, a
-  configurable minimum delay between requests, and a per-host fixed-window
-  cap like the usage limiter. On 429, 5xx, timeout, or malformed XML, set a
-  backoff timestamp and skip the row until it is due; never retry hot.
-  Fetch only through the existing `FeedFetcher` and `PageFetcher` seams so the
-  pinned-DNS SSRF guard, redirect caps, timeouts, and byte limits all apply.
-  Resolve a publisher host from the feed's source attribute, then run the
-  existing feed-discovery service on that host. Cache hosts and feed URLs
-  permanently and skip rows already resolved. Log counts, never labels or
-  URLs. Check the stop flag in every loop and shut the worker down on dispose.
-- **Half.** `api`.
-- **Effort.** `L`.
-- **First test.** Fake fetcher and fake clock tests for request delay, batch
-  cap, per-host cap, 429 backoff, single-flight, cache hit, and worker stop on
-  dispose; SSRF-refusal test; log-redaction assertion.
-
 ### R22. Import status, progress, and resume
 
 - **Why.** A job that can run for minutes must say what it is doing and

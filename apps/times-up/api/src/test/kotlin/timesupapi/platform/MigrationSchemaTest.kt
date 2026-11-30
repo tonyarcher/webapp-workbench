@@ -71,6 +71,13 @@ class MigrationSchemaTest {
     }
 
     @Test
+    fun resolutionCachePersistsDiscoveredFeedUrls() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V45__resolution_feed_url_cache.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("feed_urls"))
+    }
+
+    @Test
     fun muteRulesPreserveClientIdsAndSyncVersions() {
         val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V43__versioned_mute_sync.sql"))
             .bufferedReader().use { it.readText() }

@@ -35,6 +35,18 @@ class ResolutionRateLimiterTest {
     }
 
     @Test
+    fun `fixed host window resets instead of sliding with each request`() {
+        var now = Instant.parse("2026-11-28T12:00:00Z")
+        val limiter = ResolutionRateLimiter({ now }, 0L, 1_000L, 2)
+
+        assertTrue(limiter.tryAcquire("one.example", now))
+        now = now.plusMillis(900)
+        assertTrue(limiter.tryAcquire("one.example", now))
+        now = now.plusMillis(100)
+        assertTrue(limiter.tryAcquire("one.example", now))
+    }
+
+    @Test
     fun `global minimum delay applies across hosts`() {
         val now = Instant.parse("2026-11-28T12:00:00Z")
         val limiter = ResolutionRateLimiter({ now }, 200L, 1_000L, 1)

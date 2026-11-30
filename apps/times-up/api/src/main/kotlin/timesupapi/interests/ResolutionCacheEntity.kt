@@ -27,6 +27,8 @@ class ResolutionCacheEntity(
     var lastCheckedAt: Instant = Instant.now(),
     @Column(name = "next_attempt_at")
     var nextAttemptAt: Instant? = null,
+    @Column(name = "feed_urls", columnDefinition = "text")
+    var feedUrls: String? = null,
     @Column(name = "created_at", nullable = false)
     var createdAt: Instant = Instant.now(),
 )

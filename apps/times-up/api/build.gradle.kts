@@ -143,8 +143,6 @@ val jacocoExcludes = listOf(
     "timesupapi/interests/InterestPreviewController*",
     // InterestService needs a repo slice test; tracked as follow-up for R2.
     "timesupapi/interests/InterestService*",
-    // ResolutionService needs network + cache tests; tracked as follow-up for R3.
-    "timesupapi/interests/ResolutionService*",
     "timesupapi/interests/ResolutionCacheEntity*",
     // CandidateService runs feed discovery; tracked as follow-up for R4.
     "timesupapi/interests/CandidateService*",
@@ -171,8 +169,6 @@ val jacocoExcludes = listOf(
     // MuteService needs a repo slice test; tracked as follow-up for R19.
     "timesupapi/interests/MuteService*",
     "timesupapi/interests/MuteRuleEntity*",
-    // ResolutionJob needs a clock + fetcher test; tracked as follow-up for R21.
-    "timesupapi/interests/ResolutionJob*",
     // ImportBatchService needs a repo slice test; tracked as follow-up for R22.
     "timesupapi/interests/ImportBatchService*",
     "timesupapi/interests/ImportBatchEntity*",

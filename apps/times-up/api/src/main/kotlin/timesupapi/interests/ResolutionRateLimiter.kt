@@ -2,7 +2,9 @@ package timesupapi.interests
 
 import java.time.Instant
 
-/** Fixed-window per-host cap plus a global minimum delay between requests. */
+private data class ResolutionWindow(var startedAtMs: Long, var count: Int)
+
+/** Fixed-window per-host and hourly caps plus a global minimum request delay. */
 internal class ResolutionRateLimiter(
     private val now: () -> Instant,
     private val minDelayMs: Long,
@@ -12,36 +14,27 @@ internal class ResolutionRateLimiter(
     private val hourMax: Int = 600,
 ) {
     private var lastRequestAt: Instant? = null
-    private val hostRequests = mutableMapOf<String, ArrayDeque<Instant>>()
-    private val hourRequests = ArrayDeque<Instant>()
+    private val hostWindows = mutableMapOf<String, ResolutionWindow>()
+    private var hourWindow = ResolutionWindow(0L, 0)
     private val cap = hostMax.coerceAtLeast(1)
     private val hourlyCap = hourMax.coerceAtLeast(1)
 
     fun delayMs(host: String, at: Instant): Long {
-        val globalDelay = lastRequestAt?.let { minDelayMs - (at.toEpochMilli() - it.toEpochMilli()) } ?: 0L
-        val times = hostRequests[host].orEmpty().filter { at.toEpochMilli() - it.toEpochMilli() < hostWindowMs }
-        hostRequests[host] = ArrayDeque(times)
-        val hostDelay = if (times.size >= cap) {
-            hostWindowMs - (at.toEpochMilli() - times.first().toEpochMilli())
-        } else {
-            0L
-        }
-        val recentHour = hourRequests.filter { at.toEpochMilli() - it.toEpochMilli() < hourWindowMs }
-        hourRequests.clear()
-        hourRequests.addAll(recentHour)
-        val hourDelay = if (recentHour.size >= hourlyCap) {
-            hourWindowMs - (at.toEpochMilli() - recentHour.first().toEpochMilli())
-        } else {
-            0L
-        }
+        val atMs = at.toEpochMilli()
+        val globalDelay = lastRequestAt?.let { minDelayMs - (atMs - it.toEpochMilli()) } ?: 0L
+        hostWindows.entries.removeIf { atMs - it.value.startedAtMs >= hostWindowMs }
+        val hostWindow = hostWindows.getOrPut(host) { ResolutionWindow(atMs, 0) }
+        val hostDelay = if (hostWindow.count >= cap) hostWindowMs - (atMs - hostWindow.startedAtMs) else 0L
+        if (atMs - hourWindow.startedAtMs >= hourWindowMs) hourWindow = ResolutionWindow(atMs, 0)
+        val hourDelay = if (hourWindow.count >= hourlyCap) hourWindowMs - (atMs - hourWindow.startedAtMs) else 0L
         return maxOf(0L, globalDelay, hostDelay, hourDelay)
     }
 
     fun tryAcquire(host: String, at: Instant): Boolean {
         if (delayMs(host, at) > 0L) return false
         lastRequestAt = at
-        hostRequests.getOrPut(host) { ArrayDeque() }.addLast(at)
-        hourRequests.addLast(at)
+        hostWindows.getValue(host).count += 1
+        hourWindow.count += 1
         return true
     }
 }
