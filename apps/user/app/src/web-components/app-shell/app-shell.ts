@@ -5,6 +5,7 @@ import '../totp-form/totp-form';
 import {
     API_VERSION_HEADERS,
     csrfUrl,
+    isCsrfError,
     isHealthOk,
     healthzUrl,
     loginTotpUrl,
@@ -164,13 +165,19 @@ export class AppShell extends HTMLElement {
     }
 
     private async loadCsrf(signal: AbortSignal): Promise<string | null> {
-        const response = await fetch(csrfUrl(), {
-            signal,
-            credentials: 'include',
-            headers: { ...API_VERSION_HEADERS },
-        });
-        const body: unknown = await response.json();
-        return readCsrf(body);
+        try {
+            const response = await fetch(csrfUrl(), {
+                signal,
+                credentials: 'include',
+                headers: { ...API_VERSION_HEADERS },
+            });
+            if (!response.ok) return null;
+            const body: unknown = await response.json();
+            return readCsrf(body);
+        } catch {
+            // Offline, an aborted fetch, or a proxy error page: no token.
+            return null;
+        }
     }
 
     private async loadMe(
@@ -334,12 +341,7 @@ export class AppShell extends HTMLElement {
     };
 
     private async logout(signal: AbortSignal): Promise<void> {
-        const result = await fetch(logoutUrl(), {
-            method: 'POST',
-            signal,
-            credentials: 'include',
-            headers: { ...API_VERSION_HEADERS, 'X-CSRF-Token': this.csrf },
-        });
+        const result = await this.postJson(logoutUrl(), undefined, signal);
         if (!this.isConnected) return;
         if (!result.ok) {
             this.error = 'sign out failed';
@@ -352,11 +354,9 @@ export class AppShell extends HTMLElement {
         this.view = 'form';
         // Render the signed-out view regardless of whether CSRF refresh succeeds.
         this.render();
-        try {
-            this.csrf = (await this.loadCsrf(signal)) ?? this.csrf;
-        } catch {
-            // CSRF refresh is non-fatal; the next request will retry.
-        }
+        // Refresh is non-fatal: a failure keeps the current token and the next
+        // POST retries after fetching a fresh pair.
+        this.csrf = (await this.loadCsrf(signal)) ?? this.csrf;
     }
 
     onAddPasskey = (): void => {
@@ -477,15 +477,37 @@ export class AppShell extends HTMLElement {
         this.applyAuthResult(this.username, finish);
     }
 
+    /**
+     * POST with the CSRF pair, retrying once after a fresh token. Public so
+     * the fediverse control (`app-shell-fediverse`) can sign through it.
+     *
+     * `wb_csrf` expires after 12h, but a tab left open keeps the token it read
+     * at boot. The next POST then sends a header with no cookie and the API
+     * answers 403 before any handler runs. Re-fetching /csrf re-issues the
+     * cookie, so the retry matches; the rejected request changed nothing, which
+     * is what makes the retry safe. `payload` is undefined for a bodyless POST.
+     */
     async postJson(url: string, payload: unknown, signal: AbortSignal): Promise<{ ok: boolean; body: unknown }> {
-        const response = await fetch(url, {
-            method: 'POST',
-            signal,
-            credentials: 'include',
-            headers: { ...API_VERSION_HEADERS, 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf },
-            body: JSON.stringify(payload),
-        });
-        return { ok: response.ok, body: await response.json() };
+        const first = await this.postOnce(url, payload, signal);
+        const firstBody: unknown = await first.json().catch(() => null);
+        if (first.status !== 403 || !isCsrfError(firstBody)) {
+            return { ok: first.ok, body: firstBody };
+        }
+        const token = await this.loadCsrf(signal);
+        if (!token || !this.isConnected) return { ok: first.ok, body: firstBody };
+        this.csrf = token;
+        const retry = await this.postOnce(url, payload, signal);
+        return { ok: retry.ok, body: await retry.json().catch(() => null) };
+    }
+
+    private postOnce(url: string, payload: unknown, signal: AbortSignal): Promise<Response> {
+        const headers: Record<string, string> = { ...API_VERSION_HEADERS, 'X-CSRF-Token': this.csrf };
+        const init: RequestInit = { method: 'POST', signal, credentials: 'include', headers };
+        if (payload !== undefined) {
+            headers['Content-Type'] = 'application/json';
+            init.body = JSON.stringify(payload);
+        }
+        return fetch(url, init);
     }
 
     onBrandClick = (): void => {

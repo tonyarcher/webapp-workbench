@@ -145,6 +145,21 @@ export function readBackupCodes(body: unknown): string[] | null {
     return codes;
 }
 
+/**
+ * True when a body is the API's CSRF rejection.
+ *
+ * The token is a cookie plus a header. `wb_csrf` expires after 12h, but a tab
+ * that stays open keeps the token it read at boot, so the pair can drift apart
+ * and the next POST is rejected before it reaches a handler. Callers use this
+ * to tell that rejection from an ordinary failure and refresh the pair.
+ */
+export function isCsrfError(body: unknown): boolean {
+    if (typeof body !== 'object' || body === null || !('err' in body)) return false;
+    const err = body.err;
+    if (typeof err !== 'object' || err === null || !('type' in err)) return false;
+    return err.type === 'csrf';
+}
+
 export function readErr(body: unknown): string {
     if (typeof body !== 'object' || body === null || !('err' in body)) return 'request failed';
     const err = body.err;

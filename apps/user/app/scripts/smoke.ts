@@ -3,6 +3,7 @@ import {
     fediverseConfigUrl,
     fediverseStartUrl,
     healthzUrl,
+    isCsrfError,
     isHealthOk,
     loginTotpUrl,
     loginUrl,
@@ -218,6 +219,10 @@ assert(
     readErr({ err: { type: 'unauthorized', message: 'invalid credentials' } }) === 'invalid credentials',
     'err message',
 );
+assert(isCsrfError({ err: { type: 'csrf', message: 'csrf token mismatch' } }), 'csrf rejection detected');
+assert(!isCsrfError({ err: { type: 'unauthorized', message: 'invalid credentials' } }), 'auth error is not csrf');
+assert(!isCsrfError({ ok: true }), 'health body is not csrf');
+assert(!isCsrfError(null), 'null body is not csrf');
 assert(safeReturnPath('/fitness/') === '/fitness/', 'return path ok');
 assert(safeReturnPath('//evil.example') === null, 'return path protocol-relative');
 assert(safeReturnPath('https://evil.example/') === null, 'return path absolute');
