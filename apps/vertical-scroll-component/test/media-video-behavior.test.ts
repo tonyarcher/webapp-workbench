@@ -120,7 +120,7 @@ describe('vsc-media-video playback integration', () => {
         expect(element.shadowRoot.querySelector('.fallback-link')?.getAttribute('rel')).to.equal('noopener noreferrer');
 
         (element.shadowRoot.querySelector('.fallback-button') as HTMLButtonElement).click();
-        const deadline = Date.now() + 10_000;
+        const deadline = Date.now() + 1_500;
         while (Date.now() < deadline && !element.shadowRoot.querySelector('video')) await settle();
         expect(element.shadowRoot.querySelector('video'), 'retry restores the video').to.exist;
         element.remove();

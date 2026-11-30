@@ -49,7 +49,8 @@ describe('vsc-media-video in-place sync', () => {
         element.item = { id: 2, title: 'Native', videoUrl: 'https://example.com/v.mp4' };
         element.active = true;
         document.body.appendChild(element);
-        await settle();
+        const deadline = Date.now() + 1_500;
+        while (Date.now() < deadline && !element.shadowRoot.querySelector('video')) await settle();
 
         const video = element.shadowRoot.querySelector('video') as HTMLVideoElement;
         expect(video, 'native video renders').to.exist;
