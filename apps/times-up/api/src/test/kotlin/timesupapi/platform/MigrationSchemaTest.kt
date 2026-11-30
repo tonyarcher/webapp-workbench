@@ -64,6 +64,16 @@ class MigrationSchemaTest {
     }
 
     @Test
+    fun muteRulesPreserveClientIdsAndSyncVersions() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V43__versioned_mute_sync.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("client_id"))
+        assertTrue(sql.contains("idx_mute_rules_user_client"))
+        assertTrue(sql.contains("mute_rule_state"))
+        assertTrue(sql.contains("version"))
+    }
+
+    @Test
     fun importBatchesPersistPayloadsAndOffsets() {
         val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V42__resumable_import_payloads.sql"))
             .bufferedReader().use { it.readText() }

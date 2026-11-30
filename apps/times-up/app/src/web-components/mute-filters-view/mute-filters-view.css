@@ -137,6 +137,23 @@ textarea {
     color: var(--danger, #b42318);
 }
 
+.conflict {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 10px 16px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-bg, var(--bg));
+}
+
+.conflict p {
+    flex: 1 1 100%;
+    margin: 0;
+}
+
 .preview {
     margin: 0 0 12px;
     padding: 10px 12px;

@@ -1640,25 +1640,6 @@ loses an approved interest.
 - **First test.** Round-trip fixtures for both formats; version-rejection
   test; conflict-note smoke.
 
-### R19. Server-side mute sync for promotion
-
-- **Why.** B1's mute rules live only in browser storage, so a server-built
-  promotion lane cannot honor them before scoring. A muted story would take a
-  slot and then disappear, pushing out a row the reader would have accepted.
-- **What.** Extend B1 with a versioned per-user mute model and sync, keeping
-  the client rules as the source during the transition and showing conflicts
-  plainly. Expose the rules to the promotion builder only; reading views keep
-  their existing client evaluation. Sync the shipped B1 fields: terms, a
-  title/body/either match target, enabled, and a folder scope. Author, domain,
-  and pattern matching stay in B1's still-wanted slice, not here. No new rule
-  language and no cross-user data.
-- **Half.** `both` (storage and endpoint in `api`, sync and conflict note in
-  `app`).
-- **Effort.** `M`.
-- **First test.** Migration and endpoint tests for the rules; sync
-  round-trip and conflict smoke; veto test in the promotion builder; assertion
-  that no rule text reaches a log line.
-
 ### R20. Import workbench in the app
 
 - **Why.** A two-list import with thousands of labels needs a review surface,

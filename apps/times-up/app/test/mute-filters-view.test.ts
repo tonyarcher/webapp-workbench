@@ -1,0 +1,80 @@
+import './test-setup';
+import { expect } from '@esm-bundle/chai';
+import '../src/web-components/mute-filters-view/mute-filters-view';
+import type { MuteFiltersView } from '../src/web-components/mute-filters-view/mute-filters-view';
+import type { MuteRule } from '../src/services/mute-rules';
+
+function json(body: unknown, status = 200): Response {
+    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+async function waitFor(done: () => boolean): Promise<void> {
+    const deadline = Date.now() + 3000;
+    while (!done() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(done()).to.equal(true);
+}
+
+const local: MuteRule[] = [{ id: 'local', terms: ['local'], match: 'title', enabled: true, scope: { kind: 'all' } }];
+const remote: MuteRule[] = [
+    { id: 'remote', terms: ['server'], match: 'either', enabled: true, scope: { kind: 'all' } },
+];
+
+describe('mute filter sync', function () {
+    this.timeout(5000);
+    const originalFetch = globalThis.fetch;
+    let view: MuteFiltersView;
+
+    beforeEach(() => {
+        localStorage.setItem(
+            'times-up.auth.tokens',
+            JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 3600 }),
+        );
+        localStorage.removeItem('times-up:mute-version');
+    });
+
+    afterEach(() => {
+        view?.remove();
+        globalThis.fetch = originalFetch;
+        localStorage.removeItem('times-up.auth.tokens');
+        localStorage.removeItem('times-up:mute-rules');
+        localStorage.removeItem('times-up:mute-version');
+    });
+
+    it('pushes local rules when the server has no version', async () => {
+        localStorage.setItem('times-up:mute-rules', JSON.stringify(local));
+        let pushed = '';
+        globalThis.fetch = async (_input: RequestInfo | URL, init?: RequestInit) => {
+            if (init?.method === 'PUT') {
+                pushed = String(init.body);
+                return json({ version: 1, rules: local });
+            }
+            return json({ version: 0, rules: [] });
+        };
+        view = document.createElement('mute-filters-view') as MuteFiltersView;
+        document.body.appendChild(view);
+
+        await waitFor(() => view.shadowRoot?.textContent?.includes('Mute rules synced.') ?? false);
+        expect(JSON.parse(pushed)).to.deep.equal({ expectedVersion: 0, rules: local });
+        const add = view.shadowRoot!.querySelector<HTMLButtonElement>('[data-setting="add-rule"]')!;
+        expect(add.disabled).to.equal(false);
+        add.click();
+        expect(view.shadowRoot!.querySelector<HTMLInputElement>('input')).not.to.equal(null);
+        expect(view.shadowRoot?.textContent).to.contain('Finish or delete the empty rule');
+    });
+
+    it('shows a conflict and can adopt server rules', async () => {
+        localStorage.setItem('times-up:mute-rules', JSON.stringify(local));
+        globalThis.fetch = async () => json({ version: 2, rules: remote });
+        view = document.createElement('mute-filters-view') as MuteFiltersView;
+        document.body.appendChild(view);
+
+        await waitFor(() => view.shadowRoot?.textContent?.includes('Local and server mute rules differ.') ?? false);
+        const useServer = [...view.shadowRoot!.querySelectorAll<HTMLButtonElement>('button')].find(
+            (button) => button.textContent === 'Use server rules',
+        );
+        useServer!.click();
+
+        expect(view.shadowRoot!.querySelector<HTMLInputElement>('input')?.value).to.equal('server');
+        expect(view.shadowRoot?.textContent).to.contain('Server mute rules loaded.');
+    });
+});

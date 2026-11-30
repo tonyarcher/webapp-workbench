@@ -3,6 +3,7 @@ package timesupapi.interests
 import org.springframework.stereotype.Service
 import timesupapi.articles.ArticleEntity
 import timesupapi.articles.ArticlePickRepo
+import timesupapi.feeds.FolderFeedRepo
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -36,6 +37,8 @@ class PromotionLaneService(
     private val articles: ArticlePickRepo,
     private val flags: InterestFlagsService,
     private val actionLog: InterestActionLogService,
+    private val mutes: MuteService,
+    private val folderFeeds: FolderFeedRepo,
 ) {
     internal var clock: Clock = Clock.systemUTC()
     private val cache = mutableMapOf<String, LaneResult>()
@@ -49,13 +52,18 @@ class PromotionLaneService(
         val started = System.nanoTime()
         val since = now.minus(Duration.ofDays(7))
         val candidates = candidates(userId, since)
-        val lane = rank(candidates, now, since, limit)
+        val lane = rank(userId, candidates, now, since, limit)
         val result = LaneResult(now.toEpochMilli(), lane)
         runCatching {
             actionLog.record(userId, "promotion", lane.size, candidates.ids.size, elapsedMillis(started))
         }
         cache[dayKey] = result
         return result
+    }
+
+    fun invalidate(userId: UUID) {
+        val prefix = userId.toString() + ":"
+        cache.keys.removeIf { it.startsWith(prefix) }
     }
 
     private fun candidates(userId: UUID, since: Instant): LaneCandidates {
@@ -68,10 +76,20 @@ class PromotionLaneService(
         return LaneCandidates(ids, matchedIds, sourceLabels, interestRows)
     }
 
-    private fun rank(candidates: LaneCandidates, now: Instant, since: Instant, limit: Int): List<LaneRow> {
+    private fun rank(
+        userId: UUID,
+        candidates: LaneCandidates,
+        now: Instant,
+        since: Instant,
+        limit: Int,
+    ): List<LaneRow> {
         val perSource = mutableMapOf<String, Int>()
-        return articles.findAllById(candidates.ids)
-            .asSequence()
+        val articleRows = articles.findAllById(candidates.ids)
+        val folders = folderFeeds.findByFeedIdIn(articleRows.map { it.feedId }.distinct())
+            .groupBy({ it.feedId }, { it.folderId })
+            .mapValues { (_, ids) -> ids.toSet() }
+        return articleRows.asSequence()
+            .filter { article -> !isMuted(userId, article, folders[article.feedId].orEmpty()) }
             .sortedByDescending { it.publishedAt }
             .mapNotNull { laneRow(it, candidates, now, since) }
             .filter { row ->
@@ -87,6 +105,11 @@ class PromotionLaneService(
             .sortedByDescending { it.score }
             .take(limit.coerceAtLeast(0))
             .toList()
+    }
+
+    private fun isMuted(userId: UUID, article: ArticleEntity, folderIds: Set<UUID>): Boolean {
+        val body = listOfNotNull(article.summary, article.excerpt).joinToString(" ")
+        return mutes.veto(userId, article.title, body, folderIds)
     }
 
     private fun laneRow(article: ArticleEntity, candidates: LaneCandidates, now: Instant, since: Instant): LaneRow? {

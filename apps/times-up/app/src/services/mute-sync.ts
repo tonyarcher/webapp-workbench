@@ -1,0 +1,70 @@
+import { AuthError, authedFetch, errorMessage } from './api-client';
+import type { MuteRule } from './mute-rules';
+
+export interface MuteRulesResponse {
+    version: number;
+    rules: MuteRule[];
+}
+
+export interface MuteSyncConflictBody {
+    error: string;
+    version: number;
+    rules: MuteRule[];
+}
+
+export class MuteSyncConflict extends Error {
+    readonly version: number;
+    readonly rules: MuteRule[];
+
+    constructor(body: MuteSyncConflictBody) {
+        super(body.error);
+        this.name = 'MuteSyncConflict';
+        this.version = body.version;
+        this.rules = body.rules;
+    }
+}
+
+const MUTE_VERSION_KEY = 'times-up:mute-version';
+
+export function loadMuteVersion(): number {
+    const value = Number(localStorage.getItem(MUTE_VERSION_KEY) ?? 0);
+    return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+}
+
+export function saveMuteVersion(version: number): void {
+    try {
+        localStorage.setItem(MUTE_VERSION_KEY, String(version));
+    } catch {
+        // Local rules still work when storage is unavailable.
+    }
+}
+
+/** Client rules win only when the server has no version; otherwise differences need a visible choice. */
+export function resolveMuteRules(
+    local: MuteRule[],
+    remote: MuteRulesResponse,
+): { rules: MuteRule[]; conflict: boolean; pushLocal: boolean } {
+    if (remote.version === 0 && local.length > 0) return { rules: local, conflict: false, pushLocal: true };
+    if (local.length === 0) return { rules: remote.rules, conflict: false, pushLocal: false };
+    if (JSON.stringify(local) === JSON.stringify(remote.rules))
+        return { rules: remote.rules, conflict: false, pushLocal: false };
+    return { rules: local, conflict: true, pushLocal: false };
+}
+
+export async function fetchMuteRules(): Promise<MuteRulesResponse> {
+    const response = await authedFetch('/interests/mutes');
+    if (response.status === 401) throw new AuthError();
+    if (!response.ok) throw new Error(await errorMessage(response));
+    return (await response.json()) as MuteRulesResponse;
+}
+
+export async function syncMuteRules(rules: MuteRule[], expectedVersion: number): Promise<MuteRulesResponse> {
+    const response = await authedFetch('/interests/mutes', {
+        method: 'PUT',
+        body: JSON.stringify({ expectedVersion, rules }),
+    });
+    if (response.status === 401) throw new AuthError();
+    if (response.status === 409) throw new MuteSyncConflict((await response.json()) as MuteSyncConflictBody);
+    if (!response.ok) throw new Error(await errorMessage(response));
+    return (await response.json()) as MuteRulesResponse;
+}

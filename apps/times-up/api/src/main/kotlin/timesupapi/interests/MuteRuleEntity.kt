@@ -27,6 +27,8 @@ class MuteRuleEntity(
     var scopeKind: String = "all",
     @Column(name = "scope_folders", columnDefinition = "TEXT")
     var scopeFolders: String? = null,
+    @Column(name = "client_id", length = 100)
+    var clientId: String? = null,
     @Column(name = "created_at", nullable = false)
     var createdAt: Instant = Instant.now(),
     @Column(name = "updated_at", nullable = false)

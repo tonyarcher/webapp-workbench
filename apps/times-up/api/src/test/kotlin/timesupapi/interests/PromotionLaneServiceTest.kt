@@ -6,12 +6,14 @@ import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import timesupapi.ai.AiService
 import timesupapi.articles.ArticleEntity
 import timesupapi.articles.ArticlePickRepo
+import timesupapi.feeds.FolderFeedRepo
 import timesupapi.storage.BodyStore
 import java.time.Clock
 import java.time.Duration
@@ -42,6 +44,12 @@ class PromotionLaneServiceTest {
     @Mock
     lateinit var actionLog: InterestActionLogService
 
+    @Mock
+    lateinit var mutes: MuteService
+
+    @Mock
+    lateinit var folderFeeds: FolderFeedRepo
+
     private val now = Instant.parse("2026-11-28T12:00:00Z")
     private val userId = UUID.randomUUID()
 
@@ -49,7 +57,8 @@ class PromotionLaneServiceTest {
     fun `lane returns real titles and typed reasons`() {
         stubLane()
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        val service = PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog)
+        val service =
+            PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog, mutes, folderFeeds)
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
         val lane = service.build(userId)
@@ -64,6 +73,43 @@ class PromotionLaneServiceTest {
         assertEquals("Energy", energy.interestLabel)
         assertEquals(lane, service.build(userId))
         verify(actionLog).record(eq(userId), eq("promotion"), eq(2), eq(2), any())
+    }
+
+    @Test
+    fun `muted candidates are removed before ranking`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(interests.findByUserIdAndEnabled(userId, true)).thenReturn(
+            listOf(InterestEntity(userId = userId, label = "Energy", key = "energy")),
+        )
+        whenever(matcher.matchingArticles(setOf("energy"), now.minus(Duration.ofDays(7)).toEpochMilli()))
+            .thenReturn(listOf("a1", "a2"))
+        whenever(sourcePicks.picks(userId, 200)).thenReturn(emptyList())
+        whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(
+            listOf(article("a1", "Sponsor Energy", 1), article("a2", "Clean Energy", 2)),
+        )
+        whenever(mutes.veto(eq(userId), eq("Sponsor Energy"), any(), any())).thenReturn(true)
+        val service =
+            PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog, mutes, folderFeeds)
+        service.clock = Clock.fixed(now, ZoneOffset.UTC)
+
+        val lane = service.build(userId)
+
+        assertEquals(listOf("a2"), lane.rows.map { it.articleId })
+    }
+
+    @Test
+    fun `mute sync invalidates the daily lane cache`() {
+        stubLane()
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        val service =
+            PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog, mutes, folderFeeds)
+        service.clock = Clock.fixed(now, ZoneOffset.UTC)
+        service.build(userId)
+
+        service.invalidate(userId)
+        service.build(userId)
+
+        verify(articles, times(2)).findAllById(any<Iterable<String>>())
     }
 
     @Test
@@ -84,7 +130,8 @@ class PromotionLaneServiceTest {
         ).thenReturn(ids)
         whenever(sourcePicks.picks(userId, 200)).thenReturn(emptyList())
         whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(ids.map { article(it, "Energy $it", 1) })
-        val service = PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog)
+        val service =
+            PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog, mutes, folderFeeds)
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
         val started = System.nanoTime()
 
@@ -98,14 +145,15 @@ class PromotionLaneServiceTest {
     @Test
     fun `promotion flag off avoids candidate reads`() {
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, false))
-        val service = PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog)
+        val service =
+            PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog, mutes, folderFeeds)
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
         val lane = service.build(userId)
 
         assertTrue(lane.rows.isEmpty())
         assertEquals(now.toEpochMilli(), lane.builtAt)
-        verifyNoInteractions(interests, matcher, sourcePicks, articles, actionLog)
+        verifyNoInteractions(interests, matcher, sourcePicks, articles, actionLog, mutes, folderFeeds)
     }
 
     @Test
@@ -117,7 +165,8 @@ class PromotionLaneServiceTest {
         whenever(sourcePicks.picks(userId, 200)).thenReturn(emptyList())
         whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(emptyList())
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
-        val service = PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog)
+        val service =
+            PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog, mutes, folderFeeds)
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
         assertTrue(service.build(userId, 0).rows.isEmpty())
