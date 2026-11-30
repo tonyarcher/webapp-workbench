@@ -10,10 +10,12 @@ from unittest.mock import patch
 
 from tools.pre_push import (
     affected_workspaces,
+    all_tool_test_modules,
     api_services_for_files,
     build_inputs_changed,
     ordered_workspaces,
     ref_range,
+    tool_test_modules,
     workspace_of,
 )
 
@@ -65,6 +67,30 @@ class AffectedWorkspacesTest(unittest.TestCase):
         self.assertTrue(build_inputs_changed(["apps.json"]))
         self.assertTrue(build_inputs_changed(["buildSrc/src/main/kotlin/Foo.kt"]))
         self.assertFalse(build_inputs_changed(["apps/times-up/app/src/main.ts"]))
+
+    def test_tool_tests_are_scoped_to_changed_tool_sources(self) -> None:
+        self.assertEqual(tool_test_modules(["package-lock.json"]), [])
+        self.assertEqual(tool_test_modules(["apps/clipstack/src/main.ts"]), [])
+        self.assertEqual(
+            tool_test_modules(["tools/pre_push.py"]), ["tools.pre_push_test"]
+        )
+        self.assertEqual(
+            tool_test_modules(["tools/verify.py", "tools/verify_test.py"]),
+            ["tools.verify_test"],
+        )
+
+    def test_tool_without_companion_finds_tests_that_import_it(self) -> None:
+        modules = tool_test_modules(["tools/doc_claims.py"])
+        self.assertIn("tools.docs_test", modules)
+
+    def test_module_prefix_does_not_count_as_covering_test(self) -> None:
+        self.assertEqual(tool_test_modules(["tools/doc.py"]), all_tool_test_modules())
+
+    def test_uncovered_tool_falls_back_to_full_tool_suite(self) -> None:
+        self.assertEqual(
+            tool_test_modules(["tools/new_tool.py"]),
+            all_tool_test_modules(),
+        )
 
 
 class RefRangeTest(unittest.TestCase):

@@ -7,7 +7,7 @@ Fail-fast order:
   1. git diff --check over the pushed range
   2. python tools/verify.py --changed over the exact pushed files
   3. npm run build / test / test:e2e for each changed npm workspace
-  4. tools' own unittest suite when tooling changed
+  4. only the unittest modules that cover changed tool sources
   5. ./gradlew :<api>:check for each changed Kotlin API
 
 Changed means pushed by this push (from the hook's ref range), so an Times
@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -199,6 +200,52 @@ def ordered_workspaces(names: set[str]) -> list[str]:
     return ordered
 
 
+def all_tool_test_modules() -> list[str]:
+    return sorted(
+        path.relative_to(ROOT).with_suffix("").as_posix().replace("/", ".")
+        for path in ROOT.glob("tools/*_test.py")
+    )
+
+
+def tool_test_modules(files: list[str]) -> list[str]:
+    """Unittest modules that cover changed tool sources.
+
+    The tools are stdlib-only, so an npm dependency change does not affect
+    them. A tool source is covered by its `<stem>_test.py` companion or by any
+    test module that imports it. If a changed tool has no discoverable test,
+    fall back to the full suite rather than silently skipping it.
+    """
+    all_modules = all_tool_test_modules()
+    modules: set[str] = set()
+    for name in files:
+        if not name.startswith("tools/") or not name.endswith(".py"):
+            continue
+        path = ROOT / name
+        if name.endswith("_test.py"):
+            modules.add(name[:-3].replace("/", "."))
+            continue
+        module = path.relative_to(ROOT).with_suffix("").as_posix().replace("/", ".")
+        cover: set[str] = set()
+        companion = path.with_name(f"{path.stem}_test.py")
+        if companion.is_file():
+            cover.add(
+                companion.relative_to(ROOT).with_suffix("").as_posix().replace("/", ".")
+            )
+        for candidate in all_modules:
+            full = (ROOT / candidate.replace(".", "/")).with_suffix(".py")
+            if not full.is_file():
+                continue
+            text = full.read_text(encoding="utf-8", errors="replace")
+            escaped = re.escape(module)
+            pattern = rf"(?:from\s+{escaped}\s+import|import\s+{escaped}\b)"
+            if re.search(pattern, text):
+                cover.add(candidate)
+        if not cover:
+            return all_modules
+        modules.update(cover)
+    return sorted(modules)
+
+
 def build_inputs_changed(files: list[str]) -> bool:
     """Root build inputs that validate app catalogs and every Gradle module."""
     roots = {
@@ -278,10 +325,14 @@ def main() -> int:
         )
     )
 
-    if any(name.startswith("tools/") for name in files) or build_inputs:
-        steps.append(
-            ("npm run test:scripts", ["npm", "run", "test:scripts"], ROOT, None)
+    steps.append(
+        (
+            "npm run test:scripts:changed",
+            ["npm", "run", "test:scripts:changed"],
+            ROOT,
+            {"VERIFY_CHANGED_FILES": json.dumps(files)},
         )
+    )
     if build_inputs:
         steps.append(("./gradlew checkAll", [*gradlew(), "checkAll"], ROOT, None))
 
