@@ -1,4 +1,4 @@
-import type { CSSResult, ReactiveController, ReactiveControllerHost } from 'lit';
+import type { ComponentStyles, ReactiveController, ReactiveControllerHost } from './controller-types';
 
 export type DOMChild = Node | string | number | false | null | undefined;
 
@@ -45,7 +45,7 @@ function childNodes(children: DOMChild[]): Node[] {
  * Property setters request a batched render; no template or HTML parser is involved.
  */
 export abstract class VanillaElement extends HTMLElement implements ReactiveControllerHost {
-    static styles: CSSResult | undefined;
+    static styles: ComponentStyles | undefined;
 
     readonly renderRoot: ShadowRoot;
     private readonly controllers = new Set<ReactiveController>();

@@ -1,19 +1,16 @@
-import { LitElement, html, nothing, unsafeCSS } from 'lit';
-import type { TemplateResult } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { VanillaElement, append, element as make } from '../vanilla-element';
 import { activateServer, clearCaches, rememberServer, removeServer, setInstance } from '../../mutations';
 import { popularServersQuery, QueryController, serversQuery } from '../../query';
 import { fetchSite, normalizeInstanceUrl } from '../../services/lemmy';
 import type { LemmySite, PopularServer, ServerRecord, Settings, Software } from '../../types';
 import styles from './settings-view.css?inline';
 
-@customElement('lvs-settings-view')
-export class SettingsView extends LitElement {
-    static override styles = unsafeCSS(styles);
+export class SettingsView extends VanillaElement {
+    static override styles = { cssText: styles };
 
-    @property({ attribute: false }) settings!: Settings;
-    @property({ attribute: false }) site: LemmySite | null = null;
-    @property({ attribute: false }) software: Software = 'unknown';
+    private _settings!: Settings;
+    private _site: LemmySite | null = null;
+    private _software: Software = 'unknown';
 
     private readonly serversController = new QueryController<ServerRecord[]>(this, () => serversQuery());
     private readonly popularController = new QueryController<PopularServer[]>(this, () => popularServersQuery());
@@ -24,25 +21,67 @@ export class SettingsView extends LitElement {
     private saved = false;
     private validating = false;
     private clearing = false;
-    @state() private busyHost: string | null = null;
+    private busyHost: string | null = null;
 
-    override willUpdate(changed: Map<string, unknown>): void {
-        if (changed.has('settings') && !this.input) {
-            this.input = this.settings?.instance ?? '';
-        }
+    private rendered = false;
+    private instanceInput!: HTMLInputElement;
+    private saveButton!: HTMLButtonElement;
+    private messages!: HTMLDivElement;
+    private serverList!: HTMLDivElement;
+    private popularHost!: HTMLDivElement;
+    private connectedHint!: HTMLParagraphElement;
+    private clearButton!: HTMLButtonElement;
+
+    get settings(): Settings {
+        return this._settings;
+    }
+    set settings(next: Settings) {
+        if (this._settings === next) return;
+        const old = this._settings;
+        this._settings = next;
+        if (!this.input) this.input = next?.instance ?? '';
+        this.requestUpdate('settings', old);
+    }
+    get site(): LemmySite | null {
+        return this._site;
+    }
+    set site(next: LemmySite | null) {
+        if (this._site === next) return;
+        const old = this._site;
+        this._site = next;
+        this.requestUpdate('site', old);
+    }
+    get software(): Software {
+        return this._software;
+    }
+    set software(next: Software) {
+        if (this._software === next) return;
+        const old = this._software;
+        this._software = next;
+        this.requestUpdate('software', old);
     }
 
-    private onInput(event: Event): void {
+    private readonly onInput = (event: Event): void => {
         this.input = (event.target as HTMLInputElement).value;
         this.error = '';
         this.warning = '';
         this.saved = false;
+        this.requestUpdate('form', null);
+    };
+
+    private beginValidation(): void {
+        this.validating = true;
+        this.error = '';
+        this.warning = '';
+        this.saved = false;
+        this.requestUpdate('form', null);
     }
 
     private async onSave(): Promise<void> {
         const host = normalizeInstanceUrl(this.input);
         if (!host) {
             this.error = 'That does not look like a valid instance URL (try lemmy.world).';
+            this.requestUpdate('form', null);
             return;
         }
         this.beginValidation();
@@ -55,19 +94,12 @@ export class SettingsView extends LitElement {
         } finally {
             this.validating = false;
         }
-    }
-
-    private beginValidation(): void {
-        this.validating = true;
-        this.error = '';
-        this.warning = '';
-        this.saved = false;
+        this.requestUpdate('form', null);
     }
 
     private warnForSoftware(host: string, software: Software): void {
-        if (software === 'piefed') {
-            this.warning = `${host} runs PieFed — feeds will use PieFed's own API.`;
-        } else if (software === 'unknown') {
+        if (software === 'piefed') this.warning = `${host} runs PieFed — feeds will use PieFed's own API.`;
+        else if (software === 'unknown') {
             this.warning =
                 `${host} responds, but reports no compatible API version. ` +
                 `Feeds may not load unless it supports the Lemmy or PieFed API.`;
@@ -81,19 +113,12 @@ export class SettingsView extends LitElement {
         this.saved = true;
     }
 
-    private onMakeActive(server: ServerRecord): void {
-        activateServer(server);
-    }
-
-    private onRemove(server: ServerRecord): void {
-        void removeServer(server.host).catch((error) => console.error('removeServer failed', error));
-    }
-
-    private async onPopularTap(server: PopularServer): Promise<void> {
+    private readonly onPopularTap = async (server: PopularServer): Promise<void> => {
         this.busyHost = server.host;
         this.error = '';
         this.warning = '';
         this.saved = false;
+        this.requestUpdate('form', null);
         try {
             const { site, software } = await fetchSite(server.host);
             this.site = site;
@@ -105,95 +130,158 @@ export class SettingsView extends LitElement {
         } finally {
             this.busyHost = null;
         }
-    }
+        this.requestUpdate('form', null);
+    };
 
-    private async onClearCache(): Promise<void> {
+    private readonly onClearCache = async (): Promise<void> => {
         this.clearing = true;
+        this.requestUpdate('form', null);
         await clearCaches();
         this.clearing = false;
-    }
-
-    private renderServerRow(server: ServerRecord): TemplateResult {
-        const active = server.host === this.settings.instance;
-        const softwareLabel =
-            server.software === 'piefed' ? 'PieFed' : server.software === 'lemmy' ? 'Lemmy' : 'Unknown';
-        return html`
-            <div class="server-row${active ? ' active' : ''}">
-                <span class="server-main">
-                    <span class="server-name">${server.name}</span>
-                    <span class="server-host">${server.host} · ${softwareLabel}</span>
-                </span>
-                ${
-                    active
-                        ? html`<span class="active-mark">Active</span>`
-                        : html`<button class="row-button" @click=${() => this.onMakeActive(server)}>Make active</button>`
-                }
-                <button class="row-button danger" title="Remove server and its saved login" @click=${() => this.onRemove(server)}>
-                    Remove
-                </button>
-            </div>
-        `;
-    }
-
-    private renderPopular(servers: PopularServer[]): TemplateResult {
-        if (!servers.length) {
-            return html`<p class="section-hint">The popular list is unavailable right now.</p>`;
-        }
-        return html`
-            <div class="popular-grid">
-                ${servers.map(
-                    (server) => html`
-                        <button
-                            class="popular-card"
-                            .disabled=${this.busyHost !== null}
-                            @click=${() => void this.onPopularTap(server)}
-                        >
-                            <span class="popular-main">
-                                <span class="popular-name">${server.name}</span>
-                                <span class="popular-host">${server.host}</span>
-                            </span>
-                            ${server.nsfw ? html`<span class="nsfw-badge">NSFW</span>` : nothing}
-                            ${this.busyHost === server.host ? html`<span class="busy-dot"></span>` : nothing}
-                        </button>
-                    `,
-                )}
-            </div>
-        `;
-    }
+        this.requestUpdate('form', null);
+    };
 
     private softwareLabel(): string | null {
-        if (this.software === 'piefed') return 'PieFed';
-        if (this.software === 'lemmy') return 'Lemmy';
+        if (this._software === 'piefed') return 'PieFed';
+        if (this._software === 'lemmy') return 'Lemmy';
         return null;
     }
 
-    private renderServersSection(
-        siteName: string,
-        label: string | null,
-        version: string | undefined,
-        servers: ServerRecord[],
-    ): TemplateResult {
-        return html`<section class="section"><h2 class="section-title">Servers</h2><p class="section-hint">Add any Lemmy or PieFed server — it is validated before connecting. Saved servers and their logins live in this browser only; one server is active at a time.</p><div class="form-row"><input class="instance-input" type="text" placeholder="lemmy.world" .value=${this.input} @input=${this.onInput} @keydown=${(
-            e: KeyboardEvent,
-        ) => {
-            if (e.key === 'Enter') void this.onSave();
-        }}><button class="save-button" .disabled=${this.validating} @click=${() => void this.onSave()}>${this.validating ? 'Checking…' : 'Add server'}</button></div>${this.error ? html`<p class="form-error">${this.error}</p>` : nothing}${this.warning ? html`<p class="form-warning">${this.warning}</p>` : nothing}${this.saved ? html`<p class="form-ok">Connected. Feeds will reload.</p>` : nothing}<p class="section-hint">Connected to <strong>${siteName}</strong>${label && version ? ` · ${label} ${version}` : ''}</p>${servers.length ? html`<div class="server-list">${servers.map((server) => this.renderServerRow(server))}</div>` : nothing}</section>`;
+    private renderServerRow(server: ServerRecord): HTMLElement {
+        const active = server.host === this._settings.instance;
+        const softwareLabel =
+            server.software === 'piefed' ? 'PieFed' : server.software === 'lemmy' ? 'Lemmy' : 'Unknown';
+        const row = make('div', `server-row${active ? ' active' : ''}`);
+        const main = make('span', 'server-main');
+        append(
+            main,
+            make('span', 'server-name', server.name),
+            make('span', 'server-host', `${server.host} · ${softwareLabel}`),
+        );
+        row.appendChild(main);
+        if (active) {
+            row.appendChild(make('span', 'active-mark', 'Active'));
+        } else {
+            const activate = make('button', 'row-button', 'Make active');
+            activate.addEventListener('click', () => activateServer(server));
+            row.appendChild(activate);
+        }
+        const remove = make('button', 'row-button danger', 'Remove');
+        remove.title = 'Remove server and its saved login';
+        remove.addEventListener('click', () => {
+            void removeServer(server.host).catch((error) => console.error('removeServer failed', error));
+        });
+        row.appendChild(remove);
+        return row;
     }
 
-    private renderPopularSection(): TemplateResult {
-        return html`<section class="section"><h2 class="section-title">Popular servers</h2><p class="section-hint">A curated list, plus the current top Lemmy instances from the public registry. Tap one to connect.</p>${this.renderPopular(this.popularController.value.data ?? [])}</section>`;
+    private syncPopular(servers: PopularServer[]): void {
+        this.popularHost.replaceChildren();
+        if (servers.length === 0) {
+            this.popularHost.appendChild(make('p', 'section-hint', 'The popular list is unavailable right now.'));
+            return;
+        }
+        const grid = make('div', 'popular-grid');
+        for (const server of servers) {
+            const card = make('button', 'popular-card');
+            card.disabled = this.busyHost !== null;
+            card.addEventListener('click', () => void this.onPopularTap(server));
+            const main = make('span', 'popular-main');
+            append(main, make('span', 'popular-name', server.name), make('span', 'popular-host', server.host));
+            card.appendChild(main);
+            if (server.nsfw) card.appendChild(make('span', 'nsfw-badge', 'NSFW'));
+            if (this.busyHost === server.host) card.appendChild(make('span', 'busy-dot'));
+            grid.appendChild(card);
+        }
+        this.popularHost.appendChild(grid);
     }
 
-    private renderStorageSection(): TemplateResult {
-        return html`<section class="section"><h2 class="section-title">Storage</h2><p class="section-hint">Cached posts and communities are kept for 10 minutes and reused on load.</p><button class="save-button" .disabled=${this.clearing} @click=${() => void this.onClearCache()}>${this.clearing ? 'Clearing…' : 'Clear cached data'}</button></section>`;
+    private section(title: string, hint: string): HTMLElement {
+        const section = make('section', 'section');
+        append(section, make('h2', 'section-title', title), make('p', 'section-hint', hint));
+        return section;
     }
 
-    override render(): TemplateResult {
-        const siteName = this.site?.name ?? this.settings.instance;
+    private build(): void {
+        const page = make('div', 'settings-page');
+        append(page, make('h1', 'page-title', 'Settings'));
+
+        const servers = this.section(
+            'Servers',
+            'Add any Lemmy or PieFed server — it is validated before connecting. Saved servers and their logins live in this browser only; one server is active at a time.',
+        );
+        const formRow = make('div', 'form-row');
+        this.instanceInput = make('input', 'instance-input');
+        this.instanceInput.type = 'text';
+        this.instanceInput.placeholder = 'lemmy.world';
+        this.instanceInput.value = this.input;
+        this.instanceInput.addEventListener('input', this.onInput);
+        this.instanceInput.addEventListener('keydown', (event) => {
+            if ((event as KeyboardEvent).key === 'Enter') void this.onSave();
+        });
+        this.saveButton = make('button', 'save-button', 'Add server');
+        this.saveButton.addEventListener('click', () => void this.onSave());
+        append(formRow, this.instanceInput, this.saveButton);
+        this.messages = make('div', 'messages');
+        this.connectedHint = make('p', 'section-hint');
+        this.serverList = make('div', 'server-list');
+        append(servers, formRow, this.messages, this.connectedHint, this.serverList);
+
+        const popular = this.section(
+            'Popular servers',
+            'A curated list, plus the current top Lemmy instances from the public registry. Tap one to connect.',
+        );
+        this.popularHost = make('div', 'popular-host');
+        popular.appendChild(this.popularHost);
+
+        const storage = this.section(
+            'Storage',
+            'Cached posts and communities are kept for 10 minutes and reused on load.',
+        );
+        this.clearButton = make('button', 'save-button', 'Clear cached data');
+        this.clearButton.addEventListener('click', () => void this.onClearCache());
+        storage.appendChild(this.clearButton);
+
+        const account = this.section(
+            'Account',
+            'Use the Log in button in the top bar to unlock Subscribed, Suggested, and Moderator feeds. Each server keeps its own session; you are logged into one at a time.',
+        );
+
+        append(page, servers, popular, storage, account);
+        this.renderRoot.appendChild(page);
+        this.rendered = true;
+    }
+
+    override render(): void {
+        if (!this.rendered) this.build();
+        if (this.renderRoot.activeElement !== this.instanceInput && this.instanceInput.value !== this.input) {
+            this.instanceInput.value = this.input;
+        }
+        this.saveButton.textContent = this.validating ? 'Checking…' : 'Add server';
+        this.saveButton.disabled = this.validating;
+        this.clearButton.textContent = this.clearing ? 'Clearing…' : 'Clear cached data';
+        this.clearButton.disabled = this.clearing;
+
+        this.messages.replaceChildren();
+        if (this.error) this.messages.appendChild(make('p', 'form-error', this.error));
+        if (this.warning) this.messages.appendChild(make('p', 'form-warning', this.warning));
+        if (this.saved) this.messages.appendChild(make('p', 'form-ok', 'Connected. Feeds will reload.'));
+
+        const siteName = this._site?.name ?? this._settings.instance;
+        const label = this.softwareLabel();
+        const version = this._site?.version;
+        this.connectedHint.replaceChildren(document.createTextNode('Connected to '));
+        const strong = make('strong', null, siteName);
+        this.connectedHint.appendChild(strong);
+        if (label && version) this.connectedHint.appendChild(document.createTextNode(` · ${label} ${version}`));
+
         const servers = this.serversController.value.data ?? [];
-        return html`<div class="settings-page"><h1 class="page-title">Settings</h1>${this.renderServersSection(siteName, this.softwareLabel(), this.site?.version, servers)}${this.renderPopularSection()}${this.renderStorageSection()}<section class="section"><h2 class="section-title">Account</h2><p class="section-hint">Use the <strong>Log in</strong> button in the top bar to unlock Subscribed, Suggested, and Moderator feeds. Each server keeps its own session; you are logged into one at a time.</p></section></div>`;
+        this.serverList.replaceChildren(...servers.map((server) => this.renderServerRow(server)));
+        this.syncPopular(this.popularController.value.data ?? []);
     }
 }
+
+customElements.define('lvs-settings-view', SettingsView);
 
 declare global {
     interface HTMLElementTagNameMap {

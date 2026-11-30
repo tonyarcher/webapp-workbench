@@ -1,6 +1,4 @@
-import { LitElement, html, unsafeCSS } from 'lit';
-import type { TemplateResult } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { VanillaElement } from '../vanilla-element';
 import { toScrollItem } from '../../services/scroll-item';
 import {
     communityPostsInfiniteQuery,
@@ -10,79 +8,130 @@ import {
     postsInfiniteQuery,
 } from '../../query';
 import type { NsfwFilter, PostFeedType, PostPage, PostSort, Software } from '../../types';
-import type { ScrollItem } from 'vertical-scroll-component';
+import type { ScrollItem, ScrollViewport } from 'vertical-scroll-component';
 import 'vertical-scroll-component';
 import styles from './scroll-feed.css?inline';
 
-@customElement('lvs-scroll-feed')
-export class ScrollFeed extends LitElement {
-    static override styles = unsafeCSS(styles);
+export class ScrollFeed extends VanillaElement {
+    static override styles = { cssText: styles };
 
-    @property({ attribute: false }) instance = '';
-    @property({ attribute: false }) feedType: PostFeedType = 'All';
-    @property({ attribute: false }) sort: PostSort = 'Hot';
-    @property({ attribute: false }) software: Software = 'lemmy';
-    @property({ attribute: false }) nsfwFilter: NsfwFilter = 'Include';
-    /** Bearer jwt when logged in; '' when anonymous. */
-    @property({ attribute: false }) auth = '';
-    /** When set, scrolls this community's posts instead of the main feed. */
-    @property({ attribute: false }) communityId: number | null = null;
-
-    @state() private resetKey = '';
-    @state() private _items: ScrollItem[] = [];
+    private _instance = '';
+    private _feedType: PostFeedType = 'All';
+    private _sort: PostSort = 'Hot';
+    private _software: Software = 'lemmy';
+    private _nsfwFilter: NsfwFilter = 'Include';
+    private _auth = '';
+    private _communityId: number | null = null;
+    private resetKey = '';
+    private items: ScrollItem[] = [];
 
     private readonly query = new InfiniteQueryController<PostPage>(this, () =>
-        this.communityId === null
-            ? postsInfiniteQuery(this.instance, this.feedType, this.sort, this.software, this.nsfwFilter, this.auth)
+        this._communityId === null
+            ? postsInfiniteQuery(
+                  this._instance,
+                  this._feedType,
+                  this._sort,
+                  this._software,
+                  this._nsfwFilter,
+                  this._auth,
+              )
             : communityPostsInfiniteQuery(
-                  this.instance,
-                  this.communityId,
-                  this.sort,
-                  this.software,
-                  this.nsfwFilter,
-                  this.auth,
+                  this._instance,
+                  this._communityId,
+                  this._sort,
+                  this._software,
+                  this._nsfwFilter,
+                  this._auth,
               ),
     );
 
     private prevParams = '';
     private lastData: unknown = null;
+    private viewport: ScrollViewport | null = null;
+
+    get instance(): string {
+        return this._instance;
+    }
+    set instance(next: string) {
+        this.setProp('instance', next, (v) => (this._instance = v));
+    }
+    get feedType(): PostFeedType {
+        return this._feedType;
+    }
+    set feedType(next: PostFeedType) {
+        this.setProp('feedType', next, (v) => (this._feedType = v));
+    }
+    get sort(): PostSort {
+        return this._sort;
+    }
+    set sort(next: PostSort) {
+        this.setProp('sort', next, (v) => (this._sort = v));
+    }
+    get software(): Software {
+        return this._software;
+    }
+    set software(next: Software) {
+        this.setProp('software', next, (v) => (this._software = v));
+    }
+    get nsfwFilter(): NsfwFilter {
+        return this._nsfwFilter;
+    }
+    set nsfwFilter(next: NsfwFilter) {
+        this.setProp('nsfwFilter', next, (v) => (this._nsfwFilter = v));
+    }
+    get auth(): string {
+        return this._auth;
+    }
+    set auth(next: string) {
+        this.setProp('auth', next, (v) => (this._auth = v));
+    }
+    get communityId(): number | null {
+        return this._communityId;
+    }
+    set communityId(next: number | null) {
+        this.setProp('communityId', next, (v) => (this._communityId = v));
+    }
+
+    private setProp<T>(name: string, next: T, assign: (value: T) => void): void {
+        const current = (this as unknown as Record<string, T>)[`_${name}`];
+        if (current === next) return;
+        assign(next);
+        this.requestUpdate(name, current);
+    }
 
     override connectedCallback(): void {
         super.connectedCallback();
         const hydrate =
-            this.communityId === null
-                ? hydratePosts(this.instance, this.feedType, this.sort, this.nsfwFilter, this.software, this.auth)
+            this._communityId === null
+                ? hydratePosts(this._instance, this._feedType, this._sort, this._nsfwFilter, this._software, this._auth)
                 : hydrateCommunityPosts(
-                      this.instance,
-                      this.communityId,
-                      this.sort,
-                      this.nsfwFilter,
-                      this.software,
-                      this.auth,
+                      this._instance,
+                      this._communityId,
+                      this._sort,
+                      this._nsfwFilter,
+                      this._software,
+                      this._auth,
                   );
         void hydrate.catch(() => {});
     }
 
-    override willUpdate(_changed: Map<string, unknown>): void {
+    override willUpdate(): void {
         const params = JSON.stringify([
-            this.instance,
-            this.feedType,
-            this.sort,
-            this.nsfwFilter,
-            this.software,
-            this.communityId,
-            this.auth,
+            this._instance,
+            this._feedType,
+            this._sort,
+            this._nsfwFilter,
+            this._software,
+            this._communityId,
+            this._auth,
         ]);
-        if (this.prevParams !== '' && params !== this.prevParams) {
-            this.resetKey = params;
-        }
+        if (this.prevParams !== '' && params !== this.prevParams) this.resetKey = params;
         this.prevParams = params;
 
-        // Rebuild items only when query data actually changes (not on every render)
         const data = this.query.value.data;
         if (data && data !== this.lastData) {
             this.lastData = data;
-            this._items = data.pages.flatMap((page) => page.posts.map(toScrollItem));
+            this.items = data.pages.flatMap((page) => page.posts.map(toScrollItem));
         }
     }
 
@@ -96,26 +145,34 @@ export class ScrollFeed extends LitElement {
         return null;
     }
 
-    private onNearEnd(): void {
+    private readonly onNearEnd = (): void => {
         if (this.query.hasNextPage && !this.query.isFetchingNextPage) this.query.fetchNextPage();
-    }
+    };
 
-    private onRetry(): void {
+    private readonly onRetry = (): void => {
         this.query.refetch();
-    }
+    };
 
-    override render(): TemplateResult {
-        return html`<vsc-scroll-viewport
-            .items=${this._items}
-            .loading=${this.loading}
-            .error=${this.error}
-            .resetKey=${this.resetKey}
-            label="Community feed"
-            @near-end=${this.onNearEnd}
-            @retry=${this.onRetry}
-        ></vsc-scroll-viewport>`;
+    override render(): void {
+        if (!this.viewport) {
+            const viewport = document.createElement('vsc-scroll-viewport') as ScrollViewport;
+            viewport.setAttribute('label', 'Community feed');
+            viewport.addEventListener('near-end', this.onNearEnd);
+            viewport.addEventListener('retry', this.onRetry);
+            this.viewport = viewport;
+            this.renderRoot.appendChild(viewport);
+        }
+        const viewport = this.viewport;
+        // The viewport invalidates even for identical values, and re-applies
+        // startIndex on update. Patch only real changes so paging never snaps back.
+        if (viewport.items !== this.items) viewport.items = this.items;
+        if (viewport.loading !== this.loading) viewport.loading = this.loading;
+        if (viewport.error !== this.error) viewport.error = this.error;
+        if (viewport.resetKey !== this.resetKey) viewport.resetKey = this.resetKey;
     }
 }
+
+customElements.define('lvs-scroll-feed', ScrollFeed);
 
 declare global {
     interface HTMLElementTagNameMap {

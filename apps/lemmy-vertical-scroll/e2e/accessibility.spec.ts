@@ -25,7 +25,8 @@ async function audit(page: Page): Promise<string[]> {
 }
 
 test('the initial screen has no automatic accessibility violations', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForLoadState('networkidle');
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    // The app keeps query observers alive; networkidle is not a stable signal.
+    await page.waitForSelector('lvs-app-shell', { timeout: 15_000 });
     expect(await audit(page)).toEqual([]);
 });

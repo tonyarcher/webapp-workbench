@@ -1,11 +1,11 @@
 import { elementScroll, observeElementOffset, observeElementRect, Virtualizer } from '@tanstack/virtual-core';
 import type { VirtualItem, VirtualizerOptions } from '@tanstack/virtual-core';
-import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import type { ReactiveController, ReactiveControllerHost } from './controller-types';
 
 const NEAR_END_THRESHOLD = 400;
 
 /**
- * Lit adapter over @tanstack/virtual-core for vertical lists inside a
+ * Controller adapter over @tanstack/virtual-core for vertical lists inside a
  * component-owned scroll element. Re-syncs count/keys on every host update,
  * auto-fetches via onNearEnd when the viewport approaches the bottom.
  */
@@ -16,6 +16,8 @@ export class VirtualizerController<TItem extends { id: number }> implements Reac
     private readonly getScrollEl: () => HTMLElement | null;
     private readonly getItems: () => TItem[];
     private readonly onNearEnd: () => void;
+    private lastSignature = '';
+    private pendingUpdate = false;
 
     constructor(
         host: ReactiveControllerHost & Element,
@@ -43,7 +45,18 @@ export class VirtualizerController<TItem extends { id: number }> implements Reac
             observeElementRect,
             observeElementOffset,
             onChange: (instance) => {
-                this.host.requestUpdate();
+                const signature = instance
+                    .getVirtualItems()
+                    .map((item) => `${item.index}:${item.start}`)
+                    .join('|');
+                if (signature !== this.lastSignature && !this.pendingUpdate) {
+                    this.lastSignature = signature;
+                    this.pendingUpdate = true;
+                    requestAnimationFrame(() => {
+                        this.pendingUpdate = false;
+                        this.host.requestUpdate();
+                    });
+                }
                 if (instance.getDistanceFromEnd() < NEAR_END_THRESHOLD) this.onNearEnd();
             },
         };
@@ -53,9 +66,10 @@ export class VirtualizerController<TItem extends { id: number }> implements Reac
         this.sync();
     }
 
-    hostUpdate(): void {
-        this.sync();
-    }
+    // Re-syncing before render made virtual-core's ResizeObserver callback
+    // schedule another update in a tight loop. hostUpdated already keeps the
+    // measure/virtual item state current after each render.
+    hostUpdate(): void {}
 
     hostUpdated(): void {
         this.sync();

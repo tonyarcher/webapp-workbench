@@ -1,6 +1,4 @@
-import { LitElement, html, unsafeCSS } from 'lit';
-import type { TemplateResult } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { VanillaElement, append, element as make } from '../vanilla-element';
 import { communityQuery, hydrateCommunityPosts, QueryController } from '../../query';
 import { compactNumber, timeAgo } from '../../services/format';
 import { safeUrl } from '../../services/url';
@@ -9,111 +7,186 @@ import '../post-list/post-list';
 import '../scroll-feed/scroll-feed';
 import styles from './community-view.css?inline';
 
-@customElement('lvs-community-view')
-export class CommunityView extends LitElement {
-    static override styles = unsafeCSS(styles);
+export class CommunityView extends VanillaElement {
+    static override styles = { cssText: styles };
 
-    @property({ attribute: false }) instance = '';
-    @property({ attribute: false }) communityId = 0;
-    @property({ attribute: false }) sort: PostSort = 'Hot';
-    @property({ attribute: false }) software: Software = 'lemmy';
-    @property({ attribute: false }) nsfwFilter: NsfwFilter = 'Include';
-    @property({ attribute: false }) viewMode: ViewMode = 'list';
-    /** Bearer jwt when logged in; '' when anonymous. */
-    @property({ attribute: false }) auth = '';
+    private _instance = '';
+    private _communityId = 0;
+    private _sort: PostSort = 'Hot';
+    private _software: Software = 'lemmy';
+    private _nsfwFilter: NsfwFilter = 'Include';
+    private _viewMode: ViewMode = 'list';
+    private _auth = '';
 
     private readonly communityController = new QueryController<LemmyCommunity>(this, () =>
-        communityQuery(this.instance, this.communityId, this.software),
+        communityQuery(this._instance, this._communityId, this._software),
     );
+
+    private rendered = false;
+    private header!: HTMLDivElement;
+    private postsHost!: HTMLDivElement;
+    private listFeed!: HTMLElement & Record<string, unknown>;
+    private scrollFeed!: HTMLElement & Record<string, unknown>;
+
+    get instance(): string {
+        return this._instance;
+    }
+    set instance(next: string) {
+        this.set('instance', next, (v) => (this._instance = v));
+    }
+    get communityId(): number {
+        return this._communityId;
+    }
+    set communityId(next: number) {
+        this.set('communityId', next, (v) => (this._communityId = v));
+    }
+    get sort(): PostSort {
+        return this._sort;
+    }
+    set sort(next: PostSort) {
+        this.set('sort', next, (v) => (this._sort = v));
+    }
+    get software(): Software {
+        return this._software;
+    }
+    set software(next: Software) {
+        this.set('software', next, (v) => (this._software = v));
+    }
+    get nsfwFilter(): NsfwFilter {
+        return this._nsfwFilter;
+    }
+    set nsfwFilter(next: NsfwFilter) {
+        this.set('nsfwFilter', next, (v) => (this._nsfwFilter = v));
+    }
+    get viewMode(): ViewMode {
+        return this._viewMode;
+    }
+    set viewMode(next: ViewMode) {
+        this.set('viewMode', next, (v) => (this._viewMode = v));
+    }
+    get auth(): string {
+        return this._auth;
+    }
+    set auth(next: string) {
+        this.set('auth', next, (v) => (this._auth = v));
+    }
+
+    private set<T>(name: string, next: T, assign: (value: T) => void): void {
+        const current = (this as unknown as Record<string, T>)[`_${name}`];
+        if (current === next) return;
+        assign(next);
+        this.requestUpdate(name, current);
+    }
 
     override connectedCallback(): void {
         super.connectedCallback();
         void hydrateCommunityPosts(
-            this.instance,
-            this.communityId,
-            this.sort,
-            this.nsfwFilter,
-            this.software,
-            this.auth,
+            this._instance,
+            this._communityId,
+            this._sort,
+            this._nsfwFilter,
+            this._software,
+            this._auth,
         );
     }
 
-    private renderHeaderError(error: unknown): TemplateResult {
-        return html`<div class="community-header error"><p class="state-title">Community not found</p><p class="state-detail">${error instanceof Error ? error.message : String(error)}</p></div>`;
+    override render(): void {
+        if (!this.rendered) this.build();
+        this.syncHeader();
+        this.syncFeed();
     }
 
-    private renderBanner(banner: string | null): TemplateResult {
-        return banner
-            ? html`<img class="community-banner" src=${banner} alt="" referrerpolicy="no-referrer"/>`
-            : html``;
+    private build(): void {
+        this.header = make('div', 'community-header');
+        this.postsHost = make('div', 'community-posts');
+        this.listFeed = document.createElement('lvs-post-list') as unknown as HTMLElement & Record<string, unknown>;
+        this.scrollFeed = document.createElement('lvs-scroll-feed') as unknown as HTMLElement & Record<string, unknown>;
+        append(this.renderRoot, this.header, this.postsHost);
+        this.rendered = true;
     }
 
-    private renderIcon(icon: string | null, community: LemmyCommunity | undefined): TemplateResult {
-        if (icon) return html`<img src=${icon} alt="" referrerpolicy="no-referrer"/>`;
-        return html`<span class="icon-fallback">${community ? community.name.charAt(0).toUpperCase() : '?'}</span>`;
-    }
-
-    private renderStats(community: LemmyCommunity | undefined): TemplateResult {
-        if (!community) return html`<span class="community-stats"></span>`;
-        return html`<span class="community-stats"><span class="stat">${compactNumber(community.subscribers)} subscribers</span><span class="stat">${compactNumber(community.posts)} posts</span><span class="stat">${compactNumber(community.comments)} comments</span><span class="stat">${timeAgo(community.published)}</span></span>`;
-    }
-
-    private renderExternalLink(actorId: string | null | undefined): TemplateResult {
-        const instanceLink = safeUrl(actorId ?? null);
-        return instanceLink
-            ? html`<a class="external-link" href=${instanceLink} target="_blank" rel="noopener noreferrer">Open on instance</a>`
-            : html``;
-    }
-
-    private renderDescription(community: LemmyCommunity | undefined): TemplateResult {
-        return community?.description ? html`<p class="community-description">${community.description}</p>` : html``;
-    }
-
-    private communityLabel(community: LemmyCommunity | undefined): string {
-        if (!community) return '';
-        return `!${community.name}${community.local ? ' · local' : ''}`;
-    }
-
-    private renderHeader(): TemplateResult {
+    private syncHeader(): void {
         const { status, data, error } = this.communityController.value;
-        if (status === 'error') return this.renderHeaderError(error);
-        const community = data;
-        return html`<div class="community-header">${this.renderBanner(safeUrl(community?.banner ?? null))}<div class="community-meta"><div class="community-icon" aria-hidden="true">${this.renderIcon(safeUrl(community?.icon ?? null), community)}</div><div class="community-info"><span class="community-title">${community?.title ?? 'Loading…'}</span><span class="community-name">${this.communityLabel(community)}</span>${this.renderStats(community)}</div>${this.renderExternalLink(community?.actorId)}</div>${this.renderDescription(community)}</div>`;
+        this.header.replaceChildren();
+        if (status === 'error') {
+            this.header.classList.add('error');
+            append(
+                this.header,
+                make('p', 'state-title', 'Community not found'),
+                make('p', 'state-detail', error instanceof Error ? error.message : String(error)),
+            );
+            return;
+        }
+        this.header.classList.remove('error');
+        const banner = safeUrl(data?.banner ?? null);
+        if (banner) {
+            const img = make('img', 'community-banner');
+            img.src = banner;
+            img.alt = '';
+            img.referrerPolicy = 'no-referrer';
+            this.header.appendChild(img);
+        }
+        const meta = make('div', 'community-meta');
+        const iconWrap = make('div', 'community-icon');
+        iconWrap.setAttribute('aria-hidden', 'true');
+        const icon = safeUrl(data?.icon ?? null);
+        if (icon) {
+            const img = make('img');
+            img.src = icon;
+            img.alt = '';
+            img.referrerPolicy = 'no-referrer';
+            iconWrap.appendChild(img);
+        } else {
+            iconWrap.appendChild(make('span', 'icon-fallback', data ? data.name.charAt(0).toUpperCase() : '?'));
+        }
+        const info = make('div', 'community-info');
+        append(
+            info,
+            make('span', 'community-title', data?.title ?? 'Loading…'),
+            make('span', 'community-name', data ? `!${data.name}${data.local ? ' · local' : ''}` : ''),
+        );
+        const stats = make('span', 'community-stats');
+        if (data) {
+            append(
+                stats,
+                make('span', 'stat', `${compactNumber(data.subscribers)} subscribers`),
+                make('span', 'stat', `${compactNumber(data.posts)} posts`),
+                make('span', 'stat', `${compactNumber(data.comments)} comments`),
+                make('span', 'stat', timeAgo(data.published)),
+            );
+        }
+        info.appendChild(stats);
+        const actor = safeUrl(data?.actorId ?? null);
+        append(meta, iconWrap, info);
+        if (actor) {
+            const link = make('a', 'external-link', 'Open on instance');
+            link.href = actor;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            meta.appendChild(link);
+        }
+        this.header.appendChild(meta);
+        if (data?.description) this.header.appendChild(make('p', 'community-description', data.description));
     }
 
-    override render(): TemplateResult {
-        const posts = this.postsFeed();
-        if (this.viewMode === 'scroll') {
-            // scroll mode is a pure post feed — no community header, matching the feed tab
-            return html`<div class="community-posts">${posts}</div>`;
+    private syncFeed(): void {
+        const scroll = this._viewMode === 'scroll';
+        const feed = scroll ? this.scrollFeed : this.listFeed;
+        if (this.postsHost.firstElementChild !== feed) this.postsHost.replaceChildren(feed);
+        for (const [key, value] of [
+            ['instance', this._instance],
+            ['sort', this._sort],
+            ['software', this._software],
+            ['nsfwFilter', this._nsfwFilter],
+            ['communityId', this._communityId],
+            ['auth', this._auth],
+        ] as const) {
+            if (feed[key] !== value) feed[key] = value;
         }
-        return html`
-            ${this.renderHeader()}
-            <div class="community-posts">${posts}</div>
-        `;
-    }
-
-    private postsFeed(): TemplateResult {
-        if (this.viewMode === 'scroll') {
-            return html`<lvs-scroll-feed
-                .instance=${this.instance}
-                .sort=${this.sort}
-                .software=${this.software}
-                .nsfwFilter=${this.nsfwFilter}
-                .communityId=${this.communityId}
-                .auth=${this.auth}
-            ></lvs-scroll-feed>`;
-        }
-        return html`<lvs-post-list
-            .instance=${this.instance}
-            .sort=${this.sort}
-            .software=${this.software}
-            .nsfwFilter=${this.nsfwFilter}
-            .communityId=${this.communityId}
-            .auth=${this.auth}
-        ></lvs-post-list>`;
     }
 }
+
+customElements.define('lvs-community-view', CommunityView);
 
 declare global {
     interface HTMLElementTagNameMap {

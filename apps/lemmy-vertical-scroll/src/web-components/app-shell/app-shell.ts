@@ -1,6 +1,4 @@
-import { LitElement, html, unsafeCSS } from 'lit';
-import type { TemplateResult } from 'lit';
-import { customElement, state } from 'lit/decorators.js';
+import { VanillaElement, append, element as make } from '../vanilla-element';
 import {
     setCommunitySort,
     setCommunityType,
@@ -32,11 +30,12 @@ import '../scroll-feed/scroll-feed';
 import '../settings-view/settings-view';
 import styles from './app-shell.css?inline';
 
-@customElement('lvs-app-shell')
-export class AppShell extends LitElement {
-    static override styles = unsafeCSS(styles);
+type Props = Record<string, unknown>;
 
-    @state() private view: View = { kind: 'feed' };
+export class AppShell extends VanillaElement {
+    static override styles = { cssText: styles };
+
+    private view: View = { kind: 'feed' };
 
     private readonly settingsController = new QueryController<Settings>(this, () => settingsQuery());
     private readonly siteController = new QueryController<SiteResult>(this, () => {
@@ -47,11 +46,19 @@ export class AppShell extends LitElement {
         authQuery(this.settingsController.value.data?.instance ?? ''),
     );
     private unlisten: (() => void) | null = null;
+
+    private rendered = false;
+    private controls!: HTMLDivElement;
+    private viewHost!: HTMLElement;
+    private account!: HTMLElement & Props;
+    private readonly viewChildren = new Map<string, HTMLElement & Props>();
+
     override connectedCallback(): void {
         super.connectedCallback();
         this.view = parseView(getHistory().location.pathname);
         this.unlisten = getHistory().subscribe(({ location }) => {
             this.view = parseView(location.pathname);
+            this.requestUpdate('view', null);
         });
     }
 
@@ -64,70 +71,58 @@ export class AppShell extends LitElement {
     private get settings(): Settings | undefined {
         return this.settingsController.value.data;
     }
-
     private get instance(): string {
         return this.settings?.instance ?? '';
     }
-
     private get software(): Software {
         return this.siteController.value.data?.software ?? 'lemmy';
     }
-
     private get authJwt(): string {
         return this.authController.value.data?.jwt ?? '';
     }
-
     private get loggedIn(): boolean {
         return !!this.authController.value.data;
     }
 
-    private onFeedTypeChange(event: Event): void {
+    private select(
+        title: string,
+        label: string,
+        value: string,
+        options: readonly string[],
+        onchange: (e: Event) => void,
+    ): HTMLSelectElement {
+        const select = make('select', 'sort-select');
+        select.title = title;
+        select.setAttribute('aria-label', label);
+        select.addEventListener('change', onchange);
+        for (const option of options) {
+            const el = make('option', null, option);
+            el.value = option;
+            el.selected = option === value;
+            select.appendChild(el);
+        }
+        return select;
+    }
+
+    private readonly onFeedTypeChange = (event: Event): void => {
         setFeedType((event.target as HTMLSelectElement).value as PostFeedType);
-    }
-
-    private onPostSortChange(event: Event): void {
+    };
+    private readonly onPostSortChange = (event: Event): void => {
         setPostSort((event.target as HTMLSelectElement).value as PostSort);
-    }
-
-    private onCommunitySortChange(event: Event): void {
+    };
+    private readonly onCommunitySortChange = (event: Event): void => {
         setCommunitySort((event.target as HTMLSelectElement).value as PostSort);
-    }
-
-    private onNsfwFilterChange(event: Event): void {
+    };
+    private readonly onNsfwFilterChange = (event: Event): void => {
         setNsfwFilter((event.target as HTMLSelectElement).value as NsfwFilter);
-    }
-
-    private onViewModeChange(event: Event): void {
-        setViewMode((event.target as HTMLSelectElement).value as ViewMode);
-    }
-
-    private renderViewModeSelect(value: ViewMode): TemplateResult {
-        return html`<select class="sort-select" title="Feed view" aria-label="Feed view" @change=${this.onViewModeChange}>
-            ${(['list', 'scroll'] as const).map(
-                (mode) =>
-                    html`<option value=${mode} ?selected=${mode === value}>${mode === 'list' ? 'List' : 'Scroll'}</option>`,
-            )}
-        </select>`;
-    }
-
-    private renderNsfwSelect(value: NsfwFilter): TemplateResult {
-        const labels: Record<NsfwFilter, string> = {
-            Include: 'NSFW: Show',
-            Exclude: 'NSFW: Hide',
-            Only: 'NSFW: Only',
-        };
-        return html`<select class="sort-select" title="NSFW content filter" aria-label="NSFW content filter" @change=${this.onNsfwFilterChange}>
-            ${(['Include', 'Exclude', 'Only'] as const).map(
-                (filter) => html`<option value=${filter} ?selected=${filter === value}>${labels[filter]}</option>`,
-            )}
-        </select>`;
-    }
-
-    private onCommunityTypeChange(event: Event): void {
+    };
+    private readonly onCommunityTypeChange = (event: Event): void => {
         setCommunityType((event.target as HTMLSelectElement).value as FeedType);
-    }
+    };
+    private readonly onViewModeChange = (event: Event): void => {
+        setViewMode((event.target as HTMLSelectElement).value as ViewMode);
+    };
 
-    /** Post feed listing: Subscribed on both softwares, Suggested on Lemmy — only when logged in. */
     private postFeedTypes(): PostFeedType[] {
         const types: PostFeedType[] = ['All', 'Local'];
         if (this.loggedIn) {
@@ -137,7 +132,6 @@ export class AppShell extends LitElement {
         return types;
     }
 
-    /** Community listing: Subscribed on both softwares, ModeratorView on Lemmy — only when logged in. */
     private communityFeedTypes(): FeedType[] {
         const types: FeedType[] = ['All', 'Local'];
         if (this.loggedIn) {
@@ -147,150 +141,202 @@ export class AppShell extends LitElement {
         return types;
     }
 
-    /** Falls back to All when the saved listing is unavailable for this software/login state. */
     private clampFeedType(type: PostFeedType): PostFeedType {
         return this.postFeedTypes().includes(type) ? type : 'All';
     }
-
     private clampCommunityType(type: FeedType): FeedType {
         return this.communityFeedTypes().includes(type) ? type : 'All';
     }
-
-    private renderFeedTypeSelect(value: PostFeedType, onchange: (e: Event) => void): TemplateResult {
-        return html`<select class="sort-select" title="Feed listing" aria-label="Feed listing" @change=${onchange}>
-            ${this.postFeedTypes().map(
-                (type) => html`<option value=${type} ?selected=${type === value}>${type}</option>`,
-            )}
-        </select>`;
-    }
-
-    private renderCommunityTypeSelect(value: FeedType, onchange: (e: Event) => void): TemplateResult {
-        return html`<select class="sort-select" title="Community listing" aria-label="Community listing" @change=${onchange}>
-            ${this.communityFeedTypes().map(
-                (type) => html`<option value=${type} ?selected=${type === value}>${type}</option>`,
-            )}
-        </select>`;
-    }
-
-    private renderSortSelect(
-        value: PostSort,
-        onchange: (e: Event) => void,
-        sorts: readonly PostSort[],
-    ): TemplateResult {
-        return html`<select class="sort-select" title="Sort" aria-label="Sort" @change=${onchange}>
-            ${sorts.map((sort) => html`<option value=${sort} ?selected=${sort === value}>${sort}</option>`)}
-        </select>`;
-    }
-
-    private renderContextControls(): TemplateResult {
-        const settings = this.settings;
-        if (!settings) return html``;
-        switch (this.view.kind) {
-            case 'feed':
-                return this.feedControls(settings);
-            case 'community':
-                return this.communityControls(settings);
-            case 'communities':
-                return this.communitiesControls(settings);
-            case 'settings':
-                return html``;
-        }
-    }
-
-    private feedControls(settings: Settings): TemplateResult {
-        const postSorts = postSortsFor(this.software);
-        return html`
-            ${this.renderViewModeSelect(settings.viewMode)}
-            ${this.renderNsfwSelect(settings.nsfwFilter)}
-            ${this.renderFeedTypeSelect(this.clampFeedType(settings.feedType), this.onFeedTypeChange)}
-            ${this.renderSortSelect(settings.postSort, this.onPostSortChange, postSorts)}
-        `;
-    }
-
-    private communityControls(settings: Settings): TemplateResult {
-        const postSorts = postSortsFor(this.software);
-        return html`
-            ${this.renderViewModeSelect(settings.viewMode)}
-            ${this.renderNsfwSelect(settings.nsfwFilter)}
-            ${this.renderSortSelect(settings.postSort, this.onPostSortChange, postSorts)}
-        `;
-    }
-
-    private communitiesControls(settings: Settings): TemplateResult {
-        const communitySorts = communitySortsFor(this.software);
-        return html`
-            ${this.renderCommunityTypeSelect(this.clampCommunityType(settings.communityType), this.onCommunityTypeChange)}
-            ${this.renderSortSelect(settings.communitySort, this.onCommunitySortChange, communitySorts)}
-        `;
-    }
-
-    /** Sorts the instance supports; falls back to Hot when the saved sort is unavailable. */
     private clampSort(sort: PostSort, sorts: readonly PostSort[]): PostSort {
         return sorts.includes(sort) ? sort : 'Hot';
     }
 
-    private renderSettings(settings: Settings): TemplateResult {
-        return html`<lvs-settings-view .settings=${settings} .site=${this.siteController.value.data?.site ?? null} .software=${this.software}></lvs-settings-view>`;
+    private syncControls(): void {
+        this.controls.replaceChildren();
+        const settings = this.settings;
+        if (!settings || this.view.kind === 'settings') return;
+        append(
+            this.controls,
+            this.select('Feed view', 'Feed view', settings.viewMode, ['list', 'scroll'], this.onViewModeChange),
+            this.select(
+                'NSFW content filter',
+                'NSFW content filter',
+                settings.nsfwFilter,
+                ['Include', 'Exclude', 'Only'],
+                this.onNsfwFilterChange,
+            ),
+        );
+        if (this.view.kind === 'feed') {
+            append(
+                this.controls,
+                this.select(
+                    'Feed listing',
+                    'Feed listing',
+                    this.clampFeedType(settings.feedType),
+                    this.postFeedTypes(),
+                    this.onFeedTypeChange,
+                ),
+                this.select('Sort', 'Sort', settings.postSort, postSortsFor(this.software), this.onPostSortChange),
+            );
+        } else if (this.view.kind === 'community') {
+            append(
+                this.controls,
+                this.select('Sort', 'Sort', settings.postSort, postSortsFor(this.software), this.onPostSortChange),
+            );
+        } else {
+            append(
+                this.controls,
+                this.select(
+                    'Community listing',
+                    'Community listing',
+                    this.clampCommunityType(settings.communityType),
+                    this.communityFeedTypes(),
+                    this.onCommunityTypeChange,
+                ),
+                this.select(
+                    'Sort',
+                    'Sort',
+                    settings.communitySort,
+                    communitySortsFor(this.software),
+                    this.onCommunitySortChange,
+                ),
+            );
+        }
     }
 
-    private renderBootError(): TemplateResult {
+    private child(tag: string, key: string): HTMLElement & Props {
+        let element = this.viewChildren.get(key);
+        if (!element) {
+            element = document.createElement(tag) as HTMLElement & Props;
+            this.viewChildren.set(key, element);
+        }
+        return element;
+    }
+
+    private patch(element: HTMLElement & Props, values: Record<string, unknown>): void {
+        for (const [key, value] of Object.entries(values)) {
+            if (element[key] !== value) element[key] = value;
+        }
+    }
+
+    private syncView(): void {
+        const settings = this.settings;
+        let child: HTMLElement | null = null;
+        if (!settings) {
+            child = make('div', 'boot-skeleton');
+        } else if (this.view.kind === 'settings') {
+            const view = this.child('lvs-settings-view', 'settings');
+            this.patch(view, {
+                settings,
+                site: this.siteController.value.data?.site ?? null,
+                software: this.software,
+            });
+            child = view;
+        } else {
+            const site = this.siteController.value;
+            if (site.status === 'error') {
+                child = this.bootError();
+            } else if (!site.data) {
+                child = make('div', 'boot-skeleton');
+            } else {
+                const postSort = this.clampSort(settings.postSort, postSortsFor(this.software));
+                const common = {
+                    instance: this.instance,
+                    sort: postSort,
+                    software: this.software,
+                    nsfwFilter: settings.nsfwFilter,
+                    auth: this.authJwt,
+                };
+                if (this.view.kind === 'feed') {
+                    const tag = settings.viewMode === 'scroll' ? 'lvs-scroll-feed' : 'lvs-post-list';
+                    const view = this.child(tag, `feed:${tag}`);
+                    this.patch(view, { ...common, feedType: this.clampFeedType(settings.feedType) });
+                    child = view;
+                } else if (this.view.kind === 'communities') {
+                    const view = this.child('lvs-community-list', 'communities');
+                    this.patch(view, {
+                        ...common,
+                        type: this.clampCommunityType(settings.communityType),
+                        sort: this.clampSort(settings.communitySort, communitySortsFor(this.software)),
+                    });
+                    child = view;
+                } else {
+                    const view = this.child('lvs-community-view', `community:${this.view.communityId}`);
+                    this.patch(view, {
+                        ...common,
+                        communityId: this.view.communityId,
+                        viewMode: settings.viewMode,
+                    });
+                    child = view;
+                }
+            }
+        }
+        if (this.viewHost.firstElementChild !== child) this.viewHost.replaceChildren(child);
+    }
+
+    private bootError(): HTMLElement {
+        const box = make('div', 'boot-error');
         const detail =
             this.siteController.value.error instanceof Error
                 ? this.siteController.value.error.message
                 : String(this.siteController.value.error ?? '');
-        return html`<div class="boot-error"><p class="state-title">Could not reach ${this.instance}</p><p class="state-detail">${detail}</p><div class="state-actions"><button class="retry-button" @click=${() => this.siteController.refetch()}>Retry</button><button class="retry-button" @click=${() => navigate({ kind: 'settings' })}>Change instance</button></div></div>`;
+        const actions = make('div', 'state-actions');
+        const retry = make('button', 'retry-button', 'Retry');
+        retry.addEventListener('click', () => this.siteController.refetch());
+        const settings = make('button', 'retry-button', 'Change instance');
+        settings.addEventListener('click', () => navigate({ kind: 'settings' }));
+        append(actions, retry, settings);
+        append(
+            box,
+            make('p', 'state-title', `Could not reach ${this.instance}`),
+            make('p', 'state-detail', detail),
+            actions,
+        );
+        return box;
     }
 
-    private renderFeed(settings: Settings, postSort: PostSort): TemplateResult {
-        if (settings.viewMode === 'scroll')
-            return html`<lvs-scroll-feed .instance=${this.instance} .feedType=${this.clampFeedType(settings.feedType)} .sort=${postSort} .software=${this.software} .nsfwFilter=${settings.nsfwFilter} .auth=${this.authJwt}></lvs-scroll-feed>`;
-        return html`<lvs-post-list .instance=${this.instance} .feedType=${this.clampFeedType(settings.feedType)} .sort=${postSort} .software=${this.software} .nsfwFilter=${settings.nsfwFilter} .auth=${this.authJwt}></lvs-post-list>`;
+    private nav(title: string, kind: View['kind']): HTMLButtonElement {
+        const button = make('button', this.view.kind === kind ? 'nav-link active' : 'nav-link', title);
+        button.addEventListener('click', () => navigate({ kind } as View));
+        return button;
     }
 
-    private renderCommunities(settings: Settings): TemplateResult {
-        return html`<lvs-community-list .instance=${this.instance} .type=${this.clampCommunityType(settings.communityType)} .sort=${this.clampSort(settings.communitySort, communitySortsFor(this.software))} .software=${this.software} .nsfwFilter=${settings.nsfwFilter} .auth=${this.authJwt}></lvs-community-list>`;
+    override render(): void {
+        if (!this.rendered) {
+            const header = make('header', 'topbar');
+            const nav = make('nav', 'nav');
+            append(nav, make('span', 'brand', 'Lemmy Scroll'));
+            const right = make('div', 'topbar-right');
+            this.controls = make('div', 'controls');
+            this.account = document.createElement('lvs-account-button') as unknown as HTMLElement & Props;
+            append(right, this.controls, this.account);
+            append(header, nav, right);
+
+            const view = make('main', 'view');
+            append(view, make('h1', 'visually-hidden', 'Lemmy Scroll'));
+            this.viewHost = make('div', 'view-host');
+            view.appendChild(this.viewHost);
+
+            append(this.renderRoot, header, view);
+            // Nav buttons are rebuilt below; keep the container reference.
+            this.navBar = nav;
+            this.rendered = true;
+        }
+        this.navBar.replaceChildren(
+            make('span', 'brand', 'Lemmy Scroll'),
+            this.nav('Feed', 'feed'),
+            this.nav('Communities', 'communities'),
+            this.nav('Settings', 'settings'),
+        );
+        this.syncControls();
+        this.patch(this.account, { instance: this.instance, software: this.software });
+        this.syncView();
     }
 
-    private renderCommunity(settings: Settings, postSort: PostSort): TemplateResult {
-        const view = this.view as { kind: 'community'; communityId: number };
-        return html`<lvs-community-view .instance=${this.instance} .communityId=${view.communityId} .sort=${postSort} .software=${this.software} .nsfwFilter=${settings.nsfwFilter} .viewMode=${settings.viewMode} .auth=${this.authJwt}></lvs-community-view>`;
-    }
-
-    private renderView(): TemplateResult {
-        const settings = this.settings;
-        if (!settings) return html`<div class="boot-skeleton"></div>`;
-        if (this.view.kind === 'settings') return this.renderSettings(settings);
-        const site = this.siteController.value;
-        if (site.status === 'error') return this.renderBootError();
-        if (!site.data) return html`<div class="boot-skeleton"></div>`;
-        const postSort = this.clampSort(settings.postSort, postSortsFor(this.software));
-        if (this.view.kind === 'feed') return this.renderFeed(settings, postSort);
-        if (this.view.kind === 'communities') return this.renderCommunities(settings);
-        return this.renderCommunity(settings, postSort);
-    }
-
-    private navClass(kind: View['kind']): string {
-        return this.view.kind === kind ? 'nav-link active' : 'nav-link';
-    }
-
-    override render(): TemplateResult {
-        return html`
-            <header class="topbar">
-                <nav class="nav">
-                    <span class="brand">Lemmy Scroll</span>
-                    <button class=${this.navClass('feed')} @click=${() => navigate({ kind: 'feed' })}>Feed</button>
-                    <button class=${this.navClass('communities')} @click=${() => navigate({ kind: 'communities' })}>Communities</button>
-                    <button class=${this.navClass('settings')} @click=${() => navigate({ kind: 'settings' })}>Settings</button>
-                </nav>
-                <div class="topbar-right">
-                    ${this.renderContextControls()}
-                    <lvs-account-button .instance=${this.instance} .software=${this.software}></lvs-account-button>
-                </div>
-            </header>
-            <main class="view"><h1 class="visually-hidden">Lemmy Scroll</h1>${this.renderView()}</main>
-        `;
-    }
+    private navBar!: HTMLElement;
 }
+
+customElements.define('lvs-app-shell', AppShell);
 
 declare global {
     interface HTMLElementTagNameMap {

@@ -1,10 +1,13 @@
 # AGENTS.md
 
-Lemmy vertical scroll. Shared TypeScript / Lit / CSS / workflow: repo-root
+Lemmy vertical scroll. Shared TypeScript / CSS / workflow: repo-root
 `AGENTS.md`.
 
 ## Rules
 
+- **Lit is banned here.** The `lvs-*` elements are vanilla DOM on top of
+  `VanillaElement` in `src/web-components/vanilla-element.ts`; controller types
+  are local to `controller-types.ts`. Do not import `lit` or add it back.
 - A component must not hold shared state in its own fields. Keep it in a
   service, a store, or a cache the provider layer owns.
 - Wherever state is cached, the cache key must include every closed-over

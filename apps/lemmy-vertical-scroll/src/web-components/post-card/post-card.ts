@@ -1,49 +1,96 @@
-import { LitElement, html, nothing, svg, unsafeCSS } from 'lit';
-import type { TemplateResult } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { VanillaElement, append, element as make } from '../vanilla-element';
 import { compactNumber, timeAgo } from '../../services/format';
 import { safeUrl } from '../../services/url';
 import { navigate } from '../../router';
 import type { LemmyPost } from '../../types';
 import styles from './post-card.css?inline';
 
-const UP_ICON = svg`<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M6 2 11 10H1Z" fill="currentColor"/></svg>`;
-const DOWN_ICON = svg`<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M6 10 11 2H1Z" fill="currentColor"/></svg>`;
-const COMMENT_ICON = svg`<svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><path d="M7 1C3.7 1 1 3.2 1 6c0 1.6.8 3 2.1 4-.2 1-.8 2.4-1.6 3.2-.2.2.1.6.4.5 1.5-.5 2.5-1.2 3.1-2C6 12 6.5 12 7 12c3.3 0 6-2.2 6-5S10.3 1 7 1Z" fill="currentColor"/></svg>`;
+// generated: static icon markup shipped with the app; no user data.
+const UP_ICON = `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M6 2 11 10H1Z" fill="currentColor"/></svg>`;
+const DOWN_ICON = `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M6 10 11 2H1Z" fill="currentColor"/></svg>`;
+const COMMENT_ICON = `<svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><path d="M7 1C3.7 1 1 3.2 1 6c0 1.6.8 3 2.1 4-.2 1-.8 2.4-1.6 3.2-.2.2.1.6.4.5 1.5-.5 2.5-1.2 3.1-2C6 12 6.5 12 7 12c3.3 0 6-2.2 6-5S10.3 1 7 1Z" fill="currentColor"/></svg>`;
 
-@customElement('lvs-post-card')
-export class PostCard extends LitElement {
-    static override styles = unsafeCSS(styles);
+export class PostCard extends VanillaElement {
+    static override styles = { cssText: styles };
 
-    @property({ attribute: false }) post!: LemmyPost;
+    private _post!: LemmyPost;
 
-    private onCommunityClick(): void {
-        navigate({ kind: 'community', communityId: this.post.communityId });
+    get post(): LemmyPost {
+        return this._post;
+    }
+    set post(next: LemmyPost) {
+        if (this._post === next) return;
+        const old = this._post;
+        this._post = next;
+        this.requestUpdate('post', old);
     }
 
-    private renderMeta(): TemplateResult {
-        const { post } = this;
-        return html`<span class="card-meta"><button class="link-button" @click=${this.onCommunityClick}>${post.communityTitle}</button><span class="meta-sep">•</span><span>${post.creatorDisplayName ?? post.creatorName}</span><span class="meta-sep">•</span><span>${timeAgo(post.published)}</span>${post.pinnedLocal || post.pinnedCommunity ? html`<span class="badge pinned">Pinned</span>` : nothing}${post.nsfw ? html`<span class="badge nsfw">NSFW</span>` : nothing}</span>`;
+    private readonly onCommunityClick = (): void => {
+        navigate({ kind: 'community', communityId: this._post.communityId });
+    };
+
+    private stat(icon: string, value: number, className = ''): HTMLElement {
+        const stat = make('span', 'stat');
+        const wrap = make('span', `stat-icon ${className}`.trim());
+        wrap.innerHTML = icon;
+        append(stat, wrap, document.createTextNode(String(compactNumber(value))));
+        return stat;
     }
 
-    private renderTitle(): TemplateResult {
-        const postUrl = safeUrl(this.post.url);
-        return postUrl
-            ? html`<a class="card-title" href=${postUrl} target="_blank" rel="noopener noreferrer">${this.post.name}</a>`
-            : html`<span class="card-title">${this.post.name}</span>`;
-    }
+    override render(): void {
+        const post = this._post;
+        const card = make('article', 'post-card');
+        const score = make('div', 'score-column');
+        append(score, make('span', 'score-value', compactNumber(post.score)), make('span', 'score-label', 'score'));
 
-    private renderThumb(): TemplateResult {
-        const thumbnail = safeUrl(this.post.thumbnailUrl);
-        return thumbnail
-            ? html`<img class="card-thumb" src=${thumbnail} alt="" loading="lazy" referrerpolicy="no-referrer"/>`
-            : html``;
-    }
+        const body = make('div', 'card-body');
+        const meta = make('span', 'card-meta');
+        const community = make('button', 'link-button', post.communityTitle);
+        community.addEventListener('click', this.onCommunityClick);
+        append(
+            meta,
+            community,
+            make('span', 'meta-sep', '•'),
+            make('span', null, post.creatorDisplayName ?? post.creatorName),
+            make('span', 'meta-sep', '•'),
+            make('span', null, timeAgo(post.published)),
+        );
+        if (post.pinnedLocal || post.pinnedCommunity) append(meta, make('span', 'badge pinned', 'Pinned'));
+        if (post.nsfw) append(meta, make('span', 'badge nsfw', 'NSFW'));
 
-    override render(): TemplateResult {
-        return html`<article class="post-card"><div class="score-column"><span class="score-value">${compactNumber(this.post.score)}</span><span class="score-label">score</span></div><div class="card-body">${this.renderMeta()}${this.renderTitle()}${this.post.body ? html`<p class="card-text">${this.post.body}</p>` : nothing}${this.renderThumb()}<span class="card-actions"><span class="stat"><span class="stat-icon up">${UP_ICON}</span>${compactNumber(this.post.upvotes)}</span><span class="stat"><span class="stat-icon down">${DOWN_ICON}</span>${compactNumber(this.post.downvotes)}</span><span class="stat"><span class="stat-icon">${COMMENT_ICON}</span>${compactNumber(this.post.comments)}</span></span></div></article>`;
+        const postUrl = safeUrl(post.url);
+        const title = postUrl ? make('a', 'card-title', post.name) : make('span', 'card-title', post.name);
+        if (postUrl) {
+            title.setAttribute('href', postUrl);
+            title.setAttribute('target', '_blank');
+            title.setAttribute('rel', 'noopener noreferrer');
+        }
+        append(body, meta, title);
+        if (post.body) append(body, make('p', 'card-text', post.body));
+        const thumbnail = safeUrl(post.thumbnailUrl);
+        if (thumbnail) {
+            const img = make('img', 'card-thumb');
+            img.src = thumbnail;
+            img.alt = '';
+            img.loading = 'lazy';
+            img.referrerPolicy = 'no-referrer';
+            body.appendChild(img);
+        }
+        const actions = make('span', 'card-actions');
+        append(
+            actions,
+            this.stat(UP_ICON, post.upvotes, 'up'),
+            this.stat(DOWN_ICON, post.downvotes, 'down'),
+            this.stat(COMMENT_ICON, post.comments),
+        );
+        body.appendChild(actions);
+
+        append(card, score, body);
+        this.setContent(card);
     }
 }
+
+customElements.define('lvs-post-card', PostCard);
 
 declare global {
     interface HTMLElementTagNameMap {

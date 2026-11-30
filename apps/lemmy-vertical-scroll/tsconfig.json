@@ -24,7 +24,7 @@
         "useDefineForClassFields": false,
         "experimentalDecorators": true,
         "allowImportingTsExtensions": true,
-        "types": ["vite/client"]
+        "types": ["vite/client", "mocha"]
     },
-    "include": ["src", "scripts", "vite.config.ts"]
+    "include": ["src", "scripts", "test", "vite.config.ts"]
 }
