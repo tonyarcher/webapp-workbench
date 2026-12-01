@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 # Runs both as `python tools/grafana_dashboards.py` (repo root not on sys.path) and
-# as `tools.grafana_dashboards` under mypy (it is). See build_grafana_dashboards.py.
+# as `tools.grafana_dashboards` under ty (it is). See build_grafana_dashboards.py.
 if __package__:
     from tools.grafana_panels import (
         ALL,

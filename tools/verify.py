@@ -4,7 +4,7 @@
 Run: `python3 tools/verify.py [--fix] [--strict] [--changed]` (usually
 `python tools/verify.py` on Windows). Covers every format this repo owns: web
 (prettier), Python (ruff,
-mypy), Kotlin (ktlint), shell (shfmt, shellcheck), SQL (sqlfluff), Dockerfile
+ty), Kotlin (ktlint), shell (shfmt, shellcheck), SQL (sqlfluff), Dockerfile
 (hadolint), TOML (taplo) and PowerShell (PSScriptAnalyzer). `--fix` applies
 the formatters instead of checking. `--strict` treats a missing tool as a
 failure rather than a skip. `--changed` limits file checks and typechecks to
@@ -47,7 +47,7 @@ Also:
   python tools/verify.py --module    check one module (repeatable); combine
                                      with --changed to narrow it further
 
-Tools: prettier, tsc (via npm), ruff, mypy, ktlint, shfmt, shellcheck,
+Tools: prettier, tsc (via npm), ruff, ty, ktlint, shfmt, shellcheck,
 hadolint, yamllint, taplo, sqlfluff, psscriptanalyzer, gitleaks, osv-scanner,
 npm audit. Installed by the ops-scripts installers.
 """.strip()
@@ -59,6 +59,8 @@ SKIP_DIRS = frozenset(
         ".git",
         ".gradle",
         ".kotlin",
+        # Stale caches from before the ty migration. mypy wrote these with
+        # cwd at the repo root; without the skip, prettier would walk them.
         ".mypy_cache",
         ".ruff_cache",
         "__pycache__",
@@ -393,7 +395,7 @@ def specs(
                 ],
             ),
         ]
-    entries += multi("mypy", "mypy", ["mypy", "--strict"], by_suffix(files, PYTHON))
+    entries += multi("ty", "ty", ["ty", "check"], by_suffix(files, PYTHON))
     entries += multi("ktlint", "ktlint", ["ktlint", *flag], by_suffix(files, KOTLIN))
     entries += multi("shfmt", "shfmt", ["shfmt", *edit], by_suffix(files, SHELL))
     entries += multi(

@@ -29,6 +29,7 @@ SKIP_DIRS = frozenset(
         ".git",
         ".gradle",
         ".kotlin",
+        # Stale caches from before the ty migration (see verify.py).
         ".mypy_cache",
         ".ruff_cache",
         "__pycache__",
