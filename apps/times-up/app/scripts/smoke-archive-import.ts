@@ -18,7 +18,14 @@ const searches: SavedSearch[] = [
     { id: 's1', title: 'Battery', query: 'battery', scopeKind: 'folder', scopeId: 'f2', createdAt: 1, unread: 0 },
 ];
 const rules: MuteRule[] = [
-    { id: 'r1', terms: ['spam'], match: 'title', mode: 'plain', enabled: true, scope: { kind: 'folders', folderIds: ['f1'] } },
+    {
+        id: 'r1',
+        terms: ['spam'],
+        match: 'title',
+        mode: 'plain',
+        enabled: true,
+        scope: { kind: 'folders', folderIds: ['f1'] },
+    },
 ];
 const interestReport: InterestImportReport = {
     version: 1,

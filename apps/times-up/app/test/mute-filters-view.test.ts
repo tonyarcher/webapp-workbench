@@ -79,4 +79,34 @@ describe('mute filter sync', function () {
         expect(view.shadowRoot!.querySelector<HTMLInputElement>('input[type="text"]')?.value).to.equal('server');
         expect(view.shadowRoot?.textContent).to.contain('Server mute rules loaded.');
     });
+
+    it('does not show a conflict for semantically equal rules with different shape', async () => {
+        localStorage.setItem(
+            'times-up:mute-rules',
+            JSON.stringify([
+                { enabled: true, id: 'local', match: 'title', mode: 'plain', scope: { kind: 'all' }, terms: ['local'] },
+            ]),
+        );
+        globalThis.fetch = async () =>
+            json({
+                version: 2,
+                rules: [
+                    {
+                        id: 'local',
+                        terms: ['local'],
+                        match: 'title',
+                        mode: 'plain',
+                        enabled: true,
+                        scope: { kind: 'all', folderIds: [] },
+                    },
+                ],
+            });
+        view = document.createElement('mute-filters-view') as MuteFiltersView;
+        document.body.appendChild(view);
+
+        await waitFor(
+            () => (view.shadowRoot?.querySelector('input[type="text"]') as HTMLInputElement | null)?.value === 'local',
+        );
+        expect(view.shadowRoot?.textContent).not.to.contain('Local and server mute rules differ.');
+    });
 });

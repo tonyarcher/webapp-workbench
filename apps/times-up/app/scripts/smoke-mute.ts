@@ -52,7 +52,14 @@ function article(id: string, feedId: string, title: string, summary = '', conten
 
     const rules: MuteRule[] = [
         { id: 'r1', terms: ['sponsor'], match: 'title', mode: 'plain', enabled: true, scope: { kind: 'all' } },
-        { id: 'r2', terms: ['crypto'], match: 'body', mode: 'plain', enabled: true, scope: { kind: 'folders', folderIds: ['fold1'] } },
+        {
+            id: 'r2',
+            terms: ['crypto'],
+            match: 'body',
+            mode: 'plain',
+            enabled: true,
+            scope: { kind: 'folders', folderIds: ['fold1'] },
+        },
         { id: 'r3', terms: ['ignore'], match: 'either', mode: 'plain', enabled: false, scope: { kind: 'all' } },
     ];
     const lookup = { f1: ['fold1'], f2: ['fold2'] };
@@ -84,7 +91,14 @@ function article(id: string, feedId: string, title: string, summary = '', conten
     // Test drive preview: counts/samples without persistence
     localStorage.removeItem('times-up:mute-rules');
     saveMuteRules([]);
-    const draft: MuteRule = { id: 'draft', terms: ['grid'], match: 'either', mode: 'plain', enabled: true, scope: { kind: 'all' } };
+    const draft: MuteRule = {
+        id: 'draft',
+        terms: ['grid'],
+        match: 'either',
+        mode: 'plain',
+        enabled: true,
+        scope: { kind: 'all' },
+    };
     const batch = [
         article('p1', 'f1', 'Grid outage'),
         article('p2', 'f1', 'Sunny day'),
@@ -99,9 +113,18 @@ function article(id: string, feedId: string, title: string, summary = '', conten
 {
     // Undo snapshot: remember/consume/restore
     clearMuteUndo();
-    const before: MuteRule[] = [{ id: 'u1', terms: ['old'], match: 'either', mode: 'plain', enabled: true, scope: { kind: 'all' } }];
+    const before: MuteRule[] = [
+        { id: 'u1', terms: ['old'], match: 'either', mode: 'plain', enabled: true, scope: { kind: 'all' } },
+    ];
     const after: MuteRule[] = [
-        { id: 'u2', terms: ['new'], match: 'title', mode: 'plain', enabled: true, scope: { kind: 'folders', folderIds: ['x'] } },
+        {
+            id: 'u2',
+            terms: ['new'],
+            match: 'title',
+            mode: 'plain',
+            enabled: true,
+            scope: { kind: 'folders', folderIds: ['x'] },
+        },
     ];
     saveMuteRules(after);
     rememberMuteUndo(before);
