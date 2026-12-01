@@ -73,7 +73,8 @@ function renderEmbed(h: ScrollMediaVideo, embedUrl: string): Node {
     stage.className = 'media-stage embed';
     hh.onStageRef(stage);
 
-    if (h.active) {
+    const keepAlive = h.activated && !!provider?.commandPlayer;
+    if (h.active || keepAlive) {
         stage.appendChild(
             renderEmbedFrame(h, embedUrl, provider?.name, provider?.iframeReferrerPolicy ?? 'no-referrer'),
         );

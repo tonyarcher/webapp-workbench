@@ -16,6 +16,7 @@ export class ScrollMediaVideo extends VscElement {
 
     public _item!: ScrollItem;
     public _active = false;
+    public _activated = false;
     public _autoAdvance = false;
 
     public _soundOn = getSoundOn();
@@ -57,7 +58,12 @@ export class ScrollMediaVideo extends VscElement {
         if (this._active === next) return;
         const old = this._active;
         this._active = next;
+        if (next) this._activated = true;
         this.invalidate('active', old);
+    }
+
+    get activated(): boolean {
+        return this._activated;
     }
 
     get autoAdvance(): boolean {
@@ -232,6 +238,7 @@ export class ScrollMediaVideo extends VscElement {
         this.candidates = [];
         this.resolveFailed = false;
         this.embedReady = false;
+        this._activated = this._active;
         this.playing = false;
         this.embedTime = 0;
         this.embedDuration = 0;
@@ -274,7 +281,8 @@ export class ScrollMediaVideo extends VscElement {
         }
         if (changed.has('active')) this.applyEmbedScale();
         if (changed.has('active') && this._active) this.naturalEnded = false;
-        if (changed.has('active') && !this._active) {
+        const keepAlive = this._activated && !!embedProviderForUrl(this.embedSource())?.commandPlayer;
+        if (changed.has('active') && !this._active && !keepAlive) {
             this.embedTime = 0;
             this.embedDuration = 0;
         }
@@ -492,15 +500,22 @@ export class ScrollMediaVideo extends VscElement {
     }
 
     /**
-     * Describes the DOM shape this element needs. Progress, sound, and play
-     * state do not change it, so those updates patch the existing media nodes
-     * instead of rebuilding the iframe/video and restarting playback.
+     * Describes the DOM shape this element needs. Progress, sound, play, and
+     * active state do not change it, so those updates patch the existing media
+     * nodes instead of rebuilding the iframe/video and restarting playback.
+     * Once a scriptable embed has been activated it keeps its iframe; tearing it
+     * down on deactivation would restart the clip on the next scroll back.
+     * Embeds without commandPlayer cannot be paused, so they fall back to the
+     * old teardown-on-deactivate behavior to avoid leaking audio.
      */
     private renderSignature(): string {
         const embedUrl = embedUrlFor(this.embedSource(), this.embedOptions());
         if (embedUrl) {
             const poster = this._item?.thumbnailUrl ?? embedPosterFor(this.embedSource());
-            return `embed|${this._active ? '1' : '0'}|${embedUrl}|${this._active ? '' : (poster ?? '')}`;
+            const provider = embedProviderForUrl(this.embedSource());
+            const keepAlive = this._activated && !!provider?.commandPlayer;
+            const showFrame = this._active || keepAlive;
+            return showFrame ? `embed|frame|${embedUrl}` : `embed|poster|${embedUrl}|${poster ?? ''}`;
         }
         if (this._resolveFailed) return `failed|${safeUrl(this._item?.originalUrl ?? null) ?? ''}`;
         if (this._src) return `native|${this._src}|${this._poster ?? ''}`;

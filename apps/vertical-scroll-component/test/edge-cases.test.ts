@@ -80,4 +80,50 @@ describe('vsc-media-video edge paths', () => {
         expect(element.shadowRoot.querySelector('iframe')).to.equal(null);
         element.remove();
     });
+
+    it('keeps an activated embed iframe mounted when deactivated', async () => {
+        const element = document.createElement('vsc-media-video') as any;
+        element.item = item(7, {
+            title: 'TikTok',
+            videoUrl: 'https://www.tiktok.com/@user/video/1234567890123456789',
+        });
+        element.active = true;
+        document.body.appendChild(element);
+        await flush();
+
+        const iframe = element.shadowRoot.querySelector('iframe.media-iframe');
+        expect(iframe, 'active embed renders iframe').to.exist;
+
+        element.active = false;
+        await flush();
+
+        expect(element.shadowRoot.querySelector('iframe.media-iframe'), 'deactivated embed keeps iframe').to.equal(
+            iframe,
+        );
+        expect(element.shadowRoot.querySelector('.embed-placeholder')).to.equal(null);
+        element.remove();
+    });
+
+    it('tears down non-scriptable embeds on deactivation to avoid audio leaks', async () => {
+        const element = document.createElement('vsc-media-video') as any;
+        element.item = item(8, {
+            title: 'YouTube',
+            videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+            thumbnailUrl: 'https://example.com/poster.jpg',
+        });
+        element.active = true;
+        document.body.appendChild(element);
+        await flush();
+
+        expect(element.shadowRoot.querySelector('iframe.media-iframe'), 'active YouTube renders iframe').to.exist;
+
+        element.active = false;
+        await flush();
+
+        expect(element.shadowRoot.querySelector('iframe.media-iframe'), 'deactivated YouTube removes iframe').to.equal(
+            null,
+        );
+        expect(element.shadowRoot.querySelector('.embed-placeholder')).to.exist;
+        element.remove();
+    });
 });
