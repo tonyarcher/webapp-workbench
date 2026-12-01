@@ -59,7 +59,7 @@ export function fediverseErrorMessage(code: string): string {
 
 /**
  * The landing state for a fediverse callback. The callback lands on the app
- * with fixed query keys: `fediverse_totp=1` moves to the code prompt,
+ * with fixed query keys: `fediverse_totp` set to `1` moves to the code prompt,
  * `fediverse_error=<code>` shows a fixed message. Null means a plain visit.
  */
 export function fediverseLanding(search: string): { view: 'form'; error: string } | { view: 'totp' } | null {
