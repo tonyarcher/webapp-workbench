@@ -43,6 +43,7 @@ export class MuteFiltersView extends HTMLElement {
     private busy = false;
     private message = '';
     private generation = 0;
+    private previewGeneration = 0;
     private folders: Folder[] = [];
     private feeds: Feed[] = [];
     private articles: Article[] = [];
@@ -61,13 +62,14 @@ export class MuteFiltersView extends HTMLElement {
 
     disconnectedCallback(): void {
         this.generation += 1;
+        this.previewGeneration += 1;
     }
 
     private async load(): Promise<void> {
         const generation = ++this.generation;
         this.loading = true;
         this.paint();
-        void this.loadPreviewData(generation);
+        void this.loadPreviewData();
         try {
             const remote = await fetchMuteRules();
             if (!this.isConnected || generation !== this.generation) return;
@@ -93,14 +95,15 @@ export class MuteFiltersView extends HTMLElement {
         }
     }
 
-    private async loadPreviewData(generation: number): Promise<void> {
+    private async loadPreviewData(): Promise<void> {
+        const generation = ++this.previewGeneration;
         try {
             const [library, feedsRes, page] = await Promise.all([
                 getLibraryFolders().catch(() => ({ folders: [] as Folder[], savedSearches: [] })),
                 getLibraryFeeds().catch(() => ({ feeds: [] as Feed[] })),
                 fetchArticlesPage({ limit: 100 }).catch(() => ({ items: [] as Article[] })),
             ]);
-            if (!this.isConnected || generation !== this.generation) return;
+            if (!this.isConnected || generation !== this.previewGeneration) return;
             this.folders = library.folders ?? [];
             this.feeds = feedsRes.feeds ?? [];
             this.articles = page.items ?? [];
