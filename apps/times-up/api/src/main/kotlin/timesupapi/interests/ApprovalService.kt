@@ -41,7 +41,15 @@ data class SourceApprovalResult(val feedId: String, val created: Boolean, val ap
 private fun scheduleBodyCleanup(storageKeys: List<String>, bodies: ArticleBodyRepo, objects: BodyObjectClient) {
     if (storageKeys.isEmpty()) return
     val cleanup = {
-        storageKeys.forEach { key -> runCatching { if (bodies.countByStorageKey(key) == 0L) objects.delete(key) } }
+        storageKeys.forEach { key ->
+            try {
+                if (bodies.countByStorageKey(key) ==
+                    0L
+                ) {
+                    objects.delete(key)
+                }
+            } catch (_: Exception) {}
+        }
     }
     if (!TransactionSynchronizationManager.isSynchronizationActive()) {
         cleanup()

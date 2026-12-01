@@ -52,11 +52,18 @@ class MatchController(
     private fun checkedEvents(events: List<MatchEventBody>?): List<MatchEvent> {
         if (events == null) badRequest("missing events")
         if (events.size > MATCH_MAX_PER_SIDE) badRequest("too many events")
-        return events.map {
-            val uid = it.uid?.takeIf { value -> value.isNotBlank() } ?: badRequest("missing uid")
-            val title = it.title?.takeIf { value -> value.isNotBlank() } ?: badRequest("missing title")
-            MatchEvent(uid, title)
-        }
+        return events.map { checkedEvent(it) }
+    }
+
+    private fun checkedEvent(body: MatchEventBody): MatchEvent {
+        val uid = checkedField(body.uid, "uid")
+        val title = checkedField(body.title, "title")
+        return MatchEvent(uid, title)
+    }
+
+    private fun checkedField(value: String?, name: String): String {
+        if (value.isNullOrBlank()) badRequest("missing $name")
+        return value
     }
 
     private fun exactOnly(trakt: List<MatchEvent>, netflix: List<MatchEvent>): List<MatchSuggestion> =

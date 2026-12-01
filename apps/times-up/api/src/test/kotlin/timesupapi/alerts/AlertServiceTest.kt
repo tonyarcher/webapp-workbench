@@ -90,6 +90,27 @@ class AlertServiceTest {
     }
 
     @Test
+    fun scopedSearchesResolveToTheirScope() {
+        val feedScoped = search(UUID.randomUUID(), "battery", true).apply {
+            scopeKind = "feed"
+            scopeId = UUID.randomUUID()
+        }
+        val folderScoped = search(UUID.randomUUID(), "battery", true).apply {
+            scopeKind = "folder"
+            scopeId = UUID.randomUUID()
+        }
+        val danglingFeed = search(UUID.randomUUID(), "battery", true).apply { scopeKind = "feed" }
+        val danglingFolder = search(UUID.randomUUID(), "battery", true).apply { scopeKind = "folder" }
+        whenever(searches.findByUserIdOrderBySortOrderAscCreatedAtAsc(userId))
+            .thenReturn(listOf(feedScoped, folderScoped, danglingFeed, danglingFolder))
+        whenever(listQuery.findAll(any(), any())).thenReturn(listOf(hit("a1")))
+
+        val result = service.forUser(userId)
+
+        assertEquals(4, result.size)
+    }
+
+    @Test
     fun alertWithNoMatchesIsDropped() {
         whenever(searches.findByUserIdOrderBySortOrderAscCreatedAtAsc(userId))
             .thenReturn(listOf(search(UUID.randomUUID(), "battery", true)))

@@ -38,6 +38,31 @@ class DecisionBackendTest {
     }
 
     @Test
+    fun defaultPosterShortCircuitsWithoutKey() {
+        assertFalse(DecisionBackend(AiConfig(provider = "decision")).probe())
+    }
+
+    @Test
+    fun loopbackHttpBaseIsAllowed() {
+        val poster = FakePoster({ _: String -> okJson("""{"models":["jev-latest"]}""") })
+        val backend = DecisionBackend(
+            AiConfig(provider = "decision", decisionApiKey = "k", baseUrl = "http://localhost:8080"),
+            poster,
+        )
+        assertTrue(backend.probe())
+    }
+
+    @Test
+    fun malformedBaseProbeIsFalse() {
+        val poster = FakePoster({ _: String -> throw AssertionError("no HTTP with a malformed base") })
+        val backend = DecisionBackend(
+            AiConfig(provider = "decision", decisionApiKey = "k", baseUrl = "http://%zz"),
+            poster,
+        )
+        assertFalse(backend.probe())
+    }
+
+    @Test
     fun probeChecksModels() {
         val calls = mutableListOf<String>()
         val tracking = FakePoster({ _: String -> okJson("""{"models":["jev-latest"]}""") }, calls)

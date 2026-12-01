@@ -73,7 +73,9 @@ private fun appendEscape(sb: StringBuilder, json: String, i: Int): Int {
 private fun appendUnicodeEscape(sb: StringBuilder, json: String, i: Int): Int {
     val end = (i + 2 + UNICODE_HEX_LEN).coerceAtMost(json.length)
     val hex = json.substring((i + 2).coerceAtMost(json.length), end)
-    runCatching { sb.append(hex.toInt(HEX_RADIX).toChar()) }
+    try {
+        sb.append(hex.toInt(HEX_RADIX).toChar())
+    } catch (_: Exception) {}
     return 2 + UNICODE_SKIP
 }
 

@@ -45,7 +45,7 @@ class JsonBodyLimitFilterTest {
         var called = false
         val chain = FilterChain { wrapped, _ ->
             called = true
-            wrapped.inputStream.readBytes()
+            assertTrue(wrapped.inputStream.readBytes().isNotEmpty())
         }
         filter.doFilter(req, response, chain)
         assertTrue(called)

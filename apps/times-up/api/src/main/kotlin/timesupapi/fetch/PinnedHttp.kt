@@ -1,5 +1,6 @@
 package timesupapi.fetch
 
+import timesupapi.platform.closeQuietly
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -95,10 +96,10 @@ private fun exchange(
             writeRequest(socket, target, requestHeaders)
             readResponse(input, maxBytes)
         } finally {
-            runCatching { socket.close() }
+            closeQuietly(socket)
         }
     } finally {
-        runCatching { raw.close() }
+        closeQuietly(raw)
     }
 }
 
@@ -151,7 +152,7 @@ private fun handshakeFailure(
     err: java.util.concurrent.CompletionException,
 ): IOException {
     handshake.cancel(true)
-    runCatching { ssl.close() }
+    closeQuietly(ssl)
     return if (err.cause is TimeoutException) {
         java.net.SocketTimeoutException("Request timed out").apply { initCause(err.cause) }
     } else {
@@ -161,7 +162,7 @@ private fun handshakeFailure(
 
 private fun ensureNotInterrupted(ssl: SSLSocket) {
     if (!Thread.currentThread().isInterrupted) return
-    runCatching { ssl.close() }
+    closeQuietly(ssl)
     throw IOException("TLS handshake interrupted")
 }
 
