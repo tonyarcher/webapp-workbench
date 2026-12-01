@@ -2,7 +2,8 @@ import { moveFeed, reorderFolders, reorderSavedSearches } from '../../mutations'
 import type { Feed } from '../../types';
 
 interface DragHost {
-    dragging: { kind: 'folder' | 'feed' | 'savedSearch' | 'interesting'; id: string } | null;
+    dragging: { kind: 'folder' | 'feed' | 'savedSearch' | 'interesting' | 'view'; id: string } | null;
+    dragPosition: 'before' | 'after' | null;
     dragTargetEl: HTMLElement | null;
     collapsed: Record<string, boolean>;
     shadowRoot: ShadowRoot | null;
@@ -12,12 +13,15 @@ interface DragHost {
     clearDragOver(): void;
 }
 
-export function handleDragStart(
-    host: DragHost,
-    e: DragEvent,
-    kind: 'folder' | 'feed' | 'savedSearch' | 'interesting',
-    id: string,
-) {
+export type DragKind = NonNullable<DragHost['dragging']>['kind'];
+
+export function lineSide(row: HTMLElement, clientY: number): 'before' | 'after' | null {
+    const rect = row.getBoundingClientRect();
+    if (rect.height <= 0) return null;
+    return clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+}
+
+export function handleDragStart(host: DragHost, e: DragEvent, kind: DragKind, id: string) {
     host.dragging = { kind, id };
     if (e.dataTransfer) {
         e.dataTransfer.effectAllowed = 'move';
@@ -27,25 +31,51 @@ export function handleDragStart(
     if (kind === 'feed') host.shadowRoot?.querySelector('[data-no-folder]')?.classList.add('visible');
 }
 
+function clearLine(target: HTMLElement | null): void {
+    target?.classList.remove('drop-before', 'drop-after');
+}
+
 export function handleDragOver(host: DragHost & { shadowRoot: ShadowRoot | null }, e: DragEvent) {
     if (!host.dragging) return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    const kind = host.dragging.kind;
     const selector =
-        host.dragging.kind === 'feed'
+        kind === 'feed'
             ? '[data-folder-id], [data-feed-id], [data-no-folder]'
-            : host.dragging.kind === 'folder'
+            : kind === 'folder'
               ? '[data-folder-id]'
-              : host.dragging.kind === 'savedSearch'
+              : kind === 'savedSearch'
                 ? '[data-saved-search-id]'
-                : '[data-interesting-id]';
+                : kind === 'view'
+                  ? '[data-view-id]'
+                  : '[data-interesting-id]';
     const target =
         (e.target as HTMLElement).closest<HTMLElement>(selector) ??
         (host.shadowRoot?.querySelector('.nav') as HTMLElement | null);
+    const ordered = kind === 'view' || kind === 'interesting' || kind === 'savedSearch';
+    const side = ordered && target?.hasAttribute('data-view-id') === true ? lineSide(target, e.clientY) : null;
+    const interestingSide =
+        ordered && target?.hasAttribute('data-interesting-id') === true ? lineSide(target, e.clientY) : null;
+    const savedSide =
+        ordered && target?.hasAttribute('data-saved-search-id') === true ? lineSide(target, e.clientY) : null;
+    const position = side ?? interestingSide ?? savedSide;
     if (host.dragTargetEl !== target) {
         host.dragTargetEl?.classList.remove('drag-over');
+        clearLine(host.dragTargetEl);
         host.dragTargetEl = target;
-        host.dragTargetEl?.classList.add('drag-over');
+        host.dragPosition = position;
+        if (position && target && target !== host.shadowRoot?.querySelector('.nav')) {
+            target.classList.add(position === 'before' ? 'drop-before' : 'drop-after');
+        } else {
+            host.dragTargetEl?.classList.add('drag-over');
+        }
+    } else if (ordered && target && target !== host.shadowRoot?.querySelector('.nav')) {
+        if (host.dragPosition !== position) {
+            clearLine(target);
+            host.dragPosition = position;
+            if (position) target.classList.add(position === 'before' ? 'drop-before' : 'drop-after');
+        }
     }
 }
 
@@ -57,19 +87,26 @@ export function handleDragLeave(
     const related = e.relatedTarget as Node | null;
     if (!nav || !nav.contains(related)) {
         host.dragTargetEl?.classList.remove('drag-over');
+        clearLine(host.dragTargetEl);
         host.dragTargetEl = null;
+        host.dragPosition = null;
     }
 }
 
 export function handleClearDragOver(host: DragHost) {
     host.dragTargetEl?.classList.remove('drag-over');
+    clearLine(host.dragTargetEl);
     host.dragTargetEl = null;
+    host.dragPosition = null;
 }
 
 export function handleEndDrag(host: DragHost) {
     host.dragging = null;
+    host.dragPosition = null;
     host.shadowRoot?.querySelector('.dragging')?.classList.remove('dragging');
     host.shadowRoot?.querySelector('[data-no-folder]')?.classList.remove('visible');
+    host.shadowRoot?.querySelector('.drop-before')?.classList.remove('drop-before');
+    host.shadowRoot?.querySelector('.drop-after')?.classList.remove('drop-after');
     handleClearDragOver(host);
 }
 
@@ -96,6 +133,7 @@ export async function handleSavedSearchReorder(
     host: DragHost & { libraryData: { savedSearches?: { id: string }[] } },
     searchId: string,
     targetId: string | null,
+    position: 'before' | 'after' | null = 'before',
 ) {
     const ids = (host.libraryData.savedSearches ?? []).map((s) => s.id);
     const from = ids.indexOf(searchId);
@@ -103,14 +141,20 @@ export async function handleSavedSearchReorder(
     ids.splice(from, 1);
     if (targetId && targetId !== searchId) {
         const to = ids.indexOf(targetId);
-        ids.splice(to < 0 ? ids.length : to, 0, searchId);
+        if (to < 0) ids.push(searchId);
+        else ids.splice(to + (position === 'after' ? 1 : 0), 0, searchId);
     } else {
         ids.push(searchId);
     }
     await reorderSavedSearches(ids);
 }
 
-export function reorderInterestingIds(current: string[], draggedId: string, targetId: string | null): string[] {
+export function reorderInterestingIds(
+    current: string[],
+    draggedId: string,
+    targetId: string | null,
+    position: 'before' | 'after' | null = 'before',
+): string[] {
     if (targetId === draggedId) return [...current];
     const ids = [...current];
     const from = ids.indexOf(draggedId);
@@ -118,7 +162,8 @@ export function reorderInterestingIds(current: string[], draggedId: string, targ
     ids.splice(from, 1);
     if (targetId) {
         const to = ids.indexOf(targetId);
-        ids.splice(to < 0 ? ids.length : to, 0, draggedId);
+        if (to < 0) ids.push(draggedId);
+        else ids.splice(to + (position === 'after' ? 1 : 0), 0, draggedId);
     } else {
         ids.push(draggedId);
     }

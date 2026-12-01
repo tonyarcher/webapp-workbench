@@ -1,0 +1,204 @@
+import { apiFetch } from './api-client';
+import {
+    FEED_SORT_KEY,
+    HIDE_READ_KEY,
+    IGNORED_KEY,
+    loadFeedSort,
+    loadHideReadByFolder,
+    loadIgnoredFolders,
+    saveFeedSort,
+    saveHideReadByFolder,
+    saveIgnoredFolders,
+} from '../web-components/source-list/source-list-settings';
+import {
+    ORDER_KEY as INTERESTING_ORDER_KEY,
+    SHADOW_KEY as INTERESTING_SHADOW_KEY,
+    STRICTNESS_KEY as INTERESTING_STRICTNESS_KEY,
+    loadInterestingOrder,
+    loadInterestingShadow,
+    loadInterestingStrictnessMap,
+    saveInterestingOrder,
+    saveInterestingShadow,
+    saveInterestingStrictnessMap,
+} from './interesting-settings';
+import {
+    DEFAULT_PER_FOLDER,
+    TODAY_SETTINGS_KEY,
+    loadTodaySettings,
+    saveTodaySettings,
+    type TodaySettings,
+} from './today-settings';
+import { VIEWS_ORDER_KEY, loadViewsOrder, saveViewsOrder } from './views-order';
+
+/**
+ * Account-owned UI settings, synced across a reader's devices Feedly-style:
+ * the server is the meeting point, localStorage the fast cache. Reads go
+ * through the existing loaders (which coerce garbage to defaults); writes go
+ * through the existing savers (which push on a debounce via settings-push).
+ * Last write wins. Device chrome (width, auto-hide, collapsed folders) stays
+ * local on purpose — a phone and a desktop do not share a layout.
+ */
+export const SYNCED_SETTING_KEYS: string[] = [
+    'interesting-shadow',
+    'interesting-order',
+    'interesting-strictness',
+    'views-order',
+    'feed-sort',
+    'today-settings',
+    'hide-read-by-folder',
+    'ignored-folders',
+];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function stringArray(value: unknown): string[] | null {
+    if (!Array.isArray(value)) return null;
+    const out: string[] = [];
+    for (const entry of value) {
+        if (typeof entry !== 'string') return null;
+        out.push(entry);
+    }
+    return out;
+}
+
+function booleanMap(value: unknown): Record<string, boolean> | null {
+    if (!isRecord(value)) return null;
+    const out: Record<string, boolean> = {};
+    for (const [key, entry] of Object.entries(value)) {
+        if (typeof entry !== 'boolean') return null;
+        out[key] = entry;
+    }
+    return out;
+}
+
+/** The current local values for every synced key. */
+export function collectSyncedSettings(): Record<string, unknown> {
+    return {
+        'interesting-shadow': loadInterestingShadow(),
+        'interesting-order': loadInterestingOrder(),
+        'interesting-strictness': loadInterestingStrictnessMap(),
+        'views-order': loadViewsOrder(),
+        'feed-sort': loadFeedSort(),
+        'today-settings': loadTodaySettings(),
+        'hide-read-by-folder': loadHideReadByFolder(),
+        'ignored-folders': loadIgnoredFolders(),
+    };
+}
+
+/**
+ * Apply a server map through the normal savers and report the keys applied.
+ * Unknown keys and wrong-shaped values are ignored, never written.
+ */
+export function applySyncedSettings(map: unknown): string[] {
+    if (!isRecord(map)) return [];
+    const applied: string[] = [];
+    const shadow = map['interesting-shadow'];
+    if (isRecord(shadow)) {
+        const next: Record<string, true> = {};
+        for (const [key, entry] of Object.entries(shadow)) {
+            if (entry === true) next[key] = true;
+        }
+        saveInterestingShadow(next);
+        applied.push('interesting-shadow');
+    }
+    const order = stringArray(map['interesting-order']);
+    if (order !== null) {
+        saveInterestingOrder(order);
+        applied.push('interesting-order');
+    }
+    const strictness = map['interesting-strictness'];
+    if (isRecord(strictness)) {
+        const next: Record<string, number> = {};
+        for (const [key, entry] of Object.entries(strictness)) {
+            if (typeof entry === 'number' && Number.isFinite(entry)) next[key] = entry;
+        }
+        saveInterestingStrictnessMap(next);
+        applied.push('interesting-strictness');
+    }
+    const views = stringArray(map['views-order']);
+    if (views !== null) {
+        saveViewsOrder(views);
+        applied.push('views-order');
+    }
+    const sort = map['feed-sort'];
+    if (sort === 'alpha' || sort === 'unread') {
+        saveFeedSort(sort);
+        applied.push('feed-sort');
+    }
+    const today = map['today-settings'];
+    if (isRecord(today)) {
+        saveTodaySettings(collectTodaySettings(today));
+        applied.push('today-settings');
+    }
+    const hideRead = booleanMap(map['hide-read-by-folder']);
+    if (hideRead !== null) {
+        saveHideReadByFolder(hideRead);
+        applied.push('hide-read-by-folder');
+    }
+    const ignored = booleanMap(map['ignored-folders']);
+    if (ignored !== null) {
+        saveIgnoredFolders(ignored);
+        applied.push('ignored-folders');
+    }
+    return applied;
+}
+
+function collectTodaySettings(today: Record<string, unknown>): TodaySettings {
+    const excluded = stringArray(today['excludedFolderIds']) ?? [];
+    const perFolder = typeof today['perFolder'] === 'number' ? today['perFolder'] : DEFAULT_PER_FOLDER;
+    const listView = typeof today['listView'] === 'string' ? today['listView'] : 'medium';
+    return {
+        excludedFolderIds: excluded,
+        perFolder,
+        unreadOnly: true,
+        listView: listView as TodaySettings['listView'],
+    };
+}
+
+/** Pull the account map, apply it locally, and tell the sidebar to re-read. */
+export async function pullSettings(): Promise<void> {
+    try {
+        const body = (await apiFetch('/settings')) as { settings?: unknown };
+        applySyncedSettings(body.settings ?? {});
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('settings-synced'));
+        }
+    } catch (err) {
+        console.warn('settings pull failed; keeping local settings', err);
+    }
+}
+
+/** Push the current local map. Last write wins; failures retry on the next change. */
+export async function pushSettingsNow(): Promise<void> {
+    try {
+        await apiFetch('/settings', { method: 'PUT', body: JSON.stringify({ settings: collectSyncedSettings() }) });
+    } catch (err) {
+        console.warn('settings push failed; will retry on the next change', err);
+    }
+}
+
+/**
+ * Drop every synced key from this browser, so the next account to sign in
+ * here never flashes the previous account's sidebar before its own pull
+ * lands. Device chrome (width, auto-hide, collapse) is untouched.
+ */
+export function clearSyncedSettings(): void {
+    for (const key of [
+        INTERESTING_SHADOW_KEY,
+        INTERESTING_ORDER_KEY,
+        INTERESTING_STRICTNESS_KEY,
+        VIEWS_ORDER_KEY,
+        FEED_SORT_KEY,
+        TODAY_SETTINGS_KEY,
+        HIDE_READ_KEY,
+        IGNORED_KEY,
+    ]) {
+        try {
+            localStorage.removeItem(key);
+        } catch {
+            // already gone
+        }
+    }
+}

@@ -1,7 +1,9 @@
-import type { MenuAnchor } from '../feed-menu/feed-menu';
-import type { View } from '../../types';
-import { loadTodaySettings } from '../../services/today-settings';
 import { loadInterestingOrder, loadInterestingShadow } from '../../services/interesting-settings';
+import { loadTodaySettings } from '../../services/today-settings';
+import { loadViewsOrder } from '../../services/views-order';
+import type { View } from '../../types';
+import type { MenuAnchor } from '../feed-menu/feed-menu';
+import type { SourceList } from './source-list';
 import {
     loadAutoHide,
     loadCollapsed,
@@ -9,7 +11,6 @@ import {
     loadHideReadByFolder,
     loadIgnoredFolders,
 } from './source-list-settings';
-import type { SourceList } from './source-list';
 
 /**
  * Install a reactive accessor. Assignments request the same batched paint Lit
@@ -49,7 +50,24 @@ export function initViewState(host: SourceList): void {
     defineReactive(host, 'ignoredFolders', loadIgnoredFolders());
     defineReactive(host, 'interestingShadow', loadInterestingShadow());
     defineReactive(host, 'interestingOrder', loadInterestingOrder());
+    defineReactive(host, 'viewsOrder', loadViewsOrder());
     defineReactive(host, 'todaySettings', loadTodaySettings());
+}
+
+/**
+ * Re-read every account-synced field the sidebar owns after a pull lands, so
+ * a fresh sign-in adopts the server's order, sort, filters, and Today
+ * settings without a reload. Device chrome stays untouched.
+ */
+export function reloadSyncedSettings(host: SourceList): void {
+    host.feedSort = loadFeedSort();
+    host.hideReadByFolder = loadHideReadByFolder();
+    host.ignoredFolders = loadIgnoredFolders();
+    host.interestingShadow = loadInterestingShadow();
+    host.interestingOrder = loadInterestingOrder();
+    host.viewsOrder = loadViewsOrder();
+    host.todaySettings = loadTodaySettings();
+    host.requestUpdate();
 }
 
 /** Open/anchor state for the five menus, all reactive. */

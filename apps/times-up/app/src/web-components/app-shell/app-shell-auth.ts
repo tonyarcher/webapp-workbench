@@ -14,6 +14,7 @@ import { startBackgroundSync, stopBackgroundSync } from '../../services/backgrou
 import { clearCatchUpUndo } from '../../services/catch-up';
 import { invalidateStarredTitles } from '../../services/interesting-starred';
 import { forgetLearning } from '../../services/interesting-settings';
+import { clearSyncedSettings, pullSettings } from '../../services/settings-sync';
 
 export interface AppShellAuthHost {
     authed: boolean;
@@ -59,6 +60,9 @@ export function onAuthChanged(host: AppShellAuthHost): void {
         startAlertNotifications();
         void startBackgroundSync(triggerForegroundSync);
         startForegroundSync(host.autoSyncFeedIds);
+        // The server map wins: a fresh sign-in adopts the account's sidebar
+        // order and filters, then the sidebar re-reads via settings-synced.
+        void pullSettings();
     } else {
         stopInterestingCountsRefresh();
         stopAppBadge();
@@ -120,6 +124,9 @@ async function resetAccount(host: AppShellAuthHost): Promise<void> {
     // Every learned signal is account-scoped, including the ledger, deranks,
     // and the decay clock. The stars themselves live on the server.
     forgetLearning();
+    // Synced keys are account-scoped too: without this the next account on
+    // this browser flashes the previous account's sidebar until its own pull.
+    clearSyncedSettings();
     await clearClientDb();
     writeLocalClearFailure(false);
     host.authed = false;

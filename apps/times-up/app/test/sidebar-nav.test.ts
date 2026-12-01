@@ -1,11 +1,10 @@
-// The sidebar's reading order, in a real DOM. The settings panels used to be
-// rows above the feed tree, so "Interesting" and the first feeds sat nineteen
-// rows down. This pins the order a reader actually walks: Interesting, feeds,
-// then the views. Settings lives in the account menu, not the sidebar.
+// The sidebar's reading order, in a real DOM. All and Today pin above
+// Interesting, then the feed tree, then the remaining views. Settings lives
+// in the account menu, not the sidebar.
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { renderNav, type SourceListRenderHost } from '../src/web-components/source-list/source-list-render';
 import type { Feed, Folder } from '../src/types';
+import { renderNav, type SourceListRenderHost } from '../src/web-components/source-list/source-list-render';
 
 const folder: Folder = { id: 'f1', title: 'Tech', createdAt: 1 };
 const feed: Feed = {
@@ -55,7 +54,7 @@ describe('source-list nav order', () => {
         document.body.replaceChildren();
     });
 
-    it('puts Interesting and the feed tree above the views, without a Settings row', () => {
+    it('pins All and Today above Interesting and the feed tree', () => {
         const root = render(
             host({
                 interestingShadow: { f1: true },
@@ -64,12 +63,22 @@ describe('source-list nav order', () => {
         );
         const text = root.textContent ?? '';
         const at = (needle: string) => text.indexOf(needle);
-        expect(at('Interesting')).to.be.greaterThan(-1);
-        expect(at('Interesting')).to.be.lessThan(at('Tech'));
-        expect(at('Ars Technica')).to.be.lessThan(at('All'));
+        expect(at('All')).to.be.greaterThan(-1);
         expect(at('All')).to.be.lessThan(at('Today'));
-        expect(at('Today')).to.be.lessThan(at('Front Page'));
+        expect(at('Today')).to.be.lessThan(at('Interesting'));
+        expect(at('Interesting')).to.be.lessThan(at('Tech'));
+        expect(at('Ars Technica')).to.be.lessThan(at('Front Page'));
         expect(rowLabels(root)).not.to.include('Settings');
+    });
+
+    it('makes the pinned views draggable so All can swap with Today', () => {
+        const root = render(host({ interestingShadow: { f1: true } }));
+        const all = root.querySelector<HTMLElement>('[data-view-id="all"]');
+        const today = root.querySelector<HTMLElement>('[data-view-id="today"]');
+        expect(all?.draggable).to.equal(true);
+        expect(today?.draggable).to.equal(true);
+        const labels = rowLabels(root);
+        expect(labels.indexOf('All')).to.be.lessThan(labels.indexOf('Today'));
     });
 
     it('keeps the settings panels out of the sidebar', () => {

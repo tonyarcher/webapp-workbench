@@ -5,6 +5,8 @@
  */
 export type TodayListView = 'medium' | 'detailed' | 'headline' | 'cards';
 
+import { scheduleSettingsPush } from './settings-push';
+
 export interface TodaySettings {
     excludedFolderIds: string[];
     perFolder: number;
@@ -17,6 +19,7 @@ export const PER_FOLDER_OPTIONS = [3, 5, 10] as const;
 export const TODAY_LIST_VIEWS = ['medium', 'detailed', 'headline', 'cards'] as const;
 
 const STORAGE_KEY = 'times-up:today-settings';
+export const TODAY_SETTINGS_KEY = STORAGE_KEY;
 const MEDIUM_MIGRATION_KEY = 'times-up:today-medium-migrated';
 
 export function defaultTodaySettings(): TodaySettings {
@@ -68,6 +71,7 @@ export function saveTodaySettings(settings: TodaySettings): void {
     } catch {
         // storage unavailable; settings just won't persist
     }
+    scheduleSettingsPush();
 }
 
 /**

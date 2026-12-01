@@ -1,35 +1,20 @@
 import type { ReactiveController, ReactiveControllerHost } from '../../query';
-import { libraryKey, queryClient, QueryController, fetchLibrary } from '../../query';
+import { fetchLibrary, libraryKey, QueryController, queryClient } from '../../query';
 import { navigate } from '../../router';
 import { requestAddFeed } from '../../services/add-feed-intent';
-import type { TodaySettings } from '../../services/today-settings';
-import { orderedInterestingFolderIds, saveInterestingOrder } from '../../services/interesting-settings';
 import { loadInterestingCount } from '../../services/interesting-counts';
-import type { MenuAnchor } from '../feed-menu/feed-menu';
+import { orderedInterestingFolderIds, saveInterestingOrder } from '../../services/interesting-settings';
+import type { TodaySettings } from '../../services/today-settings';
+import { loadViewsOrder, moveViewKey, saveViewsOrder } from '../../services/views-order';
 import type { Feed, FeedSort, Folder, SavedSearch, View } from '../../types';
+import type { MenuAnchor } from '../feed-menu/feed-menu';
 import '../feed-list-menu/feed-list-menu';
 import '../folder-menu/folder-menu';
 import '../saved-search-menu/saved-search-menu';
 import '../today-menu/today-menu';
 import styles from './source-list.css?inline';
-import {
-    createMenus,
-    createNav,
-    createResizeHandle,
-    createSidebar,
-    renderHead,
-    renderNav,
-    syncResizeHandle,
-    updateMenus,
-    type SourceListMenus,
-} from './source-list-render';
-import {
-    dropFolderId,
-    folderFeedsFor,
-    folderUnreadFor,
-    interestingBadgeCap,
-    uncategorizedFor,
-} from './source-list-helpers';
+import { toggleFolderAction } from './source-list-actions';
+import { append, el } from './source-list-dom';
 import {
     handleDragOver,
     handleDragStart,
@@ -37,12 +22,28 @@ import {
     handleFeedMove,
     handleFolderReorder,
 } from './source-list-drag';
-import { toggleFolderAction } from './source-list-actions';
-import { loadSidebarWidth, saveCollapsed, saveIgnoredFolders } from './source-list-settings';
-import { append, el } from './source-list-dom';
-import { filterIcon, icon, menuIcon, pinIcon, type IconKind } from './source-list-icons';
-import { initMenuState, initViewState, reflectAttribute } from './source-list-state';
+import {
+    dropFolderId,
+    folderFeedsFor,
+    folderUnreadFor,
+    interestingBadgeCap,
+    uncategorizedFor,
+} from './source-list-helpers';
+import { filterIcon, type IconKind, icon, menuIcon, pinIcon } from './source-list-icons';
+import {
+    createMenus,
+    createNav,
+    createResizeHandle,
+    createSidebar,
+    renderHead,
+    renderNav,
+    type SourceListMenus,
+    syncResizeHandle,
+    updateMenus,
+} from './source-list-render';
 import { endResize, keyResize, moveResize, startResize } from './source-list-resize';
+import { loadSidebarWidth, saveCollapsed, saveIgnoredFolders } from './source-list-settings';
+import { initMenuState, initViewState, reflectAttribute, reloadSyncedSettings } from './source-list-state';
 
 interface Library {
     folders: Folder[];
@@ -79,6 +80,7 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
     declare ignoredFolders: Record<string, boolean>;
     declare interestingShadow: Record<string, true>;
     declare interestingOrder: string[];
+    declare viewsOrder: string[];
     declare feedListMenuOpen: boolean;
     declare feedListMenuAnchor: MenuAnchor | null;
     declare menuOpen: boolean;
@@ -95,7 +97,8 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
     declare todaySettings: TodaySettings;
 
     private hideTimer: number | null = null;
-    private dragging: { kind: 'folder' | 'feed' | 'savedSearch' | 'interesting'; id: string } | null = null;
+    private dragging: { kind: 'folder' | 'feed' | 'savedSearch' | 'interesting' | 'view'; id: string } | null = null;
+    private dragPosition: 'before' | 'after' | null = null;
     private dragTargetEl: HTMLElement | null = null;
 
     private readonly controllers = new Set<ReactiveController>();
@@ -235,6 +238,7 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
         this.addEventListener('mouseenter', this.onHoverEnter);
         this.addEventListener('mouseleave', this.onHoverLeave);
         window.addEventListener('interesting-counts-changed', this.onInterestingCountsChanged);
+        window.addEventListener('settings-synced', this.onSettingsSynced);
         for (const controller of this.controllers) controller.hostConnected?.();
         this.requestUpdate();
     }
@@ -242,6 +246,7 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
     disconnectedCallback(): void {
         for (const controller of this.controllers) controller.hostDisconnected?.();
         window.removeEventListener('interesting-counts-changed', this.onInterestingCountsChanged);
+        window.removeEventListener('settings-synced', this.onSettingsSynced);
         this.removeEventListener('mouseenter', this.onHoverEnter);
         this.removeEventListener('mouseleave', this.onHoverLeave);
         if (this.hideTimer !== null) {
@@ -262,6 +267,11 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
     }
 
     private onInterestingCountsChanged = (): void => {
+        this.requestUpdate();
+    };
+
+    private onSettingsSynced = (): void => {
+        reloadSyncedSettings(this as never);
         this.requestUpdate();
     };
 
@@ -402,7 +412,7 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
         saveCollapsed(this.collapsed);
     }
 
-    onDragStart(e: DragEvent, kind: 'folder' | 'feed' | 'savedSearch' | 'interesting', id: string) {
+    onDragStart(e: DragEvent, kind: 'folder' | 'feed' | 'savedSearch' | 'interesting' | 'view', id: string) {
         handleDragStart(this as never, e, kind, id);
     }
 
@@ -417,14 +427,16 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
     }
 
     private clearDragOver() {
-        this.dragTargetEl?.classList.remove('drag-over');
+        this.dragTargetEl?.classList.remove('drag-over', 'drop-before', 'drop-after');
         this.dragTargetEl = null;
+        this.dragPosition = null;
     }
 
     private dropTarget(e: DragEvent): {
         folderId: string | null;
         savedSearchId: string | null;
         interestingId: string | null;
+        viewId: string | null;
     } {
         const savedSearchId =
             this.dragging?.kind === 'savedSearch'
@@ -436,10 +448,15 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
                 ? ((e.target as HTMLElement).closest<HTMLElement>('[data-interesting-id]')?.dataset['interestingId'] ??
                   null)
                 : null;
+        const viewId =
+            this.dragging?.kind === 'view'
+                ? ((e.target as HTMLElement).closest<HTMLElement>('[data-view-id]')?.dataset['viewId'] ?? null)
+                : null;
         return {
             folderId: dropFolderId(this.dragging?.kind ?? null, e.target as HTMLElement, this.libraryData.feeds),
             savedSearchId,
             interestingId,
+            viewId,
         };
     }
 
@@ -447,26 +464,44 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
         e.preventDefault();
         if (!this.dragging) return;
         const target = this.dropTarget(e);
+        const position = this.dragPosition;
         if (this.dragging.kind === 'folder') await this.applyFolderReorder(this.dragging.id, target);
         else if (this.dragging.kind === 'feed') await this.applyFeedMove(this.dragging.id, target);
         else if (this.dragging.kind === 'savedSearch')
-            await this.applySavedSearchReorder(this.dragging.id, target.savedSearchId);
-        else this.applyInterestingReorder(this.dragging.id, target.interestingId);
+            await this.applySavedSearchReorder(this.dragging.id, target.savedSearchId, position);
+        else if (this.dragging.kind === 'view') this.applyViewReorder(this.dragging.id, target.viewId, position);
+        else this.applyInterestingReorder(this.dragging.id, target.interestingId, position);
         this.endDrag();
     }
 
-    private applyInterestingReorder(draggedId: string, targetId: string | null) {
+    private applyViewReorder(draggedId: string, targetId: string | null, position: 'before' | 'after' | null) {
+        const current = this.viewsOrder ?? loadViewsOrder();
+        const next = moveViewKey(current, draggedId, targetId, position);
+        this.viewsOrder = next;
+        saveViewsOrder(next);
+    }
+
+    private applyInterestingReorder(
+        draggedId: string,
+        targetId: string | null,
+        position: 'before' | 'after' | null = 'before',
+    ) {
         const current = orderedInterestingFolderIds(
             this.interestingShadow,
             this.libraryData.folders,
             this.interestingOrder,
         );
-        const next = this.reorderInterestingIdsLocal(current, draggedId, targetId);
+        const next = this.reorderInterestingIdsLocal(current, draggedId, targetId, position);
         this.interestingOrder = next;
         saveInterestingOrder(next);
     }
 
-    private reorderInterestingIdsLocal(current: string[], draggedId: string, targetId: string | null): string[] {
+    private reorderInterestingIdsLocal(
+        current: string[],
+        draggedId: string,
+        targetId: string | null,
+        position: 'before' | 'after' | null = 'before',
+    ): string[] {
         if (targetId === draggedId) return [...current];
         const ids = [...current];
         const from = ids.indexOf(draggedId);
@@ -474,7 +509,7 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
         ids.splice(from, 1);
         if (targetId) {
             const to = ids.indexOf(targetId);
-            ids.splice(to < 0 ? ids.length : to, 0, draggedId);
+            ids.splice(to < 0 ? ids.length : to + (position === 'after' ? 1 : 0), 0, draggedId);
         } else {
             ids.push(draggedId);
         }
@@ -498,9 +533,13 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
         await handleFeedMove(this as never, feedId, target);
     }
 
-    private async applySavedSearchReorder(searchId: string, targetId: string | null) {
+    private async applySavedSearchReorder(
+        searchId: string,
+        targetId: string | null,
+        position: 'before' | 'after' | null,
+    ) {
         const { handleSavedSearchReorder } = await import('./source-list-drag');
-        await handleSavedSearchReorder(this as never, searchId, targetId);
+        await handleSavedSearchReorder(this as never, searchId, targetId, position);
     }
 
     onAddFeed() {

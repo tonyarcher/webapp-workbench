@@ -1,71 +1,85 @@
+import { restViewKeys, topViewKeys } from '../../services/views-order';
 import type { View } from '../../types';
-import type { SourceListRenderHost } from './source-list-render';
-import { openTodayMenuAction } from './source-list-menus';
 import { append, el } from './source-list-dom';
+import { openTodayMenuAction } from './source-list-menus';
+import type { SourceListRenderHost } from './source-list-render';
 
 function itemClass(host: SourceListRenderHost, view: View): string {
     return host.isActive(view) ? 'item active' : 'item';
 }
 
-/** A plain static nav row: one glyph, one label, one navigation target. */
-function navRow(
-    host: SourceListRenderHost,
-    view: View,
-    glyph: string,
-    label: string,
-    hideGlyph: boolean,
-): HTMLButtonElement {
-    const button = el('button', itemClass(host, view));
-    const glyphEl = el('span', 'icon', glyph);
-    if (hideGlyph) glyphEl.setAttribute('aria-hidden', 'true');
-    append(button, glyphEl, el('span', 'label', label));
-    button.addEventListener('click', () => host.select(view));
-    return button;
+const VIEW_META: Record<string, { glyph: string; label: string }> = {
+    all: { glyph: '', label: 'All' },
+    today: { glyph: '🗓', label: 'Today' },
+    alerts: { glyph: '🔔', label: 'Alerts' },
+    frontpage: { glyph: '📰', label: 'Front Page' },
+    brief: { glyph: '✨', label: 'Daily Brief' },
+    focus: { glyph: '⏱', label: 'Focus session' },
+    saved: { glyph: '🔖', label: 'Saved for later' },
+    listen: { glyph: '🎧', label: 'Listen queue' },
+    backgrounder: { glyph: '📰', label: 'Catch me up' },
+    boards: { glyph: '📋', label: 'Boards' },
+    coverage: { glyph: '⚖', label: 'Coverage' },
+};
+
+function viewOf(key: string): View {
+    if (key === 'all') return { kind: 'all' };
+    if (key === 'today') return { kind: 'today' };
+    if (key === 'alerts') return { kind: 'alerts' };
+    if (key === 'frontpage') return { kind: 'frontpage' };
+    if (key === 'brief') return { kind: 'brief' };
+    if (key === 'focus') return { kind: 'focus' };
+    if (key === 'saved') return { kind: 'saved' };
+    if (key === 'listen') return { kind: 'listen' };
+    if (key === 'backgrounder') return { kind: 'backgrounder' };
+    if (key === 'boards') return { kind: 'boards' };
+    return { kind: 'coverage' };
 }
 
-function allRow(host: SourceListRenderHost): HTMLButtonElement {
-    const view: View = { kind: 'all' };
-    const button = el('button', itemClass(host, view));
-    append(button, host.icon('all'), el('span', 'label', 'All'));
-    if (host.totalUnread > 0) append(button, el('span', 'badge', host.totalUnread));
-    button.addEventListener('click', () => host.select(view));
-    return button;
-}
-
-/** Today carries a menu button, so it is a row with an inner open button. */
-function todayRow(host: SourceListRenderHost): HTMLElement {
-    const view: View = { kind: 'today' };
+/** A draggable static view row. The outer div carries the drop target id and
+ * the insertion line; the inner button keeps the open action keyboard-safe. */
+function viewRow(host: SourceListRenderHost, key: string): HTMLElement {
+    const meta = VIEW_META[key] ?? { glyph: '', label: key };
+    const view = viewOf(key);
     const row = el('div', itemClass(host, view));
+    row.setAttribute('data-view-id', key);
+    row.draggable = true;
+    row.addEventListener('dragstart', (e) => host.onDragStart(e, 'view', key));
     row.addEventListener('click', () => host.select(view));
     const open = el('button', 'item-open');
     open.addEventListener('click', (e) => {
         e.stopPropagation();
         host.select(view);
     });
-    append(open, el('span', 'icon', '🗓'), el('span', 'label', 'Today'));
-    const menu = el('button', 'menu-btn');
-    menu.title = 'Today options';
-    append(menu, host.menuIcon());
-    menu.addEventListener('click', (e) => openTodayMenuAction(host, e));
-    append(row, open, menu);
+    if (key === 'all') {
+        append(open, host.icon('all'), el('span', 'label', meta.label));
+        if (host.totalUnread > 0) append(open, el('span', 'badge', host.totalUnread));
+    } else {
+        const glyph = el('span', 'icon', meta.glyph);
+        glyph.setAttribute('aria-hidden', 'true');
+        append(open, glyph, el('span', 'label', meta.label));
+    }
+    append(row, open);
+    if (key === 'today') {
+        const menu = el('button', 'menu-btn');
+        menu.title = 'Today options';
+        append(menu, host.menuIcon());
+        menu.addEventListener('click', (e) => openTodayMenuAction(host, e));
+        append(row, menu);
+    }
     return row;
 }
 
-export function renderStaticNav(host: SourceListRenderHost): DocumentFragment {
+/** All and Today in stored order, pinned above Interesting. */
+export function renderTopViews(host: SourceListRenderHost, order: string[]): DocumentFragment {
     const fragment = document.createDocumentFragment();
-    append(
-        fragment,
-        allRow(host),
-        todayRow(host),
-        navRow(host, { kind: 'alerts' }, '🔔', 'Alerts', true),
-        navRow(host, { kind: 'frontpage' }, '📰', 'Front Page', false),
-        navRow(host, { kind: 'brief' }, '✨', 'Daily Brief', false),
-        navRow(host, { kind: 'focus' }, '⏱', 'Focus session', true),
-        navRow(host, { kind: 'saved' }, '🔖', 'Saved for later', true),
-        navRow(host, { kind: 'listen' }, '🎧', 'Listen queue', true),
-        navRow(host, { kind: 'backgrounder' }, '📰', 'Catch me up', true),
-        navRow(host, { kind: 'boards' }, '📋', 'Boards', true),
-        navRow(host, { kind: 'coverage' }, '⚖', 'Coverage', true),
-    );
+    for (const key of topViewKeys(order)) fragment.appendChild(viewRow(host, key));
+    return fragment;
+}
+
+/** Every other static view in stored order, below the feed tree. */
+export function renderRestViews(host: SourceListRenderHost, order: string[]): DocumentFragment {
+    const fragment = document.createDocumentFragment();
+    for (const key of restViewKeys(order)) fragment.appendChild(viewRow(host, key));
     return fragment;
 }

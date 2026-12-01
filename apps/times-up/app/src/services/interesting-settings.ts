@@ -5,21 +5,22 @@
  * anything unexpected. No API changes — these toggles never leave the browser.
  */
 import {
-    DEFAULT_INTERESTING_STRICTNESS as WORDS_DEFAULT_STRICTNESS,
     clampInterestingStrictness,
     extractWords,
     titleHasLearnedWord,
+    DEFAULT_INTERESTING_STRICTNESS as WORDS_DEFAULT_STRICTNESS,
 } from './interesting-words';
 import { isSignalEnabled } from './learning-signals';
+import { scheduleSettingsPush } from './settings-push';
 
 /** Re-exported so views import settings only; the words module owns the value. */
 export const DEFAULT_INTERESTING_STRICTNESS = WORDS_DEFAULT_STRICTNESS;
 
-const SHADOW_KEY = 'times-up:interesting-shadow';
-const ORDER_KEY = 'times-up:interesting-order';
+export const SHADOW_KEY = 'times-up:interesting-shadow';
+export const ORDER_KEY = 'times-up:interesting-order';
+export const STRICTNESS_KEY = 'times-up:interesting-strictness';
 const WORD_MAP_KEY = 'times-up:word-map';
 const HIDE_READ_KEY = 'times-up:hide-read-by-folder';
-const STRICTNESS_KEY = 'times-up:interesting-strictness';
 
 /** Folder ids with the ✨ Interesting row enabled. */
 export function loadInterestingShadow(): Record<string, true> {
@@ -44,6 +45,7 @@ export function saveInterestingShadow(shadow: Record<string, true>): void {
     } catch {
         // storage unavailable; the toggle just won't persist
     }
+    scheduleSettingsPush();
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('interesting-settings-changed'));
 }
 
@@ -80,6 +82,7 @@ export function saveInterestingOrder(ids: string[]): void {
     } catch {
         // storage unavailable; order just won't persist
     }
+    scheduleSettingsPush();
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('interesting-settings-changed'));
 }
 
@@ -417,8 +420,7 @@ export function accrueEngagement(
     adjustWordMap(title, applied);
 }
 
-/**
- * Per-folder Interesting selectivity (0 loose … 100 strict). Stored as one
+/** Per-folder Interesting selectivity (0 loose … 100 strict). Stored as one
  * JSON map so each folder keeps its own slider; a legacy bare number reads
  * as every folder's value. Anything unexpected is the default.
  */
@@ -448,7 +450,38 @@ export function saveInterestingStrictness(folderId: string, value: number): void
     } catch {
         // storage unavailable; the slider just won't persist
     }
+    scheduleSettingsPush();
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('interesting-settings-changed'));
+}
+
+/** Validated per-folder strictness map for account sync. */
+export function loadInterestingStrictnessMap(): Record<string, number> {
+    try {
+        const raw = localStorage.getItem(STRICTNESS_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw) as unknown;
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
+        const out: Record<string, number> = {};
+        for (const [key, value] of Object.entries(parsed)) {
+            if (typeof value === 'number' && Number.isFinite(value)) out[key] = value;
+        }
+        return out;
+    } catch {
+        return {};
+    }
+}
+
+export function saveInterestingStrictnessMap(map: Record<string, number>): void {
+    try {
+        const out: Record<string, number> = {};
+        for (const [key, value] of Object.entries(map)) {
+            if (typeof value === 'number' && Number.isFinite(value)) out[key] = value;
+        }
+        localStorage.setItem(STRICTNESS_KEY, JSON.stringify(out));
+    } catch {
+        // storage unavailable; the map just won't persist
+    }
+    scheduleSettingsPush();
 }
 
 /**

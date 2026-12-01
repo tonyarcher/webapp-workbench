@@ -1,0 +1,75 @@
+package timesupapi.settings
+import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.http.HttpStatus
+import timesupapi.platform.ApiException
+import java.util.UUID
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+class SettingsSupportTest {
+    private val mapper = ObjectMapper()
+
+    @Test
+    fun unknownKeysRejected() {
+        val err = assertFailsWith<ApiException> {
+            validateSettingsInput(mapOf("sidebar-width" to 280), mapper)
+        }
+        assertEquals(HttpStatus.BAD_REQUEST, err.status)
+    }
+
+    @Test
+    fun explicitNullDeletes() {
+        val validated = validateSettingsInput(mapOf("views-order" to null), mapper)
+        assertEquals(setOf("views-order"), validated.deletes)
+        assertTrue(validated.upserts.isEmpty())
+    }
+
+    @Test
+    fun valuesCanonicalizedToJson() {
+        val validated = validateSettingsInput(
+            mapOf("feed-sort" to "unread", "interesting-shadow" to mapOf("f1" to true)),
+            mapper,
+        )
+        assertEquals("\"unread\"", validated.upserts["feed-sort"])
+        assertEquals("{\"f1\":true}", validated.upserts["interesting-shadow"])
+        assertTrue(validated.deletes.isEmpty())
+    }
+
+    @Test
+    fun oversizedValuesRejected() {
+        val big = "x".repeat(MAX_SETTING_VALUE_CHARS)
+        assertFailsWith<ApiException> {
+            validateSettingsInput(mapOf("views-order" to big), mapper)
+        }
+    }
+
+    @Test
+    fun emptyInputValidatesToNothing() {
+        val validated = validateSettingsInput(emptyMap(), mapper)
+        assertTrue(validated.upserts.isEmpty())
+        assertTrue(validated.deletes.isEmpty())
+    }
+
+    @Test
+    fun storedRowsParseBackToObjects() {
+        val rows = listOf(
+            UserSettingEntity(userId = UUID.randomUUID(), settingKey = "feed-sort", value = "\"alpha\""),
+            UserSettingEntity(userId = UUID.randomUUID(), settingKey = "views-order", value = "[\"all\"]"),
+        )
+        val parsed = parseStoredSettings(rows, mapper)
+        assertEquals("alpha", parsed["feed-sort"])
+        assertEquals(listOf("all"), parsed["views-order"])
+    }
+
+    @Test
+    fun corruptStoredRowsSkipped() {
+        val rows = listOf(
+            UserSettingEntity(userId = UUID.randomUUID(), settingKey = "feed-sort", value = "\"alpha\""),
+            UserSettingEntity(userId = UUID.randomUUID(), settingKey = "views-order", value = "not json{{{"),
+        )
+        val parsed = parseStoredSettings(rows, mapper)
+        assertEquals(mapOf("feed-sort" to "alpha"), parsed)
+    }
+}

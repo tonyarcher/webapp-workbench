@@ -125,6 +125,7 @@
 
 .item[data-folder-id],
 .item[data-saved-search-id],
+.item[data-view-id],
 .item[data-interesting-id] {
     cursor: grab;
 }
@@ -380,6 +381,14 @@ button.item {
 .item.dragging,
 .feed-row.dragging {
     opacity: 0.4;
+}
+
+.item.drop-before {
+    box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.item.drop-after {
+    box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .item.drag-over,

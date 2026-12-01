@@ -1,3 +1,4 @@
+import { scheduleSettingsPush } from '../../services/settings-push';
 import type { FeedSort } from '../../types';
 
 export const COLLAPSED_KEY = 'times-up:collapsed-folders';
@@ -42,6 +43,7 @@ export function saveFeedSort(sort: FeedSort): void {
     } catch {
         // storage unavailable; sort preference just won't persist
     }
+    scheduleSettingsPush();
 }
 
 export function loadHideReadByFolder(): Record<string, boolean> {
@@ -61,6 +63,7 @@ export function saveHideReadByFolder(map: Record<string, boolean>): void {
     } catch {
         // storage unavailable; filter preference just won't persist
     }
+    scheduleSettingsPush();
 }
 
 export function loadAutoHide(): boolean {
@@ -141,4 +144,5 @@ export function saveIgnoredFolders(map: Record<string, boolean>): void {
     } catch {
         // storage unavailable; preference just won't persist
     }
+    scheduleSettingsPush();
 }

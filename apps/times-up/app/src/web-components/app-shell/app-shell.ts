@@ -28,6 +28,8 @@ import {
     signOut,
     syncToastTimers as syncToastTimersAuth,
 } from './app-shell-auth';
+import { flushSettingsPush } from '../../services/settings-push';
+import { pullSettings } from '../../services/settings-sync';
 import {
     autoSyncFeedIds as autoSyncFeedIdsFor,
     deepActiveElement,
@@ -177,6 +179,7 @@ export class AppShell extends HTMLElement {
         window.addEventListener('show-shortcuts', this.onShowShortcuts);
         window.addEventListener('article-read', this.onArticleReadSync);
         window.addEventListener('search-query', this.onSearchQuery);
+        window.addEventListener('pagehide', this.onPageHide);
         this.unsubscribeToasts = onToast((notices) => {
             this.toasts = notices;
             syncToastTimersAuth(this as never, dismissToast);
@@ -187,6 +190,9 @@ export class AppShell extends HTMLElement {
             startAlertNotifications();
             void startBackgroundSync(triggerForegroundSync);
             startForegroundSync(this.autoSyncFeedIds);
+            // A reload with a live session must adopt the server map too, not
+            // just a fresh sign-in (which pulls via onAuthChanged).
+            void pullSettings();
             void this.resolveDeepLink();
         }
         this.requestUpdate();
@@ -217,6 +223,7 @@ export class AppShell extends HTMLElement {
         window.removeEventListener('show-shortcuts', this.onShowShortcuts);
         window.removeEventListener('article-read', this.onArticleReadSync);
         window.removeEventListener('search-query', this.onSearchQuery);
+        window.removeEventListener('pagehide', this.onPageHide);
         this.unsubscribe?.();
     }
 
@@ -247,6 +254,10 @@ export class AppShell extends HTMLElement {
     };
     onSignOut = () => {
         signOut(this as never);
+    };
+
+    private onPageHide = () => {
+        flushSettingsPush();
     };
 
     private onKeyDown = (e: KeyboardEvent) => {

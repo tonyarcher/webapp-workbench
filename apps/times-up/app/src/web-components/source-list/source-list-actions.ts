@@ -10,12 +10,13 @@ import {
     setSavedSearchAlert,
     syncAllFeeds,
 } from '../../mutations';
-import { pruneTodaySettings, saveTodaySettings, type TodaySettings } from '../../services/today-settings';
 import {
     orderedInterestingFolderIds,
     saveInterestingOrder,
     saveInterestingShadow,
 } from '../../services/interesting-settings';
+import { pruneTodaySettings, saveTodaySettings, type TodaySettings } from '../../services/today-settings';
+import { DEFAULT_VIEWS_ORDER, saveViewsOrder } from '../../services/views-order';
 import type { Feed, FeedSort, Folder, SavedSearch } from '../../types';
 import type { MenuHost } from './source-list-menus';
 import {
@@ -35,6 +36,7 @@ export interface ActionHost extends MenuHost {
     ignoredFolders?: Record<string, boolean>;
     interestingShadow: Record<string, true>;
     interestingOrder: string[];
+    viewsOrder?: string[];
     todaySettings: TodaySettings;
     toggleIgnored?(id: string): void;
     menuFeed(): Feed | undefined;
@@ -183,6 +185,15 @@ export async function refreshAllAction(host: ActionHost): Promise<void> {
     closeFeedListMenuAction(host);
     await syncAllFeeds();
     window.dispatchEvent(new CustomEvent('feeds-refreshed'));
+}
+
+/** Restore the shipped sidebar order for views and Interesting rows. */
+export function resetSidebarOrderAction(host: ActionHost): void {
+    closeFeedListMenuAction(host);
+    host.viewsOrder = [...DEFAULT_VIEWS_ORDER];
+    saveViewsOrder(host.viewsOrder);
+    host.interestingOrder = [];
+    saveInterestingOrder([]);
 }
 
 export function todaySettingsChangeAction(host: ActionHost, e: Event): void {

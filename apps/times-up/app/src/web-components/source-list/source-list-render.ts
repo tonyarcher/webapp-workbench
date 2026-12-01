@@ -1,6 +1,7 @@
+import { orderedInterestingFolderIds } from '../../services/interesting-settings';
+import { loadViewsOrder } from '../../services/views-order';
 import type { Feed, Folder, SavedSearch, View } from '../../types';
 import type { ActionHost } from './source-list-actions';
-import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from './source-list-settings';
 import {
     feedSortChangeAction,
     folderMenuDeleteAction,
@@ -19,7 +20,8 @@ import {
     todaySettingsChangeAction,
     toggleAutoHideAction,
 } from './source-list-actions';
-import { orderedInterestingFolderIds } from '../../services/interesting-settings';
+import { append, el } from './source-list-dom';
+import { type IconKind, icon, menuIcon } from './source-list-icons';
 import {
     closeFeedListMenuAction,
     closeFolderMenuAction,
@@ -30,9 +32,8 @@ import {
     openFolderMenuAction,
     openSavedSearchMenuAction,
 } from './source-list-menus';
-import { append, el } from './source-list-dom';
-import { icon, menuIcon, type IconKind } from './source-list-icons';
-import { renderStaticNav } from './source-list-nav';
+import { renderRestViews, renderTopViews } from './source-list-nav';
+import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from './source-list-settings';
 
 /**
  * State and handlers the sidebar renderers read. The component passes itself
@@ -42,6 +43,7 @@ import { renderStaticNav } from './source-list-nav';
 export interface SourceListRenderHost extends ActionHost {
     autoHide: boolean;
     totalUnread: number;
+    viewsOrder?: string[];
     toggleInterestingSection(): void;
     library: { readonly error: Error | undefined };
     icon(kind: IconKind): Node;
@@ -53,7 +55,7 @@ export interface SourceListRenderHost extends ActionHost {
     interestingCount(folderId: string): number | undefined;
     isActive(view: View): boolean;
     select(view: View): void;
-    onDragStart(e: DragEvent, kind: 'folder' | 'feed' | 'savedSearch' | 'interesting', id: string): void;
+    onDragStart(e: DragEvent, kind: 'folder' | 'feed' | 'savedSearch' | 'interesting' | 'view', id: string): void;
     onDragOver(e: DragEvent): void;
     onDragLeave(e: DragEvent): void;
     onDrop(e: DragEvent): Promise<void>;
@@ -109,18 +111,21 @@ export function renderHead(host: SourceListRenderHost): DocumentFragment {
 }
 
 export function renderNav(host: SourceListRenderHost, folders: Folder[], uncategorized: Feed[]): DocumentFragment {
-    // Reading order: Interesting, then the feed tree, then the views. Settings
-    // lives in the account menu so it does not push reading destinations down.
+    // Reading order: All and Today pinned above Interesting, then the feed
+    // tree, then the remaining views. Settings lives in the account menu so
+    // it does not push reading destinations down.
     const fragment = document.createDocumentFragment();
+    const order = host.viewsOrder ?? loadViewsOrder();
     append(
         fragment,
         renderNavError(host),
+        renderTopViews(host, order),
         renderInterestingSection(host, folders),
         ...folders.map((folder) => folderRow(host, folder)),
         renderUncategorized(host, uncategorized),
         dropZone(),
         renderSavedSearches(host, host.libraryData.savedSearches),
-        renderStaticNav(host),
+        renderRestViews(host, order),
     );
     return fragment;
 }
