@@ -51,9 +51,9 @@ function article(id: string, feedId: string, title: string, summary = '', conten
     );
 
     const rules: MuteRule[] = [
-        { id: 'r1', terms: ['sponsor'], match: 'title', enabled: true, scope: { kind: 'all' } },
-        { id: 'r2', terms: ['crypto'], match: 'body', enabled: true, scope: { kind: 'folders', folderIds: ['fold1'] } },
-        { id: 'r3', terms: ['ignore'], match: 'either', enabled: false, scope: { kind: 'all' } },
+        { id: 'r1', terms: ['sponsor'], match: 'title', mode: 'plain', enabled: true, scope: { kind: 'all' } },
+        { id: 'r2', terms: ['crypto'], match: 'body', mode: 'plain', enabled: true, scope: { kind: 'folders', folderIds: ['fold1'] } },
+        { id: 'r3', terms: ['ignore'], match: 'either', mode: 'plain', enabled: false, scope: { kind: 'all' } },
     ];
     const lookup = { f1: ['fold1'], f2: ['fold2'] };
     assert(
