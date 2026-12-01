@@ -200,6 +200,8 @@ class ChangedFilesTest(unittest.TestCase):
     def test_collects_working_tree_changes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ):
             os.environ.pop("VERIFY_CHANGED_FILES", None)
+            for key in [k for k in os.environ if k.startswith("GIT_")]:
+                os.environ.pop(key)
             root = pathlib.Path(tmp)
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             subprocess.run(

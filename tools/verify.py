@@ -358,7 +358,8 @@ def specs(
     flag = ["-F"] if fix else []
     edit = ["-w"] if fix else ["-d"]
     biome_paths = by_suffix(files, PRETTIER)
-    biome_head = ["biome", "format"] + (["--write"] if fix else [])
+    biome_head = ["biome", "format", "--no-errors-on-unmatched"]
+    biome_head += ["--write"] if fix else []
     biome_dot = biome_head + ["."]
     prettier = (
         multi("biome", "biome", biome_head, biome_paths)
@@ -553,6 +554,7 @@ def run_checks(
 
 def main(argv: list[str]) -> int:
     """Run the selected checks and summarise pass, fail, skip, and omissions."""
+    _scope.safe_console()
     args = parse_args(argv)
     root = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser()
