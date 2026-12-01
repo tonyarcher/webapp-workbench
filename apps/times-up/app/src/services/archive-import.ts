@@ -126,11 +126,14 @@ function validMuteRule(value: unknown): value is MuteRule {
     if (!value || typeof value !== 'object') return false;
     const rule = value as Record<string, unknown>;
     const scope = rule['scope'] as Record<string, unknown> | null;
+    const match = rule['match'];
+    const mode = rule['mode'];
     return (
         typeof rule['id'] === 'string' &&
         Array.isArray(rule['terms']) &&
         rule['terms'].every((term) => typeof term === 'string') &&
-        (rule['match'] === 'title' || rule['match'] === 'body' || rule['match'] === 'either') &&
+        (match === 'title' || match === 'body' || match === 'either' || match === 'author' || match === 'domain') &&
+        (mode === undefined || mode === 'plain' || mode === 'pattern') &&
         typeof rule['enabled'] === 'boolean' &&
         !!scope &&
         (scope['kind'] === 'all' ||
@@ -148,6 +151,7 @@ function importMuteRules(archive: LibraryArchive, maps: IdMaps, deps: ArchiveImp
                 result.skipped += 1;
                 continue;
             }
+            const mode = candidate.mode === 'pattern' ? 'pattern' : 'plain';
             if (candidate.scope.kind === 'folders') {
                 const folderIds = candidate.scope.folderIds
                     .map((id) => maps.foldersByOldId.get(id))
@@ -156,9 +160,9 @@ function importMuteRules(archive: LibraryArchive, maps: IdMaps, deps: ArchiveImp
                     result.skipped += 1;
                     continue;
                 }
-                rules.push({ ...candidate, scope: { kind: 'folders', folderIds } });
+                rules.push({ ...candidate, mode, scope: { kind: 'folders', folderIds } });
             } else {
-                rules.push(candidate);
+                rules.push({ ...candidate, mode });
             }
         } catch {
             result.skipped += 1;

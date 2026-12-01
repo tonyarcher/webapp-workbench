@@ -1,6 +1,7 @@
 import type { Article } from '../types';
 
-export type MuteMatch = 'title' | 'body' | 'either';
+export type MuteMatch = 'title' | 'body' | 'either' | 'author' | 'domain';
+export type MuteMode = 'plain' | 'pattern';
 export type MuteScope = { kind: 'all' } | { kind: 'folders'; folderIds: string[] };
 
 export interface MuteRule {
@@ -8,6 +9,7 @@ export interface MuteRule {
     /** Words or phrases to match; any non-empty term can mute. */
     terms: string[];
     match: MuteMatch;
+    mode: MuteMode;
     enabled: boolean;
     scope: MuteScope;
 }
@@ -42,7 +44,11 @@ export function clearMuteUndo(): void {
 }
 
 function isMuteMatch(value: unknown): value is MuteMatch {
-    return value === 'title' || value === 'body' || value === 'either';
+    return value === 'title' || value === 'body' || value === 'either' || value === 'author' || value === 'domain';
+}
+
+function isMuteMode(value: unknown): value is MuteMode {
+    return value === 'plain' || value === 'pattern';
 }
 
 function normalizeTerms(terms: unknown): string[] {
@@ -64,11 +70,15 @@ function normalizeTerms(terms: unknown): string[] {
 function normalizeScope(scope: unknown): MuteScope {
     if (typeof scope !== 'object' || scope === null) return { kind: 'all' };
     const row = scope as Record<string, unknown>;
-    if (row['kind'] === 'folders' && Array.isArray(row['folderIds'])) {
-        const folderIds = Array.from(
-            new Set(row['folderIds'].filter((id): id is string => typeof id === 'string' && id.trim().length > 0)),
-        );
-        if (folderIds.length > 0) return { kind: 'folders', folderIds };
+    if (row['kind'] === 'folders') {
+        const folderIds = Array.isArray(row['folderIds'])
+            ? Array.from(
+                  new Set(
+                      row['folderIds'].filter((id): id is string => typeof id === 'string' && id.trim().length > 0),
+                  ),
+              )
+            : [];
+        return { kind: 'folders', folderIds };
     }
     return { kind: 'all' };
 }
@@ -86,10 +96,11 @@ export function loadMuteRules(): MuteRule[] {
             const id = typeof row['id'] === 'string' ? row['id'] : '';
             const terms = normalizeTerms(row['terms']);
             const match = isMuteMatch(row['match']) ? row['match'] : 'either';
+            const mode = isMuteMode(row['mode']) ? row['mode'] : 'plain';
             const enabled = row['enabled'] !== false;
             const scope = normalizeScope(row['scope']);
             if (!id || terms.length === 0) continue;
-            out.push({ id, terms, match, enabled, scope });
+            out.push({ id, terms, match, mode, enabled, scope });
         }
         return out;
     } catch {
@@ -121,6 +132,36 @@ function ruleAppliesToArticle(rule: MuteRule, article: Article, lookup: FeedFold
     return rule.scope.folderIds.some((id) => feedFolders.includes(id));
 }
 
+function domainFromArticle(article: Article): string {
+    const raw = article.link || '';
+    try {
+        return new URL(raw).hostname.toLowerCase();
+    } catch {
+        return raw.toLowerCase();
+    }
+}
+
+function matchesGlob(haystack: string, pattern: string): boolean {
+    let regex = '^.*';
+    for (const ch of pattern) {
+        if (ch === '*') regex += '.*';
+        else if (ch === '?') regex += '.';
+        else regex += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+    regex += '.*$';
+    try {
+        return new RegExp(regex, 'is').test(haystack);
+    } catch {
+        return false;
+    }
+}
+
+function termMatches(term: string, haystack: string, mode: MuteMode): boolean {
+    const needle = term.toLowerCase().trim();
+    if (!needle) return false;
+    return mode === 'pattern' ? matchesGlob(haystack, needle) : haystack.includes(needle);
+}
+
 /** True when any enabled in-scope rule matches the article (any term match mutes). */
 export function isMutedArticle(article: Article, rules: MuteRule[], lookup?: FeedFolderLookup): boolean {
     if (rules.length === 0) return false;
@@ -129,11 +170,21 @@ export function isMutedArticle(article: Article, rules: MuteRule[], lookup?: Fee
     const title = (article.title ?? '').toLowerCase();
     const body = `${article.summary ?? ''} ${article.content ?? ''}`.toLowerCase();
     const either = `${title} ${body}`;
+    const author = (article.author ?? '').toLowerCase();
+    const domain = domainFromArticle(article);
     for (const rule of enabled) {
-        const haystack = rule.match === 'title' ? title : rule.match === 'body' ? body : either;
+        const haystack =
+            rule.match === 'title'
+                ? title
+                : rule.match === 'body'
+                  ? body
+                  : rule.match === 'author'
+                    ? author
+                    : rule.match === 'domain'
+                      ? domain
+                      : either;
         for (const term of rule.terms) {
-            const needle = term.toLowerCase();
-            if (needle && haystack.includes(needle)) return true;
+            if (termMatches(term, haystack, rule.mode ?? 'plain')) return true;
         }
     }
     return false;

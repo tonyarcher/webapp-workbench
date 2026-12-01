@@ -14,8 +14,9 @@ class MuteRuleMappingTest {
 
     @Test
     fun `entity mapping preserves client ids and folder scope`() {
-        val all = MuteRuleJson("r1", listOf("sponsor"), "title", true, MuteScopeJson("all"))
-        val scoped = MuteRuleJson("r2", listOf("crypto"), "body", false, MuteScopeJson("folders", listOf("f1")))
+        val all = MuteRuleJson("r1", listOf("sponsor"), "title", "plain", true, MuteScopeJson("all"))
+        val scoped =
+            MuteRuleJson("r2", listOf("crypto"), "body", "plain", false, MuteScopeJson("folders", listOf("f1")))
 
         val allRow = toEntity(userId, all, now)
         val scopedRow = toEntity(userId, scoped, now)
@@ -62,13 +63,13 @@ class MuteRuleMappingTest {
             scopeFolders = folderId.toString(),
         )
 
-        assertTrue(ruleMatches(title, "Sponsor news", null, emptySet()))
-        assertFalse(ruleMatches(title, "Clean", "sponsor", emptySet()))
-        assertTrue(ruleMatches(body, "Clean", "crypto", emptySet()))
-        assertTrue(ruleMatches(either, "Energy", null, emptySet()))
-        assertTrue(ruleMatches(either, "Clean", "energy", emptySet()))
-        assertTrue(ruleMatches(scoped, "Sponsor", null, setOf(folderId)))
-        assertFalse(ruleMatches(scoped, "Sponsor", null, setOf(UUID.randomUUID())))
+        assertTrue(ruleMatches(title, "Sponsor news", null, null, null, emptySet()))
+        assertFalse(ruleMatches(title, "Clean", "sponsor", null, null, emptySet()))
+        assertTrue(ruleMatches(body, "Clean", "crypto", null, null, emptySet()))
+        assertTrue(ruleMatches(either, "Energy", null, null, null, emptySet()))
+        assertTrue(ruleMatches(either, "Clean", "energy", null, null, emptySet()))
+        assertTrue(ruleMatches(scoped, "Sponsor", null, null, null, setOf(folderId)))
+        assertFalse(ruleMatches(scoped, "Sponsor", null, null, null, setOf(UUID.randomUUID())))
     }
 
     @Test
@@ -76,7 +77,40 @@ class MuteRuleMappingTest {
         val blank = MuteRuleEntity(terms = "\n \n", matchTarget = "either")
         val malformed = MuteRuleEntity(terms = "sponsor", scopeKind = "folders", scopeFolders = "not-a-uuid")
 
-        assertFalse(ruleMatches(blank, "anything", "anything", emptySet()))
-        assertFalse(ruleMatches(malformed, "sponsor", null, setOf(UUID.randomUUID())))
+        assertFalse(ruleMatches(blank, "anything", "anything", null, null, emptySet()))
+        assertFalse(ruleMatches(malformed, "sponsor", null, null, null, setOf(UUID.randomUUID())))
+    }
+
+    @Test
+    fun `matches author and domain targets`() {
+        val author = MuteRuleEntity(terms = "Jane Doe", matchTarget = "author")
+        val domain = MuteRuleEntity(terms = "example.com", matchTarget = "domain")
+
+        assertTrue(ruleMatches(author, "Title", null, "Jane Doe", null, emptySet()))
+        assertFalse(ruleMatches(author, "Title", null, "John Smith", null, emptySet()))
+        assertTrue(ruleMatches(domain, "Title", null, null, "news.example.com", emptySet()))
+        assertFalse(ruleMatches(domain, "Title", null, null, "other.com", emptySet()))
+    }
+
+    @Test
+    fun `pattern mode supports glob wildcards`() {
+        val pattern = MuteRuleEntity(terms = "sp*n", matchTarget = "title", matchMode = "pattern")
+        val domainPattern = MuteRuleEntity(terms = "*.example.com", matchTarget = "domain", matchMode = "pattern")
+
+        assertTrue(ruleMatches(pattern, "sponsored post", null, null, null, emptySet()))
+        assertFalse(ruleMatches(pattern, "soup", null, null, null, emptySet()))
+        assertTrue(ruleMatches(domainPattern, "t", null, null, "news.example.com", emptySet()))
+        assertFalse(ruleMatches(domainPattern, "t", null, null, "example.org", emptySet()))
+    }
+
+    @Test
+    fun `json and entity mapping preserve mode`() {
+        val json = MuteRuleJson("r1", listOf("x"), "author", "pattern", true, MuteScopeJson("all"))
+        val entity = toEntity(userId, json, now)
+        assertEquals("author", entity.matchTarget)
+        assertEquals("pattern", entity.matchMode)
+        val back = toJson(entity)
+        assertEquals("pattern", back.mode)
+        assertEquals("author", back.match)
     }
 }

@@ -14,9 +14,11 @@ async function waitFor(done: () => boolean): Promise<void> {
     expect(done()).to.equal(true);
 }
 
-const local: MuteRule[] = [{ id: 'local', terms: ['local'], match: 'title', enabled: true, scope: { kind: 'all' } }];
+const local: MuteRule[] = [
+    { id: 'local', terms: ['local'], match: 'title', mode: 'plain', enabled: true, scope: { kind: 'all' } },
+];
 const remote: MuteRule[] = [
-    { id: 'remote', terms: ['server'], match: 'either', enabled: true, scope: { kind: 'all' } },
+    { id: 'remote', terms: ['server'], match: 'either', mode: 'plain', enabled: true, scope: { kind: 'all' } },
 ];
 
 describe('mute filter sync', function () {
@@ -74,7 +76,7 @@ describe('mute filter sync', function () {
         );
         useServer!.click();
 
-        expect(view.shadowRoot!.querySelector<HTMLInputElement>('input')?.value).to.equal('server');
+        expect(view.shadowRoot!.querySelector<HTMLInputElement>('input[type="text"]')?.value).to.equal('server');
         expect(view.shadowRoot?.textContent).to.contain('Server mute rules loaded.');
     });
 });

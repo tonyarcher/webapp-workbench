@@ -109,7 +109,7 @@ class PromotionLaneService(
 
     private fun isMuted(userId: UUID, article: ArticleEntity, folderIds: Set<UUID>): Boolean {
         val body = listOfNotNull(article.summary, article.excerpt).joinToString(" ")
-        return mutes.veto(userId, article.title, body, folderIds)
+        return mutes.veto(userId, article.title, body, article.author, article.domain, folderIds)
     }
 
     private fun laneRow(article: ArticleEntity, candidates: LaneCandidates, now: Instant, since: Instant): LaneRow? {

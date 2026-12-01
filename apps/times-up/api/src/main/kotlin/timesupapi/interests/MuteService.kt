@@ -17,6 +17,7 @@ data class MuteRuleJson(
     val id: String? = null,
     val terms: List<String>,
     val match: String,
+    val mode: String = "plain",
     val enabled: Boolean,
     val scope: MuteScopeJson,
 )
@@ -63,8 +64,16 @@ class MuteService(
 
     fun list(userId: UUID): List<MuteRuleEntity> = repo.findByUserId(userId)
 
-    fun veto(userId: UUID, articleTitle: String, articleBody: String?, folderIds: Set<UUID>): Boolean =
-        list(userId).filter { it.enabled }.any { ruleMatches(it, articleTitle, articleBody, folderIds) }
+    fun veto(
+        userId: UUID,
+        articleTitle: String,
+        articleBody: String?,
+        author: String?,
+        domain: String?,
+        folderIds: Set<UUID>,
+    ): Boolean = list(userId).filter { it.enabled }.any {
+        ruleMatches(it, articleTitle, articleBody, author, domain, folderIds)
+    }
 
     private fun validateRules(userId: UUID, rules: List<MuteRuleJson>) {
         if (rules.size > MAX_RULES) invalid("too many mute rules")
@@ -76,7 +85,8 @@ class MuteService(
     }
 
     private fun validateRule(userId: UUID, rule: MuteRuleJson) {
-        if (rule.match !in setOf("title", "body", "either")) invalid("invalid mute match")
+        if (rule.match !in setOf("title", "body", "either", "author", "domain")) invalid("invalid mute match")
+        if (rule.mode !in setOf("plain", "pattern")) invalid("invalid mute mode")
         if (rule.terms.isEmpty() || rule.terms.size > MAX_TERMS) invalid("invalid mute terms")
         if (rule.terms.any { it.isBlank() || it.length > MAX_TERM_LENGTH }) invalid("invalid mute term")
         validateId(rule.id)

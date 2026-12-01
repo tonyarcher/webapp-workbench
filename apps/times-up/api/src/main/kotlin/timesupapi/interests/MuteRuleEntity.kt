@@ -21,6 +21,8 @@ class MuteRuleEntity(
     var terms: String = "",
     @Column(name = "match_target", nullable = false, length = 16)
     var matchTarget: String = "either",
+    @Column(name = "match_mode", nullable = false, length = 16)
+    var matchMode: String = "plain",
     @Column(nullable = false)
     var enabled: Boolean = true,
     @Column(name = "scope_kind", nullable = false, length = 16)

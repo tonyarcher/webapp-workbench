@@ -59,7 +59,7 @@ class MuteServiceTest {
         whenever(states.findByUserId(userId)).thenReturn(state)
         whenever(states.save(any<MuteRuleStateEntity>())).thenAnswer { it.getArgument(0) }
         whenever(repo.save(any<MuteRuleEntity>())).thenAnswer { it.getArgument(0) }
-        val rule = MuteRuleJson("local-1", listOf("sponsor"), "title", true, MuteScopeJson("all"))
+        val rule = MuteRuleJson("local-1", listOf("sponsor"), "title", "plain", true, MuteScopeJson("all"))
 
         val result = service().sync(userId, 2, listOf(rule))
 
@@ -88,7 +88,14 @@ class MuteServiceTest {
         val folderId = UUID.randomUUID()
         whenever(folders.findByUserIdAndIdIn(userId, listOf(folderId))).thenReturn(emptyList())
         val rule =
-            MuteRuleJson("r1", listOf("sponsor"), "title", true, MuteScopeJson("folders", listOf(folderId.toString())))
+            MuteRuleJson(
+                "r1",
+                listOf("sponsor"),
+                "title",
+                "plain",
+                true,
+                MuteScopeJson("folders", listOf(folderId.toString())),
+            )
 
         assertThrows<ApiException> { service().sync(userId, 0, listOf(rule)) }
 
@@ -113,8 +120,8 @@ class MuteServiceTest {
             ),
         )
 
-        assertTrue(service().veto(userId, "Sponsor update", null, setOf(folderId)))
-        assertFalse(service().veto(userId, "Sponsor update", null, setOf(UUID.randomUUID())))
-        assertFalse(service().veto(userId, "Clean", "crypto", setOf(folderId)))
+        assertTrue(service().veto(userId, "Sponsor update", null, null, null, setOf(folderId)))
+        assertFalse(service().veto(userId, "Sponsor update", null, null, null, setOf(UUID.randomUUID())))
+        assertFalse(service().veto(userId, "Clean", "crypto", null, null, setOf(folderId)))
     }
 }

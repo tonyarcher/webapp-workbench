@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -87,7 +88,9 @@ class PromotionLaneServiceTest {
         whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(
             listOf(article("a1", "Sponsor Energy", 1), article("a2", "Clean Energy", 2)),
         )
-        whenever(mutes.veto(eq(userId), eq("Sponsor Energy"), any(), any())).thenReturn(true)
+        whenever(
+            mutes.veto(eq(userId), eq("Sponsor Energy"), anyOrNull(), anyOrNull(), anyOrNull(), any()),
+        ).thenReturn(true)
         val service =
             PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog, mutes, folderFeeds)
         service.clock = Clock.fixed(now, ZoneOffset.UTC)

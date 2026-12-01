@@ -1,4 +1,14 @@
-import { loadMuteRules, saveMuteRules, type MuteRule } from '../../services/mute-rules';
+import { fetchArticlesPage, getLibraryFeeds, getLibraryFolders } from '../../services/api';
+import {
+    createMuteRuleId,
+    loadMuteRules,
+    previewMutedArticles,
+    saveMuteRules,
+    type FeedFolderLookup,
+    type MuteMatch,
+    type MuteMode,
+    type MuteRule,
+} from '../../services/mute-rules';
 import {
     fetchMuteRules,
     loadMuteVersion,
@@ -8,7 +18,21 @@ import {
     syncMuteRules,
     type MuteRulesResponse,
 } from '../../services/mute-sync';
+import type { Article, Feed, Folder } from '../../types';
 import styles from './mute-filters-view.css?inline';
+
+const MATCH_OPTIONS: { value: MuteMatch; label: string }[] = [
+    { value: 'title', label: 'Title' },
+    { value: 'body', label: 'Body' },
+    { value: 'either', label: 'Title or body' },
+    { value: 'author', label: 'Author' },
+    { value: 'domain', label: 'Domain' },
+];
+
+const MODE_OPTIONS: { value: MuteMode; label: string }[] = [
+    { value: 'plain', label: 'Plain text' },
+    { value: 'pattern', label: 'Pattern (* ?)' },
+];
 
 export class MuteFiltersView extends HTMLElement {
     private rules: MuteRule[] = [];
@@ -19,6 +43,10 @@ export class MuteFiltersView extends HTMLElement {
     private busy = false;
     private message = '';
     private generation = 0;
+    private folders: Folder[] = [];
+    private feeds: Feed[] = [];
+    private articles: Article[] = [];
+    private previewRuleId: string | null = null;
 
     connectedCallback(): void {
         const shadow = this.attachShadow({ mode: 'open' });
@@ -39,6 +67,7 @@ export class MuteFiltersView extends HTMLElement {
         const generation = ++this.generation;
         this.loading = true;
         this.paint();
+        void this.loadPreviewData(generation);
         try {
             const remote = await fetchMuteRules();
             if (!this.isConnected || generation !== this.generation) return;
@@ -64,11 +93,33 @@ export class MuteFiltersView extends HTMLElement {
         }
     }
 
+    private async loadPreviewData(generation: number): Promise<void> {
+        try {
+            const [library, feedsRes, page] = await Promise.all([
+                getLibraryFolders().catch(() => ({ folders: [] as Folder[], savedSearches: [] })),
+                getLibraryFeeds().catch(() => ({ feeds: [] as Feed[] })),
+                fetchArticlesPage({ limit: 100 }).catch(() => ({ items: [] as Article[] })),
+            ]);
+            if (!this.isConnected || generation !== this.generation) return;
+            this.folders = library.folders ?? [];
+            this.feeds = feedsRes.feeds ?? [];
+            this.articles = page.items ?? [];
+            this.paint();
+        } catch {
+            // Preview is optional; rules still work.
+        }
+    }
+
     private persist(next: MuteRule[]): void {
         this.rules = next;
         saveMuteRules(this.rules);
         if (next.some((rule) => !rule.terms.some((term) => term.trim()))) {
             this.message = 'Finish or delete the empty rule before syncing.';
+            this.paint();
+            return;
+        }
+        if (next.some((rule) => rule.scope.kind === 'folders' && rule.scope.folderIds.length === 0)) {
+            this.message = 'Select at least one folder for folder-scoped rules before syncing.';
             this.paint();
             return;
         }
@@ -124,6 +175,14 @@ export class MuteFiltersView extends HTMLElement {
         this.paint();
     }
 
+    private folderLookup(): FeedFolderLookup {
+        const map = new Map<string, string[]>();
+        for (const feed of this.feeds) {
+            if (feed.folderIds?.length) map.set(feed.id, [...feed.folderIds]);
+        }
+        return map;
+    }
+
     private paint(): void {
         if (!this.root) return;
         this.root.replaceChildren();
@@ -139,19 +198,22 @@ export class MuteFiltersView extends HTMLElement {
         add.setAttribute('data-setting', 'add-rule');
         add.addEventListener('click', () => {
             const rule: MuteRule = {
-                id: crypto.randomUUID(),
+                id: createMuteRuleId(),
                 terms: [''],
                 match: 'title',
+                mode: 'plain',
                 enabled: true,
                 scope: { kind: 'all' },
             };
+            this.previewRuleId = rule.id;
             this.persist([...this.rules, rule]);
         });
         toolbar.appendChild(add);
         this.root.appendChild(toolbar);
-        if (this.loading) this.root.appendChild(this.text('Loading mute rules…'));
+        if (this.loading) this.root.appendChild(this.text('Loading mute rules...'));
         if (this.message) {
             const message = this.text(this.message);
+            message.className = 'status';
             message.setAttribute('role', 'status');
             this.root.appendChild(message);
         }
@@ -164,7 +226,7 @@ export class MuteFiltersView extends HTMLElement {
             body.appendChild(this.text('No mute rules. Add one to hide noisy articles.'));
         } else {
             const list = document.createElement('ul');
-            list.className = 'list';
+            list.className = 'rules';
             for (const rule of this.rules) list.appendChild(this.ruleRow(rule));
             body.appendChild(list);
         }
@@ -189,7 +251,26 @@ export class MuteFiltersView extends HTMLElement {
 
     private ruleRow(rule: MuteRule): HTMLLIElement {
         const row = document.createElement('li');
-        row.className = 'row';
+        row.className = `rule${rule.enabled ? '' : ' disabled'}`;
+
+        const main = document.createElement('div');
+        main.className = 'rule-main';
+
+        const enabledLabel = document.createElement('label');
+        enabledLabel.className = 'rule-toggle';
+        const enabled = document.createElement('input');
+        enabled.type = 'checkbox';
+        enabled.checked = rule.enabled;
+        enabled.addEventListener('change', () => {
+            rule.enabled = enabled.checked;
+            this.persist([...this.rules]);
+        });
+        const enabledText = document.createElement('span');
+        enabledText.textContent = rule.enabled ? 'Enabled' : 'Disabled';
+        enabledLabel.append(enabled, enabledText);
+        main.appendChild(enabledLabel);
+
+        const termsField = this.field('Terms (comma-separated)');
         const input = document.createElement('input');
         input.type = 'text';
         input.value = rule.terms.join(', ');
@@ -199,15 +280,172 @@ export class MuteFiltersView extends HTMLElement {
                 .split(',')
                 .map((term) => term.trim())
                 .filter(Boolean);
-            this.persist(this.rules);
+            this.persist([...this.rules]);
         });
+        termsField.appendChild(input);
+        main.appendChild(termsField);
+
+        const controls = document.createElement('div');
+        controls.className = 'row';
+        controls.appendChild(
+            this.selectField('Match', MATCH_OPTIONS, rule.match, (value) => {
+                rule.match = value as MuteMatch;
+                this.persist([...this.rules]);
+            }),
+        );
+        controls.appendChild(
+            this.selectField('Mode', MODE_OPTIONS, rule.mode, (value) => {
+                rule.mode = value as MuteMode;
+                this.persist([...this.rules]);
+            }),
+        );
+        controls.appendChild(
+            this.selectField(
+                'Scope',
+                [
+                    { value: 'all', label: 'All folders' },
+                    { value: 'folders', label: 'Selected folders' },
+                ],
+                rule.scope.kind,
+                (value) => {
+                    rule.scope =
+                        value === 'folders'
+                            ? {
+                                  kind: 'folders',
+                                  folderIds: rule.scope.kind === 'folders' ? [...rule.scope.folderIds] : [],
+                              }
+                            : { kind: 'all' };
+                    this.persist([...this.rules]);
+                },
+            ),
+        );
+        main.appendChild(controls);
+
+        if (rule.scope.kind === 'folders') {
+            main.appendChild(this.folderPicker(rule as MuteRule & { scope: { kind: 'folders'; folderIds: string[] } }));
+        }
+
+        const previewBtn = document.createElement('button');
+        previewBtn.className = 'btn';
+        previewBtn.type = 'button';
+        previewBtn.textContent = this.previewRuleId === rule.id ? 'Hide preview' : 'Test drive';
+        previewBtn.addEventListener('click', () => {
+            this.previewRuleId = this.previewRuleId === rule.id ? null : rule.id;
+            this.paint();
+        });
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        actions.appendChild(previewBtn);
         const remove = document.createElement('button');
         remove.className = 'btn danger';
         remove.textContent = 'Delete';
         remove.disabled = this.busy;
-        remove.addEventListener('click', () => this.persist(this.rules.filter((item) => item.id !== rule.id)));
-        row.append(input, remove);
+        remove.addEventListener('click', () => {
+            this.previewRuleId = this.previewRuleId === rule.id ? null : this.previewRuleId;
+            this.persist(this.rules.filter((item) => item.id !== rule.id));
+        });
+        actions.appendChild(remove);
+        main.appendChild(actions);
+
+        if (this.previewRuleId === rule.id) main.appendChild(this.previewBox(rule));
+
+        row.appendChild(main);
         return row;
+    }
+
+    private field(label: string): HTMLLabelElement {
+        const wrap = document.createElement('label');
+        wrap.className = 'field';
+        const span = document.createElement('span');
+        span.textContent = label;
+        wrap.appendChild(span);
+        return wrap;
+    }
+
+    private selectField(
+        label: string,
+        options: { value: string; label: string }[],
+        selected: string,
+        onChange: (value: string) => void,
+    ): HTMLLabelElement {
+        const wrap = document.createElement('label');
+        wrap.className = 'field inline';
+        const span = document.createElement('span');
+        span.textContent = label;
+        const select = document.createElement('select');
+        for (const opt of options) {
+            const option = document.createElement('option');
+            option.value = opt.value;
+            option.textContent = opt.label;
+            option.selected = opt.value === selected;
+            select.appendChild(option);
+        }
+        select.addEventListener('change', () => onChange(select.value));
+        wrap.append(span, select);
+        return wrap;
+    }
+
+    private folderPicker(rule: MuteRule & { scope: { kind: 'folders'; folderIds: string[] } }): HTMLElement {
+        const fieldset = document.createElement('fieldset');
+        fieldset.className = 'folder-picker';
+        const legend = document.createElement('legend');
+        legend.textContent = 'Folders';
+        fieldset.appendChild(legend);
+        const grid = document.createElement('div');
+        grid.className = 'folder-grid';
+        if (!this.folders.length) {
+            const empty = document.createElement('p');
+            empty.className = 'hint';
+            empty.textContent = 'No folders available.';
+            fieldset.appendChild(empty);
+        } else {
+            for (const folder of this.folders) {
+                const label = document.createElement('label');
+                label.className = 'folder-opt';
+                const cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.checked = rule.scope.folderIds.includes(folder.id);
+                cb.addEventListener('change', () => {
+                    if (rule.scope.kind !== 'folders') return;
+                    const ids = new Set(rule.scope.folderIds);
+                    if (cb.checked) ids.add(folder.id);
+                    else ids.delete(folder.id);
+                    rule.scope = { kind: 'folders', folderIds: [...ids] };
+                    this.persist([...this.rules]);
+                });
+                label.append(cb, document.createTextNode(folder.title || folder.id));
+                grid.appendChild(label);
+            }
+            fieldset.appendChild(grid);
+        }
+        return fieldset;
+    }
+
+    private previewBox(rule: MuteRule): HTMLElement {
+        const box = document.createElement('div');
+        box.className = 'preview';
+        if (!rule.terms.some((t) => t.trim())) {
+            box.appendChild(this.text('Add a term to preview matches.'));
+            return box;
+        }
+        if (!this.articles.length) {
+            box.appendChild(this.text('No recent articles loaded for preview.'));
+            return box;
+        }
+        const lookup = this.folderLookup();
+        const preview = previewMutedArticles(this.articles, rule, lookup);
+        box.appendChild(this.text(`Would hide ${preview.hidden} of ${preview.total} recent articles.`));
+        if (preview.samples.length) {
+            const list = document.createElement('ul');
+            list.className = 'preview-list';
+            for (const sample of preview.samples) {
+                const item = document.createElement('li');
+                item.textContent = sample;
+                list.appendChild(item);
+            }
+            box.appendChild(list);
+        }
+        return box;
     }
 
     private text(value: string): HTMLParagraphElement {
