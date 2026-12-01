@@ -23,10 +23,10 @@ import sys
 from pathlib import Path
 
 # This runs two ways: `python tools/build_grafana_dashboards.py`, where the repo
-# root is NOT on sys.path, and as `tools.build_grafana_dashboards` under mypy,
-# where it is. A plain relative import satisfies neither alone, and the mypy
-# error it replaced (Cannot find implementation for "grafana_dashboards") is why
-# the qualified name is preferred when the package is importable.
+# root is NOT on sys.path, and as `tools.build_grafana_dashboards` under ty,
+# where it is. A plain relative import satisfies neither alone, and the import
+# error it replaced is why the qualified name is preferred when the package
+# is importable.
 if __package__:
     from tools.grafana_dashboards import auth, errors, overview, services
 else:  # direct execution: put the repo root on the path first
