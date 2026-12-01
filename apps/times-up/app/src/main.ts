@@ -47,5 +47,12 @@ captureInstallPrompt();
 // PWA install + offline support; registration in dev would fight HMR, so only
 // the production bundle gets the service worker.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    const hadController = !!navigator.serviceWorker.controller;
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || refreshing) return;
+        refreshing = true;
+        window.location.reload();
+    });
     void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
 }

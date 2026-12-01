@@ -446,8 +446,10 @@ def execute(argv: list[str], root: Path) -> tuple[int, str]:
         check=False,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
-    return result.returncode, (result.stdout + result.stderr).strip()
+    return result.returncode, ((result.stdout or "") + (result.stderr or "")).strip()
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

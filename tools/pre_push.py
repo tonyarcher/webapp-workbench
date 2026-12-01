@@ -61,8 +61,10 @@ def merge_base(a: str, b: str) -> str | None:
         check=False,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
-    return proc.stdout.strip() or None if proc.returncode == 0 else None
+    return (proc.stdout or "").strip() or None if proc.returncode == 0 else None
 
 
 def push_ranges() -> list[tuple[str, str]]:
@@ -89,9 +91,11 @@ def collect_names(args: list[str], into: set[str]) -> None:
         check=False,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if proc.returncode == 0:
-        into.update(proc.stdout.split())
+        into.update((proc.stdout or "").split())
 
 
 def changed_files(ranges: list[tuple[str, str]]) -> list[str]:
