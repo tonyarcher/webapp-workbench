@@ -49,6 +49,7 @@ Only stdlib is used (pathlib, re, subprocess, tempfile, unittest).
 
 from __future__ import annotations
 
+import os
 import pathlib
 import re
 import subprocess
@@ -112,6 +113,11 @@ KNOWN_BASELINE: dict[str, str] = {
 }
 
 
+def _git_env() -> dict[str, str]:
+    """Child env without inherited git location overrides."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
 def git(*args: str, cwd: pathlib.Path) -> str:
     """Run git and return stdout, raising on failure."""
     done = subprocess.run(
@@ -122,6 +128,7 @@ def git(*args: str, cwd: pathlib.Path) -> str:
         check=True,
         encoding="utf-8",
         errors="replace",
+        env=_git_env(),
     )
     return done.stdout
 
@@ -135,6 +142,7 @@ def blob_at(root: pathlib.Path, ref: str, rel: str) -> str | None:
         text=True,
         encoding="utf-8",
         errors="replace",
+        env=_git_env(),
         # A path absent from that ref exits nonzero, which is a normal answer
         # here rather than a failure, so the status is inspected instead.
         check=False,

@@ -5,9 +5,21 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 Check = tuple[str, str, list[str]]
+
+
+def safe_console() -> None:
+    """Print tool output without dying on consoles that cannot encode it."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfig = getattr(stream, "reconfigure", None)
+        if callable(reconfig):
+            try:
+                reconfig(errors="backslashreplace")
+            except (ValueError, OSError):
+                pass
 
 
 def changed_files(root: Path, skip_dirs: frozenset[str]) -> list[Path]:
