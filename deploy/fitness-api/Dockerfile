@@ -2,7 +2,7 @@
 # gradle bootJar), then copy the Spring Boot jar. deploy runs that host
 # build unless --no-build.
 
-FROM eclipse-temurin:27-jre-noble
+FROM eclipse-temurin:27-jre
 WORKDIR /app
 ENV PORT=3000
 COPY apps/fitness/api/build/libs/fitness-api-0.1.0.jar /app/app.jar
