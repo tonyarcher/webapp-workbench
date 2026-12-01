@@ -33,7 +33,9 @@ class BodyStoreConfig {
 
     @PreDestroy
     fun close() {
-        runCatching { s3Client?.close() }
+        try {
+            s3Client?.close()
+        } catch (_: Exception) {}
         s3Client = null
     }
 }

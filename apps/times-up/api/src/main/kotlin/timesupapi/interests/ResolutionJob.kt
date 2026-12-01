@@ -123,7 +123,11 @@ class ResolutionJob(
         }
         sources.saveAll(rows)
         rows.groupBy { it.userId }.forEach { (userId, userRows) ->
-            runCatching { actionLog.record(userId, "resolution", userRows.size, userRows.size, durationMs) }
+            try {
+                actionLog.record(userId, "resolution", userRows.size, userRows.size, durationMs)
+            } catch (
+                _: Exception,
+            ) {}
         }
         rows.mapNotNull { it.batchId }.distinct().forEach(batches::refresh)
     }

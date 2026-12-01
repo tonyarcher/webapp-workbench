@@ -12,7 +12,9 @@ class BodyReadThrough(private val store: BodyStore) {
         if (!cached.isNullOrBlank()) return BodyResult(cached, true)
         val fetched = runCatching { fetch() }.getOrNull()
         if (fetched.isNullOrBlank()) return BodyResult(null, false)
-        runCatching { store.put(articleId, fetched) }
+        try {
+            store.put(articleId, fetched)
+        } catch (_: Exception) {}
         return BodyResult(fetched, false)
     }
 }

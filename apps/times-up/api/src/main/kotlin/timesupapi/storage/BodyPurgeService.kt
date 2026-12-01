@@ -55,7 +55,9 @@ class BodyPurgeService(
             // this pointer is gone, zero references means no concurrent writer
             // can add one before the object is deleted.
             if (bodies.countByStorageKey(row.storageKey) == 0L) {
-                runCatching { objectClient.delete(row.storageKey) }
+                try {
+                    objectClient.delete(row.storageKey)
+                } catch (_: Exception) {}
             }
         }
         return if (purged) 1 else 0

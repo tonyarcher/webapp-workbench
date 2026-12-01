@@ -85,7 +85,8 @@ class CheckController(
     ): CheckCandidate? {
         val metric = parseMetricId(event.metric.orEmpty()) ?: return null
         val value = event.valueSi?.takeIf { it.isFinite() } ?: return null
-        event.t?.takeIf { it.isFinite() } ?: return null
+        val t = event.t
+        if (t == null || !t.isFinite()) return null
         return CheckCandidate(
             id = "s$index",
             metric = metric,

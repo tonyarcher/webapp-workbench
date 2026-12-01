@@ -27,6 +27,33 @@ class AiConfigTest {
     }
 
     @Test
+    fun validNumbersAndCredentialsAreRead() {
+        val config = aiConfigFromEnv(
+            mapOf(
+                "AI_TIMEOUT_MS" to "1000",
+                "AI_PROBE_TIMEOUT_MS" to "2000",
+                "AI_HOURLY_LIMIT" to "3",
+                "AI_DAILY_LIMIT" to "4",
+                "AI_MAX_INPUT_CHARS" to "500",
+                "AI_API_USER" to "u",
+                "AI_API_PASSWORD" to "p",
+            ),
+        )
+        assertEquals(1_000L, config.timeoutMs)
+        assertEquals(2_000L, config.probeTimeoutMs)
+        assertEquals(3, config.hourlyLimit)
+        assertEquals(4, config.dailyLimit)
+        assertEquals(500, config.maxInputChars)
+        assertEquals("u", config.basicUser)
+        assertEquals("p", config.basicPassword)
+    }
+
+    @Test
+    fun defaultEnvOverloadReadsLiveEnvironment() {
+        aiConfigFromEnv()
+    }
+
+    @Test
     fun toStringHidesSecrets() {
         val config = AiConfig(provider = "decision", decisionApiKey = "secret-key")
         assertTrue(!config.toString().contains("secret-key"))

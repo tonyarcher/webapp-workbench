@@ -12,10 +12,10 @@ buildscript {
 }
 
 plugins {
-    kotlin("jvm") version "2.4.21"
-    kotlin("plugin.spring") version "2.4.21"
-    kotlin("plugin.serialization") version "2.4.21"
-    kotlin("plugin.jpa") version "2.4.21"
+    kotlin("jvm") version "2.5.0-RC2"
+    kotlin("plugin.spring") version "2.5.0-RC2"
+    kotlin("plugin.serialization") version "2.5.0-RC2"
+    kotlin("plugin.jpa") version "2.5.0-RC2"
     id("org.springframework.boot") version "4.2.0"
     id("io.spring.dependency-management") version "1.1.7"
     id("dev.detekt") version "2.0.0-alpha.7"
@@ -30,7 +30,7 @@ repositories {
 }
 
 kotlin {
-    jvmToolchain(26)
+    jvmToolchain(27)
     compilerOptions {
         allWarningsAsErrors.set(true)
         freeCompilerArgs.add("-Xjsr305=strict")
@@ -137,6 +137,16 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
 detekt {
     config.setFrom(files("detekt.yml"))
     buildUponDefaultConfig = true
+}
+
+// Detekt 2.0.0-alpha.7 embeds a Kotlin 2.4 compiler, which rejects the
+// project's JVM 27 target and Kotlin 2.5 language/API versions. Pin the
+// analysis compiler options to the newest values it accepts; analysis
+// only, built artifacts still target JVM 27.
+tasks.withType<dev.detekt.gradle.Detekt> {
+    jvmTarget.set("26")
+    languageVersion.set("2.4")
+    apiVersion.set("2.4")
 }
 
 tasks.named("check") {

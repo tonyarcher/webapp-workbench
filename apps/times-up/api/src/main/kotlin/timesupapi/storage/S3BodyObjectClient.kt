@@ -33,9 +33,9 @@ class S3BodyObjectClient(private val s3: S3Client, private val bucket: String) :
     }
 
     override fun delete(key: String) {
-        runCatching {
+        try {
             s3.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build())
-        }
+        } catch (_: Exception) {}
     }
 }
 

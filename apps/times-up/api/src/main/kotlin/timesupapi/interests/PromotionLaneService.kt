@@ -54,9 +54,9 @@ class PromotionLaneService(
         val candidates = candidates(userId, since)
         val lane = rank(userId, candidates, now, since, limit)
         val result = LaneResult(now.toEpochMilli(), lane)
-        runCatching {
+        try {
             actionLog.record(userId, "promotion", lane.size, candidates.ids.size, elapsedMillis(started))
-        }
+        } catch (_: Exception) {}
         cache[dayKey] = result
         return result
     }

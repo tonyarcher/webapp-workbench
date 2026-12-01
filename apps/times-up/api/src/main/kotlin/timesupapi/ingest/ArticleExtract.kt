@@ -2,7 +2,6 @@ package timesupapi.ingest
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
-import java.net.URI
 
 private const val MIN_TEXT_CHARS = 280
 private const val MIN_SCORE = 20.0
@@ -74,7 +73,6 @@ private fun fallbackBody(doc: Document): Element? {
 private fun absolutize(root: Element, baseUrl: String) {
     root.select("[href]").forEach { el -> setAbs(el, "href") }
     root.select("[src]").forEach { el -> setAbs(el, "src") }
-    runCatching { URI(baseUrl) }
 }
 
 private fun setAbs(el: Element, attr: String) {
