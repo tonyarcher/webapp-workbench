@@ -52,6 +52,7 @@ class MuteService(
         }
         validateRules(userId, rules)
         repo.deleteByUserId(userId)
+        repo.flush()
         rules.forEach { rule -> repo.save(toEntity(userId, rule, clock.instant())) }
         val target = state ?: MuteRuleStateEntity(userId = userId)
         target.version = current + 1
