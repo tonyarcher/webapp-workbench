@@ -161,6 +161,7 @@ private fun cursorPredicate(
             cb.and(cb.equal(root.get<Float>("hot"), cursor.k.toFloat()), cb.lessThan(root.get("id"), cursor.id)),
         )
     }
+    if (sort == ArticleSort.NEED) return null
     val at = Instant.ofEpochMilli(cursor.k.toLong())
     val pub = root.get<Instant>("publishedAt")
     return if (sort == ArticleSort.OLDEST) {

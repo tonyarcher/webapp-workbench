@@ -1,3 +1,4 @@
+import { getScopedItem, setScopedItem } from './account-scope';
 import { normalizeMastodonHost, type ShareTarget } from './share';
 
 /** The instance Mastodon shares post through. Federated, so it is configured, not coded. */
@@ -10,7 +11,7 @@ export const ALL_SHARE_TARGETS: ShareTarget[] = ['facebook', 'x', 'mastodon', 'i
 
 export function loadMastodonHost(): string {
     try {
-        return normalizeMastodonHost(localStorage.getItem(MASTODON_HOST_KEY) ?? '') ?? DEFAULT_MASTODON_HOST;
+        return normalizeMastodonHost(getScopedItem(MASTODON_HOST_KEY) ?? '') ?? DEFAULT_MASTODON_HOST;
     } catch {
         return DEFAULT_MASTODON_HOST;
     }
@@ -18,7 +19,7 @@ export function loadMastodonHost(): string {
 
 export function saveMastodonHost(host: string): void {
     try {
-        localStorage.setItem(MASTODON_HOST_KEY, host.trim());
+        setScopedItem(MASTODON_HOST_KEY, host.trim());
     } catch {
         // storage unavailable; the instance just won't persist
     }
@@ -31,7 +32,7 @@ export function saveMastodonHost(host: string): void {
  */
 export function loadShareTargets(): ShareTarget[] {
     try {
-        const raw = localStorage.getItem(SHARE_TARGETS_KEY);
+        const raw = getScopedItem(SHARE_TARGETS_KEY);
         if (raw === null) return [...ALL_SHARE_TARGETS];
         const parsed: unknown = JSON.parse(raw);
         if (!Array.isArray(parsed)) return [...ALL_SHARE_TARGETS];
@@ -46,7 +47,7 @@ export function loadShareTargets(): ShareTarget[] {
 
 export function saveShareTargets(targets: ShareTarget[]): void {
     try {
-        localStorage.setItem(SHARE_TARGETS_KEY, JSON.stringify(targets));
+        setScopedItem(SHARE_TARGETS_KEY, JSON.stringify(targets));
     } catch {
         // storage unavailable; the selection just won't persist
     }

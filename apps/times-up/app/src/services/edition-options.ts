@@ -1,4 +1,5 @@
 import type { EditionSection } from '../types';
+import { getScopedItem, setScopedItem } from './account-scope';
 
 /**
  * Front Page edition options. windowHours/sectionCount shape the next server
@@ -93,7 +94,7 @@ function editionOptionsFromPartial(parsed: Partial<EditionOptions>): EditionOpti
 
 export function loadEditionOptions(): EditionOptions {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = getScopedItem(STORAGE_KEY);
         if (!raw) return defaultEditionOptions();
         const parsed = JSON.parse(raw) as Partial<EditionOptions>;
         return pruneEditionOptions(editionOptionsFromPartial(parsed));
@@ -104,7 +105,7 @@ export function loadEditionOptions(): EditionOptions {
 
 export function saveEditionOptions(options: EditionOptions): void {
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(options));
+        setScopedItem(STORAGE_KEY, JSON.stringify(options));
     } catch {
         // storage unavailable; options just won't persist
     }

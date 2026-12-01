@@ -6,6 +6,8 @@
  * `services/` stays DOM-free; the view owns scroll events and applies restores.
  */
 
+import { getScopedItem, setScopedItem } from './account-scope';
+
 const STORAGE_KEY = 'times-up:reading-progress';
 
 /** At or above this fraction the article counts as finished and progress clears. */
@@ -25,7 +27,7 @@ type ProgressMap = Record<string, ReadingProgressEntry>;
 
 function readMap(): ProgressMap {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = getScopedItem(STORAGE_KEY);
         if (!raw) return {};
         const parsed = JSON.parse(raw) as unknown;
         if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
@@ -46,7 +48,7 @@ function readMap(): ProgressMap {
 
 function writeMap(map: ProgressMap): void {
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+        setScopedItem(STORAGE_KEY, JSON.stringify(map));
     } catch {
         // storage unavailable; progress just won't persist
     }

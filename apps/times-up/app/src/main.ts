@@ -17,8 +17,9 @@ import './web-components/folder-menu/folder-menu';
 import './styles/global.css';
 import { initTheme } from './theme';
 import { applyReaderMode, loadReaderMode } from './services/reader-mode';
-import { finishLoginFromCallback } from './services/auth';
+import { currentAccountId, finishLoginFromCallback } from './services/auth';
 import { parseAppConfig, setAppConfig } from './services/config';
+import { setActiveAccount } from './db/db';
 import { recomputeHotIfNeeded } from './db/db-query';
 import { captureInstallPrompt } from './services/pwa-install';
 
@@ -36,6 +37,7 @@ const loggedIn = await finishLoginFromCallback().catch((err: unknown) => {
     window.dispatchEvent(new CustomEvent('times-up-auth-error', { detail: message }));
     return false;
 });
+setActiveAccount(currentAccountId());
 if (loggedIn) window.dispatchEvent(new CustomEvent('times-up-auth-changed'));
 
 initTheme();

@@ -1,3 +1,5 @@
+import { getScopedItem, setScopedItem } from './account-scope';
+
 export interface ListenItem {
     id: string;
     title: string;
@@ -8,7 +10,7 @@ const QUEUE_KEY = 'times-up:listen-queue';
 
 export function loadQueue(): ListenItem[] {
     try {
-        const raw = localStorage.getItem(QUEUE_KEY);
+        const raw = getScopedItem(QUEUE_KEY);
         return raw ? (JSON.parse(raw) as ListenItem[]) : [];
     } catch {
         return [];
@@ -17,7 +19,7 @@ export function loadQueue(): ListenItem[] {
 
 export function saveQueue(items: ListenItem[]): void {
     try {
-        localStorage.setItem(QUEUE_KEY, JSON.stringify(items));
+        setScopedItem(QUEUE_KEY, JSON.stringify(items));
     } catch {
         throw new Error('storage full');
     }

@@ -1,3 +1,4 @@
+import { getScopedItem, setScopedItem } from './account-scope';
 import { AuthError, authedFetch, errorMessage } from './api-client';
 import type { MuteRule } from './mute-rules';
 
@@ -27,13 +28,13 @@ export class MuteSyncConflict extends Error {
 const MUTE_VERSION_KEY = 'times-up:mute-version';
 
 export function loadMuteVersion(): number {
-    const value = Number(localStorage.getItem(MUTE_VERSION_KEY) ?? 0);
+    const value = Number(getScopedItem(MUTE_VERSION_KEY) ?? 0);
     return Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
 export function saveMuteVersion(version: number): void {
     try {
-        localStorage.setItem(MUTE_VERSION_KEY, String(version));
+        setScopedItem(MUTE_VERSION_KEY, String(version));
     } catch {
         // Local rules still work when storage is unavailable.
     }

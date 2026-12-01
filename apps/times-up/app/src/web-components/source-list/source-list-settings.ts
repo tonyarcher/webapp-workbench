@@ -1,4 +1,4 @@
-import { scheduleSettingsPush } from '../../services/settings-push';
+import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import type { FeedSort } from '../../types';
 
 export const COLLAPSED_KEY = 'times-up:collapsed-folders';
@@ -12,7 +12,7 @@ export const MAX_SIDEBAR_WIDTH = 480;
 
 export function loadCollapsed(): Record<string, boolean> {
     try {
-        const raw = localStorage.getItem(COLLAPSED_KEY);
+        const raw = getScopedItem(COLLAPSED_KEY);
         if (!raw) return {};
         const parsed = JSON.parse(raw) as Record<string, boolean>;
         return typeof parsed === 'object' && parsed ? parsed : {};
@@ -23,7 +23,7 @@ export function loadCollapsed(): Record<string, boolean> {
 
 export function saveCollapsed(next: Record<string, boolean>): void {
     try {
-        localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
+        setScopedItem(COLLAPSED_KEY, JSON.stringify(next));
     } catch {
         // storage unavailable; collapse state just won't persist
     }
@@ -31,7 +31,7 @@ export function saveCollapsed(next: Record<string, boolean>): void {
 
 export function loadFeedSort(): FeedSort {
     try {
-        return localStorage.getItem(FEED_SORT_KEY) === 'unread' ? 'unread' : 'alpha';
+        return getScopedItem(FEED_SORT_KEY) === 'unread' ? 'unread' : 'alpha';
     } catch {
         return 'alpha';
     }
@@ -39,7 +39,7 @@ export function loadFeedSort(): FeedSort {
 
 export function saveFeedSort(sort: FeedSort): void {
     try {
-        localStorage.setItem(FEED_SORT_KEY, sort);
+        setScopedItem(FEED_SORT_KEY, sort);
     } catch {
         // storage unavailable; sort preference just won't persist
     }
@@ -48,7 +48,7 @@ export function saveFeedSort(sort: FeedSort): void {
 
 export function loadHideReadByFolder(): Record<string, boolean> {
     try {
-        const raw = localStorage.getItem(HIDE_READ_KEY);
+        const raw = getScopedItem(HIDE_READ_KEY);
         if (!raw) return {};
         const parsed = JSON.parse(raw) as Record<string, boolean>;
         return typeof parsed === 'object' && parsed ? parsed : {};
@@ -59,7 +59,7 @@ export function loadHideReadByFolder(): Record<string, boolean> {
 
 export function saveHideReadByFolder(map: Record<string, boolean>): void {
     try {
-        localStorage.setItem(HIDE_READ_KEY, JSON.stringify(map));
+        setScopedItem(HIDE_READ_KEY, JSON.stringify(map));
     } catch {
         // storage unavailable; filter preference just won't persist
     }
@@ -68,7 +68,7 @@ export function saveHideReadByFolder(map: Record<string, boolean>): void {
 
 export function loadAutoHide(): boolean {
     try {
-        return localStorage.getItem(AUTO_HIDE_KEY) === '1';
+        return getScopedItem(AUTO_HIDE_KEY) === '1';
     } catch {
         return false;
     }
@@ -76,7 +76,7 @@ export function loadAutoHide(): boolean {
 
 export function saveAutoHide(autoHide: boolean): void {
     try {
-        localStorage.setItem(AUTO_HIDE_KEY, autoHide ? '1' : '0');
+        setScopedItem(AUTO_HIDE_KEY, autoHide ? '1' : '0');
     } catch {
         // storage unavailable; auto-hide state just won't persist
     }
@@ -84,7 +84,7 @@ export function saveAutoHide(autoHide: boolean): void {
 
 export function loadSidebarWidth(): number {
     try {
-        const raw = localStorage.getItem(SIDEBAR_WIDTH_KEY);
+        const raw = getScopedItem(SIDEBAR_WIDTH_KEY);
         const width = raw ? Number(raw) : NaN;
         return Number.isFinite(width) ? width : 280;
     } catch {
@@ -94,7 +94,7 @@ export function loadSidebarWidth(): number {
 
 export function saveSidebarWidth(width: number): void {
     try {
-        localStorage.setItem(SIDEBAR_WIDTH_KEY, String(width));
+        setScopedItem(SIDEBAR_WIDTH_KEY, String(width));
     } catch {
         // storage unavailable; sidebar width just won't persist
     }
@@ -129,7 +129,7 @@ export function nextSidebarWidth(current: number, key: string, shiftKey: boolean
 
 export function loadIgnoredFolders(): Record<string, boolean> {
     try {
-        const raw = localStorage.getItem(IGNORED_KEY);
+        const raw = getScopedItem(IGNORED_KEY);
         if (!raw) return {};
         const parsed = JSON.parse(raw) as Record<string, boolean>;
         return typeof parsed === 'object' && parsed ? parsed : {};
@@ -140,7 +140,7 @@ export function loadIgnoredFolders(): Record<string, boolean> {
 
 export function saveIgnoredFolders(map: Record<string, boolean>): void {
     try {
-        localStorage.setItem(IGNORED_KEY, JSON.stringify(map));
+        setScopedItem(IGNORED_KEY, JSON.stringify(map));
     } catch {
         // storage unavailable; preference just won't persist
     }

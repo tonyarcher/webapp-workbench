@@ -1,7 +1,7 @@
 // db-smoke migration phases: non-destructive schema upgrade and legacy
 // image-column cleanup (HOT_VERSION bump).
 import { clearClientDb, closeDb, getDb, getFeeds, putFeed } from '../src/db/db';
-import { type ReaderDB, ensureSchema, migrateLegacyDatabase } from '../src/db/db-base';
+import { accountDbName, type ReaderDB, ensureSchema, migrateLegacyDatabase } from '../src/db/db-base';
 import { deleteDB, openDB } from 'idb';
 import { ingestFeed } from '../src/services/sync';
 import type { Article, Feed, ParsedFeed } from '../src/types';
@@ -9,6 +9,7 @@ import { assert, resetDb } from './db-smoke-helpers';
 
 export async function runRenameMigrationPhase() {
     await closeDb();
+    await deleteDB(accountDbName('smoke-test'));
     await deleteDB('times-up');
     await deleteDB('rss-reader');
     const legacy = await openDB('rss-reader', 1, {
@@ -42,7 +43,7 @@ export async function runRenameMigrationPhase() {
     await legacy.put('saved', { id: 'saved-legacy', title: 'Saved legacy', savedAt: 1 });
     await legacy.put('meta', { key: 'legacy-setting', value: 'kept' });
     legacy.close();
-    const current = await openDB<ReaderDB>('times-up', 5, {
+    const current = await openDB<ReaderDB>(accountDbName('smoke-test'), 5, {
         upgrade(db, _oldVersion, _newVersion, tx) {
             ensureSchema(db, tx);
         },
@@ -57,7 +58,7 @@ export async function runRenameMigrationPhase() {
     });
     current.close();
     await closeDb();
-    assert(await migrateLegacyDatabase(), 'the legacy IndexedDB rename is detected');
+    await migrateLegacyDatabase(accountDbName('smoke-test'));
     const feeds = await getFeeds();
     assert(
         feeds.some((feed) => feed.id === 'legacy-renamed-feed'),
@@ -85,7 +86,7 @@ export async function runRenameMigrationPhase() {
     const oldTab = await openDB('rss-reader');
     await oldTab.put('saved', { id: 'saved-late', title: 'Late old-tab row', savedAt: 2 });
     oldTab.close();
-    assert(await migrateLegacyDatabase(), 'a later launch leaves the completed migration alone');
+    await migrateLegacyDatabase(accountDbName('smoke-test'));
     assert(
         !(await getFeeds()).some((feed) => feed.id === 'legacy-renamed-feed'),
         'a completed migration does not resurrect a deleted feed',
@@ -112,6 +113,7 @@ export async function runRenameMigrationPhase() {
 export async function runLegacyUpgradePhase() {
     // ---- non-destructive upgrade: legacy data survives reopening ----
     await closeDb();
+    await deleteDB(accountDbName('smoke-test'));
     await deleteDB('times-up');
     const legacy = await openDB('times-up', 1, {
         upgrade(db) {

@@ -406,6 +406,7 @@ Before commit: staged files must not include `.env` / `.env.*` except `.env.exam
 ## Git and monorepo rules
 
 - `main` is the default branch.
+- Create a git worktree at the top level of the project when starting work. Do not work in a hidden system or temp directory. In a fresh worktree run `npm install`, then `python build.py` (or `./gradlew buildAll`) before `python deploy.py`; compose image builds copy app `dist/` dirs and JVM boot jars that are absent until built. For prod deploy, copy `deploy/.env` from the main checkout into the worktree `deploy/.env` (never commit it).
 - Do not edit root `package.json` workspace globs without checking every app still installs.
 - Do not reintroduce per-app `package-lock.json` files; the root lockfile is authoritative.
 - Keep `deploy/` at the repo root; compose build contexts assume the repo root.

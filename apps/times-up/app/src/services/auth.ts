@@ -1,16 +1,25 @@
-import { authorizeUrl, challengeS256, endSession, parseJwtPayload, randomVerifier } from 'user-client';
+﻿import { authorizeUrl, challengeS256, endSession, parseJwtPayload, randomVerifier } from 'user-client';
 import { appConfig, resolveIdentityBase } from './config';
 
 const CLIENT_ID = 'times-up';
 const TOKENS_KEY = 'times-up.auth.tokens';
 const LEGACY_TOKENS_KEY = 'rss.auth.tokens';
+const ACCOUNTS_KEY = 'times-up.auth.accounts';
+const ACTIVE_KEY = 'times-up.auth.active';
 const VERIFIER_KEY = 'times-up.auth.verifier';
 const STATE_KEY = 'times-up.auth.state';
+const ADDING_KEY = 'times-up.auth.adding';
 
 export interface AuthTokens {
     access: string;
     refresh: string;
     exp: number;
+}
+
+export interface SavedAccount {
+    id: string;
+    username: string;
+    tokens: AuthTokens;
 }
 
 function identityBase(): string {
@@ -38,24 +47,101 @@ export function isTokenFresh(exp: number, nowSec: number = Date.now() / 1000): b
     return exp - nowSec > 60;
 }
 
-function loadTokens(): AuthTokens | null {
+function asTokens(value: unknown): AuthTokens | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const parsed = value as Partial<AuthTokens>;
+    if (typeof parsed.access !== 'string' || typeof parsed.refresh !== 'string') return null;
+    if (typeof parsed.exp !== 'number') return null;
+    return { access: parsed.access, refresh: parsed.refresh, exp: parsed.exp };
+}
+
+function accountId(tokens: AuthTokens): string | null {
+    const payload = parseJwtPayload(tokens.access);
+    const sub = payload?.['sub'];
+    if (typeof sub === 'string' && sub) return sub;
+    const name = payload?.['preferred_username'];
+    if (typeof name === 'string' && name) return `name:${name}`;
+    return 'no-sub';
+}
+
+function accountUsername(tokens: AuthTokens): string {
+    const name = parseJwtPayload(tokens.access)?.['preferred_username'];
+    return typeof name === 'string' && name ? name : 'Account';
+}
+
+function readAccounts(): SavedAccount[] {
     try {
-        const raw = localStorage.getItem(TOKENS_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw) as Partial<AuthTokens>;
-        if (typeof parsed.access !== 'string' || typeof parsed.refresh !== 'string') return null;
-        if (typeof parsed.exp !== 'number') return null;
-        return { access: parsed.access, refresh: parsed.refresh, exp: parsed.exp };
+        const raw = localStorage.getItem(ACCOUNTS_KEY);
+        if (raw) {
+            const parsed = JSON.parse(raw) as unknown;
+            if (!Array.isArray(parsed)) return [];
+            const out: SavedAccount[] = [];
+            for (const item of parsed) {
+                if (typeof item !== 'object' || item === null) continue;
+                const rec = item as Partial<SavedAccount>;
+                const tokens = asTokens(rec.tokens);
+                if (typeof rec.id !== 'string' || !rec.id || !tokens) continue;
+                const username =
+                    typeof rec.username === 'string' && rec.username ? rec.username : accountUsername(tokens);
+                out.push({ id: rec.id, username, tokens });
+            }
+            return out;
+        }
+        const legacy = asTokens(JSON.parse(localStorage.getItem(TOKENS_KEY) ?? 'null') as unknown);
+        if (!legacy) return [];
+        const id = accountId(legacy);
+        if (!id) return [];
+        const migrated = [{ id, username: accountUsername(legacy), tokens: legacy }];
+        writeAccounts(migrated);
+        localStorage.setItem(ACTIVE_KEY, id);
+        localStorage.removeItem(TOKENS_KEY);
+        return migrated;
     } catch {
-        return null;
+        return [];
     }
 }
 
-function storeTokens(tokens: AuthTokens): void {
-    localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens));
+function writeAccounts(accounts: SavedAccount[]): void {
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+    localStorage.removeItem(LEGACY_TOKENS_KEY);
 }
 
-function clearTokens(): void {
+function activeAccountId(): string | null {
+    const active = localStorage.getItem(ACTIVE_KEY);
+    const accounts = readAccounts();
+    if (active && accounts.some((account) => account.id === active)) return active;
+    const first = accounts[0]?.id ?? null;
+    if (first) localStorage.setItem(ACTIVE_KEY, first);
+    return first;
+}
+
+function loadTokens(): AuthTokens | null {
+    const id = activeAccountId();
+    if (!id) return null;
+    return readAccounts().find((account) => account.id === id)?.tokens ?? null;
+}
+
+function storeActiveTokens(tokens: AuthTokens): SavedAccount | null {
+    const id = accountId(tokens);
+    if (!id) return null;
+    const account: SavedAccount = { id, username: accountUsername(tokens), tokens };
+    const accounts = readAccounts().filter((item) => item.id !== id);
+    accounts.unshift(account);
+    writeAccounts(accounts);
+    localStorage.setItem(ACTIVE_KEY, id);
+    localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens));
+    return account;
+}
+
+function clearAllAccounts(): void {
+    localStorage.removeItem(ACCOUNTS_KEY);
+    localStorage.removeItem(ACTIVE_KEY);
+    localStorage.removeItem(TOKENS_KEY);
+    localStorage.removeItem(LEGACY_TOKENS_KEY);
+}
+
+function clearActiveSessionOnly(): void {
+    localStorage.removeItem(ACTIVE_KEY);
     localStorage.removeItem(TOKENS_KEY);
     localStorage.removeItem(LEGACY_TOKENS_KEY);
 }
@@ -89,6 +175,16 @@ export function currentUsername(): string | null {
     return typeof name === 'string' ? name : null;
 }
 
+export function currentAccountId(): string | null {
+    const tokens = loadTokens();
+    if (!tokens) return null;
+    return accountId(tokens);
+}
+
+export function listSavedAccounts(): SavedAccount[] {
+    return readAccounts();
+}
+
 export async function startLogin(): Promise<void> {
     const verifier = randomVerifier();
     const state = randomVerifier(32);
@@ -103,6 +199,15 @@ export async function startLogin(): Promise<void> {
             state,
         }),
     );
+}
+
+export async function addAccount(): Promise<void> {
+    // End the identity-server browser session so /oauth/authorize asks for
+    // credentials instead of auto-approving the current user. Saved account
+    // tokens remain local and can be switched back without a password.
+    await endSession({ base: identityBase() });
+    sessionStorage.setItem(ADDING_KEY, '1');
+    await startLogin();
 }
 
 function takeCallbackParams(): { code: string; state: string } | null {
@@ -122,6 +227,7 @@ export async function finishLoginFromCallback(): Promise<boolean> {
     const verifier = sessionStorage.getItem(VERIFIER_KEY);
     sessionStorage.removeItem(STATE_KEY);
     sessionStorage.removeItem(VERIFIER_KEY);
+    sessionStorage.removeItem(ADDING_KEY);
     if (!expected || expected !== params.state || !verifier) {
         throw new Error('Sign-in reply did not match this browser session. Try signing in again.');
     }
@@ -133,7 +239,7 @@ export async function finishLoginFromCallback(): Promise<boolean> {
         code_verifier: verifier,
     });
     if (!tokens) throw new Error('Sign-in was refused. Try signing in again.');
-    storeTokens(tokens);
+    storeActiveTokens(tokens);
     return true;
 }
 
@@ -155,10 +261,18 @@ async function doRefresh(): Promise<AuthTokens | null> {
     if (!next) {
         // Another in-flight refresh may have rotated already; only drop the
         // session when the stored token is still the one that failed.
-        if (loadTokens()?.refresh === current.refresh) clearTokens();
+        if (loadTokens()?.refresh === current.refresh) {
+            const removed = currentAccountId();
+            const nextAccount = removeSavedAccount(removed);
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(
+                    new CustomEvent('times-up-auth-changed', { detail: { removed, next: nextAccount?.id ?? null } }),
+                );
+            }
+        }
         return null;
     }
-    storeTokens(next);
+    storeActiveTokens(next);
     return next;
 }
 
@@ -171,6 +285,35 @@ export async function getAccessToken(): Promise<string | null> {
     return (await refreshTokens())?.access ?? null;
 }
 
+export function switchAccount(id: string): SavedAccount | null {
+    const account = readAccounts().find((item) => item.id === id);
+    if (!account) return null;
+    localStorage.setItem(ACTIVE_KEY, account.id);
+    localStorage.setItem(TOKENS_KEY, JSON.stringify(account.tokens));
+    sessionEpoch += 1;
+    return account;
+}
+
+export function removeSavedAccount(id: string | null): SavedAccount | null {
+    if (!id) return null;
+    const accounts = readAccounts();
+    const remaining = accounts.filter((item) => item.id !== id);
+    writeAccounts(remaining);
+    if (localStorage.getItem(ACTIVE_KEY) === id) {
+        const next = remaining[0] ?? null;
+        if (next) {
+            localStorage.setItem(ACTIVE_KEY, next.id);
+            localStorage.setItem(TOKENS_KEY, JSON.stringify(next.tokens));
+        } else {
+            clearActiveSessionOnly();
+        }
+        sessionEpoch += 1;
+        return next;
+    }
+    if (remaining.length === 0) clearActiveSessionOnly();
+    return readAccounts().find((item) => item.id === localStorage.getItem(ACTIVE_KEY)) ?? null;
+}
+
 /**
  * Drop local tokens and end the identity session.
  *
@@ -180,8 +323,21 @@ export async function getAccessToken(): Promise<string | null> {
  * that did nothing. Resolves false when the server call did not complete, so the
  * caller can say the sign-out did not take rather than claim it did.
  */
-export async function logout(): Promise<boolean> {
-    clearTokens();
+export async function logout(): Promise<{ ended: boolean; next: SavedAccount | null }> {
+    const current = currentAccountId();
+    const next = removeSavedAccount(current);
+    if (next) {
+        // Keep the identity server session alive so other saved accounts remain
+        // usable without a password. The active account switched locally.
+        return { ended: true, next };
+    }
+    clearAllAccounts();
+    sessionEpoch += 1;
+    return { ended: await endSession({ base: identityBase() }), next: null };
+}
+
+export async function logoutAll(): Promise<boolean> {
+    clearAllAccounts();
     sessionEpoch += 1;
     return endSession({ base: identityBase() });
 }

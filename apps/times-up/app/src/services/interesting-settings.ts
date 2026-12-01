@@ -4,6 +4,7 @@
  * source-list.ts (HIDE_READ_KEY): validated loads, silent saves, {} on
  * anything unexpected. No API changes — these toggles never leave the browser.
  */
+import { getScopedItem, removeScopedItem, setScopedItem } from './account-scope';
 import {
     clampInterestingStrictness,
     extractWords,
@@ -25,7 +26,7 @@ const HIDE_READ_KEY = 'times-up:hide-read-by-folder';
 /** Folder ids with the ✨ Interesting row enabled. */
 export function loadInterestingShadow(): Record<string, true> {
     try {
-        const raw = localStorage.getItem(SHADOW_KEY);
+        const raw = getScopedItem(SHADOW_KEY);
         if (!raw) return {};
         const parsed = JSON.parse(raw) as unknown;
         if (typeof parsed !== 'object' || parsed === null) return {};
@@ -41,7 +42,7 @@ export function loadInterestingShadow(): Record<string, true> {
 
 export function saveInterestingShadow(shadow: Record<string, true>): void {
     try {
-        localStorage.setItem(SHADOW_KEY, JSON.stringify(shadow));
+        setScopedItem(SHADOW_KEY, JSON.stringify(shadow));
     } catch {
         // storage unavailable; the toggle just won't persist
     }
@@ -52,7 +53,7 @@ export function saveInterestingShadow(shadow: Record<string, true>): void {
 /** Preferred display order for enabled Interesting rows (folder ids). */
 export function loadInterestingOrder(): string[] {
     try {
-        const raw = localStorage.getItem(ORDER_KEY);
+        const raw = getScopedItem(ORDER_KEY);
         if (!raw) return [];
         const parsed = JSON.parse(raw) as unknown;
         if (!Array.isArray(parsed)) return [];
@@ -78,7 +79,7 @@ export function saveInterestingOrder(ids: string[]): void {
             seen.add(id);
             out.push(id);
         }
-        localStorage.setItem(ORDER_KEY, JSON.stringify(out));
+        setScopedItem(ORDER_KEY, JSON.stringify(out));
     } catch {
         // storage unavailable; order just won't persist
     }
@@ -116,7 +117,7 @@ export function orderedInterestingFolderIds(
 /** Learned word weights shared across folders. Zero entries are dropped, negatives kept. */
 export function loadWordMap(): Record<string, number> {
     try {
-        const raw = localStorage.getItem(WORD_MAP_KEY);
+        const raw = getScopedItem(WORD_MAP_KEY);
         if (!raw) return {};
         const parsed = JSON.parse(raw) as unknown;
         if (typeof parsed !== 'object' || parsed === null) return {};
@@ -134,7 +135,7 @@ export function loadWordMap(): Record<string, number> {
 
 export function saveWordMap(wordMap: Record<string, number>): void {
     try {
-        localStorage.setItem(WORD_MAP_KEY, JSON.stringify(wordMap));
+        setScopedItem(WORD_MAP_KEY, JSON.stringify(wordMap));
     } catch {
         // storage unavailable; learned weights just won't persist
     }
@@ -164,7 +165,7 @@ const MAX_DERANKED_IDS = 2000;
 /** Article ids already folded into the cached map (bounds the list). */
 export function loadWordMapIds(): string[] {
     try {
-        const raw = localStorage.getItem(WORD_MAP_IDS_KEY);
+        const raw = getScopedItem(WORD_MAP_IDS_KEY);
         if (!raw) return [];
         const parsed = JSON.parse(raw) as unknown;
         if (!Array.isArray(parsed)) return [];
@@ -176,7 +177,7 @@ export function loadWordMapIds(): string[] {
 
 function saveWordMapIds(ids: string[]): void {
     try {
-        localStorage.setItem(WORD_MAP_IDS_KEY, JSON.stringify(ids.slice(0, MAX_COUNTED_IDS)));
+        setScopedItem(WORD_MAP_IDS_KEY, JSON.stringify(ids.slice(0, MAX_COUNTED_IDS)));
     } catch {
         // storage unavailable; dedupe just won't persist
     }
@@ -264,7 +265,7 @@ export function adjustWordWeight(word: string, delta: number): void {
 /** Mirror of the folder hide-read toggle owned by source-list.ts. */
 export function isHideReadFolder(folderId: string): boolean {
     try {
-        const raw = localStorage.getItem(HIDE_READ_KEY);
+        const raw = getScopedItem(HIDE_READ_KEY);
         if (!raw) return false;
         const parsed = JSON.parse(raw) as Record<string, boolean>;
         return typeof parsed === 'object' && parsed ? parsed[folderId] === true : false;
@@ -276,7 +277,7 @@ export function isHideReadFolder(folderId: string): boolean {
 /** Lifetime per-article engagement totals, bounded so time cannot compound past the cap. */
 export function loadEngagementTotals(): Record<string, number> {
     try {
-        const raw = localStorage.getItem(ENGAGEMENT_TOTALS_KEY);
+        const raw = getScopedItem(ENGAGEMENT_TOTALS_KEY);
         if (!raw) return {};
         const parsed = JSON.parse(raw) as Record<string, number>;
         if (typeof parsed !== 'object' || parsed === null) return {};
@@ -294,7 +295,7 @@ export function loadEngagementTotals(): Record<string, number> {
 
 function saveEngagementTotals(totals: Record<string, number>): void {
     try {
-        localStorage.setItem(ENGAGEMENT_TOTALS_KEY, JSON.stringify(totals));
+        setScopedItem(ENGAGEMENT_TOTALS_KEY, JSON.stringify(totals));
     } catch {
         // storage unavailable; caps just won't persist
     }
@@ -303,7 +304,7 @@ function saveEngagementTotals(totals: Record<string, number>): void {
 /** Ids currently carrying the derank preference, bounded like the counted ids. */
 export function loadDerankedIds(): string[] {
     try {
-        const raw = localStorage.getItem(DERANKED_IDS_KEY);
+        const raw = getScopedItem(DERANKED_IDS_KEY);
         if (!raw) return [];
         const parsed = JSON.parse(raw) as unknown;
         if (!Array.isArray(parsed)) return [];
@@ -315,7 +316,7 @@ export function loadDerankedIds(): string[] {
 
 function saveDerankedIds(ids: string[]): void {
     try {
-        localStorage.setItem(DERANKED_IDS_KEY, JSON.stringify(ids.slice(0, MAX_DERANKED_IDS)));
+        setScopedItem(DERANKED_IDS_KEY, JSON.stringify(ids.slice(0, MAX_DERANKED_IDS)));
     } catch {
         // storage unavailable; the preference just won't persist
     }
@@ -327,7 +328,7 @@ function saveDerankedIds(ids: string[]): void {
  */
 export function loadDecayAt(): number | null {
     try {
-        const raw = localStorage.getItem(DECAY_AT_KEY);
+        const raw = getScopedItem(DECAY_AT_KEY);
         if (!raw) return null;
         const value = Number(raw);
         return Number.isFinite(value) && value > 0 ? value : null;
@@ -348,7 +349,7 @@ export function decayLearnedIfDue(now: number): void {
     if (!isSignalEnabled('decay')) return;
     let last = 0;
     try {
-        last = Number(localStorage.getItem(DECAY_AT_KEY) ?? 0);
+        last = Number(getScopedItem(DECAY_AT_KEY) ?? 0);
     } catch {
         return;
     }
@@ -373,7 +374,7 @@ export function decayLearnedIfDue(now: number): void {
     }
     saveEngagementTotals(totals);
     try {
-        localStorage.setItem(DECAY_AT_KEY, String(now));
+        setScopedItem(DECAY_AT_KEY, String(now));
     } catch {
         // storage unavailable; decay just retries next time
     }
@@ -426,7 +427,7 @@ export function accrueEngagement(
  */
 export function loadInterestingStrictness(folderId: string): number {
     try {
-        const raw = localStorage.getItem(STRICTNESS_KEY);
+        const raw = getScopedItem(STRICTNESS_KEY);
         if (!raw) return DEFAULT_INTERESTING_STRICTNESS;
         const parsed = JSON.parse(raw) as unknown;
         if (typeof parsed === 'number') return clampInterestingStrictness(parsed);
@@ -441,12 +442,12 @@ export function loadInterestingStrictness(folderId: string): number {
 
 export function saveInterestingStrictness(folderId: string, value: number): void {
     try {
-        const raw = localStorage.getItem(STRICTNESS_KEY);
+        const raw = getScopedItem(STRICTNESS_KEY);
         const parsed = raw ? (JSON.parse(raw) as unknown) : {};
         const map: Record<string, number> =
             typeof parsed === 'object' && parsed !== null ? { ...(parsed as Record<string, number>) } : {};
         map[folderId] = clampInterestingStrictness(value);
-        localStorage.setItem(STRICTNESS_KEY, JSON.stringify(map));
+        setScopedItem(STRICTNESS_KEY, JSON.stringify(map));
     } catch {
         // storage unavailable; the slider just won't persist
     }
@@ -502,7 +503,7 @@ export function forgetLearning(): void {
             DERANKED_IDS_KEY,
             'times-up:interesting-counts',
         ]) {
-            localStorage.removeItem(key);
+            removeScopedItem(key);
         }
     } catch {
         // storage unavailable; there is nothing learned to forget

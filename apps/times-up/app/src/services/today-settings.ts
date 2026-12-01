@@ -3,6 +3,8 @@
  * starts with every folder included; unchecking a folder adds its id here.
  * New folders are automatically included, deleted ones are pruned on load.
  */
+import { getScopedItem, setScopedItem } from './account-scope';
+
 export type TodayListView = 'medium' | 'detailed' | 'headline' | 'cards';
 
 import { scheduleSettingsPush } from './settings-push';
@@ -33,9 +35,9 @@ export function defaultTodaySettings(): TodaySettings {
 
 export function loadTodaySettings(): TodaySettings {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        const migrated = localStorage.getItem(MEDIUM_MIGRATION_KEY) === '1';
-        localStorage.setItem(MEDIUM_MIGRATION_KEY, '1');
+        const raw = getScopedItem(STORAGE_KEY);
+        const migrated = getScopedItem(MEDIUM_MIGRATION_KEY) === '1';
+        setScopedItem(MEDIUM_MIGRATION_KEY, '1');
         if (!raw) return defaultTodaySettings();
         const parsed = JSON.parse(raw) as Partial<TodaySettings>;
         const storedView =
@@ -45,7 +47,7 @@ export function loadTodaySettings(): TodaySettings {
         const needsMigration = !migrated && storedView === 'detailed';
         const listView: TodayListView = needsMigration ? 'medium' : storedView;
         if (needsMigration) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...parsed, listView }));
+            setScopedItem(STORAGE_KEY, JSON.stringify({ ...parsed, listView }));
         }
         return {
             excludedFolderIds: Array.isArray(parsed.excludedFolderIds)
@@ -67,7 +69,7 @@ export function loadTodaySettings(): TodaySettings {
 
 export function saveTodaySettings(settings: TodaySettings): void {
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+        setScopedItem(STORAGE_KEY, JSON.stringify(settings));
     } catch {
         // storage unavailable; settings just won't persist
     }

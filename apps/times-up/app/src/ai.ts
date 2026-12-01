@@ -1,4 +1,5 @@
 import { aiStatus, requestServerSummary } from './services/api';
+import { getScopedItem, setScopedItem } from './services/account-scope';
 
 export type AiAvailability = 'readily' | 'after-download' | 'no' | 'unsupported';
 
@@ -295,7 +296,7 @@ export function defaultSummaryLength(): SummaryLength {
 
 export function loadSummaryLength(): SummaryLength {
     try {
-        const raw = localStorage.getItem(SUMMARY_LENGTH_KEY);
+        const raw = getScopedItem(SUMMARY_LENGTH_KEY);
         if (raw === 'brief' || raw === 'standard' || raw === 'deep') return raw;
         return defaultSummaryLength();
     } catch {
@@ -305,7 +306,7 @@ export function loadSummaryLength(): SummaryLength {
 
 export function saveSummaryLength(length: SummaryLength): void {
     try {
-        localStorage.setItem(SUMMARY_LENGTH_KEY, length);
+        setScopedItem(SUMMARY_LENGTH_KEY, length);
     } catch {
         // storage unavailable; length just won't persist
     }

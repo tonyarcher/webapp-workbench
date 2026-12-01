@@ -6,6 +6,8 @@
  * and dims the row rather than lying about a number.
  */
 
+import { getScopedItem, setScopedItem } from './account-scope';
+
 const STORAGE_KEY = 'times-up:interesting-counts';
 
 /**
@@ -30,7 +32,7 @@ export function clearInterestingHideRead(): void {
 
 export function loadInterestingCount(folderId: string): number | undefined {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = getScopedItem(STORAGE_KEY);
         if (!raw) return undefined;
         const parsed = JSON.parse(raw) as Record<string, unknown>;
         const value = parsed[folderId];
@@ -44,12 +46,12 @@ export function saveInterestingCount(folderId: string, count: number): void {
     const next = Math.max(0, Math.round(count));
     let prev: number | undefined;
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = getScopedItem(STORAGE_KEY);
         const map: Record<string, number> = raw ? (JSON.parse(raw) as Record<string, number>) : {};
         const existing = map[folderId];
         if (typeof existing === 'number') prev = existing;
         map[folderId] = next;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+        setScopedItem(STORAGE_KEY, JSON.stringify(map));
     } catch {
         // Storage unavailable (private mode, quota): the badge just stays stale.
     }

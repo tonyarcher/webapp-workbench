@@ -1,4 +1,5 @@
 import type { Article } from '../types';
+import { getScopedItem, removeScopedItem, setScopedItem } from './account-scope';
 import { loadWordMap } from './interesting-settings';
 import { selectInteresting } from './interesting-words';
 
@@ -32,7 +33,7 @@ export interface FocusSessionState {
 
 export function loadFocusStreak(): FocusStreak {
     try {
-        const raw = localStorage.getItem(STREAK_KEY);
+        const raw = getScopedItem(STREAK_KEY);
         if (!raw) return { kept: 0, lastKeptDate: null };
         const parsed = JSON.parse(raw) as Partial<FocusStreak>;
         return {
@@ -49,7 +50,7 @@ export function loadFocusStreak(): FocusStreak {
 
 function saveFocusStreak(streak: FocusStreak): void {
     try {
-        localStorage.setItem(STREAK_KEY, JSON.stringify(streak));
+        setScopedItem(STREAK_KEY, JSON.stringify(streak));
     } catch {
         // ignore
     }
@@ -74,7 +75,7 @@ export function recordKeptSession(now = Date.now()): FocusStreak {
 
 export function loadFocusSession(): FocusSessionState | null {
     try {
-        const raw = localStorage.getItem(STATE_KEY);
+        const raw = getScopedItem(STATE_KEY);
         if (!raw) return null;
         const p = JSON.parse(raw) as Partial<FocusSessionState>;
         if (p.status !== 'running' && p.status !== 'done') return null;
@@ -93,8 +94,8 @@ export function loadFocusSession(): FocusSessionState | null {
 
 export function saveFocusSession(state: FocusSessionState | null): void {
     try {
-        if (!state) localStorage.removeItem(STATE_KEY);
-        else localStorage.setItem(STATE_KEY, JSON.stringify(state));
+        if (!state) removeScopedItem(STATE_KEY);
+        else setScopedItem(STATE_KEY, JSON.stringify(state));
     } catch {
         // ignore
     }

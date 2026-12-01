@@ -3,6 +3,11 @@ import { applyTheme, getTheme, type Theme } from '../../theme';
 import { anchorFromEvent, syncMenuPopover, type MenuAnchor } from '../menu-popover';
 import styles from './account-menu.css?inline';
 
+export interface SavedAccountInfo {
+    id: string;
+    username: string;
+}
+
 const THEMES: Array<{ value: Theme; label: string; glyph: string }> = [
     { value: 'light', label: 'Light', glyph: '☀' },
     { value: 'dark', label: 'Dark', glyph: '◐' },
@@ -12,9 +17,14 @@ const CLOSE_CLICK_GRACE_MS = 250;
 
 export interface AccountMenuHost {
     username: string | null;
+    accounts?: SavedAccountInfo[];
+    activeAccountId?: string | null;
     openPalette(): void;
     onShowShortcuts(): void;
     onSignOut(): void;
+    onSignOutAll?(): void;
+    onAddAccount?(): void;
+    onSwitchAccount?(id: string): void;
 }
 
 /** Google-style account chip: identity and account actions in one top-right menu. */
@@ -130,6 +140,25 @@ export class AccountMenu extends HTMLElement {
         head.className = 'menu-head';
         head.append(avatar.cloneNode(true), document.createTextNode(name || 'Account'));
         menu.appendChild(head);
+
+        const accounts = this._host?.accounts ?? [];
+        const activeId = this._host?.activeAccountId ?? null;
+        const otherAccounts = accounts.filter((account) => account.id !== activeId);
+        if (otherAccounts.length > 0 || this._host?.onAddAccount) {
+            const accountsLabel = document.createElement('div');
+            accountsLabel.className = 'menu-label';
+            accountsLabel.textContent = 'Accounts';
+            menu.appendChild(accountsLabel);
+            for (const account of otherAccounts) {
+                const button = this.action(account.username, '👤', () => this._host?.onSwitchAccount?.(account.id));
+                button.classList.add('account-switch');
+                menu.appendChild(button);
+            }
+            if (this._host?.onAddAccount) {
+                menu.appendChild(this.action('Add account', '+', () => this._host?.onAddAccount?.()));
+            }
+        }
+
         const themeLabel = document.createElement('div');
         themeLabel.className = 'menu-label';
         themeLabel.textContent = 'Theme';
@@ -142,9 +171,14 @@ export class AccountMenu extends HTMLElement {
         menu.appendChild(this.action('Settings', '⚙', () => navigate({ kind: 'settings', section: 'general' })));
         menu.appendChild(this.action('Commands', '⌘', () => this._host?.openPalette()));
         menu.appendChild(this.action('Keyboard shortcuts', '?', () => this._host?.onShowShortcuts()));
-        const signOut = this.action('Sign out', '↪', () => this._host?.onSignOut());
+        const signOut = this.action(accounts.length > 1 ? 'Sign out' : 'Sign out', '↪', () => this._host?.onSignOut());
         signOut.classList.add('danger');
         menu.appendChild(signOut);
+        if (accounts.length > 1 && this._host?.onSignOutAll) {
+            const signOutAll = this.action('Sign out of all accounts', '⇤', () => this._host?.onSignOutAll?.());
+            signOutAll.classList.add('danger');
+            menu.appendChild(signOutAll);
+        }
         this.root.appendChild(menu);
         this.menuEl = menu;
         syncMenuPopover(menu, true, this._anchor, () => this.close());
