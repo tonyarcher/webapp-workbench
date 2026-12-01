@@ -16,10 +16,12 @@ Run: python3 -m unittest discover -s tools -t . -p "*_test.py"
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 from tools import verify
 
@@ -196,7 +198,8 @@ class ChangedFilesTest(unittest.TestCase):
     """Changed scope includes tracked edits and untracked source, not deleted files."""
 
     def test_collects_working_tree_changes(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ):
+            os.environ.pop("VERIFY_CHANGED_FILES", None)
             root = pathlib.Path(tmp)
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             subprocess.run(
