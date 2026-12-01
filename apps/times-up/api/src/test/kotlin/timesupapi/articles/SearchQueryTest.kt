@@ -43,6 +43,12 @@ class SearchQueryTest {
     }
 
     @Test
+    fun overflowingReadtimeIsIgnored() {
+        val q = parseSearchQueryText("min:99999999999999999999")
+        assertNull(q.operators.minReadMinutes)
+    }
+
+    @Test
     fun ignoresInvalidDatesButKeepsOperatorPresence() {
         val q = parseSearchQueryText("after:not-a-date is:read")
         assertNull(q.operators.afterMs)
