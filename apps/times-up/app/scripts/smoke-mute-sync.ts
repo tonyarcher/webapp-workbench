@@ -23,8 +23,8 @@ localStorage.setItem(
     'times-up.auth.tokens',
     JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 3600 }),
 );
-const local: MuteRule[] = [{ id: 'r1', terms: ['local'], match: 'title', enabled: true, scope: { kind: 'all' } }];
-const remote: MuteRule[] = [{ id: 'r2', terms: ['server'], match: 'either', enabled: true, scope: { kind: 'all' } }];
+const local: MuteRule[] = [{ id: 'r1', terms: ['local'], match: 'title', mode: 'plain', enabled: true, scope: { kind: 'all' } }];
+const remote: MuteRule[] = [{ id: 'r2', terms: ['server'], match: 'either', mode: 'plain', enabled: true, scope: { kind: 'all' } }];
 assert(resolveMuteRules(local, { version: 0, rules: [] }).pushLocal, 'local rules seed an empty server');
 assert(
     resolveMuteRules([], { version: 2, rules: remote }).rules[0] === remote[0],
