@@ -1,6 +1,13 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { deriveHealth, pruneSelection, removalMessage, toggleSelection, viewHealth } from '../src/services/feed-health';
+import {
+    REMOVAL_UNDO_MS,
+    deriveHealth,
+    pruneSelection,
+    removalMessage,
+    toggleSelection,
+    viewHealth,
+} from '../src/services/feed-health';
 import type { Feed } from '../src/types';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -83,12 +90,13 @@ describe('feed health derivation', () => {
         expect([...pruned]).to.deep.equal(['keep']);
     });
 
-    it('names the feeds in a bulk removal confirm', () => {
+    it('names the feeds in a bulk removal confirm with undo window', () => {
         const message = removalMessage(['Alpha', 'Beta', 'Gamma', 'Delta']);
 
         expect(message).to.contain('Remove 4 feeds');
         expect(message).to.contain('Alpha, Beta, Gamma and 1 more');
-        expect(message).to.contain('cannot be undone');
+        expect(message).to.contain('undo window');
+        expect(REMOVAL_UNDO_MS).to.equal(8_000);
     });
 
     it('never proposes removal', () => {

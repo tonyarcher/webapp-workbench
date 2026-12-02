@@ -1,7 +1,8 @@
 import { fetchLibrary } from '../../query';
 import { fetchRecentCounts } from '../../services/api-alerts';
-import { deleteFeed, deleteFeeds, refreshFeed } from '../../mutations';
+import { deleteFeeds, refreshFeed } from '../../mutations';
 import {
+    REMOVAL_UNDO_MS,
     deriveHealth,
     pruneSelection,
     removalMessage,
@@ -28,6 +29,7 @@ export class HealthView extends HTMLElement {
     private shiftSelect = false;
     private root: HTMLDivElement | null = null;
     private generation = 0;
+    private pendingRemoval: { ids: string[]; timer: ReturnType<typeof setTimeout> } | null = null;
 
     connectedCallback(): void {
         const shadow = this.attachShadow({ mode: 'open' });
@@ -41,6 +43,12 @@ export class HealthView extends HTMLElement {
 
     disconnectedCallback(): void {
         this.generation++;
+        if (this.pendingRemoval) {
+            clearTimeout(this.pendingRemoval.timer);
+            const ids = this.pendingRemoval.ids;
+            this.pendingRemoval = null;
+            void deleteFeeds(ids).catch(() => {});
+        }
     }
 
     private async load(): Promise<void> {
@@ -106,41 +114,84 @@ export class HealthView extends HTMLElement {
     }
 
     private async removeFeed(row: FeedHealthRow): Promise<void> {
-        if (!window.confirm(`Remove "${row.feed.title}" and its saved articles? This cannot be undone.`)) return;
-        try {
-            await deleteFeed(row.feed.id);
-            this.status = `Removed ${row.feed.title}.`;
-            await this.load();
-        } catch {
-            this.status = `Could not remove ${row.feed.title}.`;
-            this.paint();
+        if (this.pendingRemoval) {
+            clearTimeout(this.pendingRemoval.timer);
+            const oldIds = this.pendingRemoval.ids;
+            this.pendingRemoval = null;
+            await this.commitRemoval(oldIds);
         }
+        if (!window.confirm(`Remove "${row.feed.title}" and its saved articles? You’ll have a short undo window.`))
+            return;
+        const id = row.feed.id;
+        this.rows = this.rows.filter((r) => r.feed.id !== id);
+        this.selected.delete(id);
+        this.status = `Removed ${row.feed.title}. Undo?`;
+        this.pendingRemoval = {
+            ids: [id],
+            timer: setTimeout(() => {
+                void this.commitPendingRemoval();
+            }, REMOVAL_UNDO_MS),
+        };
+        this.paint();
     }
 
     private async removeSelected(): Promise<void> {
         const ids = [...this.selected];
         if (!ids.length) return;
+        if (this.pendingRemoval) {
+            clearTimeout(this.pendingRemoval.timer);
+            const oldIds = this.pendingRemoval.ids;
+            this.pendingRemoval = null;
+            await this.commitRemoval(oldIds);
+        }
         const titles = ids.map((id) => this.rows.find((r) => r.feed.id === id)?.feed.title ?? id);
         if (!window.confirm(removalMessage(titles))) return;
-        this.status = `Removing ${ids.length} feeds…`;
+        const removed = new Set(ids);
+        this.rows = this.rows.filter((r) => !removed.has(r.feed.id));
+        this.selected = new Set();
+        this.status = `Removed ${ids.length} feed${ids.length === 1 ? '' : 's'}. Undo?`;
+        this.pendingRemoval = {
+            ids,
+            timer: setTimeout(() => {
+                void this.commitPendingRemoval();
+            }, REMOVAL_UNDO_MS),
+        };
+        this.focusKey = 'health-body';
         this.paint();
+    }
+
+    private async commitPendingRemoval(): Promise<void> {
+        if (!this.pendingRemoval) return;
+        const ids = this.pendingRemoval.ids;
+        this.pendingRemoval = null;
+        await this.commitRemoval(ids);
+    }
+
+    private async commitRemoval(ids: string[]): Promise<void> {
         try {
             await deleteFeeds(ids);
-            this.status = `Removed ${ids.length} feeds.`;
+            this.status = `Removed ${ids.length} feed${ids.length === 1 ? '' : 's'}.`;
         } catch {
-            this.status = `Could not remove ${ids.length} feeds.`;
+            this.status = `Could not remove ${ids.length} feed${ids.length === 1 ? '' : 's'}.`;
         }
-        this.selected = new Set();
-        this.root?.querySelector<HTMLElement>(':focus')?.blur();
-        this.focusKey = 'health-body';
         await this.load();
+    }
+
+    private undoRemoval(): void {
+        if (!this.pendingRemoval) return;
+        clearTimeout(this.pendingRemoval.timer);
+        this.pendingRemoval = null;
+        this.status = 'Removal undone.';
+        void this.load();
     }
 
     private paint(): void {
         if (!this.root) return;
         // Remember the focused filter before replaceChildren discards the node;
         // restore it after every paint, including the one after an async load.
-        this.focusKey = this.root.querySelector<HTMLElement>(':focus')?.dataset['focusKey'] ?? this.focusKey;
+        const focused = this.root.querySelector<HTMLElement>(':focus');
+        const focusedKey = focused?.dataset['focusKey'] ?? null;
+        if (focusedKey && !(focused instanceof HTMLButtonElement && focused.disabled)) this.focusKey = focusedKey;
         const toolbar = el('div', 'toolbar');
         toolbar.appendChild(el('h2', undefined, 'Feed health'));
         toolbar.appendChild(
@@ -167,7 +218,9 @@ export class HealthView extends HTMLElement {
         if (this.loading) {
             body.appendChild(el('div', 'empty', 'Loading…'));
         } else if (!this.rows.length) {
-            body.appendChild(el('div', 'empty', this.status || 'No feeds yet.'));
+            body.appendChild(
+                el('div', 'empty', this.pendingRemoval ? 'No feeds yet.' : this.status || 'No feeds yet.'),
+            );
         } else {
             const filters = el('div', 'filters');
             filters.appendChild(
@@ -302,9 +355,17 @@ export class HealthView extends HTMLElement {
             }
             body.appendChild(list);
         }
-        if (this.status && !this.loading && this.rows.length) {
+        if (this.status && !this.loading && (this.rows.length || this.pendingRemoval)) {
             const status = el('p', 'status', this.status);
             status.setAttribute('role', 'status');
+            if (this.pendingRemoval) {
+                const undo = document.createElement('button');
+                undo.className = 'btn';
+                undo.type = 'button';
+                undo.textContent = 'Undo';
+                undo.addEventListener('click', () => this.undoRemoval());
+                status.append(' ', undo);
+            }
             body.appendChild(status);
         }
         this.root.replaceChildren(toolbar, body);

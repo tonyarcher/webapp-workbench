@@ -95,11 +95,14 @@ export function pruneSelection(ids: Iterable<string>, feeds: Feed[]): Set<string
     return new Set([...ids].filter((id) => valid.has(id)));
 }
 
-/** Explicit confirm copy for a bulk removal. Never promises the articles survive. */
+/** Delay before a bulk/single removal commits, giving the user an undo window. */
+export const REMOVAL_UNDO_MS = 8_000;
+
+/** Explicit confirm copy for a bulk removal. Actual delete is delayed for an undo window. */
 export function removalMessage(titles: string[]): string {
     const names = titles.slice(0, 3).join(', ');
     const rest = titles.length > 3 ? ` and ${titles.length - 3} more` : '';
-    return `Remove ${titles.length} feed${titles.length === 1 ? '' : 's'} (${names}${rest}) and their saved articles? This cannot be undone.`;
+    return `Remove ${titles.length} feed${titles.length === 1 ? '' : 's'} (${names}${rest}) and their saved articles? You’ll have a short undo window.`;
 }
 
 function rank(kind: HealthKind): number {
