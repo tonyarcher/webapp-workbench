@@ -33,6 +33,7 @@ const WINDOW_LISTENERS = [
     ['saved-articles-changed', 'onSavedArticlesChanged'],
     ['mute-rules-changed', 'onMuteRulesChanged'],
     ['snooze-changed', 'onMuteRulesChanged'],
+    ['dedup-unmerge-changed', 'onMuteRulesChanged'],
     ['view-settings-changed', 'onViewSettingsChanged'],
     ['storage', 'onStorage'],
     ['highlights-enabled-changed', 'onHighlightsEnabledChanged'],

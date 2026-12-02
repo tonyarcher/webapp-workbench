@@ -1,4 +1,7 @@
 import type { Article } from '../types';
+import { getScopedItem, setScopedItem } from './account-scope';
+
+const UNMERGED_KEY = 'times-up:dedup-unmerged';
 
 /**
  * Group near-identical stories by normalized link. Articles without a normLink
@@ -15,6 +18,55 @@ export interface DedupGroup {
 /** True when a normLink can identify a shared story across feeds. */
 export function isDedupLink(normLink: string | undefined | null): normLink is string {
     return typeof normLink === 'string' && normLink.length > 0;
+}
+
+const MIN_TITLE_DEDUP_LEN = 24;
+export function normalizeTitleForDedup(title: string | undefined | null): string | null {
+    if (typeof title !== 'string') return null;
+    const n = title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim()
+        .replace(/\s+/g, ' ');
+    return n.length >= MIN_TITLE_DEDUP_LEN ? n : null;
+}
+
+export function dedupKey(article: Article): string | null {
+    if (isDedupLink(article.normLink)) return `link:${article.normLink}`;
+    const t = normalizeTitleForDedup(article.title);
+    return t ? `title:${t}` : null;
+}
+
+export function loadUnmergedNormLinks(): Set<string> {
+    try {
+        const raw = getScopedItem(UNMERGED_KEY);
+        if (!raw) return new Set();
+        const parsed = JSON.parse(raw) as unknown;
+        if (!Array.isArray(parsed)) return new Set();
+        return new Set(parsed.filter((v): v is string => typeof v === 'string' && v.length > 0));
+    } catch {
+        return new Set();
+    }
+}
+
+export function saveUnmergedNormLinks(keys: Set<string>): void {
+    setScopedItem(UNMERGED_KEY, JSON.stringify([...keys]));
+}
+
+export function unmergeNormLink(normLink: string): void {
+    const keys = loadUnmergedNormLinks();
+    keys.add(normLink);
+    saveUnmergedNormLinks(keys);
+}
+
+export function remergeNormLink(normLink: string): void {
+    const keys = loadUnmergedNormLinks();
+    keys.delete(normLink);
+    saveUnmergedNormLinks(keys);
+}
+
+export function isUnmergedKey(key: string): boolean {
+    return loadUnmergedNormLinks().has(key);
 }
 
 /**
@@ -46,7 +98,7 @@ export function groupByNormLink(articles: readonly Article[]): DedupGroup[] {
     const order: string[] = [];
     const singles: Article[] = [];
     for (const article of articles) {
-        const key = isDedupLink(article.normLink) ? article.normLink : null;
+        const key = dedupKey(article);
         if (key === null) {
             singles.push(article);
             continue;
@@ -69,7 +121,7 @@ export function groupByNormLink(articles: readonly Article[]): DedupGroup[] {
     }
     const emittedGroups = new Set<string>();
     for (const article of articles) {
-        const key = isDedupLink(article.normLink) ? article.normLink : null;
+        const key = dedupKey(article);
         if (key === null) {
             out.push({ canonical: article, members: [article] });
             continue;
@@ -104,18 +156,35 @@ function flattenMembers(articles: readonly Article[]): Article[] {
     return out;
 }
 
-export function dedupArticles(articles: readonly Article[]): Article[] {
-    return groupByNormLink(flattenMembers(articles)).map(({ canonical, members }) => {
+export function dedupArticles(articles: readonly Article[], unmerged?: ReadonlySet<string>): Article[] {
+    const skip = unmerged ?? loadUnmergedNormLinks();
+    const out: Article[] = [];
+    for (const { canonical, members } of groupByNormLink(flattenMembers(articles))) {
+        const key = dedupKey(canonical);
+        if (key && (skip.has(key) || (isDedupLink(canonical.normLink) && skip.has(canonical.normLink)))) {
+            for (const m of members) {
+                if (m.duplicates) {
+                    const { duplicates: _d, ...rest } = m;
+                    out.push(rest as Article);
+                } else {
+                    out.push(m);
+                }
+            }
+            continue;
+        }
         if (members.length === 1) {
             if (canonical.duplicates) {
                 const { duplicates: _d, ...rest } = canonical;
-                return rest as Article;
+                out.push(rest as Article);
+            } else {
+                out.push(canonical);
             }
-            return canonical;
+            continue;
         }
         const duplicates = members.filter((m) => m.id !== canonical.id);
-        return { ...canonical, duplicates };
-    });
+        out.push({ ...canonical, duplicates });
+    }
+    return out;
 }
 
 /** Total number of feeds/stories represented by a display row. */

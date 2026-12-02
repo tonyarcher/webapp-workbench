@@ -1,11 +1,30 @@
 // B2 smoke: duplicate/cross-post clustering groups same-story rows by normLink.
 import { assert } from './smoke-assert';
+
+const priorLocalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+if (typeof localStorage === 'undefined') {
+    const store = new Map<string, string>();
+    Object.defineProperty(globalThis, 'localStorage', {
+        value: {
+            getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+            setItem: (k: string, v: string) => void store.set(k, String(v)),
+            removeItem: (k: string) => void store.delete(k),
+            clear: () => void store.clear(),
+        },
+        configurable: true,
+        writable: true,
+    });
+}
 import {
     dedupArticles,
     coverageCount,
+    dedupKey,
     groupIsStarred,
     groupIsUnread,
     findInGroups,
+    loadUnmergedNormLinks,
+    remergeNormLink,
+    unmergeNormLink,
     updateGroupMember,
 } from '../src/services/article-dedup';
 import type { Article } from '../src/types';
@@ -118,4 +137,54 @@ function art(overrides: Partial<Article> & { id: string; feedId: string }): Arti
     assert(!groupIsStarred(after[0]!), 'group unstars when starred member is unstarred');
 }
 
+// Unmerge: user can split a merged group back into separate rows.
+{
+    const input = [
+        art({ id: 'a1', feedId: 'f1', normLink: 'example.com/x', hot: 10 }),
+        art({ id: 'a2', feedId: 'f2', normLink: 'example.com/x', hot: 5 }),
+    ];
+    const merged = dedupArticles(input, new Set());
+    assert(merged.length === 1, 'merged by default');
+    const split = dedupArticles(input, new Set(['example.com/x']));
+    assert(split.length === 2, 'unmerged normLink emits separate rows');
+    assert(
+        split.every((a) => !a.duplicates?.length),
+        'unmerged rows have no duplicates',
+    );
+    unmergeNormLink('example.com/x');
+    assert(loadUnmergedNormLinks().has('example.com/x'), 'unmerge persists in scoped storage');
+    const splitByStorage = dedupArticles(input);
+    assert(splitByStorage.length === 2, 'dedupArticles() reads unmerge storage by default');
+    remergeNormLink('example.com/x');
+    assert(!loadUnmergedNormLinks().has('example.com/x'), 'remerge clears persisted key');
+    const mergedAgain = dedupArticles(input);
+    assert(mergedAgain.length === 1, 'remerge restores merged row');
+}
+
+// Near-exact: identical normalized titles group when normLink is missing.
+{
+    const input = [
+        art({ id: 'a1', feedId: 'f1', title: 'Breaking: Major Storm Hits Coastal City', hot: 10 }),
+        art({ id: 'a2', feedId: 'f2', title: 'Breaking:  Major storm hits coastal city!', hot: 5 }),
+    ];
+    const items = dedupArticles(input, new Set());
+    assert(items.length === 1, 'near-exact identical normalized titles group');
+    assert(items[0]!.duplicates?.length === 1, 'near-exact title group keeps duplicate');
+    const key = dedupKey(input[0]!);
+    assert(!!key && key.startsWith('title:'), 'title-based dedup key is generated');
+    const split = dedupArticles(input, new Set([key!]));
+    assert(split.length === 2, 'title-based group can be unmerged by dedup key');
+}
+
+// Short/ambiguous titles do not cluster by title fallback.
+{
+    const items = dedupArticles(
+        [art({ id: 'a1', feedId: 'f1', title: 'Update' }), art({ id: 'a2', feedId: 'f2', title: 'Update' })],
+        new Set(),
+    );
+    assert(items.length === 2, 'short titles do not cluster');
+}
+
 console.log('ok: dedup clustering golden cases');
+if (priorLocalStorage) Object.defineProperty(globalThis, 'localStorage', priorLocalStorage);
+else delete (globalThis as Record<string, unknown>)['localStorage'];

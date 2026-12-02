@@ -1,12 +1,24 @@
-import { coverageCount } from '../../services/article-dedup';
+import { coverageCount, dedupKey, isUnmergedKey, remergeNormLink, unmergeNormLink } from '../../services/article-dedup';
 import type { Article } from '../../types';
 import { el } from './article-list-dom';
 
 export function coverageBadge(article: Article): HTMLElement | null {
     const count = coverageCount(article);
-    if (count < 2) return null;
-    const badge = el('span', 'coverage-badge', `Covered by ${count} feeds`);
-    badge.title = `This story appears in ${count} feeds`;
+    if (count < 2) {
+        const key = dedupKey(article);
+        if (!key || !isUnmergedKey(key)) return null;
+        const btn = el('button', 'coverage-badge coverage-badge-unmerged', 'Unmerged');
+        btn.type = 'button';
+        btn.title = 'This story was unmerged. Click to re-merge duplicates.';
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            remergeNormLink(key);
+            btn.dispatchEvent(new CustomEvent('dedup-unmerge-changed', { bubbles: true, composed: true }));
+        });
+        return btn;
+    }
+    const badge = el('span', 'coverage-badge', `Merged from ${count} sources`);
+    badge.title = `This story is merged from ${count} sources`;
     return badge;
 }
 
@@ -18,6 +30,19 @@ export function duplicateMembers(article: Article, feedTitle: (id: string) => st
     const summary = document.createElement('summary');
     summary.textContent = `${dups.length} other source${dups.length === 1 ? '' : 's'}`;
     details.appendChild(summary);
+    const key = dedupKey(article);
+    if (key) {
+        const actions = el('div', 'dup-actions');
+        const btn = el('button', 'btn', 'Unmerge');
+        btn.type = 'button';
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            unmergeNormLink(key);
+            btn.dispatchEvent(new CustomEvent('dedup-unmerge-changed', { bubbles: true, composed: true }));
+        });
+        actions.appendChild(btn);
+        details.appendChild(actions);
+    }
     const list = document.createElement('ul');
     list.className = 'dup-list';
     for (const dup of dups) {
