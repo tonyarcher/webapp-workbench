@@ -14,6 +14,8 @@ import {
     renderRowHighlights,
     type RowHighlightRenderState,
 } from './article-list-render-highlights';
+import { groupIsStarred, groupIsUnread } from '../../services/article-dedup';
+import { coverageBadge, duplicateMembers } from './article-list-render-dedup';
 import { renderRowExcerpt } from './article-list-render-excerpts';
 import type { ArticleListRenderHost } from './article-list-render';
 import { createLazyMedia } from '../media-image-fallback';
@@ -172,9 +174,10 @@ function cardActions(
 /** Star toggle with its glyph hidden from the name computation. */
 function starButton(article: Article, onStar: (e: Event, article: Article) => void): HTMLButtonElement {
     const button = el('button', 'star');
-    button.setAttribute('aria-label', article.starred ? 'Unstar' : 'Star');
-    button.setAttribute('aria-pressed', String(article.starred));
-    const glyph = el('span', undefined, article.starred ? '★' : '☆');
+    const starred = groupIsStarred(article);
+    button.setAttribute('aria-label', starred ? 'Unstar' : 'Star');
+    button.setAttribute('aria-pressed', String(starred));
+    const glyph = el('span', undefined, starred ? '★' : '☆');
     glyph.setAttribute('aria-hidden', 'true');
     button.appendChild(glyph);
     button.addEventListener('click', (e) => onStar(e, article));
@@ -275,7 +278,7 @@ function detailTitleRow(
     const row = el('div', 'row-top');
     append(
         row,
-        article.read === 0 ? dot() : null,
+        groupIsUnread(article) ? dot() : null,
         popular ? popSpan() : null,
         openButton(article, 'title title-open', onOpen),
         derankButton(article),
@@ -298,11 +301,13 @@ function detailMeta(
     feedTitle: string | undefined,
     link: string | undefined,
     highlight?: RowHighlightRenderState,
+    coverage?: HTMLElement | null,
 ): HTMLElement {
     const meta = el('div', 'meta');
     const minutes = readMinutes(article.content, article.summary);
     const children: Array<Node | null> = [
         showFeed ? feedLabel(feedTitle) : null,
+        coverage ?? null,
         el('span', 'meta-domain', domainOf(article.link)),
         el('span', 'meta-date', formatDate(article.published)),
         minutes > 0 ? el('span', 'meta-time', `${minutes} min read`) : null,
@@ -324,6 +329,7 @@ export function detailRowTemplate(
     onOpen: (e: MouseEvent, article: Article) => void,
     highlight?: RowHighlightRenderState,
     excerpt?: string | null,
+    resolveFeedTitle?: (feedId: string) => string | undefined,
 ): HTMLElement {
     const popular = article.popularity >= 4;
     const link = safeHttpUrl(article.link);
@@ -336,9 +342,10 @@ export function detailRowTemplate(
     const text = el('div', 'detail-text');
     append(text, headsUp(article));
     append(text, detailTitleRow(article, popular, onStar, onOpen));
-    append(text, detailMeta(article, showFeed, feedTitle, link, highlight));
+    append(text, detailMeta(article, showFeed, feedTitle, link, highlight, coverageBadge(article)));
     if (article.summary) text.appendChild(el('div', 'summary', article.summary));
     append(text, renderRowExcerpt(excerpt));
+    append(text, resolveFeedTitle ? duplicateMembers(article, resolveFeedTitle) : null);
     if (highlight?.open) text.appendChild(renderRowHighlights(highlight));
     body.appendChild(text);
     return body;
@@ -358,9 +365,10 @@ export function headlineRowTemplate(
     row.dataset['articleId'] = article.id;
     append(
         row,
-        article.read === 0 ? dot() : null,
+        groupIsUnread(article) ? dot() : null,
         popular ? popSpan() : null,
         showFeed ? feedLabel(feedTitle) : null,
+        coverageBadge(article),
         openButton(article, 'title title-open', onOpen),
         highlightToggle(minutes, highlight),
         el('span', 'headline-date', `${formatDate(article.published)}${minutes > 0 ? ` · ${minutes} min` : ''}`),
@@ -394,7 +402,7 @@ export function cardRowTemplate(
     const image = video ? undefined : articleImage(article, feedIcon);
     const card = el(
         'article',
-        `grid-card ${article.read ? 'read' : ''} ${selected ? 'selected' : ''} ${picked ? 'picked' : ''}`,
+        `grid-card ${!groupIsUnread(article) ? 'read' : ''} ${selected ? 'selected' : ''} ${picked ? 'picked' : ''}`,
     );
     card.dataset['articleId'] = article.id;
     const media = el('div', 'grid-card-media');
@@ -417,7 +425,7 @@ export function cardRowTemplate(
     const body = el('div', 'grid-card-body');
     append(body, headsUp(article));
     const titleRow = el('div', 'grid-card-title-row');
-    append(titleRow, article.read === 0 ? dot() : null);
+    append(titleRow, groupIsUnread(article) ? dot() : null);
     titleRow.appendChild(openButton(article, 'grid-card-title title-open', onOpen));
     body.appendChild(titleRow);
     append(body, renderRowExcerpt(excerpt));
@@ -426,6 +434,7 @@ export function cardRowTemplate(
     append(
         meta,
         showFeed ? feedLabel(feedTitle) : null,
+        coverageBadge(article),
         el('span', 'meta-domain', domainOf(article.link)),
         el('span', 'meta-date', `${formatDate(article.published)}${minutes > 0 ? ` · ${minutes} min` : ''}`),
         qualityBadge(article),
@@ -448,6 +457,7 @@ export function renderRow(host: ArticleListRenderHost, article: Article, showFee
         (e) => host.onRowClick(e, index),
         highlightArgs(host, article.id),
         host.rowExcerpt(article.id),
+        (id) => host.feedTitle(id),
     );
 }
 

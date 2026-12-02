@@ -23,25 +23,64 @@ export async function openArticleAction(host: OpenHost, article: Article) {
     );
 }
 
+function findArticle(items: Article[], id: string): Article | undefined {
+    for (const a of items) {
+        if (a.id === id) return a;
+        const dup = a.duplicates?.find((d) => d.id === id);
+        if (dup) return dup;
+    }
+    return undefined;
+}
+
+function withGroupFlags(a: Article): Article {
+    return a;
+}
+
+function mapArticleById(items: Article[], id: string, patch: Partial<Article>): Article[] {
+    return items.map((a) => {
+        if (a.id === id) return withGroupFlags({ ...a, ...patch });
+        const dups = a.duplicates;
+        if (!dups) return a;
+        const idx = dups.findIndex((d) => d.id === id);
+        if (idx === -1) return a;
+        const nextDups = dups.slice();
+        nextDups[idx] = { ...nextDups[idx]!, ...patch };
+        return withGroupFlags({ ...a, duplicates: nextDups });
+    });
+}
+
 export async function toggleStarAction(host: { items: Article[]; pendingStarIds?: Set<string> }, article: Article) {
     host.pendingStarIds ??= new Set<string>();
-    if (host.pendingStarIds.has(article.id)) return;
-    const current = host.items.find((a) => a.id === article.id) ?? article;
-    const previous = current.starred;
-    const starred = !previous;
-    host.pendingStarIds.add(article.id);
-    host.items = host.items.map((a) => (a.id === article.id ? { ...a, starred } : a));
+    const row =
+        host.items.find((a) => a.id === article.id || a.duplicates?.some((d) => d.id === article.id)) ?? article;
+    const members = [row, ...(row.duplicates ?? [])];
+    const anyStarred = members.some((m) => m.starred);
+    const targets = anyStarred ? members.filter((m) => m.starred) : [findArticle(host.items, article.id) ?? article];
+    const nextStarred = !anyStarred;
+    const pending = targets.filter((m) => !host.pendingStarIds!.has(m.id));
+    if (pending.length === 0) return;
+    for (const m of pending) host.pendingStarIds!.add(m.id);
+    const prev = new Map(pending.map((m) => [m.id, m.starred]));
+    for (const m of pending) host.items = mapArticleById(host.items, m.id, { starred: nextStarred });
     try {
-        if (!(await toggleStar(article.id, starred))) {
-            host.items = host.items.map((a) => (a.id === article.id ? { ...a, starred: previous } : a));
-        }
+        const results = await Promise.all(pending.map((m) => toggleStar(m.id, nextStarred)));
+        results.forEach((ok, i) => {
+            if (!ok) {
+                const m = pending[i]!;
+                host.items = mapArticleById(host.items, m.id, { starred: prev.get(m.id) ?? !nextStarred });
+            }
+        });
     } finally {
-        host.pendingStarIds.delete(article.id);
+        for (const m of pending) host.pendingStarIds!.delete(m.id);
     }
 }
 
 export async function markShownReadAction(host: { items: Article[]; hideRead: boolean; reset(): Promise<void> }) {
-    const ids = host.items.filter((a) => a.read === 0).map((a) => a.id);
+    const ids: string[] = [];
+    for (const a of host.items) {
+        if (a.read === 0) ids.push(a.id);
+        for (const dup of a.duplicates ?? []) if (dup.read === 0) ids.push(dup.id);
+    }
     if (!ids.length) return;
     const ok = await markShownRead(ids);
     if (!ok) return;

@@ -23,32 +23,55 @@ import {
 } from './article-list-helpers';
 import type { Article, ArticleSort, Feed, ListViewType, View } from '../../types';
 
+function withGroupFlags(a: Article): Article {
+    return a;
+}
+
+function patchArticleInItems(
+    items: Article[],
+    id: string,
+    patch: Partial<Article>,
+): { items: Article[]; changed: boolean } {
+    let changed = false;
+    const next = items.map((a) => {
+        if (a.id === id) {
+            const same = Object.entries(patch).every(([k, v]) => (a as any)[k] === v);
+            if (same) return withGroupFlags(a);
+            changed = true;
+            return withGroupFlags({ ...a, ...patch });
+        }
+        const dups = a.duplicates;
+        if (!dups) return a;
+        const idx = dups.findIndex((d) => d.id === id);
+        if (idx === -1) return a;
+        const same = Object.entries(patch).every(([k, v]) => (dups[idx] as any)[k] === v);
+        if (same) return a;
+        changed = true;
+        const nextDups = dups.slice();
+        nextDups[idx] = { ...nextDups[idx]!, ...patch };
+        return withGroupFlags({ ...a, duplicates: nextDups });
+    });
+    return { items: changed ? next : items, changed };
+}
+
 export function onArticleStarred(host: any, e: Event): void {
     const { id, starred } = (e as CustomEvent<{ id: string; starred: boolean }>).detail;
-    let changed = false;
-    host.items = host.items.map((a: Article) => {
-        if (a.id === id && a.starred !== starred) {
-            changed = true;
-            return { ...a, starred };
-        }
-        return a;
-    });
-    if (changed) host.requestUpdate();
+    const res = patchArticleInItems(host.items, id, { starred });
+    if (res.changed) {
+        host.items = res.items;
+        host.requestUpdate();
+    }
 }
 
 export function onArticleRead(host: any, e: Event): void {
     const detail = (e as CustomEvent<string | { id: string; read: 0 | 1 }>).detail;
     const id = typeof detail === 'string' ? detail : detail.id;
     const read = typeof detail === 'string' ? 1 : detail.read;
-    let changed = false;
-    host.items = host.items.map((a: Article) => {
-        if (a.id === id && a.read !== read) {
-            changed = true;
-            return { ...a, read };
-        }
-        return a;
-    });
-    if (changed) host.requestUpdate();
+    const res = patchArticleInItems(host.items, id, { read: read as 0 | 1 });
+    if (res.changed) {
+        host.items = res.items;
+        host.requestUpdate();
+    }
 }
 
 export function syncInterestingCount(host: any, changed: Map<string, unknown>): void {

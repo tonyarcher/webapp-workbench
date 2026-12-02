@@ -7,10 +7,14 @@ import type { Article } from '../../types';
 
 /** Ids of unread articles above `firstIndex`: what mark-on-scroll claims. */
 export function unreadIdsBefore(items: Article[], firstIndex: number): string[] {
-    return items
-        .slice(0, Math.max(0, firstIndex))
-        .filter((a) => a.read === 0)
-        .map((a) => a.id);
+    const ids: string[] = [];
+    for (const a of items.slice(0, Math.max(0, firstIndex))) {
+        if (a.read === 0) ids.push(a.id);
+        for (const dup of a.duplicates ?? []) {
+            if (dup.read === 0) ids.push(dup.id);
+        }
+    }
+    return ids;
 }
 
 interface MarkAboveHost {

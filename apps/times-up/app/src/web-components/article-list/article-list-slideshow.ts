@@ -6,6 +6,7 @@ import {
     toggleStar,
     unsaveForLater,
 } from '../../mutations';
+import { groupIsStarred } from '../../services/article-dedup';
 import { fetchSavedArticlesList } from '../../query';
 import { authEpoch } from '../../services/auth';
 import { toastApiError } from '../../services/toast';
@@ -103,17 +104,35 @@ export async function markSlideshowRead(host: SlideshowHost, article: Article | 
     }
 }
 
+function patchItemById(items: Article[], id: string, patch: Partial<Article>): Article[] {
+    return items.map((a) => {
+        if (a.id === id) return { ...a, ...patch };
+        const dups = a.duplicates;
+        if (!dups) return a;
+        const idx = dups.findIndex((d) => d.id === id);
+        if (idx === -1) return a;
+        const nextDups = dups.slice();
+        nextDups[idx] = { ...nextDups[idx]!, ...patch };
+        return { ...a, duplicates: nextDups };
+    });
+}
+
 export async function toggleSlideshowStar(host: SlideshowHost): Promise<void> {
     const article = currentSlideshowArticle(host);
     if (!article) return;
-    const next = !article.starred;
-    host.items = host.items.map((a) => (a.id === article.id ? { ...a, starred: next } : a));
-    const ok = await toggleStar(article.id, next);
-    if (!ok) {
-        host.items = host.items.map((a) => (a.id === article.id ? { ...a, starred: !next } : a));
-    } else {
-        window.dispatchEvent(new CustomEvent('article-starred', { detail: { id: article.id, starred: next } }));
-    }
+    const row =
+        host.items.find((a) => a.id === article.id || a.duplicates?.some((d) => d.id === article.id)) ?? article;
+    const members = [row, ...(row.duplicates ?? [])];
+    const anyStarred = groupIsStarred(row);
+    const targets = anyStarred ? members.filter((m) => m.starred) : [article];
+    const next = !anyStarred;
+    for (const m of targets) host.items = patchItemById(host.items, m.id, { starred: next });
+    const results = await Promise.all(targets.map((m) => toggleStar(m.id, next)));
+    results.forEach((ok, i) => {
+        if (!ok) host.items = patchItemById(host.items, targets[i]!.id, { starred: !next });
+        else
+            window.dispatchEvent(new CustomEvent('article-starred', { detail: { id: targets[i]!.id, starred: next } }));
+    });
 }
 
 export async function toggleSlideshowRead(host: SlideshowHost): Promise<void> {

@@ -7,6 +7,7 @@ import { applyResumeAction, insertArticleForReveal } from './article-list-target
 import { folderFeedsOf, virtualizerOptionsFor } from './article-list-helpers';
 import { fetchLibrary, libraryKey, queryClient } from '../../query';
 import { clearSelectionAction } from './article-list-selection';
+import { dedupArticles } from '../../services/article-dedup';
 import { partitionPriorityArticles } from '../../services/priority-inbox';
 import { activeSnoozedIds, loadSnoozed } from '../../services/snooze';
 
@@ -102,6 +103,7 @@ export async function runLoad(host: LoadingHost, gen: number): Promise<void> {
         host.items = host.items.filter((article) => !snoozed.has(article.id));
         applyPriorityFilter(host);
         if (host.deepLinkArticle) host.items = insertArticleForReveal(host.items, host.deepLinkArticle, host.sort);
+        host.items = dedupArticles(host.items);
         applyResumeAction(host as never);
     } catch (err) {
         console.error('article page load failed', err);

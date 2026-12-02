@@ -70,6 +70,8 @@ export interface Article {
     clusterGrowth?: number | undefined;
     /** Per-reader affinity boost used by NEED ranking/headsup metadata. */
     affinity?: number | undefined;
+    /** Other same-story members grouped under this canonical row (B2 dedup). */
+    duplicates?: Article[] | undefined;
     /** Server-backed saved/board body to load on open, never on list paint. */
     snapshotSource?: SnapshotSource | undefined;
 }

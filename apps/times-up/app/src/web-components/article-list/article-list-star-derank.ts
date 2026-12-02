@@ -1,4 +1,5 @@
 import { noteDerank } from '../../mutations';
+import { groupIsStarred } from '../../services/article-dedup';
 import { isDeranked } from '../../services/interesting-settings';
 import { toggleStarAction } from './article-list-actions';
 import type { Article } from '../../types';
@@ -11,7 +12,7 @@ export interface StarDerankHost {
 
 export async function onStarAction(host: StarDerankHost, e: Event, article: Article): Promise<void> {
     e.stopPropagation();
-    if (!article.starred) {
+    if (!groupIsStarred(article)) {
         // Starring clears a "not interesting" mark.
         noteDerank(article.id, article.title, false);
     }
@@ -28,7 +29,16 @@ export function onToggleDerankAction(host: StarDerankHost, e: Event): void {
 
 /** Deranking clears a star. */
 function clearStarOnDerank(host: StarDerankHost, id: string): void {
-    const item = host.items.find((a) => a.id === id);
+    let item = host.items.find((a) => a.id === id);
+    if (!item) {
+        for (const a of host.items) {
+            const dup = a.duplicates?.find((d) => d.id === id);
+            if (dup) {
+                item = dup;
+                break;
+            }
+        }
+    }
     if (item?.starred) {
         void toggleStarAction(host as never, item);
     }

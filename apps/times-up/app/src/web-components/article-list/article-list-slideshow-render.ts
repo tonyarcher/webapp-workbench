@@ -1,4 +1,5 @@
 import { noteOriginal, noteShare } from '../../mutations';
+import { groupIsStarred } from '../../services/article-dedup';
 import { sanitizeHtml, safeHttpUrl } from '../../services/parser';
 import { articleVideo } from '../../services/video';
 import { domainOf, formatDate, readMinutes } from '../../util';
@@ -286,8 +287,8 @@ export function renderSlideshow(host: SlideshowRenderHost, actions: SlideshowRen
     actionsBar.appendChild(next);
     actionsBar.appendChild(
         actionButton(
-            article.starred ? 'btn starred' : 'btn',
-            article.starred ? '★ Unstar' : '☆ Star',
+            groupIsStarred(article) ? 'btn starred' : 'btn',
+            groupIsStarred(article) ? '★ Unstar' : '☆ Star',
             actions.toggleStar,
         ),
     );

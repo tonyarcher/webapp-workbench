@@ -5,6 +5,7 @@ import { canUndoCatchUp, runCatchUpAction, setCatchUpBudget, undoCatchUpAction }
 import { interestingWordMapOf } from './article-list-interesting';
 import type { ArticleSort, ListViewType } from '../../types';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
+import { groupIsUnread } from '../../services/article-dedup';
 import { append, el } from './article-list-dom';
 import type { ArticleListRenderHost } from './article-list-render';
 import { renderCardRow, renderHeadlineRow, renderRow } from './article-list-render-rows';
@@ -370,7 +371,7 @@ function renderScrollFooter(host: ArticleListRenderHost): Array<Node | null> {
     if (!host.loading && host.items.length) {
         const markEnd = el('div', 'mark-end');
         const markBtn = el('button', 'mark-end-btn', 'Mark shown as read');
-        markBtn.disabled = !host.items.some((a) => a.read === 0);
+        markBtn.disabled = !host.items.some((a) => groupIsUnread(a));
         markBtn.addEventListener('click', host.onMarkShownRead.bind(host));
         markEnd.appendChild(markBtn);
         nodes.push(markEnd);

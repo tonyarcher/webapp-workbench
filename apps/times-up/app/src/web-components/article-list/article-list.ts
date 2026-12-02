@@ -256,15 +256,12 @@ export class ArticleList extends HTMLElement implements ReactiveControllerHost {
         defineReactive(this, 'savedArticleIds', new Set<string>());
         defineReactive(this, 'activeRefreshKeys', [] as string[]);
     }
-
     addController(controller: ReactiveController): void {
         this.controllers.add(controller);
     }
-
     removeController(controller: ReactiveController): void {
         this.controllers.delete(controller);
     }
-
     requestUpdate(name?: string, oldValue?: unknown): void {
         if (name !== undefined && !this.changedProperties.has(name)) this.changedProperties.set(name, oldValue);
         if (this.updatePending || !this.isConnected) return;
@@ -374,7 +371,6 @@ export class ArticleList extends HTMLElement implements ReactiveControllerHost {
     onFeedsRefreshed = () => onFeedsRefreshedAction(this as never);
     onKeyDown = (e: KeyboardEvent) => handleKeyDown(this as never, e);
     onToggleDerank = (e: Event) => onToggleDerankAction(this as never, e);
-
     willUpdate(changed: Map<string, unknown>): void {
         if (changed.has('view')) {
             this.dwell.flushViewChange();
@@ -388,7 +384,6 @@ export class ArticleList extends HTMLElement implements ReactiveControllerHost {
             this.virtualizer._willUpdate();
         }
     }
-
     updated(changed: Map<string, unknown>): void {
         if (!this.firstPaintDone) {
             this.firstPaintDone = true;
@@ -406,11 +401,9 @@ export class ArticleList extends HTMLElement implements ReactiveControllerHost {
     interestingActive(): boolean {
         return interestingActiveFor(this.view);
     }
-
     onRetryLibrary(): void {
         onRetryLibraryHost();
     }
-
     onScroll = () => {
         onScrollHost(this);
     };
@@ -430,11 +423,9 @@ export class ArticleList extends HTMLElement implements ReactiveControllerHost {
     async reset(): Promise<void> {
         await resetList(this as never);
     }
-
     onRetryArticles(): void {
         void resetList(this as never);
     }
-
     onUndoMute(): void {
         onUndoMuteHost();
     }
@@ -514,7 +505,6 @@ export class ArticleList extends HTMLElement implements ReactiveControllerHost {
     async onBulkStar(): Promise<void> {
         await bulkStarAction(this as never);
     }
-
     onSaveArticle = (article: Article): Promise<void> => toggleArticleSavedAction(this as never, article);
     onSavedArticlesChanged = (): void => void refreshSavedArticles(this as never);
 
@@ -522,7 +512,6 @@ export class ArticleList extends HTMLElement implements ReactiveControllerHost {
         bulkDerankAction(this as never);
         this.requestUpdate();
     }
-
     onToggleAdvanced = (e: Event): void => toggleAdvancedAction(this as never, e);
     onAdvancedUnread = (e: Event): void => advancedUnreadAction(this as never, e);
     onAdvancedMarkScroll = (e: Event): void => advancedMarkScrollAction(this as never, e);
@@ -530,7 +519,6 @@ export class ArticleList extends HTMLElement implements ReactiveControllerHost {
     onApplyAllViews(): void {
         applyAllViewsAction(this);
     }
-
     onSearchQuery = (q: string): void => onSearchQueryAction(this, q);
     onSearchScope = (scope: string): void => onSearchScopeAction(this, scope);
 
@@ -553,7 +541,6 @@ export class ArticleList extends HTMLElement implements ReactiveControllerHost {
     async onStar(e: Event, article: Article): Promise<void> {
         await onStarAction(this as never, e, article);
     }
-
     onInterestingStrictness(e: Event): void {
         onInterestingStrictnessHost(this, e);
     }

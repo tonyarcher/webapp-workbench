@@ -20,6 +20,8 @@ export interface ListenerHost extends LayoutHost {
     onToggleDerank: (e: Event) => void;
     addEventListener(type: 'toggle-derank', listener: (e: Event) => void): void;
     removeEventListener(type: 'toggle-derank', listener: (e: Event) => void): void;
+    addEventListener(type: 'open-article-member', listener: (e: Event) => void): void;
+    removeEventListener(type: 'open-article-member', listener: (e: Event) => void): void;
 }
 
 /** Window events every list instance follows, paired with the handler field. */
@@ -36,11 +38,26 @@ const WINDOW_LISTENERS = [
     ['highlights-enabled-changed', 'onHighlightsEnabledChanged'],
 ] as const;
 
+const memberOpenHandlers = new WeakMap<object, (e: Event) => void>();
+
+function onOpenArticleMember(host: ListenerHost): (e: Event) => void {
+    let h = memberOpenHandlers.get(host);
+    if (!h) {
+        h = (e: Event) => {
+            const a = (e as CustomEvent<{ article: { id: string } }>).detail?.article;
+            if (a) void (host as unknown as { openArticle(a: unknown): Promise<void> }).openArticle(a);
+        };
+        memberOpenHandlers.set(host, h);
+    }
+    return h;
+}
+
 export function attachHostListeners(host: ListenerHost): void {
     for (const [type, key] of WINDOW_LISTENERS) {
         window.addEventListener(type, host[key] as EventListener);
     }
     host.addEventListener('toggle-derank', host.onToggleDerank);
+    host.addEventListener('open-article-member', onOpenArticleMember(host));
     host.dwell.start();
 }
 
@@ -49,6 +66,8 @@ export function detachHostListeners(host: ListenerHost): void {
         window.removeEventListener(type, host[key] as EventListener);
     }
     host.removeEventListener('toggle-derank', host.onToggleDerank);
+    const h = memberOpenHandlers.get(host);
+    if (h) host.removeEventListener('open-article-member', h);
 }
 
 export interface TeardownHost extends ListenerHost {
