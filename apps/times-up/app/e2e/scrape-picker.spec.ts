@@ -58,7 +58,7 @@ test('Organize previews and follows a watched page', async ({ page }) => {
 
     await page.goto('/#/settings/organize');
     await page.getByLabel('Page URL').fill('https://example.com/blog');
-    await page.getByRole('button', { name: 'Preview' }).click();
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
     await expect(page.getByText('1 strategies found.')).toBeVisible();
     expect(previewBody).toContain('https://example.com/blog');
 

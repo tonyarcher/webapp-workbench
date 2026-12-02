@@ -95,9 +95,11 @@ test('finishing every queued article records one kept session', async ({ page })
         await dialog.getByRole('button', { name: 'Back', exact: true }).click();
     }
     await expect(page.getByRole('heading', { name: 'Session complete' })).toBeVisible();
-    const streak = await page.evaluate(
-        () => JSON.parse(localStorage.getItem('times-up:focus-streak') ?? '{}') as { kept?: number },
-    );
+    const streak = await page.evaluate(() => {
+        const key =
+            Object.keys(localStorage).find((entry) => entry.endsWith(':focus-streak')) ?? 'times-up:focus-streak';
+        return JSON.parse(localStorage.getItem(key) ?? '{}') as { kept?: number };
+    });
     expect(streak.kept).toBe(1);
 });
 

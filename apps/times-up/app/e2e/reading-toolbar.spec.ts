@@ -27,14 +27,25 @@ test('the list toolbar applies its own reading settings to all views', async ({ 
     await page.getByRole('button', { name: 'Advanced' }).click();
     await page.getByRole('button', { name: 'Apply this view to all views' }).click();
 
-    const stored = await page.evaluate(() => ({
-        defaults: JSON.parse(localStorage.getItem('times-up:default-view-settings') ?? 'null') as {
-            listView: string;
-            sort: string;
-            pageSize: number;
-        } | null,
-        perView: localStorage.getItem('times-up:view-settings'),
-    }));
+    const stored = await page.evaluate(() => {
+        const defaultsKey =
+            Object.keys(localStorage).find((key) => key.endsWith(':default-view-settings')) ??
+            'times-up:default-view-settings';
+        return {
+            defaults: JSON.parse(localStorage.getItem(defaultsKey) ?? 'null') as {
+                listView: string;
+                sort: string;
+                pageSize: number;
+            } | null,
+            perView:
+                localStorage.getItem('times-up:view-settings') ??
+                Object.keys(localStorage)
+                    .filter((key) => key.endsWith(':view-settings') && !key.endsWith(':default-view-settings'))
+                    .map((key) => localStorage.getItem(key))
+                    .find((value) => value !== null) ??
+                null,
+        };
+    });
     expect(stored.defaults).not.toBeNull();
     expect(stored.defaults!.listView).toBe('detailed');
     expect(stored.defaults!.sort).toBe('oldest');

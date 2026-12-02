@@ -115,9 +115,9 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
    (`feat:`, `fix:`, `chore:`, `test:`, `docs:`, `refactor:`). Stage files explicitly.
    Do not push, deploy, or ship unless the user explicitly asks. Keep fixing and re-reviewing
    until `APPROVE` before committing. Do not dismiss a blocking failure as pre-existing to avoid
-   fixing it; if it blocks a gate, the build, or CI, fix it or escalate with evidence. If the user
-   explicitly overrides (for example, says to deploy or commit without `APPROVE`), follow the
-   explicit request and state the override in the summary.
+   fixing it; if it blocks a gate, the build, or CI, fix it or escalate with evidence. Never use
+   `git push --no-verify`. If the user explicitly overrides (for example, says to deploy or
+   commit without `APPROVE`), follow the explicit request and state the override in the summary.
 6. `AGENTS.md` files may be
    updated to stay in sync with the code — but never to dodge the work. Do not
    weaken a documented rule or floor instead of meeting it. Change the code
