@@ -25,6 +25,7 @@ class ApiRootController {
         model.add(Link.of("/library/feeds", "library-feeds"))
         model.add(Link.of("/library/folders", "library-folders"))
         model.add(Link.of("/opml", "opml"))
+        model.add(Link.of("/bundles", "bundles"))
         model.add(Link.of("/ai/status", "ai-status"))
         model.add(Link.of("/v3/api-docs", "api-docs"))
         model.add(Link.of("/swagger-ui.html", "swagger-ui"))

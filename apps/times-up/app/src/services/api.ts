@@ -36,6 +36,7 @@ export {
     deleteSavedSearch,
     exportOpml,
     extractArticle,
+    fetchBundles,
     fetchArticleBody,
     fetchArticlesPage,
     fetchFrontPage,
@@ -46,6 +47,7 @@ export {
     getLibraryCounts,
     getLibraryFeeds,
     getLibraryFolders,
+    importBundle,
     importOpmlXml,
     migrateLibrary,
     readAll,
@@ -68,6 +70,8 @@ export {
     updateSavedSearch,
     type FeedDuplicateFeedJson,
     type FeedDuplicateGroupJson,
+    type BundleFeedJson,
+    type BundleJson,
     type FeedMergeJson,
 } from './api-domains';
 export {

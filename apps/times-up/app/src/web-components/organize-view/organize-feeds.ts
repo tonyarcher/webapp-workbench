@@ -15,12 +15,15 @@ import {
     fetchArticlesPage,
     fetchBoardEntries,
     fetchBoards,
+    fetchBundles,
     fetchFeedDuplicates,
+    importBundle,
     mergeFeeds,
     previewScrape,
     addScrapeSource,
     setBoardNote,
     updateArticleState,
+    type BundleJson,
     type DiscoveredFeed,
     type FeedDuplicateGroupJson,
 } from '../../services/api';
@@ -45,6 +48,8 @@ let scrapeStatus = '';
 let strategyCount = 0;
 let dupGroups: FeedDuplicateGroupJson[] = [];
 let dupStatus = '';
+let bundles: BundleJson[] = [];
+let bundlesStatus = '';
 
 async function fetchAllStarredArticles() {
     const out: Array<{
@@ -85,6 +90,8 @@ export function clearFeedTools(): void {
     strategyCount = 0;
     dupGroups = [];
     dupStatus = '';
+    bundles = [];
+    bundlesStatus = '';
 }
 
 export function renderFeedTools(host: FeedToolsHost): HTMLElement {
@@ -353,6 +360,58 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
     tools.append(importBtn, fmt, exportBtn, file);
     section.append(tools);
 
+    const starter = element('div', 'feed-bundles');
+    starter.append(element('h4', undefined, 'Starter packs'));
+    starter.append(element('p', 'intro', 'Curated bundles you can preview and import. No tracking, no ratings.'));
+    const loadBundles = element('button', 'btn', bundles.length ? 'Refresh packs' : 'Browse packs');
+    loadBundles.addEventListener('click', async () => {
+        bundlesStatus = 'Loading packs…';
+        await host.reload();
+        try {
+            bundles = await fetchBundles();
+            bundlesStatus = bundles.length ? '' : 'No packs available.';
+        } catch (err) {
+            bundlesStatus = err instanceof Error ? err.message : 'Could not load packs';
+        }
+        await host.reload();
+    });
+    starter.append(loadBundles);
+    if (bundlesStatus) starter.append(element('p', 'status', bundlesStatus));
+    for (const bundle of bundles) {
+        const card = element('div', 'bundle-card');
+        card.append(element('p', 'bundle-title', bundle.title));
+        card.append(
+            element('p', 'bundle-meta', `${bundle.topic} · ${bundle.feedCount} feeds · updated ${bundle.updatedAt}`),
+        );
+        card.append(element('p', 'bundle-desc', bundle.description));
+        card.append(element('p', 'bundle-notes', `Update notes: ${bundle.updateNotes}`));
+        const list = element('ul', 'bundle-feeds');
+        for (const feed of bundle.feeds.slice(0, 8)) {
+            const li = element('li');
+            li.textContent = feed.htmlUrl ? `${feed.title} — ${feed.htmlUrl}` : feed.title;
+            list.append(li);
+        }
+        card.append(list);
+        const importBtn = element('button', 'btn primary', 'Import pack');
+        importBtn.addEventListener('click', async () => {
+            importBtn.disabled = true;
+            try {
+                const result = await importBundle(bundle.id);
+                host.status(
+                    `Imported ${bundle.title}: ${result.addedFeeds} added, ${result.subscribedFeeds} subscribed.`,
+                );
+                await syncAllFeeds();
+                await host.reload();
+            } catch (err) {
+                host.status(err instanceof Error ? err.message : 'Could not import pack', true);
+            } finally {
+                importBtn.disabled = false;
+            }
+        });
+        card.append(importBtn);
+        starter.append(card);
+    }
+    section.append(starter);
     const dupes = element('div', 'feed-dupes');
     dupes.append(element('h4', undefined, 'Duplicate subscriptions'));
     const findDupes = element('button', 'btn', 'Find duplicates');

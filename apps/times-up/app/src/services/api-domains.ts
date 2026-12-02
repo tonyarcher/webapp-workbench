@@ -503,4 +503,32 @@ export async function buildEdition(windowHours: number, sectionCount: number): P
     }
 }
 
+// ---- bundles (D5 starter packs) ----
+
+export interface BundleFeedJson {
+    title: string;
+    xmlUrl: string;
+    htmlUrl?: string | null;
+}
+
+export interface BundleJson {
+    id: string;
+    title: string;
+    description: string;
+    topic: string;
+    updatedAt: string;
+    updateNotes: string;
+    feeds: BundleFeedJson[];
+    feedCount: number;
+}
+
+export async function fetchBundles(): Promise<BundleJson[]> {
+    const res = (await apiFetch('/bundles')) as { bundles?: BundleJson[] };
+    return Array.isArray(res.bundles) ? res.bundles : [];
+}
+
+export async function importBundle(id: string): Promise<OpmlImportResult> {
+    return apiFetch(`/bundles/${encodeURIComponent(id)}/import`, { method: 'POST' }) as Promise<OpmlImportResult>;
+}
+
 export * from './api-boards';
