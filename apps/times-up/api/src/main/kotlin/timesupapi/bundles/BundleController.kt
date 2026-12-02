@@ -48,12 +48,7 @@ internal fun buildBundleOpml(def: BundleDef): String {
     for (f in def.feeds) {
         val text = escXml(f.title)
         val html = escXml(f.htmlUrl.orEmpty())
-        lines.add(
-            "  <outline type=\"rss\" text=\"" + text + "\" title=\"" + text + "\" xmlUrl=\"" + escXml(f.xmlUrl) +
-                "\" htmlUrl=\"" +
-                html +
-                "\"/>",
-        )
+        lines.add("""  <outline type="rss" text="$text" title="$text" xmlUrl="${escXml(f.xmlUrl)}" htmlUrl="$html"/>""")
     }
     lines.add("</body>")
     lines.add("</opml>")
