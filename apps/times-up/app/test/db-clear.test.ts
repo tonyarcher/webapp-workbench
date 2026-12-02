@@ -1,16 +1,22 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { clearClientDb, closeDb, getDb } from '../src/db/db-base';
+import { clearClientDb, closeDb, getDb, setActiveAccount } from '../src/db/db-base';
 
 function openCurrentDatabase(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open('times-up', 5);
+        const request = indexedDB.open('times-up:test-user', 5);
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
     });
 }
 
 describe('client database clearing', () => {
+    beforeEach(() => {
+        setActiveAccount('test-user');
+    });
+    afterEach(() => {
+        setActiveAccount(null);
+    });
     it('makes database opens wait for an in-progress clear', async () => {
         const original = globalThis.BroadcastChannel;
         class QuietChannel {
@@ -23,7 +29,7 @@ describe('client database clearing', () => {
             const opening = getDb();
             await clearing;
             const db = await opening;
-            expect(db.name).to.equal('times-up');
+            expect(db.name).to.equal('times-up:test-user');
             await closeDb();
         } finally {
             Object.defineProperty(globalThis, 'BroadcastChannel', { value: original, configurable: true });

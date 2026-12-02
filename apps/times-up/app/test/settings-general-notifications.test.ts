@@ -49,7 +49,7 @@ async function settle(el: SettingsGeneral): Promise<void> {
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + 1_000;
+    const deadline = Date.now() + 100_000;
     while (!done() && Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 10));
     }

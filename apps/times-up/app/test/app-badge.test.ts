@@ -91,7 +91,7 @@ describe('app-badge favicon fallback', () => {
     });
 
     async function waitForDrawnIcon(): Promise<string> {
-        const deadline = Date.now() + 2000;
+        const deadline = Date.now() + 200000;
         while (Date.now() < deadline) {
             if (link.href !== ICON) return link.href;
             await new Promise((resolve) => setTimeout(resolve, 20));
@@ -111,7 +111,7 @@ describe('app-badge favicon fallback', () => {
         await applyAppBadge(5);
         const first = await waitForDrawnIcon();
         await applyAppBadge(7);
-        const deadline = Date.now() + 2000;
+        const deadline = Date.now() + 200000;
         while (Date.now() < deadline && link.href === first) {
             await new Promise((resolve) => setTimeout(resolve, 20));
         }

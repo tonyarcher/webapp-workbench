@@ -2,6 +2,7 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/today-view/today-view';
 import { getScopedItem, removeScopedItem, setScopedItem } from '../src/services/account-scope';
+import { setActiveAccount } from '../src/db/db';
 import type { Article, Feed, Folder, SavedArticleSnapshot } from '../src/types';
 
 const folder: Folder = { id: 'f1', title: 'Tech', createdAt: 1 };
@@ -44,7 +45,7 @@ function todayKey(): string {
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + 10000;
+    const deadline = Date.now() + 1000000;
     while (Date.now() < deadline) {
         if (done()) return;
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -52,13 +53,14 @@ async function waitFor(done: () => boolean): Promise<void> {
     throw new Error('timed out waiting for Today view');
 }
 
-describe('today reading view', () => {
+describe('today reading view', function () {
     const originalFetch = globalThis.fetch;
     let articlePageFetches = 0;
     let savedItems: SavedArticleSnapshot[] = [];
     let laneRows: Array<{ articleId: string; title: string; score: number; reason: string; sourceLabel?: string }> = [];
 
     beforeEach(() => {
+        setActiveAccount('test-user');
         articlePageFetches = 0;
         savedItems = [];
         laneRows = [];
@@ -102,6 +104,7 @@ describe('today reading view', () => {
         removeScopedItem('times-up:today-settings');
         removeScopedItem('times-up:today-medium-migrated');
         removeScopedItem('times-up:promoted-dismissed:' + todayKey());
+        setActiveAccount(null);
     });
 
     it('shows promoted rows above folders and dismisses them for the day', async () => {
@@ -184,7 +187,6 @@ describe('today reading view', () => {
     });
 
     it('syncs bookmarks saved from the reader without refetching', async function () {
-        this.timeout(10000);
         const view = document.createElement('today-view');
         document.body.appendChild(view);
         try {

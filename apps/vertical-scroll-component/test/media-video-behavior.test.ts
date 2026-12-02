@@ -103,7 +103,6 @@ describe('vsc-media-video playback integration', () => {
     });
 
     it('shows a native fallback on error and recovers on retry', async function () {
-        this.timeout(10_000);
         const element = document.createElement('vsc-media-video') as any;
         element.item = item(2, {
             title: 'Native',

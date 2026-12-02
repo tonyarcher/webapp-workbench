@@ -1,6 +1,6 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { clearSavedArticles, getSavedArticles, putSavedArticle } from '../src/db/db';
+import { clearSavedArticles, getSavedArticles, putSavedArticle, setActiveAccount } from '../src/db/db';
 import { fetchSavedArticlesList } from '../src/query';
 import type { SavedArticleSnapshot } from '../src/types';
 
@@ -19,10 +19,15 @@ const localItem: SavedArticleSnapshot = {
 describe('saved article cache refresh', () => {
     const originalFetch = globalThis.fetch;
 
+    beforeEach(() => {
+        setActiveAccount('test-user');
+    });
+
     afterEach(async () => {
         globalThis.fetch = originalFetch;
         localStorage.removeItem('times-up.auth.tokens');
         await clearSavedArticles();
+        setActiveAccount(null);
     });
 
     it('replaces the cache atomically while preserving local-only snapshots', async () => {

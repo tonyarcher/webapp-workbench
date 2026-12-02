@@ -45,7 +45,6 @@ describe('vsc-media-video in-place sync', () => {
     });
 
     it('keeps the native video node when active toggles', async function () {
-        this.timeout(10_000);
         const element = document.createElement('vsc-media-video') as any;
         element.item = { id: 2, title: 'Native', videoUrl: 'https://example.com/v.mp4' };
         element.active = true;

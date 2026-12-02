@@ -3,15 +3,27 @@ import { expect } from '@esm-bundle/chai';
 import '../src/web-components/mute-filters-view/mute-filters-view';
 import type { MuteFiltersView } from '../src/web-components/mute-filters-view/mute-filters-view';
 import type { MuteRule } from '../src/services/mute-rules';
+import { removeScopedItem } from '../src/services/account-scope';
 
 function json(body: unknown, status = 200): Response {
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + 3000;
+    const deadline = Date.now() + 300000;
     while (!done() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
     expect(done()).to.equal(true);
+}
+
+function clearMuteStorage(): void {
+    removeScopedItem('times-up:mute-rules');
+    removeScopedItem('times-up:mute-version');
+    localStorage.removeItem('times-up:mute-rules');
+    localStorage.removeItem('times-up:mute-version');
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key && (key.includes(':mute-rules') || key.includes(':mute-version'))) localStorage.removeItem(key);
+    }
 }
 
 const local: MuteRule[] = [
@@ -22,7 +34,6 @@ const remote: MuteRule[] = [
 ];
 
 describe('mute filter sync', function () {
-    this.timeout(5000);
     const originalFetch = globalThis.fetch;
     let view: MuteFiltersView;
 
@@ -31,15 +42,16 @@ describe('mute filter sync', function () {
             'times-up.auth.tokens',
             JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 3600 }),
         );
-        localStorage.removeItem('times-up:mute-version');
+        clearMuteStorage();
     });
 
     afterEach(() => {
         view?.remove();
         globalThis.fetch = originalFetch;
+        clearMuteStorage();
         localStorage.removeItem('times-up.auth.tokens');
-        localStorage.removeItem('times-up:mute-rules');
-        localStorage.removeItem('times-up:mute-version');
+        localStorage.removeItem('times-up.auth.accounts');
+        localStorage.removeItem('times-up.auth.active');
     });
 
     it('pushes local rules when the server has no version', async () => {

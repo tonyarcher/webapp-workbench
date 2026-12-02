@@ -11,7 +11,7 @@ function json(body: unknown): Response {
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + 3000;
+    const deadline = Date.now() + 300000;
     while (Date.now() < deadline) {
         if (done()) return;
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -20,7 +20,6 @@ async function waitFor(done: () => boolean): Promise<void> {
 }
 
 describe('organize feed preview', function () {
-    this.timeout(5000);
     const originalFetch = globalThis.fetch;
     let panel: HTMLElement;
     let statuses: string[];

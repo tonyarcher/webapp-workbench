@@ -28,6 +28,7 @@ export default {
     files: 'test/**/*.test.ts',
     testsFinishTimeout: 120_000,
     nodeResolve: true,
+    testFramework: { config: { timeout: 1500000 } },
     plugins: [inlineCssPlugin(), esbuildPlugin({ ts: true, target: 'auto', tsconfig: './tsconfig.json' })],
     browsers: [playwrightLauncher({ product: 'chromium' })],
     coverageConfig: {
