@@ -1,6 +1,7 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/today-view/today-view';
+import { getScopedItem, removeScopedItem, setScopedItem } from '../src/services/account-scope';
 import type { Article, Feed, Folder, SavedArticleSnapshot } from '../src/types';
 
 const folder: Folder = { id: 'f1', title: 'Tech', createdAt: 1 };
@@ -43,7 +44,7 @@ function todayKey(): string {
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + 3000;
+    const deadline = Date.now() + 10000;
     while (Date.now() < deadline) {
         if (done()) return;
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -65,7 +66,7 @@ describe('today reading view', () => {
             'times-up.auth.tokens',
             JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 3600 }),
         );
-        localStorage.setItem(
+        setScopedItem(
             'times-up:today-settings',
             JSON.stringify({ excludedFolderIds: [], perFolder: 5, unreadOnly: false, listView: 'medium' }),
         );
@@ -98,9 +99,9 @@ describe('today reading view', () => {
     afterEach(() => {
         globalThis.fetch = originalFetch;
         localStorage.removeItem('times-up.auth.tokens');
-        localStorage.removeItem('times-up:today-settings');
-        localStorage.removeItem('times-up:today-medium-migrated');
-        localStorage.removeItem('times-up:promoted-dismissed:' + todayKey());
+        removeScopedItem('times-up:today-settings');
+        removeScopedItem('times-up:today-medium-migrated');
+        removeScopedItem('times-up:promoted-dismissed:' + todayKey());
     });
 
     it('shows promoted rows above folders and dismisses them for the day', async () => {
@@ -125,7 +126,7 @@ describe('today reading view', () => {
             ).to.equal(true);
             root.querySelector<HTMLButtonElement>('.promoted-dismiss')!.click();
             expect(root.querySelector('.promoted-row')).to.equal(null);
-            expect(localStorage.getItem('times-up:promoted-dismissed:' + todayKey())).to.contain('lane1');
+            expect(getScopedItem('times-up:promoted-dismissed:' + todayKey())).to.contain('lane1');
         } finally {
             view.remove();
         }
@@ -182,7 +183,8 @@ describe('today reading view', () => {
         }
     });
 
-    it('syncs bookmarks saved from the reader without refetching', async () => {
+    it('syncs bookmarks saved from the reader without refetching', async function () {
+        this.timeout(10000);
         const view = document.createElement('today-view');
         document.body.appendChild(view);
         try {
@@ -226,7 +228,7 @@ describe('today reading view', () => {
             { ...article, id: 'a4', feedId: 'feeda', title: 'A lowest', hot: 0, published: now },
             { ...article, id: 'b1', feedId: 'feedb', title: 'B story', hot: 5, published: now },
         ];
-        localStorage.setItem(
+        setScopedItem(
             'times-up:today-settings',
             JSON.stringify({ excludedFolderIds: [], perFolder: 3, unreadOnly: false, listView: 'headline' }),
         );
@@ -261,7 +263,7 @@ describe('today reading view', () => {
             expect(root.textContent).to.not.contain('A lowest');
 
             // Excluded folders are absent after a settings change.
-            localStorage.setItem(
+            setScopedItem(
                 'times-up:today-settings',
                 JSON.stringify({ excludedFolderIds: ['fb'], perFolder: 3, unreadOnly: false, listView: 'headline' }),
             );

@@ -26,7 +26,6 @@ import { startBackgroundSync, stopBackgroundSync } from '../../services/backgrou
 import { clearCatchUpUndo } from '../../services/catch-up';
 import { invalidateStarredTitles } from '../../services/interesting-starred';
 import { forgetLearning } from '../../services/interesting-settings';
-import { clearSyncedSettings, pullSettings } from '../../services/settings-sync';
 
 export interface AppShellAuthHost {
     authed: boolean;

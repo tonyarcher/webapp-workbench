@@ -1,4 +1,5 @@
 import { getScopedItem, setScopedItem } from '../../services/account-scope';
+import { scheduleSettingsPush } from '../../services/settings-push';
 import type { FeedSort } from '../../types';
 
 export const COLLAPSED_KEY = 'times-up:collapsed-folders';
