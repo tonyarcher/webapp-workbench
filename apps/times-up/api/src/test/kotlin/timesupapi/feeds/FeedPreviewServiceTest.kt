@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import timesupapi.fetch.FeedFetcher
@@ -22,7 +23,7 @@ class FeedPreviewServiceTest {
             <item><title>A</title><pubDate>Wed, 01 Jan 2025 00:00:00 GMT</pubDate><link>https://example.com/a</link></item>
             <item><title>B</title><pubDate>Thu, 02 Jan 2025 00:00:00 GMT</pubDate><link>https://example.com/b</link></item>
         </channel></rss>"""
-        whenever(fetcher.fetch(any(), any(), any())).thenReturn(FetchResult(200, xml))
+        whenever(fetcher.fetch(any(), anyOrNull(), anyOrNull())).thenReturn(FetchResult(200, xml))
         val preview = service.preview("https://example.com/feed")
         assertEquals("Example", preview.title)
         assertEquals(2, preview.itemCount)
@@ -38,7 +39,7 @@ class FeedPreviewServiceTest {
 
     @Test
     fun rejectsUnparseableFeed() {
-        whenever(fetcher.fetch(any(), any(), any())).thenReturn(FetchResult(200, "<html>nope</html>"))
+        whenever(fetcher.fetch(any(), anyOrNull(), anyOrNull())).thenReturn(FetchResult(200, "<html>nope</html>"))
         val err = assertThrows<ApiException> { service.preview("https://example.com/feed") }
         assertEquals(400, err.status.value())
     }
@@ -48,7 +49,7 @@ class FeedPreviewServiceTest {
         val xml = """<?xml version="1.0"?><rss version="2.0"><channel><title>One</title>
             <item><title>A</title><pubDate>Wed, 01 Jan 2025 00:00:00 GMT</pubDate></item>
         </channel></rss>"""
-        whenever(fetcher.fetch(any(), any(), any())).thenReturn(FetchResult(200, xml))
+        whenever(fetcher.fetch(any(), anyOrNull(), anyOrNull())).thenReturn(FetchResult(200, xml))
         val preview = service.preview("https://example.com/feed")
         assertNull(preview.averageIntervalHours)
     }

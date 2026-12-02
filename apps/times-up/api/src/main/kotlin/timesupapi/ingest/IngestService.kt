@@ -84,27 +84,15 @@ class IngestService(
         val meta = sync.meta(feedId)
         try {
             val result = fetcher.fetch(feed.xmlUrl, meta.first, meta.second)
-            val movedToUrl = if (result.movedPermanently && result.finalUrl != null &&
-                result.finalUrl != feed.xmlUrl
-            ) {
-                result.finalUrl
-            } else {
-                null
-            }
+            val movedToUrl = if (result.movedPermanently) result.finalUrl?.takeIf { it != feed.xmlUrl } else null
             transactions.executeWithoutResult {
                 applyResult(feed, result.status, result.text, result.etag, result.lastModified, movedToUrl)
             }
-        } catch (err: IllegalStateException) {
-            sync.saveError(feedId, err.message ?: "error")
-        } catch (err: IllegalArgumentException) {
-            sync.saveError(feedId, err.message ?: "error")
-        } catch (err: java.lang.reflect.UndeclaredThrowableException) {
-            sync.saveError(feedId, err.cause?.message ?: err.message ?: "error")
-        } catch (err: SAXException) {
-            // Malformed feeds (SAXParseException and kin) must also land on
-            // the sync row: an unrecorded failure leaves the feed perpetually
-            // due and the exception would abort the poller's drain.
-            sync.saveError(feedId, err.message ?: "error")
+        } catch (@Suppress("TooGenericExceptionCaught") err: Exception) {
+            sync.saveError(
+                feedId,
+                (err as? java.lang.reflect.UndeclaredThrowableException)?.cause?.message ?: err.message ?: "error",
+            )
         }
     }
 

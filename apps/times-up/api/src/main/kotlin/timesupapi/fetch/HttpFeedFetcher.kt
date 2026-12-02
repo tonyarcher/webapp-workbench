@@ -10,6 +10,8 @@ private const val MAX_FETCH_HOPS = 6
 private const val MAX_REDIRECTS = 5
 private const val NOT_MODIFIED = 304
 private const val HTTP_OK = 200
+private const val HTTP_MOVED_PERMANENTLY = 301
+private const val HTTP_PERMANENT_REDIRECT = 308
 
 class HttpFeedFetcher(private val allowLocal: Boolean, private val robots: RobotsGate? = null) : FeedFetcher {
     private val resolver = PublicDnsResolver(allowLocal)
@@ -19,27 +21,27 @@ class HttpFeedFetcher(private val allowLocal: Boolean, private val robots: Robot
         var movedPermanently = false
         repeat(MAX_FETCH_HOPS) { hop ->
             ensureAllowed(current)
-            val headers = buildMap {
-                put("User-Agent", "times-up-server/0.1")
-                put(
-                    "Accept",
-                    "application/rss+xml, application/atom+xml, application/feed+json, application/json, " +
-                        "application/xml, text/xml, */*",
-                )
-                etag?.let { put("If-None-Match", it) }
-                lastModified?.let { put("If-Modified-Since", it) }
-            }
-            val resp = send(current, headers)
+            val resp = send(current, fetchHeaders(etag, lastModified))
             val loc = resp.headers["location"]?.firstOrNull()
             if (resp.status in 300..399 && loc != null) {
                 if (hop >= MAX_REDIRECTS) throw IllegalStateException("Too many redirects")
-                movedPermanently = resp.status == 301 || resp.status == 308
+                movedPermanently = resp.status == HTTP_MOVED_PERMANENTLY || resp.status == HTTP_PERMANENT_REDIRECT
                 current = URI(current).resolve(loc).toString()
                 return@repeat
             }
             return toResult(resp, current, movedPermanently)
         }
         throw IllegalStateException("Too many redirects")
+    }
+
+    private fun fetchHeaders(etag: String?, lastModified: String?): Map<String, String> = buildMap {
+        put("User-Agent", "times-up-server/0.1")
+        put(
+            "Accept",
+            "application/rss+xml, application/atom+xml, application/feed+json, application/json, application/xml, text/xml, */*",
+        )
+        etag?.let { put("If-None-Match", it) }
+        lastModified?.let { put("If-Modified-Since", it) }
     }
 
     private fun ensureAllowed(url: String) {

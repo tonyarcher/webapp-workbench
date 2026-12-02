@@ -42,17 +42,16 @@ class FeedPreviewControllerTest {
     @Test
     fun previewReturnsQualitySignals() {
         stubAuth()
-        whenever(service.preview("https://example.com/feed")).thenReturn(
-            FeedPreviewJson(
-                url = "https://example.com/feed",
-                title = "Example Feed",
-                siteUrl = "https://example.com",
-                itemCount = 12,
-                recentItems = listOf(FeedPreviewItem("Hello", 1_700_000_000_000L, "https://example.com/1")),
-                lastPublishedAt = 1_700_000_000_000L,
-                averageIntervalHours = 24,
-            ),
+        val preview = FeedPreviewJson(
+            url = "https://example.com/feed",
+            title = "Example Feed",
+            siteUrl = "https://example.com",
+            itemCount = 12,
+            lastPublishedAt = 1_700_000_000_000L,
+            averageIntervalHours = 24,
+            recentItems = listOf(FeedPreviewItem("Hello", 1_700_000_000_000L, "https://example.com/1")),
         )
+        whenever(service.preview("https://example.com/feed")).thenReturn(preview)
         mvc.post("/feeds/preview") {
             header("X-Api-Version", "1")
             header("Authorization", "Bearer good")

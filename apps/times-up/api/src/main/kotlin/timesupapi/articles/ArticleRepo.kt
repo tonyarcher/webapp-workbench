@@ -8,9 +8,71 @@ import org.springframework.data.repository.query.Param
 import java.time.Instant
 import java.util.UUID
 
+interface ArticleCountQueries {
+    /** Articles published since the cutoff, grouped for feed health. */
+    @Query(
+        """
+        select a.feedId as feedId, count(a) as cnt from ArticleEntity a
+        where a.feedId in :feedIds and a.publishedAt >= :since
+        group by a.feedId
+        """,
+    )
+    fun countRecentByFeed(
+        @Param("feedIds") feedIds: Collection<UUID>,
+        @Param("since") since: Instant,
+    ): List<ArticleRepo.RecentCount>
+
+    /** Recent articles whose normLink appears more than once in the same feed. */
+    @Query(
+        """
+        select a.feedId as feedId, count(a) as dupCnt from ArticleEntity a
+        where a.feedId in :feedIds and a.publishedAt >= :since and a.normLink is not null
+          and a.normLink in (
+            select b.normLink from ArticleEntity b
+            where b.feedId = a.feedId and b.publishedAt >= :since and b.normLink is not null
+            group by b.normLink having count(b) > 1
+          )
+        group by a.feedId
+        """,
+    )
+    fun countDuplicateRecentByFeed(
+        @Param("feedIds") feedIds: Collection<UUID>,
+        @Param("since") since: Instant,
+    ): List<ArticleRepo.RecentDupeCount>
+
+    @Query(
+        """
+        select count(a) from ArticleEntity a
+        where a.feedId = :feedId
+          and not exists (
+            select 1 from ArticleStateEntity s
+            where s.articleId = a.id and s.userId = :userId and s.read = true
+          )
+        """,
+    )
+    fun countUnread(@Param("feedId") feedId: UUID, @Param("userId") userId: UUID): Long
+
+    @Query(
+        """
+        select a.feedId as feedId, count(a) as cnt from ArticleEntity a
+        where a.feedId in :feedIds
+          and not exists (
+            select 1 from ArticleStateEntity s
+            where s.articleId = a.id and s.userId = :userId and s.read = true
+          )
+        group by a.feedId
+        """,
+    )
+    fun countUnreadByFeed(
+        @Param("userId") userId: UUID,
+        @Param("feedIds") feedIds: Collection<UUID>,
+    ): List<ArticleRepo.UnreadCount>
+}
+
 interface ArticleRepo :
     JpaRepository<ArticleEntity, String>,
-    JpaSpecificationExecutor<ArticleEntity> {
+    JpaSpecificationExecutor<ArticleEntity>,
+    ArticleCountQueries {
     fun findByFeedIdAndGuid(feedId: UUID, guid: String): ArticleEntity?
     fun findByFeedIdOrderByPublishedAtDesc(feedId: UUID, page: Pageable): List<ArticleEntity>
     fun findByFeedIdAndNormLink(feedId: UUID, normLink: String): ArticleEntity?
@@ -68,67 +130,8 @@ interface ArticleRepo :
         val dupCnt: Long
     }
 
-    /** Articles published since the cutoff, grouped for feed health. */
-    @Query(
-        """
-        select a.feedId as feedId, count(a) as cnt from ArticleEntity a
-        where a.feedId in :feedIds and a.publishedAt >= :since
-        group by a.feedId
-        """,
-    )
-    fun countRecentByFeed(
-        @Param("feedIds") feedIds: Collection<UUID>,
-        @Param("since") since: Instant,
-    ): List<RecentCount>
-
-    /** Recent articles whose normLink appears more than once in the same feed. */
-    @Query(
-        """
-        select a.feedId as feedId, count(a) as dupCnt from ArticleEntity a
-        where a.feedId in :feedIds and a.publishedAt >= :since and a.normLink is not null
-          and a.normLink in (
-            select b.normLink from ArticleEntity b
-            where b.feedId = a.feedId and b.publishedAt >= :since and b.normLink is not null
-            group by b.normLink having count(b) > 1
-          )
-        group by a.feedId
-        """,
-    )
-    fun countDuplicateRecentByFeed(
-        @Param("feedIds") feedIds: Collection<UUID>,
-        @Param("since") since: Instant,
-    ): List<RecentDupeCount>
-
-    @Query(
-        """
-        select count(a) from ArticleEntity a
-        where a.feedId = :feedId
-          and not exists (
-            select 1 from ArticleStateEntity s
-            where s.articleId = a.id and s.userId = :userId and s.read = true
-          )
-        """,
-    )
-    fun countUnread(@Param("feedId") feedId: UUID, @Param("userId") userId: UUID): Long
-
     interface UnreadCount {
         val feedId: UUID
         val cnt: Long
     }
-
-    @Query(
-        """
-        select a.feedId as feedId, count(a) as cnt from ArticleEntity a
-        where a.feedId in :feedIds
-          and not exists (
-            select 1 from ArticleStateEntity s
-            where s.articleId = a.id and s.userId = :userId and s.read = true
-          )
-        group by a.feedId
-        """,
-    )
-    fun countUnreadByFeed(
-        @Param("userId") userId: UUID,
-        @Param("feedIds") feedIds: Collection<UUID>,
-    ): List<UnreadCount>
 }

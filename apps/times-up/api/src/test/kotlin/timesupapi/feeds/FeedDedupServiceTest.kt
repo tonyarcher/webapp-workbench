@@ -103,6 +103,22 @@ class FeedDedupServiceTest {
         val survivor = UUID.randomUUID()
         val dup = UUID.randomUUID()
         val folderId = UUID.randomUUID()
+        stubMergeHappyPath(survivor, dup, folderId)
+
+        val result = service.merge(FeedMergeBody(survivor.toString(), listOf(dup.toString())))
+
+        assertEquals(survivor.toString(), result.survivorId)
+        assertEquals(listOf(dup.toString()), result.mergedIds)
+        assertEquals(1, result.movedFolders)
+        assertEquals(1, result.remappedStates)
+        verify(memberships).save(any<FolderFeedEntity>())
+        verify(memberships).deleteByFeedIdAndFolderIdIn(eq(dup), any())
+        verify(states).save(any<ArticleStateEntity>())
+        verify(states).deleteAllInBatch(any<List<ArticleStateEntity>>())
+        verify(subs).deleteByUserIdAndFeedId(uid, dup)
+    }
+
+    private fun stubMergeHappyPath(survivor: UUID, dup: UUID, folderId: UUID) {
         val dupArt = ArticleEntity(id = "da", feedId = dup, guid = "g1", title = "T")
         val survivorArt = ArticleEntity(id = "sa", feedId = survivor, guid = "g1", title = "T")
         val st = ArticleStateEntity(userId = uid, articleId = "da", read = true, starred = true)
@@ -125,18 +141,6 @@ class FeedDedupServiceTest {
         whenever(pendingStates.findByUserIdAndFeedId(uid, dup)).thenReturn(emptyList())
         whenever(subs.countByFeedId(dup)).thenReturn(0L)
         whenever(feeds.findById(dup)).thenReturn(Optional.empty())
-
-        val result = service.merge(FeedMergeBody(survivor.toString(), listOf(dup.toString())))
-
-        assertEquals(survivor.toString(), result.survivorId)
-        assertEquals(listOf(dup.toString()), result.mergedIds)
-        assertEquals(1, result.movedFolders)
-        assertEquals(1, result.remappedStates)
-        verify(memberships).save(any<FolderFeedEntity>())
-        verify(memberships).deleteByFeedIdAndFolderIdIn(eq(dup), any())
-        verify(states).save(any<ArticleStateEntity>())
-        verify(states).deleteAllInBatch(any<List<ArticleStateEntity>>())
-        verify(subs).deleteByUserIdAndFeedId(uid, dup)
     }
 
     @Test

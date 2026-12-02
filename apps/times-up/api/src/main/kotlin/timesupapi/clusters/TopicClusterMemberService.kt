@@ -26,7 +26,7 @@ class TopicClusterMemberService(
 
     private fun resolve(clusterId: String): String {
         var current = clusterId
-        repeat(10) {
+        repeat(MAX_ALIAS_HOPS) {
             val next = aliases.findById(current).orElse(null)?.clusterId ?: return current
             if (next == current) return current
             current = next
@@ -36,5 +36,6 @@ class TopicClusterMemberService(
 
     private companion object {
         const val MAX_MEMBERS = 50
+        const val MAX_ALIAS_HOPS = 10
     }
 }
