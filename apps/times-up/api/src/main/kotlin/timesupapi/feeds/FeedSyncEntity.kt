@@ -23,4 +23,6 @@ class FeedSyncEntity(
     var consecutiveFailures: Int = 0,
     @Column(name = "next_attempt_at")
     var nextAttemptAt: Instant? = null,
+    @Column(name = "moved_to_url")
+    var movedToUrl: String? = null,
 )

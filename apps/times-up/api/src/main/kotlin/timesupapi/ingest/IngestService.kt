@@ -84,8 +84,15 @@ class IngestService(
         val meta = sync.meta(feedId)
         try {
             val result = fetcher.fetch(feed.xmlUrl, meta.first, meta.second)
+            val movedToUrl = if (result.movedPermanently && result.finalUrl != null &&
+                result.finalUrl != feed.xmlUrl
+            ) {
+                result.finalUrl
+            } else {
+                null
+            }
             transactions.executeWithoutResult {
-                applyResult(feed, result.status, result.text, result.etag, result.lastModified)
+                applyResult(feed, result.status, result.text, result.etag, result.lastModified, movedToUrl)
             }
         } catch (err: IllegalStateException) {
             sync.saveError(feedId, err.message ?: "error")
@@ -161,14 +168,21 @@ class IngestService(
         pending.applyForFeed(feed.id!!)
     }
 
-    private fun applyResult(feed: FeedEntity, status: Int, text: String?, etag: String?, lastModified: String?) {
+    private fun applyResult(
+        feed: FeedEntity,
+        status: Int,
+        text: String?,
+        etag: String?,
+        lastModified: String?,
+        movedToUrl: String?,
+    ) {
         if (status == NOT_MODIFIED) {
-            sync.saveNotModified(feed.id!!, etag, lastModified)
+            sync.saveNotModified(feed.id!!, etag, lastModified, movedToUrl)
             return
         }
         if (text == null) return
         ingestXml(feed, text)
-        sync.saveOk(feed.id!!, etag, lastModified)
+        sync.saveOk(feed.id!!, etag, lastModified, movedToUrl)
     }
 
     private fun saveItem(feed: FeedEntity, item: ParsedItem): String? {

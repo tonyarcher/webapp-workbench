@@ -30,6 +30,7 @@ export interface Feed {
     lastError?: string | undefined;
     consecutiveFailures?: number | undefined;
     status?: 'ok' | 'stale' | 'unreachable' | undefined;
+    movedToUrl?: string | undefined;
 }
 
 export type SnapshotSource =

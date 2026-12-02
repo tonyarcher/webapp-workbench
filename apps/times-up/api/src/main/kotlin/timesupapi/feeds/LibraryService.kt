@@ -109,6 +109,7 @@ class LibraryService(
             health,
             feed.sourceKind,
             feed.itemSelector,
+            st?.movedToUrl,
         )
     }
 

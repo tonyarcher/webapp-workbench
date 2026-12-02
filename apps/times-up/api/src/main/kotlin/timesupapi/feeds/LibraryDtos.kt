@@ -16,6 +16,7 @@ data class FeedJson(
     val status: String = "ok",
     val sourceKind: String = "rss",
     val itemSelector: String? = null,
+    val movedToUrl: String? = null,
 )
 
 data class SavedSearchJson(

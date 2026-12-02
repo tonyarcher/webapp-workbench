@@ -43,23 +43,25 @@ class IngestSync(private val feeds: FeedRepo, private val sync: FeedSyncRepo) {
         sync.save(row)
     }
 
-    fun saveOk(feedId: UUID, etag: String?, lastModified: String?) {
+    fun saveOk(feedId: UUID, etag: String?, lastModified: String?, movedToUrl: String? = null) {
         val row = sync.findById(feedId).orElseGet { FeedSyncEntity(feedId = feedId) }
         row.lastFetchedAt = Instant.now()
         row.lastError = null
         row.consecutiveFailures = 0
         row.nextAttemptAt = null
+        row.movedToUrl = movedToUrl
         if (etag != null) row.etag = etag
         if (lastModified != null) row.lastModified = lastModified
         sync.save(row)
     }
 
-    fun saveNotModified(feedId: UUID, etag: String?, lastModified: String?) {
+    fun saveNotModified(feedId: UUID, etag: String?, lastModified: String?, movedToUrl: String? = null) {
         val row = sync.findById(feedId).orElseGet { FeedSyncEntity(feedId = feedId) }
         row.lastFetchedAt = Instant.now()
         row.lastError = null
         row.consecutiveFailures = 0
         row.nextAttemptAt = null
+        row.movedToUrl = movedToUrl
         if (etag != null) row.etag = etag
         if (lastModified != null) row.lastModified = lastModified
         sync.save(row)

@@ -16,6 +16,7 @@ class HttpFeedFetcher(private val allowLocal: Boolean, private val robots: Robot
 
     override fun fetch(url: String, etag: String?, lastModified: String?): FetchResult {
         var current = url
+        var movedPermanently = false
         repeat(MAX_FETCH_HOPS) { hop ->
             ensureAllowed(current)
             val headers = buildMap {
@@ -32,10 +33,11 @@ class HttpFeedFetcher(private val allowLocal: Boolean, private val robots: Robot
             val loc = resp.headers["location"]?.firstOrNull()
             if (resp.status in 300..399 && loc != null) {
                 if (hop >= MAX_REDIRECTS) throw IllegalStateException("Too many redirects")
+                movedPermanently = resp.status == 301 || resp.status == 308
                 current = URI(current).resolve(loc).toString()
                 return@repeat
             }
-            return toResult(resp)
+            return toResult(resp, current, movedPermanently)
         }
         throw IllegalStateException("Too many redirects")
     }
@@ -52,12 +54,22 @@ class HttpFeedFetcher(private val allowLocal: Boolean, private val robots: Robot
         throw wrapFetch(err)
     }
 
-    private fun toResult(resp: PinnedResponse): FetchResult {
+    private fun toResult(resp: PinnedResponse, finalUrl: String, movedPermanently: Boolean): FetchResult {
         val etag = resp.headers["etag"]?.firstOrNull()
         val lastMod = resp.headers["last-modified"]?.firstOrNull()
-        if (resp.status == NOT_MODIFIED) return FetchResult(NOT_MODIFIED, etag = etag, lastModified = lastMod)
+        if (resp.status ==
+            NOT_MODIFIED
+        ) {
+            return FetchResult(
+                NOT_MODIFIED,
+                etag = etag,
+                lastModified = lastMod,
+                finalUrl = finalUrl,
+                movedPermanently = movedPermanently,
+            )
+        }
         if (resp.status !in 200..299) throw IllegalStateException("HTTP ${resp.status}")
-        return FetchResult(HTTP_OK, String(resp.body, Charsets.UTF_8), etag, lastMod)
+        return FetchResult(HTTP_OK, String(resp.body, Charsets.UTF_8), etag, lastMod, finalUrl, movedPermanently)
     }
 
     private fun wrapFetch(err: IOException): IllegalStateException {

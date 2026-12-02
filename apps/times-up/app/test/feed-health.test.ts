@@ -95,6 +95,11 @@ describe('feed health derivation', () => {
         expect(rows[0]?.dupes).to.equal(3);
     });
 
+    it('suggests replacing a permanently moved feed', () => {
+        const rows = deriveHealth([feed({ movedToUrl: 'https://example.com/new.xml' })], {}, now);
+        expect(rows[0]?.suggestion).to.contain('moved to https://example.com/new.xml');
+    });
+
     it('names the feeds in a bulk removal confirm with undo window', () => {
         const message = removalMessage(['Alpha', 'Beta', 'Gamma', 'Delta']);
 

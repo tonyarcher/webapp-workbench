@@ -115,6 +115,7 @@ function rank(kind: HealthKind): number {
 }
 
 function suggestionFor(feed: Feed, kind: HealthKind): string {
+    if (feed.movedToUrl) return `Feed moved to ${feed.movedToUrl}. Replace the subscription URL.`;
     if (kind === 'unreachable') return 'Check the site URL, then refresh or remove it below.';
     if (kind === 'stale')
         return feed.lastError

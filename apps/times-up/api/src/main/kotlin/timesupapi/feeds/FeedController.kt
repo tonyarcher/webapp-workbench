@@ -71,6 +71,11 @@ class FeedController(
             articleRepo.countUnread(feedId, user.id).toInt(),
             st?.lastFetchedAt?.toEpochMilli(),
             st?.lastError,
+            st?.consecutiveFailures ?: 0,
+            "ok",
+            fresh.sourceKind,
+            fresh.itemSelector,
+            st?.movedToUrl,
         )
     }
 
