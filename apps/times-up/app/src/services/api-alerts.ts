@@ -13,16 +13,18 @@ export interface AlertGroup {
 export interface RecentCounts {
     days: number;
     feeds: Record<string, number>;
+    dupes: Record<string, number>;
 }
 
 export async function fetchRecentCounts(days: number): Promise<RecentCounts> {
     const res = (await apiFetch(`/library/recent?days=${days}`)) as {
         days: number;
-        feeds: Array<{ feedId: string; count: number }>;
+        feeds: Array<{ feedId: string; count: number; dupeCount?: number }>;
     };
     return {
         days: res.days,
         feeds: Object.fromEntries((res.feeds ?? []).map((f) => [f.feedId, f.count])),
+        dupes: Object.fromEntries((res.feeds ?? []).map((f) => [f.feedId, f.dupeCount ?? 0])),
     };
 }
 

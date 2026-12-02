@@ -58,7 +58,7 @@ export class HealthView extends HTMLElement {
         try {
             const [lib, recent] = await Promise.all([fetchLibrary(), fetchRecentCounts(this.days)]);
             if (gen !== this.generation || !this.isConnected) return;
-            this.rows = deriveHealth(lib.feeds, recent.feeds);
+            this.rows = deriveHealth(lib.feeds, recent.feeds, Date.now(), recent.dupes);
             this.selected = pruneSelection(this.selected, lib.feeds);
             this.selectAnchor = -1;
         } catch {
@@ -347,7 +347,7 @@ export class HealthView extends HTMLElement {
                     el(
                         'div',
                         'meta',
-                        `${row.recent} article${row.recent === 1 ? '' : 's'} in ${this.days} days · ${age}`,
+                        `${row.recent} article${row.recent === 1 ? '' : 's'} in ${this.days} days · ${row.dupes} dupes · ${age}`,
                     ),
                 );
                 li.appendChild(content);

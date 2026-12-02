@@ -63,6 +63,11 @@ interface ArticleRepo :
         val cnt: Long
     }
 
+    interface RecentDupeCount {
+        val feedId: UUID
+        val dupCnt: Long
+    }
+
     /** Articles published since the cutoff, grouped for feed health. */
     @Query(
         """
@@ -75,6 +80,24 @@ interface ArticleRepo :
         @Param("feedIds") feedIds: Collection<UUID>,
         @Param("since") since: Instant,
     ): List<RecentCount>
+
+    /** Recent articles whose normLink appears more than once in the same feed. */
+    @Query(
+        """
+        select a.feedId as feedId, count(a) as dupCnt from ArticleEntity a
+        where a.feedId in :feedIds and a.publishedAt >= :since and a.normLink is not null
+          and a.normLink in (
+            select b.normLink from ArticleEntity b
+            where b.feedId = a.feedId and b.publishedAt >= :since and b.normLink is not null
+            group by b.normLink having count(b) > 1
+          )
+        group by a.feedId
+        """,
+    )
+    fun countDuplicateRecentByFeed(
+        @Param("feedIds") feedIds: Collection<UUID>,
+        @Param("since") since: Instant,
+    ): List<RecentDupeCount>
 
     @Query(
         """

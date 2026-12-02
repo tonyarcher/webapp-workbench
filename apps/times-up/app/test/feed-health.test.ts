@@ -90,6 +90,11 @@ describe('feed health derivation', () => {
         expect([...pruned]).to.deep.equal(['keep']);
     });
 
+    it('reports duplicate counts from recent window', () => {
+        const rows = deriveHealth([feed({ id: 'a' })], { a: 10 }, now, { a: 3 });
+        expect(rows[0]?.dupes).to.equal(3);
+    });
+
     it('names the feeds in a bulk removal confirm with undo window', () => {
         const message = removalMessage(['Alpha', 'Beta', 'Gamma', 'Delta']);
 

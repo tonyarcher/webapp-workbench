@@ -37,10 +37,16 @@ class LibraryService(
         val feedIds = subs.findFeedIdsByUserId(uid)
         if (feedIds.isEmpty()) return FeedRecentListJson(days, emptyList())
         val since = Instant.now().minus(Duration.ofDays(days.toLong()))
+        val counts = articles.countRecentByFeed(feedIds, since).associateBy { it.feedId }
+        val dupes = articles.countDuplicateRecentByFeed(feedIds, since).associateBy { it.feedId }
         return FeedRecentListJson(
             days,
-            articles.countRecentByFeed(feedIds, since).associateBy { it.feedId }.let { counts ->
-                feedIds.map { FeedRecentJson(it.toString(), (counts[it]?.cnt ?: 0).toInt().coerceAtLeast(0)) }
+            feedIds.map {
+                FeedRecentJson(
+                    it.toString(),
+                    (counts[it]?.cnt ?: 0).toInt().coerceAtLeast(0),
+                    (dupes[it]?.dupCnt ?: 0).toInt().coerceAtLeast(0),
+                )
             },
         )
     }

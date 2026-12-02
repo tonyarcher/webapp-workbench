@@ -14,6 +14,8 @@ export interface FeedHealthRow {
     ageDays: number | null;
     /** Articles published in the selected window. */
     recent: number;
+    /** Recent articles whose normLink appears more than once in the same feed. */
+    dupes: number;
     /** Suggested next step, never an automatic action. */
     suggestion: string;
 }
@@ -24,6 +26,7 @@ export function deriveHealth(
     feeds: Feed[],
     recent: Record<string, number> = {},
     now: number = Date.now(),
+    dupes: Record<string, number> = {},
 ): FeedHealthRow[] {
     return feeds
         .map((feed) => {
@@ -37,11 +40,13 @@ export function deriveHealth(
                 feed.lastFetchedAt === undefined || feed.lastFetchedAt === null
                     ? null
                     : Math.max(0, Math.floor((now - feed.lastFetchedAt) / DAY_MS));
+            const recentCount = recent[feed.id] ?? 0;
             return {
                 feed,
                 kind,
                 ageDays,
-                recent: recent[feed.id] ?? 0,
+                recent: recentCount,
+                dupes: dupes[feed.id] ?? 0,
                 suggestion: suggestionFor(feed, kind),
             };
         })

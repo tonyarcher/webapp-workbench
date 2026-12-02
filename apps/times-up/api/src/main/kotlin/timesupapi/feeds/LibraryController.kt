@@ -16,7 +16,7 @@ import timesupapi.platform.toJson
 import java.util.UUID
 
 /** Recent article counts per subscribed feed, for the health dashboard. */
-data class FeedRecentJson(val feedId: String, val count: Int)
+data class FeedRecentJson(val feedId: String, val count: Int, val dupeCount: Int = 0)
 data class FeedRecentListJson(val days: Int, val feeds: List<FeedRecentJson>)
 
 private const val MAX_RECENT_DAYS = 365
