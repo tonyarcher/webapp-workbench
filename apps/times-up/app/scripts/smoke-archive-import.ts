@@ -57,7 +57,19 @@ const interestReport: InterestImportReport = {
         },
     ],
 };
-const archive = buildArchive(folders, feeds, searches, rules, new Date('2026-11-24T00:00:00Z'), interestReport);
+const archive = buildArchive(folders, feeds, searches, rules, new Date('2026-11-24T00:00:00Z'), interestReport, {
+    starredArticles: [{ articleId: 'a1', title: 'Starred', feedId: 'feed1', feedTitle: 'Reuters' }],
+    boards: [
+        {
+            id: 'b1',
+            title: 'Board 1',
+            createdAt: 1,
+            sortOrder: 0,
+            entries: [{ articleId: 'a1', title: 'Starred', note: 'n', addedAt: 1 }],
+        },
+    ],
+    settings: { 'views-order': ['all'] },
+});
 
 const json = parseArchive(JSON.stringify(archive));
 assert(json !== null, 'JSON archive parses');
@@ -74,6 +86,10 @@ const createdSearches: Array<{ title: string; scopeId?: string }> = [];
 const alerts: Array<[string, boolean]> = [];
 let savedRules: MuteRule[] = [];
 const importedReports: InterestImportReport[] = [];
+const starred: string[] = [];
+const boardAdds: Array<[string, string]> = [];
+const boardNotes: Array<[string, string, string]> = [];
+const appliedSettings: unknown[] = [];
 let folderIndex = 0;
 let feedIndex = 0;
 let searchIndex = 0;
@@ -98,13 +114,38 @@ const deps: ArchiveImportDeps = {
         importedReports.push(report);
         return { imported: report.rows.length, conflicts: [] };
     },
+    starArticles: async (ids) => {
+        starred.push(...ids);
+    },
+    createBoard: async (title) => ({ id: `board-${title}` }),
+    addToBoard: async (boardId, articleId) => {
+        boardAdds.push([boardId, articleId]);
+    },
+    setBoardNote: async (boardId, articleId, note) => {
+        boardNotes.push([boardId, articleId, note]);
+    },
+    applySettings: (settings) => {
+        appliedSettings.push(settings);
+    },
 };
 
 const result = await importArchive(archive, deps);
 assert(
-    result.folders === 2 && result.feeds === 1 && result.searches === 1 && result.rules === 1 && result.interests === 2,
+    result.folders === 2 &&
+        result.feeds === 1 &&
+        result.searches === 1 &&
+        result.rules === 1 &&
+        result.interests === 2 &&
+        result.starred === 1 &&
+        result.boards === 1 &&
+        result.boardEntries === 1 &&
+        result.settings === 1,
     'import counts each record',
 );
+assert(starred[0] === 'a1', 'starred articles imported');
+assert(boardAdds[0]?.[1] === 'a1', 'board entries imported');
+assert(boardNotes[0]?.[2] === 'n', 'board notes imported');
+assert((appliedSettings[0] as any)?.['views-order']?.[0] === 'all', 'settings applied');
 assert(JSON.stringify(importedReports[0]) === JSON.stringify(interestReport), 'archive imports its interest report');
 assert(
     memberships[0]?.[0] === 'new-feed-1' && memberships[0]?.[1][0] === 'new-folder-1',

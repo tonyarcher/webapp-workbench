@@ -7,6 +7,37 @@ import { parseInterestReport } from './interest-report';
 export const ARCHIVE_VERSION = 1;
 const CELL_ESCAPE = /\\([\\tnr|,])/g;
 
+export interface ArchiveStarredArticle {
+    articleId: string;
+    feedId?: string | undefined;
+    feedTitle?: string | undefined;
+    title: string;
+    link?: string | undefined;
+    author?: string | undefined;
+    summary?: string | undefined;
+    publishedAt?: number | undefined;
+}
+
+export interface ArchiveBoard {
+    id?: string | undefined;
+    title: string;
+    createdAt?: number | undefined;
+    sortOrder?: number | undefined;
+    entries: Array<{
+        articleId: string;
+        feedId?: string | undefined;
+        feedTitle?: string | undefined;
+        title: string;
+        link?: string | undefined;
+        author?: string | undefined;
+        summary?: string | undefined;
+        publishedAt?: number | undefined;
+        note: string;
+        addedAt: number;
+        sortOrder?: number | undefined;
+    }>;
+}
+
 export interface LibraryArchive {
     version: number;
     exportedAt: string;
@@ -26,6 +57,9 @@ export interface LibraryArchive {
         alert: boolean;
     }>;
     muteRules: MuteRule[];
+    starredArticles?: ArchiveStarredArticle[] | undefined;
+    boards?: ArchiveBoard[] | undefined;
+    settings?: Record<string, unknown> | undefined;
     interestReport?: InterestImportReport | undefined;
 }
 
@@ -37,6 +71,11 @@ export function buildArchive(
     muteRules: MuteRule[] = loadMuteRules(),
     now: Date = new Date(),
     interestReport?: InterestImportReport,
+    extras?: {
+        starredArticles?: ArchiveStarredArticle[];
+        boards?: ArchiveBoard[];
+        settings?: Record<string, unknown>;
+    },
 ): LibraryArchive {
     const titleById = new Map(folders.map((f) => [f.id, f.title]));
     return {
@@ -58,6 +97,9 @@ export function buildArchive(
             alert: s.alert === true,
         })),
         muteRules,
+        ...(extras?.starredArticles?.length ? { starredArticles: extras.starredArticles } : {}),
+        ...(extras?.boards?.length ? { boards: extras.boards } : {}),
+        ...(extras?.settings && Object.keys(extras.settings).length ? { settings: extras.settings } : {}),
         ...(interestReport ? { interestReport } : {}),
     };
 }
@@ -81,6 +123,12 @@ export function archiveToText(archive: LibraryArchive): string {
         );
     }
     for (const r of archive.muteRules) lines.push(`mute\t${cell(r.id)}\t${cell(JSON.stringify(r))}`);
+    for (const a of archive.starredArticles ?? []) lines.push(`starred\t${cell(JSON.stringify(a))}`);
+    for (const b of archive.boards ?? []) {
+        lines.push(`board\t${cell(b.id ?? '')}\t${cell(b.title)}\t${b.createdAt ?? 0}\t${b.sortOrder ?? 0}`);
+        for (const e of b.entries) lines.push(`boardEntry\t${cell(b.id ?? b.title)}\t${cell(JSON.stringify(e))}`);
+    }
+    if (archive.settings) lines.push(`settings\t${cell(JSON.stringify(archive.settings))}`);
     if (archive.interestReport) lines.push(`interestReport\t${cell(JSON.stringify(archive.interestReport))}`);
     return `${lines.join('\n')}\n`;
 }
@@ -108,6 +156,10 @@ export function textToArchive(text: string): LibraryArchive | null {
     const feeds: LibraryArchive['feeds'] = [];
     const savedSearches: LibraryArchive['savedSearches'] = [];
     const muteRules: MuteRule[] = [];
+    const starredArticles: ArchiveStarredArticle[] = [];
+    const boards: ArchiveBoard[] = [];
+    const boardByKey = new Map<string, ArchiveBoard>();
+    let settings: Record<string, unknown> | undefined;
     let interestReport: InterestImportReport | undefined;
     for (const line of lines) {
         const [kind, ...fields] = line.split('\t');
@@ -146,6 +198,43 @@ export function textToArchive(text: string): LibraryArchive | null {
                 // A damaged line is skipped; the rest of the archive still loads.
             }
         }
+        if (kind === 'starred') {
+            try {
+                const a = JSON.parse(uncell(fields[0] ?? '')) as ArchiveStarredArticle;
+                if (a && typeof a.articleId === 'string' && typeof a.title === 'string') starredArticles.push(a);
+            } catch {
+                /* skip damaged line */
+            }
+        }
+        if (kind === 'board') {
+            const b: ArchiveBoard = {
+                id: uncell(fields[0] ?? '') || undefined,
+                title: uncell(fields[1] ?? ''),
+                createdAt: Number(fields[2] ?? 0) || undefined,
+                sortOrder: Number(fields[3] ?? 0) || undefined,
+                entries: [],
+            };
+            boards.push(b);
+            boardByKey.set(b.id ?? b.title, b);
+        }
+        if (kind === 'boardEntry') {
+            try {
+                const key = uncell(fields[0] ?? '');
+                const e = JSON.parse(uncell(fields[1] ?? '')) as ArchiveBoard['entries'][number];
+                const board = boardByKey.get(key);
+                if (board && e && typeof e.articleId === 'string') board.entries.push(e);
+            } catch {
+                /* skip damaged line */
+            }
+        }
+        if (kind === 'settings') {
+            try {
+                const v = JSON.parse(uncell(fields[0] ?? ''));
+                if (v && typeof v === 'object' && !Array.isArray(v)) settings = v as Record<string, unknown>;
+            } catch {
+                /* skip damaged line */
+            }
+        }
         if (kind === 'interestReport') {
             const report = parseInterestReport(uncell(fields[0] ?? ''));
             if (!report) return null;
@@ -159,6 +248,9 @@ export function textToArchive(text: string): LibraryArchive | null {
         feeds,
         savedSearches,
         muteRules,
+        ...(starredArticles.length ? { starredArticles } : {}),
+        ...(boards.length ? { boards } : {}),
+        ...(settings ? { settings } : {}),
         ...(interestReport ? { interestReport } : {}),
     };
 }

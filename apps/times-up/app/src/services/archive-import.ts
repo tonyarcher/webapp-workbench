@@ -5,13 +5,17 @@
 import type { InterestImportConflict, InterestImportReport, InterestReportImportResult } from './api-interests';
 import { parseInterestReport } from './interest-report';
 import type { MuteRule } from './mute-rules';
-import type { LibraryArchive } from './portable-export';
+import type { ArchiveBoard, ArchiveStarredArticle, LibraryArchive } from './portable-export';
 
 export interface ArchiveImportResult {
     folders: number;
     feeds: number;
     searches: number;
     rules: number;
+    starred: number;
+    boards: number;
+    boardEntries: number;
+    settings: number;
     interests: number;
     interestConflicts: InterestImportConflict[];
     skipped: number;
@@ -30,6 +34,11 @@ export interface ArchiveImportDeps {
     setSavedSearchAlert(id: string, alert: boolean): Promise<void>;
     saveMuteRules(rules: MuteRule[]): void;
     importInterestReport(report: InterestImportReport): Promise<InterestReportImportResult>;
+    starArticles?(articleIds: string[]): Promise<void>;
+    createBoard?(title: string): Promise<{ id: string }>;
+    addToBoard?(boardId: string, articleId: string): Promise<void>;
+    setBoardNote?(boardId: string, articleId: string, note: string): Promise<void>;
+    applySettings?(settings: Record<string, unknown>): void | Promise<void>;
 }
 
 interface IdMaps {
@@ -188,12 +197,88 @@ async function importReport(archive: LibraryArchive, deps: ArchiveImportDeps, re
     }
 }
 
+async function importStarred(archive: LibraryArchive, deps: ArchiveImportDeps, result: ArchiveImportResult) {
+    const items = (archive.starredArticles ?? []) as unknown[];
+    if (items.length === 0) return;
+    if (!deps.starArticles) {
+        result.skipped += items.length;
+        return;
+    }
+    const ids: string[] = [];
+    for (const item of items) {
+        const a = item as ArchiveStarredArticle;
+        if (a && typeof a.articleId === 'string' && a.articleId) ids.push(a.articleId);
+        else result.skipped += 1;
+    }
+    if (ids.length) {
+        try {
+            await deps.starArticles(ids);
+            result.starred = ids.length;
+        } catch {
+            result.skipped += ids.length;
+        }
+    }
+}
+
+async function importBoards(archive: LibraryArchive, deps: ArchiveImportDeps, result: ArchiveImportResult) {
+    const boards = (archive.boards ?? []) as unknown[];
+    if (boards.length === 0) return;
+    if (!deps.createBoard || !deps.addToBoard) {
+        result.skipped += boards.length;
+        return;
+    }
+    for (const candidate of boards) {
+        const b = candidate as ArchiveBoard;
+        if (!b || typeof b.title !== 'string') {
+            result.skipped += 1;
+            continue;
+        }
+        try {
+            const created = await deps.createBoard(b.title);
+            result.boards += 1;
+            for (const e of b.entries ?? []) {
+                if (!e || typeof e.articleId !== 'string') {
+                    result.skipped += 1;
+                    continue;
+                }
+                try {
+                    await deps.addToBoard!(created.id, e.articleId);
+                    if (e.note && deps.setBoardNote) await deps.setBoardNote(created.id, e.articleId, e.note);
+                    result.boardEntries += 1;
+                } catch {
+                    result.skipped += 1;
+                }
+            }
+        } catch {
+            result.skipped += 1;
+        }
+    }
+}
+
+async function importSettings(archive: LibraryArchive, deps: ArchiveImportDeps, result: ArchiveImportResult) {
+    if (!archive.settings || typeof archive.settings !== 'object' || Array.isArray(archive.settings)) return;
+    if (!deps.applySettings) {
+        result.skipped += 1;
+        return;
+    }
+    try {
+        await deps.applySettings(archive.settings as Record<string, unknown>);
+        result.settings = 1;
+    } catch {
+        result.skipped += 1;
+    }
+}
+
 export async function importArchive(archive: LibraryArchive, deps: ArchiveImportDeps): Promise<ArchiveImportResult> {
     const result: ArchiveImportResult = {
         folders: 0,
         feeds: 0,
         searches: 0,
         rules: 0,
+        starred: 0,
+        boards: 0,
+        boardEntries: 0,
+        settings: 0,
         interests: 0,
         interestConflicts: [],
         skipped: 0,
@@ -202,6 +287,9 @@ export async function importArchive(archive: LibraryArchive, deps: ArchiveImport
     await importFeeds(archive, maps, deps, result);
     await importSearches(archive, maps, deps, result);
     importMuteRules(archive, maps, deps, result);
+    await importStarred(archive, deps, result);
+    await importBoards(archive, deps, result);
+    await importSettings(archive, deps, result);
     await importReport(archive, deps, result);
     return result;
 }

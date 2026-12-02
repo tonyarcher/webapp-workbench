@@ -9,11 +9,18 @@ import {
 } from '../../mutations';
 import {
     addFolder,
+    addToBoard,
+    createBoard,
     discoverFeeds,
-    previewScrape,
-    addScrapeSource,
+    fetchArticlesPage,
+    fetchBoardEntries,
+    fetchBoards,
     fetchFeedDuplicates,
     mergeFeeds,
+    previewScrape,
+    addScrapeSource,
+    setBoardNote,
+    updateArticleState,
     type DiscoveredFeed,
     type FeedDuplicateGroupJson,
 } from '../../services/api';
@@ -22,6 +29,7 @@ import { archiveToText, buildArchive, parseArchive } from '../../services/portab
 import { importArchive, isArchiveFile } from '../../services/archive-import';
 import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
 import { fetchLibrary } from '../../query';
+import { applySyncedSettings, collectSyncedSettings } from '../../services/settings-sync';
 import { element } from './organize-view-dom';
 
 /** Feed management controls that live under Organize, not General. */
@@ -37,6 +45,37 @@ let scrapeStatus = '';
 let strategyCount = 0;
 let dupGroups: FeedDuplicateGroupJson[] = [];
 let dupStatus = '';
+
+async function fetchAllStarredArticles() {
+    const out: Array<{
+        articleId: string;
+        feedId?: string;
+        feedTitle?: string;
+        title: string;
+        link?: string;
+        author?: string;
+        summary?: string;
+        publishedAt?: number;
+    }> = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 20; i++) {
+        const page = await fetchArticlesPage({ q: 'is:starred', limit: 200, ...(cursor ? { cursor } : {}) });
+        for (const a of page.items)
+            out.push({
+                articleId: a.id,
+                ...(a.feedId ? { feedId: a.feedId } : {}),
+                ...((a as any).feedTitle ? { feedTitle: (a as any).feedTitle } : {}),
+                title: a.title,
+                ...(a.link ? { link: a.link } : {}),
+                ...(a.author ? { author: a.author } : {}),
+                ...(a.summary ? { summary: a.summary } : {}),
+                ...(a.published ? { publishedAt: a.published } : {}),
+            });
+        if (!page.nextCursor) break;
+        cursor = page.nextCursor;
+    }
+    return out;
+}
 
 export function clearFeedTools(): void {
     discovered.length = 0;
@@ -193,6 +232,19 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
                     setSavedSearchAlert,
                     saveMuteRules,
                     importInterestReport,
+                    starArticles: async (ids) => {
+                        await updateArticleState(ids.map((id) => ({ id, starred: true })));
+                    },
+                    createBoard,
+                    addToBoard: async (boardId, articleId) => {
+                        await addToBoard(boardId, articleId);
+                    },
+                    setBoardNote: async (boardId, articleId, note) => {
+                        await setBoardNote(boardId, articleId, note);
+                    },
+                    applySettings: (settings) => {
+                        applySyncedSettings(settings);
+                    },
                 });
                 const skipped = result.skipped > 0 ? `, ${result.skipped} skipped` : '';
                 host.status(
@@ -238,7 +290,36 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
             if (format === 'opml') {
                 body = await exportOpmlFile();
             } else {
-                const [lib, interestReport] = await Promise.all([fetchLibrary(), fetchInterestReport()]);
+                const [lib, interestReport, boards, starred] = await Promise.all([
+                    fetchLibrary(),
+                    fetchInterestReport(),
+                    fetchBoards(),
+                    fetchAllStarredArticles(),
+                ]);
+                const boardArchives = await Promise.all(
+                    boards.map(async (b) => {
+                        const entries = await fetchBoardEntries(b.id);
+                        return {
+                            id: b.id,
+                            title: b.title,
+                            createdAt: b.createdAt,
+                            sortOrder: b.sortOrder,
+                            entries: entries.map((e) => ({
+                                articleId: e.articleId,
+                                feedId: e.feedId,
+                                feedTitle: e.feedTitle,
+                                title: e.title,
+                                link: e.link,
+                                author: e.author,
+                                summary: e.summary,
+                                publishedAt: e.published,
+                                note: e.note,
+                                addedAt: e.addedAt,
+                                sortOrder: e.sortOrder,
+                            })),
+                        };
+                    }),
+                );
                 const archive = buildArchive(
                     lib.folders,
                     lib.feeds,
@@ -246,6 +327,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
                     loadMuteRules(),
                     new Date(),
                     interestReport,
+                    { starredArticles: starred, boards: boardArchives, settings: collectSyncedSettings() },
                 );
                 if (format === 'text') {
                     body = archiveToText(archive);

@@ -7,7 +7,17 @@ import {
     setSavedSearchAlert,
     syncAllFeeds,
 } from '../../mutations';
-import { addFolder, migrateLibrary } from '../../services/api';
+import {
+    addFolder,
+    addToBoard,
+    createBoard,
+    fetchArticlesPage,
+    fetchBoardEntries,
+    fetchBoards,
+    migrateLibrary,
+    setBoardNote,
+    updateArticleState,
+} from '../../services/api';
 import { fetchInterestReport, importInterestReport } from '../../services/api-interests';
 import { describeInterestImport, parseInterestReport } from '../../services/interest-report';
 import { normalizeMastodonHost, type ShareTarget } from '../../services/share';
@@ -15,6 +25,7 @@ import { fetchLibrary, invalidateArticles, invalidateLibrary } from '../../query
 import { navigate } from '../../router';
 import { ALL_SHARE_TARGETS, loadShareTargets, saveMastodonHost, saveShareTargets } from '../../services/share-settings';
 import { buildMigratePayload, readIdbForMigration } from '../../services/migrate-export';
+import { applySyncedSettings, collectSyncedSettings } from '../../services/settings-sync';
 import { archiveToText, buildArchive, parseArchive } from '../../services/portable-export';
 import { importArchive, isArchiveFile } from '../../services/archive-import';
 import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
@@ -22,6 +33,37 @@ import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
 export type ExportFormat = 'json' | 'text' | 'opml';
 
 const MIGRATE_SIZE_LIMIT = 1_800_000;
+
+async function fetchAllStarredArticles() {
+    const out: Array<{
+        articleId: string;
+        feedId?: string;
+        feedTitle?: string;
+        title: string;
+        link?: string;
+        author?: string;
+        summary?: string;
+        publishedAt?: number;
+    }> = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 20; i++) {
+        const page = await fetchArticlesPage({ q: 'is:starred', limit: 200, ...(cursor ? { cursor } : {}) });
+        for (const a of page.items)
+            out.push({
+                articleId: a.id,
+                ...(a.feedId ? { feedId: a.feedId } : {}),
+                ...((a as any).feedTitle ? { feedTitle: (a as any).feedTitle } : {}),
+                title: a.title,
+                ...(a.link ? { link: a.link } : {}),
+                ...(a.author ? { author: a.author } : {}),
+                ...(a.summary ? { summary: a.summary } : {}),
+                ...(a.published ? { publishedAt: a.published } : {}),
+            });
+        if (!page.nextCursor) break;
+        cursor = page.nextCursor;
+    }
+    return out;
+}
 
 /** State the feed and sharing handlers need from the settings panel. */
 export interface FeedsHost {
@@ -133,6 +175,19 @@ export async function importFile(host: FeedsHost, event: Event): Promise<void> {
                 setSavedSearchAlert,
                 saveMuteRules,
                 importInterestReport,
+                starArticles: async (ids) => {
+                    await updateArticleState(ids.map((id) => ({ id, starred: true })));
+                },
+                createBoard,
+                addToBoard: async (boardId, articleId) => {
+                    await addToBoard(boardId, articleId);
+                },
+                setBoardNote: async (boardId, articleId, note) => {
+                    await setBoardNote(boardId, articleId, note);
+                },
+                applySettings: (settings) => {
+                    applySyncedSettings(settings);
+                },
             });
             const skipped = result.skipped > 0 ? `, ${result.skipped} skipped` : '';
             const interests = result.interests > 0 ? `, ${result.interests} interests` : '';
@@ -140,7 +195,7 @@ export async function importFile(host: FeedsHost, event: Event): Promise<void> {
                 result.interestConflicts.length > 0
                     ? `, ${result.interestConflicts.length} local interest conflicts kept`
                     : '';
-            host.status = `Imported ${result.folders} folders, ${result.feeds} feeds, ${result.searches} searches, ${result.rules} mute rules${interests}${conflicts}${skipped}. Syncing articles.`;
+            host.status = `Imported ${result.folders} folders, ${result.feeds} feeds, ${result.searches} searches, ${result.rules} mute rules, ${result.starred} stars, ${result.boards} boards, ${result.settings} settings${interests}${conflicts}${skipped}. Syncing articles.`;
             await syncAllFeeds((done: number, total: number) => {
                 host.status = `Syncing ${done + 1}/${total}.`;
             });
@@ -174,7 +229,36 @@ export async function exportFile(host: FeedsHost, format: ExportFormat = 'opml')
             mime = 'text/xml';
             name = 'subscriptions.opml';
         } else {
-            const [lib, interestReport] = await Promise.all([fetchLibrary(), fetchInterestReport()]);
+            const [lib, interestReport, boards, starred] = await Promise.all([
+                fetchLibrary(),
+                fetchInterestReport(),
+                fetchBoards(),
+                fetchAllStarredArticles(),
+            ]);
+            const boardArchives = await Promise.all(
+                boards.map(async (b) => {
+                    const entries = await fetchBoardEntries(b.id);
+                    return {
+                        id: b.id,
+                        title: b.title,
+                        createdAt: b.createdAt,
+                        sortOrder: b.sortOrder,
+                        entries: entries.map((e) => ({
+                            articleId: e.articleId,
+                            feedId: e.feedId,
+                            feedTitle: e.feedTitle,
+                            title: e.title,
+                            link: e.link,
+                            author: e.author,
+                            summary: e.summary,
+                            publishedAt: e.published,
+                            note: e.note,
+                            addedAt: e.addedAt,
+                            sortOrder: e.sortOrder,
+                        })),
+                    };
+                }),
+            );
             const archive = buildArchive(
                 lib.folders,
                 lib.feeds,
@@ -182,6 +266,11 @@ export async function exportFile(host: FeedsHost, format: ExportFormat = 'opml')
                 loadMuteRules(),
                 new Date(),
                 interestReport,
+                {
+                    starredArticles: starred,
+                    boards: boardArchives,
+                    settings: collectSyncedSettings(),
+                },
             );
             body = format === 'json' ? JSON.stringify(archive, null, 2) : archiveToText(archive);
             mime = format === 'json' ? 'application/json' : 'text/plain';
