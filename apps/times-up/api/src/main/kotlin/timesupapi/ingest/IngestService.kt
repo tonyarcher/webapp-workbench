@@ -33,7 +33,7 @@ import java.time.Instant
 import java.util.UUID
 
 /** 304 Not Modified: the feed is unchanged since the stored validators. */
-private fun ArticleEntity.sameContent(other: ArticleEntity): Boolean = title == other.title &&
+internal fun ArticleEntity.sameContent(other: ArticleEntity): Boolean = title == other.title &&
     link == other.link &&
     summary == other.summary &&
     sameExcerpt(other) &&
@@ -44,7 +44,7 @@ private fun ArticleEntity.sameContent(other: ArticleEntity): Boolean = title == 
  * An offloaded row holds only a head, which may be empty. The object key hashes
  * the full text, so compare fingerprints instead of the local window.
  */
-private fun ArticleEntity.sameExcerpt(other: ArticleEntity): Boolean {
+internal fun ArticleEntity.sameExcerpt(other: ArticleEntity): Boolean {
     val key = excerptKey
     if (key == null) return excerpt == other.excerpt
     if (key.endsWith(".txt.gz")) {
@@ -56,6 +56,10 @@ private fun ArticleEntity.sameExcerpt(other: ArticleEntity): Boolean {
 private const val NOT_MODIFIED = 304
 private const val SCRAPE_KIND = "scrape"
 private const val MAX_SCRAPE_ITEMS = 50
+
+/** Permanent redirect to a different URL, or null when nothing moved. Pure for testability. */
+internal fun movedFeedUrl(movedPermanently: Boolean, finalUrl: String?, xmlUrl: String): String? =
+    if (!movedPermanently) null else finalUrl?.takeIf { it != xmlUrl }
 
 @Service
 class IngestService(
@@ -84,7 +88,7 @@ class IngestService(
         val meta = sync.meta(feedId)
         try {
             val result = fetcher.fetch(feed.xmlUrl, meta.first, meta.second)
-            val movedToUrl = if (result.movedPermanently) result.finalUrl?.takeIf { it != feed.xmlUrl } else null
+            val movedToUrl = movedFeedUrl(result.movedPermanently, result.finalUrl, feed.xmlUrl)
             transactions.executeWithoutResult {
                 applyResult(feed, result.status, result.text, result.etag, result.lastModified, movedToUrl)
             }

@@ -126,9 +126,8 @@ class FeedDedupService(
     private fun remapArticleRefs(remap: Map<String, String>) {
         if (remap.isEmpty()) return
         for (row in savedArticles.findByUserIdAndArticleIdIn(user.id, remap.keys)) {
-            val targetId = remap[row.articleId] ?: continue
-            val existing = savedArticles.findByUserIdAndArticleId(user.id, targetId)
-            if (existing != null) {
+            val targetId = row.articleId?.let(remap::get) ?: continue
+            if (savedArticles.findByUserIdAndArticleId(user.id, targetId) != null) {
                 savedArticles.delete(row)
             } else {
                 row.articleId = targetId
@@ -137,8 +136,7 @@ class FeedDedupService(
         }
         for (row in boardEntries.findByUserIdAndArticleIdIn(user.id, remap.keys)) {
             val targetId = remap[row.articleId] ?: continue
-            val existing = boardEntries.findByBoardIdAndArticleId(row.boardId, targetId)
-            if (existing != null) {
+            if (boardEntries.findByBoardIdAndArticleId(row.boardId, targetId) != null) {
                 boardEntries.delete(row)
             } else {
                 row.articleId = targetId
@@ -149,22 +147,14 @@ class FeedDedupService(
 
     private fun copyArticleToSurvivor(dup: ArticleEntity, survivorId: UUID): ArticleEntity {
         val newId = articleId(survivorId, dup.guid)
-        return articles.findById(newId).orElse(null)?.also { copyBody(dup.id, newId) }
-            ?: articles.save(survivorCopy(dup, survivorId, newId)).also { copyBody(dup.id, newId) }
-    }
-
-    private fun copyBody(fromId: String, toId: String) {
-        if (bodies.existsById(toId)) return
-        bodies.findById(fromId).orElse(null)?.let {
-            bodies.save(
-                ArticleBodyEntity(
-                    articleId = toId,
-                    contentHtml = it.contentHtml,
-                    storageKey = it.storageKey,
-                    byteSize = it.byteSize,
-                ),
-            )
+        val existing = articles.findById(newId).orElse(null)
+            ?: articles.save(survivorCopy(dup, survivorId, newId))
+        if (!bodies.existsById(newId)) {
+            bodies.findById(dup.id).orElse(null)?.let {
+                bodies.save(ArticleBodyEntity(newId, it.contentHtml, it.storageKey, it.byteSize))
+            }
         }
+        return existing
     }
 
     private fun survivorCopy(dup: ArticleEntity, survivorId: UUID, newId: String): ArticleEntity = ArticleEntity(
@@ -252,11 +242,10 @@ class FeedDedupService(
             return if (scheme == "http" && uri.port == HTTPS_PORT) "https" else scheme
         }
 
-        private fun portSuffix(scheme: String, port: Int): String =
-            if (port == -1 || isDefaultPort(scheme, port)) "" else ":$port"
-
-        private fun isDefaultPort(scheme: String, port: Int): Boolean =
-            (scheme == "http" && port == HTTP_PORT) || (scheme == "https" && port == HTTPS_PORT)
+        private fun portSuffix(scheme: String, port: Int): String {
+            val isDefault = (scheme == "http" && port == HTTP_PORT) || (scheme == "https" && port == HTTPS_PORT)
+            return if (port == -1 || isDefault) "" else ":$port"
+        }
 
         private fun normalizedPath(rawPath: String?): String {
             val path = rawPath?.ifBlank { "/" } ?: "/"

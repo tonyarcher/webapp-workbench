@@ -143,4 +143,24 @@ class BundleControllerTest {
             header("Authorization", "Bearer good")
         }.andExpect { status { isNotFound() } }
     }
+
+    @Test
+    fun unknownBundleOpmlReturns404() {
+        val uid = UUID.randomUUID()
+        stubAuth(uid)
+        mvc.get("/bundles/nope/opml") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer good")
+        }.andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun unknownBundleImportReturns404() {
+        val uid = UUID.randomUUID()
+        stubAuth(uid)
+        mvc.post("/bundles/nope/import") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer good")
+        }.andExpect { status { isNotFound() } }
+    }
 }

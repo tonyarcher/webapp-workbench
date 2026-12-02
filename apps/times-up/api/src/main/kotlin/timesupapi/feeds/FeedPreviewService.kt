@@ -33,7 +33,7 @@ class FeedPreviewService(private val fetcher: FeedFetcher) {
         val items = parsed.items.sortedByDescending { it.published }
         return FeedPreviewJson(
             url = validated,
-            title = parsed.title.ifBlank { validated },
+            title = parsed.title,
             siteUrl = parsed.siteUrl,
             itemCount = items.size,
             recentItems = items.take(PREVIEW_RECENT_COUNT).map { FeedPreviewItem(it.title, it.published, it.link) },
