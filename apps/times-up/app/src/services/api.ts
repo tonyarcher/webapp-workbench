@@ -61,9 +61,14 @@ export {
     requestSync,
     saveArticleForLater,
     setFeedFolders,
+    fetchFeedDuplicates,
+    mergeFeeds,
     unsaveArticleForLater,
     updateArticleState,
     updateSavedSearch,
+    type FeedDuplicateFeedJson,
+    type FeedDuplicateGroupJson,
+    type FeedMergeJson,
 } from './api-domains';
 export {
     fetchEdition,

@@ -5,5 +5,6 @@ import java.util.UUID
 
 interface PendingStateRepo : JpaRepository<PendingStateEntity, Long> {
     fun findByFeedId(feedId: UUID): List<PendingStateEntity>
+    fun findByUserIdAndFeedId(userId: UUID, feedId: UUID): List<PendingStateEntity>
     fun deleteByFeedIdAndCreatedAtBefore(feedId: UUID, cutoff: Instant)
 }

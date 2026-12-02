@@ -1,5 +1,27 @@
-import { addFeed, discoverFeeds, previewScrape, addScrapeSource, type DiscoveredFeed } from '../../services/api';
-import { exportOpmlFile, importOpmlFile, syncAllFeeds } from '../../mutations';
+import {
+    addFeed,
+    createSavedSearch,
+    exportOpmlFile,
+    importOpmlFile,
+    setFeedFolderMembership,
+    setSavedSearchAlert,
+    syncAllFeeds,
+} from '../../mutations';
+import {
+    addFolder,
+    discoverFeeds,
+    previewScrape,
+    addScrapeSource,
+    fetchFeedDuplicates,
+    mergeFeeds,
+    type DiscoveredFeed,
+    type FeedDuplicateGroupJson,
+} from '../../services/api';
+import { fetchInterestReport, importInterestReport } from '../../services/api-interests';
+import { archiveToText, buildArchive, parseArchive } from '../../services/portable-export';
+import { importArchive, isArchiveFile } from '../../services/archive-import';
+import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
+import { fetchLibrary } from '../../query';
 import { element } from './organize-view-dom';
 
 /** Feed management controls that live under Organize, not General. */
@@ -13,6 +35,8 @@ let discoverStatus = '';
 let scrapeUrl = '';
 let scrapeStatus = '';
 let strategyCount = 0;
+let dupGroups: FeedDuplicateGroupJson[] = [];
+let dupStatus = '';
 
 export function clearFeedTools(): void {
     discovered.length = 0;
@@ -20,6 +44,8 @@ export function clearFeedTools(): void {
     scrapeStatus = '';
     scrapeUrl = '';
     strategyCount = 0;
+    dupGroups = [];
+    dupStatus = '';
 }
 
 export function renderFeedTools(host: FeedToolsHost): HTMLElement {
@@ -145,17 +171,42 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
     }
 
     const tools = element('div', 'feed-tools-actions');
-    const importBtn = element('button', 'btn', 'Import OPML');
+    const importBtn = element('button', 'btn', 'Import file');
     const file = element('input');
     file.type = 'file';
-    file.accept = '.opml,.xml,text/xml';
+    file.accept = '.opml,.xml,.json,.txt,text/xml,application/json,text/plain';
     file.hidden = true;
     file.addEventListener('change', async () => {
         const chosen = file.files?.[0];
         if (!chosen) return;
         try {
-            await importOpmlFile(await chosen.text());
-            host.status('Imported subscriptions. Syncing.');
+            const text = await chosen.text();
+            const archiveFile = isArchiveFile(chosen.name);
+            const archive = archiveFile ? parseArchive(text) : null;
+            if (archiveFile && !archive) throw new Error('Invalid Times Up archive or unsupported version.');
+            if (archive) {
+                const result = await importArchive(archive, {
+                    addFolder,
+                    addFeed,
+                    setFeedFolders: setFeedFolderMembership,
+                    createSavedSearch,
+                    setSavedSearchAlert,
+                    saveMuteRules,
+                    importInterestReport,
+                });
+                const skipped = result.skipped > 0 ? `, ${result.skipped} skipped` : '';
+                host.status(
+                    `Imported ${result.folders} folders, ${result.feeds} feeds, ${result.searches} searches, ${result.rules} mute rules${skipped}. Syncing.`,
+                );
+                await syncAllFeeds();
+                await host.reload();
+                host.status('Import complete');
+                file.value = '';
+                return;
+            }
+            const result = await importOpmlFile(text);
+            const skipped = result.skippedFeeds > 0 ? ` (${result.skippedFeeds} skipped)` : '';
+            host.status(`Imported ${result.subscribedFeeds} new subscriptions${skipped}. Syncing.`);
             await syncAllFeeds();
             await host.reload();
         } catch (err) {
@@ -164,23 +215,115 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         file.value = '';
     });
     importBtn.addEventListener('click', () => file.click());
-    const exportBtn = element('button', 'btn', 'Export OPML');
+    const fmt = document.createElement('select');
+    fmt.className = 'btn';
+    fmt.setAttribute('aria-label', 'Export format');
+    for (const [value, label] of [
+        ['json', 'JSON archive'],
+        ['text', 'Text archive'],
+        ['opml', 'OPML'],
+    ] as const) {
+        const opt = document.createElement('option');
+        opt.value = value;
+        opt.textContent = label;
+        fmt.appendChild(opt);
+    }
+    const exportBtn = element('button', 'btn', 'Export');
     exportBtn.addEventListener('click', async () => {
         try {
-            const xml = await exportOpmlFile();
-            const blob = new Blob([xml], { type: 'text/xml' });
-            const url = URL.createObjectURL(blob);
-            const anchor = document.createElement('a');
-            anchor.href = url;
-            anchor.download = 'subscriptions.opml';
-            anchor.click();
-            URL.revokeObjectURL(url);
-            host.status('Exported subscriptions.opml');
+            const format = fmt.value;
+            let body = '';
+            let name = 'times-up-export.opml';
+            let type = 'text/xml';
+            if (format === 'opml') {
+                body = await exportOpmlFile();
+            } else {
+                const [lib, interestReport] = await Promise.all([fetchLibrary(), fetchInterestReport()]);
+                const archive = buildArchive(
+                    lib.folders,
+                    lib.feeds,
+                    lib.savedSearches,
+                    loadMuteRules(),
+                    new Date(),
+                    interestReport,
+                );
+                if (format === 'text') {
+                    body = archiveToText(archive);
+                    name = 'times-up-export.txt';
+                    type = 'text/plain';
+                } else {
+                    body = JSON.stringify(archive, null, 2);
+                    name = 'times-up-export.json';
+                    type = 'application/json';
+                }
+            }
+            const blob = new Blob([body], { type });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = name;
+            a.click();
+            URL.revokeObjectURL(a.href);
+            host.status(`Exported ${name}`);
         } catch {
             host.status('Export failed', true);
         }
     });
-    tools.append(importBtn, exportBtn, file);
+    tools.append(importBtn, fmt, exportBtn, file);
     section.append(tools);
+
+    const dupes = element('div', 'feed-dupes');
+    dupes.append(element('h4', undefined, 'Duplicate subscriptions'));
+    const findDupes = element('button', 'btn', 'Find duplicates');
+    findDupes.addEventListener('click', async () => {
+        dupStatus = 'Scanning...';
+        await host.reload();
+        try {
+            const result = await fetchFeedDuplicates();
+            dupGroups = result.groups;
+            dupStatus = dupGroups.length
+                ? `Found ${dupGroups.length} duplicate group${dupGroups.length === 1 ? '' : 's'}.`
+                : 'No duplicate subscriptions found.';
+        } catch (err) {
+            dupStatus = err instanceof Error ? err.message : 'Could not scan for duplicates';
+        }
+        await host.reload();
+    });
+    dupes.append(findDupes);
+    if (dupStatus) dupes.append(element('p', 'status', dupStatus));
+    for (const group of dupGroups) {
+        const card = element('div', 'dupe-group');
+        card.append(element('p', 'dupe-reason', `${group.reason}: ${group.normalizedUrl}`));
+        let survivorId = group.feeds[0]?.id ?? '';
+        for (const feed of group.feeds) {
+            const row = element('label', 'dupe-row');
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = `dupe-${group.normalizedUrl}`;
+            radio.checked = feed.id === survivorId;
+            radio.addEventListener('change', () => {
+                if (radio.checked) survivorId = feed.id;
+            });
+            const text = element('span', undefined, `${feed.title} — ${feed.xmlUrl}`);
+            row.append(radio, text);
+            card.append(row);
+        }
+        const mergeBtn = element('button', 'btn', 'Merge into selected');
+        mergeBtn.addEventListener('click', async () => {
+            const duplicateIds = group.feeds.map((f) => f.id).filter((id) => id !== survivorId);
+            if (duplicateIds.length === 0) return;
+            try {
+                await mergeFeeds(survivorId, duplicateIds);
+                dupGroups = dupGroups.filter((g) => g.normalizedUrl !== group.normalizedUrl);
+                dupStatus = 'Merged duplicates.';
+                await host.reload();
+            } catch (err) {
+                dupStatus = err instanceof Error ? err.message : 'Merge failed';
+                await host.reload();
+            }
+        });
+        card.append(mergeBtn);
+        dupes.append(card);
+    }
+    section.append(dupes);
     return section;
 }

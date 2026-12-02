@@ -359,3 +359,33 @@
         width: 100%;
     }
 }
+
+.feed-dupes {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border, #ddd);
+}
+.feed-dupes h4 {
+    margin: 0 0 8px;
+}
+.dupe-group {
+    border: 1px solid var(--border, #ddd);
+    border-radius: 8px;
+    padding: 10px;
+    margin: 8px 0;
+}
+.dupe-reason {
+    font-size: 12px;
+    color: var(--text-muted, #666);
+    margin: 0 0 6px;
+}
+.dupe-row {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 4px 0;
+    font-size: 13px;
+}
+.dupe-row input {
+    margin-top: 2px;
+}

@@ -353,6 +353,7 @@ fetchers cannot send custom headers.
 
 ## Verification
 
+- Work GitHub issues in two passes. Pass 1: code the issue. Pass 2: verify the coded change in the browser (Chrome DevTools MCP against the deployed app) and code the fixes that verification finds before marking the issue completed. Record the URL and observed state on the issue.
 - Workspace `npm test` then `npm run build` must pass before finishing.
 - `python tools/verify.py --changed` passes before finishing. It owns the full tool list; `--fix` applies the formatters.
   Use `python tools/verify.py --module apps/<app>` for one module, repeat `--module` for

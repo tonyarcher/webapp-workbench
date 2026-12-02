@@ -105,6 +105,39 @@ export async function setFeedFolders(id: string, folderIds: string[]): Promise<{
     }) as Promise<{ ok: true }>;
 }
 
+export interface FeedDuplicateFeedJson {
+    id: string;
+    title: string;
+    xmlUrl: string;
+    siteUrl: string | null;
+    folderIds: string[];
+    unreadCount: number;
+}
+
+export interface FeedDuplicateGroupJson {
+    normalizedUrl: string;
+    reason: string;
+    feeds: FeedDuplicateFeedJson[];
+}
+
+export interface FeedMergeJson {
+    survivorId: string;
+    mergedIds: string[];
+    movedFolders: number;
+    remappedStates: number;
+}
+
+export async function fetchFeedDuplicates(): Promise<{ groups: FeedDuplicateGroupJson[] }> {
+    return apiFetch('/feeds/duplicates') as Promise<{ groups: FeedDuplicateGroupJson[] }>;
+}
+
+export async function mergeFeeds(survivorId: string, duplicateIds: string[]): Promise<FeedMergeJson> {
+    return apiFetch('/feeds/merge', {
+        method: 'POST',
+        body: JSON.stringify({ survivorId, duplicateIds }),
+    }) as Promise<FeedMergeJson>;
+}
+
 // ---- page-as-source preview (P5) ----
 
 export interface ScrapeCandidate {

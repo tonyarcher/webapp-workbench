@@ -12,6 +12,17 @@ interface BoardEntryRepo : JpaRepository<BoardEntryEntity, UUID> {
     fun findFirstByBoardIdOrderBySortOrderDesc(boardId: UUID): BoardEntryEntity?
     fun deleteByBoardIdAndArticleId(boardId: UUID, articleId: String)
 
+    @Query(
+        """
+        select e from BoardEntryEntity e, BoardEntity b
+         where e.boardId = b.id and b.userId = :userId and e.articleId in :articleIds
+        """,
+    )
+    fun findByUserIdAndArticleIdIn(
+        @Param("userId") userId: UUID,
+        @Param("articleIds") articleIds: Collection<String>,
+    ): List<BoardEntryEntity>
+
     interface Summary {
         val id: UUID
         val articleId: String

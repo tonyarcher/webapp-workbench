@@ -10,6 +10,7 @@ interface SavedArticleRepo : JpaRepository<SavedArticleEntity, UUID> {
     fun findByUserIdAndArticleId(userId: UUID, articleId: String): SavedArticleEntity?
     fun existsByUserIdAndArticleId(userId: UUID, articleId: String): Boolean
     fun deleteByUserIdAndArticleId(userId: UUID, articleId: String)
+    fun findByUserIdAndArticleIdIn(userId: UUID, articleIds: Collection<String>): List<SavedArticleEntity>
 
     interface Summary {
         val id: UUID
