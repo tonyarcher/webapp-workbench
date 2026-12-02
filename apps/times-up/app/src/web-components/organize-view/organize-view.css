@@ -398,7 +398,8 @@
 .feed-bundles h4 {
     margin: 0 0 8px;
 }
-.bundle-card {
+.bundle-card,
+.feed-preview-card {
     border: 1px solid var(--border, #ddd);
     border-radius: 8px;
     padding: 10px;

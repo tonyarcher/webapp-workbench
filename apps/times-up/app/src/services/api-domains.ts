@@ -179,6 +179,28 @@ export interface DiscoveryResult {
     feeds: DiscoveredFeed[];
 }
 
+export interface FeedPreviewItemJson {
+    title: string;
+    publishedAt?: number | null;
+    link?: string | null;
+}
+
+export interface FeedPreviewJson {
+    url: string;
+    title: string;
+    siteUrl?: string | null;
+    itemCount: number;
+    recentItems: FeedPreviewItemJson[];
+    lastPublishedAt?: number | null;
+    averageIntervalHours?: number | null;
+}
+
+export async function previewFeed(url: string): Promise<FeedPreviewJson> {
+    return apiFetch('/feeds/preview', {
+        method: 'POST',
+        body: JSON.stringify({ url }),
+    }) as Promise<FeedPreviewJson>;
+}
 export async function discoverFeeds(url: string): Promise<DiscoveryResult> {
     return apiFetch('/sources/discover', {
         method: 'POST',

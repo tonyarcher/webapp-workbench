@@ -19,6 +19,7 @@ import {
     fetchFeedDuplicates,
     importBundle,
     mergeFeeds,
+    previewFeed,
     previewScrape,
     addScrapeSource,
     setBoardNote,
@@ -26,6 +27,7 @@ import {
     type BundleJson,
     type DiscoveredFeed,
     type FeedDuplicateGroupJson,
+    type FeedPreviewJson,
 } from '../../services/api';
 import { fetchInterestReport, importInterestReport } from '../../services/api-interests';
 import { archiveToText, buildArchive, parseArchive } from '../../services/portable-export';
@@ -34,6 +36,7 @@ import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
 import { fetchLibrary } from '../../query';
 import { applySyncedSettings, collectSyncedSettings } from '../../services/settings-sync';
 import { element } from './organize-view-dom';
+import { renderFeedPreview } from './organize-view-helpers';
 
 /** Feed management controls that live under Organize, not General. */
 export interface FeedToolsHost {
@@ -50,6 +53,9 @@ let dupGroups: FeedDuplicateGroupJson[] = [];
 let dupStatus = '';
 let bundles: BundleJson[] = [];
 let bundlesStatus = '';
+let feedPreview: FeedPreviewJson | null = null;
+let feedPreviewStatus = '';
+let addFeedUrl = '';
 
 async function fetchAllStarredArticles() {
     const out: Array<{
@@ -92,6 +98,9 @@ export function clearFeedTools(): void {
     dupStatus = '';
     bundles = [];
     bundlesStatus = '';
+    feedPreview = null;
+    feedPreviewStatus = '';
+    addFeedUrl = '';
 }
 
 export function renderFeedTools(host: FeedToolsHost): HTMLElement {
@@ -103,12 +112,31 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
     const url = element('input', 'add-url');
     url.type = 'url';
     url.placeholder = 'https://example.com/feed';
+    url.value = addFeedUrl;
     url.setAttribute('data-add-url', '');
     url.setAttribute('aria-label', 'Feed URL');
+    const previewBtn = element('button', 'btn', 'Preview');
+    previewBtn.type = 'button';
+    previewBtn.setAttribute('aria-label', 'Preview feed');
+    previewBtn.addEventListener('click', async () => {
+        const value = url.value.trim();
+        if (!value) return;
+        addFeedUrl = value;
+        feedPreview = null;
+        feedPreviewStatus = 'Loading preview…';
+        await host.reload();
+        try {
+            feedPreview = await previewFeed(value);
+            feedPreviewStatus = '';
+        } catch (err) {
+            feedPreviewStatus = err instanceof Error ? err.message : 'Could not preview feed';
+        }
+        await host.reload();
+    });
     const addBtn = element('button', 'btn primary', 'Subscribe');
     addBtn.type = 'submit';
     addBtn.setAttribute('aria-label', 'Subscribe feed');
-    add.append(url, addBtn);
+    add.append(url, previewBtn, addBtn);
     add.addEventListener('submit', async (e) => {
         e.preventDefault();
         const value = url.value.trim();
@@ -116,6 +144,9 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         try {
             await addFeed(value);
             url.value = '';
+            addFeedUrl = '';
+            feedPreview = null;
+            feedPreviewStatus = '';
             host.status('Feed added. Syncing.');
             await syncAllFeeds();
             await host.reload();
@@ -124,6 +155,8 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         }
     });
     section.append(add);
+    if (feedPreviewStatus) section.append(element('p', 'status', feedPreviewStatus));
+    if (feedPreview) section.append(renderFeedPreview(feedPreview));
 
     const discover = element('form', 'feed-form');
     const site = element('input');

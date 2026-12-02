@@ -59,6 +59,7 @@ export {
     requestServerSummary,
     addScrapeSource,
     discoverFeeds,
+    previewFeed,
     previewScrape,
     requestSync,
     saveArticleForLater,
@@ -72,6 +73,8 @@ export {
     type FeedDuplicateGroupJson,
     type BundleFeedJson,
     type BundleJson,
+    type FeedPreviewItemJson,
+    type FeedPreviewJson,
     type FeedMergeJson,
 } from './api-domains';
 export {
