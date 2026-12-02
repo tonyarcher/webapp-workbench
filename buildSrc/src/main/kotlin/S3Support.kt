@@ -93,14 +93,20 @@ fun s3StorePath(bucket: String, prefix: String, basePath: String): String =
 /** The publish tool present on PATH: the AWS CLI, the `mc` S3 client, or neither. */
 enum class PublishTool { AWS, MC, NONE }
 
-/** First publish tool found on PATH. Takes PATH and the OS name so it is testable. */
-fun publishTool(pathEnv: String?, osName: String): PublishTool {
+/** Publishes with the best available S3 tool. Prefers `mc` when it is on
+ * PATH and the mc credentials (S3_ENDPOINT + S3_ACCESS_KEY/S3_SECRET_KEY) are
+ * present; otherwise uses `aws` when available, so standard AWS env/profile
+ * credentials keep working on hosts that also have `mc` installed. */
+fun publishTool(pathEnv: String?, osName: String, mcCredsAvailable: Boolean = false): PublishTool {
     val exe = if (osName.lowercase().contains("windows")) ".exe" else ""
     val dirs = pathEnv.orEmpty().split(java.io.File.pathSeparator).filter { it.isNotEmpty() }
     fun onPath(tool: String): Boolean = dirs.any { java.io.File(it, "$tool$exe").isFile }
+    val hasMc = onPath("mc")
+    val hasAws = onPath("aws")
     return when {
-        onPath("aws") -> PublishTool.AWS
-        onPath("mc") -> PublishTool.MC
+        hasMc && mcCredsAvailable -> PublishTool.MC
+        hasAws -> PublishTool.AWS
+        hasMc -> PublishTool.MC
         else -> PublishTool.NONE
     }
 }
@@ -173,7 +179,9 @@ fun Project.publishAppAssets(env: Map<String, String>, app: S3App) {
     val rendered = renderAppConfig(html, app.apiBase, app.identityBase)
     val renderedFile = java.io.File.createTempFile("app-config-", ".html").also { it.writeText(rendered) }
     try {
-        when (publishTool(System.getenv("PATH"), System.getProperty("os.name"))) {
+        val (mcAccess, mcSecret) = storeCredentials(env)
+        val mcCreds = endpoint.isNotBlank() && mcAccess.isNotBlank() && mcSecret.isNotBlank()
+        when (publishTool(System.getenv("PATH"), System.getProperty("os.name"), mcCreds)) {
             PublishTool.AWS -> {
                 // `aws s3 mb` is not idempotent: an existing bucket is "already
                 // owned", not an error worth failing the publish over.
@@ -188,11 +196,10 @@ fun Project.publishAppAssets(env: Map<String, String>, app: S3App) {
             }
 
             PublishTool.MC -> {
-                val (access, secret) = storeCredentials(env)
-                if (endpoint.isEmpty() || access.isEmpty() || secret.isEmpty()) {
+                if (!mcCreds) {
                     error("mc publish needs S3_ENDPOINT plus S3_ACCESS_KEY/S3_SECRET_KEY")
                 }
-                val hostEnv = mcHostEnv(MC_ALIAS, endpoint, access, secret)
+                val hostEnv = mcHostEnv(MC_ALIAS, endpoint, mcAccess, mcSecret)
                 val (mbCode, mbOut) = runProcess(mcMakeBucketCommand(MC_ALIAS, bucket), env = hostEnv)
                 if (mbCode != 0) error("S3 bucket create failed: ${mbOut.trim()}")
                 val (code, out) = runProcess(mcMirrorCommand(MC_ALIAS, bucket, key, app.distDir), env = hostEnv)

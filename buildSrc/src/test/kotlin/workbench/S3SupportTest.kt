@@ -396,7 +396,7 @@ class S3SupportTest {
     }
 
     @Test
-    fun publishToolPrefersAwsThenMc() {
+    fun publishToolPrefersMcWhenCredsAvailableElseAws() {
         val dir = java.nio.file.Files.createTempDirectory("path").toFile()
         try {
             assertEquals(PublishTool.NONE, publishTool(dir.absolutePath, "Linux"))
@@ -404,6 +404,7 @@ class S3SupportTest {
             assertEquals(PublishTool.MC, publishTool(dir.absolutePath, "Linux"))
             java.io.File(dir, "aws").createNewFile()
             assertEquals(PublishTool.AWS, publishTool(dir.absolutePath, "Linux"))
+            assertEquals(PublishTool.MC, publishTool(dir.absolutePath, "Linux", mcCredsAvailable = true))
         } finally {
             dir.deleteRecursively()
         }
