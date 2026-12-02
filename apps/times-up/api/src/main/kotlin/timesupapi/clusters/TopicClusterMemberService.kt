@@ -13,13 +13,25 @@ class TopicClusterMemberService(
     private val clusters: TopicClusterRepo,
     private val members: TopicClusterMemberRepo,
     private val subscriptions: SubscriptionRepo,
+    private val aliases: TopicClusterAliasRepo,
 ) {
     fun members(clusterId: String, userId: UUID, limit: Int): List<TopicClusterMemberRepo.MemberRow> {
-        if (!clusters.existsById(clusterId)) throw ApiException(HttpStatus.NOT_FOUND, "Cluster not found")
+        val resolved = resolve(clusterId)
+        if (!clusters.existsById(resolved)) throw ApiException(HttpStatus.NOT_FOUND, "Cluster not found")
         val feedIds = subscriptions.findFeedIdsByUserId(userId)
         if (feedIds.isEmpty()) return emptyList()
         val page = PageRequest.of(0, limit.coerceIn(1, MAX_MEMBERS))
-        return members.findMemberRows(clusterId, feedIds, page)
+        return members.findMemberRows(resolved, feedIds, page)
+    }
+
+    private fun resolve(clusterId: String): String {
+        var current = clusterId
+        repeat(10) {
+            val next = aliases.findById(current).orElse(null)?.clusterId ?: return current
+            if (next == current) return current
+            current = next
+        }
+        return current
     }
 
     private companion object {

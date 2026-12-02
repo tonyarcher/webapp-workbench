@@ -55,6 +55,11 @@ interface ArticleTopicRepo : JpaRepository<ArticleTopicEntity, ArticleTopicId> {
 
 interface TopicClusterRepo : JpaRepository<TopicClusterEntity, String>
 
+interface TopicClusterAliasRepo : JpaRepository<TopicClusterAliasEntity, String> {
+    fun deleteByClusterId(clusterId: String)
+    fun findByClusterId(clusterId: String): List<TopicClusterAliasEntity>
+}
+
 interface TopicClusterMemberRepo : JpaRepository<TopicClusterMemberEntity, ClusterMemberId> {
     fun deleteByClusterId(clusterId: String)
     fun findByArticleId(articleId: String): List<TopicClusterMemberEntity>

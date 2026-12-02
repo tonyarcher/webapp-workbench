@@ -15,7 +15,8 @@ class TopicClusterRebuilderTest {
     private val topics: ArticleTopicRepo = mock()
     private val clusters: TopicClusterRepo = mock()
     private val members: TopicClusterMemberRepo = mock()
-    private val rebuilder = TopicClusterRebuilder(topics, clusters, members)
+    private val aliases: TopicClusterAliasRepo = mock()
+    private val rebuilder = TopicClusterRebuilder(topics, clusters, members, aliases)
     private val now = Instant.parse("2026-11-23T00:00:00Z")
 
     private fun row(articleId: String, key: String) = object : ArticleTopicRepo.TopicRow {
@@ -54,10 +55,19 @@ class TopicClusterRebuilderTest {
         val old = TopicClusterEntity(id = "old", lastSeen = now)
         whenever(clusters.findAll()).thenReturn(listOf(old))
         whenever(members.findByClusterId("old")).thenReturn(listOf(TopicClusterMemberEntity("old", "a1")))
+        whenever(aliases.findByClusterId("old")).thenReturn(emptyList())
+        whenever(aliases.findById("old")).thenReturn(Optional.empty())
+        whenever(clusters.findById(any())).thenReturn(Optional.empty())
 
         rebuilder.rebuild(now)
 
         verify(clusters).delete(old)
+        val saved = argumentCaptor<TopicClusterEntity>()
+        verify(clusters).save(saved.capture())
+        val alias = argumentCaptor<TopicClusterAliasEntity>()
+        verify(aliases).save(alias.capture())
+        assertEquals("old", alias.firstValue.aliasId)
+        assertEquals(saved.firstValue.id, alias.firstValue.clusterId)
     }
 
     @Test
@@ -89,5 +99,21 @@ class TopicClusterRebuilderTest {
         rebuilder.rebuild(now)
 
         verify(topics, never()).recent(any(), any())
+    }
+
+    @Test
+    fun reappearingClusterIdClearsStaleAlias() {
+        whenever(
+            topics.recent(any(), any()),
+        ).thenReturn(listOf(row("a1", "phrase:battery grid"), row("a2", "phrase:battery grid")))
+        whenever(clusters.findAll()).thenReturn(emptyList())
+        whenever(clusters.findById(any())).thenReturn(Optional.empty())
+        whenever(aliases.existsById(any())).thenReturn(true)
+
+        rebuilder.rebuild(now)
+
+        val saved = argumentCaptor<TopicClusterEntity>()
+        verify(clusters).save(saved.capture())
+        verify(aliases).deleteById(saved.firstValue.id)
     }
 }

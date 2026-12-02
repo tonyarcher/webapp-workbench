@@ -179,13 +179,23 @@ export class BriefView extends HTMLElement {
               ? 'Nothing new since your last visit.'
               : `${newCount} new topic${newCount === 1 ? '' : 's'} · ${growingCount} growing.`;
         card.appendChild(document.createTextNode(text));
-        const labels = [...this.clusterDelta.newClusters, ...this.clusterDelta.growingClusters]
-            .slice(0, 5)
-            .map((cluster) => cluster.label);
-        if (labels.length) {
-            const list = document.createElement('p');
-            list.className = 'delta-topics';
-            list.textContent = labels.join(' · ');
+        const clusters = [...this.clusterDelta.newClusters, ...this.clusterDelta.growingClusters].slice(0, 5);
+        if (clusters.length) {
+            const list = document.createElement('ul');
+            list.className = 'cluster-rows';
+            for (const cluster of clusters) {
+                const row = document.createElement('li');
+                row.className = 'cluster-row';
+                const label = document.createElement('span');
+                label.className = 'cluster-label';
+                label.textContent = cluster.label;
+                const meta = document.createElement('span');
+                meta.className = 'cluster-meta';
+                const growth = Math.round(cluster.growthRate * 100);
+                meta.textContent = `${cluster.memberCount} sources · ${growth}% new`;
+                row.append(label, meta);
+                list.appendChild(row);
+            }
             card.appendChild(list);
         }
         return card;

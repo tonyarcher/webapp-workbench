@@ -18,6 +18,7 @@ class TopicClusterRebuilder(
     private val topics: ArticleTopicRepo,
     private val clusters: TopicClusterRepo,
     private val members: TopicClusterMemberRepo,
+    private val aliases: TopicClusterAliasRepo,
 ) {
     @Volatile private var stopped = false
 
@@ -38,8 +39,9 @@ class TopicClusterRebuilder(
             ClusterArticle(id, keys.map { it.topicKey }.toSet(), keys.first().publishedAt)
         }
         val desired = TopicClusterer.cluster(articles, now)
-        deleteStale(desired.map { it.id }.toSet(), since, desired.flatMap { it.memberIds }.toSet())
+        val desiredByMember = desired.flatMap { c -> c.memberIds.map { it to c.id } }.toMap()
         for (cluster in desired) upsert(cluster, now)
+        deleteStale(desired, desiredByMember, since, now)
         log("times-up-api", "info", "topic clusters rebuilt", mapOf("clusters" to desired.size.toString()))
     }
 
@@ -47,17 +49,47 @@ class TopicClusterRebuilder(
      * Delete a stored cluster when it is superseded by a rebuilt one that
      * shares any member, or when it has aged out of the window. A cluster with
      * no overlap and a recent last-seen is kept: the candidate query is capped,
-     * so absence from this rebuild does not mean the topic is gone.
+     * so absence from this rebuild does not mean the topic is gone. When a
+     * cluster is superseded, write a merge-history alias so old ids resolve.
      */
-    private fun deleteStale(keep: Set<String>, since: Instant, desiredMembers: Set<String>) {
+    private fun deleteStale(
+        desired: List<TopicCluster>,
+        desiredByMember: Map<String, String>,
+        since: Instant,
+        now: Instant,
+    ) {
+        val keep = desired.map { it.id }.toSet()
         for (old in clusters.findAll()) {
             if (old.id in keep) continue
-            val overlaps = members.findByClusterId(old.id).any { it.articleId in desiredMembers }
-            if (overlaps || old.lastSeen < since) clusters.delete(old)
+            val oldMembers = members.findByClusterId(old.id)
+            val target = oldMembers.firstNotNullOfOrNull { desiredByMember[it.articleId] }
+            val overlaps = target != null
+            if (overlaps || old.lastSeen < since) {
+                if (target != null) writeAlias(old.id, target, now)
+                clusters.delete(old)
+            }
         }
     }
 
+    private fun writeAlias(oldId: String, newId: String, now: Instant) {
+        if (oldId == newId) return
+        // Re-point any aliases that already resolved to oldId.
+        val pointing = aliases.findByClusterId(oldId)
+        for (alias in pointing) {
+            alias.clusterId = newId
+            alias.createdAt = now
+        }
+        if (pointing.isNotEmpty()) aliases.saveAll(pointing)
+        // Record the old cluster id as an alias to the new one.
+        val row = aliases.findById(oldId).orElse(null) ?: TopicClusterAliasEntity(aliasId = oldId)
+        row.clusterId = newId
+        row.createdAt = now
+        aliases.save(row)
+    }
+
     private fun upsert(cluster: TopicCluster, now: Instant) {
+        // A reused id means this cluster is live again, not an alias.
+        if (aliases.existsById(cluster.id)) aliases.deleteById(cluster.id)
         val row = clusters.findById(cluster.id).orElse(null) ?: TopicClusterEntity(id = cluster.id)
         row.label = cluster.label
         row.memberCount = cluster.memberIds.size

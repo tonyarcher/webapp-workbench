@@ -10,7 +10,8 @@ import java.util.Optional
 class TopicClusterServiceTest {
     private val clusters: TopicClusterRepo = mock()
     private val members: TopicClusterMemberRepo = mock()
-    private val service = TopicClusterService(clusters, members)
+    private val aliases: TopicClusterAliasRepo = mock()
+    private val service = TopicClusterService(clusters, members, aliases)
     private val cluster = TopicClusterEntity(id = "topic:1", label = "grid")
 
     @Test
@@ -43,5 +44,15 @@ class TopicClusterServiceTest {
         whenever(clusters.findById("topic:1")).thenReturn(Optional.empty())
 
         assertNull(service.forArticle("a1"))
+    }
+
+    @Test
+    fun resolveFollowsMergeAlias() {
+        whenever(
+            aliases.findById("old"),
+        ).thenReturn(Optional.of(TopicClusterAliasEntity(aliasId = "old", clusterId = "topic:1")))
+        whenever(aliases.findById("topic:1")).thenReturn(Optional.empty())
+
+        assertEquals("topic:1", service.resolve("old"))
     }
 }

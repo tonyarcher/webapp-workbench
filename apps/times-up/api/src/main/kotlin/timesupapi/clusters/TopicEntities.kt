@@ -61,3 +61,16 @@ class TopicClusterMemberEntity(
     @Column(name = "article_id")
     var articleId: String = "",
 )
+
+/** Alias from a superseded cluster id to its current cluster. */
+@Entity
+@Table(name = "topic_cluster_aliases")
+class TopicClusterAliasEntity(
+    @Id
+    @Column(name = "alias_id")
+    var aliasId: String = "",
+    @Column(name = "cluster_id")
+    var clusterId: String = "",
+    @Column(name = "created_at")
+    var createdAt: Instant = Instant.now(),
+)
