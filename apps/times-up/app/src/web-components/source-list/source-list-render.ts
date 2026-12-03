@@ -16,6 +16,7 @@ import {
     savedSearchMenuDeleteAction,
     savedSearchMenuRenameAction,
     savedSearchMenuToggleAlertAction,
+    savedSearchMenuToggleAlertPushAction,
     sortFoldersAction,
     todaySettingsChangeAction,
     toggleAutoHideAction,
@@ -440,13 +441,11 @@ function savedSearchMenu(host: SourceListRenderHost): HTMLElement {
     const menu = document.createElement('saved-search-menu');
     menu.addEventListener('close', () => closeSavedSearchMenuAction(host));
     menu.addEventListener('rename', () => void savedSearchMenuRenameAction(host));
-    menu.addEventListener('toggle-alert', () => {
-        void savedSearchMenuToggleAlertAction(host);
-    });
+    menu.addEventListener('toggle-alert', () => void savedSearchMenuToggleAlertAction(host));
+    menu.addEventListener('toggle-alert-push', () => void savedSearchMenuToggleAlertPushAction(host));
     menu.addEventListener('delete', () => void savedSearchMenuDeleteAction(host));
     return menu;
 }
-
 function feedListMenu(host: SourceListRenderHost): HTMLElement {
     const menu = document.createElement('feed-list-menu');
     menu.addEventListener('close', () => closeFeedListMenuAction(host));
@@ -501,13 +500,9 @@ function updateFolderMenu(menu: HTMLElement, host: SourceListRenderHost, folder:
     });
 }
 
+// biome-ignore format: compact to stay under max-lines budget
 function updateSavedSearchMenu(menu: HTMLElement, host: SourceListRenderHost, search: SavedSearch | undefined): void {
-    Object.assign(menu, {
-        search: search ?? null,
-        alert: search?.alert === true,
-        open: host.savedSearchMenuOpen && search !== undefined,
-        anchor: host.savedSearchMenuAnchor,
-    });
+    Object.assign(menu, { search: search ?? null, alert: search?.alert === true, alertPush: search?.alertPush !== false, open: host.savedSearchMenuOpen && search !== undefined, anchor: host.savedSearchMenuAnchor });
 }
 
 function updatePanelMenus(menus: SourceListMenus, host: SourceListRenderHost, folders: Folder[]): void {

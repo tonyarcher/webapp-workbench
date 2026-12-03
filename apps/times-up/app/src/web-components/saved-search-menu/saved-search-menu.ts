@@ -5,6 +5,7 @@ export class SavedSearchMenu extends HTMLElement {
     private open = false;
     private _anchor: MenuAnchor | null = null;
     private _alert = false;
+    private _alertPush = true;
     private root: HTMLDivElement | null = null;
 
     get alert(): boolean {
@@ -13,6 +14,15 @@ export class SavedSearchMenu extends HTMLElement {
     set alert(v: boolean) {
         if (this._alert === v) return;
         this._alert = v;
+        this.paint();
+    }
+
+    get alertPush(): boolean {
+        return this._alertPush;
+    }
+    set alertPush(v: boolean) {
+        if (this._alertPush === v) return;
+        this._alertPush = v;
         this.paint();
     }
 
@@ -58,6 +68,21 @@ export class SavedSearchMenu extends HTMLElement {
             ),
         );
         actions.appendChild(alert);
+        if (this._alert) {
+            const push = document.createElement('button');
+            push.className = 'action';
+            push.textContent = this._alertPush ? 'Push notifications: On' : 'Push notifications: Off';
+            push.addEventListener('click', () =>
+                this.dispatchEvent(
+                    new CustomEvent('toggle-alert-push', {
+                        detail: !this._alertPush,
+                        bubbles: true,
+                        composed: true,
+                    }),
+                ),
+            );
+            actions.appendChild(push);
+        }
         const del = document.createElement('button');
         del.className = 'action danger';
         del.textContent = 'Delete';

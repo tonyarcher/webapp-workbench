@@ -134,6 +134,32 @@ assert(
 assert(shownCount() === 0, 'nothing is shown during quiet hours');
 assert(loadAlertSnapshot(store)['a'] === undefined, 'quiet hours keep the hits pending');
 
+// Per-alert push channel: push-disabled alerts never notify but inbox still has them.
+clearAlertSnapshot(store);
+shown = [];
+const pushOff = await runAlertCheck({
+    ...deps,
+    hidden: true,
+    fetchGroups: async () => [{ id: 'a', hits: [1, 2], alertPush: false }],
+});
+assert(pushOff === 'no-new-hits', 'push-disabled alert does not produce a notification');
+assert(shownCount() === 0, 'push-disabled alert shows nothing');
+assert(loadAlertSnapshot(store)['a'] === undefined, 'push-disabled alert is not baselined as push');
+
+clearAlertSnapshot(store);
+shown = [];
+const mixedPush = await runAlertCheck({
+    ...deps,
+    hidden: true,
+    fetchGroups: async () => [
+        { id: 'a', hits: [1, 2], alertPush: false },
+        { id: 'b', hits: [1], alertPush: true },
+    ],
+});
+assert(mixedPush === 'shown', 'enabled push alert still notifies when another is push-disabled');
+assert(shownCount() === 1, 'only the push-enabled alert contributes to notification');
+assert(shown[0]!.body.startsWith('1 new story matches'), 'push-disabled hits are excluded from count');
+
 // Permission gates skip the network.
 let fetches = 0;
 const counting = {

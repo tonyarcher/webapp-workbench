@@ -6,6 +6,7 @@ export interface AlertGroup {
     id: string;
     title: string;
     query: string;
+    alertPush: boolean;
     hits: Article[];
 }
 

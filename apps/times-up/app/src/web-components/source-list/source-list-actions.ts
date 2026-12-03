@@ -8,6 +8,7 @@ import {
     reorderFolders,
     setFeedFolderMembership,
     setSavedSearchAlert,
+    setSavedSearchAlertPush,
     syncAllFeeds,
 } from '../../mutations';
 import {
@@ -220,6 +221,13 @@ export async function savedSearchMenuToggleAlertAction(host: ActionHost): Promis
     closeSavedSearchMenuAction(host);
     if (!search) return;
     await setSavedSearchAlert(search.id, !search.alert);
+}
+
+export async function savedSearchMenuToggleAlertPushAction(host: ActionHost): Promise<void> {
+    const search = host.savedSearchMenuSearch();
+    closeSavedSearchMenuAction(host);
+    if (!search) return;
+    await setSavedSearchAlertPush(search.id, search.alertPush === false);
 }
 
 export async function savedSearchMenuDeleteAction(host: ActionHost): Promise<void> {

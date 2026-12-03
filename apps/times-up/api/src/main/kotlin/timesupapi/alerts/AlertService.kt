@@ -19,7 +19,13 @@ private const val MAX_ALERTS = 8
 private const val PER_ALERT = 5
 
 /** One keyword alert and its matching unread rows. No article body is read. */
-data class AlertGroup(val id: String, val title: String, val query: String, val hits: List<ArticleJson>)
+data class AlertGroup(
+    val id: String,
+    val title: String,
+    val query: String,
+    val alertPush: Boolean,
+    val hits: List<ArticleJson>,
+)
 
 @Service
 class AlertService(
@@ -42,7 +48,7 @@ class AlertService(
         val stateMap = states.findByUserIdAndArticleIdIn(userId, rows.map { it.id }).associateBy { it.articleId }
         val hits = rows.map { it.toJson(stateMap[it.id]) }
         if (hits.isEmpty()) return null
-        return AlertGroup(row.id.toString(), row.title, row.query, hits)
+        return AlertGroup(row.id.toString(), row.title, row.query, row.alertPush, hits)
     }
 
     private fun scopeOf(row: SavedSearchEntity): ArticleScope = when (row.scopeKind) {

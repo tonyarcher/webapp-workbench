@@ -24,12 +24,13 @@ class AlertServiceTest {
     private val service = AlertService(searches, listQuery, states)
     private val userId = UUID.randomUUID()
 
-    private fun search(id: UUID, query: String, alert: Boolean) = SavedSearchEntity(
+    private fun search(id: UUID, query: String, alert: Boolean, alertPush: Boolean = true) = SavedSearchEntity(
         id = id,
         userId = userId,
         title = "Battery",
         query = query,
         alert = alert,
+        alertPush = alertPush,
     )
 
     private fun hit(id: String) = ArticleListRow(
@@ -63,6 +64,7 @@ class AlertServiceTest {
 
         assertEquals(1, result.size)
         assertEquals("Battery", result.single().title)
+        assertEquals(true, result.single().alertPush)
         assertEquals(listOf("a1"), result.single().hits.map { it.id })
     }
 
@@ -117,5 +119,17 @@ class AlertServiceTest {
         whenever(listQuery.findAll(any(), any())).thenReturn(emptyList())
 
         assertTrue(service.forUser(userId).isEmpty())
+    }
+
+    @Test
+    fun pushDisabledAlertStillAppearsInInbox() {
+        whenever(searches.findByUserIdOrderBySortOrderAscCreatedAtAsc(userId))
+            .thenReturn(listOf(search(UUID.randomUUID(), "battery", true, alertPush = false)))
+        whenever(listQuery.findAll(any(), any())).thenReturn(listOf(hit("a1")))
+
+        val result = service.forUser(userId)
+
+        assertEquals(1, result.size)
+        assertEquals(false, result.single().alertPush)
     }
 }

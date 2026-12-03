@@ -36,6 +36,7 @@ export interface AlertNotificationPayload {
 export interface AlertGroupLike {
     id: string;
     hits: ReadonlyArray<unknown>;
+    alertPush?: boolean;
 }
 
 function validCount(value: unknown): number {
@@ -161,7 +162,8 @@ export async function runAlertCheck(deps: AlertCheckDeps): Promise<AlertCheckRes
     } catch {
         return 'failed';
     }
-    const current = alertHitCounts(groups);
+    const pushGroups = groups.filter((g) => g.alertPush !== false);
+    const current = alertHitCounts(pushGroups);
     if (gate === 'focused') {
         saveAlertSnapshot(current, storage);
         return 'focused';

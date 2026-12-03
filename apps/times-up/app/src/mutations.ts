@@ -218,6 +218,21 @@ export async function setSavedSearchAlert(id: string, alert: boolean) {
     }
 }
 
+export async function setSavedSearchAlertPush(id: string, alertPush: boolean) {
+    const prev = queryClient.getQueryData(libraryKey) as LibraryData | undefined;
+    if (prev) {
+        queryClient.setQueryData(libraryKey, {
+            ...prev,
+            savedSearches: prev.savedSearches.map((s) => (s.id === id ? { ...s, alertPush } : s)),
+        });
+    }
+    try {
+        await apiUpdateSavedSearch(id, { alertPush });
+    } finally {
+        await invalidateLibrary();
+    }
+}
+
 export async function removeSavedSearch(id: string) {
     const prev = queryClient.getQueryData(libraryKey) as LibraryData | undefined;
     if (prev) {
