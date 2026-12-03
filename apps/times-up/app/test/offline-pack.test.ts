@@ -111,20 +111,19 @@ describe('offline pack storage', () => {
     it('packs bodies and images with progress and resume', async () => {
         const seen: string[] = [];
         globalThis.fetch = async (input: RequestInfo | URL) => {
-            const url = String(input);
-            seen.push(url);
-            if (url.includes('/offline/')) throw new Error('pack reads must not refetch packed blobs');
-            if (url.endsWith('/img.png')) return new Response('pixels', { status: 200 });
-            return new Response(JSON.stringify({ content: `<p>Body <img src="https://cdn.example/img.png"></p>` }), {
-                status: 200,
-                headers: { 'Content-Type': 'application/json' },
-            });
+            seen.push(String(input));
+            throw new Error('image fetches must go through the injected fetcher');
         };
         const fetchBody = async () => '<p>Body <img src="https://cdn.example/img.png"></p>';
+        const fetchImage = async () => ({
+            bytes: new TextEncoder().encode('pixels').buffer,
+            contentType: 'image/png',
+        });
         const items = [snapshot('a'), snapshot('b')];
         const progress: Array<{ done: number; total: number }> = [];
         const first = await runOfflinePack(items, {
             fetchBody,
+            fetchImage,
             onProgress: (manifest) => progress.push({ done: manifest.done, total: manifest.total }),
         });
         expect(first.done).to.equal(2);
@@ -135,12 +134,12 @@ describe('offline pack storage', () => {
         expect(await body?.text()).to.contain('Body');
         expect(await cache.match(packRequestUrl('offline:image:a:0'))).to.not.equal(undefined);
 
-        const second = await runOfflinePack(items, { fetchBody });
+        const second = await runOfflinePack(items, { fetchBody, fetchImage });
         expect(second.done).to.equal(2);
-        expect(seen.filter((url) => url.includes('/offline/'))).to.deep.equal([]);
+        expect(seen).to.deep.equal([]);
 
         const grown = [...items, snapshot('c')];
-        const third = await runOfflinePack(grown, { fetchBody });
+        const third = await runOfflinePack(grown, { fetchBody, fetchImage });
         expect(third.done).to.equal(3);
         expect(third.total).to.equal(3);
     });
@@ -216,16 +215,12 @@ describe('offline pack storage', () => {
     });
 
     it('records measured image bytes with the entry', async () => {
-        globalThis.fetch = async (input: RequestInfo | URL) => {
-            const url = String(input);
-            if (url.endsWith('/img.png')) return new Response('pixels', { status: 200 });
-            return new Response(JSON.stringify({ content: '<img src="https://cdn.example/img.png">' }), {
-                status: 200,
-                headers: { 'Content-Type': 'application/json' },
-            });
-        };
         const fetchBody = async () => '<img src="https://cdn.example/img.png">';
-        const result = await runOfflinePack([snapshot('a')], { fetchBody });
+        const fetchImage = async () => ({
+            bytes: new TextEncoder().encode('pixels').buffer,
+            contentType: 'image/png',
+        });
+        const result = await runOfflinePack([snapshot('a')], { fetchBody, fetchImage });
         expect(result.items['a']?.images).to.equal(1);
         expect(result.items['a']?.imageBytes).to.equal(6);
     });

@@ -1,4 +1,4 @@
-import { apiUrl } from './api-client';
+import { apiUrl, authedFetch } from './api-client';
 import { fetchSavedArticleContent } from './api-saved';
 import {
     PACK_CACHE,
@@ -32,6 +32,7 @@ async function packArticle(
     cache: Cache,
     snapshot: SavedArticleSnapshot,
     fetchBody: (articleId: string) => Promise<string | null>,
+    fetchImage: (url: string) => Promise<PackImageBytes | null>,
 ): Promise<{ bytes: number; imageBytes: number; images: number } | null> {
     const body = await packBodyText(snapshot, fetchBody);
     if (!body) return null;
@@ -43,16 +44,15 @@ async function packArticle(
         const doc = new DOMParser().parseFromString(body, 'text/html');
         for (const [index, src] of collectPackImages(doc).entries()) {
             try {
-                // no-cors keeps third-party pixels cacheable as opaque entries.
-                // Opaque bodies read back as zero bytes, so they are bounded by
-                // count and evicted with their article rather than by size.
-                const res = await fetch(src, { mode: 'no-cors' });
-                try {
-                    imageBytes += (await res.clone().arrayBuffer()).byteLength;
-                } catch {
-                    // Opaque or otherwise unreadable: keep the entry, count it.
-                }
-                await cache.put(packRequestUrl(packImageKey(snapshot.id, index)), res);
+                // Same-origin bytes via the API image proxy (CSP-clean), so
+                // every packed image is measurable and covered by the cap.
+                const img = await fetchImage(src);
+                if (!img) continue;
+                imageBytes += img.bytes.byteLength;
+                await cache.put(
+                    packRequestUrl(packImageKey(snapshot.id, index)),
+                    new Response(img.bytes, { headers: { 'Content-Type': img.contentType } }),
+                );
                 images += 1;
             } catch {
                 // One bad image must not fail the article.
@@ -83,10 +83,33 @@ async function evictOverCap(cache: Cache, manifest: PackManifest): Promise<PackM
     return manifest;
 }
 
+export interface PackImageBytes {
+    bytes: ArrayBuffer;
+    contentType: string;
+}
+
 export interface PackRunOptions extends PackCallbacks {
     fetchBody?: ((articleId: string) => Promise<string | null>) | undefined;
+    fetchImage?: ((url: string) => Promise<PackImageBytes | null>) | undefined;
     openCache?: (() => Promise<Cache>) | undefined;
     now?: (() => number) | undefined;
+}
+
+/** Same-origin image bytes through the API proxy (CSP-clean and measurable). */
+async function proxyImage(url: string): Promise<PackImageBytes | null> {
+    try {
+        const res = await authedFetch('/images/fetch', {
+            method: 'POST',
+            body: JSON.stringify({ url }),
+        });
+        if (!res.ok) return null;
+        return {
+            bytes: await res.arrayBuffer(),
+            contentType: res.headers.get('content-type') ?? 'application/octet-stream',
+        };
+    } catch {
+        return null;
+    }
 }
 
 /**
@@ -100,6 +123,7 @@ export async function runOfflinePack(
     options: PackRunOptions = {},
 ): Promise<PackManifest> {
     const fetchBody = options.fetchBody ?? fetchSavedArticleContent;
+    const fetchImage = options.fetchImage ?? proxyImage;
     const openCache = options.openCache ?? (() => caches.open(PACK_CACHE));
     const now = options.now ?? Date.now;
     const manifest = loadPackManifest();
@@ -115,7 +139,7 @@ export async function runOfflinePack(
     for (const snapshot of planPack(items, manifest)) {
         if (options.isCancelled?.() === true) break;
         try {
-            const packed = await packArticle(cache, snapshot, fetchBody);
+            const packed = await packArticle(cache, snapshot, fetchBody, fetchImage);
             if (!packed) {
                 manifest.failed.push(snapshot.id);
             } else {
