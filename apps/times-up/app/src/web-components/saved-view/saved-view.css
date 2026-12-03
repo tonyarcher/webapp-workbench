@@ -98,3 +98,18 @@
     color: var(--danger, #b42318);
     border-color: var(--danger, #b42318);
 }
+.pack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 0 8px;
+}
+.pack progress {
+    width: 100%;
+}
+.pack-status,
+.pack-cap {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-muted);
+}

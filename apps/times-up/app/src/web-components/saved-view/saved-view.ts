@@ -1,5 +1,7 @@
 import { fetchSavedArticleContent } from '../../services/api';
 import { fetchSavedArticlesList } from '../../query';
+import { loadPackManifest, packProgress, packStatusLine, type PackManifest } from '../../services/offline-pack';
+import { clearOfflinePack, runOfflinePack } from '../../services/offline-pack-run';
 import { removeSavedSnapshot, unsaveForLater } from '../../mutations-saved';
 import { domainOf, formatDate } from '../../util';
 import { savedSnapshotToArticle } from '../../services/saved-queue';
@@ -9,6 +11,9 @@ import styles from './saved-view.css?inline';
 export class SavedView extends HTMLElement {
     private items: SavedArticleSnapshot[] = [];
     private storageEstimate: { usage: number; quota: number } | null = null;
+    private pack: PackManifest | null = null;
+    private packing = false;
+    private packCancelled = false;
     private root: HTMLDivElement | null = null;
 
     connectedCallback() {
@@ -19,6 +24,7 @@ export class SavedView extends HTMLElement {
         this.root = document.createElement('div');
         this.root.className = 'view';
         shadow.appendChild(this.root);
+        this.pack = loadPackManifest();
         void this.load();
         void this.refreshStorage();
     }
@@ -54,7 +60,7 @@ export class SavedView extends HTMLElement {
         if (this.storageEstimate) {
             const storage = document.createElement('span');
             storage.className = 'storage';
-            storage.textContent = `${(this.storageEstimate.usage / 1024 / 1024).toFixed(1)} MB used`;
+            storage.textContent = this.storageLine();
             toolbar.appendChild(storage);
         }
         const exportBtn = document.createElement('button');
@@ -62,7 +68,22 @@ export class SavedView extends HTMLElement {
         exportBtn.textContent = 'Export to markdown';
         exportBtn.addEventListener('click', () => void this.exportNotes().catch(() => undefined));
         toolbar.appendChild(exportBtn);
+        toolbar.appendChild(this.packButton());
+        if (this.packing) {
+            const pauseBtn = document.createElement('button');
+            pauseBtn.className = 'btn';
+            pauseBtn.textContent = 'Pause pack';
+            pauseBtn.addEventListener('click', () => this.pausePack());
+            toolbar.appendChild(pauseBtn);
+        } else if (this.packHasContent()) {
+            const clearBtn = document.createElement('button');
+            clearBtn.className = 'btn danger';
+            clearBtn.textContent = 'Clear pack';
+            clearBtn.addEventListener('click', () => void this.clearPack());
+            toolbar.appendChild(clearBtn);
+        }
         this.root.appendChild(toolbar);
+        this.root.appendChild(this.packSection());
         const body = document.createElement('div');
         body.className = 'body';
         body.tabIndex = 0;
@@ -122,6 +143,104 @@ export class SavedView extends HTMLElement {
             body.appendChild(ul);
         }
         this.root.appendChild(body);
+    }
+
+    private storageLine(): string {
+        const used = this.storageEstimate ? this.storageEstimate.usage / 1024 / 1024 : 0;
+        const packed = this.packBytes() / 1024 / 1024;
+        return `${used.toFixed(1)} MB used · pack ${packed.toFixed(1)} MB`;
+    }
+
+    private packBytes(): number {
+        if (!this.pack) return 0;
+        return Object.values(this.pack.items).reduce(
+            (sum, entry) => sum + Math.max(0, entry.bytes) + Math.max(0, entry.imageBytes),
+            0,
+        );
+    }
+
+    private packHasContent(): boolean {
+        return this.pack !== null && Object.keys(this.pack.items).length > 0;
+    }
+
+    private packButton(): HTMLButtonElement {
+        const btn = document.createElement('button');
+        btn.className = 'btn';
+        const unfinished = this.pack !== null && this.pack.done < this.pack.total;
+        btn.textContent = unfinished ? 'Resume pack' : 'Download offline pack';
+        btn.addEventListener('click', () => void this.startPack());
+        return btn;
+    }
+
+    private async startPack(): Promise<void> {
+        if (this.packing) return;
+        this.packing = true;
+        this.packCancelled = false;
+        this.paint();
+        try {
+            this.pack = await runOfflinePack(this.items, {
+                isCancelled: () => this.packCancelled || !this.isConnected,
+                onProgress: (manifest) => {
+                    this.pack = manifest;
+                    this.refreshPackSection();
+                },
+            });
+        } catch {
+            this.pack = loadPackManifest();
+        }
+        this.packing = false;
+        this.packCancelled = false;
+        void this.refreshStorage();
+        this.paint();
+    }
+
+    private pausePack(): void {
+        this.packCancelled = true;
+    }
+
+    private async clearPack(): Promise<void> {
+        this.packCancelled = true;
+        try {
+            await clearOfflinePack();
+        } catch {
+            // Cache API unavailable; dropping the manifest still resets the view.
+        }
+        this.pack = null;
+        void this.refreshStorage();
+        this.paint();
+    }
+
+    private packSection(): HTMLElement {
+        const section = document.createElement('div');
+        section.className = 'pack';
+        const manifest = this.pack;
+        if (!manifest || (manifest.total === 0 && !this.packing)) return section;
+        const line = document.createElement('p');
+        line.className = 'pack-status';
+        line.textContent = this.packing
+            ? `Packing… ${packStatusLine(manifest.done, manifest.total, manifest.failed.length)}`
+            : packStatusLine(manifest.done, manifest.total, manifest.failed.length);
+        section.appendChild(line);
+        const bar = document.createElement('progress');
+        bar.max = 1;
+        bar.value = packProgress(manifest.done, manifest.total);
+        section.appendChild(bar);
+        const cap = document.createElement('p');
+        cap.className = 'pack-cap';
+        cap.textContent = `Evicts oldest-packed first past ${(manifest.capBytes / 1000000).toFixed(0)} MB.`;
+        section.appendChild(cap);
+        return section;
+    }
+
+    private refreshPackSection(): void {
+        if (!this.root) return;
+        const current = this.root.querySelector('.pack');
+        if (!current) {
+            this.paint();
+            return;
+        }
+        const fresh = this.packSection();
+        current.replaceWith(fresh);
     }
 
     private open(s: SavedArticleSnapshot) {
