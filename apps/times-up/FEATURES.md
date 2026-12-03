@@ -46,7 +46,7 @@ This document records shipped behavior. Open work is tracked in GitHub issues la
 | C4  | Per-article reading progress restored on reopen.                                               | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/162) |
 | C8  | One-article-at-a-time slideshow with quick actions.                                            | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/163) |
 | D1  | Named boards with ordering, notes, search, OPML export, and public link sharing.               | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/88)  |
-| D2  | Saved-for-later queue with local snapshots and storage controls.                               | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/165) |
+| D2  | Saved-for-later queue with offline pack, storage controls, and eviction.                       | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/89)  |
 | D3  | OPML plus versioned JSON/text library archives and portable interest reports.                  | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/166) |
 | D4  | Feed health grouping, recent-volume filters, and explicit single/bulk removal.                 | —                                                                         |
 | E1  | Site-to-feed discovery with safe fetch, candidate previews, and one-tap subscribe.             | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/167) |
@@ -105,24 +105,24 @@ This document records shipped behavior. Open work is tracked in GitHub issues la
 
 These slices are usable today. The linked issue tracks only the remaining gap.
 
-| ID  | Shipped baseline                             | Remaining work                                                  | Issue                                                             |
-| --- | -------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------- |
-| N3  | Retrieval API                                | Reader UI and case scope                                        | [#120](https://github.com/tonyarcher/webapp-workbench/issues/120) |
-| N6  | Evidence and provenance reads                | Linked entities, cross-article sources, and case export         | [#122](https://github.com/tonyarcher/webapp-workbench/issues/122) |
-| O2  | Go/filter/act palette                        | Ask verb and richer briefing triggers                           | [#124](https://github.com/tonyarcher/webapp-workbench/issues/124) |
-| O4  | Core private stats                           | Monthly recaps and stats-specific export                        | [#125](https://github.com/tonyarcher/webapp-workbench/issues/125) |
-| B1  | Rules, test drive, sync                      | Author/domain/pattern matching                                  | [#80](https://github.com/tonyarcher/webapp-workbench/issues/80)   |
-| B7  | Topic keys, clusters, growth, members        | Entity links and merge-history aliases                          | [#82](https://github.com/tonyarcher/webapp-workbench/issues/82)   |
-| D2  | Saved queue and storage meter                | Offline pack, eviction, and background progress                 | [#89](https://github.com/tonyarcher/webapp-workbench/issues/89)   |
-| D3  | OPML/JSON/text archives and interest reports | Stars, boards, notes, and settings in one round-trip            | [#90](https://github.com/tonyarcher/webapp-workbench/issues/90)   |
-| D4  | Health dashboard and explicit removal        | Moved-URL detection, dupe rate, undo, and pre-subscribe preview | [#91](https://github.com/tonyarcher/webapp-workbench/issues/91)   |
-| E4  | Core import paths                            | Remaining common formats and guided before/after reporting      | [#96](https://github.com/tonyarcher/webapp-workbench/issues/96)   |
-| F1  | Keyword alerts, push, quiet hours            | Per-alert channels and cluster-break alerts                     | [#97](https://github.com/tonyarcher/webapp-workbench/issues/97)   |
-| P2  | Alternate/link/common-path discovery         | Microformats2 h-feed fallback                                   | [#131](https://github.com/tonyarcher/webapp-workbench/issues/131) |
-| P4  | Conditional GET and backoff                  | Retry-After and adaptive cadence                                | [#133](https://github.com/tonyarcher/webapp-workbench/issues/133) |
-| P5  | Watched pages and visual picker              | h-feed, pagination caps, polite checks, and health errors       | [#134](https://github.com/tonyarcher/webapp-workbench/issues/134) |
-| P12 | Contract, registry, provenance, source API   | Source-info UI and remaining connectors                         | [#129](https://github.com/tonyarcher/webapp-workbench/issues/129) |
-| P13 | SSRF and robots-safe fetch                   | Per-source permissions, consent, audit, and revoke controls     | [#130](https://github.com/tonyarcher/webapp-workbench/issues/130) |
+| ID  | Shipped baseline                      | Remaining work                                          | Issue                                                             |
+| --- | ------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------- |
+| N3  | Retrieval API                         | Reader UI and case scope                                | [#120](https://github.com/tonyarcher/webapp-workbench/issues/120) |
+| N6  | Evidence and provenance reads         | Linked entities, cross-article sources, and case export | [#122](https://github.com/tonyarcher/webapp-workbench/issues/122) |
+| O2  | Go/filter/act palette                 | Ask verb and richer briefing triggers                   | [#124](https://github.com/tonyarcher/webapp-workbench/issues/124) |
+| O4  | Core private stats                    | Monthly recaps and stats-specific export                | [#125](https://github.com/tonyarcher/webapp-workbench/issues/125) |
+| B1  | Rules, test drive, sync               | Author/domain/pattern matching                          | [#80](https://github.com/tonyarcher/webapp-workbench/issues/80)   |
+| B7  | Topic keys, clusters, growth, members | Entity links and merge-history aliases                  | [#82](https://github.com/tonyarcher/webapp-workbench/issues/82)   |
+
+| D3 | OPML/JSON/text archives and interest reports | Stars, boards, notes, and settings in one round-trip | [#90](https://github.com/tonyarcher/webapp-workbench/issues/90) |
+| D4 | Health dashboard and explicit removal | Moved-URL detection, dupe rate, undo, and pre-subscribe preview | [#91](https://github.com/tonyarcher/webapp-workbench/issues/91) |
+| E4 | Core import paths | Remaining common formats and guided before/after reporting | [#96](https://github.com/tonyarcher/webapp-workbench/issues/96) |
+| F1 | Keyword alerts, push, quiet hours | Per-alert channels and cluster-break alerts | [#97](https://github.com/tonyarcher/webapp-workbench/issues/97) |
+| P2 | Alternate/link/common-path discovery | Microformats2 h-feed fallback | [#131](https://github.com/tonyarcher/webapp-workbench/issues/131) |
+| P4 | Conditional GET and backoff | Retry-After and adaptive cadence | [#133](https://github.com/tonyarcher/webapp-workbench/issues/133) |
+| P5 | Watched pages and visual picker | h-feed, pagination caps, polite checks, and health errors | [#134](https://github.com/tonyarcher/webapp-workbench/issues/134) |
+| P12 | Contract, registry, provenance, source API | Source-info UI and remaining connectors | [#129](https://github.com/tonyarcher/webapp-workbench/issues/129) |
+| P13 | SSRF and robots-safe fetch | Per-source permissions, consent, audit, and revoke controls | [#130](https://github.com/tonyarcher/webapp-workbench/issues/130) |
 
 ## Related documents
 
