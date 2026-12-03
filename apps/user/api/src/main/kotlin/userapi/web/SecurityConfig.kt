@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.env.Environment
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -14,6 +15,7 @@ import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.AuthenticationEntryPoint
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.access.intercept.AuthorizationFilter
+import org.springframework.web.cors.CorsConfigurationSource
 import userapi.Settings
 import userapi.accounts.AccountServices
 
@@ -26,10 +28,12 @@ class SecurityConfig(
     private val mapper: ObjectMapper,
     private val accounts: AccountServices,
     private val settings: Settings,
+    private val env: Environment,
 ) {
     @Bean
     fun filterChain(http: HttpSecurity): SecurityFilterChain {
         http.csrf { it.disable() }
+        http.cors { }
         http.logout { it.disable() }
         http.sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
         http.addFilterBefore(CsrfFilter(mapper), AuthorizationFilter::class.java)
@@ -105,4 +109,14 @@ class SecurityConfig(
                 mapper.writeValueAsString(ErrBody(ErrDetail("unauthorized", "not signed in"))),
             )
         }
+
+    /**
+     * CORS for the asset-origin client. Empty CORS_ALLOWED_ORIGINS (the
+     * default) keeps identity same-origin behind the gateway, exactly as
+     * before. The browser sign-in flow carries no cookies, so credentials
+     * stay off like the other Bearer-JWT APIs.
+     */
+    @Bean
+    fun corsConfigurationSource(): CorsConfigurationSource =
+        corsSourceFor(parseAllowedOrigins(env.getProperty("CORS_ALLOWED_ORIGINS")))
 }

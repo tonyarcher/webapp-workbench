@@ -321,6 +321,7 @@ services:
             # exactly the server-to-server calls.
             OAUTH_PUBLIC_BASE: ${OAUTH_PUBLIC_BASE:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
             OAUTH_INTERNAL_BASE: ${OAUTH_INTERNAL_BASE:-http://user-api:3000}
+            CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
             # Clients listed here are confidential: they may complete a flow
             # without PKCE, and must then authenticate at the token endpoint.
             # Digests, not secrets, so this is safe to read in a Settings dump.
