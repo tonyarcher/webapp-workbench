@@ -32,12 +32,14 @@ management:
     endpoints:
         web:
             exposure:
-                include: health,info,metrics,prometheus
+                include: health,info,metrics,prometheus,startup
     endpoint:
         health:
             show-details: always
             probes:
                 enabled: true
+        startup:
+            access: read_only
     metrics:
         tags:
             application: ${spring.application.name}

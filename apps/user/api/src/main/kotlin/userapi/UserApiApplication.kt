@@ -3,6 +3,7 @@ package userapi
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.context.event.ApplicationFailedEvent
 import org.springframework.boot.context.event.ApplicationReadyEvent
+import org.springframework.boot.context.metrics.buffering.BufferingApplicationStartup
 import org.springframework.boot.runApplication
 import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
@@ -70,6 +71,10 @@ class BootTiming(private val clock: Clock = Clock.systemUTC()) {
     }
 }
 
+private const val STARTUP_BUFFER_CAPACITY = 2048
+
 fun main(args: Array<String>) {
-    runApplication<UserApiApplication>(*args)
+    runApplication<UserApiApplication>(*args) {
+        applicationStartup = BufferingApplicationStartup(STARTUP_BUFFER_CAPACITY)
+    }
 }

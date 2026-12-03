@@ -13,3 +13,9 @@ server:
         # Say what actually went wrong instead of a bare status code.
         include-message: always
         include-stacktrace: always
+
+# Startup timeline is useful locally; actuator is not routed by the gateway.
+management:
+    endpoint:
+        startup:
+            access: unrestricted

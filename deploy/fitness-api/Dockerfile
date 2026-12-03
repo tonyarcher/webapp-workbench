@@ -2,10 +2,16 @@
 # gradle bootJar), then copy the Spring Boot jar. deploy runs that host
 # build unless --no-build.
 
+# Exploded at image build so startup avoids nested-jar zip overhead.
+FROM eclipse-temurin:27-jre AS extract
+WORKDIR /build
+COPY apps/fitness/api/build/libs/fitness-api-0.1.0.jar /build/app.jar
+RUN java -Djarmode=tools -jar /build/app.jar extract --launcher --destination /build/extracted
+
 FROM eclipse-temurin:27-jre
 WORKDIR /app
 ENV PORT=3000
-COPY apps/fitness/api/build/libs/fitness-api-0.1.0.jar /app/app.jar
+COPY --from=extract /build/extracted /app
 USER nobody
 EXPOSE 3000
-CMD ["java", "-jar", "/app/app.jar"]
+CMD ["java", "-cp", ".", "org.springframework.boot.loader.launch.JarLauncher"]
