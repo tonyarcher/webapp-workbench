@@ -370,7 +370,7 @@ fun assetServerBlock(apps: List<S3App>, env: Map<String, String>, tls: Boolean, 
     if (tls) {
         lines.add("    ssl_certificate /etc/nginx/certs/leaf.crt;")
         lines.add("    ssl_certificate_key /etc/nginx/certs/leaf.key;")
-        lines.add("    ssl_protocols TLSv1.2 TLSv1.3;")
+        lines.addAll(tlsHardeningLines())
         lines.add("")
     }
     lines.add("    resolver 127.0.0.11 valid=30s ipv6=off;")

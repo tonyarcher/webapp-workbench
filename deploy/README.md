@@ -145,6 +145,7 @@ Pick a hosts-file name, e.g. `workbench.lan`:
     WEBAUTHN_RP_ID=workbench.lan
     WEBAUTHN_ORIGINS=https://workbench.lan
     ```
+
 3. Deploy. The script mints a local CA and a leaf cert into
    `deploy/gateway/certs/` (gitignored) and bakes the leaf into the image.
 4. Trust the CA once per device:
@@ -159,6 +160,7 @@ Pick a hosts-file name, e.g. `workbench.lan`:
     ```
 
     (Repeat per app origin; run with `docker compose exec postgres psql -U rss -d users`.)
+
 6. Browse `https://workbench.lan/`. Set `TLS_REDIRECT=1` to send port-80 stragglers to https.
 
 Delete the leaf (or set `TLS_FORCE=1`) to rotate; the CA persists so devices
@@ -179,6 +181,17 @@ WEBAUTHN_ORIGINS=https://app.example.com
 
 Same redirect-row step as LAN, with the `https://` origin. The local CA is
 skipped entirely in this mode.
+
+### Post-quantum posture
+
+The gateway pins TLS 1.2 to ECDHE-only suites, so captured traffic stays
+useless without the ephemeral key. Hybrid X25519MLKEM768 key exchange comes
+from the OpenSSL 3.5 default in the pinned nginx image — no explicit curve
+list, since a group the linked OpenSSL does not know fails nginx startup. New CA and leaf mints are ECDSA P-256; the first deploy with TLS on
+rotates an existing RSA CA and leaf and prints a re-trust reminder — trust the
+new `ca.crt` on each device again. Identity JWTs are ES256 with an RS256
+grace period: pre-migration tokens verify until refresh TTL passes them, then
+the RSA rows are dead weight an operator can delete.
 
 ## Remote Docker daemon (SSH tunnel)
 
@@ -266,6 +279,7 @@ GitHub repos for fast browsing.
     docker compose -f deploy/docker-compose.yml up -d postgres
     docker compose -f deploy/docker-compose.yml exec postgres psql -U ${POSTGRES_USER:-rss} -d postgres -c "SELECT 'CREATE DATABASE gitea' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'gitea')\gexec"
     ```
+
 2. Set in `deploy/.env`:
 
     ```
@@ -278,6 +292,7 @@ GitHub repos for fast browsing.
     `GITEA_SSH_BIND` defaults to `127.0.0.1`. Set it to the VPN address
     (e.g. `10.13.13.1`) or `0.0.0.0` behind a firewall, or VPN clients
     cannot reach SSH.
+
 3. Deploy: `python deploy.py gitea gateway`. Gitea migrates its database on
    first boot (`INSTALL_LOCK` is true for a headless install: env seeds
    `app.ini`, so no web-installer step is needed).

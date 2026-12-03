@@ -23,6 +23,7 @@ interface WebauthnChallengeRepo : JpaRepository<WebauthnChallengeEntity, String>
 
 interface SigningKeyRepo : JpaRepository<SigningKeyEntity, String> {
     fun findFirstByOrderByCreatedAtDesc(): SigningKeyEntity?
+    fun findAllByOrderByCreatedAtDesc(): List<SigningKeyEntity>
 }
 
 interface AuthCodeRepo : JpaRepository<AuthCodeEntity, String> {

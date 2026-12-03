@@ -21,6 +21,13 @@ interface OAuthStore {
     fun findClient(clientId: String): userapi.domain.OAuthClient?
     fun loadSigningJwk(): String?
     fun saveSigningJwk(kid: String, jwk: String)
+
+    /**
+     * Every stored signing key, newest first. Rotation and algorithm migration
+     * keep old keys here so tokens minted before the switch still verify;
+     * the signer only ever mints with the newest EC key.
+     */
+    fun loadSigningJwks(): List<String> = listOfNotNull(loadSigningJwk())
     fun insertAuthCode(
         codeHash: String,
         userId: UUID,

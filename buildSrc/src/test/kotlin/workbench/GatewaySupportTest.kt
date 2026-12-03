@@ -45,6 +45,25 @@ class GatewaySupportTest {
     }
 
     @Test
+    fun tlsHardeningPinsForwardSecrecyOnly() {
+        val lines = tlsHardeningLines().joinToString("\n")
+        assertTrue("ssl_protocols TLSv1.2 TLSv1.3;" in lines, lines)
+        assertTrue("ssl_prefer_server_ciphers on;" in lines, lines)
+        assertTrue("ECDHE-ECDSA-AES128-GCM-SHA256" in lines, lines)
+        assertTrue("ECDHE-RSA-AES128-GCM-SHA256" in lines, lines)
+        assertTrue("DES" !in lines && "RC4" !in lines && "3DES" !in lines, lines)
+    }
+
+    @Test
+    fun tlsHardeningLeavesGroupNegotiationToOpenssl() {
+        // An explicit ssl_ecdh_curve naming a group the linked OpenSSL does not
+        // know rejects the whole list with emerg at startup, while OpenSSL 3.5+
+        // already leads its default with the hybrid X25519MLKEM768 KEM.
+        val lines = tlsHardeningLines().joinToString("\n")
+        assertTrue("ssl_ecdh_curve" !in lines, lines)
+    }
+
+    @Test
     fun apiRoutesTokenEmitsReadTimeoutOnlyWhereDeclared() {
         val blocks = apiRoutesToken(catalogSpecs()).split("\n\n")
         val rss = blocks.first { "times-up" in it }

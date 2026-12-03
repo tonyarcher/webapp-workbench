@@ -93,7 +93,7 @@ internal fun discoveryDocument(mapper: ObjectMapper, settings: Settings): String
             "grant_types_supported" to listOf("authorization_code", "refresh_token"),
             "code_challenge_methods_supported" to listOf("S256"),
             "subject_types_supported" to listOf("public"),
-            "id_token_signing_alg_values_supported" to listOf("RS256"),
+            "id_token_signing_alg_values_supported" to listOf("ES256", "RS256"),
             "token_endpoint_auth_methods_supported" to listOf("client_secret_post"),
         ),
     )
