@@ -11,6 +11,7 @@ export class AlertsView extends HTMLElement {
     private root: HTMLDivElement | null = null;
     private groups: AlertGroup[] = [];
     private loading = true;
+    private loadError = false;
     private generation = 0;
 
     connectedCallback(): void {
@@ -30,6 +31,7 @@ export class AlertsView extends HTMLElement {
     private async load(): Promise<void> {
         const gen = ++this.generation;
         this.loading = true;
+        this.loadError = false;
         this.paint();
         try {
             const groups = await fetchAlerts();
@@ -38,6 +40,7 @@ export class AlertsView extends HTMLElement {
         } catch {
             if (gen !== this.generation || !this.isConnected) return;
             this.groups = [];
+            this.loadError = true;
         }
         this.loading = false;
         this.paint();
@@ -77,6 +80,10 @@ export class AlertsView extends HTMLElement {
         body.tabIndex = 0;
         if (this.loading) {
             body.appendChild(el('div', 'empty', 'Loading…'));
+        } else if (this.loadError) {
+            const err = el('div', 'empty error', 'Could not load alerts. Check your connection and try again.');
+            err.setAttribute('role', 'alert');
+            body.appendChild(err);
         } else if (!this.groups.length) {
             body.appendChild(el('div', 'empty', 'No alerts yet. Flag a saved search as an alert to watch it here.'));
         } else {
