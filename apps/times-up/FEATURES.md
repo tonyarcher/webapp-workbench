@@ -45,7 +45,7 @@ This document records shipped behavior. Open work is tracked in GitHub issues la
 | C3  | Reader fonts, spacing, paragraph spotlight, and per-feed defaults.                             | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/161) |
 | C4  | Per-article reading progress restored on reopen.                                               | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/162) |
 | C8  | One-article-at-a-time slideshow with quick actions.                                            | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/163) |
-| D1  | Named boards with ordering, notes, search, and OPML export.                                    | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/164) |
+| D1  | Named boards with ordering, notes, search, OPML export, and public link sharing.               | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/88)  |
 | D2  | Saved-for-later queue with local snapshots and storage controls.                               | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/165) |
 | D3  | OPML plus versioned JSON/text library archives and portable interest reports.                  | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/166) |
 | D4  | Feed health grouping, recent-volume filters, and explicit single/bulk removal.                 | —                                                                         |
@@ -113,7 +113,6 @@ These slices are usable today. The linked issue tracks only the remaining gap.
 | O4  | Core private stats                           | Monthly recaps and stats-specific export                        | [#125](https://github.com/tonyarcher/webapp-workbench/issues/125) |
 | B1  | Rules, test drive, sync                      | Author/domain/pattern matching                                  | [#80](https://github.com/tonyarcher/webapp-workbench/issues/80)   |
 | B7  | Topic keys, clusters, growth, members        | Entity links and merge-history aliases                          | [#82](https://github.com/tonyarcher/webapp-workbench/issues/82)   |
-| D1  | Boards and notes                             | Public per-board sharing                                        | [#88](https://github.com/tonyarcher/webapp-workbench/issues/88)   |
 | D2  | Saved queue and storage meter                | Offline pack, eviction, and background progress                 | [#89](https://github.com/tonyarcher/webapp-workbench/issues/89)   |
 | D3  | OPML/JSON/text archives and interest reports | Stars, boards, notes, and settings in one round-trip            | [#90](https://github.com/tonyarcher/webapp-workbench/issues/90)   |
 | D4  | Health dashboard and explicit removal        | Moved-URL detection, dupe rate, undo, and pre-subscribe preview | [#91](https://github.com/tonyarcher/webapp-workbench/issues/91)   |
