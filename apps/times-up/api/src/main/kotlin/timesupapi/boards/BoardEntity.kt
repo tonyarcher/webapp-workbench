@@ -21,4 +21,7 @@ class BoardEntity(
     var sortOrder: Int = 0,
     @Column(name = "created_at")
     var createdAt: Instant = Instant.now(),
+    /** Unguessable public share token; null means the board is not shared. */
+    @Column(name = "share_token")
+    var shareToken: String? = null,
 )

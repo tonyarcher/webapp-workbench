@@ -65,6 +65,9 @@ interface SharedViewElement extends HTMLElement {
 interface BoardViewElement extends HTMLElement {
     boardId: string;
 }
+interface SharedBoardViewElement extends HTMLElement {
+    shareToken: string;
+}
 interface ArticleViewElement extends HTMLElement {
     article: Article | null;
     relatedCorpus: Article[];
@@ -92,6 +95,7 @@ const VIEW_TAGS: Record<View['kind'], string> = {
     health: 'health-view',
     boards: 'boards-view',
     board: 'board-view',
+    'shared-board': 'shared-board-view',
     search: 'article-list',
 };
 
@@ -262,6 +266,12 @@ function attachBoardId(node: HTMLElement, route: View): void {
     (node as BoardViewElement).boardId = id;
 }
 
+function attachSharedToken(node: HTMLElement, route: View): void {
+    const token = route.kind === 'shared-board' ? route.token : '';
+    node.setAttribute('token', token);
+    (node as SharedBoardViewElement).shareToken = token;
+}
+
 /**
  * Builds the shell's DOM once and then updates it in place. The active main
  * view, the overlay, and the dialogs keep their element instances across
@@ -377,11 +387,13 @@ export class ShellDom {
 
     /** Reuse the mounted view unless the route needs a different element. */
     private ensureView(route: View, tag: string): void {
-        const key = route.kind === 'board' ? `${tag}|${route.id}` : tag;
+        const boardKey = route.kind === 'board' ? route.id : route.kind === 'shared-board' ? route.token : '';
+        const key = boardKey ? tag + '|' + boardKey : tag;
         if (this.view && this.viewKey === key) return;
         const next = document.createElement(tag);
         next.addEventListener('open-article', this.host.onOpenArticle);
         if (tag === 'board-view') attachBoardId(next, route);
+        if (tag === 'shared-board-view') attachSharedToken(next, route);
         if (this.view) this.main.replaceChild(next, this.view);
         else this.main.insertBefore(next, this.overlay);
         this.view = next;

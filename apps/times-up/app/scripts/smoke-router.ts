@@ -89,6 +89,13 @@ import { assert } from './smoke-assert';
             JSON.stringify(parsePath(viewToPath(shared))) === JSON.stringify(shared),
             'shared-link routes round-trip their URL and title',
         );
+        const board = { kind: 'shared-board', token: 'abc123' } as const;
+        assert(viewToPath(board) === '/s/abc123', 'shared boards serialize to #/s/:token');
+        assert(
+            JSON.stringify(parsePath(viewToPath(board))) === JSON.stringify(board),
+            'shared-board routes round-trip their token',
+        );
+        assert(JSON.stringify(parsePath('/s')) === JSON.stringify({ kind: 'all' }), 'a tokenless /s falls back to All');
     } finally {
         shims['window'] = realWindow;
         shims['document'] = realDocument;

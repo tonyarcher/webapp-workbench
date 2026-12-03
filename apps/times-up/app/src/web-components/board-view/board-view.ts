@@ -4,6 +4,8 @@ import {
     reorderBoardEntries,
     removeFromBoard,
     exportBoardOpml,
+    revokeBoardShare,
+    shareBoard,
 } from '../../services/api';
 import { recordUsage } from '../../services/usage';
 import { saveBoardNote } from '../../mutations';
@@ -36,6 +38,9 @@ export class BoardView extends HTMLElement {
     private q = '';
     private draggingIndex = -1;
     private entries: BoardEntry[] = [];
+    private shareOpen = false;
+    private shareToken: string | null = null;
+    private shareMessage = '';
     private root: HTMLDivElement | null = null;
 
     connectedCallback() {
@@ -168,12 +173,21 @@ export class BoardView extends HTMLElement {
         exportCaseBtn.className = 'btn';
         exportCaseBtn.textContent = 'Export case file';
         exportCaseBtn.addEventListener('click', () => void this.exportCaseFile());
+        const shareBtn = document.createElement('button');
+        shareBtn.className = 'btn';
+        shareBtn.textContent = 'Share';
+        shareBtn.addEventListener('click', () => {
+            this.shareOpen = !this.shareOpen;
+            this.paint();
+        });
         toolbar.appendChild(h);
         toolbar.appendChild(meta);
         toolbar.appendChild(search);
         toolbar.appendChild(exportOpmlBtn);
         toolbar.appendChild(exportCaseBtn);
+        toolbar.appendChild(shareBtn);
         this.root.appendChild(toolbar);
+        this.root.appendChild(this.shareSection());
         const body = document.createElement('div');
         body.className = 'body';
         body.tabIndex = 0;
@@ -240,6 +254,82 @@ export class BoardView extends HTMLElement {
             body.appendChild(ul);
         }
         this.root.appendChild(body);
+    }
+
+    private shareUrl(token: string): string {
+        const root = new URL(import.meta.env.BASE_URL, window.location.origin).toString();
+        return `${root}#/s/${encodeURIComponent(token)}`;
+    }
+
+    private async createShareLink() {
+        this.shareMessage = '';
+        try {
+            const shared = await shareBoard(this.boardId);
+            this.shareToken = shared.token;
+        } catch {
+            this.shareMessage = 'Could not create a share link.';
+        }
+        this.paint();
+    }
+
+    private async copyShareLink() {
+        if (!this.shareToken) return;
+        try {
+            await navigator.clipboard.writeText(this.shareUrl(this.shareToken));
+            this.shareMessage = 'Link copied.';
+        } catch {
+            this.shareMessage = 'Copy failed. Long-press the link to copy it manually.';
+        }
+        this.paint();
+    }
+
+    private async revokeShare() {
+        try {
+            await revokeBoardShare(this.boardId);
+        } catch {
+            this.shareMessage = 'Could not revoke the share link.';
+            this.paint();
+            return;
+        }
+        this.shareToken = null;
+        this.shareOpen = false;
+        this.shareMessage = '';
+        this.paint();
+    }
+
+    private shareSection(): HTMLElement {
+        const section = document.createElement('div');
+        section.className = 'share';
+        if (!this.shareOpen) return section;
+        if (!this.shareToken) {
+            const create = document.createElement('button');
+            create.className = 'btn';
+            create.textContent = 'Create share link';
+            create.addEventListener('click', () => void this.createShareLink());
+            section.appendChild(create);
+        } else {
+            const input = document.createElement('input');
+            input.className = 'share-link';
+            input.readOnly = true;
+            input.value = this.shareUrl(this.shareToken);
+            input.setAttribute('aria-label', 'Share link');
+            const copy = document.createElement('button');
+            copy.className = 'btn';
+            copy.textContent = 'Copy';
+            copy.addEventListener('click', () => void this.copyShareLink());
+            const revoke = document.createElement('button');
+            revoke.className = 'btn danger';
+            revoke.textContent = 'Revoke';
+            revoke.addEventListener('click', () => void this.revokeShare());
+            section.append(input, copy, revoke);
+        }
+        if (this.shareMessage) {
+            const status = document.createElement('p');
+            status.className = 'share-status';
+            status.textContent = this.shareMessage;
+            section.appendChild(status);
+        }
+        return section;
     }
 
     private open(e: BoardEntry) {

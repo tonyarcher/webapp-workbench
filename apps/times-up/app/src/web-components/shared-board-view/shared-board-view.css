@@ -1,0 +1,53 @@
+.view {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    max-width: 760px;
+}
+
+.toolbar {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.toolbar h2 {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.meta {
+    color: var(--muted-fg, #666);
+    font-size: 0.9rem;
+}
+
+.body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.row {
+    border: 1px solid var(--border, #ddd);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+.row h3 {
+    margin: 0 0 4px 0;
+    font-size: 1rem;
+}
+
+.row p {
+    margin: 4px 0;
+}
+
+.note {
+    font-style: italic;
+}
+
+.empty,
+.error {
+    padding: 24px 0;
+}

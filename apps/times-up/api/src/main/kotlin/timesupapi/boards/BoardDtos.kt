@@ -1,5 +1,15 @@
 package timesupapi.boards
-data class BoardJson(val id: String, val title: String, val createdAt: Long, val sortOrder: Int)
+data class BoardJson(
+    val id: String,
+    val title: String,
+    val createdAt: Long,
+    val sortOrder: Int,
+    val shared: Boolean = false,
+)
+
+data class BoardShareJson(val token: String)
+
+data class SharedBoardJson(val title: String, val entries: List<BoardEntryJson>)
 
 data class BoardListJson(val items: List<BoardJson>)
 

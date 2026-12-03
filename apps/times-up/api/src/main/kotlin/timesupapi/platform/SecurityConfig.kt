@@ -30,6 +30,13 @@ import org.springframework.web.cors.CorsConfigurationSource
 private const val HTTP_UNAUTHORIZED = 401
 
 /**
+ * GET routes that need no authentication. Shared board links are bearer
+ * capabilities: anyone holding the token may read that one board, and
+ * nothing else here is public.
+ */
+private val PUBLIC_GET_ROUTES = listOf("/healthz", "/readyz", "/", "/boards/shared/**")
+
+/**
  * Whether springdoc publishes the API schema and UI. The truthy set matches
  * Spring's relaxed Boolean binding, so the gate and springdoc cannot disagree
  * about a value like `on`.
@@ -47,7 +54,7 @@ class SecurityConfig(private val env: Environment) {
             cors { }
             sessionManagement { sessionCreationPolicy = SessionCreationPolicy.STATELESS }
             authorizeHttpRequests {
-                listOf("/healthz", "/readyz", "/").forEach { authorize(HttpMethod.GET, it, permitAll) }
+                PUBLIC_GET_ROUTES.forEach { authorize(HttpMethod.GET, it, permitAll) }
                 // Disabled usage stays indistinguishable from an unknown route.
                 val usageAuth: AuthorizationManager<in RequestAuthorizationContext> =
                     if (usageRequiresAuth()) authenticated else permitAll

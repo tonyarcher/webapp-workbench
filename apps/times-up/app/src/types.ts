@@ -102,6 +102,12 @@ export interface Board {
     title: string;
     createdAt: number;
     sortOrder?: number | undefined;
+    shared?: boolean | undefined;
+}
+
+export interface SharedBoard {
+    title: string;
+    entries: BoardEntry[];
 }
 
 export interface BoardEntry {
@@ -167,6 +173,7 @@ export type View =
     | { kind: 'health' }
     | { kind: 'boards' }
     | { kind: 'board'; id: string }
+    | { kind: 'shared-board'; token: string }
     | {
           kind: 'search';
           scope?: SearchScopeKind | undefined;

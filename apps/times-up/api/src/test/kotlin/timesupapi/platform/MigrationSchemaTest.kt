@@ -106,6 +106,14 @@ class MigrationSchemaTest {
     }
 
     @Test
+    fun boardShareTokenIsUniqueWhenPresent() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V52__board_share_token.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("share_token"))
+        assertTrue(sql.contains("boards_share_token_idx"))
+    }
+
+    @Test
     fun interestActionLogStoresOnlyCounters() {
         val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V41__interest_action_log.sql"))
             .bufferedReader().use { it.readText() }

@@ -56,6 +56,7 @@ import '../health-view/health-view';
 import '../account-menu/account-menu';
 import '../boards-view/boards-view';
 import '../board-view/board-view';
+import '../shared-board-view/shared-board-view';
 import '../focus-view/focus-view';
 import '../shortcuts-dialog/shortcuts-dialog';
 import '../command-palette/command-palette';

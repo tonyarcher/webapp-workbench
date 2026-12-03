@@ -1,5 +1,5 @@
-import type { Board, BoardEntry } from '../types';
-import { apiFetch, authedFetch, errorMessage } from './api-client';
+import type { Board, BoardEntry, SharedBoard } from '../types';
+import { API_VERSION, API_VERSION_HEADER, apiFetch, apiUrl, authedFetch, errorMessage } from './api-client';
 
 export async function fetchBoards(): Promise<Board[]> {
     const data = await apiFetch('/boards');
@@ -57,6 +57,20 @@ export async function reorderBoardEntries(boardId: string, articleIds: string[])
 export async function searchBoard(boardId: string, q: string): Promise<BoardEntry[]> {
     const data = await apiFetch(`/boards/${encodeURIComponent(boardId)}/search?q=${encodeURIComponent(q)}`);
     return (data as { items: BoardEntry[] }).items;
+}
+export async function shareBoard(boardId: string): Promise<{ token: string }> {
+    return apiFetch(`/boards/${encodeURIComponent(boardId)}/share`, { method: 'POST' }) as Promise<{ token: string }>;
+}
+export async function revokeBoardShare(boardId: string): Promise<Board> {
+    return apiFetch(`/boards/${encodeURIComponent(boardId)}/share`, { method: 'DELETE' }) as Promise<Board>;
+}
+/** Public board fetch: no auth token, so any signed-in account can open a shared link. */
+export async function fetchSharedBoard(token: string): Promise<SharedBoard> {
+    const res = await fetch(apiUrl(`/boards/shared/${encodeURIComponent(token)}`), {
+        headers: { [API_VERSION_HEADER]: API_VERSION },
+    });
+    if (!res.ok) throw new Error(await errorMessage(res));
+    return (await res.json()) as SharedBoard;
 }
 export async function exportBoardOpml(boardId: string): Promise<string> {
     const res = await authedFetch(`/boards/${encodeURIComponent(boardId)}/opml`);

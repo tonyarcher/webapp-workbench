@@ -95,6 +95,7 @@ fun BoardEntity.toJson(): BoardJson = BoardJson(
     title = title,
     createdAt = createdAt.toEpochMilli(),
     sortOrder = sortOrder,
+    shared = shareToken != null,
 )
 
 fun BoardEntryEntity.toJson(): BoardEntryJson = BoardEntryJson(
