@@ -1,0 +1,49 @@
+[popover] {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    width: 260px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0;
+    background: var(--panel-bg);
+    color: var(--text);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+}
+
+.head h2 {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0;
+}
+
+.actions {
+    padding: 6px;
+}
+
+.action {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.action:hover {
+    background: var(--hover);
+}
+
+.note {
+    padding: 8px 10px;
+}

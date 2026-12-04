@@ -8,7 +8,8 @@ export interface InterestingSectionHost {
     interestingOrder: string[];
     collapsed: Record<string, boolean>;
     toggleInterestingSection(): void;
-    onIncludeFolder(folderId: string, enabled: boolean): void;
+    onOpenMenu(e: MouseEvent): void;
+    menuIcon(): Node;
     interestingCount(folderId: string): number | undefined;
     isActive(view: View): boolean;
     select(view: View): void;
@@ -73,36 +74,20 @@ function chevToggle(expanded: boolean, label: string, onToggle: () => void): HTM
 
 function interestingLabelRow(host: InterestingSectionHost, collapsed: boolean): HTMLElement {
     const labelRow = el('div', 'section-row');
+    const options = el('button', 'pin-btn');
+    options.setAttribute('aria-label', 'Interesting options');
+    options.appendChild(host.menuIcon());
+    options.addEventListener('click', (e) => host.onOpenMenu(e));
     append(
         labelRow,
         chevToggle(!collapsed, collapsed ? 'Expand Interesting section' : 'Collapse Interesting section', () =>
             host.toggleInterestingSection(),
         ),
         el('span', 'section-label', 'Interesting'),
+        options,
     );
     return labelRow;
 }
-/**
- * Include-folder setting on the feature itself. The folder menus no longer
- * carry an Interesting toggle; the checklist below the header is the one
- * place to choose which folders feed the rows. Always shown expanded.
- */
-function interestingIncludes(host: InterestingSectionHost, folders: Folder[]): HTMLElement {
-    const list = el('div', 'interesting-include');
-    for (const folder of folders) {
-        const row = el('label', 'item');
-        const box = document.createElement('input');
-        box.type = 'checkbox';
-        box.checked = host.interestingShadow[folder.id] === true;
-        box.setAttribute('aria-label', `Include ${folder.title} in Interesting`);
-        box.addEventListener('change', () => host.onIncludeFolder(folder.id, box.checked));
-        append(row, box, el('span', 'label', folder.title));
-        list.appendChild(row);
-    }
-    if (!folders.length) list.appendChild(el('div', 'item', 'No folders yet.'));
-    return list;
-}
-
 /**
  * The Interesting section always renders, even with no folders enabled, so
  * the include list is reachable and the header never vanishes.
@@ -113,7 +98,6 @@ export function renderInterestingSection(host: InterestingSectionHost, folders: 
     const fragment = document.createDocumentFragment();
     fragment.appendChild(interestingLabelRow(host, collapsed));
     if (!collapsed) {
-        fragment.appendChild(interestingIncludes(host, folders));
         for (const folder of enabled) {
             const active = host.isActive({ kind: 'interesting', id: folder.id });
             fragment.appendChild(interestingRow(host, folder, active, host.interestingCount(folder.id)));

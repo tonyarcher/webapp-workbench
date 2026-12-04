@@ -118,24 +118,22 @@ describe('source-list nav order', () => {
         const text = root.textContent ?? '';
         expect(text).to.include('Interesting');
         expect(text).not.to.include('Interesting in Tech');
-        const boxes = root.querySelectorAll<HTMLInputElement>('.interesting-include input[type="checkbox"]');
-        expect(boxes.length).to.equal(1);
-        expect(boxes[0]!.checked).to.equal(false);
-        expect(boxes[0]!.getAttribute('aria-label')).to.equal('Include Tech in Interesting');
+        expect(text).not.to.include('Include Tech in Interesting');
+        const options = root.querySelector<HTMLButtonElement>('.section-row .pin-btn')!;
+        expect(options.getAttribute('aria-label')).to.equal('Interesting options');
     });
 
-    it('toggles folders through the host from the include list', () => {
+    it('opens the options menu from the header button', () => {
         const stub = host({
             folderFeeds: () => [feed],
             interestingShadow: { f1: true },
         });
         const root = render(stub);
-        const boxes = root.querySelectorAll<HTMLInputElement>('.interesting-include input[type="checkbox"]');
-        expect(boxes.length).to.equal(1);
-        expect(boxes[0]!.checked).to.equal(true);
-        expect(boxes[0]!.getAttribute('aria-label')).to.equal('Include Tech in Interesting');
-        boxes[0]!.click();
-        expect(stub.interestingShadow).to.deep.equal({});
+        const options = root.querySelector<HTMLButtonElement>('.section-row .pin-btn')!;
+        expect(options.getAttribute('aria-label')).to.equal('Interesting options');
+        options.click();
+        expect(stub.interestingMenuOpen).to.equal(true);
+        expect(stub.interestingMenuAnchor).to.not.equal(null);
     });
 
     it('honours the persisted Interesting collapse', () => {

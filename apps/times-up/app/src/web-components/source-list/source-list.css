@@ -354,6 +354,10 @@ button.item {
     gap: 6px;
 }
 
+.section-row .pin-btn {
+    margin-left: auto;
+}
+
 .section-row .section-label {
     padding: 0;
 }

@@ -26,8 +26,10 @@ import {
     closeFeedListMenuAction,
     closeFolderMenuAction,
     closeMenuAction,
+    closeInterestingMenuAction,
     closeSavedSearchMenuAction,
     openFeedListMenuAction,
+    openInterestingMenuAction,
     openFeedMenuAction,
     openFolderMenuAction,
     openSavedSearchMenuAction,
@@ -127,7 +129,8 @@ export function renderNav(host: SourceListRenderHost, folders: Folder[], uncateg
                 interestingOrder: host.interestingOrder,
                 collapsed: host.collapsed,
                 toggleInterestingSection: () => host.toggleInterestingSection(),
-                onIncludeFolder: (id, on) => interestingIncludeAction(host, id, on),
+                onOpenMenu: (e) => openInterestingMenuAction(host, e),
+                menuIcon: () => host.menuIcon(),
                 interestingCount: (id) => host.interestingCount(id),
                 isActive: (view) => host.isActive(view),
                 select: (view) => host.select(view),
@@ -361,6 +364,7 @@ export interface SourceListMenus {
     savedSearch: HTMLElement;
     feedList: HTMLElement;
     today: HTMLElement;
+    interesting: HTMLElement;
 }
 
 function feedMenu(host: SourceListRenderHost): HTMLElement {
@@ -410,6 +414,16 @@ function todayMenu(host: SourceListRenderHost): HTMLElement {
     return menu;
 }
 
+function interestingMenu(host: SourceListRenderHost): HTMLElement {
+    const menu = document.createElement('interesting-menu');
+    menu.addEventListener('close', () => closeInterestingMenuAction(host));
+    menu.addEventListener('include-change', (e) => {
+        const detail = (e as CustomEvent<{ id: string; checked: boolean }>).detail;
+        interestingIncludeAction(host, detail.id, detail.checked);
+    });
+    return menu;
+}
+
 export function createMenus(host: SourceListRenderHost): SourceListMenus {
     return {
         feed: feedMenu(host),
@@ -417,6 +431,7 @@ export function createMenus(host: SourceListRenderHost): SourceListMenus {
         savedSearch: savedSearchMenu(host),
         feedList: feedListMenu(host),
         today: todayMenu(host),
+        interesting: interestingMenu(host),
     };
 }
 
@@ -480,5 +495,15 @@ export function updateMenus(
     updateFeedMenu(menus.feed, host, folders, menuFeed);
     updateFolderMenu(menus.folder, host, folderMenuFolder);
     updateSavedSearchMenu(menus.savedSearch, host, savedSearchMenuSearch);
+    updateInterestingMenu(menus.interesting, host, folders);
     updatePanelMenus(menus, host, folders);
+}
+
+function updateInterestingMenu(menu: HTMLElement, host: SourceListRenderHost, folders: Folder[]): void {
+    Object.assign(menu, {
+        folders,
+        shadow: { ...host.interestingShadow },
+        open: host.interestingMenuOpen,
+        anchor: host.interestingMenuAnchor,
+    });
 }
