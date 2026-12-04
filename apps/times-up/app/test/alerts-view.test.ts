@@ -48,6 +48,102 @@ describe('alerts-view', () => {
         expect((focus as HTMLButtonElement).disabled).to.equal(true);
     });
 
+    it('lists breaking clusters with expandable member sources', async () => {
+        window.fetch = async (input: unknown) => {
+            const url = String(input);
+            if (url.includes('/api/clusters/') && url.endsWith('/members')) {
+                return new Response(
+                    JSON.stringify({
+                        items: [{ id: 'm1', title: 'Grid storage expands', feedId: 'f1', publishedAt: 1700000000000 }],
+                    }),
+                    {
+                        status: 200,
+                        headers: { 'Content-Type': 'application/json' },
+                    },
+                );
+            }
+            if (url.includes('/api/clusters')) {
+                return new Response(
+                    JSON.stringify({
+                        clusters: [
+                            {
+                                id: 'topic:abc',
+                                label: 'Battery',
+                                memberCount: 6,
+                                growthRate: 1,
+                                firstSeen: Date.now(),
+                                lastSeen: Date.now(),
+                            },
+                        ],
+                    }),
+                    { status: 200, headers: { 'Content-Type': 'application/json' } },
+                );
+            }
+            return new Response(JSON.stringify({ alerts: [] }), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        };
+
+        el = document.createElement('alerts-view');
+        document.body.appendChild(el);
+        await settle();
+
+        const sr = el.shadowRoot as ShadowRoot;
+        expect(sr.textContent).to.contain('Breaking: Battery');
+        expect(sr.textContent).to.contain('6 sources');
+        expect(sr.textContent).to.not.contain('No alerts yet');
+
+        const toggle = Array.from(sr.querySelectorAll('button')).find((b) => b.textContent === 'Show sources');
+        expect(toggle).to.not.equal(undefined);
+        toggle!.click();
+        await settle();
+
+        expect(sr.textContent).to.contain('Grid storage expands');
+        let opened: string | null = null;
+        el.addEventListener('open-cluster-member', (e) => {
+            opened = (e as CustomEvent<{ id: string }>).detail.id;
+        });
+        const member = Array.from(sr.querySelectorAll('button')).find((b) =>
+            b.textContent?.includes('Grid storage expands'),
+        );
+        member!.click();
+        expect(opened).to.equal('m1');
+    });
+
+    it('still shows breaking clusters when alerts fail to load', async () => {
+        window.fetch = async (input: unknown) => {
+            const url = String(input);
+            if (url.includes('/api/clusters')) {
+                return new Response(
+                    JSON.stringify({
+                        clusters: [
+                            {
+                                id: 'topic:abc',
+                                label: 'Battery',
+                                memberCount: 6,
+                                growthRate: 1,
+                                firstSeen: Date.now(),
+                                lastSeen: Date.now(),
+                            },
+                        ],
+                    }),
+                    { status: 200, headers: { 'Content-Type': 'application/json' } },
+                );
+            }
+            throw new Error('alerts down');
+        };
+
+        el = document.createElement('alerts-view');
+        document.body.appendChild(el);
+        await settle();
+
+        const sr = el.shadowRoot as ShadowRoot;
+        expect(sr.querySelector('[role="alert"]')).to.not.equal(null);
+        expect(sr.textContent).to.contain('Breaking: Battery');
+        expect(sr.textContent).to.not.contain('No alerts yet');
+    });
+
     it('shows an error state when alerts fail to load', async () => {
         window.fetch = async () => {
             throw new Error('network down');

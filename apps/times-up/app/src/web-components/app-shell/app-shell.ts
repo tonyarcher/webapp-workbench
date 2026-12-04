@@ -4,6 +4,7 @@ import { dismissToast, onToast, type ToastNotice } from '../../services/toast';
 import { startInterestingCountsRefresh, stopInterestingCountsRefresh } from '../../services/interesting-counts-refresh';
 import { startAppBadge, stopAppBadge } from '../../services/app-badge';
 import { startAlertNotifications, stopAlertNotifications } from '../../services/alert-notifications';
+import { startClusterAlerts, stopClusterAlerts } from '../../services/cluster-alerts';
 import { startBackgroundSync, stopBackgroundSync } from '../../services/background-sync';
 import { startForegroundSync, stopForegroundSync, triggerForegroundSync } from '../../services/foreground-sync';
 import {
@@ -201,6 +202,7 @@ export class AppShell extends HTMLElement {
         if (this.authed) {
             startInterestingCountsRefresh();
             startAppBadge();
+            startClusterAlerts();
             startAlertNotifications();
             void startBackgroundSync(triggerForegroundSync);
             startForegroundSync(this.autoSyncFeedIds);
@@ -222,6 +224,7 @@ export class AppShell extends HTMLElement {
     disconnectedCallback() {
         stopInterestingCountsRefresh();
         stopAppBadge();
+        stopClusterAlerts();
         stopAlertNotifications();
         void stopBackgroundSync();
         stopForegroundSync();

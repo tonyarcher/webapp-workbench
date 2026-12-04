@@ -22,6 +22,7 @@ import {
     stopAlertNotifications,
     clearAlertSnapshot,
 } from '../../services/alert-notifications';
+import { clearClusterSnapshot, startClusterAlerts, stopClusterAlerts } from '../../services/cluster-alerts';
 import { startBackgroundSync, stopBackgroundSync } from '../../services/background-sync';
 import { clearCatchUpUndo } from '../../services/catch-up';
 import { invalidateStarredTitles } from '../../services/interesting-starred';
@@ -62,7 +63,9 @@ function stopAccountServices(): void {
     stopInterestingCountsRefresh();
     stopAppBadge();
     stopAlertNotifications();
+    stopClusterAlerts();
     clearAlertSnapshot();
+    clearClusterSnapshot();
     clearCatchUpUndo();
     void stopBackgroundSync();
     void clearAppBadge();
@@ -73,6 +76,7 @@ function startAccountServices(host: AppShellAuthHost): void {
     startInterestingCountsRefresh();
     startAppBadge();
     startAlertNotifications();
+    startClusterAlerts();
     void startBackgroundSync(triggerForegroundSync);
     startForegroundSync(host.autoSyncFeedIds);
 }
