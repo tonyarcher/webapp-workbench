@@ -63,6 +63,7 @@ await import('./smoke-feed.js');
 await import('./smoke-image.js');
 await import('./smoke-ai.js');
 await import('./smoke-sw.js');
+await import('./smoke-sw-updates.js');
 await import('./smoke-snapshot.js');
 await import('./smoke-pagination.js');
 await import('./smoke-coalesce.js');

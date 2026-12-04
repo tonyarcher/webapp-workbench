@@ -22,6 +22,7 @@ import { parseAppConfig, setAppConfig } from './services/config';
 import { setActiveAccount } from './db/db';
 import { recomputeHotIfNeeded } from './db/db-query';
 import { captureInstallPrompt } from './services/pwa-install';
+import { startSwUpdateChecks } from './services/sw-updates';
 
 // The runtime config must be in place before anything resolves an API or
 // identity URL — including the OAuth callback below. The entry point owns this
@@ -56,5 +57,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
         refreshing = true;
         window.location.reload();
     });
-    void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
+    void navigator.serviceWorker
+        .register(`${import.meta.env.BASE_URL}sw.js`)
+        // Hash routing never navigates, so check for a new build whenever
+        // the tab returns to the foreground instead.
+        .then(() => startSwUpdateChecks())
+        .catch(() => {});
 }
