@@ -8,7 +8,6 @@ export interface InterestingSectionHost {
     interestingOrder: string[];
     collapsed: Record<string, boolean>;
     toggleInterestingSection(): void;
-    onToggleSettings(): void;
     onIncludeFolder(folderId: string, enabled: boolean): void;
     interestingCount(folderId: string): number | undefined;
     isActive(view: View): boolean;
@@ -84,21 +83,11 @@ function interestingLabelRow(host: InterestingSectionHost, collapsed: boolean): 
     return labelRow;
 }
 /**
- * Include-folder settings. The folder menus no longer carry an Interesting
- * toggle; this list is the one place to choose which folders feed the rows.
+ * Include-folder setting on the feature itself. The folder menus no longer
+ * carry an Interesting toggle; the checklist below the header is the one
+ * place to choose which folders feed the rows. Always shown expanded.
  */
-function interestingSettings(host: InterestingSectionHost, folders: Folder[]): HTMLElement {
-    const open = host.collapsed['__interesting_settings__'] === true;
-    const wrap = el('div', 'interesting-settings');
-    const bar = el('div', 'item');
-    const enabled = Object.keys(host.interestingShadow).length;
-    append(
-        bar,
-        chevToggle(open, open ? 'Hide include folders' : 'Show include folders', () => host.onToggleSettings()),
-        el('span', 'label', `Include folders (${enabled} of ${folders.length})`),
-    );
-    wrap.appendChild(bar);
-    if (!open) return wrap;
+function interestingIncludes(host: InterestingSectionHost, folders: Folder[]): HTMLElement {
     const list = el('div', 'interesting-include');
     for (const folder of folders) {
         const row = el('label', 'item');
@@ -110,9 +99,8 @@ function interestingSettings(host: InterestingSectionHost, folders: Folder[]): H
         append(row, box, el('span', 'label', folder.title));
         list.appendChild(row);
     }
-    if (!folders.length) list.appendChild(el('div', 'item empty', 'No folders yet.'));
-    wrap.appendChild(list);
-    return wrap;
+    if (!folders.length) list.appendChild(el('div', 'item', 'No folders yet.'));
+    return list;
 }
 
 /**
@@ -125,11 +113,11 @@ export function renderInterestingSection(host: InterestingSectionHost, folders: 
     const fragment = document.createDocumentFragment();
     fragment.appendChild(interestingLabelRow(host, collapsed));
     if (!collapsed) {
+        fragment.appendChild(interestingIncludes(host, folders));
         for (const folder of enabled) {
             const active = host.isActive({ kind: 'interesting', id: folder.id });
             fragment.appendChild(interestingRow(host, folder, active, host.interestingCount(folder.id)));
         }
-        fragment.appendChild(interestingSettings(host, folders));
     }
     return fragment;
 }

@@ -19,7 +19,6 @@ import {
     sortFoldersAction,
     todaySettingsChangeAction,
     toggleAutoHideAction,
-    toggleInterestingSettingsAction,
 } from './source-list-actions';
 import { append, el } from './source-list-dom';
 import { type IconKind, icon, menuIcon } from './source-list-icons';
@@ -128,7 +127,6 @@ export function renderNav(host: SourceListRenderHost, folders: Folder[], uncateg
                 interestingOrder: host.interestingOrder,
                 collapsed: host.collapsed,
                 toggleInterestingSection: () => host.toggleInterestingSection(),
-                onToggleSettings: () => toggleInterestingSettingsAction(host),
                 onIncludeFolder: (id, on) => interestingIncludeAction(host, id, on),
                 interestingCount: (id) => host.interestingCount(id),
                 isActive: (view) => host.isActive(view),

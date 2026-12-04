@@ -98,11 +98,6 @@ export function folderMenuUnreadOnlyAction(host: ActionHost, e: Event): void {
     );
 }
 
-export function toggleInterestingSettingsAction(host: ActionHost): void {
-    host.collapsed = { ...host.collapsed, __interesting_settings__: !host.collapsed['__interesting_settings__'] };
-    saveCollapsed(host.collapsed);
-}
-
 export function interestingIncludeAction(host: ActionHost, folderId: string, enabled: boolean): void {
     const ordered = orderedInterestingFolderIds(
         host.interestingShadow,

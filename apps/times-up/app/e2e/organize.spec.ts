@@ -70,8 +70,8 @@ test('Organize manages multi-folder membership, rename, and reorder', async ({ p
 
     // A feed can belong to several folders at once.
     await page.getByRole('button', { name: 'Folders for Feed One' }).first().click();
-    await expect(page.getByRole('checkbox', { name: 'Tech' })).toBeChecked();
-    await page.getByRole('checkbox', { name: 'Sport' }).check();
+    await expect(page.getByRole('checkbox', { name: 'Tech', exact: true })).toBeChecked();
+    await page.getByRole('checkbox', { name: 'Sport', exact: true }).check();
     await expect(page.getByRole('heading', { name: 'Tech (1)' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Sport (1)' })).toBeVisible();
     expect(moved).toEqual(['f1', 'f2']);
@@ -85,7 +85,7 @@ test('Organize manages multi-folder membership, rename, and reorder', async ({ p
 
     // Drop Tech from the feed while keeping the renamed folder.
     await page.getByRole('button', { name: 'Folders for Feed One' }).first().click();
-    await page.getByRole('checkbox', { name: 'Tech' }).uncheck();
+    await page.getByRole('checkbox', { name: 'Tech', exact: true }).uncheck();
     await expect(page.getByRole('heading', { name: 'Tech (0)' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Outdoor (1)' })).toBeVisible();
     expect(moved).toEqual(['f2']);
@@ -100,7 +100,7 @@ test('Organize manages multi-folder membership, rename, and reorder', async ({ p
 
     // With no folders left the feed is Uncategorized.
     await page.getByRole('button', { name: 'Folders for Feed One' }).first().click();
-    await page.getByRole('checkbox', { name: 'Outdoor' }).uncheck();
+    await page.getByRole('checkbox', { name: 'Outdoor', exact: true }).uncheck();
     await expect(page.getByRole('heading', { name: 'Uncategorized (2)' })).toBeVisible();
     expect(moved).toEqual([]);
 });

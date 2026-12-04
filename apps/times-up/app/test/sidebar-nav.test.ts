@@ -117,19 +117,17 @@ describe('source-list nav order', () => {
         const root = render(host({ folderFeeds: () => [feed] }));
         const text = root.textContent ?? '';
         expect(text).to.include('Interesting');
-        expect(text).to.include('Include folders (0 of 1)');
         expect(text).not.to.include('Interesting in Tech');
-        const toggle = root.querySelector<HTMLButtonElement>('.interesting-settings .chev-btn')!;
-        expect(toggle.getAttribute('aria-expanded')).to.equal('false');
-        expect(toggle.getAttribute('aria-label')).to.equal('Show include folders');
-        expect(toggle.querySelector('.chev')).to.not.equal(null);
+        const boxes = root.querySelectorAll<HTMLInputElement>('.interesting-include input[type="checkbox"]');
+        expect(boxes.length).to.equal(1);
+        expect(boxes[0]!.checked).to.equal(false);
+        expect(boxes[0]!.getAttribute('aria-label')).to.equal('Include Tech in Interesting');
     });
 
-    it('expands the include list and toggles folders through the host', () => {
+    it('toggles folders through the host from the include list', () => {
         const stub = host({
             folderFeeds: () => [feed],
             interestingShadow: { f1: true },
-            collapsed: { __interesting_settings__: true },
         });
         const root = render(stub);
         const boxes = root.querySelectorAll<HTMLInputElement>('.interesting-include input[type="checkbox"]');
