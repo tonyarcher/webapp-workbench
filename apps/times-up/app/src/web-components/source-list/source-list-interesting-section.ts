@@ -57,18 +57,32 @@ function enabledFolders(host: InterestingSectionHost, folders: Folder[]): Folder
     return ids.map((id) => folderById.get(id)).filter((folder): folder is Folder => !!folder);
 }
 
-function interestingLabelRow(host: InterestingSectionHost, collapsed: boolean): HTMLElement {
-    const labelRow = el('div', 'section-row');
-    const label = el('button', 'section-label-btn');
-    label.setAttribute('aria-expanded', String(!collapsed));
-    const chevron = el('span', 'chev', collapsed ? '\u25B8' : '\u25BE');
+function chev(expanded: boolean): HTMLElement {
+    const chevron = el('span', 'chev', expanded ? '\u25BE' : '\u25B8');
     chevron.setAttribute('aria-hidden', 'true');
-    append(label, chevron, el('span', undefined, 'Interesting'));
-    label.addEventListener('click', () => host.toggleInterestingSection());
-    labelRow.appendChild(label);
-    return labelRow;
+    return chevron;
 }
 
+function chevToggle(expanded: boolean, label: string, onToggle: () => void): HTMLButtonElement {
+    const toggle = el('button', 'chev-btn');
+    toggle.setAttribute('aria-expanded', String(expanded));
+    toggle.setAttribute('aria-label', label);
+    toggle.appendChild(chev(expanded));
+    toggle.addEventListener('click', onToggle);
+    return toggle;
+}
+
+function interestingLabelRow(host: InterestingSectionHost, collapsed: boolean): HTMLElement {
+    const labelRow = el('div', 'section-row');
+    append(
+        labelRow,
+        chevToggle(!collapsed, collapsed ? 'Expand Interesting section' : 'Collapse Interesting section', () =>
+            host.toggleInterestingSection(),
+        ),
+        el('span', 'section-label', 'Interesting'),
+    );
+    return labelRow;
+}
 /**
  * Include-folder settings. The folder menus no longer carry an Interesting
  * toggle; this list is the one place to choose which folders feed the rows.
@@ -76,12 +90,14 @@ function interestingLabelRow(host: InterestingSectionHost, collapsed: boolean): 
 function interestingSettings(host: InterestingSectionHost, folders: Folder[]): HTMLElement {
     const open = host.collapsed['__interesting_settings__'] === true;
     const wrap = el('div', 'interesting-settings');
-    const toggle = el('button', 'item');
-    toggle.setAttribute('aria-expanded', String(open));
+    const bar = el('div', 'item');
     const enabled = Object.keys(host.interestingShadow).length;
-    append(toggle, el('span', 'label', `Include folders (${enabled} of ${folders.length})`));
-    toggle.addEventListener('click', () => host.onToggleSettings());
-    wrap.appendChild(toggle);
+    append(
+        bar,
+        chevToggle(open, open ? 'Hide include folders' : 'Show include folders', () => host.onToggleSettings()),
+        el('span', 'label', `Include folders (${enabled} of ${folders.length})`),
+    );
+    wrap.appendChild(bar);
     if (!open) return wrap;
     const list = el('div', 'interesting-include');
     for (const folder of folders) {

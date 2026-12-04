@@ -119,6 +119,10 @@ describe('source-list nav order', () => {
         expect(text).to.include('Interesting');
         expect(text).to.include('Include folders (0 of 1)');
         expect(text).not.to.include('Interesting in Tech');
+        const toggle = root.querySelector<HTMLButtonElement>('.interesting-settings .chev-btn')!;
+        expect(toggle.getAttribute('aria-expanded')).to.equal('false');
+        expect(toggle.getAttribute('aria-label')).to.equal('Show include folders');
+        expect(toggle.querySelector('.chev')).to.not.equal(null);
     });
 
     it('expands the include list and toggles folders through the host', () => {
@@ -144,8 +148,9 @@ describe('source-list nav order', () => {
                 folderFeeds: () => [feed],
             }),
         );
-        const toggle = root.querySelector<HTMLButtonElement>('.section-label-btn')!;
+        const toggle = root.querySelector<HTMLButtonElement>('.section-row .chev-btn')!;
         expect(toggle.getAttribute('aria-expanded')).to.equal('false');
+        expect(toggle.getAttribute('aria-label')).to.equal('Expand Interesting section');
         expect(root.textContent).not.to.include('Interesting in Tech');
     });
 });
