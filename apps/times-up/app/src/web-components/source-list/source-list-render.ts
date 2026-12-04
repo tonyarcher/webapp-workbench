@@ -1,4 +1,3 @@
-import { orderedInterestingFolderIds } from '../../services/interesting-settings';
 import { loadViewsOrder } from '../../services/views-order';
 import type { Feed, Folder, SavedSearch, View } from '../../types';
 import type { ActionHost } from './source-list-actions';
@@ -7,8 +6,8 @@ import {
     folderMenuDeleteAction,
     folderMenuIgnoreAction,
     folderMenuRefreshAction,
-    folderMenuShadowAction,
     folderMenuUnreadOnlyAction,
+    interestingIncludeAction,
     menuDeleteAction,
     menuFoldersChangeAction,
     menuRefreshAction,
@@ -20,6 +19,7 @@ import {
     sortFoldersAction,
     todaySettingsChangeAction,
     toggleAutoHideAction,
+    toggleInterestingSettingsAction,
 } from './source-list-actions';
 import { append, el } from './source-list-dom';
 import { type IconKind, icon, menuIcon } from './source-list-icons';
@@ -33,6 +33,7 @@ import {
     openFolderMenuAction,
     openSavedSearchMenuAction,
 } from './source-list-menus';
+import { renderInterestingSection } from './source-list-interesting-section';
 import { renderRestViews, renderTopViews } from './source-list-nav';
 import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from './source-list-settings';
 
@@ -121,7 +122,21 @@ export function renderNav(host: SourceListRenderHost, folders: Folder[], uncateg
         fragment,
         renderNavError(host),
         renderTopViews(host, order),
-        renderInterestingSection(host, folders),
+        renderInterestingSection(
+            {
+                interestingShadow: host.interestingShadow,
+                interestingOrder: host.interestingOrder,
+                collapsed: host.collapsed,
+                toggleInterestingSection: () => host.toggleInterestingSection(),
+                onToggleSettings: () => toggleInterestingSettingsAction(host),
+                onIncludeFolder: (id, on) => interestingIncludeAction(host, id, on),
+                interestingCount: (id) => host.interestingCount(id),
+                isActive: (view) => host.isActive(view),
+                select: (view) => host.select(view),
+                onDragStart: (e, kind, id) => host.onDragStart(e, kind, id),
+            },
+            folders,
+        ),
         ...folders.map((folder) => folderRow(host, folder)),
         renderUncategorized(host, uncategorized),
         dropZone(),
@@ -187,73 +202,6 @@ function renderSavedSearches(host: SourceListRenderHost, searches: SavedSearch[]
     const fragment = document.createDocumentFragment();
     fragment.appendChild(el('div', 'section-label', 'Saved searches'));
     for (const search of searches) fragment.appendChild(savedSearchRow(host, search));
-    return fragment;
-}
-
-/**
- * One Interesting row. The visible text carries the folder title so every row
- * is distinct: "Interesting in Tech", "Interesting in Sport".
- */
-function interestingRow(
-    host: SourceListRenderHost,
-    folder: Folder,
-    active: boolean,
-    count: number | undefined,
-): HTMLElement {
-    const name = `Interesting in ${folder.title}`;
-    const row = el('div', `item${active ? ' active' : ''}${count === 0 ? ' empty' : ''}`);
-    row.setAttribute('data-interesting-id', folder.id);
-    row.draggable = true;
-    row.addEventListener('dragstart', (e) => host.onDragStart(e, 'interesting', folder.id));
-    row.addEventListener('click', () => host.select({ kind: 'interesting', id: folder.id }));
-    row.appendChild(interestingOpenButton(name, count, () => host.select({ kind: 'interesting', id: folder.id })));
-    return row;
-}
-
-function interestingOpenButton(name: string, count: number | undefined, onSelect: () => void): HTMLButtonElement {
-    const open = el('button', 'item-open');
-    open.setAttribute('aria-label', name);
-    open.title = name;
-    open.addEventListener('click', (e) => {
-        e.stopPropagation();
-        onSelect();
-    });
-    const glyph = el('span', 'icon', '✨');
-    glyph.setAttribute('aria-hidden', 'true');
-    append(open, glyph, el('span', 'label', name));
-    if (count && count > 0) append(open, el('span', 'badge', count));
-    return open;
-}
-
-function interestingFolders(host: SourceListRenderHost, folders: Folder[]): Folder[] {
-    const ids = orderedInterestingFolderIds(host.interestingShadow, folders, host.interestingOrder);
-    const folderById = new Map(folders.map((folder) => [folder.id, folder]));
-    return ids.map((id) => folderById.get(id)).filter((folder): folder is Folder => !!folder);
-}
-
-function interestingLabelRow(host: SourceListRenderHost, collapsed: boolean): HTMLElement {
-    const labelRow = el('div', 'section-row');
-    const label = el('button', 'section-label-btn');
-    label.setAttribute('aria-expanded', String(!collapsed));
-    const chevron = el('span', 'chev', collapsed ? '▸' : '▾');
-    chevron.setAttribute('aria-hidden', 'true');
-    append(label, chevron, el('span', undefined, 'Interesting'));
-    label.addEventListener('click', () => host.toggleInterestingSection());
-    labelRow.appendChild(label);
-    return labelRow;
-}
-
-function renderInterestingSection(host: SourceListRenderHost, folders: Folder[]): DocumentFragment | null {
-    const enabled = interestingFolders(host, folders);
-    if (!enabled.length) return null;
-    const collapsed = host.collapsed['__interesting__'] === true;
-    const fragment = document.createDocumentFragment();
-    fragment.appendChild(interestingLabelRow(host, collapsed));
-    if (collapsed) return fragment;
-    for (const folder of enabled) {
-        const active = host.isActive({ kind: 'interesting', id: folder.id });
-        fragment.appendChild(interestingRow(host, folder, active, host.interestingCount(folder.id)));
-    }
     return fragment;
 }
 
@@ -432,7 +380,6 @@ function folderMenu(host: SourceListRenderHost): HTMLElement {
     menu.addEventListener('delete', () => void folderMenuDeleteAction(host));
     menu.addEventListener('refresh', () => void folderMenuRefreshAction(host));
     menu.addEventListener('unread-only-change', (e) => folderMenuUnreadOnlyAction(host, e));
-    menu.addEventListener('shadow-change', (e) => folderMenuShadowAction(host, e));
     menu.addEventListener('ignore', () => folderMenuIgnoreAction(host));
     return menu;
 }
@@ -495,14 +442,19 @@ function updateFolderMenu(menu: HTMLElement, host: SourceListRenderHost, folder:
         open: host.folderMenuOpen && folder !== undefined,
         anchor: host.folderMenuAnchor,
         unreadOnly: folder ? Boolean(host.hideReadByFolder[folder.id]) : false,
-        shadow: folder ? host.interestingShadow[folder.id] === true : false,
         ignored: folder ? Boolean(host.ignoredFolders?.[folder.id]) : false,
     });
 }
 
 // biome-ignore format: compact to stay under max-lines budget
 function updateSavedSearchMenu(menu: HTMLElement, host: SourceListRenderHost, search: SavedSearch | undefined): void {
-    Object.assign(menu, { search: search ?? null, alert: search?.alert === true, alertPush: search?.alertPush !== false, open: host.savedSearchMenuOpen && search !== undefined, anchor: host.savedSearchMenuAnchor });
+    Object.assign(menu, {
+        search: search ?? null,
+        alert: search?.alert === true,
+        alertPush: search?.alertPush !== false,
+        open: host.savedSearchMenuOpen && search !== undefined,
+        anchor: host.savedSearchMenuAnchor,
+    });
 }
 
 function updatePanelMenus(menus: SourceListMenus, host: SourceListRenderHost, folders: Folder[]): void {

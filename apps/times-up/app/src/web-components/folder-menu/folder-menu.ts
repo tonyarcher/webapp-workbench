@@ -6,7 +6,6 @@ export class FolderMenu extends HTMLElement {
     private _open = false;
     private _anchor: { x: number; y: number } | null = null;
     private _unreadOnly = false;
-    private _shadow = false;
     private root: HTMLDivElement | null = null;
 
     get folder() {
@@ -35,13 +34,6 @@ export class FolderMenu extends HTMLElement {
     }
     set unreadOnly(v) {
         this._unreadOnly = v;
-        this.paint();
-    }
-    get shadow() {
-        return this._shadow;
-    }
-    set shadow(v) {
-        this._shadow = v;
         this.paint();
     }
 
@@ -87,19 +79,6 @@ export class FolderMenu extends HTMLElement {
         toggleUnread.appendChild(cb);
         toggleUnread.appendChild(document.createTextNode(' Hide read'));
         actions.appendChild(toggleUnread);
-        const toggleShadow = document.createElement('label');
-        toggleShadow.className = 'action';
-        const cb2 = document.createElement('input');
-        cb2.type = 'checkbox';
-        cb2.checked = this._shadow;
-        cb2.addEventListener('change', () =>
-            this.dispatchEvent(
-                new CustomEvent('shadow-change', { bubbles: true, composed: true, detail: { checked: cb2.checked } }),
-            ),
-        );
-        toggleShadow.appendChild(cb2);
-        toggleShadow.appendChild(document.createTextNode(' Interesting in folder'));
-        actions.appendChild(toggleShadow);
         const del = document.createElement('button');
         del.className = 'action danger';
         del.textContent = 'Delete folder';

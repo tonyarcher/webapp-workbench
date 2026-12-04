@@ -98,24 +98,25 @@ export function folderMenuUnreadOnlyAction(host: ActionHost, e: Event): void {
     );
 }
 
-export function folderMenuShadowAction(host: ActionHost, e: Event): void {
-    const folder = host.folderMenuFolder();
-    if (!folder) return;
-    const enabled = (e as CustomEvent<boolean>).detail;
-    const next = { ...host.interestingShadow };
+export function toggleInterestingSettingsAction(host: ActionHost): void {
+    host.collapsed = { ...host.collapsed, __interesting_settings__: !host.collapsed['__interesting_settings__'] };
+    saveCollapsed(host.collapsed);
+}
+
+export function interestingIncludeAction(host: ActionHost, folderId: string, enabled: boolean): void {
     const ordered = orderedInterestingFolderIds(
         host.interestingShadow,
         host.libraryData.folders,
         host.interestingOrder,
     );
+    const next = { ...host.interestingShadow };
     let nextOrder = host.interestingOrder;
     if (enabled) {
-        next[folder.id] = true;
-        if (!ordered.includes(folder.id)) nextOrder = [...ordered, folder.id];
-        else nextOrder = ordered;
+        next[folderId] = true;
+        nextOrder = ordered.includes(folderId) ? ordered : [...ordered, folderId];
     } else {
-        delete next[folder.id];
-        nextOrder = ordered.filter((id) => id !== folder.id);
+        delete next[folderId];
+        nextOrder = ordered.filter((id) => id !== folderId);
     }
     host.interestingShadow = next;
     host.interestingOrder = nextOrder;

@@ -20,7 +20,7 @@ const feed: Feed = {
 function host(overrides: Record<string, unknown> = {}): SourceListRenderHost {
     return {
         library: { error: undefined },
-        libraryData: { savedSearches: [] },
+        libraryData: { folders: [folder], savedSearches: [] },
         interestingShadow: {},
         interestingOrder: [],
         collapsed: {},
@@ -111,6 +111,29 @@ describe('source-list nav order', () => {
         expect(marks[1]!.getAttribute('aria-label')).to.equal('Feed unreachable');
         expect(marks[1]!.title).to.include('timeout');
         expect(marks[1]!.title).to.include('Refresh from Feed options');
+    });
+
+    it('always shows the Interesting header, even with no folders enabled', () => {
+        const root = render(host({ folderFeeds: () => [feed] }));
+        const text = root.textContent ?? '';
+        expect(text).to.include('Interesting');
+        expect(text).to.include('Include folders (0 of 1)');
+        expect(text).not.to.include('Interesting in Tech');
+    });
+
+    it('expands the include list and toggles folders through the host', () => {
+        const stub = host({
+            folderFeeds: () => [feed],
+            interestingShadow: { f1: true },
+            collapsed: { __interesting_settings__: true },
+        });
+        const root = render(stub);
+        const boxes = root.querySelectorAll<HTMLInputElement>('.interesting-include input[type="checkbox"]');
+        expect(boxes.length).to.equal(1);
+        expect(boxes[0]!.checked).to.equal(true);
+        expect(boxes[0]!.getAttribute('aria-label')).to.equal('Include Tech in Interesting');
+        boxes[0]!.click();
+        expect(stub.interestingShadow).to.deep.equal({});
     });
 
     it('honours the persisted Interesting collapse', () => {

@@ -411,7 +411,6 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
         this.collapsed = { ...this.collapsed, __interesting__: !this.collapsed['__interesting__'] };
         saveCollapsed(this.collapsed);
     }
-
     onDragStart(e: DragEvent, kind: 'folder' | 'feed' | 'savedSearch' | 'interesting' | 'view', id: string) {
         handleDragStart(this as never, e, kind, id);
     }

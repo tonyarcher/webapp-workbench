@@ -21,8 +21,8 @@ import { loadFeedSort, saveFeedSort } from '../src/web-components/source-list/so
 import { loadTodaySettings } from '../src/services/today-settings';
 import { loadViewsOrder, saveViewsOrder } from '../src/services/views-order';
 import {
-    folderMenuShadowAction,
     folderMenuUnreadOnlyAction,
+    interestingIncludeAction,
 } from '../src/web-components/source-list/source-list-actions';
 import type { ActionHost } from '../src/web-components/source-list/source-list-actions';
 import { assert } from './smoke-assert';
@@ -83,10 +83,10 @@ const menuHost = {
     interestingOrder: [],
     folderMenuFolder: () => ({ id: 'f1', title: 'Tech' }),
 } as unknown as ActionHost;
-folderMenuShadowAction(menuHost, new CustomEvent('shadow-change', { detail: true }));
+interestingIncludeAction(menuHost, 'f1', true);
 assert(menuHost.interestingShadow['f1'] === true, 'enabling Interesting sticks on');
 assert(JSON.parse(mem.get('times-up:interesting-shadow') ?? '{}')['f1'] === true, 'enabling Interesting persists');
-folderMenuShadowAction(menuHost, new CustomEvent('shadow-change', { detail: false }));
+interestingIncludeAction(menuHost, 'f1', false);
 assert(!('f1' in menuHost.interestingShadow), 'disabling Interesting sticks off');
 assert(!('f1' in JSON.parse(mem.get('times-up:interesting-shadow') ?? '{}')), 'disabling Interesting persists off');
 folderMenuUnreadOnlyAction(menuHost, new CustomEvent('unread-only-change', { detail: false }));
