@@ -110,6 +110,9 @@ export const TIKTOK: EmbedProvider = {
     // TikTok's player uses the embedding page Referer the same way YouTube
     // does; stripping it can leave the iframe blank.
     iframeReferrerPolicy: 'strict-origin-when-cross-origin',
+    // Block top-level navigation and popups: TikTok's mobile player tries to
+    // deep-link into the native app by navigating the top window.
+    iframeSandbox: 'allow-scripts allow-same-origin allow-presentation',
     isPlayerReadyMessage,
     parsePlayerMessage,
     commandPlayer,

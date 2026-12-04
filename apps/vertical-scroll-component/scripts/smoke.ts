@@ -152,6 +152,12 @@ assert(
         'time event',
     );
     assert(typeof provider?.seekPlayer === 'function', 'seekPlayer present');
+    assert(
+        provider?.iframeSandbox === 'allow-scripts allow-same-origin allow-presentation',
+        'tiktok iframe sandbox blocks top navigation',
+    );
+    assert(provider?.iframeSandbox?.includes('allow-top-navigation') !== true, 'tiktok sandbox omits top navigation');
+    assert(provider?.iframeSandbox?.includes('allow-popups') !== true, 'tiktok sandbox omits popups');
 }
 
 // registerEmbedProvider — fake third-party so built-in count stays stable

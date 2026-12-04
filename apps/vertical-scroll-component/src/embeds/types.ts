@@ -25,6 +25,12 @@ export interface EmbedProvider {
      */
     iframeReferrerPolicy?: string;
     /**
+     * Sandbox for the embed iframe. When set, restricts the iframe's
+     * capabilities (e.g. blocking top-level navigation / app deep-links on
+     * mobile). Omit to leave the iframe unsandboxed.
+     */
+    iframeSandbox?: string;
+    /**
      * Aspect ratio (width / height) to frame the iframe at. Providers whose
      * embed card renders a side description panel in wide viewports (TikTok)
      * set this to force the portrait layout, where the video fills the full

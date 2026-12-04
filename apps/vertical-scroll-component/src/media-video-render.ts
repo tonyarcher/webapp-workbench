@@ -76,7 +76,13 @@ function renderEmbed(h: ScrollMediaVideo, embedUrl: string): Node {
     const keepAlive = h.activated && !!provider?.commandPlayer;
     if (h.active || keepAlive) {
         stage.appendChild(
-            renderEmbedFrame(h, embedUrl, provider?.name, provider?.iframeReferrerPolicy ?? 'no-referrer'),
+            renderEmbedFrame(
+                h,
+                embedUrl,
+                provider?.name,
+                provider?.iframeReferrerPolicy ?? 'no-referrer',
+                provider?.iframeSandbox ?? null,
+            ),
         );
         const controls = renderEmbedControls(h);
         if (controls instanceof DocumentFragment || controls instanceof Node) stage.appendChild(controls);
@@ -91,6 +97,7 @@ function renderEmbedFrame(
     embedUrl: string,
     providerName: string | undefined,
     policy: string,
+    sandbox: string | null,
 ): HTMLElement {
     const hh = host(h);
     const wrap = document.createElement('div');
@@ -103,6 +110,7 @@ function renderEmbedFrame(
     iframe.setAttribute('allow', 'autoplay; fullscreen; encrypted-media; picture-in-picture');
     iframe.setAttribute('scrolling', 'no');
     iframe.referrerPolicy = policy as ReferrerPolicy;
+    if (sandbox) iframe.setAttribute('sandbox', sandbox);
     iframe.addEventListener('load', () => hh.onIframeLoad());
     hh.onIframeRef(iframe);
 
