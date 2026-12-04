@@ -48,6 +48,14 @@ describe('interesting-menu', () => {
         expect(changed).to.deep.equal({ id: 'f2', checked: true });
     });
 
+    it('keeps a long folder list in a scrolling group', () => {
+        const { root } = openMenu({});
+        const list = root.querySelector<HTMLElement>('.actions');
+        const style = list ? getComputedStyle(list) : null;
+        expect(style && style.overflowY).to.equal('auto');
+        expect(style && style.maxHeight !== 'none').to.equal(true);
+    });
+
     it('says when there is nothing to include', () => {
         const menu = document.createElement('interesting-menu') as MenuElement;
         document.body.append(menu);

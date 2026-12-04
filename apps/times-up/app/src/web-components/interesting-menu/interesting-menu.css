@@ -29,6 +29,8 @@
 
 .actions {
     padding: 6px;
+    max-height: min(320px, 50vh);
+    overflow-y: auto;
 }
 
 .action {
