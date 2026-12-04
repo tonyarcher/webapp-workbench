@@ -8,6 +8,8 @@ import java.nio.charset.Charset
 
 private const val MAX_FETCH_HOPS = 6
 private const val MAX_REDIRECTS = 5
+private const val NANOS_PER_MILLI = 1_000_000L
+private const val ROUNDING_NANOS = 999_999L
 
 /** SSRF-safe HTML page fetcher with pinned DNS and a streaming byte limit. */
 class HttpPageFetcher(
@@ -19,16 +21,12 @@ class HttpPageFetcher(
 
     override fun fetchHtml(url: String): String {
         var current = url
+        // One deadline for the whole hop chain: per-hop budgets multiply on
+        // redirect-heavy publishers and pin request threads for minutes.
+        val sender = boundedSender(System.nanoTime() + timeoutMs * NANOS_PER_MILLI)
         repeat(MAX_FETCH_HOPS) { hop ->
             if (robots?.beforeRequest(current) == false) throw IllegalStateException("blocked by robots.txt")
-            val resp = send(
-                current,
-                mapOf(
-                    "User-Agent" to "Mozilla/5.0 (compatible; TimesUp/1.0; +https://example.invalid/bot)",
-                    "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                    "Accept-Language" to "en-US,en;q=0.9",
-                ),
-            )
+            val resp = sender(current, hop)
             val loc = resp.headers["location"]?.firstOrNull()
             if (resp.status in 300..399 && loc != null) {
                 current = redirectTarget(current, loc, hop)
@@ -45,8 +43,23 @@ class HttpPageFetcher(
             .getOrElse { throw IllegalStateException("Bad redirect", it) }
     }
 
-    private fun send(url: String, headers: Map<String, String>): PinnedResponse = try {
-        sendPinned(url, resolver, timeoutMs, headers, MAX_FEED_BYTES)
+    /** Sends with the time left on the shared deadline, so hops cannot each spend the full budget. */
+    private fun boundedSender(deadlineNanos: Long): (String, Int) -> PinnedResponse = { url, _ ->
+        val remainingMs = (deadlineNanos - System.nanoTime() + ROUNDING_NANOS) / NANOS_PER_MILLI
+        if (remainingMs <= 0) throw IllegalStateException("Request timed out")
+        send(
+            url,
+            mapOf(
+                "User-Agent" to "Mozilla/5.0 (compatible; TimesUp/1.0; +https://example.invalid/bot)",
+                "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language" to "en-US,en;q=0.9",
+            ),
+            remainingMs,
+        )
+    }
+
+    private fun send(url: String, headers: Map<String, String>, timeout: Long): PinnedResponse = try {
+        sendPinned(url, resolver, timeout, headers, MAX_FEED_BYTES)
     } catch (err: IllegalArgumentException) {
         throw IllegalStateException(err.message ?: "fetch failed", err)
     } catch (err: IOException) {

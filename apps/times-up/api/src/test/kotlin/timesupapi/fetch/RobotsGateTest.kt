@@ -117,15 +117,37 @@ Allow: /
                 override fun fetch(origin: String) = RobotsResponse(200, "User-agent: *\nCrawl-delay: 2")
             },
             clock,
-        ) { delay ->
-            sleeps.add(delay)
-            clock.now = clock.now.plusMillis(delay)
-        }
+            sleeper = { delay ->
+                sleeps.add(delay)
+                clock.now = clock.now.plusMillis(delay)
+            },
+        )
 
         assertTrue(gate.beforeRequest("https://example.com/one"))
         assertTrue(gate.beforeRequest("https://example.com/two"))
 
         assertEquals(listOf(2_000L), sleeps)
+    }
+
+    @Test
+    fun `absurd crawl delays are capped so one origin cannot pin a thread`() {
+        val clock = MutableClock(start)
+        val sleeps = mutableListOf<Long>()
+        val gate = RobotsGate(
+            object : RobotsFetcher {
+                override fun fetch(origin: String) = RobotsResponse(200, "User-agent: *\nCrawl-delay: 120")
+            },
+            clock,
+            sleeper = { delay ->
+                sleeps.add(delay)
+                clock.now = clock.now.plusMillis(delay)
+            },
+        )
+
+        assertTrue(gate.beforeRequest("https://example.com/one"))
+        assertTrue(gate.beforeRequest("https://example.com/two"))
+
+        assertEquals(listOf(10_000L), sleeps)
     }
 
     private fun gate(text: String): RobotsGate = gate(RobotsResponse(200, text))
