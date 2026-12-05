@@ -1,5 +1,4 @@
 import type { MenuAnchor } from '../feed-menu/feed-menu';
-import { CATCH_UP_BUDGETS } from '../../services/catch-up';
 import styles from './advanced-menu.css?inline';
 
 const PAGE_SIZE_OPTIONS: readonly number[] = [5, 10, 20, 50, 100, 500];
@@ -25,7 +24,6 @@ export class AdvancedMenu extends HTMLElement {
     private _scopeLabel = '';
     private _marking = false;
     private _pageSize = 50;
-    private _catchUpBudget = 5;
     private menuEl: HTMLDivElement | null = null;
 
     get open(): boolean {
@@ -87,15 +85,6 @@ export class AdvancedMenu extends HTMLElement {
     set pageSize(value: number) {
         if (this._pageSize === value) return;
         this._pageSize = value;
-        if (this.isConnected) this.render();
-    }
-
-    get catchUpBudget(): number {
-        return this._catchUpBudget;
-    }
-    set catchUpBudget(value: number) {
-        if (this._catchUpBudget === value) return;
-        this._catchUpBudget = value;
         if (this.isConnected) this.render();
     }
 
@@ -227,18 +216,6 @@ export class AdvancedMenu extends HTMLElement {
                 (value) =>
                     this.dispatchEvent(
                         new CustomEvent('page-size-change', { detail: value, bubbles: true, composed: true }),
-                    ),
-            ),
-        );
-        section.appendChild(
-            this.labeledSelect(
-                'Catch-up minutes',
-                'Catch-up minutes',
-                this._catchUpBudget,
-                CATCH_UP_BUDGETS.map((m) => [String(m), `${m} min`] as const),
-                (value) =>
-                    this.dispatchEvent(
-                        new CustomEvent('catchup-budget-change', { detail: value, bubbles: true, composed: true }),
                     ),
             ),
         );

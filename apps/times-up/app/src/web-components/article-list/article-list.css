@@ -99,6 +99,12 @@
     gap: 6px;
 }
 
+.catch-up-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
 .spinner {
     width: 12px;
     height: 12px;
@@ -124,7 +130,8 @@
 
 .sort select,
 .view-mode select,
-.page-size select {
+.page-size select,
+.catch-up-budget select {
     font: inherit;
     font-size: 13px;
     padding: 4px 8px;

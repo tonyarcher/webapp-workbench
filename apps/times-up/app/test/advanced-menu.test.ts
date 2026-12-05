@@ -4,7 +4,6 @@ import '../src/web-components/advanced-menu/advanced-menu';
 
 type AdvancedMenuElement = HTMLElement & {
     pageSize: number;
-    catchUpBudget: number;
     open: boolean;
 };
 
@@ -23,16 +22,15 @@ describe('advanced-menu display section', () => {
         return el;
     }
 
-    it('renders page size and catch-up budget selects with current values', () => {
+    it('renders only the page-size select with its current value', () => {
         const el = fixture();
         el.pageSize = 100;
-        el.catchUpBudget = 15;
         const selects = el.shadowRoot?.querySelectorAll('select');
-        expect(selects?.length).to.equal(2);
+        expect(selects?.length).to.equal(1);
         expect(selects?.[0]?.value).to.equal('100');
-        expect(selects?.[1]?.value).to.equal('15');
         expect(selects?.[0]?.getAttribute('aria-label')).to.equal('Articles shown at a time');
-        expect(selects?.[1]?.getAttribute('aria-label')).to.equal('Catch-up minutes');
+        // Catch-up minutes live beside the Catch me up button in the toolbar, not here.
+        expect(el.shadowRoot?.querySelector('[aria-label="Catch-up minutes"]')).to.equal(null);
     });
 
     it('emits page-size-change with the numeric detail', () => {
@@ -43,15 +41,5 @@ describe('advanced-menu display section', () => {
         select.value = '500';
         select.dispatchEvent(new Event('change'));
         expect(seen).to.deep.equal([500]);
-    });
-
-    it('emits catchup-budget-change with the numeric detail', () => {
-        const el = fixture();
-        const seen: number[] = [];
-        el.addEventListener('catchup-budget-change', (e) => seen.push((e as CustomEvent<number>).detail));
-        const select = el.shadowRoot?.querySelectorAll('select')[1] as HTMLSelectElement;
-        select.value = '30';
-        select.dispatchEvent(new Event('change'));
-        expect(seen).to.deep.equal([30]);
     });
 });
