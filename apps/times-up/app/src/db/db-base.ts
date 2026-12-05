@@ -1,5 +1,5 @@
-﻿import { type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames, openDB } from 'idb';
-import type { Article, Feed, Folder, SavedArticleSnapshot } from '../types';
+import { type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames, openDB } from 'idb';
+import type { Article, Feed, Folder, OutboxOp, SavedArticleSnapshot } from '../types';
 
 export interface ReaderDB extends DBSchema {
     folders: {
@@ -32,6 +32,11 @@ export interface ReaderDB extends DBSchema {
     meta: {
         key: string;
         value: { key: string; value: unknown };
+    };
+    outbox: {
+        key: string;
+        value: OutboxOp;
+        indexes: { byQueuedAt: number };
     };
 }
 
@@ -76,6 +81,10 @@ export function ensureSchema(db: IDBPDatabase<ReaderDB>, tx: UpgradeTx) {
     if (!db.objectStoreNames.contains('meta')) {
         db.createObjectStore('meta', { keyPath: 'key' });
     }
+    if (!db.objectStoreNames.contains('outbox')) {
+        const outbox = db.createObjectStore('outbox', { keyPath: 'id' });
+        outbox.createIndex('byQueuedAt', 'queuedAt');
+    }
     const feeds = tx.objectStore('feeds');
     if (!feeds.indexNames.contains('byFolderId')) feeds.createIndex('byFolderId', 'folderId');
     const articles = tx.objectStore('articles');
@@ -114,6 +123,8 @@ function ensureClearChannel(): void {
     if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
     if (clearChannel) return;
     clearChannel = new BroadcastChannel(CLEAR_CHANNEL);
+    // Node's BroadcastChannel pins the event loop; browsers have no unref.
+    (clearChannel as unknown as { unref?: () => void }).unref?.();
     clearChannel.onmessage = (event: MessageEvent<ClearMessage>) => {
         if (
             event.data.type === 'close' &&
@@ -194,7 +205,7 @@ export async function migrateLegacyDatabase(targetName: string): Promise<void> {
     const hasLegacyRss = databases.some((database) => database.name === LEGACY_DB);
     if (!hasLegacyCurrent && !hasLegacyRss) return;
 
-    const current = await openDB<ReaderDB>(targetName, 5, {
+    const current = await openDB<ReaderDB>(targetName, 6, {
         upgrade(db, _oldVersion, _newVersion, tx) {
             ensureSchema(db, tx);
         },
@@ -230,7 +241,7 @@ export function getDb(): Promise<IDBPDatabase<ReaderDB>> {
         const accountId = requireActiveAccount();
         const dbName = accountDbName(accountId);
         dbPromise = migrateLegacyDatabase(dbName).then(() =>
-            openDB<ReaderDB>(dbName, 5, {
+            openDB<ReaderDB>(dbName, 6, {
                 upgrade(db, _oldVersion, _newVersion, tx) {
                     ensureSchema(db, tx);
                 },

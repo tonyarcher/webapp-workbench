@@ -219,21 +219,40 @@ function mergeBumps(
     for (const [k, v] of specs) if (!existing.has(k)) existing.set(k, v);
 }
 
-function buildItemsAndBumps(
+export type YieldNow = () => Promise<void>;
+
+/** Yield to the main thread every N built items so ingest stays under long-task budgets. */
+export const INGEST_YIELD_EVERY = 100;
+
+export function yieldToMain(): Promise<void> {
+    const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+    if (typeof scheduler?.yield === 'function') return scheduler.yield();
+    return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+export async function buildItemsAndBumps(
     parsed: ParsedFeed,
     feed: Feed,
     linkInfo: Map<string, { matches: Article[]; otherFeeds: number; minPublished: number | undefined }>,
     affMap: Map<string, number>,
     feedAffinity: number,
     now: number,
-): { items: Article[]; bumpsByLink: Map<string, Map<string, BumpSpec>> } {
+    yieldNow: YieldNow = yieldToMain,
+): Promise<{ items: Article[]; bumpsByLink: Map<string, Map<string, BumpSpec>> }> {
     const items: Article[] = [];
     const bumpsByLink = new Map<string, Map<string, BumpSpec>>();
+    let sinceYield = 0;
     for (const item of parsed.items) {
         const { normLink, info, popularity, velocity } = itemMetrics(item, linkInfo, now);
         items.push(buildArticle(feed.id, item, popularity, engagementFor(item, feedAffinity, affMap, velocity)));
-        if (!normLink || !info || info.otherFeeds === 0) continue;
-        mergeBumps(bumpsByLink, normLink, bumpsFor(info, affMap, feed.id));
+        if (normLink && info && info.otherFeeds > 0) {
+            mergeBumps(bumpsByLink, normLink, bumpsFor(info, affMap, feed.id));
+        }
+        sinceYield++;
+        if (sinceYield >= INGEST_YIELD_EVERY) {
+            sinceYield = 0;
+            await yieldNow();
+        }
     }
     return { items, bumpsByLink };
 }
@@ -257,7 +276,7 @@ export async function ingestFeed(
     const linkInfo = await buildLinkInfo(links, feed.id);
     const affMap = await getMetaMany(buildMetaKeys(feed, hosts, authors, linkInfo));
     const feedAffinity = affMap.get(`aff:feed:${feed.id}`) ?? 0;
-    const { items, bumpsByLink } = buildItemsAndBumps(parsed, feed, linkInfo, affMap, feedAffinity, Date.now());
+    const { items, bumpsByLink } = await buildItemsAndBumps(parsed, feed, linkInfo, affMap, feedAffinity, Date.now());
     // A sign-out (or account switch) mid-sync must not write another
     // session's rows into the fresh database.
     if (sessionEnded(epoch)) return { inserted: 0, unread: 0 };

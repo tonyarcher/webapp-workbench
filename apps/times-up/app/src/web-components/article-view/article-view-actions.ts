@@ -21,6 +21,7 @@ import { enqueue } from '../../services/listen-queue';
 import { toastError, toastInfo } from '../../services/toast';
 import { navigate } from '../../router';
 import { loadRowHighlights, setHighlightsEnabled } from '../../services/highlights';
+import { fetchArticleProvenance, type ArticleProvenance } from '../../services/api-provenance';
 import { articleKeywords } from './article-view-helpers';
 import { persistReadingProgress } from './article-view-progress';
 
@@ -44,6 +45,9 @@ export interface ArticleViewActionsHost {
     /** True while a stored body or extraction is in flight for the open article. */
     bodyLoading: boolean;
     highlightsOn: boolean;
+    provenance: ArticleProvenance | null;
+    provenanceLoading: boolean;
+    isConnected: boolean;
     sanitizedBody: { id: string; source: string | undefined; html: string } | null;
     keywords: ArticleKeyword[];
     /** Stored body fetched for a list row; survives parent object churn. */
@@ -359,4 +363,24 @@ export function onToggleKeyLines(host: ArticleViewActionsHost): void {
     }
     host.paint();
     void host.refreshKeyLines();
+}
+
+export async function refreshProvenanceAction(host: ArticleViewActionsHost): Promise<void> {
+    const id = host.article?.id;
+    if (!id) return;
+    host.provenanceLoading = true;
+    host.paint();
+    try {
+        const result = await fetchArticleProvenance(id);
+        if (!host.isConnected || host.article?.id !== id) return;
+        host.provenance = result;
+    } catch {
+        if (!host.isConnected || host.article?.id !== id) return;
+        host.provenance = null;
+    } finally {
+        if (host.isConnected && host.article?.id === id) {
+            host.provenanceLoading = false;
+            host.paint();
+        }
+    }
 }

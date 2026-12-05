@@ -1,11 +1,91 @@
-// Browser background refresh (S6). The service worker wakes open tabs; the tab
-// runs the existing foreground sync. No fetch, auth token, or account state
-// crosses the worker boundary.
+// Browser background refresh (S6/H1). The service worker wakes open tabs;
+// the tab runs the existing foreground sync. With no tab open, the worker
+// may fetch the unread head using the access token stashed below (only
+// while it is fresh) and cache payload + images for the next open to drain
+// into IndexedDB. No refresh token crosses into the worker.
 
 const SYNC_TAG = 'times-up-sync';
 const PERIODIC_TAG = 'times-up-periodic';
 const WAKE_MESSAGE = 'times-up:background-sync';
 const PERIODIC_INTERVAL_MS = 12 * 60 * 60 * 1000;
+export const BG_SYNC_CACHE = 'times-up-bg-sync';
+const BG_AUTH_CACHE = 'times-up-bg-auth';
+const BG_UNREAD_KEY = 'bg-unread.json';
+const BG_TOKEN_KEY = 'bg-token.json';
+
+function bgUrl(key: string): string {
+    const origin = typeof location !== 'undefined' ? location.origin : 'http://localhost';
+    const basePath = typeof import.meta.env?.BASE_URL === 'string' ? import.meta.env.BASE_URL : '/';
+    return new URL(key, `${origin}${basePath}`).href;
+}
+
+/** Stash the current access token (never the refresh token) for worker fetches. */
+export async function stashBackgroundToken(): Promise<void> {
+    try {
+        if (typeof window === 'undefined' || typeof caches === 'undefined') return;
+        const { getAccessToken, tokenExp } = await import('./auth');
+        const { apiUrl } = await import('./api-client');
+        const access = await getAccessToken();
+        if (!access) return;
+        const apiBase = new URL(apiUrl('/'), location.origin).toString().replace(/\/$/, '');
+        const cache = await caches.open(BG_AUTH_CACHE);
+        await cache.put(
+            bgUrl(BG_TOKEN_KEY),
+            new Response(JSON.stringify({ access, exp: tokenExp(access), apiBase }), {
+                headers: { 'Content-Type': 'application/json' },
+            }),
+        );
+    } catch {
+        // Stash is best-effort; foreground sync remains authoritative.
+    }
+}
+
+/**
+ * Merge a worker-fetched unread payload into IndexedDB. Only articles the
+ * corpus does not have yet are stored; the normal foreground sync still
+ * owns freshness for everything else.
+ */
+export async function drainBackgroundUnread(): Promise<number> {
+    try {
+        if (typeof caches === 'undefined') return 0;
+        const cache = await caches.open(BG_SYNC_CACHE);
+        const key = bgUrl(BG_UNREAD_KEY);
+        const hit = await cache.match(key);
+        if (!hit) return 0;
+        const data = (await hit.json().catch(() => null)) as { items?: unknown } | null;
+        await cache.delete(key);
+        const items = Array.isArray(data?.items) ? data.items : [];
+        if (!items.length) return 0;
+        const { getDb } = await import('../db/db');
+        const { reconcileUnreadCounts } = await import('../db/db-query');
+        const db = await getDb();
+        const tx = db.transaction('articles', 'readwrite');
+        const store = tx.objectStore('articles');
+        let added = 0;
+        for (const raw of items) {
+            const item = raw as Record<string, unknown>;
+            if (typeof item['id'] !== 'string' || !item['id'] || typeof item['title'] !== 'string') continue;
+            if (await store.get(item['id'])) continue;
+            await store.put({
+                ...(item as unknown as import('../types').Article),
+                content:
+                    typeof item['content'] === 'string'
+                        ? item['content']
+                        : typeof item['summary'] === 'string'
+                          ? item['summary']
+                          : '',
+                read: item['read'] === 1 ? 1 : 0,
+                starred: item['starred'] === true,
+            });
+            added++;
+        }
+        await tx.done;
+        if (added) await reconcileUnreadCounts();
+        return added;
+    } catch {
+        return 0;
+    }
+}
 
 type SyncRegistration = ServiceWorkerRegistration & {
     sync?: unknown;
@@ -64,6 +144,8 @@ export function startBackgroundSync(onWake: () => void): Promise<void> {
         worker.addEventListener('message', onMessage);
         const reg = await registration();
         if (reg) await register(reg);
+        void stashBackgroundToken();
+        void drainBackgroundUnread();
     });
 }
 
@@ -77,5 +159,13 @@ export function stopBackgroundSync(): Promise<void> {
         worker.removeEventListener('message', onMessage);
         const reg = await registration();
         if (reg) await unregister(reg);
+        try {
+            if (typeof caches !== 'undefined') {
+                const cache = await caches.open(BG_AUTH_CACHE);
+                await cache.delete(bgUrl(BG_TOKEN_KEY));
+            }
+        } catch {
+            // Stash cleanup is best-effort; an expired token fetches nothing.
+        }
     });
 }

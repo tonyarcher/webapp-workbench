@@ -1,4 +1,5 @@
-// Service-worker smoke: API and authenticated requests must never enter caches.
+// Service-worker smoke: API and authenticated requests must never enter caches;
+// images cache-first; background sync fetches unread only with no open tab.
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
@@ -8,38 +9,86 @@ interface SwRequest {
     method: string;
     url: string;
     mode: string;
+    destination?: string;
     headers: { has(name: string): boolean };
 }
 
 interface SwFetchEvent {
     request: SwRequest;
     respondWith(response: Promise<Response>): void;
+    waitUntil?(promise: Promise<unknown>): void;
 }
 
 type FetchHandler = (event: SwFetchEvent) => void;
+type SyncHandler = (event: { tag: string; waitUntil(promise: Promise<unknown>): void }) => void;
 
 const template = await readFile(fileURLToPath(new URL('./sw.template.js', import.meta.url)), 'utf8');
 const source = template.replaceAll('__ASSETS__', '[]').replaceAll('__CACHE_HASH__', "'test'");
 let fetchHandler: FetchHandler | undefined;
+const syncHandlers = new Map<string, SyncHandler>();
 const origin = 'https://reader.example';
 let cacheLookups = 0;
+const fetchCalls: string[] = [];
+let fetchImpl: (input: unknown, init?: unknown) => Promise<Response> = async () => new Response('network');
+let clientsList: Array<{ postMessage?: () => void }> = [];
+
+function keyOf(req: unknown): string {
+    if (typeof req === 'string') return req;
+    if (req instanceof URL) return req.href;
+    return (req as { url: string }).url;
+}
+
+const stores = new Map<string, Map<string, Response>>();
+let failNextPut = false;
+function memoryCache(name: string) {
+    if (!stores.has(name)) stores.set(name, new Map());
+    const store = stores.get(name) as Map<string, Response>;
+    return {
+        put: async (req: unknown, res: Response) => {
+            if (failNextPut) {
+                failNextPut = false;
+                throw new Error('QuotaExceeded');
+            }
+            store.set(keyOf(req), res.clone());
+        },
+        match: async (req: unknown) => {
+            const hit = store.get(keyOf(req));
+            return hit ? hit.clone() : undefined;
+        },
+        delete: async (req: unknown) => store.delete(keyOf(req)),
+        keys: async () => [...store.keys()].map((url) => ({ url })),
+        add: async () => undefined,
+    };
+}
+
 runInNewContext(source, {
     URL,
     Response,
-    fetch: async () => new Response('network'),
+    Request,
+    atob,
+    btoa,
+    fetch: async (input: unknown, init?: unknown) => {
+        fetchCalls.push(typeof input === 'string' ? input : ((input as { url: string }).url ?? String(input)));
+        return fetchImpl(input, init);
+    },
     caches: {
         match: async () => {
             cacheLookups++;
             return undefined;
         },
-        open: async () => ({ put: async () => undefined }),
+        open: async (name: string) => memoryCache(name),
     },
     self: {
         location: { origin },
         registration: { scope: `${origin}/times-up/` },
-        clients: { claim: async () => undefined },
+        clients: {
+            claim: async () => undefined,
+            matchAll: async () => clientsList,
+            openWindow: async () => undefined,
+        },
         addEventListener: (type: string, handler: FetchHandler) => {
             if (type === 'fetch') fetchHandler = handler;
+            else syncHandlers.set(type, handler as unknown as SyncHandler);
         },
     },
 });
@@ -76,3 +125,121 @@ const staticAsset = route(`${origin}/times-up/assets/app.js`);
 assert(staticAsset.responded && staticAsset.cached, 'static assets remain cacheable');
 assert(!route(`${origin}/times-up/api/articles`, false, 'POST').responded, 'non-GET requests are left to the browser');
 assert(!route('https://other.example/data').responded, 'cross-origin requests are left to the browser');
+
+// ---- image runtime caching (H1) ----
+async function dispatchFetch(request: SwRequest): Promise<Response> {
+    let promise: Promise<Response> | undefined;
+    handler({
+        request,
+        respondWith: (p) => {
+            promise = p;
+        },
+        waitUntil: () => undefined,
+    });
+    if (!promise) throw new Error('fetch handler did not respond');
+    return promise;
+}
+
+fetchImpl = async () => new Response('img-bytes');
+fetchCalls.length = 0;
+const imageRequest: SwRequest = {
+    method: 'GET',
+    url: 'https://images.example/a.jpg',
+    mode: 'no-cors',
+    destination: 'image',
+    headers: { has: () => false },
+};
+const firstImage = await dispatchFetch(imageRequest);
+assert((await firstImage.text()) === 'img-bytes', 'first image fetch goes to network');
+assert(
+    fetchCalls.filter((u) => u.includes('images.example/a.jpg')).length === 1,
+    'first image fetch hits the network once',
+);
+const secondImage = await dispatchFetch(imageRequest);
+assert((await secondImage.text()) === 'img-bytes', 'second image fetch is served from cache');
+const imageCache = memoryCache('times-up-images');
+assert((await imageCache.keys()).length === 1, 'image cache holds the fetched image');
+failNextPut = true;
+const quotaImage = await dispatchFetch({
+    method: 'GET',
+    url: 'https://images.example/quota.jpg',
+    mode: 'no-cors',
+    destination: 'image',
+    headers: { has: () => false },
+});
+assert((await quotaImage.text()) === 'img-bytes', 'quota failure still delivers the network image');
+
+// ---- background sync (H1): wakes clients, else fetches unread ----
+async function dispatchSync(tag: string): Promise<void> {
+    const syncHandler = syncHandlers.get('sync');
+    if (!syncHandler) throw new Error('missing sync handler');
+    let waited: Promise<unknown> | undefined;
+    syncHandler({
+        tag,
+        waitUntil: (p) => {
+            waited = p;
+        },
+    });
+    await waited;
+}
+
+let wakes = 0;
+clientsList = [
+    {
+        postMessage: () => {
+            wakes++;
+        },
+    },
+];
+fetchCalls.length = 0;
+await dispatchSync('times-up-sync');
+assert(wakes === 1, 'sync with an open tab wakes it');
+assert(fetchCalls.length === 0, 'sync with an open tab does not fetch in the worker');
+
+const b64url = (value: string): string => Buffer.from(value, 'utf8').toString('base64url');
+const makeJwt = (exp: number): string =>
+    [b64url('{"alg":"RS256"}'), b64url(JSON.stringify({ sub: 'u1', exp })), 'sig'].join('.');
+const authCache = memoryCache('times-up-bg-auth');
+const stashUrl = `${origin}/times-up/bg-token.json`;
+const futureExp = Math.floor(Date.now() / 1000) + 3600;
+await authCache.put(
+    stashUrl,
+    new Response(JSON.stringify({ access: makeJwt(futureExp), apiBase: `${origin}/times-up/api` })),
+);
+clientsList = [];
+fetchCalls.length = 0;
+fetchImpl = async (input: unknown) => {
+    const url = typeof input === 'string' ? input : ((input as { url: string }).url ?? '');
+    if (url.includes('/articles?')) {
+        return Response.json({
+            items: [
+                {
+                    id: 'x1',
+                    title: 'BG story',
+                    content: '<p>hi</p><img src="https://images.example/bg.jpg">',
+                },
+            ],
+        });
+    }
+    return new Response('bgimg');
+};
+await dispatchSync('times-up-sync');
+assert(
+    fetchCalls.some((u) => u.includes('/articles?')),
+    'no-tab sync fetches the unread head',
+);
+const syncCache = memoryCache('times-up-bg-sync');
+const payloadHit = await syncCache.match(`${origin}/times-up/bg-unread.json`);
+assert(!!payloadHit, 'no-tab sync caches the unread payload');
+assert((await payloadHit?.text())?.includes('BG story') ?? false, 'cached payload carries the article');
+assert((await imageCache.keys()).length >= 2, 'background sync caches article images');
+
+await authCache.put(
+    stashUrl,
+    new Response(
+        JSON.stringify({ access: makeJwt(Math.floor(Date.now() / 1000) - 3600), apiBase: `${origin}/times-up/api` }),
+    ),
+);
+fetchCalls.length = 0;
+await dispatchSync('times-up-sync');
+assert(!fetchCalls.some((u) => u.includes('/articles?')), 'expired stashed token skips the background fetch');

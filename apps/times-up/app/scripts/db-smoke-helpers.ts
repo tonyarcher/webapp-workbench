@@ -13,7 +13,13 @@ export function assert(cond: boolean, msg: string) {
 export async function resetDb() {
     setActiveAccount('smoke-test');
     const db = await getDb();
-    await Promise.all([db.clear('feeds'), db.clear('folders'), db.clear('articles'), db.clear('meta')]);
+    await Promise.all([
+        db.clear('feeds'),
+        db.clear('folders'),
+        db.clear('articles'),
+        db.clear('meta'),
+        db.clear('outbox'),
+    ]);
 }
 
 export function makeArticle(feedId: string, guid: string, published: number, read: 0 | 1 = 0): Article {

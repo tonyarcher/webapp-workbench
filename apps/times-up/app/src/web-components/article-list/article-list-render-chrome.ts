@@ -1,7 +1,7 @@
 import type { Virtualizer } from '@tanstack/virtual-core';
 import { topWords } from '../../services/interesting-words';
-import { CATCH_UP_BUDGETS } from '../../services/catch-up';
 import { canUndoCatchUp, runCatchUpAction, setCatchUpBudget, undoCatchUpAction } from './article-list-catch-up';
+import { CATCH_UP_BUDGETS } from '../../services/catch-up';
 import { interestingWordMapOf } from './article-list-interesting';
 import type { ArticleSort, ListViewType } from '../../types';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
@@ -106,25 +106,6 @@ export function renderToolbar(host: ArticleListRenderHost): HTMLElement {
         select.title = 'Maximum card columns';
         actions.appendChild(select);
     }
-    const pageSize = labeledSelect(
-        'page-size',
-        null,
-        host.pageSize,
-        [
-            ['5', '5'],
-            ['10', '10'],
-            ['20', '20'],
-            ['50', '50'],
-            ['100', '100'],
-            ['500', '500'],
-        ] as Array<[string, string]>,
-        (e) => {
-            host.pageSize = Number((e.target as HTMLSelectElement).value);
-            host.saveViewSettings();
-        },
-    );
-    pageSize.title = 'Articles shown at a time';
-    actions.appendChild(pageSize);
     actions.appendChild(actionButton('btn', 'Mark shown as read', host.onMarkShownRead.bind(host)));
     if (host.view.kind === 'folder' || host.view.kind === 'feed') {
         const priority = actionButton('btn', 'Must-read only', () => togglePriorityOnly(host));
@@ -132,6 +113,9 @@ export function renderToolbar(host: ArticleListRenderHost): HTMLElement {
         priority.title = 'Show only articles combining interest, worthiness, and recency';
         actions.appendChild(priority);
     }
+    // Minutes stay beside the button they size; the select shows the budget,
+    // so the button label does not repeat it.
+    const catchUpGroup = el('span', 'catch-up-group');
     const catchUpBudget = labeledSelect(
         'catch-up-budget',
         'Catch-up minutes',
@@ -140,10 +124,11 @@ export function renderToolbar(host: ArticleListRenderHost): HTMLElement {
         (e) => setCatchUpBudget(host, Number((e.target as HTMLSelectElement).value)),
     );
     catchUpBudget.title = 'Minutes of unread reading to keep in this folder';
-    actions.appendChild(catchUpBudget);
-    actions.appendChild(
-        actionButton('btn', `Catch me up (${host.catchUpBudget} min)`, () => void runCatchUpAction(host)),
+    catchUpGroup.append(
+        catchUpBudget,
+        actionButton('btn', 'Catch me up', () => void runCatchUpAction(host)),
     );
+    actions.appendChild(catchUpGroup);
     if (canUndoCatchUp(host.view)) {
         actions.appendChild(actionButton('btn', 'Undo catch-up', () => void undoCatchUpAction(host)));
     }
@@ -239,12 +224,17 @@ export function renderAdvancedMenu(host: ArticleListRenderHost, existing?: Node)
     (menu as unknown as { hideUnread: boolean }).hideUnread = host.interestingActive();
     (menu as unknown as { markOnScroll: boolean }).markOnScroll = host.markOnScroll;
     (menu as unknown as { marking: boolean }).marking = host.marking;
+    (menu as unknown as { pageSize: number }).pageSize = host.pageSize;
     (menu as unknown as { scopeLabel: string }).scopeLabel = host.scopeLabel();
     if (menu !== existing) {
         menu.addEventListener('unread-change', host.onAdvancedUnread.bind(host));
         menu.addEventListener('mark-scroll-change', host.onAdvancedMarkScroll.bind(host));
         menu.addEventListener('mark-before', host.onMarkBefore.bind(host));
         menu.addEventListener('apply-all', () => host.onApplyAllViews());
+        menu.addEventListener('page-size-change', (e) => {
+            host.pageSize = (e as CustomEvent<number>).detail;
+            host.saveViewSettings();
+        });
         menu.addEventListener('close', () => {
             host.advancedOpen = false;
         });

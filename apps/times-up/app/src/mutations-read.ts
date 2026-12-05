@@ -1,0 +1,55 @@
+import { updateArticleState } from './services/api';
+import { bustCounts, invalidateArticles, invalidateFrontPage, invalidateLibrary, updateArticlesInCache } from './query';
+import { queueOrReport } from './services/outbox';
+
+/**
+ * Bulk read-state writes for the shown list. Awaited: callers refetch
+ * unread-only lists right after these return, and firing blind would let
+ * just-read articles reappear. Offline failures queue to the outbox and
+ * still return true (the optimistic paint is the persisted intent);
+ * permanent flush rejections surface when the queue drains.
+ */
+export async function markShownRead(articleIds: string[]): Promise<boolean> {
+    for (const id of articleIds) updateArticlesInCache(id, { read: 1 });
+    try {
+        await updateArticleState(articleIds.map((id) => ({ id, read: true })));
+    } catch (err) {
+        console.error('markShownRead failed', err);
+        const queued = await queueOrReport(
+            articleIds.map((id) => ({ kind: 'article-read' as const, articleId: id, read: true })),
+            err,
+            'Could not mark articles as read. Check your connection and try again.',
+        );
+        if (!queued) {
+            await invalidateArticles();
+            return false;
+        }
+    }
+    bustCounts();
+    await invalidateLibrary();
+    await invalidateFrontPage();
+    return true;
+}
+
+export async function markShownUnread(articleIds: string[]): Promise<boolean> {
+    if (!articleIds.length) return true;
+    for (const id of articleIds) updateArticlesInCache(id, { read: 0 });
+    try {
+        await updateArticleState(articleIds.map((id) => ({ id, read: false })));
+    } catch (err) {
+        console.error('markShownUnread failed', err);
+        const queued = await queueOrReport(
+            articleIds.map((id) => ({ kind: 'article-read' as const, articleId: id, read: false })),
+            err,
+            'Could not restore the articles as unread. Check your connection and try again.',
+        );
+        if (!queued) {
+            await invalidateArticles();
+            return false;
+        }
+    }
+    bustCounts();
+    await invalidateLibrary();
+    await invalidateFrontPage();
+    return true;
+}

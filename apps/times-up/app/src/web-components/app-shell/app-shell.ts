@@ -7,6 +7,7 @@ import { startAlertNotifications, stopAlertNotifications } from '../../services/
 import { startClusterAlerts, stopClusterAlerts } from '../../services/cluster-alerts';
 import { startBackgroundSync, stopBackgroundSync } from '../../services/background-sync';
 import { startForegroundSync, stopForegroundSync, triggerForegroundSync } from '../../services/foreground-sync';
+import { startOutboxSync, stopOutboxSync } from '../../services/outbox';
 import {
     currentAccountId,
     currentUsername,
@@ -206,6 +207,7 @@ export class AppShell extends HTMLElement {
             startAlertNotifications();
             void startBackgroundSync(triggerForegroundSync);
             startForegroundSync(this.autoSyncFeedIds);
+            startOutboxSync();
             // A reload with a live session must adopt the server map too, not
             // just a fresh sign-in (which pulls via onAuthChanged).
             void pullSettings();
@@ -228,6 +230,7 @@ export class AppShell extends HTMLElement {
         stopAlertNotifications();
         void stopBackgroundSync();
         stopForegroundSync();
+        stopOutboxSync();
         this.unsubscribeToasts?.();
         this.unsubscribeToasts = null;
         this.endArticleResize();

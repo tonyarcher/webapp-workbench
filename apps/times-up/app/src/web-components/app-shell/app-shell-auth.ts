@@ -16,6 +16,7 @@ import {
 } from '../../services/auth';
 import { clearToasts, type ToastNotice } from '../../services/toast';
 import { startForegroundSync, stopForegroundSync, triggerForegroundSync } from '../../services/foreground-sync';
+import { startOutboxSync, stopOutboxSync } from '../../services/outbox';
 import { startInterestingCountsRefresh, stopInterestingCountsRefresh } from '../../services/interesting-counts-refresh';
 import { startAppBadge, stopAppBadge, clearAppBadge } from '../../services/app-badge';
 import {
@@ -71,6 +72,7 @@ function stopAccountServices(): void {
     void stopBackgroundSync();
     void clearAppBadge();
     stopForegroundSync();
+    stopOutboxSync();
 }
 
 function startAccountServices(host: AppShellAuthHost): void {
@@ -80,6 +82,7 @@ function startAccountServices(host: AppShellAuthHost): void {
     startClusterAlerts();
     void startBackgroundSync(triggerForegroundSync);
     startForegroundSync(host.autoSyncFeedIds);
+    startOutboxSync();
 }
 
 function clearInMemoryState(): void {

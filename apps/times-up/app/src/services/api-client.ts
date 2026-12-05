@@ -6,6 +6,16 @@ import { appConfig, resolveApiBase } from './config';
 export const API_VERSION_HEADER: string = 'X-Api-Version';
 export const API_VERSION: string = '1';
 
+export class HttpStatusError extends Error {
+    readonly status: number;
+
+    constructor(status: number, message: string) {
+        super(message);
+        this.status = status;
+        this.name = 'HttpStatusError';
+    }
+}
+
 export class AuthError extends Error {
     constructor() {
         super('Sign in required');
@@ -85,7 +95,7 @@ async function throwForStatus(res: Response): Promise<never> {
         emitAuthRequired();
         throw new AuthError();
     }
-    throw new Error(await errorMessage(res));
+    throw new HttpStatusError(res.status, await errorMessage(res));
 }
 
 export async function errorMessage(res: Response): Promise<string> {
