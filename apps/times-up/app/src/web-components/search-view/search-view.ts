@@ -1,4 +1,5 @@
 import { fetchArticlesPage } from '../../services/api';
+import { searchLocalCorpus } from '../../services/offline-search';
 import type { Article } from '../../types';
 import styles from './search-view.css?inline';
 
@@ -30,10 +31,14 @@ export class SearchView extends HTMLElement {
         this.loading = true;
         this.paint();
         try {
-            const page = await fetchArticlesPage({ scope: 'all', limit: 50 });
+            const page = await fetchArticlesPage({ scope: 'all', limit: 50, q });
             this.results = page.items;
         } catch {
-            this.results = [];
+            try {
+                this.results = (await searchLocalCorpus(q)).slice(0, 50);
+            } catch {
+                this.results = [];
+            }
         }
         this.loading = false;
         this.paint();

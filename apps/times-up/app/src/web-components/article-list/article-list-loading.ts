@@ -10,6 +10,7 @@ import { clearSelectionAction } from './article-list-selection';
 import { dedupArticles } from '../../services/article-dedup';
 import { partitionPriorityArticles } from '../../services/priority-inbox';
 import { activeSnoozedIds, loadSnoozed } from '../../services/snooze';
+import { loadLocalFallback } from './article-list-offline';
 
 /** Everything the list loader reads and writes on the component. */
 export interface LoadingHost {
@@ -27,6 +28,7 @@ export interface LoadingHost {
     selectedIds: string[];
     selectAnchor: number;
     hideRead: boolean;
+    unreadOnly: boolean;
     priorityOnly: boolean;
     priorityHidden: number;
     sort: ArticleSort;
@@ -99,22 +101,28 @@ export function reinitVirtualizer(host: LoadingHost): void {
 export async function runLoad(host: LoadingHost, gen: number): Promise<void> {
     try {
         await loadPageSource(host, gen);
-        const snoozed = activeSnoozedIds(loadSnoozed());
-        host.items = host.items.filter((article) => !snoozed.has(article.id));
-        applyPriorityFilter(host);
-        if (host.deepLinkArticle) host.items = insertArticleForReveal(host.items, host.deepLinkArticle, host.sort);
-        host.items = dedupArticles(host.items);
-        applyResumeAction(host as never);
+        applyLoadedItems(host);
     } catch (err) {
         console.error('article page load failed', err);
         if (gen === host.loadState.gen) {
-            host.loadError = 'Could not load articles. Check your connection and try again.';
+            const loaded = await loadLocalFallback(host).catch(() => false);
+            if (loaded) applyLoadedItems(host);
+            else host.loadError = 'Could not load articles. Check your connection and try again.';
         }
     } finally {
         const step = loadSettled(host.loadState);
         host.loadState = step.state;
         if (step.start !== null) void runLoad(host, step.start);
     }
+}
+
+function applyLoadedItems(host: LoadingHost): void {
+    const snoozed = activeSnoozedIds(loadSnoozed());
+    host.items = host.items.filter((article) => !snoozed.has(article.id));
+    applyPriorityFilter(host);
+    if (host.deepLinkArticle) host.items = insertArticleForReveal(host.items, host.deepLinkArticle, host.sort);
+    host.items = dedupArticles(host.items);
+    applyResumeAction(host as never);
 }
 
 function applyPriorityFilter(host: LoadingHost): void {
