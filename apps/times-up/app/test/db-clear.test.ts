@@ -4,7 +4,7 @@ import { clearClientDb, closeDb, getDb, setActiveAccount } from '../src/db/db-ba
 
 function openCurrentDatabase(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open('times-up:test-user', 5);
+        const request = indexedDB.open('times-up:test-user', 6);
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
     });

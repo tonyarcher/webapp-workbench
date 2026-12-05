@@ -68,6 +68,7 @@ await import('./smoke-snapshot.js');
 await import('./smoke-pagination.js');
 await import('./smoke-article-list-budget.js');
 await import('./smoke-offline-fallback.js');
+await import('./smoke-outbox.js');
 await import('./smoke-coalesce.js');
 await import('./smoke-settings.js');
 await import('./smoke-mute.js');

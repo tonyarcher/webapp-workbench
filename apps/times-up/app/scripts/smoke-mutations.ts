@@ -1,4 +1,4 @@
-// Mutation smoke: mark-before cutoff posting, open/star revert-on-failure,
+// Mutation smoke: mark-before cutoff posting, open/star queue-on-failure,
 // bulk selection actions, mark-on-scroll claiming, and card thumbnail
 // derivation from content.
 import { firstImageUrl } from '../src/services/image';
@@ -100,15 +100,16 @@ import { assert } from './smoke-assert';
         };
         await bulkStarAction({ items: [], selectedIds: selection, clearSelection } as never);
         assert(selection.join(',') === 's1,s2', 'an empty bulk selection writes nothing');
+        const failSelection = ['s9'];
         const failHost = {
             items: [{ id: 's9', title: 'Unreachable Story', read: 0, starred: false }] as Article[],
-            selectedIds: ['s9'],
-            clearSelection: () => {},
+            selectedIds: failSelection,
+            clearSelection: () => { failSelection.length = 0; },
             requestUpdate: () => {},
         };
         await bulkStarAction(failHost as never);
-        assert(failHost.items[0]!.starred === false, 'a failed bulk star paints no stars');
-        assert(failHost.selectedIds.join(',') === 's9', 'a failed bulk star keeps the selection for retry');
+        assert(failHost.items[0]!.starred === true, 'a queued bulk star paints stars optimistically');
+        assert(failSelection.join(',') === '', 'a queued bulk star clears the selection');
     } finally {
         bulkQueryClient.clear();
         shims['fetch'] = realFetch;
@@ -163,8 +164,8 @@ import { assert } from './smoke-assert';
             });
         const before = dispatched.length;
         const failedMark = await markAboveAction({ items, lastAutoMark: 0 } as never, 3);
-        assert(failedMark === 0, 'a failed write does not advance the mark');
-        assert(dispatched.length === before, 'a failed write paints nothing and stays retryable');
+        assert(failedMark === 3, 'a queued write advances the mark');
+        assert(dispatched.slice(before).join(',') === 'a,c', 'a queued write repaints the claimed rows');
     } finally {
         aboveQueryClient.clear();
         shims['fetch'] = realFetch;
@@ -228,7 +229,7 @@ import { assert } from './smoke-assert';
     try {
         assert((await markArticleRead('a:1')) === true, 'markArticleRead resolves true on success');
         fail = true;
-        assert((await markArticleRead('a:2')) === false, 'markArticleRead resolves false when the write fails');
+        assert((await markArticleRead('a:2')) === true, 'markArticleRead queues and resolves true when the write fails');
 
         const { openArticleAction, toggleStarAction } =
             await import('../src/web-components/article-list/article-list-actions');
@@ -270,11 +271,11 @@ import { assert } from './smoke-assert';
         };
         fail = false;
         await toggleStarAction(starHost as never, starHost.items[0]!);
-        assert(starHost.items[0]!.starred === true, 'successful star leaves the star on');
+        assert(Boolean(starHost.items[0]!.starred), 'successful star leaves the star on');
         fail = true;
         starHost.items[0]!.starred = false;
         await toggleStarAction(starHost as never, starHost.items[0]!);
-        assert(starHost.items[0]!.starred === false, 'failed star reverts to unstarred');
+        assert(Boolean(starHost.items[0]!.starred), 'queued star keeps the star on');
     } finally {
         readQueryClient.clear();
         shims['fetch'] = realFetch;

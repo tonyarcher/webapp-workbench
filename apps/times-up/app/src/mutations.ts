@@ -48,7 +48,7 @@ import {
     SUMMARY_WORD_WEIGHT,
 } from './services/engagement';
 import { STAR_WORD_WEIGHT } from './services/interesting-words';
-import { toastApiError } from './services/toast';
+import { queueOrReport } from './services/outbox';
 import { isSharedSnapshotId } from './services/shared-links';
 
 // Elevator-button coalescing for refreshes: mashing Refresh joins the
@@ -275,14 +275,21 @@ export async function markArticleRead(articleId: string): Promise<boolean> {
         await updateArticleState([{ id: articleId, read: true }]);
     } catch (err) {
         console.error('markArticleRead failed', err);
-        toastApiError(err, 'Could not mark the article as read. Check your connection and try again.');
-        // Revert the optimistic paint: refetch truth instead of leaving a
-        // read-looking row the server never recorded.
-        await invalidateArticles();
-        await invalidateFrontPage();
-        bustCounts();
-        await invalidateLibrary();
-        return false;
+        if (
+            !(await queueOrReport(
+                [{ kind: 'article-read', articleId, read: true }],
+                err,
+                'Could not mark the article as read. Check your connection and try again.',
+            ))
+        ) {
+            // Revert the optimistic paint: refetch truth instead of leaving a
+            // read-looking row the server never recorded.
+            await invalidateArticles();
+            await invalidateFrontPage();
+            bustCounts();
+            await invalidateLibrary();
+            return false;
+        }
     }
     bustCounts();
     await invalidateLibrary();
@@ -302,8 +309,11 @@ export async function markArticleReadOnOpen(articleId: string): Promise<boolean>
         return true;
     } catch (err) {
         console.error('markArticleReadOnOpen failed', err);
-        toastApiError(err, 'Could not mark the article as read.');
-        return false;
+        return queueOrReport(
+            [{ kind: 'article-read', articleId, read: true }],
+            err,
+            'Could not mark the article as read.',
+        );
     }
 }
 
@@ -313,12 +323,19 @@ export async function markArticleUnread(articleId: string): Promise<boolean> {
         await updateArticleState([{ id: articleId, read: false }]);
     } catch (err) {
         console.error('markArticleUnread failed', err);
-        toastApiError(err, 'Could not mark the article as unread. Check your connection and try again.');
-        await invalidateArticles();
-        await invalidateFrontPage();
-        bustCounts();
-        await invalidateLibrary();
-        return false;
+        if (
+            !(await queueOrReport(
+                [{ kind: 'article-read', articleId, read: false }],
+                err,
+                'Could not mark the article as unread. Check your connection and try again.',
+            ))
+        ) {
+            await invalidateArticles();
+            await invalidateFrontPage();
+            bustCounts();
+            await invalidateLibrary();
+            return false;
+        }
     }
     bustCounts();
     await invalidateLibrary();
@@ -336,10 +353,17 @@ export async function toggleStar(articleId: string, nowStarred: boolean): Promis
         await updateArticleState([{ id: articleId, starred: nowStarred }]);
     } catch (err) {
         console.error('toggleStar failed', err);
-        toastApiError(err, 'Could not save the star. Check your connection and try again.');
-        await invalidateArticles();
-        await invalidateFrontPage();
-        return false;
+        if (
+            !(await queueOrReport(
+                [{ kind: 'article-star', articleId, starred: nowStarred }],
+                err,
+                'Could not save the star. Check your connection and try again.',
+            ))
+        ) {
+            await invalidateArticles();
+            await invalidateFrontPage();
+            return false;
+        }
     }
     if (nowStarred) void recordAffinity(articleId, 4).catch(() => {});
     // Teach the shadow word map from the toggled title when it is visible in
@@ -367,10 +391,16 @@ export async function bulkStar(items: Array<{ id: string; title: string }>): Pro
         await updateArticleState(items.map((item) => ({ id: item.id, starred: true })));
     } catch (err) {
         console.error('bulkStar failed', err);
-        toastApiError(err, 'Could not star the selection. Check your connection and try again.');
-        await invalidateArticles();
-        await invalidateFrontPage();
-        return false;
+        const queued = await queueOrReport(
+            items.map((item) => ({ kind: 'article-star' as const, articleId: item.id, starred: true })),
+            err,
+            'Could not star the selection. Check your connection and try again.',
+        );
+        if (!queued) {
+            await invalidateArticles();
+            await invalidateFrontPage();
+            return false;
+        }
     }
     const teach = isSignalEnabled('star');
     for (const item of items) {
@@ -449,42 +479,7 @@ export async function markAllRead(feedId?: string) {
     await invalidateFrontPage();
 }
 
-export async function markShownRead(articleIds: string[]): Promise<boolean> {
-    for (const id of articleIds) updateArticlesInCache(id, { read: 1 });
-    // Awaited: callers refetch unread-only lists right after this returns,
-    // and firing blind would let just-read articles reappear. Returns false
-    // when the write failed so callers neither advance marks nor paint rows
-    // as read — a failed write must stay retryable, never silently done.
-    try {
-        await updateArticleState(articleIds.map((id) => ({ id, read: true })));
-    } catch (err) {
-        console.error('markShownRead failed', err);
-        toastApiError(err, 'Could not mark articles as read. Check your connection and try again.');
-        await invalidateArticles();
-        return false;
-    }
-    bustCounts();
-    await invalidateLibrary();
-    await invalidateFrontPage();
-    return true;
-}
-
-export async function markShownUnread(articleIds: string[]): Promise<boolean> {
-    if (!articleIds.length) return true;
-    for (const id of articleIds) updateArticlesInCache(id, { read: 0 });
-    try {
-        await updateArticleState(articleIds.map((id) => ({ id, read: false })));
-    } catch (err) {
-        console.error('markShownUnread failed', err);
-        toastApiError(err, 'Could not restore the articles as unread. Check your connection and try again.');
-        await invalidateArticles();
-        return false;
-    }
-    bustCounts();
-    await invalidateLibrary();
-    await invalidateFrontPage();
-    return true;
-}
+export { markShownRead, markShownUnread } from './mutations-read';
 
 export async function markReadBefore(feedIds: string[] | undefined, cutoff: number) {
     await apiReadBefore(feedIds, cutoff);

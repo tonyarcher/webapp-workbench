@@ -142,6 +142,19 @@ export interface SavedArticleSnapshot {
     savedAt: number;
 }
 
+/** One queued offline action (H1 outbox), replayed in queuedAt order. */
+export interface OutboxOp {
+    id: string;
+    kind: 'article-read' | 'article-star' | 'board-note';
+    articleId: string;
+    boardId?: string | undefined;
+    read?: boolean | undefined;
+    starred?: boolean | undefined;
+    note?: string | undefined;
+    attempts?: number | undefined;
+    queuedAt: number;
+}
+
 /** The tabs of the one settings area. Each is a real route, so every tab deep-links. */
 export type SettingsSection =
     | 'general'

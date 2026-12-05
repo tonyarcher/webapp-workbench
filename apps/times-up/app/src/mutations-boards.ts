@@ -9,7 +9,8 @@ import {
     setBoardNote as apiSetBoardNote,
 } from './services/api';
 import { invalidateBoard, invalidateBoards } from './query';
-import { toastApiError } from './services/toast';
+import { toastApiError, toastInfo } from './services/toast';
+import { enqueueOutbox } from './services/outbox';
 
 export async function createBoard(title: string): Promise<import('./types').Board | null> {
     try {
@@ -86,8 +87,14 @@ export async function saveBoardNote(boardId: string, articleId: string, note: st
         await invalidateBoard(boardId);
         return true;
     } catch (err) {
-        toastApiError(err, 'Could not save note.');
-        return false;
+        try {
+            await enqueueOutbox({ kind: 'board-note', boardId, articleId, note });
+            toastInfo('Offline — note queued; will sync on reconnect.');
+            return true;
+        } catch {
+            toastApiError(err, 'Could not save note.');
+            return false;
+        }
     }
 }
 
