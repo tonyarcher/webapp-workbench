@@ -6,6 +6,9 @@ import {
     reorderBoards as reorderBoardsMutation,
 } from '../../mutations';
 import { navigate } from '../../router';
+import { deleteSession, loadSessions, type ResearchSession } from '../../services/sessions';
+import { fetchNewRowCount, resumeSession } from '../app-shell/sessions-capture';
+import { buildSessionsSection } from './boards-view-sessions';
 import type { Board } from '../../types';
 import styles from './boards-view.css?inline';
 
@@ -13,6 +16,8 @@ export class BoardsView extends HTMLElement {
     private newTitle = '';
     private draggingIndex = -1;
     private boards: Board[] = [];
+    private sessions: ResearchSession[] = [];
+    private newRowCounts = new Map<string, number | null>();
     private root: HTMLDivElement | null = null;
 
     connectedCallback() {
@@ -32,6 +37,26 @@ export class BoardsView extends HTMLElement {
         } catch {
             this.boards = [];
         }
+        this.sessions = loadSessions();
+        this.paint();
+        void this.loadCounts();
+    }
+
+    private async loadCounts() {
+        const counts = await Promise.all(this.sessions.map(async (s) => [s.id, await fetchNewRowCount(s)] as const));
+        if (!this.isConnected) return;
+        this.newRowCounts = new Map(counts);
+        this.paint();
+    }
+
+    private resumeSession(session: ResearchSession) {
+        resumeSession(session);
+    }
+
+    private onDeleteSession(session: ResearchSession) {
+        if (!window.confirm(`Delete session "${session.name}"`)) return;
+        this.sessions = deleteSession(session.id);
+        this.newRowCounts.delete(session.id);
         this.paint();
     }
 
@@ -150,6 +175,14 @@ export class BoardsView extends HTMLElement {
             body.appendChild(ul);
         }
         this.root.appendChild(body);
+        this.root.appendChild(
+            buildSessionsSection({
+                sessions: this.sessions,
+                newRowCounts: this.newRowCounts,
+                onResumeSession: (s) => this.resumeSession(s),
+                onDeleteSession: (s) => this.onDeleteSession(s),
+            }),
+        );
     }
 }
 

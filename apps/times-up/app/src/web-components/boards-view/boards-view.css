@@ -55,3 +55,47 @@
     text-align: center;
     color: var(--muted, #888);
 }
+.sessions-section {
+    margin-top: 1rem;
+    border-top: 1px solid var(--border, #eee);
+    padding-top: 0.75rem;
+}
+.sessions-section h3 {
+    margin: 0 0 0.5rem;
+    font-size: 0.95rem;
+}
+.sessions-empty {
+    color: var(--muted, #888);
+    font-size: 0.85rem;
+}
+.sessions-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.session-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+.session-open {
+    font: inherit;
+    font-weight: 600;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+}
+.session-open:hover,
+.session-open:focus-visible {
+    text-decoration: underline;
+}
+.session-meta {
+    color: var(--muted, #888);
+    font-size: 0.85rem;
+    flex: 1;
+}
