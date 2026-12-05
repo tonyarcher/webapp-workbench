@@ -46,9 +46,57 @@ self.addEventListener('activate', (event) => {
     );
 });
 
+const IMAGE_CACHE = 'times-up-images';
+const IMAGE_CACHE_LIMIT = 500;
+const BG_AUTH_CACHE = 'times-up-bg-auth';
+const BG_SYNC_CACHE = 'times-up-bg-sync';
+
+async function trimImageCache(cache) {
+    const keys = await cache.keys();
+    for (let i = 0; i < keys.length - IMAGE_CACHE_LIMIT; i++) {
+        await cache.delete(keys[i]);
+    }
+}
+
+async function imageCacheFirst(event, request) {
+    let cache = null;
+    try {
+        cache = await caches.open(IMAGE_CACHE);
+    } catch {
+        cache = null;
+    }
+    const cached = cache ? await cache.match(request).catch(() => undefined) : undefined;
+    const network = fetch(request);
+    if (cache) {
+        // Storing must never fail the load: cache write/trim errors (quota)
+        // are swallowed after the network response is already on its way.
+        const store = network
+            .then(async (response) => {
+                if (response.ok || response.type === 'opaque') {
+                    try {
+                        await cache.put(request, response.clone());
+                        await trimImageCache(cache);
+                    } catch {
+                        // Quota or trim failure loses only the cached copy.
+                    }
+                }
+            })
+            .catch(() => {});
+        event.waitUntil(store);
+    }
+    // Stale-while-revalidate: serve the cached copy now, refresh behind it.
+    return cached || network;
+}
+
 self.addEventListener('fetch', (event) => {
     const { request } = event;
     if (request.method !== 'GET') return;
+    // Article images (any origin) cache-first so read articles keep their
+    // pictures offline; the cache is bounded by trimImageCache.
+    if (request.destination === 'image') {
+        event.respondWith(imageCacheFirst(event, request));
+        return;
+    }
     if (new URL(request.url).origin !== self.location.origin) return;
 
     const pathname = new URL(request.url).pathname;
@@ -98,12 +146,89 @@ function wakeClients() {
     });
 }
 
+function jwtExp(token) {
+    try {
+        const part = token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/');
+        return JSON.parse(atob(part)).exp || 0;
+    } catch {
+        return 0;
+    }
+}
+
+async function cacheArticleImages(items, cache) {
+    const seen = new Set();
+    let fetched = 0;
+    for (const item of items) {
+        const urls = [];
+        if (item.image) urls.push(item.image);
+        const html = `${item.content || ''} ${item.summary || ''}`;
+        for (const match of html.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)) urls.push(match[1]);
+        for (const url of urls) {
+            if (seen.has(url) || fetched >= 50) continue;
+            seen.add(url);
+            try {
+                const res = await fetch(url);
+                if (res.ok || res.type === 'opaque') {
+                    await cache.put(url, res.clone());
+                    fetched++;
+                }
+            } catch {
+                // One bad image must not fail the background sync.
+            }
+        }
+        if (fetched >= 50) break;
+    }
+    await trimImageCache(cache);
+}
+
+/**
+ * No open tab: fetch the unread head with the page-stashed access token
+ * (only while it is still fresh) and cache payload + images for the page
+ * to drain into IndexedDB on next open. Best-effort; page sync stays the
+ * source of truth.
+ */
+async function backgroundFetchUnread() {
+    try {
+        const authCache = await caches.open(BG_AUTH_CACHE);
+        const stashUrl = new URL('bg-token.json', self.registration.scope).href;
+        const stashRes = await authCache.match(stashUrl);
+        if (!stashRes) return;
+        const stash = await stashRes.json();
+        if (!stash.access || !stash.apiBase) return;
+        if (jwtExp(stash.access) < Date.now() / 1000 + 60) return;
+        const res = await fetch(`${stash.apiBase}/articles?unreadOnly=1&limit=200&sort=newest`, {
+            headers: { Authorization: `Bearer ${stash.access}`, 'X-Api-Version': '1' },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const syncCache = await caches.open(BG_SYNC_CACHE);
+        const payloadUrl = new URL('bg-unread.json', self.registration.scope).href;
+        await syncCache.put(
+            payloadUrl,
+            new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } }),
+        );
+        const imageCache = await caches.open(IMAGE_CACHE);
+        await cacheArticleImages(Array.isArray(data.items) ? data.items : [], imageCache);
+    } catch {
+        // Background sync is best-effort; the foreground loop remains.
+    }
+}
+
+async function handleBackgroundSync() {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (clients.length) {
+        await wakeClients();
+        return;
+    }
+    await backgroundFetchUnread();
+}
+
 self.addEventListener('sync', (event) => {
-    if (event.tag === 'times-up-sync') event.waitUntil(wakeClients());
+    if (event.tag === 'times-up-sync') event.waitUntil(handleBackgroundSync());
 });
 
 self.addEventListener('periodicsync', (event) => {
-    if (event.tag === 'times-up-periodic') event.waitUntil(wakeClients());
+    if (event.tag === 'times-up-periodic') event.waitUntil(handleBackgroundSync());
 });
 
 // Notification clicks (S3/S5). The page sends a route it already parses; the

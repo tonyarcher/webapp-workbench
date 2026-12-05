@@ -7,6 +7,7 @@
  */
 import { libraryKey, queryClient, type LibraryData } from '../query';
 import { getLibraryFeeds } from './api';
+import { stashBackgroundToken } from './background-sync';
 import { syncAllFeeds } from '../mutations';
 import type { Feed } from '../types';
 
@@ -98,6 +99,7 @@ async function runSync(): Promise<void> {
         if (gen !== runGen || !started) return;
         const ids = feedIds ?? (libraryFeeds() ?? []).map((f) => f.id);
         await waitForFeeds(ids, startedAt, gen);
+        if (gen === runGen && started) void stashBackgroundToken();
         if (gen === runGen && started) window.dispatchEvent(new CustomEvent('feeds-refreshed'));
     } catch {
         // Quiet: a scheduled fetch must not toast at the reader every few minutes.

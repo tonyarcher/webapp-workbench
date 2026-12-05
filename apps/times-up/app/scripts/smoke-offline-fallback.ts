@@ -113,6 +113,76 @@ try {
     assert(await loadLocalFallback(searchHost), 'search fallback loads');
     assert(searchHost.items.length === 60, 'search fallback returns corpus matches');
     assert(!searchHost.hasMoreSingle, 'search fallback ends at match end');
+    // Worker background payload drain: only new articles are stored.
+    const { drainBackgroundUnread } = await import('../src/services/background-sync');
+    const bgStores = new Map<string, Map<string, Response>>();
+    const bgCache = {
+        put: async (req: RequestInfo | URL, res: Response) => {
+            const key = typeof req === 'string' ? req : req instanceof URL ? req.href : req.url;
+            bgStores.get('times-up-bg-sync')?.set(key, res);
+        },
+        match: async (req: RequestInfo | URL) => {
+            const key = typeof req === 'string' ? req : req instanceof URL ? req.href : req.url;
+            return bgStores.get('times-up-bg-sync')?.get(key);
+        },
+        delete: async (req: RequestInfo | URL) => {
+            const key = typeof req === 'string' ? req : req instanceof URL ? req.href : req.url;
+            return bgStores.get('times-up-bg-sync')?.delete(key) ?? false;
+        },
+    };
+    bgStores.set('times-up-bg-sync', new Map());
+    const priorCaches = (globalThis as Record<string, unknown>)['caches'];
+    (globalThis as Record<string, unknown>)['caches'] = { open: async () => bgCache };
+    const priorLocation = (globalThis as Record<string, unknown>)['location'];
+    (globalThis as Record<string, unknown>)['location'] = { origin: 'https://thinkpad.lan' };
+    try {
+        const payload = {
+            items: [
+                {
+                    id: 'feed-off-a:a-0',
+                    feedId: 'feed-off-a',
+                    guid: 'a-0',
+                    title: 'Existing story',
+                    published: base,
+                    fetchedAt: base,
+                    read: 0,
+                    starred: false,
+                    popularity: 1,
+                    hot: 1,
+                },
+                {
+                    id: 'feed-off-a:bg-new',
+                    feedId: 'feed-off-a',
+                    guid: 'bg-new',
+                    title: 'Background new story',
+                    published: base,
+                    fetchedAt: base,
+                    read: 0,
+                    starred: false,
+                    popularity: 1,
+                    hot: 1,
+                    summary: 'from worker',
+                },
+            ],
+        };
+        await bgCache.put(
+            new URL('bg-unread.json', 'https://thinkpad.lan/').href,
+            new Response(JSON.stringify(payload), { headers: { 'Content-Type': 'application/json' } }),
+        );
+        const added = await drainBackgroundUnread();
+        assert(added === 1, 'background drain stores only new articles');
+        const stored = await searchLocalCorpus('Background new');
+        assert(
+            stored.some((a) => a.id === 'feed-off-a:bg-new'),
+            'drained article is searchable offline',
+        );
+        assert((await drainBackgroundUnread()) === 0, 'second drain finds no payload');
+    } finally {
+        if (priorCaches === undefined) delete (globalThis as Record<string, unknown>)['caches'];
+        else (globalThis as Record<string, unknown>)['caches'] = priorCaches;
+        if (priorLocation === undefined) delete (globalThis as Record<string, unknown>)['location'];
+        else (globalThis as Record<string, unknown>)['location'] = priorLocation;
+    }
 } finally {
     await resetDb();
 }
