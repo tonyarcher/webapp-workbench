@@ -40,6 +40,7 @@ class PushSenderTest {
 
     private fun subscription(endpoint: String): PushSubscriptionEntity {
         val client = keyPair()
+        lastClientPair = client
         return PushSubscriptionEntity(
             endpoint = endpoint,
             p256dh = b64(publicBytes(client)),
@@ -47,11 +48,15 @@ class PushSenderTest {
         )
     }
 
+    private var lastClientPair: KeyPair? = null
+    private var lastAuthSecret: ByteArray = ByteArray(16) { 7 }
+
     private class Capture {
         var status = 201
         var authHeader: String? = null
         var encoding: String? = null
         var bodySize = 0
+        var bodyBytes: ByteArray = ByteArray(0)
     }
 
     private fun serve(capture: Capture, block: (PushSender, String) -> PushSendResult): PushSendResult {
@@ -59,14 +64,15 @@ class PushSenderTest {
         server.createContext("/push") { exchange ->
             capture.authHeader = exchange.requestHeaders.getFirst("Authorization")
             capture.encoding = exchange.requestHeaders.getFirst("Content-Encoding")
-            capture.bodySize = exchange.requestBody.readBytes().size
+            capture.bodyBytes = exchange.requestBody.readBytes()
+            capture.bodySize = capture.bodyBytes.size
             exchange.sendResponseHeaders(capture.status, -1)
             exchange.close()
         }
         server.start()
         return try {
             val endpoint = "http://127.0.0.1:" + server.address.port + "/push"
-            block(LibraryPushSender(vapid()), endpoint)
+            block(HttpWebPushSender(vapid()), endpoint)
         } finally {
             server.stop(0)
         }
@@ -85,6 +91,74 @@ class PushSenderTest {
         )
         assertEquals("aes128gcm", capture.encoding)
         assertTrue(capture.bodySize > 0, "encrypted body present")
+    }
+
+    @Test
+    fun payloadDecryptsForSubscriptionKeys() {
+        val capture = Capture()
+        val payload = """{"title":"Times Up","body":"hello"}"""
+        val result = serve(capture) { sender, endpoint ->
+            sender.send(subscription(endpoint), payload)
+        }
+        assertEquals(PushSendResult.SENT, result)
+        val client = lastClientPair!!
+        assertTrue(capture.bodyBytes[20] == 65.toByte(), "idlen byte must be the keyid length")
+        val decrypted = decryptAes128gcm(capture.bodyBytes, client)
+        assertEquals(payload, decrypted)
+    }
+
+    private fun decryptAes128gcm(body: ByteArray, client: KeyPair): String {
+        val salt = body.copyOfRange(0, 16)
+        val serverPubBytes = body.copyOfRange(21, 86)
+        val ciphertext = body.copyOfRange(86, body.size)
+        val shared = sharedSecret(client, serverPubBytes)
+        val info = "WebPushInfo".toByteArray() + byteArrayOf(0) + publicBytes(client) + serverPubBytes
+        val ikm = hkdf(lastAuthSecret, shared, info, 32)
+        val cek = hkdf(salt, ikm, "Content-Encoding: aes128gcm".toByteArray() + byteArrayOf(0), 16)
+        val nonce = hkdf(salt, ikm, "Content-Encoding: nonce".toByteArray() + byteArrayOf(0), 12)
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            javax.crypto.Cipher.DECRYPT_MODE,
+            javax.crypto.spec.SecretKeySpec(cek, "AES"),
+            javax.crypto.spec.GCMParameterSpec(128, nonce),
+        )
+        val plain = cipher.doFinal(ciphertext)
+        return plain.copyOfRange(0, plain.size - 1).toString(Charsets.UTF_8)
+    }
+
+    private fun sharedSecret(client: KeyPair, serverPubBytes: ByteArray): ByteArray {
+        val params = java.security.AlgorithmParameters.getInstance("EC").apply {
+            init(java.security.spec.ECGenParameterSpec("secp256r1"))
+        }
+        val ecParams = params.getParameterSpec(java.security.spec.ECParameterSpec::class.java)
+        val point = java.security.spec.ECPoint(
+            java.math.BigInteger(1, serverPubBytes.copyOfRange(1, 33)),
+            java.math.BigInteger(1, serverPubBytes.copyOfRange(33, 65)),
+        )
+        val serverPub = java.security.KeyFactory.getInstance("EC")
+            .generatePublic(java.security.spec.ECPublicKeySpec(point, ecParams))
+        val agreement = javax.crypto.KeyAgreement.getInstance("ECDH")
+        agreement.init(client.private)
+        agreement.doPhase(serverPub, true)
+        return agreement.generateSecret()
+    }
+
+    private fun hkdf(salt: ByteArray, ikm: ByteArray, info: ByteArray, length: Int): ByteArray {
+        fun hmac(key: ByteArray, data: ByteArray): ByteArray {
+            val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+            mac.init(javax.crypto.spec.SecretKeySpec(if (key.isEmpty()) ByteArray(32) else key, "HmacSHA256"))
+            return mac.doFinal(data)
+        }
+        val prk = hmac(salt, ikm)
+        var out = ByteArray(0)
+        var previous = ByteArray(0)
+        var counter = 1
+        while (out.size < length) {
+            previous = hmac(prk, previous + info + counter.toByte())
+            out += previous
+            counter++
+        }
+        return out.copyOf(length)
     }
 
     @Test
@@ -110,7 +184,7 @@ class PushSenderTest {
 
     @Test
     fun malformedVapidKeysRefuseToSend() {
-        val sender = LibraryPushSender(VapidSettings("!!!not-base64!!!", "%%%", "mailto:test@example.com"))
+        val sender = HttpWebPushSender(VapidSettings("!!!not-base64!!!", "%%%", "mailto:test@example.com"))
         assertEquals(
             PushSendResult.FAILED,
             sender.send(subscription("https://push.example.com/s"), "{}"),
@@ -118,8 +192,15 @@ class PushSenderTest {
     }
 
     @Test
+    fun unreachablePushServiceAnswersFailed() {
+        val sender = HttpWebPushSender(vapid())
+        val refused = subscription("http://127.0.0.1:1/push")
+        assertEquals(PushSendResult.FAILED, sender.send(refused, "{}"))
+    }
+
+    @Test
     fun disabledVapidRefusesToSend() {
-        val sender = LibraryPushSender(VapidSettings("", "", "mailto:test@example.com"))
+        val sender = HttpWebPushSender(VapidSettings("", "", "mailto:test@example.com"))
         assertEquals(PushSendResult.FAILED, sender.send(subscription("https://push.example.com/s"), "{}"))
     }
 }
