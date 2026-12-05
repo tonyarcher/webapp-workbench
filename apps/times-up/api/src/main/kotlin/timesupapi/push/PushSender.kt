@@ -64,6 +64,7 @@ class HttpWebPushSender(private val vapid: VapidSettings) : PushSender {
             .header("Crypto-Key", "p256ecdsa=" + vapid.publicKey)
             .header("Content-Encoding", "aes128gcm")
             .header("TTL", TTL_SECONDS.toString())
+            .header("Urgency", "high")
             .POST(HttpRequest.BodyPublishers.ofByteArray(body))
             .build()
 

@@ -55,6 +55,7 @@ class PushSenderTest {
         var status = 201
         var authHeader: String? = null
         var encoding: String? = null
+        var urgency: String? = null
         var bodySize = 0
         var bodyBytes: ByteArray = ByteArray(0)
     }
@@ -64,6 +65,7 @@ class PushSenderTest {
         server.createContext("/push") { exchange ->
             capture.authHeader = exchange.requestHeaders.getFirst("Authorization")
             capture.encoding = exchange.requestHeaders.getFirst("Content-Encoding")
+            capture.urgency = exchange.requestHeaders.getFirst("Urgency")
             capture.bodyBytes = exchange.requestBody.readBytes()
             capture.bodySize = capture.bodyBytes.size
             exchange.sendResponseHeaders(capture.status, -1)
@@ -90,6 +92,7 @@ class PushSenderTest {
             capture.authHeader,
         )
         assertEquals("aes128gcm", capture.encoding)
+        assertEquals("high", capture.urgency)
         assertTrue(capture.bodySize > 0, "encrypted body present")
     }
 
