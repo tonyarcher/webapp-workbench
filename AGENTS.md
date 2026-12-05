@@ -185,14 +185,9 @@ do not split one cohesive template into unrelated files.
 
 ### TypeScript
 
-- Strict plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`,
-  `noPropertyAccessFromIndexSignature`, `noImplicitReturns`, `useUnknownInCatchVariables`,
-  `erasableSyntaxOnly`, `noUncheckedSideEffectImports`, `forceConsistentCasingInFileNames`,
-  `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`.
-  Keep every workspace tsconfig on this set (`stock-game` inherits it from `tsconfig.base.json`).
-- TypeScript 7 via exact `7.0.2` pins in the workspaces; the root `~7.0.2` range
-  currently dedupes to that same copy. Root `ttsc` and `vite-plugin-dts` are
-  verified against TS 7 (`npx ttsc --version`, full `npm run build`).
+- Strict on the set in `apps/stock-game/tsconfig.base.json`. Keep every workspace tsconfig on that set.
+- TypeScript version pins live in the workspace `package.json` files. Root `ttsc` and `vite-plugin-dts` are
+  verified against that line (`npx ttsc --version`, full `npm run build`).
 - Erasable-only syntax: no enums, namespaces, or parameter properties. Declare fields
   explicitly and assign them in the constructor.
 - Client: `target: ES2022`, `moduleResolution: bundler`; `.ts` import specifiers are allowed where `allowImportingTsExtensions` is on.
