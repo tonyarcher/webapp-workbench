@@ -43,11 +43,8 @@ class HttpWebPushSender(private val vapid: VapidSettings) : PushSender {
                 decodeBase64Url(subscription.auth),
             )
             val request = buildRequest(subscription, body)
-            when (client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()) {
-                in STATUS_OK_FIRST..STATUS_OK_LAST -> PushSendResult.SENT
-                STATUS_GONE, STATUS_EXPIRED -> PushSendResult.GONE
-                else -> PushSendResult.FAILED
-            }
+            val status = client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()
+            resultForStatus(status)
         } catch (err: GeneralSecurityException) {
             failed(err)
         } catch (err: IOException) {
@@ -69,6 +66,17 @@ class HttpWebPushSender(private val vapid: VapidSettings) : PushSender {
             .header("TTL", TTL_SECONDS.toString())
             .POST(HttpRequest.BodyPublishers.ofByteArray(body))
             .build()
+
+    private fun resultForStatus(status: Int): PushSendResult = when (status) {
+        in STATUS_OK_FIRST..STATUS_OK_LAST -> PushSendResult.SENT
+
+        STATUS_GONE, STATUS_EXPIRED -> PushSendResult.GONE
+
+        else -> {
+            log("times-up-api", "warn", "push endpoint answered", mapOf("status" to status.toString()))
+            PushSendResult.FAILED
+        }
+    }
 
     private fun failed(err: Exception): PushSendResult {
         log("times-up-api", "warn", "push send failed", mapOf("err" to err.javaClass.simpleName))
