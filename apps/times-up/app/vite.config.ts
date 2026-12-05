@@ -14,8 +14,16 @@ function gitCommit(): string {
     }
 }
 
+function gitBuildNumber(): string {
+    try {
+        return execSync('git rev-list --count HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch {
+        return '0';
+    }
+}
 export default defineConfig({
     define: {
+        __BUILD_NUMBER__: JSON.stringify(gitBuildNumber()),
         __APP_VERSION__: JSON.stringify(version),
         __APP_COMMIT__: JSON.stringify(gitCommit()),
         __BUILD_TIME__: JSON.stringify(new Date().toISOString()),

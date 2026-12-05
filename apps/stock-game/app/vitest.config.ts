@@ -1,6 +1,9 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+    define: {
+        __BUILD_NUMBER__: JSON.stringify('0'),
+    },
     test: {
         environment: 'node',
         include: ['src/**/*.test.ts'],
