@@ -58,6 +58,7 @@ fun SavedSearchEntity.toJson(unread: Int = 0): SavedSearchJson = SavedSearchJson
     createdAt = createdAt.toEpochMilli(),
     unread = unread,
     alert = alert,
+    alertPush = alertPush,
 )
 
 fun SavedArticleEntity.toSavedArticleJson(): SavedArticleJson = SavedArticleJson(

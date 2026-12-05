@@ -65,7 +65,14 @@ export async function addSavedSearch(body: {
 
 export async function updateSavedSearch(
     id: string,
-    body: { title?: string; query?: string; scopeKind?: string; scopeId?: string | null; alert?: boolean },
+    body: {
+        title?: string;
+        query?: string;
+        scopeKind?: string;
+        scopeId?: string | null;
+        alert?: boolean;
+        alertPush?: boolean;
+    },
 ): Promise<SavedSearch> {
     return apiFetch(`/saved-searches/${id}`, {
         method: 'PUT',

@@ -17,3 +17,10 @@ Times Up product: reader UI (`app`) plus JSON API and feed poller (`api`). Root
   verify the changes.
 - Once pushed and deployed, move the relevant GitHub issue to in review for
   a manual person tester.
+
+## Local dev breadcrumbs
+
+- **Local Docker, not dev server, for verification.** Use `python deploy.py --local times-up`. Fresh worktrees need `npm install`, then `./gradlew buildJvm` (deploy checks all API boot jars exist) and `./gradlew buildNode` or `python build.py` (bare `npm run build` bakes wrong base paths and deploy rejects them). Copy `deploy/.env` from main checkout; never commit it.
+- **Port 9000 conflict (WSL/ssh forward):** set `STORE_HOST_PORT=19000` and `S3_ENDPOINT=http://127.0.0.1:19000` when deploying locally, otherwise S3 sync/gateway can miss assets (504 from gateway to seaweedfs).
+- **Dev server only for quick iteration:** `npm run dev:times-up` (proxies `/api` to 3001, `/user-api` to 3004). Do not use it as final UI verification.
+- **Seed data:** `python apps/times-up/scripts/seed_dev.py` (see script header for env/usage). Idempotent; safe for local dev DB only.

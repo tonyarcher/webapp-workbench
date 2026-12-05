@@ -29,6 +29,7 @@ data class SavedSearchJson(
     val createdAt: Long,
     val unread: Int = 0,
     val alert: Boolean = false,
+    val alertPush: Boolean = true,
 )
 
 data class LibraryJson(
@@ -53,4 +54,5 @@ data class SavedSearchBody(
     val scopeKind: String? = null,
     val scopeId: String? = null,
     val alert: Boolean? = null,
+    val alertPush: Boolean? = null,
 )

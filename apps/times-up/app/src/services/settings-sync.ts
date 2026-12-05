@@ -1,5 +1,13 @@
 import { apiFetch } from './api-client';
 import {
+    clearSettingsDirtyMarker,
+    hasPendingSettingsPush,
+    hasUnsyncedSettingsChange,
+    markSettingsSynced,
+    settingsGeneration,
+    withSettingsPushSuppressed,
+} from './settings-push';
+import {
     FEED_SORT_KEY,
     HIDE_READ_KEY,
     IGNORED_KEY,
@@ -29,6 +37,7 @@ import {
     type TodaySettings,
 } from './today-settings';
 import { VIEWS_ORDER_KEY, loadViewsOrder, saveViewsOrder } from './views-order';
+import { loadQuietHours, localTimeZone, parseQuietHours, saveQuietHours } from './quiet-hours';
 
 /**
  * Account-owned UI settings, synced across a reader's devices Feedly-style:
@@ -47,6 +56,7 @@ export const SYNCED_SETTING_KEYS: string[] = [
     'today-settings',
     'hide-read-by-folder',
     'ignored-folders',
+    'quiet-hours',
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -73,6 +83,16 @@ function booleanMap(value: unknown): Record<string, boolean> | null {
     return out;
 }
 
+function quietHoursForSync(): Record<string, unknown> {
+    const quiet = loadQuietHours();
+    return {
+        enabled: quiet.enabled,
+        startMinute: quiet.startMinute,
+        endMinute: quiet.endMinute,
+        timeZone: quiet.timeZone || localTimeZone(),
+    };
+}
+
 /** The current local values for every synced key. */
 export function collectSyncedSettings(): Record<string, unknown> {
     return {
@@ -84,6 +104,7 @@ export function collectSyncedSettings(): Record<string, unknown> {
         'today-settings': loadTodaySettings(),
         'hide-read-by-folder': loadHideReadByFolder(),
         'ignored-folders': loadIgnoredFolders(),
+        'quiet-hours': quietHoursForSync(),
     };
 }
 
@@ -142,6 +163,11 @@ export function applySyncedSettings(map: unknown): string[] {
         saveIgnoredFolders(ignored);
         applied.push('ignored-folders');
     }
+    const quiet = map['quiet-hours'];
+    if (isRecord(quiet)) {
+        saveQuietHours(parseQuietHours(JSON.stringify(quiet)));
+        applied.push('quiet-hours');
+    }
     return applied;
 }
 
@@ -159,9 +185,18 @@ function collectTodaySettings(today: Record<string, unknown>): TodaySettings {
 
 /** Pull the account map, apply it locally, and tell the sidebar to re-read. */
 export async function pullSettings(): Promise<void> {
+    const before = settingsGeneration();
     try {
+        // A previous session may have left local changes unsynced (failed push,
+        // reload during in-flight push). Push local state first; never overwrite it.
+        if (hasUnsyncedSettingsChange() && !hasPendingSettingsPush() && settingsGeneration() === before) {
+            await pushSettingsNow();
+        }
+        if (hasPendingSettingsPush() || hasUnsyncedSettingsChange() || settingsGeneration() !== before) return;
         const body = (await apiFetch('/settings')) as { settings?: unknown };
-        applySyncedSettings(body.settings ?? {});
+        // A local change during the in-flight pull means the local copy is newer.
+        if (hasPendingSettingsPush() || hasUnsyncedSettingsChange() || settingsGeneration() !== before) return;
+        withSettingsPushSuppressed(() => applySyncedSettings(body.settings ?? {}));
         if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('settings-synced'));
         }
@@ -172,8 +207,10 @@ export async function pullSettings(): Promise<void> {
 
 /** Push the current local map. Last write wins; failures retry on the next change. */
 export async function pushSettingsNow(): Promise<void> {
+    const generation = settingsGeneration();
     try {
         await apiFetch('/settings', { method: 'PUT', body: JSON.stringify({ settings: collectSyncedSettings() }) });
+        markSettingsSynced(generation);
     } catch (err) {
         console.warn('settings push failed; will retry on the next change', err);
     }
@@ -194,6 +231,7 @@ export function clearSyncedSettings(): void {
         TODAY_SETTINGS_KEY,
         HIDE_READ_KEY,
         IGNORED_KEY,
+        'times-up:quiet-hours',
     ]) {
         try {
             localStorage.removeItem(key);
@@ -201,4 +239,5 @@ export function clearSyncedSettings(): void {
             // already gone
         }
     }
+    clearSettingsDirtyMarker();
 }

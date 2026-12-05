@@ -1,4 +1,11 @@
 import { fetchAlerts, type AlertGroup } from '../../services/api-alerts';
+import {
+    fetchClusterMembers,
+    fetchTopClusters,
+    type ClusterMember,
+    type TopicCluster,
+} from '../../services/api-clusters';
+import { breakingClusters, CLUSTER_FETCH_LIMIT } from '../../services/cluster-alerts';
 import { clearFocusSession, loadFocusSession, stageFocusSeed } from '../../services/focus-session';
 import { navigate } from '../../router';
 import type { Article } from '../../types';
@@ -10,7 +17,12 @@ import styles from './alerts-view.css?inline';
 export class AlertsView extends HTMLElement {
     private root: HTMLDivElement | null = null;
     private groups: AlertGroup[] = [];
+    private breaking: TopicCluster[] = [];
+    private expanded: string[] = [];
+    private members: Record<string, ClusterMember[]> = {};
+    private membersLoading: string[] = [];
     private loading = true;
+    private loadError = false;
     private generation = 0;
 
     connectedCallback(): void {
@@ -30,6 +42,7 @@ export class AlertsView extends HTMLElement {
     private async load(): Promise<void> {
         const gen = ++this.generation;
         this.loading = true;
+        this.loadError = false;
         this.paint();
         try {
             const groups = await fetchAlerts();
@@ -38,9 +51,51 @@ export class AlertsView extends HTMLElement {
         } catch {
             if (gen !== this.generation || !this.isConnected) return;
             this.groups = [];
+            this.breaking = [];
+            this.loadError = true;
+        }
+        // Breaking clusters are additive: their fetch never fails the inbox.
+        try {
+            const clusters = await fetchTopClusters(CLUSTER_FETCH_LIMIT);
+            if (gen !== this.generation || !this.isConnected) return;
+            this.breaking = breakingClusters(clusters);
+        } catch {
+            if (gen !== this.generation || !this.isConnected) return;
+            this.breaking = [];
         }
         this.loading = false;
         this.paint();
+    }
+
+    private toggleBreaking(id: string): void {
+        const gen = this.generation;
+        if (this.expanded.includes(id)) {
+            this.expanded = this.expanded.filter((open) => open !== id);
+            this.paint();
+            return;
+        }
+        this.expanded = [...this.expanded, id];
+        if (!this.members[id] && !this.membersLoading.includes(id)) {
+            this.membersLoading = [...this.membersLoading, id];
+            void fetchClusterMembers(id)
+                .then((members) => {
+                    if (gen !== this.generation || !this.isConnected) return;
+                    this.members = { ...this.members, [id]: members };
+                    this.membersLoading = this.membersLoading.filter((loading) => loading !== id);
+                    this.paint();
+                })
+                .catch(() => {
+                    if (gen !== this.generation || !this.isConnected) return;
+                    this.members = { ...this.members, [id]: [] };
+                    this.membersLoading = this.membersLoading.filter((loading) => loading !== id);
+                    this.paint();
+                });
+        }
+        this.paint();
+    }
+
+    private openClusterMember(id: string): void {
+        this.dispatchEvent(new CustomEvent('open-cluster-member', { detail: { id }, bubbles: true, composed: true }));
     }
 
     private open(article: Article): void {
@@ -52,6 +107,35 @@ export class AlertsView extends HTMLElement {
                 composed: true,
             }),
         );
+    }
+
+    private breakingSection(cluster: TopicCluster): HTMLElement {
+        const section = el('section', 'alert');
+        const head = el('div', 'alert-head');
+        head.appendChild(el('h3', undefined, 'Breaking: ' + cluster.label));
+        head.appendChild(el('span', 'alert-count', cluster.memberCount + ' sources'));
+        section.appendChild(head);
+        const open = this.expanded.includes(cluster.id);
+        const toggle = el('button', 'alert-hit', open ? 'Hide sources' : 'Show sources');
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.addEventListener('click', () => this.toggleBreaking(cluster.id));
+        section.appendChild(toggle);
+        if (open) {
+            if (this.membersLoading.includes(cluster.id)) {
+                section.appendChild(el('div', 'empty', 'Loading sources...'));
+            } else {
+                const members = this.members[cluster.id] ?? [];
+                if (!members.length) section.appendChild(el('div', 'empty', 'No member stories in your library.'));
+                for (const member of members) {
+                    const row = el('button', 'alert-hit');
+                    row.appendChild(el('span', 'hit-title', member.title));
+                    row.appendChild(el('span', 'hit-date', formatDate(member.publishedAt)));
+                    row.addEventListener('click', () => this.openClusterMember(member.id));
+                    section.appendChild(row);
+                }
+            }
+        }
+        return section;
     }
 
     private paint(): void {
@@ -77,9 +161,19 @@ export class AlertsView extends HTMLElement {
         body.tabIndex = 0;
         if (this.loading) {
             body.appendChild(el('div', 'empty', 'Loading…'));
-        } else if (!this.groups.length) {
-            body.appendChild(el('div', 'empty', 'No alerts yet. Flag a saved search as an alert to watch it here.'));
         } else {
+            if (this.loadError) {
+                const err = el('div', 'empty error', 'Could not load alerts. Check your connection and try again.');
+                err.setAttribute('role', 'alert');
+                body.appendChild(err);
+            } else if (!this.groups.length && !this.breaking.length) {
+                body.appendChild(
+                    el('div', 'empty', 'No alerts yet. Flag a saved search as an alert to watch it here.'),
+                );
+            }
+            for (const cluster of this.breaking) {
+                body.appendChild(this.breakingSection(cluster));
+            }
             for (const group of this.groups) {
                 const section = el('section', 'alert');
                 const head = el('div', 'alert-head');

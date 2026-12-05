@@ -1,10 +1,15 @@
 package timesupapi.fetch
 
 import timesupapi.platform.isPrivateIp
+import java.io.IOException
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.URI
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** Validates URL shape without performing a separate, unpinned DNS lookup. */
 fun assertPublicUrl(raw: String, allowLocal: Boolean) {
@@ -28,12 +33,13 @@ internal class PublicDnsResolver(
     private data class Pinned(val addresses: List<InetAddress>, val expiresAt: Long)
 
     private val pinned = ConcurrentHashMap<String, Pinned>()
+    private val inFlight = ConcurrentHashMap<String, CompletableFuture<List<InetAddress>>>()
 
     fun lookup(host: String): List<InetAddress> {
         val key = host.lowercase().removePrefix("[").removeSuffix("]")
         val nowMs = now()
         pinned[key]?.takeIf { it.expiresAt > nowMs }?.let { return it.addresses }
-        val addresses = resolve(key).toList()
+        val addresses = timedResolve(key)
         require(
             addresses.isNotEmpty() &&
                 (allowLocal || addresses.none { unsafeAddress(it) }),
@@ -43,6 +49,30 @@ internal class PublicDnsResolver(
         val entry = Pinned(addresses, nowMs + PIN_MS)
         pinned[key] = entry
         return entry.addresses
+    }
+
+    /**
+     * Plain DNS has no timeout: a stalled resolver pins the calling request
+     * thread indefinitely. Cap the wait and fail the fetch instead. Lookups
+     * run on an isolated daemon pool so a stall can never exhaust the shared
+     * pool, and concurrent lookups for one host share a single resolution.
+     */
+    private fun timedResolve(host: String): List<InetAddress> {
+        val future = inFlight.computeIfAbsent(host) { key ->
+            val fresh = CompletableFuture.supplyAsync({ resolve(key).toList() }, dnsPool)
+            fresh.whenComplete { _, _ -> inFlight.remove(key, fresh) }
+            fresh
+        }
+        try {
+            return future.orTimeout(LOOKUP_TIMEOUT_MS, TimeUnit.MILLISECONDS).join()
+        } catch (err: CompletionException) {
+            // IO failures (like UnknownHostException) keep their shape so
+            // callers report them precisely; anything else is a stuck lookup.
+            throw when (val cause = err.cause) {
+                is IOException -> cause
+                else -> java.net.SocketTimeoutException("DNS lookup timed out").also { it.initCause(err) }
+            }
+        }
     }
 
     private fun unsafeAddress(address: InetAddress): Boolean {
@@ -60,9 +90,15 @@ internal class PublicDnsResolver(
     private fun Inet6Address.isGlobalUnicastV6(): Boolean = (address[0].toInt() and GLOBAL_PREFIX_MASK) == GLOBAL_PREFIX
 
     private companion object {
+        const val LOOKUP_TIMEOUT_MS = 5_000L
         const val PIN_MS = 5 * 60_000L
         const val FIRST_MULTICAST_OCTET = 224
         const val GLOBAL_PREFIX_MASK = 0xe0
         const val GLOBAL_PREFIX = 0x20
+
+        /** Isolated pool: stalled lookups park daemon threads here, never in the shared pool. */
+        val dnsPool = Executors.newCachedThreadPool { task ->
+            Thread(task, "timesup-dns").apply { isDaemon = true }
+        }
     }
 }

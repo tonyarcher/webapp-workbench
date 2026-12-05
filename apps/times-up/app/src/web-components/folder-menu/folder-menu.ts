@@ -6,7 +6,6 @@ export class FolderMenu extends HTMLElement {
     private _open = false;
     private _anchor: { x: number; y: number } | null = null;
     private _unreadOnly = false;
-    private _shadow = false;
     private root: HTMLDivElement | null = null;
 
     get folder() {
@@ -37,13 +36,6 @@ export class FolderMenu extends HTMLElement {
         this._unreadOnly = v;
         this.paint();
     }
-    get shadow() {
-        return this._shadow;
-    }
-    set shadow(v) {
-        this._shadow = v;
-        this.paint();
-    }
 
     connectedCallback() {
         const sh = this.attachShadow({ mode: 'open' });
@@ -60,54 +52,42 @@ export class FolderMenu extends HTMLElement {
         if (!this.root) return;
         const open = this._open && this._folder !== null;
         this.root.replaceChildren();
-        if (!open) return;
-        const actions = document.createElement('div');
-        actions.className = 'actions';
-        const refresh = document.createElement('button');
-        refresh.className = 'action';
-        refresh.textContent = 'Refresh folder';
-        refresh.addEventListener('click', () =>
-            this.dispatchEvent(new CustomEvent('refresh', { bubbles: true, composed: true })),
-        );
-        actions.appendChild(refresh);
-        const toggleUnread = document.createElement('label');
-        toggleUnread.className = 'action';
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = this._unreadOnly;
-        cb.addEventListener('change', () =>
-            this.dispatchEvent(
-                new CustomEvent('unread-only-change', {
-                    bubbles: true,
-                    composed: true,
-                    detail: { checked: cb.checked },
-                }),
-            ),
-        );
-        toggleUnread.appendChild(cb);
-        toggleUnread.appendChild(document.createTextNode(' Hide read'));
-        actions.appendChild(toggleUnread);
-        const toggleShadow = document.createElement('label');
-        toggleShadow.className = 'action';
-        const cb2 = document.createElement('input');
-        cb2.type = 'checkbox';
-        cb2.checked = this._shadow;
-        cb2.addEventListener('change', () =>
-            this.dispatchEvent(
-                new CustomEvent('shadow-change', { bubbles: true, composed: true, detail: { checked: cb2.checked } }),
-            ),
-        );
-        toggleShadow.appendChild(cb2);
-        toggleShadow.appendChild(document.createTextNode(' Interesting in folder'));
-        actions.appendChild(toggleShadow);
-        const del = document.createElement('button');
-        del.className = 'action danger';
-        del.textContent = 'Delete folder';
-        del.addEventListener('click', () =>
-            this.dispatchEvent(new CustomEvent('delete', { bubbles: true, composed: true })),
-        );
-        actions.appendChild(del);
-        this.root.appendChild(actions);
+        if (open) {
+            const actions = document.createElement('div');
+            actions.className = 'actions';
+            const refresh = document.createElement('button');
+            refresh.className = 'action';
+            refresh.textContent = 'Refresh folder';
+            refresh.addEventListener('click', () =>
+                this.dispatchEvent(new CustomEvent('refresh', { bubbles: true, composed: true })),
+            );
+            actions.appendChild(refresh);
+            const toggleUnread = document.createElement('label');
+            toggleUnread.className = 'action';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = this._unreadOnly;
+            cb.addEventListener('change', () =>
+                this.dispatchEvent(
+                    new CustomEvent('unread-only-change', {
+                        bubbles: true,
+                        composed: true,
+                        detail: { checked: cb.checked },
+                    }),
+                ),
+            );
+            toggleUnread.appendChild(cb);
+            toggleUnread.appendChild(document.createTextNode(' Hide read'));
+            actions.appendChild(toggleUnread);
+            const del = document.createElement('button');
+            del.className = 'action danger';
+            del.textContent = 'Delete folder';
+            del.addEventListener('click', () =>
+                this.dispatchEvent(new CustomEvent('delete', { bubbles: true, composed: true })),
+            );
+            actions.appendChild(del);
+            this.root.appendChild(actions);
+        }
         syncMenuPopover(this.root, open, this._anchor, () =>
             this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true })),
         );

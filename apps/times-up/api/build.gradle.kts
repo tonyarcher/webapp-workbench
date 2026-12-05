@@ -90,6 +90,7 @@ dependencies {
     implementation("org.postgresql:postgresql")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.jsoup:jsoup:1.24.1")
+    // Web Push (F3/F1) is implemented on JDK crypto + HTTP in timesupapi.push.
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
     implementation(platform("software.amazon.awssdk:bom:2.31.77"))
     implementation("software.amazon.awssdk:s3")

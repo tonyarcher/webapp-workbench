@@ -20,7 +20,7 @@ const feed: Feed = {
 function host(overrides: Record<string, unknown> = {}): SourceListRenderHost {
     return {
         library: { error: undefined },
-        libraryData: { savedSearches: [] },
+        libraryData: { folders: [folder], savedSearches: [] },
         interestingShadow: {},
         interestingOrder: [],
         collapsed: {},
@@ -113,6 +113,29 @@ describe('source-list nav order', () => {
         expect(marks[1]!.title).to.include('Refresh from Feed options');
     });
 
+    it('always shows the Interesting header, even with no folders enabled', () => {
+        const root = render(host({ folderFeeds: () => [feed] }));
+        const text = root.textContent ?? '';
+        expect(text).to.include('Interesting');
+        expect(text).not.to.include('Interesting in Tech');
+        expect(text).not.to.include('Include Tech in Interesting');
+        const options = root.querySelector<HTMLButtonElement>('.section-row .pin-btn')!;
+        expect(options.getAttribute('aria-label')).to.equal('Interesting options');
+    });
+
+    it('opens the options menu from the header button', () => {
+        const stub = host({
+            folderFeeds: () => [feed],
+            interestingShadow: { f1: true },
+        });
+        const root = render(stub);
+        const options = root.querySelector<HTMLButtonElement>('.section-row .pin-btn')!;
+        expect(options.getAttribute('aria-label')).to.equal('Interesting options');
+        options.click();
+        expect(stub.interestingMenuOpen).to.equal(true);
+        expect(stub.interestingMenuAnchor).to.not.equal(null);
+    });
+
     it('honours the persisted Interesting collapse', () => {
         const root = render(
             host({
@@ -121,8 +144,9 @@ describe('source-list nav order', () => {
                 folderFeeds: () => [feed],
             }),
         );
-        const toggle = root.querySelector<HTMLButtonElement>('.section-label-btn')!;
+        const toggle = root.querySelector<HTMLButtonElement>('.section-row .chev-btn')!;
         expect(toggle.getAttribute('aria-expanded')).to.equal('false');
+        expect(toggle.getAttribute('aria-label')).to.equal('Expand Interesting section');
         expect(root.textContent).not.to.include('Interesting in Tech');
     });
 });

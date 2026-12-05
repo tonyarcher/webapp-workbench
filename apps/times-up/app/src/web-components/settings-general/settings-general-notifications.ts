@@ -10,7 +10,10 @@ export interface SettingsGeneralNotificationsHost {
     notificationStatusError: boolean;
     quietHours: QuietHours;
     badgeEnabled: boolean;
+    webPushSubscribed: boolean;
     requestNotifications: () => void;
+    enableWebPush: () => void;
+    disableWebPush: () => void;
     sendTest: () => void;
     refreshNotificationState: () => void;
     setQuietHours: (next: QuietHours) => void;
@@ -71,6 +74,27 @@ function buildQuietHours(host: SettingsGeneralNotificationsHost): HTMLElement {
     return root;
 }
 
+/**
+ * Server Web Push for this device. Enabling subscribes the browser and posts
+ * the subscription to the reader's account; alerts and breaking clusters
+ * then arrive even with no tab open.
+ */
+function buildWebPush(host: SettingsGeneralNotificationsHost): HTMLElement {
+    const root = el('div', 'web-push');
+    if (host.webPushSubscribed) {
+        root.append(
+            button('btn', 'Disable push on this device', host.disableWebPush),
+            hint('This device receives alerts and breaking stories even when Times Up is closed.'),
+        );
+    } else {
+        root.append(
+            button('btn', 'Enable push on this device', host.enableWebPush),
+            hint('Push goes through your browser push service to this device only.'),
+        );
+    }
+    return root;
+}
+
 /** Install state and the count-only app-icon badge. */
 function buildBrowserSurfaces(host: SettingsGeneralNotificationsHost): HTMLElement {
     const root = el('div', 'browser-surfaces');
@@ -114,6 +138,7 @@ export function buildNotificationsSection(host: SettingsGeneralNotificationsHost
         );
     }
     root.append(buildQuietHours(host));
+    if (host.notificationState === 'granted') root.append(buildWebPush(host));
     root.append(buildBrowserSurfaces(host));
     if (host.notificationStatus) root.append(statusLine(host.notificationStatus, host.notificationStatusError));
     return root;

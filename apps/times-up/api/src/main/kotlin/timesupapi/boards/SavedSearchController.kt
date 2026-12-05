@@ -32,6 +32,7 @@ class SavedSearchController(private val user: IdentityUser, private val savedSea
                 scopeKind = scopeKind,
                 scopeId = if (scopeKind == "all") null else parseOptionalUuid(body.scopeId),
                 alert = body.alert == true,
+                alertPush = body.alertPush != false,
             ),
         )
         return row.toJson()
@@ -43,6 +44,7 @@ class SavedSearchController(private val user: IdentityUser, private val savedSea
         body.title?.trim()?.takeIf { it.isNotEmpty() }?.let { row.title = it }
         body.query?.let { row.query = it.trim() }
         body.alert?.let { row.alert = it }
+        body.alertPush?.let { row.alertPush = it }
         applyScope(row, body)
         return savedSearches.save(row).toJson()
     }

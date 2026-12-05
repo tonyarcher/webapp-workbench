@@ -117,6 +117,23 @@ function notificationRoute(route) {
     return NOTIFICATION_ROUTES.includes(path) ? path : null;
 }
 
+// Server Web Push (F3). Payloads carry counts and an app route only; the
+// route passes the same allow-list as notification clicks.
+self.addEventListener('push', (event) => {
+    let payload = {};
+    try {
+        payload = event.data ? event.data.json() : {};
+    } catch {
+        payload = {};
+    }
+    const title = typeof payload.title === 'string' && payload.title ? payload.title : 'Times Up';
+    const route = notificationRoute(payload.data && payload.data.route) || '/alerts';
+    const body = typeof payload.body === 'string' ? payload.body : '';
+    const tag = typeof payload.tag === 'string' ? payload.tag : 'times-up-push';
+    const icon = new URL('icon-192.png', self.registration.scope).href;
+    event.waitUntil(self.registration.showNotification(title, { body, tag, data: { route }, icon, badge: icon }));
+});
+
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
     // A dismiss action (or a platform that reports no action) closes without

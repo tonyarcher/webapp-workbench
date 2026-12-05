@@ -35,24 +35,25 @@ export class FeedMenu extends HTMLElement {
         if (!this.root) return;
         const open = this.open && this.feed !== null;
         this.root.replaceChildren();
-        if (!open) return;
-        const actions = document.createElement('div');
-        actions.className = 'actions';
-        const refresh = document.createElement('button');
-        refresh.className = 'action';
-        refresh.textContent = 'Refresh feed';
-        refresh.addEventListener('click', () =>
-            this.dispatchEvent(new CustomEvent('refresh', { bubbles: true, composed: true })),
-        );
-        actions.appendChild(refresh);
-        const del = document.createElement('button');
-        del.className = 'action danger';
-        del.textContent = 'Unfollow';
-        del.addEventListener('click', () =>
-            this.dispatchEvent(new CustomEvent('delete', { bubbles: true, composed: true })),
-        );
-        actions.appendChild(del);
-        this.root.appendChild(actions);
+        if (open) {
+            const actions = document.createElement('div');
+            actions.className = 'actions';
+            const refresh = document.createElement('button');
+            refresh.className = 'action';
+            refresh.textContent = 'Refresh feed';
+            refresh.addEventListener('click', () =>
+                this.dispatchEvent(new CustomEvent('refresh', { bubbles: true, composed: true })),
+            );
+            actions.appendChild(refresh);
+            const del = document.createElement('button');
+            del.className = 'action danger';
+            del.textContent = 'Unfollow';
+            del.addEventListener('click', () =>
+                this.dispatchEvent(new CustomEvent('delete', { bubbles: true, composed: true })),
+            );
+            actions.appendChild(del);
+            this.root.appendChild(actions);
+        }
         syncMenuPopover(this.root, open, this._anchor, () =>
             this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true })),
         );

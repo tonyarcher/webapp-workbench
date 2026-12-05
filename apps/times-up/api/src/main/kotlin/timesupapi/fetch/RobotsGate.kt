@@ -7,6 +7,7 @@ import java.time.Instant
 import java.util.Locale
 
 private const val CACHE_TTL_MINUTES = 60L
+private const val MAX_CRAWL_SLEEP_MS = 10_000L
 private const val MAX_ROBOTS_BYTES = 100_000
 private const val CLIENT_ERROR_MIN = 400
 private const val CLIENT_ERROR_MAX = 499
@@ -25,6 +26,7 @@ class RobotsGate(
     private val fetcher: RobotsFetcher,
     private val clock: Clock = Clock.systemUTC(),
     private val sleeper: (Long) -> Unit = Thread::sleep,
+    private val maxSleepMs: Long = MAX_CRAWL_SLEEP_MS,
 ) {
     private val cache = mutableMapOf<String, CachedPolicy>()
     private val lastRequest = mutableMapOf<String, Instant>()
@@ -37,7 +39,9 @@ class RobotsGate(
         val now = clock.instant()
         val remaining =
             lastRequest[origin]?.let { policy.crawlDelayMs - (now.toEpochMilli() - it.toEpochMilli()) } ?: 0L
-        if (remaining > 0L) sleeper(remaining)
+        // Publisher crawl delays are unbounded; cap the nap so one slow origin
+        // cannot pin a request thread for minutes.
+        if (remaining > 0L) sleeper(minOf(remaining, maxSleepMs))
         lastRequest[origin] = clock.instant()
         return true
     }

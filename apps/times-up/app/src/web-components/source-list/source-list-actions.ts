@@ -8,6 +8,7 @@ import {
     reorderFolders,
     setFeedFolderMembership,
     setSavedSearchAlert,
+    setSavedSearchAlertPush,
     syncAllFeeds,
 } from '../../mutations';
 import {
@@ -97,24 +98,20 @@ export function folderMenuUnreadOnlyAction(host: ActionHost, e: Event): void {
     );
 }
 
-export function folderMenuShadowAction(host: ActionHost, e: Event): void {
-    const folder = host.folderMenuFolder();
-    if (!folder) return;
-    const enabled = (e as CustomEvent<boolean>).detail;
-    const next = { ...host.interestingShadow };
+export function interestingIncludeAction(host: ActionHost, folderId: string, enabled: boolean): void {
     const ordered = orderedInterestingFolderIds(
         host.interestingShadow,
         host.libraryData.folders,
         host.interestingOrder,
     );
+    const next = { ...host.interestingShadow };
     let nextOrder = host.interestingOrder;
     if (enabled) {
-        next[folder.id] = true;
-        if (!ordered.includes(folder.id)) nextOrder = [...ordered, folder.id];
-        else nextOrder = ordered;
+        next[folderId] = true;
+        nextOrder = ordered.includes(folderId) ? ordered : [...ordered, folderId];
     } else {
-        delete next[folder.id];
-        nextOrder = ordered.filter((id) => id !== folder.id);
+        delete next[folderId];
+        nextOrder = ordered.filter((id) => id !== folderId);
     }
     host.interestingShadow = next;
     host.interestingOrder = nextOrder;
@@ -220,6 +217,13 @@ export async function savedSearchMenuToggleAlertAction(host: ActionHost): Promis
     closeSavedSearchMenuAction(host);
     if (!search) return;
     await setSavedSearchAlert(search.id, !search.alert);
+}
+
+export async function savedSearchMenuToggleAlertPushAction(host: ActionHost): Promise<void> {
+    const search = host.savedSearchMenuSearch();
+    closeSavedSearchMenuAction(host);
+    if (!search) return;
+    await setSavedSearchAlertPush(search.id, search.alertPush === false);
 }
 
 export async function savedSearchMenuDeleteAction(host: ActionHost): Promise<void> {

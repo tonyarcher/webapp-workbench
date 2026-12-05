@@ -19,10 +19,11 @@ import {
 } from '../src/services/interesting-settings';
 import { loadFeedSort, saveFeedSort } from '../src/web-components/source-list/source-list-settings';
 import { loadTodaySettings } from '../src/services/today-settings';
+import { loadQuietHours } from '../src/services/quiet-hours';
 import { loadViewsOrder, saveViewsOrder } from '../src/services/views-order';
 import {
-    folderMenuShadowAction,
     folderMenuUnreadOnlyAction,
+    interestingIncludeAction,
 } from '../src/web-components/source-list/source-list-actions';
 import type { ActionHost } from '../src/web-components/source-list/source-list-actions';
 import { assert } from './smoke-assert';
@@ -66,6 +67,17 @@ assert(loadViewsOrder()[0] === 'today', 'views order applies');
 assert(loadHideReadByFolder()['f1'] === true, 'hide-read applies');
 assert(loadIgnoredFolders()['f9'] === false, 'ignored folders applies');
 assert(loadTodaySettings().perFolder === 3, 'today settings apply');
+assert(loadQuietHours().enabled === false, 'quiet hours absent from map stays default');
+const quietApplied = applySyncedSettings({
+    'quiet-hours': { enabled: true, startMinute: 1380, endMinute: 420, timeZone: 'America/Denver' },
+});
+assert(quietApplied.includes('quiet-hours'), 'quiet hours apply as a synced key');
+assert(loadQuietHours().startMinute === 1380, 'quiet start minute applies');
+assert(loadQuietHours().timeZone === 'America/Denver', 'quiet time zone applies');
+assert(
+    (collectSyncedSettings()['quiet-hours'] as Record<string, unknown>)['timeZone'] === 'America/Denver',
+    'collect reads back the quiet zone',
+);
 
 // ---- collect reads back what the savers wrote ----
 saveFeedSort('alpha');
@@ -83,10 +95,10 @@ const menuHost = {
     interestingOrder: [],
     folderMenuFolder: () => ({ id: 'f1', title: 'Tech' }),
 } as unknown as ActionHost;
-folderMenuShadowAction(menuHost, new CustomEvent('shadow-change', { detail: true }));
+interestingIncludeAction(menuHost, 'f1', true);
 assert(menuHost.interestingShadow['f1'] === true, 'enabling Interesting sticks on');
 assert(JSON.parse(mem.get('times-up:interesting-shadow') ?? '{}')['f1'] === true, 'enabling Interesting persists');
-folderMenuShadowAction(menuHost, new CustomEvent('shadow-change', { detail: false }));
+interestingIncludeAction(menuHost, 'f1', false);
 assert(!('f1' in menuHost.interestingShadow), 'disabling Interesting sticks off');
 assert(!('f1' in JSON.parse(mem.get('times-up:interesting-shadow') ?? '{}')), 'disabling Interesting persists off');
 folderMenuUnreadOnlyAction(menuHost, new CustomEvent('unread-only-change', { detail: false }));
@@ -104,10 +116,93 @@ for (const key of [
     'times-up:today-settings',
     'times-up:hide-read-by-folder',
     'times-up:ignored-folders',
+    'times-up:quiet-hours',
 ]) {
     assert(!mem.has(key), `clearing removes ${key}`);
 }
 assert(loadInterestingShadow()['f1'] !== true, 'cleared shadow reads back empty');
+
+// ---- a local change during a pull must not be clobbered by the stale response ----
+const {
+    scheduleSettingsPush,
+    hasPendingSettingsPush,
+    hasUnsyncedSettingsChange,
+    markSettingsSynced,
+    settingsGeneration,
+    withSettingsPushSuppressed,
+    cancelSettingsPush,
+    clearSettingsDirtyMarker,
+} = await import('../src/services/settings-push');
+const genBefore = settingsGeneration();
+assert(!hasPendingSettingsPush(), 'no push is pending before a local change');
+const priorWindow = (globalThis as { window?: unknown }).window;
+const priorDispatch = (globalThis as { dispatchEvent?: unknown }).dispatchEvent;
+(globalThis as { window?: unknown; dispatchEvent?: (e: Event) => boolean }).window = globalThis;
+(globalThis as { dispatchEvent?: (e: Event) => boolean }).dispatchEvent = () => true;
+try {
+    scheduleSettingsPush();
+    const genAfterChange = settingsGeneration();
+    assert(genAfterChange > genBefore, 'a local change bumps the settings generation');
+    assert(hasPendingSettingsPush(), 'a local change leaves a push pending');
+    assert(hasUnsyncedSettingsChange(), 'a local change is marked unsynced');
+
+    // The pull path applies server state under suppression so it cannot push back.
+    withSettingsPushSuppressed(() => {
+        applySyncedSettings({ 'interesting-shadow': { stale: true } });
+        scheduleSettingsPush(); // would push back if not suppressed
+    });
+    assert(settingsGeneration() === genAfterChange, 'suppressed apply does not bump generation or schedule push-back');
+    assert(hasPendingSettingsPush(), 'suppressed apply leaves the original pending push intact');
+
+    // In-flight push window: timer is gone but push not confirmed yet.
+    cancelSettingsPush();
+    assert(!hasPendingSettingsPush(), 'cancelled timer clears the pending push timer');
+    assert(hasUnsyncedSettingsChange(), 'unsynced marker survives the in-flight push window');
+    assert(localStorage.getItem('times-up:settings-dirty') === '1', 'dirty marker persists in localStorage for reload');
+
+    // Failed push leaves the dirty marker so a later pull cannot overwrite it.
+    // (markSettingsSynced not called)
+    assert(hasUnsyncedSettingsChange(), 'failed/unfinished push leaves local change unsynced');
+
+    // A successful push of the latest generation clears the dirty marker.
+    markSettingsSynced(genAfterChange);
+    assert(!hasUnsyncedSettingsChange(), 'successful push clears the unsynced marker');
+    assert(
+        localStorage.getItem('times-up:settings-dirty') === null,
+        'successful push clears the persisted dirty marker',
+    );
+
+    // A stale success (older generation) must not clear a newer unsynced change.
+    scheduleSettingsPush();
+    const genNewer = settingsGeneration();
+    cancelSettingsPush();
+    markSettingsSynced(genAfterChange);
+    assert(hasUnsyncedSettingsChange(), 'stale push success does not clear a newer local change');
+    markSettingsSynced(genNewer);
+    assert(!hasUnsyncedSettingsChange(), 'latest push success clears the newer local change');
+
+    // Sign-out/reset clears stale dirty state.
+    scheduleSettingsPush();
+    cancelSettingsPush();
+    assert(hasUnsyncedSettingsChange(), 'dirty marker set before reset');
+    clearSettingsDirtyMarker();
+    assert(!hasUnsyncedSettingsChange(), 'reset clears unsynced marker');
+    assert(localStorage.getItem('times-up:settings-dirty') === null, 'reset clears persisted dirty marker');
+} finally {
+    cancelSettingsPush(); // drop any pending timer so later cleanup doesn't trigger a late push
+    if (priorWindow === undefined) delete (globalThis as { window?: unknown }).window;
+    else (globalThis as { window?: unknown }).window = priorWindow;
+    if (priorDispatch === undefined) delete (globalThis as { dispatchEvent?: unknown }).dispatchEvent;
+    else (globalThis as { dispatchEvent?: unknown }).dispatchEvent = priorDispatch;
+}
+
+// ---- reload reconciliation: persisted marker alone means unsynced ----
+clearSettingsDirtyMarker();
+localStorage.setItem('times-up:settings-dirty', '1');
+assert(hasUnsyncedSettingsChange(), 'persisted dirty marker alone blocks stale pull on reload');
+markSettingsSynced(settingsGeneration());
+assert(!hasUnsyncedSettingsChange(), 'successful push clears persisted reload marker');
+assert(localStorage.getItem('times-up:settings-dirty') === null, 'reload marker removed after sync');
 
 // ---- the transport never throws; offline just warns and retries later ----
 await pushSettingsNow();

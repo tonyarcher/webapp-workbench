@@ -128,6 +128,11 @@ services:
             # TypeSafe decision-model key for front-page ranking
             # (AI_PROVIDER=decision). Empty by default; the real value stays
             # in the untracked deploy/.env.
+            # Web Push VAPID keypair (F3). Per-deployment secrets in the
+            # untracked deploy/.env; empty disables server push.
+            VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+            VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+            VAPID_SUBJECT: ${VAPID_SUBJECT:-}
             TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
             # Article text lives in the object store (Q1 slice 3, P12).
             # Bodies and full excerpts are gzip objects; Postgres keeps the

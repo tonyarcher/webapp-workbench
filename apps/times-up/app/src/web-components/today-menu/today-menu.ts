@@ -29,17 +29,18 @@ export class TodayMenu extends HTMLElement {
         if (!this.root) return;
         const open = this.open;
         this.root.replaceChildren();
-        if (!open) return;
-        const actions = document.createElement('div');
-        actions.className = 'actions';
-        const close = document.createElement('button');
-        close.className = 'action';
-        close.textContent = 'Close';
-        close.addEventListener('click', () =>
-            this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true })),
-        );
-        actions.appendChild(close);
-        this.root.appendChild(actions);
+        if (open) {
+            const actions = document.createElement('div');
+            actions.className = 'actions';
+            const close = document.createElement('button');
+            close.className = 'action';
+            close.textContent = 'Close';
+            close.addEventListener('click', () =>
+                this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true })),
+            );
+            actions.appendChild(close);
+            this.root.appendChild(actions);
+        }
         syncMenuPopover(this.root, open, this._anchor, () =>
             this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true })),
         );

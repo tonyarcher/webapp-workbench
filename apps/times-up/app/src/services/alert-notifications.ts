@@ -10,8 +10,8 @@
 // never carries an article title, body, URL, token, or user id: the reader
 // opens the rows in the app to see what matched.
 //
-// A real push channel is F3's job. Until then a closed tab gets nothing, and
-// this module does not pretend otherwise.
+// Server Web Push (F3, services/web-push.ts) covers closed tabs on subscribed
+// devices; this module covers the open-tab foreground.
 
 import { fetchAlerts } from './api-alerts';
 import { safeLocalStorage } from './local-storage';
@@ -36,6 +36,7 @@ export interface AlertNotificationPayload {
 export interface AlertGroupLike {
     id: string;
     hits: ReadonlyArray<unknown>;
+    alertPush?: boolean;
 }
 
 function validCount(value: unknown): number {
@@ -161,7 +162,8 @@ export async function runAlertCheck(deps: AlertCheckDeps): Promise<AlertCheckRes
     } catch {
         return 'failed';
     }
-    const current = alertHitCounts(groups);
+    const pushGroups = groups.filter((g) => g.alertPush !== false);
+    const current = alertHitCounts(pushGroups);
     if (gate === 'focused') {
         saveAlertSnapshot(current, storage);
         return 'focused';

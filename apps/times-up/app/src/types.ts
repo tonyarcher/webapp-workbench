@@ -15,6 +15,7 @@ export interface SavedSearch {
     createdAt: number;
     unread: number;
     alert?: boolean | undefined;
+    alertPush?: boolean | undefined;
 }
 
 export interface Feed {

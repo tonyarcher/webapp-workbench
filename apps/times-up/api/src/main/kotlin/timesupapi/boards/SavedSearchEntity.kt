@@ -27,4 +27,6 @@ class SavedSearchEntity(
     @Column(name = "created_at")
     var createdAt: Instant = Instant.now(),
     var alert: Boolean = false,
+    @Column(name = "alert_push", nullable = false)
+    var alertPush: Boolean = true,
 )

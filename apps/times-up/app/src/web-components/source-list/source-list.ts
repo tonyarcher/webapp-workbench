@@ -10,6 +10,7 @@ import type { Feed, FeedSort, Folder, SavedSearch, View } from '../../types';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
 import '../feed-list-menu/feed-list-menu';
 import '../folder-menu/folder-menu';
+import '../interesting-menu/interesting-menu';
 import '../saved-search-menu/saved-search-menu';
 import '../today-menu/today-menu';
 import styles from './source-list.css?inline';
@@ -52,7 +53,7 @@ interface Library {
 }
 
 function menuNodes(menus: SourceListMenus): HTMLElement[] {
-    return [menus.feed, menus.folder, menus.savedSearch, menus.feedList, menus.today];
+    return [menus.feed, menus.folder, menus.savedSearch, menus.feedList, menus.today, menus.interesting];
 }
 
 /**
@@ -94,6 +95,8 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
     declare savedSearchMenuAnchor: MenuAnchor | null;
     declare todayMenuOpen: boolean;
     declare todayMenuAnchor: MenuAnchor | null;
+    declare interestingMenuOpen: boolean;
+    declare interestingMenuAnchor: MenuAnchor | null;
     declare todaySettings: TodaySettings;
 
     private hideTimer: number | null = null;
@@ -411,7 +414,6 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
         this.collapsed = { ...this.collapsed, __interesting__: !this.collapsed['__interesting__'] };
         saveCollapsed(this.collapsed);
     }
-
     onDragStart(e: DragEvent, kind: 'folder' | 'feed' | 'savedSearch' | 'interesting' | 'view', id: string) {
         handleDragStart(this as never, e, kind, id);
     }

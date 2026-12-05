@@ -21,6 +21,8 @@ export interface MenuHost {
     feedListMenuAnchor: MenuAnchor | null;
     todayMenuOpen: boolean;
     todayMenuAnchor: MenuAnchor | null;
+    interestingMenuOpen: boolean;
+    interestingMenuAnchor: MenuAnchor | null;
 }
 
 export function openFeedMenuAction(host: MenuHost, feed: Feed, e: MouseEvent): void {
@@ -100,4 +102,16 @@ export function openTodayMenuAction(host: MenuHost, e: MouseEvent): void {
     if (host.todayMenuOpen) {
         host.todayMenuAnchor = anchorFromEvent(e);
     }
+}
+
+export function openInterestingMenuAction(host: MenuHost, e: MouseEvent): void {
+    e.stopPropagation();
+    host.interestingMenuOpen = !host.interestingMenuOpen;
+    if (host.interestingMenuOpen) {
+        host.interestingMenuAnchor = anchorFromEvent(e);
+    }
+}
+
+export function closeInterestingMenuAction(host: MenuHost): void {
+    host.interestingMenuOpen = false;
 }

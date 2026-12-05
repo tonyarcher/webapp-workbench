@@ -7,11 +7,14 @@
 // because treating it as all day would silently mute every alert.
 
 import { safeLocalStorage } from './local-storage';
+import { scheduleSettingsPush } from './settings-push';
 
 export interface QuietHours {
     enabled: boolean;
     startMinute: number;
     endMinute: number;
+    /** IANA zone the wall-clock minutes belong to; synced for server push. */
+    timeZone?: string;
 }
 
 export const QUIET_HOURS_KEY = 'times-up:quiet-hours';
@@ -38,6 +41,7 @@ export function parseQuietHours(raw: string | null): QuietHours {
             enabled: parsed.enabled === true,
             startMinute: validMinute(parsed.startMinute, DEFAULT_QUIET_HOURS.startMinute),
             endMinute: validMinute(parsed.endMinute, DEFAULT_QUIET_HOURS.endMinute),
+            ...(typeof parsed.timeZone === 'string' && parsed.timeZone ? { timeZone: parsed.timeZone } : {}),
         };
     } catch {
         return { ...DEFAULT_QUIET_HOURS };
@@ -80,6 +84,15 @@ export function loadQuietHours(storage?: Storage | null): QuietHours {
     }
 }
 
+/** This device's IANA zone, synced so the server can apply the same window. */
+export function localTimeZone(): string {
+    try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    } catch {
+        return 'UTC';
+    }
+}
+
 export function saveQuietHours(prefs: QuietHours, storage?: Storage | null): void {
     const store = storage === undefined ? safeLocalStorage() : storage;
     if (!store) return;
@@ -90,9 +103,11 @@ export function saveQuietHours(prefs: QuietHours, storage?: Storage | null): voi
                 enabled: prefs.enabled === true,
                 startMinute: validMinute(prefs.startMinute, DEFAULT_QUIET_HOURS.startMinute),
                 endMinute: validMinute(prefs.endMinute, DEFAULT_QUIET_HOURS.endMinute),
+                timeZone: prefs.timeZone || localTimeZone(),
             }),
         );
     } catch {
         // A full or blocked store keeps the in-memory value for this page.
     }
+    scheduleSettingsPush();
 }

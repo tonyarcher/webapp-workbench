@@ -93,14 +93,14 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
 
 ## Workflow
 
-1. Read this file and the workspace `AGENTS.md`. Make a focused change.
-2. Bug fixes: add a failing regression test with the fix. Core / data / API / service
+1. Read this file and the workspace `AGENTS.md`. Deploy the affected app(s) to local Docker first (`python deploy.py --local <app...>`), then verify the baseline before changing code.
+2. Make a focused change. Bug fixes: add a failing regression test with the fix. Core / data / API / service
    changes need new or extended tests in that workspace.
 3. Verify only the workspace you touched: `npm test`, then `npm run build` (or `npm run verify`
    when the app has it). Run `python tools/verify.py --changed`, or repeat
    `python tools/verify.py --module apps/<app>` for each touched module. Do not run bare
    `python tools/verify.py`; scoped verification is both the fast check and the final gate.
-   Then `git diff --check`.
+   Then `git diff --check`. Deploy locally and verify the changed behavior in Chrome when the task touches UI, deploy, or runtime behavior.
 4. Dispatch the `review` subagent on the **full uncommitted diff** (including untracked files).
    Fix blocking findings and re-dispatch until `APPROVE`. The reviewer does not edit or commit.
    The reviewer has a small step budget, so a large diff exhausts it before it reaches a verdict.
@@ -113,7 +113,7 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
    repository-wide scan. After that final scoped verification,
    jev-gate (when required), and `review` returns `APPROVE`, create a conventional commit
    (`feat:`, `fix:`, `chore:`, `test:`, `docs:`, `refactor:`). Stage files explicitly.
-   Do not push, deploy, or ship unless the user explicitly asks. Keep fixing and re-reviewing
+   Do not push, deploy, or ship unless the user explicitly asks. When asked to ship: push to GitHub, then deploy to prod (`python deploy.py <app...>` without `--local`, unless the user specifies a target). Keep fixing and re-reviewing
    until `APPROVE` before committing. Do not dismiss a blocking failure as pre-existing to avoid
    fixing it; if it blocks a gate, the build, or CI, fix it or escalate with evidence. Never use
    `git push --no-verify`. If the user explicitly overrides (for example, says to deploy or

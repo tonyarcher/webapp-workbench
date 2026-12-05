@@ -23,10 +23,11 @@ export const queryClient = new QueryClient({
         queries: {
             staleTime: 30_000,
             gcTime: 5 * 60_000,
-            // The server is the source of truth and mutates outside any
-            // client event (poller ingests), so counts must refresh when
-            // the user returns to the tab.
-            refetchOnWindowFocus: true,
+            // No refetch on focus: switching windows or devtools panes used
+            // to re-fire every active query and look like constant polling.
+            // Freshness still comes from the 60s library/counts interval,
+            // the 5-minute foreground sync, and explicit refreshes.
+            refetchOnWindowFocus: false,
             retry: 1,
         },
     },

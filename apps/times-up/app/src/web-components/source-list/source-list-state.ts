@@ -85,4 +85,6 @@ export function initMenuState(host: SourceList): void {
     defineReactive(host, 'savedSearchMenuAnchor', null as MenuAnchor | null);
     defineReactive(host, 'todayMenuOpen', false);
     defineReactive(host, 'todayMenuAnchor', null as MenuAnchor | null);
+    defineReactive(host, 'interestingMenuOpen', false);
+    defineReactive(host, 'interestingMenuAnchor', null as MenuAnchor | null);
 }

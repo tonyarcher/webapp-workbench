@@ -392,6 +392,7 @@ export class ShellDom {
         if (this.view && this.viewKey === key) return;
         const next = document.createElement(tag);
         next.addEventListener('open-article', this.host.onOpenArticle);
+        next.addEventListener('open-cluster-member', this.host.onOpenClusterMember);
         if (tag === 'board-view') attachBoardId(next, route);
         if (tag === 'shared-board-view') attachSharedToken(next, route);
         if (this.view) this.main.replaceChild(next, this.view);
