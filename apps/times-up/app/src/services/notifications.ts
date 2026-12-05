@@ -77,14 +77,27 @@ interface NotificationWithOptions extends NotificationOptions {
  * through the page constructor otherwise. Returns false when the browser has
  * not granted permission or refused to display it.
  */
+function notificationIconUrl(): string {
+    try {
+        return `${import.meta.env.BASE_URL}icon-192.png`;
+    } catch {
+        return 'icon-192.png';
+    }
+}
+
 export async function showNotification(title: string, options: NotificationOptions): Promise<boolean> {
     const api = notificationApi();
     if (!api || api.permission !== 'granted') return false;
+    const withIcon: NotificationOptions = {
+        icon: notificationIconUrl(),
+        badge: notificationIconUrl(),
+        ...options,
+    };
     const registration = await serviceWorkerRegistration();
     if (registration) {
         try {
             const opts: NotificationWithOptions = {
-                ...options,
+                ...withIcon,
                 actions: (options as NotificationWithOptions).actions ?? NOTIFICATION_ACTIONS,
             };
             await registration.showNotification(title, opts as NotificationOptions);
@@ -94,7 +107,7 @@ export async function showNotification(title: string, options: NotificationOptio
         }
     }
     try {
-        new api(title, options);
+        new api(title, withIcon);
         return true;
     } catch {
         return false;

@@ -130,7 +130,8 @@ self.addEventListener('push', (event) => {
     const route = notificationRoute(payload.data && payload.data.route) || '/alerts';
     const body = typeof payload.body === 'string' ? payload.body : '';
     const tag = typeof payload.tag === 'string' ? payload.tag : 'times-up-push';
-    event.waitUntil(self.registration.showNotification(title, { body, tag, data: { route } }));
+    const icon = new URL('icon-192.png', self.registration.scope).href;
+    event.waitUntil(self.registration.showNotification(title, { body, tag, data: { route }, icon, badge: icon }));
 });
 
 self.addEventListener('notificationclick', (event) => {
