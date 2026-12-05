@@ -27,9 +27,9 @@ private const val FINAL_RECORD = 2
 private const val UNCOMPRESSED_PREFIX: Byte = 4
 
 /**
- * RFC 8291 aes128gcm encryption. The previous library sender derived keys
- * with the legacy draft label "WebPush: info" instead of RFC 8291's
- * "WebPushInfo", so browsers derived different keys and dropped messages.
+ * RFC 8291 aes128gcm encryption. Key derivation uses the context string
+ * "WebPush: info" (RFC 8291 section 3.3); browsers drop messages derived
+ * with any other label.
  */
 object PushCrypto {
     fun encrypt(payload: ByteArray, clientPublic: ByteArray, authSecret: ByteArray): ByteArray {
@@ -87,7 +87,7 @@ object PushCrypto {
     }
 
     private fun webPushInfo(clientPublic: ByteArray, serverPublic: ByteArray): ByteArray =
-        "WebPushInfo".toByteArray() + 0.toByte() + clientPublic + serverPublic
+        "WebPush: info".toByteArray() + 0.toByte() + clientPublic + serverPublic
 
     private fun recordSizeBytes(): ByteArray = java.nio.ByteBuffer.allocate(Int.SIZE_BYTES).putInt(RECORD_SIZE).array()
 

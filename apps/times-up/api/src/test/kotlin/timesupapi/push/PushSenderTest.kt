@@ -115,7 +115,7 @@ class PushSenderTest {
         val serverPubBytes = body.copyOfRange(21, 86)
         val ciphertext = body.copyOfRange(86, body.size)
         val shared = sharedSecret(client, serverPubBytes)
-        val info = "WebPushInfo".toByteArray() + byteArrayOf(0) + publicBytes(client) + serverPubBytes
+        val info = "WebPush: info".toByteArray() + byteArrayOf(0) + publicBytes(client) + serverPubBytes
         val ikm = hkdf(lastAuthSecret, shared, info, 32)
         val cek = hkdf(salt, ikm, "Content-Encoding: aes128gcm".toByteArray() + byteArrayOf(0), 16)
         val nonce = hkdf(salt, ikm, "Content-Encoding: nonce".toByteArray() + byteArrayOf(0), 12)
