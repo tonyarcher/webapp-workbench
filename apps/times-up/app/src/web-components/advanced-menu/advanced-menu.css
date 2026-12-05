@@ -47,6 +47,17 @@
     margin: 0;
 }
 
+.filter select {
+    margin-left: auto;
+    background: var(--panel-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 4px;
+    font: inherit;
+    font-size: 13px;
+}
+
 .mark-options {
     display: flex;
     flex-direction: column;

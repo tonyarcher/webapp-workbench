@@ -1,5 +1,8 @@
 import type { MenuAnchor } from '../feed-menu/feed-menu';
+import { CATCH_UP_BUDGETS } from '../../services/catch-up';
 import styles from './advanced-menu.css?inline';
+
+const PAGE_SIZE_OPTIONS: readonly number[] = [5, 10, 20, 50, 100, 500];
 
 const HOUR = 3_600_000;
 
@@ -21,6 +24,8 @@ export class AdvancedMenu extends HTMLElement {
     private _markOnScroll = false;
     private _scopeLabel = '';
     private _marking = false;
+    private _pageSize = 50;
+    private _catchUpBudget = 5;
     private menuEl: HTMLDivElement | null = null;
 
     get open(): boolean {
@@ -73,6 +78,24 @@ export class AdvancedMenu extends HTMLElement {
     set scopeLabel(value: string) {
         if (this._scopeLabel === value) return;
         this._scopeLabel = value;
+        if (this.isConnected) this.render();
+    }
+
+    get pageSize(): number {
+        return this._pageSize;
+    }
+    set pageSize(value: number) {
+        if (this._pageSize === value) return;
+        this._pageSize = value;
+        if (this.isConnected) this.render();
+    }
+
+    get catchUpBudget(): number {
+        return this._catchUpBudget;
+    }
+    set catchUpBudget(value: number) {
+        if (this._catchUpBudget === value) return;
+        this._catchUpBudget = value;
         if (this.isConnected) this.render();
     }
 
@@ -156,7 +179,70 @@ export class AdvancedMenu extends HTMLElement {
 
     private render(): void {
         if (!this.menuEl) return;
-        this.menuEl.replaceChildren(this.renderFilter(), this.renderMark(), this.renderDefaults());
+        this.menuEl.replaceChildren(
+            this.renderDisplay(),
+            this.renderFilter(),
+            this.renderMark(),
+            this.renderDefaults(),
+        );
+    }
+
+    private labeledSelect(
+        labelText: string,
+        ariaLabel: string,
+        value: number,
+        options: ReadonlyArray<readonly [string, string]>,
+        onChange: (value: number) => void,
+    ): HTMLLabelElement {
+        const label = document.createElement('label');
+        label.className = 'filter';
+        const text = document.createElement('span');
+        text.textContent = labelText;
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', ariaLabel);
+        for (const [val, textOf] of options) {
+            const option = document.createElement('option');
+            option.value = val;
+            option.textContent = textOf;
+            select.appendChild(option);
+        }
+        select.value = String(value);
+        select.addEventListener('change', (e) => onChange(Number((e.target as HTMLSelectElement).value)));
+        label.append(text, select);
+        return label;
+    }
+
+    private renderDisplay(): HTMLElement {
+        const section = document.createElement('div');
+        section.className = 'section';
+        const h = document.createElement('h3');
+        h.textContent = 'Display';
+        section.appendChild(h);
+        section.appendChild(
+            this.labeledSelect(
+                'Articles at a time',
+                'Articles shown at a time',
+                this._pageSize,
+                PAGE_SIZE_OPTIONS.map((n) => [String(n), String(n)] as const),
+                (value) =>
+                    this.dispatchEvent(
+                        new CustomEvent('page-size-change', { detail: value, bubbles: true, composed: true }),
+                    ),
+            ),
+        );
+        section.appendChild(
+            this.labeledSelect(
+                'Catch-up minutes',
+                'Catch-up minutes',
+                this._catchUpBudget,
+                CATCH_UP_BUDGETS.map((m) => [String(m), `${m} min`] as const),
+                (value) =>
+                    this.dispatchEvent(
+                        new CustomEvent('catchup-budget-change', { detail: value, bubbles: true, composed: true }),
+                    ),
+            ),
+        );
+        return section;
     }
 
     private renderFilter(): HTMLElement {
