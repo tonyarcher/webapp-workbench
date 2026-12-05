@@ -5,6 +5,9 @@ import { domainOf, formatDate, readMinutes } from '../../util';
 import type { Article, RowHighlight } from '../../types';
 import { whyLineFor, worthMinutesVerdict } from './article-view-helpers';
 import { el, appendAll } from './article-view-dom';
+import { bodyLoadStatus } from '../../services/body-load';
+import { VideoHeader } from '../video-header/video-header';
+import type { ArticleVideo } from '../../services/video';
 
 /**
  * State and handlers the content builders read. The component passes itself
@@ -106,4 +109,40 @@ export function buildHighlightsToggle(host: ArticleViewContentHost): Node[] {
     toggle.setAttribute('aria-pressed', 'false');
     toggle.addEventListener('click', () => host.onToggleKeyLines());
     return [toggle];
+}
+
+/** Load-status line, optional embedded video, and sanitized article body. */
+export function buildContentNodes(
+    a: Article,
+    body: string,
+    video: ArticleVideo | undefined,
+    bodyLoading: boolean,
+): Node[] {
+    const nodes: Node[] = [];
+    const loadStatus = bodyLoadStatus(a, bodyLoading);
+    if (loadStatus.text) {
+        const status = el('p', 'body-status', loadStatus.text);
+        status.setAttribute('role', 'status');
+        if (loadStatus.busy) status.setAttribute('aria-busy', 'true');
+        nodes.push(status);
+    }
+    if (video) {
+        const header = document.createElement('video-header') as VideoHeader;
+        header.className = 'expanded-video';
+        header.mode = 'embed';
+        header.video = video;
+        header.videoTitle = a.title;
+        nodes.push(header);
+    }
+    if (body) {
+        const content = el('div', 'content');
+        // sanitized: body is sanitizeHtml(a.content), computed by the caller.
+        content.innerHTML = body;
+        nodes.push(content);
+    } else if (a.summary) {
+        nodes.push(el('div', 'content', a.summary));
+    } else {
+        nodes.push(el('p', 'content', 'No content available for this article.'));
+    }
+    return nodes;
 }

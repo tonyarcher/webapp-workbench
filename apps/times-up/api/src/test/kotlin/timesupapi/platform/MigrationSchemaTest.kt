@@ -124,4 +124,21 @@ class MigrationSchemaTest {
         assertFalse(sql.contains("url"))
         assertFalse(sql.contains("title"))
     }
+
+    @Test
+    fun userSettingsAreUniquePerKey() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V49__user_settings.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("user_settings"))
+        assertTrue(sql.contains("UNIQUE (user_id, setting_key)"))
+    }
+
+    @Test
+    fun userNotesAreUniquePerArticle() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V55__user_notes.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("user_notes"))
+        assertTrue(sql.contains("unique (user_id, article_id)"))
+        assertTrue(sql.contains("updated_at"))
+    }
 }

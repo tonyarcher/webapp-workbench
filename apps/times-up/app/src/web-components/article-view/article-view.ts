@@ -1,5 +1,4 @@
 import { sanitizeHtml, safeHttpUrl } from '../../services/parser';
-import { bodyLoadStatus } from '../../services/body-load';
 import { articleVideo } from '../../services/video';
 import {
     beginArticleProgress,
@@ -14,7 +13,14 @@ import { isSnapshotArticle } from '../../services/saved-queue';
 import type { ArticleKeyword } from '../../services/keywords';
 import { areHighlightsEnabled } from '../../services/highlights';
 import { applyArticleReaderMode, toggleArticleReaderMode } from './article-view-reader-mode';
-import { fetchArticleProvenance, type ArticleProvenance } from '../../services/api-provenance';
+import type { ArticleProvenance } from '../../services/api-provenance';
+import {
+    buildNoteSection,
+    refreshArticleNote as refreshArticleNoteAction,
+    resetArticleNoteState,
+    saveArticleNoteNow,
+    useServerNote,
+} from './article-view-notes';
 import { fetchArticleCluster } from '../../services/api-clusters';
 import { provenanceToMarkdown } from '../../services/provenance-export';
 import { toastError, toastInfo } from '../../services/toast';
@@ -23,7 +29,6 @@ import { stripTags } from '../../util';
 import { articleKeywords, copyText } from './article-view-helpers';
 import { recordUsage } from '../../services/usage';
 import { snoozeArticle, snoozeUntil, type SnoozeWindow } from '../../services/snooze';
-import { VideoHeader } from '../video-header/video-header';
 import { renderBoardPicker, renderSpeedReadOverlay } from './article-view-overlays';
 import { FeedFoldersMenu } from '../feed-folders-menu/feed-folders-menu';
 import type { MenuAnchor } from '../menu-popover';
@@ -39,6 +44,7 @@ import {
     buildTitle as buildTitleNodes,
     buildMeta as buildMetaNodes,
     buildKeyLines as buildKeyLinesNodes,
+    buildContentNodes,
 } from './article-view-content';
 import { buildProvenance as buildProvenanceNodes } from './article-view-provenance';
 import { ArticleClusterState, buildClusterLine } from './article-view-cluster';
@@ -57,6 +63,7 @@ import {
     onToggleKeyLines as onToggleKeyLinesAction,
     refreshKeyLines as refreshKeyLinesAction,
     ensureRichContent as ensureRichContentAction,
+    refreshProvenanceAction,
 } from './article-view-actions';
 
 export class ArticleView extends HTMLElement {
@@ -101,6 +108,13 @@ export class ArticleView extends HTMLElement {
     /** Extractive evidence for the open article; loaded on article change. */
     provenance: ArticleProvenance | null = null;
     provenanceLoading = false;
+    /** Synced per-article user note for the open article (H4). */
+    articleNoteBody = '';
+    articleNoteSavedBody = '';
+    articleNoteStatus = '';
+    articleNoteUpdatedAt = 0;
+    articleNoteConflict: string | null = null;
+    articleNoteConflictUpdatedAt = 0;
     /** Learned topic group; never read from article text at request time. */
     private readonly clusterState = new ArticleClusterState({
         articleId: () => this.article?.id ?? null,
@@ -253,6 +267,7 @@ export class ArticleView extends HTMLElement {
             this.keyLinesLoading = false;
             this.provenance = null;
             this.provenanceLoading = false;
+            resetArticleNoteState(this as never);
             this.clusterState.reset(null, null);
             this.bodyLoading = false;
             this.prevDeranked = false;
@@ -273,29 +288,34 @@ export class ArticleView extends HTMLElement {
                 void this.refreshProvenance();
                 void this.refreshCluster();
                 void this.refreshSavedState();
+                void this.refreshArticleNote();
             }
         }
         applyArticleReaderMode(this.article);
     }
 
-    private async refreshProvenance(): Promise<void> {
-        const id = this.article?.id;
-        if (!id) return;
-        this.provenanceLoading = true;
-        this.paint();
-        try {
-            const result = await fetchArticleProvenance(id);
-            if (!this.isConnected || this.article?.id !== id) return;
-            this.provenance = result;
-        } catch {
-            if (!this.isConnected || this.article?.id !== id) return;
-            this.provenance = null;
-        } finally {
-            if (this.isConnected && this.article?.id === id) {
-                this.provenanceLoading = false;
-                this.paint();
-            }
-        }
+    private refreshArticleNote(): Promise<void> {
+        return refreshArticleNoteAction(this as never);
+    }
+
+    onArticleNoteInput = (value: string): void => {
+        this.articleNoteBody = value;
+    };
+
+    onSaveArticleNote = (): void => {
+        void saveArticleNoteNow(this as never, this.articleNoteUpdatedAt);
+    };
+
+    onUseServerNote = (): void => {
+        useServerNote(this as never);
+    };
+
+    onKeepMineNote = (): void => {
+        void saveArticleNoteNow(this as never, this.articleNoteConflictUpdatedAt);
+    };
+
+    private refreshProvenance(): Promise<void> {
+        return refreshProvenanceAction(this as never);
     }
 
     private async refreshCluster(): Promise<void> {
@@ -367,31 +387,8 @@ export class ArticleView extends HTMLElement {
         appendAll(bodyDiv, buildClusterLine(this.clusterState));
         appendAll(bodyDiv, this.buildKeyLines());
         appendAll(bodyDiv, buildProvenanceNodes(this));
-        const loadStatus = bodyLoadStatus(a, this.bodyLoading);
-        if (loadStatus.text) {
-            const status = el('p', 'body-status', loadStatus.text);
-            status.setAttribute('role', 'status');
-            if (loadStatus.busy) status.setAttribute('aria-busy', 'true');
-            bodyDiv.appendChild(status);
-        }
-        if (video) {
-            const header = document.createElement('video-header') as VideoHeader;
-            header.className = 'expanded-video';
-            header.mode = 'embed';
-            header.video = video;
-            header.videoTitle = a.title;
-            bodyDiv.appendChild(header);
-        }
-        if (body) {
-            const content = el('div', 'content');
-            // sanitized: body is sanitizeHtml(a.content), computed above.
-            content.innerHTML = body;
-            bodyDiv.appendChild(content);
-        } else if (a.summary) {
-            bodyDiv.appendChild(el('div', 'content', a.summary));
-        } else {
-            bodyDiv.appendChild(el('p', 'content', 'No content available for this article.'));
-        }
+        appendAll(bodyDiv, buildContentNodes(a, body, video, this.bodyLoading));
+        appendAll(bodyDiv, buildNoteSection(this as never, a));
         nodes.push(bodyDiv);
 
         nodes.push(

@@ -650,3 +650,48 @@ h1 a:hover {
 .cluster-members li {
     margin: 3px 0;
 }
+
+.article-note {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+}
+.article-note h2 {
+    font-size: 1rem;
+    margin: 0 0 0.5rem;
+}
+.note-input {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 5rem;
+    padding: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+}
+.note-input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+.note-status {
+    margin: 0.375rem 0 0;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+.note-conflict {
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+}
+.note-conflict blockquote {
+    margin: 0.5rem 0;
+    white-space: pre-wrap;
+}
+.note-conflict-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
