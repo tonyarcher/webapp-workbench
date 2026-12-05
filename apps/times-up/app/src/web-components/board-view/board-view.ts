@@ -1,5 +1,6 @@
 import {
     fetchBoardEntries,
+    fetchBoardEvidence,
     searchBoard,
     reorderBoardEntries,
     removeFromBoard,
@@ -8,9 +9,15 @@ import {
     shareBoard,
 } from '../../services/api';
 import { recordUsage } from '../../services/usage';
-import { saveBoardNote } from '../../mutations';
+import {
+    removeBoardEvidencePin,
+    reorderBoardEvidencePins,
+    saveBoardEvidenceNote,
+    saveBoardNote,
+} from '../../mutations';
 import { domainOf, formatDate } from '../../util';
-import type { Article, BoardEntry } from '../../types';
+import type { Article, BoardEntry, BoardEvidencePin } from '../../types';
+import { buildEvidenceSection, evidenceExportLines } from './board-view-evidence';
 import styles from './board-view.css?inline';
 
 function toArticle(e: BoardEntry, boardId: string): Article {
@@ -38,6 +45,8 @@ export class BoardView extends HTMLElement {
     private q = '';
     private draggingIndex = -1;
     private entries: BoardEntry[] = [];
+    private pins: BoardEvidencePin[] = [];
+    private draggingPinIndex = -1;
     private shareOpen = false;
     private shareToken: string | null = null;
     private shareMessage = '';
@@ -61,6 +70,11 @@ export class BoardView extends HTMLElement {
             this.entries = await fetchBoardEntries(this.boardId);
         } catch {
             this.entries = [];
+        }
+        try {
+            this.pins = await fetchBoardEvidence(this.boardId);
+        } catch {
+            this.pins = [];
         }
         this.paint();
     }
@@ -135,6 +149,7 @@ export class BoardView extends HTMLElement {
             lines.push('---');
             lines.push('');
         }
+        lines.push(...evidenceExportLines(this.pins));
         const blob = new Blob([lines.join('\n')], { type: 'text/markdown' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -253,8 +268,47 @@ export class BoardView extends HTMLElement {
             });
             body.appendChild(ul);
         }
+        body.appendChild(
+            buildEvidenceSection({
+                pins: this.pins,
+                onPinDragStart: this.onPinDragStart,
+                onPinDrop: this.onPinDrop,
+                onRemovePin: this.onRemovePin,
+                onSavePinNote: this.onSavePinNote,
+            }),
+        );
         this.root.appendChild(body);
     }
+
+    onPinDragStart = (index: number): void => {
+        this.draggingPinIndex = index;
+    };
+
+    onPinDrop = async (index: number): Promise<void> => {
+        const from = this.draggingPinIndex;
+        if (from < 0 || from === index) {
+            this.draggingPinIndex = -1;
+            return;
+        }
+        const list = [...this.pins];
+        const [moved] = list.splice(from, 1);
+        if (moved) list.splice(index, 0, moved);
+        this.draggingPinIndex = -1;
+        await reorderBoardEvidencePins(
+            this.boardId,
+            list.map((x) => x.id),
+        );
+        await this.load();
+    };
+
+    onRemovePin = async (pin: BoardEvidencePin): Promise<void> => {
+        await removeBoardEvidencePin(this.boardId, pin.id);
+        await this.load();
+    };
+
+    onSavePinNote = (pin: BoardEvidencePin, note: string): void => {
+        void saveBoardEvidenceNote(this.boardId, pin.id, note);
+    };
 
     private shareUrl(token: string): string {
         const root = new URL(import.meta.env.BASE_URL, window.location.origin).toString();

@@ -13,7 +13,7 @@ import { isSnapshotArticle } from '../../services/saved-queue';
 import type { ArticleKeyword } from '../../services/keywords';
 import { areHighlightsEnabled } from '../../services/highlights';
 import { applyArticleReaderMode, toggleArticleReaderMode } from './article-view-reader-mode';
-import type { ArticleProvenance } from '../../services/api-provenance';
+import type { ArticleProvenance, EvidenceItem } from '../../services/api-provenance';
 import {
     buildNoteSection,
     refreshArticleNote as refreshArticleNoteAction,
@@ -64,6 +64,8 @@ import {
     refreshKeyLines as refreshKeyLinesAction,
     ensureRichContent as ensureRichContentAction,
     refreshProvenanceAction,
+    toggleEvidencePicker as toggleEvidencePickerAction,
+    pinEvidenceToBoard as pinEvidenceToBoardAction,
 } from './article-view-actions';
 
 export class ArticleView extends HTMLElement {
@@ -108,6 +110,8 @@ export class ArticleView extends HTMLElement {
     /** Extractive evidence for the open article; loaded on article change. */
     provenance: ArticleProvenance | null = null;
     provenanceLoading = false;
+    evidencePickerFor: string | null = null;
+    evidenceBoards: Board[] = [];
     /** Synced per-article user note for the open article (H4). */
     articleNoteBody = '';
     articleNoteSavedBody = '';
@@ -267,6 +271,8 @@ export class ArticleView extends HTMLElement {
             this.keyLinesLoading = false;
             this.provenance = null;
             this.provenanceLoading = false;
+            this.evidencePickerFor = null;
+            this.evidenceBoards = [];
             resetArticleNoteState(this as never);
             this.clusterState.reset(null, null);
             this.bodyLoading = false;
@@ -339,6 +345,12 @@ export class ArticleView extends HTMLElement {
         this.feedFoldersMenu.anchor = anchor;
         this.feedFoldersMenu.open = true;
     }
+
+    onToggleEvidencePicker = (item: EvidenceItem): void => toggleEvidencePickerAction(this as never, item);
+
+    onPinEvidence = (board: Board, item: EvidenceItem): void => {
+        void pinEvidenceToBoardAction(this as never, board, item);
+    };
 
     onCopyProvenance = (): void => {
         const data = this.provenance;

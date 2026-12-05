@@ -1,4 +1,4 @@
-import type { Board, BoardEntry, SharedBoard } from '../types';
+import type { Board, BoardEntry, BoardEvidencePin, SharedBoard } from '../types';
 import { API_VERSION, API_VERSION_HEADER, apiFetch, apiUrl, authedFetch, errorMessage } from './api-client';
 
 export async function fetchBoards(): Promise<Board[]> {
@@ -76,4 +76,35 @@ export async function exportBoardOpml(boardId: string): Promise<string> {
     const res = await authedFetch(`/boards/${encodeURIComponent(boardId)}/opml`);
     if (!res.ok) throw new Error(await errorMessage(res));
     return res.text();
+}
+export async function fetchBoardEvidence(boardId: string): Promise<BoardEvidencePin[]> {
+    const data = await apiFetch(`/boards/${encodeURIComponent(boardId)}/evidence`);
+    return (data as { items: BoardEvidencePin[] }).items;
+}
+export async function pinBoardEvidence(
+    boardId: string,
+    articleId: string,
+    evidenceId: string,
+): Promise<BoardEvidencePin> {
+    return apiFetch(`/boards/${encodeURIComponent(boardId)}/evidence`, {
+        method: 'POST',
+        body: JSON.stringify({ articleId, evidenceId }),
+    }) as Promise<BoardEvidencePin>;
+}
+export async function removeBoardEvidencePin(boardId: string, pinId: string): Promise<{ ok: true }> {
+    return apiFetch(`/boards/${encodeURIComponent(boardId)}/evidence/${encodeURIComponent(pinId)}`, {
+        method: 'DELETE',
+    }) as Promise<{ ok: true }>;
+}
+export async function setBoardEvidenceNote(boardId: string, pinId: string, note: string): Promise<BoardEvidencePin> {
+    return apiFetch(`/boards/${encodeURIComponent(boardId)}/evidence/${encodeURIComponent(pinId)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ note }),
+    }) as Promise<BoardEvidencePin>;
+}
+export async function reorderBoardEvidencePins(boardId: string, pinIds: string[]): Promise<{ ok: true }> {
+    return apiFetch(`/boards/${encodeURIComponent(boardId)}/evidence/reorder`, {
+        method: 'POST',
+        body: JSON.stringify({ pinIds }),
+    }) as Promise<{ ok: true }>;
 }

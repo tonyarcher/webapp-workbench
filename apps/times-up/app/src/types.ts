@@ -127,6 +127,20 @@ export interface BoardEntry {
     addedAt: number;
     sortOrder?: number | undefined;
 }
+export interface BoardEvidencePin {
+    id: string;
+    boardId: string;
+    articleId: string;
+    articleTitle: string;
+    feedTitle?: string | undefined;
+    link?: string | undefined;
+    evidenceId: string;
+    kind: string;
+    text: string;
+    note: string;
+    addedAt: number;
+    sortOrder?: number | undefined;
+}
 export interface SavedArticleSnapshot {
     id: string;
     articleId?: string | undefined;

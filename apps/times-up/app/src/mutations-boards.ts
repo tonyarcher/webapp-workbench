@@ -2,10 +2,14 @@ import {
     addToBoard as apiAddToBoard,
     createBoard as apiCreateBoard,
     deleteBoard as apiDeleteBoard,
+    pinBoardEvidence as apiPinBoardEvidence,
+    removeBoardEvidencePin as apiRemoveBoardEvidencePin,
     removeFromBoard as apiRemoveFromBoard,
     renameBoard as apiRenameBoard,
     reorderBoardEntries as apiReorderBoardEntries,
+    reorderBoardEvidencePins as apiReorderBoardEvidencePins,
     reorderBoards as apiReorderBoards,
+    setBoardEvidenceNote as apiSetBoardEvidenceNote,
     setBoardNote as apiSetBoardNote,
 } from './services/api';
 import { invalidateBoard, invalidateBoards } from './query';
@@ -105,6 +109,52 @@ export async function reorderBoardEntries(boardId: string, articleIds: string[])
         return true;
     } catch (err) {
         toastApiError(err, 'Could not reorder board entries.');
+        return false;
+    }
+}
+
+export async function pinBoardEvidence(boardId: string, articleId: string, evidenceId: string): Promise<boolean> {
+    try {
+        await apiPinBoardEvidence(boardId, articleId, evidenceId);
+        await invalidateBoard(boardId);
+        window.dispatchEvent(new CustomEvent('boards-changed'));
+        return true;
+    } catch (err) {
+        toastApiError(err, 'Could not pin evidence.');
+        return false;
+    }
+}
+
+export async function removeBoardEvidencePin(boardId: string, pinId: string): Promise<boolean> {
+    try {
+        await apiRemoveBoardEvidencePin(boardId, pinId);
+        await invalidateBoard(boardId);
+        window.dispatchEvent(new CustomEvent('boards-changed'));
+        return true;
+    } catch (err) {
+        toastApiError(err, 'Could not remove pinned evidence.');
+        return false;
+    }
+}
+
+export async function saveBoardEvidenceNote(boardId: string, pinId: string, note: string): Promise<boolean> {
+    try {
+        await apiSetBoardEvidenceNote(boardId, pinId, note);
+        await invalidateBoard(boardId);
+        return true;
+    } catch (err) {
+        toastApiError(err, 'Could not save evidence note.');
+        return false;
+    }
+}
+
+export async function reorderBoardEvidencePins(boardId: string, pinIds: string[]): Promise<boolean> {
+    try {
+        await apiReorderBoardEvidencePins(boardId, pinIds);
+        await invalidateBoard(boardId);
+        return true;
+    } catch (err) {
+        toastApiError(err, 'Could not reorder evidence.');
         return false;
     }
 }
