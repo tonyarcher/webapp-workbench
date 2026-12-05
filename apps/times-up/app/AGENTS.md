@@ -1,8 +1,7 @@
 # AGENTS.md
 
 Times Up reader UI. Shared TypeScript / Lit / CSS / workflow: repo-root `AGENTS.md`.
-The JSON API and poller are `apps/times-up/api` — see its `AGENTS.md`. Do not add
-Node `pg` here.
+The JSON API and poller are `apps/times-up/api` — see its `AGENTS.md`.
 
 ## Auth
 

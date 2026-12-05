@@ -1,8 +1,7 @@
 # AGENTS.md
 
 Fitness tracker UI. Shared TypeScript / Lit / CSS / workflow: repo-root
-`AGENTS.md`. The JSON API is `apps/fitness/api` — see its `AGENTS.md`. Do not
-add Node `pg` here.
+`AGENTS.md`. The JSON API is `apps/fitness/api` — see its `AGENTS.md`.
 
 ## Rules
 
