@@ -48,6 +48,15 @@ describe('interesting-menu', () => {
         expect(changed).to.deep.equal({ id: 'f2', checked: true });
     });
 
+    it('hides the popover when closed', () => {
+        const { menu, root } = openMenu({ f1: true });
+        const node = root.querySelector('.menu');
+        expect(node?.matches(':popover-open')).to.equal(true);
+        menu.open = false;
+        expect(node?.matches(':popover-open')).to.equal(false);
+        expect(node?.textContent).to.equal('');
+    });
+
     it('keeps a long folder list in a scrolling group', () => {
         const { root } = openMenu({});
         const list = root.querySelector<HTMLElement>('.actions');

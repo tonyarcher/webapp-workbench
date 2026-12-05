@@ -57,42 +57,43 @@ export class InterestingMenu extends HTMLElement {
         if (!this.root) return;
         const open = this._open;
         this.root.replaceChildren();
-        if (!open) return;
-        const head = document.createElement('div');
-        head.className = 'head';
-        const title = document.createElement('h2');
-        title.textContent = 'Include folders';
-        head.appendChild(title);
-        this.root.appendChild(head);
-        const actions = document.createElement('div');
-        actions.className = 'actions';
-        if (!this._folders.length) {
-            const empty = document.createElement('div');
-            empty.className = 'note';
-            empty.textContent = 'No folders yet.';
-            actions.appendChild(empty);
+        if (open) {
+            const head = document.createElement('div');
+            head.className = 'head';
+            const title = document.createElement('h2');
+            title.textContent = 'Include folders';
+            head.appendChild(title);
+            this.root.appendChild(head);
+            const actions = document.createElement('div');
+            actions.className = 'actions';
+            if (!this._folders.length) {
+                const empty = document.createElement('div');
+                empty.className = 'note';
+                empty.textContent = 'No folders yet.';
+                actions.appendChild(empty);
+            }
+            for (const folder of this._folders) {
+                const row = document.createElement('label');
+                row.className = 'action';
+                const box = document.createElement('input');
+                box.type = 'checkbox';
+                box.checked = this._shadow[folder.id] === true;
+                box.setAttribute('aria-label', `Include ${folder.title} in Interesting`);
+                box.addEventListener('change', () => {
+                    this.dispatchEvent(
+                        new CustomEvent('include-change', {
+                            detail: { id: folder.id, checked: box.checked },
+                            bubbles: true,
+                            composed: true,
+                        }),
+                    );
+                });
+                row.appendChild(box);
+                row.appendChild(document.createTextNode(` ${folder.title}`));
+                actions.appendChild(row);
+            }
+            this.root.appendChild(actions);
         }
-        for (const folder of this._folders) {
-            const row = document.createElement('label');
-            row.className = 'action';
-            const box = document.createElement('input');
-            box.type = 'checkbox';
-            box.checked = this._shadow[folder.id] === true;
-            box.setAttribute('aria-label', `Include ${folder.title} in Interesting`);
-            box.addEventListener('change', () => {
-                this.dispatchEvent(
-                    new CustomEvent('include-change', {
-                        detail: { id: folder.id, checked: box.checked },
-                        bubbles: true,
-                        composed: true,
-                    }),
-                );
-            });
-            row.appendChild(box);
-            row.appendChild(document.createTextNode(` ${folder.title}`));
-            actions.appendChild(row);
-        }
-        this.root.appendChild(actions);
         syncMenuPopover(this.root, open, this._anchor, () =>
             this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true })),
         );

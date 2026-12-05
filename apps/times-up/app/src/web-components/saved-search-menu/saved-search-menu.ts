@@ -49,48 +49,49 @@ export class SavedSearchMenu extends HTMLElement {
         if (!this.root) return;
         const open = this.open;
         this.root.replaceChildren();
-        if (!open) return;
-        const actions = document.createElement('div');
-        actions.className = 'actions';
-        const rename = document.createElement('button');
-        rename.className = 'action';
-        rename.textContent = 'Rename';
-        rename.addEventListener('click', () =>
-            this.dispatchEvent(new CustomEvent('rename', { bubbles: true, composed: true })),
-        );
-        actions.appendChild(rename);
-        const alert = document.createElement('button');
-        alert.className = 'action';
-        alert.textContent = this._alert ? 'Remove alert' : 'Make alert';
-        alert.addEventListener('click', () =>
-            this.dispatchEvent(
-                new CustomEvent('toggle-alert', { detail: !this._alert, bubbles: true, composed: true }),
-            ),
-        );
-        actions.appendChild(alert);
-        if (this._alert) {
-            const push = document.createElement('button');
-            push.className = 'action';
-            push.textContent = this._alertPush ? 'Push notifications: On' : 'Push notifications: Off';
-            push.addEventListener('click', () =>
+        if (open) {
+            const actions = document.createElement('div');
+            actions.className = 'actions';
+            const rename = document.createElement('button');
+            rename.className = 'action';
+            rename.textContent = 'Rename';
+            rename.addEventListener('click', () =>
+                this.dispatchEvent(new CustomEvent('rename', { bubbles: true, composed: true })),
+            );
+            actions.appendChild(rename);
+            const alert = document.createElement('button');
+            alert.className = 'action';
+            alert.textContent = this._alert ? 'Remove alert' : 'Make alert';
+            alert.addEventListener('click', () =>
                 this.dispatchEvent(
-                    new CustomEvent('toggle-alert-push', {
-                        detail: !this._alertPush,
-                        bubbles: true,
-                        composed: true,
-                    }),
+                    new CustomEvent('toggle-alert', { detail: !this._alert, bubbles: true, composed: true }),
                 ),
             );
-            actions.appendChild(push);
+            actions.appendChild(alert);
+            if (this._alert) {
+                const push = document.createElement('button');
+                push.className = 'action';
+                push.textContent = this._alertPush ? 'Push notifications: On' : 'Push notifications: Off';
+                push.addEventListener('click', () =>
+                    this.dispatchEvent(
+                        new CustomEvent('toggle-alert-push', {
+                            detail: !this._alertPush,
+                            bubbles: true,
+                            composed: true,
+                        }),
+                    ),
+                );
+                actions.appendChild(push);
+            }
+            const del = document.createElement('button');
+            del.className = 'action danger';
+            del.textContent = 'Delete';
+            del.addEventListener('click', () =>
+                this.dispatchEvent(new CustomEvent('delete', { bubbles: true, composed: true })),
+            );
+            actions.appendChild(del);
+            this.root.appendChild(actions);
         }
-        const del = document.createElement('button');
-        del.className = 'action danger';
-        del.textContent = 'Delete';
-        del.addEventListener('click', () =>
-            this.dispatchEvent(new CustomEvent('delete', { bubbles: true, composed: true })),
-        );
-        actions.appendChild(del);
-        this.root.appendChild(actions);
         syncMenuPopover(this.root, open, this._anchor, () =>
             this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true })),
         );
