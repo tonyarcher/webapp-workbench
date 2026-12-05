@@ -109,6 +109,88 @@ for (const key of [
 }
 assert(loadInterestingShadow()['f1'] !== true, 'cleared shadow reads back empty');
 
+// ---- a local change during a pull must not be clobbered by the stale response ----
+const {
+    scheduleSettingsPush,
+    hasPendingSettingsPush,
+    hasUnsyncedSettingsChange,
+    markSettingsSynced,
+    settingsGeneration,
+    withSettingsPushSuppressed,
+    cancelSettingsPush,
+    clearSettingsDirtyMarker,
+} = await import('../src/services/settings-push');
+const genBefore = settingsGeneration();
+assert(!hasPendingSettingsPush(), 'no push is pending before a local change');
+const priorWindow = (globalThis as { window?: unknown }).window;
+const priorDispatch = (globalThis as { dispatchEvent?: unknown }).dispatchEvent;
+(globalThis as { window?: unknown; dispatchEvent?: (e: Event) => boolean }).window = globalThis;
+(globalThis as { dispatchEvent?: (e: Event) => boolean }).dispatchEvent = () => true;
+try {
+    scheduleSettingsPush();
+    const genAfterChange = settingsGeneration();
+    assert(genAfterChange > genBefore, 'a local change bumps the settings generation');
+    assert(hasPendingSettingsPush(), 'a local change leaves a push pending');
+    assert(hasUnsyncedSettingsChange(), 'a local change is marked unsynced');
+
+    // The pull path applies server state under suppression so it cannot push back.
+    withSettingsPushSuppressed(() => {
+        applySyncedSettings({ 'interesting-shadow': { stale: true } });
+        scheduleSettingsPush(); // would push back if not suppressed
+    });
+    assert(settingsGeneration() === genAfterChange, 'suppressed apply does not bump generation or schedule push-back');
+    assert(hasPendingSettingsPush(), 'suppressed apply leaves the original pending push intact');
+
+    // In-flight push window: timer is gone but push not confirmed yet.
+    cancelSettingsPush();
+    assert(!hasPendingSettingsPush(), 'cancelled timer clears the pending push timer');
+    assert(hasUnsyncedSettingsChange(), 'unsynced marker survives the in-flight push window');
+    assert(localStorage.getItem('times-up:settings-dirty') === '1', 'dirty marker persists in localStorage for reload');
+
+    // Failed push leaves the dirty marker so a later pull cannot overwrite it.
+    // (markSettingsSynced not called)
+    assert(hasUnsyncedSettingsChange(), 'failed/unfinished push leaves local change unsynced');
+
+    // A successful push of the latest generation clears the dirty marker.
+    markSettingsSynced(genAfterChange);
+    assert(!hasUnsyncedSettingsChange(), 'successful push clears the unsynced marker');
+    assert(
+        localStorage.getItem('times-up:settings-dirty') === null,
+        'successful push clears the persisted dirty marker',
+    );
+
+    // A stale success (older generation) must not clear a newer unsynced change.
+    scheduleSettingsPush();
+    const genNewer = settingsGeneration();
+    cancelSettingsPush();
+    markSettingsSynced(genAfterChange);
+    assert(hasUnsyncedSettingsChange(), 'stale push success does not clear a newer local change');
+    markSettingsSynced(genNewer);
+    assert(!hasUnsyncedSettingsChange(), 'latest push success clears the newer local change');
+
+    // Sign-out/reset clears stale dirty state.
+    scheduleSettingsPush();
+    cancelSettingsPush();
+    assert(hasUnsyncedSettingsChange(), 'dirty marker set before reset');
+    clearSettingsDirtyMarker();
+    assert(!hasUnsyncedSettingsChange(), 'reset clears unsynced marker');
+    assert(localStorage.getItem('times-up:settings-dirty') === null, 'reset clears persisted dirty marker');
+} finally {
+    cancelSettingsPush(); // drop any pending timer so later cleanup doesn't trigger a late push
+    if (priorWindow === undefined) delete (globalThis as { window?: unknown }).window;
+    else (globalThis as { window?: unknown }).window = priorWindow;
+    if (priorDispatch === undefined) delete (globalThis as { dispatchEvent?: unknown }).dispatchEvent;
+    else (globalThis as { dispatchEvent?: unknown }).dispatchEvent = priorDispatch;
+}
+
+// ---- reload reconciliation: persisted marker alone means unsynced ----
+clearSettingsDirtyMarker();
+localStorage.setItem('times-up:settings-dirty', '1');
+assert(hasUnsyncedSettingsChange(), 'persisted dirty marker alone blocks stale pull on reload');
+markSettingsSynced(settingsGeneration());
+assert(!hasUnsyncedSettingsChange(), 'successful push clears persisted reload marker');
+assert(localStorage.getItem('times-up:settings-dirty') === null, 'reload marker removed after sync');
+
 // ---- the transport never throws; offline just warns and retries later ----
 await pushSettingsNow();
 assert(true, 'push without a session resolves instead of throwing');

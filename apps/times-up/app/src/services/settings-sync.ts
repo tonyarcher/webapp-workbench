@@ -1,5 +1,13 @@
 import { apiFetch } from './api-client';
 import {
+    clearSettingsDirtyMarker,
+    hasPendingSettingsPush,
+    hasUnsyncedSettingsChange,
+    markSettingsSynced,
+    settingsGeneration,
+    withSettingsPushSuppressed,
+} from './settings-push';
+import {
     FEED_SORT_KEY,
     HIDE_READ_KEY,
     IGNORED_KEY,
@@ -159,9 +167,18 @@ function collectTodaySettings(today: Record<string, unknown>): TodaySettings {
 
 /** Pull the account map, apply it locally, and tell the sidebar to re-read. */
 export async function pullSettings(): Promise<void> {
+    const before = settingsGeneration();
     try {
+        // A previous session may have left local changes unsynced (failed push,
+        // reload during in-flight push). Push local state first; never overwrite it.
+        if (hasUnsyncedSettingsChange() && !hasPendingSettingsPush() && settingsGeneration() === before) {
+            await pushSettingsNow();
+        }
+        if (hasPendingSettingsPush() || hasUnsyncedSettingsChange() || settingsGeneration() !== before) return;
         const body = (await apiFetch('/settings')) as { settings?: unknown };
-        applySyncedSettings(body.settings ?? {});
+        // A local change during the in-flight pull means the local copy is newer.
+        if (hasPendingSettingsPush() || hasUnsyncedSettingsChange() || settingsGeneration() !== before) return;
+        withSettingsPushSuppressed(() => applySyncedSettings(body.settings ?? {}));
         if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('settings-synced'));
         }
@@ -172,8 +189,10 @@ export async function pullSettings(): Promise<void> {
 
 /** Push the current local map. Last write wins; failures retry on the next change. */
 export async function pushSettingsNow(): Promise<void> {
+    const generation = settingsGeneration();
     try {
         await apiFetch('/settings', { method: 'PUT', body: JSON.stringify({ settings: collectSyncedSettings() }) });
+        markSettingsSynced(generation);
     } catch (err) {
         console.warn('settings push failed; will retry on the next change', err);
     }
@@ -201,4 +220,5 @@ export function clearSyncedSettings(): void {
             // already gone
         }
     }
+    clearSettingsDirtyMarker();
 }

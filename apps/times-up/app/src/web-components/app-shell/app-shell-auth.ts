@@ -1,6 +1,7 @@
-﻿import { closeDb, deleteAccountDb, getActiveAccount, setActiveAccount } from '../../db/db';
+import { closeDb, deleteAccountDb, getActiveAccount, setActiveAccount } from '../../db/db';
 import { bustCounts, queryClient } from '../../query';
 import { removeAccountScopedStorage } from '../../services/account-scope';
+import { resetSettingsPushState } from '../../services/settings-push';
 import {
     addAccount,
     currentAccountId,
@@ -86,6 +87,7 @@ function clearInMemoryState(): void {
     queryClient.clear();
     invalidateStarredTitles();
     clearToasts();
+    resetSettingsPushState();
 }
 
 function syncAuthState(host: AppShellAuthHost): void {
