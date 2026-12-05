@@ -128,13 +128,9 @@ self.addEventListener('push', (event) => {
     }
     const title = typeof payload.title === 'string' && payload.title ? payload.title : 'Times Up';
     const route = notificationRoute(payload.data && payload.data.route) || '/alerts';
-    event.waitUntil(
-        self.registration.showNotification(title, {
-            body: typeof payload.body === 'string' ? payload.body : '',
-            tag: typeof payload.tag === 'string' ? payload.tag : 'times-up-push',
-            data: { route },
-        }),
-    );
+    const body = typeof payload.body === 'string' ? payload.body : '';
+    const tag = typeof payload.tag === 'string' ? payload.tag : 'times-up-push';
+    event.waitUntil(self.registration.showNotification(title, { body, tag, data: { route } }));
 });
 
 self.addEventListener('notificationclick', (event) => {
