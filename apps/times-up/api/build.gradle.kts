@@ -90,6 +90,11 @@ dependencies {
     implementation("org.postgresql:postgresql")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.jsoup:jsoup:1.24.1")
+    // Web Push (RFC 8291/8292) for F3 breaking-cluster and F1 alert delivery.
+    implementation("nl.martijndwars:web-push:5.1.2")
+    implementation("org.apache.httpcomponents:httpclient:4.5.14")
+    implementation("org.bitbucket.b_c:jose4j:0.7.9")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.82")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
     implementation(platform("software.amazon.awssdk:bom:2.31.77"))
     implementation("software.amazon.awssdk:s3")

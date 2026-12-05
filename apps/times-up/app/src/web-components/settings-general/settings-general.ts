@@ -18,6 +18,12 @@ import {
 } from './settings-general-sections';
 import { buildNotificationsSection } from './settings-general-notifications';
 import { loadQuietHours, saveQuietHours, type QuietHours } from '../../services/quiet-hours';
+import {
+    disableWebPush as disablePushSubscription,
+    enableWebPush as enablePushSubscription,
+    hasWebPushSubscription,
+    sendServerTestPush,
+} from '../../services/web-push';
 import { badgeEnabled, refreshAppBadge, saveBadgeEnabled } from '../../services/app-badge';
 import { promptInstall } from '../../services/pwa-install';
 import type { DiscoveredFeed, ScrapeCandidate, ScrapePreview } from '../../services/api';
@@ -94,6 +100,7 @@ export class SettingsGeneral extends HTMLElement {
     declare notificationStatus: string;
     declare notificationStatusError: boolean;
     declare quietHours: QuietHours;
+    declare webPushSubscribed: boolean;
     declare badgeEnabled: boolean;
 
     private bodyEl: HTMLDivElement | null = null;
@@ -104,6 +111,8 @@ export class SettingsGeneral extends HTMLElement {
     private addUrlDraft: string | null = null;
     private scrapeUrlDraft: string | null = null;
     private scrapeSelectorDraft: string | null = null;
+    /** Latest-wins guard: a slow mount refresh must not overwrite an action. */
+    private webPushOp = 0;
 
     constructor() {
         super();
@@ -138,6 +147,7 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'notificationStatus', '');
         defineReactive(this, 'notificationStatusError', false);
         defineReactive(this, 'quietHours', loadQuietHours());
+        defineReactive(this, 'webPushSubscribed', false);
         defineReactive(this, 'badgeEnabled', badgeEnabled());
         this.resetState();
     }
@@ -171,11 +181,20 @@ export class SettingsGeneral extends HTMLElement {
         for (const resolve of this.updateResolvers.splice(0)) resolve(true);
     }
 
+    private refreshWebPushState(): void {
+        const op = ++this.webPushOp;
+        void hasWebPushSubscription().then((subscribed) => {
+            if (!this.isConnected || op !== this.webPushOp) return;
+            this.webPushSubscribed = subscribed;
+        });
+    }
+
     connectedCallback(): void {
         if (!this.bodyEl) this.build();
         // The reader may have changed the site permission in browser settings
         // while another panel was open, so read it again on every mount.
         this.notificationState = readNotificationState();
+        this.refreshWebPushState();
         this.paint();
         recordUsage('settings_panel_viewed');
     }
@@ -325,7 +344,57 @@ export class SettingsGeneral extends HTMLElement {
         void this.sendTestNotification();
     };
 
+    enableWebPush = (): void => {
+        void this.enableWebPushNow();
+    };
+
+    private async enableWebPushNow(): Promise<void> {
+        const op = ++this.webPushOp;
+        const result = await enablePushSubscription();
+        if (!this.isConnected || op !== this.webPushOp) return;
+        this.webPushSubscribed = result === 'subscribed';
+        this.notificationState = readNotificationState();
+        this.notificationStatus =
+            result === 'subscribed'
+                ? 'Push is on for this device.'
+                : result === 'unavailable'
+                  ? 'Server push is not configured on this deployment yet.'
+                  : result === 'denied'
+                    ? 'Notifications are blocked for this site.'
+                    : 'This browser cannot subscribe to push on this device.';
+        this.notificationStatusError = result !== 'subscribed';
+    }
+
+    disableWebPush = (): void => {
+        void this.disableWebPushNow();
+    };
+
+    private async disableWebPushNow(): Promise<void> {
+        const op = ++this.webPushOp;
+        const off = await disablePushSubscription();
+        if (!this.isConnected || op !== this.webPushOp) return;
+        if (off) this.webPushSubscribed = false;
+        this.notificationStatus = off ? 'Push is off for this device.' : 'This device is still subscribed.';
+        this.notificationStatusError = !off;
+    }
+
     private async sendTestNotification(): Promise<void> {
+        if (this.webPushSubscribed) {
+            const reached = await sendServerTestPush();
+            if (!this.isConnected) return;
+            if (reached > 0) {
+                this.notificationStatus = 'Test push sent to this device.';
+                this.notificationStatusError = false;
+                return;
+            }
+            const local = await showTestNotification();
+            if (!this.isConnected) return;
+            this.notificationStatus = local
+                ? 'Push service did not reach this device; showed a local test notification instead.'
+                : 'The push service did not reach this device, and no local notification was shown.';
+            this.notificationStatusError = !local;
+            return;
+        }
         const sent = await showTestNotification();
         if (!this.isConnected) return;
         this.notificationStatus = sent ? 'Test notification sent.' : 'The browser did not show the test notification.';

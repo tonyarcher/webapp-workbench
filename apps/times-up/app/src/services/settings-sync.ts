@@ -37,6 +37,7 @@ import {
     type TodaySettings,
 } from './today-settings';
 import { VIEWS_ORDER_KEY, loadViewsOrder, saveViewsOrder } from './views-order';
+import { loadQuietHours, localTimeZone, parseQuietHours, saveQuietHours } from './quiet-hours';
 
 /**
  * Account-owned UI settings, synced across a reader's devices Feedly-style:
@@ -55,6 +56,7 @@ export const SYNCED_SETTING_KEYS: string[] = [
     'today-settings',
     'hide-read-by-folder',
     'ignored-folders',
+    'quiet-hours',
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -81,6 +83,16 @@ function booleanMap(value: unknown): Record<string, boolean> | null {
     return out;
 }
 
+function quietHoursForSync(): Record<string, unknown> {
+    const quiet = loadQuietHours();
+    return {
+        enabled: quiet.enabled,
+        startMinute: quiet.startMinute,
+        endMinute: quiet.endMinute,
+        timeZone: quiet.timeZone || localTimeZone(),
+    };
+}
+
 /** The current local values for every synced key. */
 export function collectSyncedSettings(): Record<string, unknown> {
     return {
@@ -92,6 +104,7 @@ export function collectSyncedSettings(): Record<string, unknown> {
         'today-settings': loadTodaySettings(),
         'hide-read-by-folder': loadHideReadByFolder(),
         'ignored-folders': loadIgnoredFolders(),
+        'quiet-hours': quietHoursForSync(),
     };
 }
 
@@ -149,6 +162,11 @@ export function applySyncedSettings(map: unknown): string[] {
     if (ignored !== null) {
         saveIgnoredFolders(ignored);
         applied.push('ignored-folders');
+    }
+    const quiet = map['quiet-hours'];
+    if (isRecord(quiet)) {
+        saveQuietHours(parseQuietHours(JSON.stringify(quiet)));
+        applied.push('quiet-hours');
     }
     return applied;
 }
@@ -213,6 +231,7 @@ export function clearSyncedSettings(): void {
         TODAY_SETTINGS_KEY,
         HIDE_READ_KEY,
         IGNORED_KEY,
+        'times-up:quiet-hours',
     ]) {
         try {
             localStorage.removeItem(key);

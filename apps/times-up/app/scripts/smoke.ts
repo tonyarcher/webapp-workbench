@@ -125,6 +125,8 @@ await import('./smoke-usage.js');
 await import('./smoke-app-badge.js');
 await import('./smoke-notifications.js');
 await import('./smoke-quiet-hours.js');
+await import('./smoke-web-push.js');
+await import('./smoke-settings-sync.js');
 await import('./smoke-alert-notifications.js');
 await import('./smoke-background-sync.js');
 await import('./smoke-catch-up.js');

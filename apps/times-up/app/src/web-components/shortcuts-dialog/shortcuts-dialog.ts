@@ -18,7 +18,7 @@ const BROWSER_SURFACES: ShortcutHelp[] = [
     },
     {
         keys: 'Notifications',
-        action: 'Need browser permission and OS support. Alerts arrive only while Times Up is open; quiet hours are local to this device.',
+        action: 'Need browser permission and OS support. Alerts arrive in open tabs, and by push on subscribed devices; quiet hours follow the device clock.',
     },
     {
         keys: 'App icon',

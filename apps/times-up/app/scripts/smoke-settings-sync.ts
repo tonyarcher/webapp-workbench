@@ -19,6 +19,7 @@ import {
 } from '../src/services/interesting-settings';
 import { loadFeedSort, saveFeedSort } from '../src/web-components/source-list/source-list-settings';
 import { loadTodaySettings } from '../src/services/today-settings';
+import { loadQuietHours } from '../src/services/quiet-hours';
 import { loadViewsOrder, saveViewsOrder } from '../src/services/views-order';
 import {
     folderMenuUnreadOnlyAction,
@@ -66,6 +67,17 @@ assert(loadViewsOrder()[0] === 'today', 'views order applies');
 assert(loadHideReadByFolder()['f1'] === true, 'hide-read applies');
 assert(loadIgnoredFolders()['f9'] === false, 'ignored folders applies');
 assert(loadTodaySettings().perFolder === 3, 'today settings apply');
+assert(loadQuietHours().enabled === false, 'quiet hours absent from map stays default');
+const quietApplied = applySyncedSettings({
+    'quiet-hours': { enabled: true, startMinute: 1380, endMinute: 420, timeZone: 'America/Denver' },
+});
+assert(quietApplied.includes('quiet-hours'), 'quiet hours apply as a synced key');
+assert(loadQuietHours().startMinute === 1380, 'quiet start minute applies');
+assert(loadQuietHours().timeZone === 'America/Denver', 'quiet time zone applies');
+assert(
+    (collectSyncedSettings()['quiet-hours'] as Record<string, unknown>)['timeZone'] === 'America/Denver',
+    'collect reads back the quiet zone',
+);
 
 // ---- collect reads back what the savers wrote ----
 saveFeedSort('alpha');
@@ -104,6 +116,7 @@ for (const key of [
     'times-up:today-settings',
     'times-up:hide-read-by-folder',
     'times-up:ignored-folders',
+    'times-up:quiet-hours',
 ]) {
     assert(!mem.has(key), `clearing removes ${key}`);
 }
