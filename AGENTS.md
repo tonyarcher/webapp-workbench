@@ -206,6 +206,11 @@ do not split one cohesive template into unrelated files.
   (`SCREAMING_SNAKE`), not bare strings or numbers at the use site. Comment any
   constant whose value is a heuristic. This mirrors Detekt `MagicNumber` on the
   Kotlin side; there is no lint equivalent here, so hold the line in review.
+- Return cleanly: build the result in a named local, then `return` the variable.
+  Do not construct objects or arrays, or chain calls, directly in a `return`
+  statement — a plain functional call (`return renderRow(...)`) is fine. Every
+  path in a value-returning function returns a value explicitly; bare `return;`
+  is only for early exit from `void` functions.
 
 ### Formatting
 
