@@ -25,6 +25,8 @@ import './sg-trades-table';
 import { defineElement } from './define';
 import styles from './sg-trade-view.css?inline';
 
+const DEFAULT_QUOTE_DELAY_MINUTES = 15;
+
 type SubmitDetail = { mode: 'backdated'; data: PlaceTradeRequest } | { mode: 'scheduled'; data: PlaceOrderRequest };
 
 export class SgTradeView extends LitElement {
@@ -220,7 +222,7 @@ export class SgTradeView extends LitElement {
           .holdings=${this.holdings}
           .busy=${this.busy}
           .commissionCents=${this.config?.commissionCentsPerTrade ?? 0}
-          .quoteDelayMinutes=${this.config?.quoteDelayMinutes ?? 15}
+          .quoteDelayMinutes=${this.config?.quoteDelayMinutes ?? DEFAULT_QUOTE_DELAY_MINUTES}
           @sg-symbol-search-input=${this.onSearchInput}
           @sg-symbol-select=${this.onSymbolSelect}
           @sg-trade-submit=${this.onSubmit}

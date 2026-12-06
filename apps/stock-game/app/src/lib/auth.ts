@@ -1,6 +1,9 @@
 import { authorizeUrl, challengeS256, parseJwtPayload, randomVerifier } from 'user-client';
 import { appConfig, resolveIdentityBase } from './config';
 
+const MS_PER_SECOND = 1000;
+const VERIFIER_BYTES = 32;
+
 const CLIENT_ID = 'stock-game';
 const TOKENS_KEY = 'sg.auth.tokens';
 const VERIFIER_KEY = 'sg.auth.verifier';
@@ -24,7 +27,7 @@ export function redirectUri(): string {
     return new URL(import.meta.env.BASE_URL, location.origin).toString();
 }
 
-export function isTokenFresh(exp: number, nowSec: number = Date.now() / 1000): boolean {
+export function isTokenFresh(exp: number, nowSec: number = Date.now() / MS_PER_SECOND): boolean {
     return exp - nowSec > 60;
 }
 
@@ -54,7 +57,7 @@ function toTokens(body: unknown): AuthTokens | null {
     const { access_token: access, refresh_token: refresh, expires_in: expiresIn } = body as Record<string, unknown>;
     if (typeof access !== 'string' || typeof refresh !== 'string') return null;
     if (typeof expiresIn !== 'number') return null;
-    return { access, refresh, exp: Math.floor(Date.now() / 1000) + expiresIn };
+    return { access, refresh, exp: Math.floor(Date.now() / MS_PER_SECOND) + expiresIn };
 }
 
 async function postToken(form: Record<string, string>): Promise<AuthTokens | null> {
@@ -80,7 +83,7 @@ export function currentUsername(): string | null {
 
 export async function startLogin(): Promise<void> {
     const verifier = randomVerifier();
-    const state = randomVerifier(32);
+    const state = randomVerifier(VERIFIER_BYTES);
     sessionStorage.setItem(VERIFIER_KEY, verifier);
     sessionStorage.setItem(STATE_KEY, state);
     location.assign(

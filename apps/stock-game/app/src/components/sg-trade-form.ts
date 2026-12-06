@@ -20,6 +20,9 @@ import { SgSymbolSearch } from './sg-symbol-search';
 import { defineElement } from './define';
 import tradeFormStyles from './sg-trade-form-styles.css?inline';
 
+const MAX_SYMBOL_LENGTH = 16;
+const CENTS_PER_DOLLAR = 100;
+
 type SubmitDetail = { mode: 'backdated'; data: PlaceTradeRequest } | { mode: 'scheduled'; data: PlaceOrderRequest };
 
 export class SgTradeForm extends LitElement {
@@ -151,7 +154,11 @@ export class SgTradeForm extends LitElement {
     }
 
     private isValidTradePayload(payload: Record<string, unknown>): boolean {
-        if (typeof payload['symbol'] !== 'string' || !payload['symbol'] || (payload['symbol'] as string).length > 16)
+        if (
+            typeof payload['symbol'] !== 'string' ||
+            !payload['symbol'] ||
+            (payload['symbol'] as string).length > MAX_SYMBOL_LENGTH
+        )
             return false;
         if (typeof payload['qty'] !== 'number' || !Number.isInteger(payload['qty']) || payload['qty'] <= 0)
             return false;
@@ -205,7 +212,11 @@ export class SgTradeForm extends LitElement {
     }
 
     private isValidOrderPayload(payload: Record<string, unknown>): boolean {
-        if (typeof payload['symbol'] !== 'string' || !payload['symbol'] || (payload['symbol'] as string).length > 16)
+        if (
+            typeof payload['symbol'] !== 'string' ||
+            !payload['symbol'] ||
+            (payload['symbol'] as string).length > MAX_SYMBOL_LENGTH
+        )
             return false;
         if (typeof payload['qty'] !== 'number' || !Number.isInteger(payload['qty']) || payload['qty'] <= 0)
             return false;
@@ -318,7 +329,7 @@ export class SgTradeForm extends LitElement {
         if (!this.quote) return undefined;
         const price =
             this.mode === 'scheduled' ? quoteFillPriceClient(this.quote, this.fillPriceSource) : this.quote.price;
-        const base = Math.round(this.qty * price * 100);
+        const base = Math.round(this.qty * price * CENTS_PER_DOLLAR);
         if (this.side === 'buy' || this.side === 'cover') return base + this.commissionCents;
         return base;
     }

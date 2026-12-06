@@ -9,6 +9,8 @@ import './sg-holdings-table';
 import { defineElement } from './define';
 import styles from './sg-dashboard-view.css?inline';
 
+const CENTS_PER_DOLLAR = 100;
+
 type Settled<T> = PromiseSettledResult<T>;
 
 function isRejected(...results: Array<Settled<unknown>>): boolean {
@@ -54,11 +56,11 @@ export class SgDashboardView extends LitElement {
     }
 
     private toPoints(series: PortfolioSeries): Array<{ time: number; value: number }> {
-        return series.points.map((point) => ({ time: point.time, value: point.totalCents / 100 }));
+        return series.points.map((point) => ({ time: point.time, value: point.totalCents / CENTS_PER_DOLLAR }));
     }
 
     private toGainPoints(series: PortfolioSeries): Array<{ time: number; value: number }> {
-        return series.points.map((point) => ({ time: point.time, value: point.gainCents / 100 }));
+        return series.points.map((point) => ({ time: point.time, value: point.gainCents / CENTS_PER_DOLLAR }));
     }
 
     private async load(): Promise<void> {
