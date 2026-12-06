@@ -217,7 +217,7 @@ function matchesOperators(
     }
     if (ops.hasVideo === true && !hasVideo(article)) return false;
     if (ops.minReadMinutes !== undefined && ops.minReadMinutes > 0) {
-        const mins = readMinutes(article.content, article.summary);
+        const mins = readMinutes(article.content, article.summary, article.bodyWords);
         if (mins < ops.minReadMinutes) return false;
     }
     return true;

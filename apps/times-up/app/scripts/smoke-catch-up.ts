@@ -58,4 +58,12 @@ assert(keep.has('middle'), 'the next article fits the remaining budget');
 assert(!keep.has('low'), 'the article outside the minute budget is marked read');
 assert(pickCatchUpKeep(unread, 1).size === 0, 'a budget shorter than one article keeps none');
 
+const listed = [
+    { ...article('listed-low', 0.1, 0), bodyWords: 2400 },
+    { ...article('listed-high', 0.9, 0), bodyWords: 2400 },
+];
+const listedKeep = pickCatchUpKeep(listed, 10);
+assert(listedKeep.has('listed-high'), 'bodyWords minutes budget the keep set when no body is loaded');
+assert(!listedKeep.has('listed-low'), 'a second 10-minute piece does not fit a 10-minute catch-up budget');
+
 console.log('ok: catch-up budgets, undo, and ranking');

@@ -16,7 +16,10 @@ export interface StatsSummary {
 
 export function summarizeStats(articles: Article[], focusStreak: number, now = new Date()): StatsSummary {
     const read = articles.filter((article) => article.read === 1);
-    const minutesRead = read.reduce((sum, article) => sum + readMinutes(article.content, article.summary), 0);
+    const minutesRead = read.reduce(
+        (sum, article) => sum + readMinutes(article.content, article.summary, article.bodyWords),
+        0,
+    );
     const topics = new Map<string, number>();
     for (const article of read) {
         const topic = article.scores?.topic ?? 'untagged';

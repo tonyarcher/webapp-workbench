@@ -257,4 +257,45 @@ describe('article-list row highlights (N1)', () => {
         expect(block!.querySelectorAll('li blockquote').length).to.equal(2);
         expect(block!.querySelector('.row-why')!.textContent).to.contain('Jev interest 82%');
     });
+    it('headline rows render the row excerpt', async () => {
+        host = mount(
+            headlineRowTemplate(
+                longArticle,
+                false,
+                undefined,
+                () => {},
+                () => {},
+                undefined,
+                'An excerpt line for the headline row.',
+            ),
+        );
+        expect(host.querySelector('.row-excerpt')!.textContent).to.contain('An excerpt line');
+    });
+
+    it('shows the key-lines toggle from bodyWords when the list payload has no body', async () => {
+        const listed: Article = { ...shortArticle, bodyWords: 2400 };
+        host = mount(
+            cardRowTemplate(
+                listed,
+                false,
+                undefined,
+                undefined,
+                false,
+                false,
+                () => {},
+                () => {},
+                null,
+                false,
+                undefined,
+                {
+                    enabled: true,
+                    open: false,
+                    loading: false,
+                    result: undefined,
+                    onToggle: () => {},
+                },
+            ),
+        );
+        expect(host.querySelector('.row-highlight-toggle')).to.exist;
+    });
 });

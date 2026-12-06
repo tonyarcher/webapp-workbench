@@ -49,7 +49,7 @@ export function buildMeta(host: ArticleViewContentHost, a: Article): Node[] {
         authorButton.addEventListener('click', () => navigate({ kind: 'dossier', key: `author:${a.author}` }));
         meta.appendChild(authorButton);
     }
-    const minutes = readMinutes(a.content, a.summary);
+    const minutes = readMinutes(a.content, a.summary, a.bodyWords);
     if (minutes > 0) meta.appendChild(el('span', undefined, `${minutes} min read`));
     const { verdict, why } = worthMinutesVerdict(a);
     const worth = el('span', 'worth-badge', verdict);

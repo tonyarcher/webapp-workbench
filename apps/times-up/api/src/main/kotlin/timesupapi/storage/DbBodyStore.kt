@@ -1,5 +1,6 @@
 package timesupapi.storage
 import timesupapi.articles.ArticleRepo
+import timesupapi.platform.stripHtml
 import timesupapi.storage.ArticleBodyEntity
 import timesupapi.storage.ArticleBodyRepo
 import java.security.MessageDigest
@@ -45,6 +46,24 @@ class DbBodyStore(
         // cold bodies to the object store without holding ingest transactions
         // open across network calls.
         bodies.save(ArticleBodyEntity(articleId = articleId, contentHtml = html))
+        articles.setBodyWords(articleId, wordCount(html))
+    }
+
+    internal fun wordCount(html: String): Int {
+        var words = 0
+        var inWord = false
+        for (c in stripHtml(html)) {
+            // Char.isWhitespace excludes NBSP on the JVM; isSpaceChar covers
+            // unicode separators, so both count as word breaks here.
+            val separator = c.isWhitespace() || java.lang.Character.isSpaceChar(c)
+            if (!separator && !inWord) {
+                words++
+                inWord = true
+            } else if (separator) {
+                inWord = false
+            }
+        }
+        return words
     }
 
     /**

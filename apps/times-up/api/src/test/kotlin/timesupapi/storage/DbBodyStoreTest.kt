@@ -46,6 +46,23 @@ class DbBodyStoreTest {
     }
 
     @Test
+    fun putRecordsExactBodyWordCount() {
+        whenever(articles.existsById("a1")).thenReturn(true)
+
+        store.put("a1", "<p>hello brave new world</p>")
+
+        verify(articles).setBodyWords("a1", 4)
+    }
+
+    @Test
+    fun wordCountHandlesEmptyAndMarkup() {
+        assertEquals(0, store.wordCount(""))
+        assertEquals(2, store.wordCount("<p>one</p> <p>two</p>"))
+        assertEquals(2, store.wordCount("<p>hello" + 160.toChar() + "world</p>"))
+        assertEquals(2, store.wordCount("<p>hello&nbsp;world</p>"))
+    }
+
+    @Test
     fun getInflatesAnOffloadedBody() {
         val key = "rss/bodies/x.html.gz"
         client.objects[key] = ObjectText.encode("<p>hi</p>")

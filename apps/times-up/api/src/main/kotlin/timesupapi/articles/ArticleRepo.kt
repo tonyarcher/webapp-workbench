@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.util.UUID
 
@@ -124,6 +125,12 @@ interface ArticleRepo :
         @Param("head") head: String,
         @Param("source") source: String,
     ): Int
+
+    /** Exact body word count for list-row reading time; written with the body. */
+    @Transactional
+    @Modifying
+    @Query("update ArticleEntity a set a.bodyWords = :words where a.id = :id")
+    fun setBodyWords(@Param("id") id: String, @Param("words") words: Int): Int
 
     interface RecentCount {
         val feedId: UUID

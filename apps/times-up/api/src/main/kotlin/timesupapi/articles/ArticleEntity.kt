@@ -28,6 +28,9 @@ class ArticleEntity(
     var excerptKey: String? = null,
     @Column(name = "excerpt_bytes")
     var excerptBytes: Long? = null,
+    // Exact word count of the stored body, set by DbBodyStore.put; null until written/backfilled.
+    @Column(name = "body_words")
+    var bodyWords: Int? = null,
     var image: String? = null,
     @Column(name = "source_kind")
     var sourceKind: String? = null,
