@@ -72,13 +72,16 @@ export class ExplorerView extends HTMLElement {
         const gen = ++this.searchGen;
         this.selection = next;
         this.error = '';
+        this.loading = true;
         this.paint();
         try {
             await this.loadResults(gen);
         } catch {
             if (gen === this.searchGen) this.error = 'Could not load results for this facet set.';
         }
-        if (gen === this.searchGen) this.paint();
+        if (gen !== this.searchGen) return;
+        this.loading = false;
+        this.paint();
     }
 
     private async saveSmartFolder() {
