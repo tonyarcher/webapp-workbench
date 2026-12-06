@@ -7,6 +7,9 @@ import '../fish-art/fish-art';
 import { sceneAnimation } from './animation';
 import styles from './game-screen.css?inline';
 
+const PERCENT = 100;
+const MS_PER_SECOND = 1000;
+
 const ACTION_COPY: Readonly<Record<Action, { label: string; key: string; detail: string }>> = {
     eat: { label: 'Eat', key: 'E', detail: 'Try to swallow it' },
     chase: { label: 'Chase away', key: 'C', detail: 'Drive it off' },
@@ -84,8 +87,8 @@ export class CwGameScreen extends LitElement {
 
     private renderTimer(run: RunState): TemplateResult {
         if (run.mode !== 'points' || run.phase !== 'choosing') return html``;
-        const percent = Math.max(0, Math.min(100, (run.timeLeftMs / POINTS_TIME_MS) * 100));
-        const seconds = (run.timeLeftMs / 1000).toFixed(1);
+        const percent = Math.max(0, Math.min(PERCENT, (run.timeLeftMs / POINTS_TIME_MS) * PERCENT));
+        const seconds = (run.timeLeftMs / MS_PER_SECOND).toFixed(1);
         return html`
             <div class="timer-wrap">
                 <div

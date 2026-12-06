@@ -10,6 +10,8 @@ import '../game-screen/game-screen';
 import '../start-screen/start-screen';
 import styles from './app-shell.css?inline';
 
+const UINT32_MAX = 0xffffffff;
+
 type View = 'menu' | 'game' | 'guide';
 
 const KEY_ACTIONS: Readonly<Record<string, Action>> = {
@@ -21,7 +23,7 @@ const KEY_ACTIONS: Readonly<Record<string, Action>> = {
 };
 
 function makeSeed(): number {
-    return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+    return (Date.now() ^ Math.floor(Math.random() * UINT32_MAX)) >>> 0;
 }
 
 @customElement('cw-app-shell')

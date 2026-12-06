@@ -1,5 +1,8 @@
+const BASE64_GROUP = 4;
 function b64urlToBytes(value: string): Uint8Array {
-    const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (value.length % 4)) % 4);
+    const padded =
+        value.replace(/-/g, '+').replace(/_/g, '/') +
+        '='.repeat((BASE64_GROUP - (value.length % BASE64_GROUP)) % BASE64_GROUP);
     const bin = atob(padded);
     const out = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);

@@ -3,6 +3,8 @@ import { safeUrl } from './url';
 import { embedProviderForUrl } from './embeds';
 import { stripImageProxy } from './embeds/util';
 
+const END_EPSILON_SECONDS = 0.25;
+
 export { stripImageProxy };
 
 const TIKTOK_PHOTO_PATH_RE = /\/photo\/\d{6,32}(?:[/?#]|$)/i;
@@ -24,7 +26,12 @@ export function isTiktokPhotoUrl(url: string | null | undefined): boolean {
 }
 
 export function shouldEmitTimeEnded(currentTime: number, duration: number): boolean {
-    return Number.isFinite(currentTime) && Number.isFinite(duration) && duration > 0 && currentTime >= duration - 0.25;
+    return (
+        Number.isFinite(currentTime) &&
+        Number.isFinite(duration) &&
+        duration > 0 &&
+        currentTime >= duration - END_EPSILON_SECONDS
+    );
 }
 
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp|avif|bmp)(\?|#|$)/i;

@@ -11,6 +11,9 @@ import type { ScrollItem } from './types';
 import styles from './media-video.css?inline';
 import { renderMediaVideo, syncMediaVideo } from './media-video-render';
 
+const VIDEO_CHROME_PX = 280;
+const END_MARGIN_SECONDS = 1.5;
+
 export class ScrollMediaVideo extends VscElement {
     static override styles = styles;
 
@@ -346,7 +349,7 @@ export class ScrollMediaVideo extends VscElement {
         if (!iframe || !stage || !aspect || stage.clientHeight === 0) return;
         const CARD_WIDTH = 325;
         const videoHeight = CARD_WIDTH / aspect;
-        const iframeHeight = videoHeight + 280;
+        const iframeHeight = videoHeight + VIDEO_CHROME_PX;
         const scale = Math.min(stage.clientHeight / videoHeight, stage.clientWidth / CARD_WIDTH);
         iframe.style.width = `${CARD_WIDTH}px`;
         iframe.style.height = `${iframeHeight}px`;
@@ -388,7 +391,9 @@ export class ScrollMediaVideo extends VscElement {
                 this._autoAdvance &&
                 this._active &&
                 (shouldEmitTimeEnded(parsed.currentTime, parsed.duration) ||
-                    (previousTime >= parsed.duration - 1.5 && parsed.currentTime <= 1 && parsed.duration > 0));
+                    (previousTime >= parsed.duration - END_MARGIN_SECONDS &&
+                        parsed.currentTime <= 1 &&
+                        parsed.duration > 0));
             if (endedByTime) this.auto.emitEnded();
         }
         return true;

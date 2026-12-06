@@ -7,6 +7,9 @@ import { renderChrome, renderSlides, renderState, SLIDE_WINDOW } from './scroll-
 
 import styles from './scroll-viewport.css?inline';
 
+const EASE_EXPONENT = 3;
+const SCROLL_SETTLE_MS = 150;
+
 const WHEEL_THRESHOLD_PX = 40;
 const WHEEL_COOLDOWN_MS = 900;
 const PREFETCH_LOOKAHEAD = 3;
@@ -224,7 +227,7 @@ export class ScrollViewport extends VscElement {
         viewport.classList.add('no-snap');
         const start = performance.now();
         const duration = 420;
-        const ease = (t: number): number => 1 - Math.pow(1 - t, 3);
+        const ease = (t: number): number => 1 - Math.pow(1 - t, EASE_EXPONENT);
         const step = (now: number): void => {
             const t = Math.min(1, (now - start) / duration);
             viewport.scrollTop = from + (to - from) * ease(t);
@@ -233,7 +236,7 @@ export class ScrollViewport extends VscElement {
             else finish();
         };
         this.scrollRaf = requestAnimationFrame(step);
-        this.scrollTimer = setTimeout(finish, duration + 150);
+        this.scrollTimer = setTimeout(finish, duration + SCROLL_SETTLE_MS);
     }
 
     private scrollToSlide(index: number): void {

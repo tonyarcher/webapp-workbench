@@ -3,11 +3,16 @@
  * replays get the same rolls from the same seed without carrying a mutable
  * generator through every state transition.
  */
+const SEED_STEP_MULTIPLIER = 0x9e3779b9;
+const MIX_MULTIPLIER_A = 0x21f0aaad;
+const MIX_MULTIPLIER_B = 0x735a2d97;
+const UINT32_RANGE = 4294967296;
+
 export function randomAt(seed: number, step: number): number {
-    let value = (seed + Math.imul(step, 0x9e3779b9)) >>> 0;
-    value = Math.imul(value ^ (value >>> 16), 0x21f0aaad) >>> 0;
-    value = Math.imul(value ^ (value >>> 15), 0x735a2d97) >>> 0;
-    return ((value ^ (value >>> 15)) >>> 0) / 4294967296;
+    let value = (seed + Math.imul(step, SEED_STEP_MULTIPLIER)) >>> 0;
+    value = Math.imul(value ^ (value >>> 16), MIX_MULTIPLIER_A) >>> 0;
+    value = Math.imul(value ^ (value >>> 15), MIX_MULTIPLIER_B) >>> 0;
+    return ((value ^ (value >>> 15)) >>> 0) / UINT32_RANGE;
 }
 
 export function randomIndex(seed: number, step: number, length: number): number {

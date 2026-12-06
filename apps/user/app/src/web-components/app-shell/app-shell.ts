@@ -28,6 +28,9 @@ import {
     totpRequired,
 } from '../../services/api';
 import { returnPathFromSearch } from '../../services/return-path';
+
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
 import { credentialToJson, decodeCreateOptions, decodeRequestOptions } from '../../services/webauthn';
 
 type View = 'loading' | 'form' | 'totp' | 'home' | 'enroll' | 'backups';
@@ -184,7 +187,7 @@ export class AppShell extends HTMLElement {
         signal: AbortSignal,
     ): Promise<{ id: string; username: string; totpEnabled: boolean; passkeyCount: number } | null> {
         const response = await fetch(meUrl(), { signal, credentials: 'include', headers: { ...API_VERSION_HEADERS } });
-        if (response.status === 401) return null;
+        if (response.status === HTTP_UNAUTHORIZED) return null;
         const body: unknown = await response.json();
         return readMe(body);
     }
@@ -490,9 +493,7 @@ export class AppShell extends HTMLElement {
     async postJson(url: string, payload: unknown, signal: AbortSignal): Promise<{ ok: boolean; body: unknown }> {
         const first = await this.postOnce(url, payload, signal);
         const firstBody: unknown = await first.json().catch(() => null);
-        if (first.status !== 403 || !isCsrfError(firstBody)) {
-            return { ok: first.ok, body: firstBody };
-        }
+        if (first.status !== HTTP_FORBIDDEN || !isCsrfError(firstBody)) return { ok: first.ok, body: firstBody };
         const token = await this.loadCsrf(signal);
         if (!token || !this.isConnected) return { ok: first.ok, body: firstBody };
         this.csrf = token;
