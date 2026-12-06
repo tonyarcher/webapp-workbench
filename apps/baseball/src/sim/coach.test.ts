@@ -6,6 +6,14 @@ import { generateRoster } from './generate-roster';
 import { mulberry32 } from './rng';
 import type { PlayerRatings, SimMatchup, SimPlayer, SimRoster } from './types';
 
+const RUNNER_ON_THIRD = 3;
+const OFFENSE_ROSTER_SEED_ELEVEN = 11;
+const MATCHUP_SEED_EIGHT = 8;
+const EIGHTH_LINEUP_SLOT = 8;
+const OFFENSE_ROSTER_SEED = 8;
+const RUNNER_SLOT_NINE = 9;
+const DEFENSE_ROSTER_SEED = 4;
+
 function withRatings(lineup: SimPlayer[], index: number, ratings: Partial<PlayerRatings>): void {
     const player = lineup[index];
     if (!player) throw new Error('missing fixture player');
@@ -27,7 +35,7 @@ function baseGame(): EngineGameState {
 }
 
 function matchupWith(offense: SimRoster, batterIndex: number): SimMatchup {
-    const defense = generateRoster(mulberry32(4), 'Defense');
+    const defense = generateRoster(mulberry32(DEFENSE_ROSTER_SEED), 'Defense');
     return {
         batter: offense.lineup[batterIndex]!,
         pitcher: defense.pitcher,
@@ -38,26 +46,26 @@ function matchupWith(offense: SimRoster, batterIndex: number): SimMatchup {
 
 describe('coach', () => {
     it('bunts in a late close game with a weak hitter and a runner on first', () => {
-        const offense = generateRoster(mulberry32(8), 'Offense');
-        withRatings(offense.lineup, 8, { contact: 40, bunt: 70, power: 30, speed: 35 });
+        const offense = generateRoster(mulberry32(OFFENSE_ROSTER_SEED), 'Offense');
+        withRatings(offense.lineup, EIGHTH_LINEUP_SLOT, { contact: 40, bunt: 70, power: 30, speed: 35 });
         const engine = {
             ...baseGame(),
             inning: 8,
             outs: 0,
             runners: [true, false, false] as EngineGameState['runners'],
-            runnerSlots: [9, null, null] as EngineGameState['runnerSlots'],
+            runnerSlots: [RUNNER_SLOT_NINE, null, null] as EngineGameState['runnerSlots'],
             awayScore: 2,
             homeScore: 2,
         };
-        const matchup = matchupWith(offense, 8);
+        const matchup = matchupWith(offense, MATCHUP_SEED_EIGHT);
         expect(canSacrificeBunt(engine, matchup)).toBe(true);
         expect(decideIntent(engine, matchup, () => 0).kind).toBe('bunt');
     });
 
     it('does not bunt with two outs or in a blowout', () => {
-        const offense = generateRoster(mulberry32(8), 'Offense');
-        withRatings(offense.lineup, 8, { contact: 40, bunt: 80, power: 30 });
-        const matchup = matchupWith(offense, 8);
+        const offense = generateRoster(mulberry32(OFFENSE_ROSTER_SEED), 'Offense');
+        withRatings(offense.lineup, EIGHTH_LINEUP_SLOT, { contact: 40, bunt: 80, power: 30 });
+        const matchup = matchupWith(offense, MATCHUP_SEED_EIGHT);
         const twoOuts = {
             ...baseGame(),
             inning: 8,
@@ -80,7 +88,7 @@ describe('coach', () => {
     });
 
     it('steals second when a fast runner is on first and second is open', () => {
-        const offense = generateRoster(mulberry32(11), 'Offense');
+        const offense = generateRoster(mulberry32(OFFENSE_ROSTER_SEED_ELEVEN), 'Offense');
         withRatings(offense.lineup, 0, { speed: 88 });
         const engine = {
             ...baseGame(),
@@ -98,7 +106,7 @@ describe('coach', () => {
     });
 
     it('does not steal with a slow runner or the bases loaded', () => {
-        const offense = generateRoster(mulberry32(11), 'Offense');
+        const offense = generateRoster(mulberry32(OFFENSE_ROSTER_SEED_ELEVEN), 'Offense');
         withRatings(offense.lineup, 0, { speed: 40 });
         const slow = {
             ...baseGame(),
@@ -108,7 +116,7 @@ describe('coach', () => {
         const loaded = {
             ...baseGame(),
             runners: [true, true, true] as EngineGameState['runners'],
-            runnerSlots: [1, 2, 3] as EngineGameState['runnerSlots'],
+            runnerSlots: [1, 2, RUNNER_ON_THIRD] as EngineGameState['runnerSlots'],
         };
         expect(decideIntent(slow, matchupWith(offense, 1), () => 0).kind).toBe('swing');
         expect(stealDestination(loaded)).toBeNull();

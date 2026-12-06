@@ -3,6 +3,9 @@ import { isGameOver, isHitEventType, isOutEventType, reduceGame } from './rule-e
 import type { EngineGameState, ScoringEvent } from './rule-engine';
 import { apply, createDefaultGame, event } from './rule-engine-fixtures';
 
+const EXPECTED_HOME_RUNS_THREE = 3;
+const LINEUP_SIZE = 9;
+
 describe('rule engine: helpers and edge cases', () => {
     it('classifies event types', () => {
         expect(isHitEventType('HOME_RUN')).toBe(true);
@@ -32,7 +35,7 @@ describe('rule engine: helpers and edge cases', () => {
 
     it('has no runners or scores in the away lineup initially', () => {
         const game = createDefaultGame();
-        expect(game.awayLineup.rows).toHaveLength(9);
+        expect(game.awayLineup.rows).toHaveLength(LINEUP_SIZE);
         expect(game.awayLineup.rows[0]).toMatchObject({
             atBats: 0,
             runs: 0,
@@ -70,7 +73,7 @@ describe('rule engine: extra innings and game ending', () => {
         expect(game.over).toBe(false);
         game = reduceGame(game, event('HOME_RUN'));
         expect(game.over).toBe(true);
-        expect(game.homeScore).toBe(3);
+        expect(game.homeScore).toBe(EXPECTED_HOME_RUNS_THREE);
     });
 
     it('does not end the game when home takes a lead before the final inning', () => {

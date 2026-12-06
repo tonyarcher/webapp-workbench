@@ -3,6 +3,8 @@ import { expect } from '@esm-bundle/chai';
 import { rowArticlesFromEvent } from '../src/web-components/article-list/article-list-dwell';
 import type { Article } from '../src/types';
 
+const DWELL_ROW_ARTICLE_LIMIT = 3;
+
 function article(id: string): Article {
     return {
         id,
@@ -35,7 +37,7 @@ describe('dwell row attribution', () => {
         row.setAttribute('data-index', '1');
         root.appendChild(row);
 
-        const hit = rowArticlesFromEvent(rowEvent(row), items, 3, root);
+        const hit = rowArticlesFromEvent(rowEvent(row), items, DWELL_ROW_ARTICLE_LIMIT, root);
 
         expect(hit.map((a) => a.id)).to.deep.equal(['a3', 'a4', 'a5']);
     });
@@ -47,7 +49,7 @@ describe('dwell row attribution', () => {
         row.setAttribute('data-index', '2');
         root.appendChild(row);
 
-        const hit = rowArticlesFromEvent(rowEvent(row), items, 3, root);
+        const hit = rowArticlesFromEvent(rowEvent(row), items, DWELL_ROW_ARTICLE_LIMIT, root);
 
         expect(hit.map((a) => a.id)).to.deep.equal(['a2']);
     });

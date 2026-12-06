@@ -12,6 +12,8 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const BASE36_RADIX = 36;
+
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const dist = path.join(root, 'dist');
 const BASE = process.env.APP_BASE_PATH ?? '/';
@@ -60,6 +62,6 @@ for (let i = 0; i < hashInput.length; i++) {
 
 const output = template
     .replaceAll('__ASSETS__', JSON.stringify(assets))
-    .replaceAll('__CACHE_HASH__', `'${hash.toString(36)}'`);
+    .replaceAll('__CACHE_HASH__', `'${hash.toString(BASE36_RADIX)}'`);
 await writeFile(path.join(dist, 'sw.js'), output, 'utf8');
 console.log(`wrote dist/sw.js (${assets.length} precache entries)`);

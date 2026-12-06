@@ -2,6 +2,15 @@
 // reorder/move, and badge-count throttling.
 import { assert } from './smoke-assert';
 
+const TITLE_UNREAD_COUNT = 176;
+const INGESTED_ARTICLE_COUNT = 3;
+const TOKEN_TTL_SECONDS = 900;
+const MILLISECONDS_PER_SECOND = 1000;
+const WARM_UNREAD_COUNT = 4;
+const EXPECTED_UNREAD_COUNT = 7;
+const FIVE_UNREAD_ARTICLES = 5;
+const LIBRARY_STAGE_COUNT = 3;
+
 // ---- library fetch paints folders, then names, then badges ----
 {
     const { queryClient, libraryKey, fetchLibrary, bustCounts } = await import('../src/query');
@@ -13,7 +22,11 @@ import { assert } from './smoke-assert';
     const store = shims['localStorage'] as { setItem: (k: string, v: string) => void } | undefined;
     store?.setItem(
         'times-up.auth.tokens',
-        JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+        JSON.stringify({
+            access: 'test-access',
+            refresh: 'r',
+            exp: Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + TOKEN_TTL_SECONDS,
+        }),
     );
     const order: string[] = [];
     const paints: Array<{ folders: number; unread: Array<[string, number]> }> = [];
@@ -63,19 +76,19 @@ import { assert } from './smoke-assert';
     try {
         const merged = await fetchLibrary();
         assert(order.join(',') === 'folders,feeds,counts', 'library fetches folders before names before counts');
-        assert(paints.length === 3, 'library paints three stages');
+        assert(paints.length === LIBRARY_STAGE_COUNT, 'library paints three stages');
         assert(paints[0]!.folders === 1 && paints[0]!.unread.length === 2, 'folders paint before feed names');
         assert(
             JSON.stringify(paints[1]!.unread) ===
                 JSON.stringify([
-                    ['a', 5],
+                    ['a', FIVE_UNREAD_ARTICLES],
                     ['b', 0],
                 ]),
             'names keep seen badges without flashing to zero',
         );
-        assert(merged.feeds[0]!.unread === 7, 'library merges counts into badges');
+        assert(merged.feeds[0]!.unread === EXPECTED_UNREAD_COUNT, 'library merges counts into badges');
         const cached = queryClient.getQueryData(libraryKey) as { feeds: Array<{ unread: number }> };
-        assert(cached.feeds[0]!.unread === 7, 'merged library survives in cache');
+        assert(cached.feeds[0]!.unread === EXPECTED_UNREAD_COUNT, 'merged library survives in cache');
 
         shims['fetch'] = async (url: unknown) => {
             if (String(url).endsWith('/api/library/counts')) {
@@ -104,7 +117,10 @@ import { assert } from './smoke-assert';
             bustCounts();
             return fetchLibrary();
         })();
-        assert(fallback.feeds.length === 2 && fallback.feeds[0]!.unread === 7, 'counts failure keeps seen badges');
+        assert(
+            fallback.feeds.length === 2 && fallback.feeds[0]!.unread === EXPECTED_UNREAD_COUNT,
+            'counts failure keeps seen badges',
+        );
 
         shims['fetch'] = async (url: unknown) => {
             if (String(url).endsWith('/api/library/folders')) {
@@ -135,7 +151,10 @@ import { assert } from './smoke-assert';
             feeds: [{ id: 'a', title: 'A', url: 'https://a.example/rss', folderIds: [], unread: 4, addedAt: 0 }],
         });
         const warm = await fetchLibrary();
-        assert(warm.feeds.length === 1 && warm.feeds[0]!.unread === 4, 'warm feeds failure keeps painted feeds');
+        assert(
+            warm.feeds.length === 1 && warm.feeds[0]!.unread === WARM_UNREAD_COUNT,
+            'warm feeds failure keeps painted feeds',
+        );
 
         shims['fetch'] = async () =>
             new Response(JSON.stringify({ error: 'internal error' }), {
@@ -144,7 +163,7 @@ import { assert } from './smoke-assert';
             });
         const warmFolders = await fetchLibrary();
         assert(
-            warmFolders.feeds.length === 1 && warmFolders.feeds[0]!.unread === 4,
+            warmFolders.feeds.length === 1 && warmFolders.feeds[0]!.unread === WARM_UNREAD_COUNT,
             'warm folders failure keeps painted library',
         );
     } finally {
@@ -166,7 +185,11 @@ import { assert } from './smoke-assert';
     const store = shims['localStorage'] as { setItem: (k: string, v: string) => void } | undefined;
     store?.setItem(
         'times-up.auth.tokens',
-        JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+        JSON.stringify({
+            access: 'test-access',
+            refresh: 'r',
+            exp: Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + TOKEN_TTL_SECONDS,
+        }),
     );
     const seen: Array<{ url: string; body: string | null }> = [];
     shims['fetch'] = async (url: unknown, init?: { body?: unknown }) => {
@@ -211,7 +234,11 @@ import { assert } from './smoke-assert';
     const store = shims['localStorage'] as { setItem: (k: string, v: string) => void } | undefined;
     store?.setItem(
         'times-up.auth.tokens',
-        JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+        JSON.stringify({
+            access: 'test-access',
+            refresh: 'r',
+            exp: Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + TOKEN_TTL_SECONDS,
+        }),
     );
     // Annotated because the counter is incremented inside a fetch stub, which the
     // control-flow analysis cannot see, so it would otherwise stay narrowed to the
@@ -266,7 +293,11 @@ import { assert } from './smoke-assert';
     const store = shims['localStorage'] as { setItem: (k: string, v: string) => void } | undefined;
     store?.setItem(
         'times-up.auth.tokens',
-        JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+        JSON.stringify({
+            access: 'test-access',
+            refresh: 'r',
+            exp: Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + TOKEN_TTL_SECONDS,
+        }),
     );
     // Annotated for the same reason as the throttle counter above: the increment
     // happens inside a fetch stub, which the control-flow analysis cannot see.
@@ -311,8 +342,11 @@ import { assert } from './smoke-assert';
         ingested = true; // the poller fetched the queued feeds
         const refreshed = await fetchLibrary();
         const afterIngest: number = countsCalls;
-        assert(afterIngest === 3, 'next interval refetch reads counts despite the throttle');
-        assert(refreshed.feeds[0]!.unread === 3, 'refresh badges show the articles the poller ingested');
+        assert(afterIngest === INGESTED_ARTICLE_COUNT, 'next interval refetch reads counts despite the throttle');
+        assert(
+            refreshed.feeds[0]!.unread === INGESTED_ARTICLE_COUNT,
+            'refresh badges show the articles the poller ingested',
+        );
     } finally {
         queryClient.clear();
         shims['fetch'] = realFetch;
@@ -324,5 +358,5 @@ import { assert } from './smoke-assert';
 {
     const { unreadTitle } = await import('../src/query');
     assert(unreadTitle(0) === 'Times Up', 'an empty inbox leaves the title alone');
-    assert(unreadTitle(176) === '(176) Times Up', 'unread articles count in the tab title');
+    assert(unreadTitle(TITLE_UNREAD_COUNT) === '(176) Times Up', 'unread articles count in the tab title');
 }

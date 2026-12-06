@@ -2,6 +2,20 @@
 // and edition JSON shape guards.
 import { assert } from './smoke-assert';
 
+const NUMERIC_ARTICLE_ID = 7;
+const OLD_SECTION_SECONDARY = 9;
+const OLD_SECTION_PRIMARY = 9;
+const TIED_SECTION_SECONDARY = 5;
+const TIED_SECTION_PRIMARY = 5;
+const ED_SECTION_A_SECONDARY = 9;
+const ED_SECTION_A_PRIMARY = 9;
+const GENERAL_WEIGHT = 0.3;
+const ROUND_TRIP_SECTION_COUNT = 7;
+const POPULARITY_WEIGHT = 0.15;
+const NEWNESS_WEIGHT = 0.25;
+const PERSONAL_WEIGHT = 0.3;
+const DEFAULT_SECTION_COUNT = 12;
+
 // ---- edition options: defaults, load/save/validate, prune, re-rank ----
 {
     const {
@@ -15,11 +29,11 @@ import { assert } from './smoke-assert';
 
     assert(
         DEFAULT_EDITION_OPTIONS.windowHours === 24 &&
-            DEFAULT_EDITION_OPTIONS.sectionCount === 12 &&
-            DEFAULT_EDITION_OPTIONS.weightGeneral === 0.3 &&
-            DEFAULT_EDITION_OPTIONS.weightPersonal === 0.3 &&
-            DEFAULT_EDITION_OPTIONS.weightNewness === 0.25 &&
-            DEFAULT_EDITION_OPTIONS.weightPopularity === 0.15 &&
+            DEFAULT_EDITION_OPTIONS.sectionCount === DEFAULT_SECTION_COUNT &&
+            DEFAULT_EDITION_OPTIONS.weightGeneral === GENERAL_WEIGHT &&
+            DEFAULT_EDITION_OPTIONS.weightPersonal === PERSONAL_WEIGHT &&
+            DEFAULT_EDITION_OPTIONS.weightNewness === NEWNESS_WEIGHT &&
+            DEFAULT_EDITION_OPTIONS.weightPopularity === POPULARITY_WEIGHT &&
             DEFAULT_EDITION_OPTIONS.showOpinion &&
             DEFAULT_EDITION_OPTIONS.showFactCheck,
         'edition options defaults match the server ranker',
@@ -40,9 +54,12 @@ import { assert } from './smoke-assert';
     try {
         saveEditionOptions({ ...DEFAULT_EDITION_OPTIONS, sectionCount: 7, showOpinion: false });
         const roundTrip = loadEditionOptions();
-        assert(roundTrip.sectionCount === 7, 'edition options save/load round trip keeps section count');
+        assert(
+            roundTrip.sectionCount === ROUND_TRIP_SECTION_COUNT,
+            'edition options save/load round trip keeps section count',
+        );
         assert(roundTrip.showOpinion === false, 'edition options save/load round trip keeps opinion toggle');
-        assert(roundTrip.weightGeneral === 0.3, 'edition options round trip keeps weights');
+        assert(roundTrip.weightGeneral === GENERAL_WEIGHT, 'edition options round trip keeps weights');
 
         mem.set(
             'times-up:edition-options',
@@ -95,7 +112,7 @@ import { assert } from './smoke-assert';
             articleIds: [id],
             scores: { worthy, interest, newness, popularity },
         });
-        const edSections = [edSection('b', 1, 1), edSection('a', 9, 9)];
+        const edSections = [edSection('b', 1, 1), edSection('a', ED_SECTION_A_PRIMARY, ED_SECTION_A_SECONDARY)];
         const ranked = applyWeights(edSections, DEFAULT_EDITION_OPTIONS);
         assert(ranked[0]!.id === 'a' && ranked[1]!.id === 'b', 'applyWeights ranks higher scores first');
         assert(edSections[0]!.id === 'b', 'applyWeights does not mutate the input');
@@ -107,15 +124,24 @@ import { assert } from './smoke-assert';
             weightPopularity: 0,
         });
         assert(zeroed[0]!.id === 'a' && zeroed[1]!.id === 'b', 'applyWeights with zero weights falls back to id order');
-        const tied = applyWeights([edSection('t-b', 5, 5), edSection('t-a', 5, 5)], DEFAULT_EDITION_OPTIONS);
+        const tied = applyWeights(
+            [
+                edSection('t-b', TIED_SECTION_PRIMARY, TIED_SECTION_SECONDARY),
+                edSection('t-a', TIED_SECTION_PRIMARY, TIED_SECTION_SECONDARY),
+            ],
+            DEFAULT_EDITION_OPTIONS,
+        );
         assert(tied[0]!.id === 't-a', 'applyWeights tiebreaks on section id');
-        const freshFirst = applyWeights([edSection('old', 9, 9, 0, 0), edSection('new', 1, 1, 1, 1)], {
-            ...DEFAULT_EDITION_OPTIONS,
-            weightGeneral: 0,
-            weightPersonal: 0,
-            weightNewness: 0.5,
-            weightPopularity: 0.5,
-        });
+        const freshFirst = applyWeights(
+            [edSection('old', OLD_SECTION_PRIMARY, OLD_SECTION_SECONDARY, 0, 0), edSection('new', 1, 1, 1, 1)],
+            {
+                ...DEFAULT_EDITION_OPTIONS,
+                weightGeneral: 0,
+                weightPersonal: 0,
+                weightNewness: 0.5,
+                weightPopularity: 0.5,
+            },
+        );
         assert(freshFirst[0]!.id === 'new', 'applyWeights honors newness and popularity weights');
         assert(
             JSON.stringify(applyWeights(edSections, DEFAULT_EDITION_OPTIONS)) ===
@@ -160,7 +186,7 @@ import { assert } from './smoke-assert';
                 topic: 'Tech',
                 title: 'Big Story',
                 summary: 'A.\n\nB.',
-                articleIds: ['a', 'b', 7],
+                articleIds: ['a', 'b', NUMERIC_ARTICLE_ID],
                 scores: { worthy: 1, interest: 2 },
                 verified: true,
             },

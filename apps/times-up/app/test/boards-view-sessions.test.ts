@@ -3,6 +3,8 @@ import { expect } from '@esm-bundle/chai';
 import { buildSessionsSection, type SessionsPanelHost } from '../src/web-components/boards-view/boards-view-sessions';
 import type { ResearchSession } from '../src/services/sessions';
 
+const SESSION_ROW_COUNT = 12;
+
 const session: ResearchSession = {
     id: 's1',
     name: 'Battery investigation',
@@ -24,7 +26,7 @@ describe('boards sessions panel', () => {
         const deleted: ResearchSession[] = [];
         return {
             sessions: [session],
-            newRowCounts: new Map([['s1', 12]]),
+            newRowCounts: new Map([['s1', SESSION_ROW_COUNT]]),
             onResumeSession: (s) => resumed.push(s),
             onDeleteSession: (s) => deleted.push(s),
             resumed,

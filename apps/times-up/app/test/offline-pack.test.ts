@@ -16,6 +16,19 @@ import {
 import { clearOfflinePack, packRequestUrl, runOfflinePack } from '../src/services/offline-pack-run';
 import type { SavedArticleSnapshot } from '../src/types';
 
+const EXPECTED_IMAGE_BYTES = 6;
+const TEST_CAP_BYTES = 150;
+const FETCH_BODY_LENGTH = 100;
+const EXPECTED_TOTAL_COUNT = 3;
+const EXPECTED_DONE_COUNT = 3;
+const EXPECTED_ITEM_BYTES = 12;
+const TOTAL_PACK_ITEMS = 3;
+const PACKED_ITEM_COUNT = 5;
+const EXPECTED_PROGRESS_HALF = 0.5;
+const EVICTION_LIMIT_BYTES_50 = 50;
+const EVICTION_LIMIT_BYTES_200 = 200;
+const EVICTION_LIMIT_BYTES_120 = 120;
+
 function snapshot(id: string, extra: Partial<SavedArticleSnapshot> = {}): SavedArticleSnapshot {
     return { id, articleId: `a-${id}`, title: `Title ${id}`, savedAt: 1000, ...extra };
 }
@@ -34,8 +47,8 @@ describe('offline pack planning', () => {
             { id: 'mid', bytes: 60, packedAt: 2 },
             { id: 'new', bytes: 60, packedAt: 3 },
         ];
-        expect(selectEvictions(items, 120)).to.deep.equal(['old']);
-        expect(selectEvictions(items, 200)).to.deep.equal([]);
+        expect(selectEvictions(items, EVICTION_LIMIT_BYTES_120)).to.deep.equal(['old']);
+        expect(selectEvictions(items, EVICTION_LIMIT_BYTES_200)).to.deep.equal([]);
         expect(selectEvictions(items, 0)).to.deep.equal(['old', 'mid', 'new']);
     });
 
@@ -44,19 +57,19 @@ describe('offline pack planning', () => {
             { id: 'pics', bytes: 10, imageBytes: 100, packedAt: 1 },
             { id: 'text', bytes: 10, imageBytes: 0, packedAt: 2 },
         ];
-        expect(selectEvictions(items, 50)).to.deep.equal(['pics']);
+        expect(selectEvictions(items, EVICTION_LIMIT_BYTES_50)).to.deep.equal(['pics']);
     });
 
     it('reports progress clamped to a unit interval', () => {
         expect(packProgress(0, 0)).to.equal(0);
-        expect(packProgress(1, 2)).to.equal(0.5);
-        expect(packProgress(5, 2)).to.equal(1);
+        expect(packProgress(1, 2)).to.equal(EXPECTED_PROGRESS_HALF);
+        expect(packProgress(PACKED_ITEM_COUNT, 2)).to.equal(1);
     });
 
     it('describes empty, partial, and failed packs', () => {
         expect(packStatusLine(0, 0, 0)).to.equal('Nothing to pack.');
-        expect(packStatusLine(2, 3, 0)).to.equal('Packed 2 of 3.');
-        expect(packStatusLine(2, 3, 1)).to.equal('Packed 2 of 3. 1 failed.');
+        expect(packStatusLine(2, TOTAL_PACK_ITEMS, 0)).to.equal('Packed 2 of 3.');
+        expect(packStatusLine(2, TOTAL_PACK_ITEMS, 1)).to.equal('Packed 2 of 3. 1 failed.');
     });
 
     it('collects cacheable images and skips the rest', () => {
@@ -99,8 +112,8 @@ describe('offline pack storage', () => {
         const manifest = emptyManifest();
         manifest.items['a'] = { bytes: 12, imageBytes: 6, images: 1, packedAt: 7 };
         savePackManifest(manifest);
-        expect(loadPackManifest().items['a']?.bytes).to.equal(12);
-        expect(loadPackManifest().items['a']?.imageBytes).to.equal(6);
+        expect(loadPackManifest().items['a']?.bytes).to.equal(EXPECTED_ITEM_BYTES);
+        expect(loadPackManifest().items['a']?.imageBytes).to.equal(EXPECTED_IMAGE_BYTES);
         for (let i = localStorage.length - 1; i >= 0; i -= 1) {
             const key = localStorage.key(i);
             if (key?.includes('offline-pack')) localStorage.setItem(key, '###');
@@ -140,8 +153,8 @@ describe('offline pack storage', () => {
 
         const grown = [...items, snapshot('c')];
         const third = await runOfflinePack(grown, { fetchBody, fetchImage });
-        expect(third.done).to.equal(3);
-        expect(third.total).to.equal(3);
+        expect(third.done).to.equal(EXPECTED_DONE_COUNT);
+        expect(third.total).to.equal(EXPECTED_TOTAL_COUNT);
     });
 
     it('records failures without stopping the pack', async () => {
@@ -170,7 +183,7 @@ describe('offline pack storage', () => {
     });
 
     it('evicts oldest-packed articles past the cap', async () => {
-        const fetchBody = async () => 'x'.repeat(100);
+        const fetchBody = async () => 'x'.repeat(FETCH_BODY_LENGTH);
         await runOfflinePack([snapshot('old'), snapshot('new')], {
             fetchBody,
             now: (() => {
@@ -179,7 +192,7 @@ describe('offline pack storage', () => {
             })(),
         });
         const capped = loadPackManifest();
-        capped.capBytes = 150;
+        capped.capBytes = TEST_CAP_BYTES;
         const { savePackManifest: save } = await import('../src/services/offline-pack');
         save(capped);
         const cache = await caches.open(PACK_CACHE);
@@ -222,6 +235,6 @@ describe('offline pack storage', () => {
         });
         const result = await runOfflinePack([snapshot('a')], { fetchBody, fetchImage });
         expect(result.items['a']?.images).to.equal(1);
-        expect(result.items['a']?.imageBytes).to.equal(6);
+        expect(result.items['a']?.imageBytes).to.equal(EXPECTED_IMAGE_BYTES);
     });
 });

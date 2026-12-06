@@ -4,6 +4,9 @@ import { purgeAvailable, purgeResultLine, storageSizeLine } from '../src/service
 import type { StorageStatus } from '../src/services/api';
 import { assert } from './smoke-assert';
 
+const TWO_GB_BYTES = 2_000_000_000;
+const PURGE_ARTICLE_COUNT = 3;
+
 const withLink = { link: 'https://example.com/a' };
 
 assert(canRefetchBody(withLink) === true, 'an article with a canonical link can be refetched');
@@ -46,6 +49,9 @@ assert(purgeAvailable(null) === false, 'no storage status hides the purge action
 assert(purgeAvailable(disabled) === false, 'a server with purge off hides the purge action');
 assert(purgeAvailable({ ...disabled, purgeEnabled: true }) === true, 'purge on shows the confirmable action');
 assert(purgeResultLine(1).includes('1 old body object'), 'purge result names the singular count');
-assert(purgeResultLine(3).includes('3 old body objects'), 'purge result names the plural count');
-assert(purgeResultLine(3).includes('Articles were not deleted'), 'purge result states article rows survive');
-assert(storageSizeLine(2_000_000_000) === '2.00 GB', 'storage size is a readable GB figure');
+assert(purgeResultLine(PURGE_ARTICLE_COUNT).includes('3 old body objects'), 'purge result names the plural count');
+assert(
+    purgeResultLine(PURGE_ARTICLE_COUNT).includes('Articles were not deleted'),
+    'purge result states article rows survive',
+);
+assert(storageSizeLine(TWO_GB_BYTES) === '2.00 GB', 'storage size is a readable GB figure');

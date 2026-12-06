@@ -7,6 +7,10 @@ import {
 } from '../src/web-components/article-list/article-list-render';
 import type { Article } from '../src/types';
 
+const ONE_HOUR_MS = 3_600_000;
+const CONTENT_REPEAT_COUNT = 1200;
+const SUMMARY_REPEAT_COUNT = 200;
+
 const article: Article = {
     id: 'a1',
     feedId: 'f1',
@@ -14,9 +18,9 @@ const article: Article = {
     link: 'https://example.com/a1',
     guid: 'g1',
     author: 'A',
-    summary: 'summary '.repeat(200),
-    content: '<p>' + 'content '.repeat(1200) + '</p>',
-    published: Date.now() - 3_600_000,
+    summary: 'summary '.repeat(SUMMARY_REPEAT_COUNT),
+    content: '<p>' + 'content '.repeat(CONTENT_REPEAT_COUNT) + '</p>',
+    published: Date.now() - ONE_HOUR_MS,
     fetchedAt: Date.now(),
     read: 0,
     starred: false,

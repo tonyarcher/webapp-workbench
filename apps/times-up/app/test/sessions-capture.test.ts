@@ -2,6 +2,10 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { restoreScrollWhenReady } from '../src/web-components/app-shell/sessions-capture';
 
+const EXPECTED_CALL_COUNT = 3;
+const TARGET_SCROLL_Y = 120;
+const EXPECTED_SCROLL_Y = 120;
+
 function fakeContainer(resetReads: number) {
     let value = 0;
     let reads = 0;
@@ -23,24 +27,24 @@ function fakeContainer(resetReads: number) {
 describe('restoreScrollWhenReady', () => {
     it('stops forcing scroll once the target position sticks', async () => {
         const { container, stats } = fakeContainer(0);
-        await restoreScrollWhenReady(120, 10, () => container);
+        await restoreScrollWhenReady(TARGET_SCROLL_Y, 10, () => container);
         expect(stats().sets).to.equal(1);
-        expect(stats().value).to.equal(120);
+        expect(stats().value).to.equal(EXPECTED_SCROLL_Y);
     });
 
     it('re-applies while renders keep resetting the position', async () => {
         const { container, stats } = fakeContainer(2);
-        await restoreScrollWhenReady(120, 10, () => container);
+        await restoreScrollWhenReady(TARGET_SCROLL_Y, 10, () => container);
         expect(stats().sets).to.be.greaterThan(1);
-        expect(stats().value).to.equal(120);
+        expect(stats().value).to.equal(EXPECTED_SCROLL_Y);
     });
 
     it('gives up after the attempt budget when nothing renders', async () => {
         let calls = 0;
-        await restoreScrollWhenReady(120, 3, () => {
+        await restoreScrollWhenReady(TARGET_SCROLL_Y, EXPECTED_CALL_COUNT, () => {
             calls++;
             return null;
         });
-        expect(calls).to.equal(3);
+        expect(calls).to.equal(EXPECTED_CALL_COUNT);
     });
 });

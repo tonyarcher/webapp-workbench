@@ -5,6 +5,8 @@ import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { API_VERSION, API_VERSION_HEADER } from '../src/services/api';
 import { assert } from './smoke-assert';
 
+const SLOW_DELAY_MS = 1000;
+
 (globalThis as Record<string, unknown>)['DOMParser'] = DOMParser;
 (globalThis as Record<string, unknown>)['XMLSerializer'] = XMLSerializer;
 
@@ -40,7 +42,7 @@ const uncancelled = new Map<unknown, number>();
 ): unknown => {
     // Under a second is ordinary test pacing; anything longer is what pins the
     // event loop open after the assertions finish.
-    const tracked = delay > 1000;
+    const tracked = delay > SLOW_DELAY_MS;
     const wrapped = (...args: unknown[]): void => {
         if (tracked) uncancelled.delete(handle);
         fn(...args);
@@ -94,6 +96,7 @@ await import('./smoke-settings-search.js');
 await import('./smoke-shortcuts.js');
 await import('./smoke-summary.js');
 await import('./smoke-interesting.js');
+await import('./smoke-interesting-badge.js');
 await import('./smoke-interesting-likes.js');
 await import('./smoke-learning-profile.js');
 await import('./smoke-foreground.js');

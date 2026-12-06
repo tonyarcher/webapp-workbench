@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 
+const AUTH_TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+
 /**
  * The settings area is one page with a tab strip. The tabs are routes, so the
  * browser's back button and an old bookmark both land on the right panel, and
@@ -8,7 +11,7 @@ import { test, expect } from '@playwright/test';
 test('every Add feed entry point opens the one form', async ({ page }) => {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
     });
@@ -41,7 +44,7 @@ test('every Add feed entry point opens the one form', async ({ page }) => {
 test('the settings area opens from the sidebar and its tabs are routes', async ({ page }) => {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
     });

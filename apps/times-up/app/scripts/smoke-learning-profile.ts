@@ -3,6 +3,21 @@
 import { assert } from './smoke-assert';
 import type { Article } from '../src/types';
 
+const RUST_BASE_WEIGHT = 4;
+const STAR_SEED_WEIGHT = 4;
+const DWELL_LEDGER_TOTAL = 5;
+const DWELL_WORD_WEIGHT = 5;
+const ENGAGEMENT_EVENT_TIME = 100;
+const DWELL_ENGAGEMENT_AMOUNT = 5;
+const SAMPLE_NEGATIVE_WEIGHT = 2.5;
+const SAMPLE_POSITIVE_WEIGHT = 8;
+const FIXED_NOW_MS = 1_700_000_000_000;
+const EXPORTED_WORD_COUNT = 3;
+const ONE_DAY_MS = 86_400_000;
+const DWELL_TOTAL = 3;
+const SHARE_TOTAL = 8;
+const WELL_FORMED_RECORD_COUNT = 3;
+
 {
     const shims = globalThis as Record<string, unknown>;
     const realWindow = shims['window'];
@@ -76,40 +91,52 @@ import type { Article } from '../src/types';
         store.setItem('times-up:engagement-decayed-at', '1700000000000');
         const profile = loadLearningProfile();
         assert(profile.words.map((w) => w.word).join(',') === 'rust,crypto,kubernetes', 'words sort by strength');
-        assert(profile.records.length === 3, 'only well-formed ledger entries are counted');
-        assert(profile.totalsByKind.share === 8 && profile.totalsByKind.dwell === 3, 'totals group by kind');
+        assert(profile.records.length === WELL_FORMED_RECORD_COUNT, 'only well-formed ledger entries are counted');
+        assert(
+            profile.totalsByKind.share === SHARE_TOTAL && profile.totalsByKind.dwell === DWELL_TOTAL,
+            'totals group by kind',
+        );
         assert(profile.recordCountByKind.share === 1 && profile.recordCountByKind.open === 1, 'records count by kind');
         assert(profile.derankedIds.join(',') === 'a9,b8', 'deranked ids reach the dashboard');
-        assert(profile.decayAt === 1_700_000_000_000, 'the decay clock reaches the dashboard');
-        assert(profile.decayIntervalMs === 86_400_000, 'decay interval is one day');
+        assert(profile.decayAt === FIXED_NOW_MS, 'the decay clock reaches the dashboard');
+        assert(profile.decayIntervalMs === ONE_DAY_MS, 'decay interval is one day');
         assert(profile.toggles.star === true, 'the profile carries the signal switches');
 
         // ---- export shape is stable ----
-        const exported = buildProfileExport(profile, 1_700_000_000_000);
+        const exported = buildProfileExport(profile, FIXED_NOW_MS);
         assert(exported.version === PROFILE_EXPORT_VERSION, 'export carries the schema version');
         assert(exported.exportedAt === '2023-11-14T22:13:20.000Z', 'export stamps an ISO time');
         assert(exported.decay.lastAt === '2023-11-14T22:13:20.000Z', 'export stamps decay as ISO');
-        assert(exported.words.length === 3 && exported.derankedArticleIds.length === 2, 'export carries the profile');
-        const reparsed = JSON.parse(serializeLearningProfile(profile, 1_700_000_000_000)) as {
+        assert(
+            exported.words.length === EXPORTED_WORD_COUNT && exported.derankedArticleIds.length === 2,
+            'export carries the profile',
+        );
+        const reparsed = JSON.parse(serializeLearningProfile(profile, FIXED_NOW_MS)) as {
             signals: Record<string, boolean>;
         };
         assert(reparsed.signals['star'] === true, 'serialized export keeps signal switches');
         assert(
-            profileFileName(1_700_000_000_000) === 'times-up-learning-profile-2023-11-14.json',
+            profileFileName(FIXED_NOW_MS) === 'times-up-learning-profile-2023-11-14.json',
             'export filename is dated',
         );
-        assert(formatWeight(8) === '+8' && formatWeight(-2.5) === '-2.5', 'weights show their sign');
+        assert(
+            formatWeight(SAMPLE_POSITIVE_WEIGHT) === '+8' && formatWeight(-SAMPLE_NEGATIVE_WEIGHT) === '-2.5',
+            'weights show their sign',
+        );
 
         // ---- a switched-off signal accrues nothing ----
         mem.clear();
         setSignalEnabled('dwell', false);
-        accrueEngagement('Rust Tools', 5, 'c3', 100, 'dwell');
+        accrueEngagement('Rust Tools', DWELL_ENGAGEMENT_AMOUNT, 'c3', ENGAGEMENT_EVENT_TIME, 'dwell');
         assert(Object.keys(loadWordMap()).length === 0, 'a switched-off signal teaches no words');
         assert(Object.keys(loadEngagementTotals()).length === 0, 'a switched-off signal writes no ledger');
         setSignalEnabled('dwell', true);
-        accrueEngagement('Rust Tools', 5, 'c3', 100, 'dwell');
-        assert(loadWordMap()['rust'] === 5 && loadWordMap()['tools'] === 5, 're-enabled dwell teaches again');
-        assert(loadEngagementTotals()['c3:dwell'] === 5, 're-enabled dwell records the ledger entry');
+        accrueEngagement('Rust Tools', DWELL_ENGAGEMENT_AMOUNT, 'c3', ENGAGEMENT_EVENT_TIME, 'dwell');
+        assert(
+            loadWordMap()['rust'] === DWELL_WORD_WEIGHT && loadWordMap()['tools'] === DWELL_WORD_WEIGHT,
+            're-enabled dwell teaches again',
+        );
+        assert(loadEngagementTotals()['c3:dwell'] === DWELL_LEDGER_TOTAL, 're-enabled dwell records the ledger entry');
 
         // ---- a switched-off decay freezes the map ----
         mem.clear();
@@ -117,7 +144,7 @@ import type { Article } from '../src/types';
         store.setItem('times-up:engagement-decayed-at', '1');
         setSignalEnabled('decay', false);
         decayLearnedIfDue(Date.now());
-        assert(loadWordMap()['rust'] === 4, 'decay off leaves weights alone');
+        assert(loadWordMap()['rust'] === RUST_BASE_WEIGHT, 'decay off leaves weights alone');
         assert(store.getItem('times-up:engagement-decayed-at') === '1', 'decay off does not move the clock');
         setSignalEnabled('decay', true);
         decayLearnedIfDue(Date.now());
@@ -142,11 +169,14 @@ import type { Article } from '../src/types';
         saveWordMap({ rust: 4 });
         setSignalEnabled('star', true);
         const withStars = interestingWordMapOf([starredArticle], [{ title: 'Kubernetes Notes' }]);
-        assert(withStars['zebra'] === 4 && withStars['kubernetes'] === 4, 'star learning seeds likes');
+        assert(
+            withStars['zebra'] === STAR_SEED_WEIGHT && withStars['kubernetes'] === STAR_SEED_WEIGHT,
+            'star learning seeds likes',
+        );
         setSignalEnabled('star', false);
         const withoutStars = interestingWordMapOf([starredArticle], [{ title: 'Kubernetes Notes' }]);
         assert(
-            withoutStars['rust'] === 4 && withoutStars['zebra'] === undefined,
+            withoutStars['rust'] === RUST_BASE_WEIGHT && withoutStars['zebra'] === undefined,
             'star learning off leaves the cached map alone',
         );
 

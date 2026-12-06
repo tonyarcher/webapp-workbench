@@ -7,6 +7,9 @@ import {
 } from '../src/web-components/article-list/article-list-render';
 import type { Article, RowHighlight } from '../src/types';
 
+const CONTENT_REPEAT_COUNT = 1200;
+const SUMMARY_REPEAT_COUNT = 200;
+
 const longArticle: Article = {
     id: 'a1',
     feedId: 'f1',
@@ -14,8 +17,8 @@ const longArticle: Article = {
     link: 'https://example.com/a1',
     guid: 'g1',
     author: 'A',
-    summary: 'summary '.repeat(200),
-    content: '<p>' + 'content '.repeat(1200) + '</p>',
+    summary: 'summary '.repeat(SUMMARY_REPEAT_COUNT),
+    content: '<p>' + 'content '.repeat(CONTENT_REPEAT_COUNT) + '</p>',
     published: Date.now(),
     fetchedAt: Date.now(),
     read: 0,

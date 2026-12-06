@@ -3,6 +3,8 @@ import { expect } from '@esm-bundle/chai';
 import { renderToolbar } from '../src/web-components/article-list/article-list-render-chrome';
 import type { ArticleListRenderHost } from '../src/web-components/article-list/article-list-render';
 
+const CATCH_UP_BUDGET = 30;
+
 describe('article-list toolbar catch-up group', () => {
     let toolbar: HTMLElement | undefined;
 
@@ -55,7 +57,7 @@ describe('article-list toolbar catch-up group', () => {
         const select = rendered.querySelector('.catch-up-group select') as HTMLSelectElement;
         select.value = '30';
         select.dispatchEvent(new Event('change'));
-        expect(host.catchUpBudget).to.equal(30);
+        expect(host.catchUpBudget).to.equal(CATCH_UP_BUDGET);
     });
 
     it('keeps page size out of the toolbar', () => {

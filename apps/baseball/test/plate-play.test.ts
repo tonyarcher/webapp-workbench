@@ -9,6 +9,44 @@ import {
 import { plateSceneClass, zoneFromClick, zoneFromPoint, zoneOffsets } from '../src/widgets/scoreboard/plate-scene.ts';
 import { hitEndpoint, HOME_POINT } from '../src/widgets/scorebook/baseball-defense-diagram/hit-line.ts';
 
+const FIELD_POSITION_7 = 7;
+const INVALID_FIELD_POSITION_99 = 99;
+const FIELD_POSITION_8 = 8;
+const ZONE_INDEX_99 = 99;
+const ZONE_INDEX_13 = 13;
+const ZONE_INDEX_12 = 12;
+const ZONE_INDEX_11 = 11;
+const ZONE_INDEX_9 = 9;
+const ZONE_INDEX_5 = 5;
+const WIDE_BOX_HEIGHT = 56;
+const WIDE_BOX_WIDTH = 38;
+const CLICK_Y_OFFSET_9 = 9;
+const CLICK_Y_BASE_20 = 20;
+const CLICK_X_OFFSET_12 = 12;
+const EXPECTED_ZONE_4 = 4;
+const BOX_HEIGHT = 52;
+const BOX_WIDTH = 34;
+const CLICK_Y_OFFSET_18 = 18;
+const CLICK_X_OFFSET_6 = 6;
+const STRIKE_ZONE_HEIGHT = 52;
+const STRIKE_ZONE_WIDTH = 34;
+const EXPECTED_ZONE_8 = 8;
+const POINT_Y_36 = 36;
+const POINT_X_17 = 17;
+const POINT_Y_18 = 18;
+const POINT_X_6 = 6;
+const EXPECTED_ZONE_3 = 3;
+const POINT_Y_9 = 9;
+const POINT_X_23 = 23;
+const POINT_X_12 = 12;
+const NEGATIVE_Y_MAGNITUDE_5 = 5;
+const POINT_X_40 = 40;
+const EXPECTED_ZONE_9 = 9;
+const POINT_Y_51 = 51;
+const POINT_X_33 = 33;
+const EXPECTED_ZONE_5 = 5;
+const POINT_Y_26 = 26;
+
 describe('plate-play', () => {
     it('maps events to ball/strike/foul/in play/out', () => {
         expect(plateResultLabel('BALL')).to.equal('BALL');
@@ -45,13 +83,13 @@ describe('plate-play', () => {
         expect(play?.throws).to.equal('L');
         expect(play?.result).to.equal('FOUL');
         expect(play?.swinging).to.equal(true);
-        expect(play?.fieldPos).to.equal(8);
-        expect(play?.zone).to.equal(5);
+        expect(play?.fieldPos).to.equal(FIELD_POSITION_8);
+        expect(play?.zone).to.equal(ZONE_INDEX_5);
     });
 
     it('accepts outside pitch locations up to zone 17', () => {
         const play = parsePlatePlay(JSON.stringify({ eventType: 'BALL', pitchLocation: { zone: 13 } }));
-        expect(play?.zone).to.equal(13);
+        expect(play?.zone).to.equal(ZONE_INDEX_13);
     });
 
     it('rejects pitch locations outside 1-17', () => {
@@ -84,39 +122,71 @@ describe('plate-play', () => {
     });
 
     it('maps a click point to a zone cell', () => {
-        expect(zoneFromPoint(0, 0, 34, 52)).to.equal(1);
-        expect(zoneFromPoint(17, 26, 34, 52)).to.equal(5);
-        expect(zoneFromPoint(33, 51, 34, 52)).to.equal(9);
-        expect(zoneFromPoint(40, -5, 34, 52)).to.equal(3);
+        expect(zoneFromPoint(0, 0, BOX_WIDTH, BOX_HEIGHT)).to.equal(1);
+        expect(zoneFromPoint(POINT_X_17, POINT_Y_26, BOX_WIDTH, BOX_HEIGHT)).to.equal(EXPECTED_ZONE_5);
+        expect(zoneFromPoint(POINT_X_33, POINT_Y_51, BOX_WIDTH, BOX_HEIGHT)).to.equal(EXPECTED_ZONE_9);
+        expect(zoneFromPoint(POINT_X_40, -NEGATIVE_Y_MAGNITUDE_5, STRIKE_ZONE_WIDTH, STRIKE_ZONE_HEIGHT)).to.equal(
+            EXPECTED_ZONE_3,
+        );
     });
 
     it('maps padding-box points near cell boundaries to the visual cell', () => {
-        expect(zoneFromPoint(12, 9, 34, 52)).to.equal(2);
-        expect(zoneFromPoint(23, 9, 34, 52)).to.equal(3);
-        expect(zoneFromPoint(6, 18, 34, 52)).to.equal(4);
-        expect(zoneFromPoint(17, 36, 34, 52)).to.equal(8);
+        expect(zoneFromPoint(POINT_X_12, POINT_Y_9, STRIKE_ZONE_WIDTH, STRIKE_ZONE_HEIGHT)).to.equal(2);
+        expect(zoneFromPoint(POINT_X_23, POINT_Y_9, STRIKE_ZONE_WIDTH, STRIKE_ZONE_HEIGHT)).to.equal(EXPECTED_ZONE_3);
+        expect(zoneFromPoint(POINT_X_6, POINT_Y_18, STRIKE_ZONE_WIDTH, STRIKE_ZONE_HEIGHT)).to.equal(EXPECTED_ZONE_4);
+        expect(zoneFromPoint(POINT_X_17, POINT_Y_36, STRIKE_ZONE_WIDTH, STRIKE_ZONE_HEIGHT)).to.equal(EXPECTED_ZONE_8);
     });
 
     it('ignores the zone border when mapping a click', () => {
         const box = { left: 10, top: 20 };
-        expect(zoneFromClick(10 + 2 + 12, 20 + 2 + 9, box, 2, 2, 34, 52)).to.equal(2);
-        expect(zoneFromClick(10 + 2 + 6, 20 + 2 + 18, box, 2, 2, 34, 52)).to.equal(4);
-        expect(zoneFromClick(10 + 2 + 12, 20 + 2 + 9, box, 2, 2, 38, 56)).to.equal(1);
+        expect(
+            zoneFromClick(
+                10 + 2 + CLICK_X_OFFSET_12,
+                CLICK_Y_BASE_20 + 2 + CLICK_Y_OFFSET_9,
+                box,
+                2,
+                2,
+                STRIKE_ZONE_WIDTH,
+                STRIKE_ZONE_HEIGHT,
+            ),
+        ).to.equal(2);
+        expect(
+            zoneFromClick(
+                10 + 2 + CLICK_X_OFFSET_6,
+                CLICK_Y_BASE_20 + 2 + CLICK_Y_OFFSET_18,
+                box,
+                2,
+                2,
+                BOX_WIDTH,
+                BOX_HEIGHT,
+            ),
+        ).to.equal(EXPECTED_ZONE_4);
+        expect(
+            zoneFromClick(
+                10 + 2 + CLICK_X_OFFSET_12,
+                CLICK_Y_BASE_20 + 2 + CLICK_Y_OFFSET_9,
+                box,
+                2,
+                2,
+                WIDE_BOX_WIDTH,
+                WIDE_BOX_HEIGHT,
+            ),
+        ).to.equal(1);
     });
 
     it('maps pitch zones to ball-flight offsets', () => {
         expect(zoneOffsets(null)).to.deep.equal({ dx: 0, dy: 129 });
         expect(zoneOffsets(1)).to.deep.equal({ dx: -11, dy: 112 });
-        expect(zoneOffsets(5)).to.deep.equal({ dx: 0, dy: 129 });
-        expect(zoneOffsets(9)).to.deep.equal({ dx: 11, dy: 146 });
+        expect(zoneOffsets(ZONE_INDEX_5)).to.deep.equal({ dx: 0, dy: 129 });
+        expect(zoneOffsets(ZONE_INDEX_9)).to.deep.equal({ dx: 11, dy: 146 });
     });
 
     it('maps outside zones past the strike zone edges', () => {
         expect(zoneOffsets(10)).to.deep.equal({ dx: 0, dy: 89 });
-        expect(zoneOffsets(11)).to.deep.equal({ dx: 0, dy: 163 });
-        expect(zoneOffsets(12)).to.deep.equal({ dx: -31, dy: 129 });
-        expect(zoneOffsets(13)).to.deep.equal({ dx: 31, dy: 129 });
-        expect(zoneOffsets(99)).to.deep.equal({ dx: 24, dy: 163 });
+        expect(zoneOffsets(ZONE_INDEX_11)).to.deep.equal({ dx: 0, dy: 163 });
+        expect(zoneOffsets(ZONE_INDEX_12)).to.deep.equal({ dx: -31, dy: 129 });
+        expect(zoneOffsets(ZONE_INDEX_13)).to.deep.equal({ dx: 31, dy: 129 });
+        expect(zoneOffsets(ZONE_INDEX_99)).to.deep.equal({ dx: 24, dy: 163 });
     });
 
     it('accepts safe team colors and rejects anything else', () => {
@@ -149,13 +219,13 @@ describe('plate-play', () => {
 describe('hit-line', () => {
     it('starts at home and ends at the fielder', () => {
         expect(HOME_POINT).to.deep.equal({ x: 50, y: 88 });
-        expect(hitEndpoint(8, 'FLYOUT')).to.deep.equal({ x: 50, y: 15 });
-        expect(hitEndpoint(99, 'SINGLE')).to.equal(null);
+        expect(hitEndpoint(FIELD_POSITION_8, 'FLYOUT')).to.deep.equal({ x: 50, y: 15 });
+        expect(hitEndpoint(INVALID_FIELD_POSITION_99, 'SINGLE')).to.equal(null);
     });
 
     it('extends a home run beyond the outfielder', () => {
-        const fly = hitEndpoint(7, 'FLYOUT');
-        const homer = hitEndpoint(7, 'HOME_RUN');
+        const fly = hitEndpoint(FIELD_POSITION_7, 'FLYOUT');
+        const homer = hitEndpoint(FIELD_POSITION_7, 'HOME_RUN');
         expect(fly).to.not.equal(null);
         expect(homer).to.not.equal(null);
         expect(homer!.y).to.be.lessThan(fly!.y);

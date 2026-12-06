@@ -16,6 +16,18 @@ import {
 } from '../src/web-components/article-list/article-list-load-state';
 import { assert } from './smoke-assert';
 
+const TWO_DAYS_MS = 172_800_000;
+const ONE_HOUR_MS = 3_600_000;
+const TWO_MINUTES_MS = 120_000;
+const FUTURE_TIMESTAMP_MS = 10_000;
+const SUB_MINUTE_MS = 9_000;
+const MISSING_FETCH_NOW_MS = 9_000;
+const ALL_FRESHEST_FETCH_MS = 2_000;
+const FOLDER_FRESHEST_FETCH_MS = 1_000;
+const ALL_SCOPE_FEED_COUNT = 3;
+const DURING_LOAD_GENERATION = 8;
+const OWED_LOAD_GENERATION = 4;
+
 // ---- idle -> loading ----
 const fresh = initialLoadState();
 assert(fresh.phase === 'idle' && fresh.gen === 0, 'the load machine starts idle at generation 0');
@@ -42,7 +54,10 @@ assert(queuedTwice.start === null, 'a second reset while queued does not start a
 // ---- settle runs exactly one owed reset ----
 const rerun = loadSettled(queuedTwice.state);
 assert(rerun.state.phase === 'loading', 'settling a queued reset starts the next load');
-assert(rerun.start === 4 && rerun.state.gen === 4, 'the owed load runs at a fresh generation');
+assert(
+    rerun.start === OWED_LOAD_GENERATION && rerun.state.gen === OWED_LOAD_GENERATION,
+    'the owed load runs at a fresh generation',
+);
 assert(!rerun.clear, 'the owed reset does not clear twice');
 
 const done = loadSettled(rerun.state);
@@ -95,7 +110,7 @@ assert(simple.state.phase === 'loading' && simple.start === 1, 'a feed view load
 const during = viewChanged({ phase: 'loading', gen: 7 }, false, true);
 assert(during.state.phase === 'again', 'a view change during a load queues one reset');
 assert(
-    during.state.gen === 8 && during.start === null,
+    during.state.gen === DURING_LOAD_GENERATION && during.start === null,
     'a view change during a load invalidates the in-flight generation',
 );
 assert(during.clear, 'a view change during a load replaces the visible list');
@@ -264,18 +279,24 @@ assert(
             .join(',') === 'b',
         'feed scope reads one feed',
     );
-    assert(scopeFeedsFor({ kind: 'all' }, library).length === 3, 'All scope reads every feed');
+    assert(scopeFeedsFor({ kind: 'all' }, library).length === ALL_SCOPE_FEED_COUNT, 'All scope reads every feed');
     assert(scopeFeedsFor({ kind: 'folder', id: 'f1' }, undefined).length === 0, 'no library means no feeds');
     assert(
-        freshestFetchAt({ kind: 'folder', id: 'f1' }, library) === 1_000,
+        freshestFetchAt({ kind: 'folder', id: 'f1' }, library) === FOLDER_FRESHEST_FETCH_MS,
         'freshness takes the newest fetch in scope',
     );
-    assert(freshestFetchAt({ kind: 'all' }, library) === 2_000, 'All freshness takes the newest fetch anywhere');
+    assert(
+        freshestFetchAt({ kind: 'all' }, library) === ALL_FRESHEST_FETCH_MS,
+        'All freshness takes the newest fetch anywhere',
+    );
     assert(freshestFetchAt({ kind: 'feed', id: 'c' }, library) === null, 'no reported fetch means no label');
-    assert(describeFreshness(null, 9_000) === '', 'missing fetch renders nothing');
-    assert(describeFreshness(9_000, 9_000) === 'Updated just now', 'sub-minute freshness is just now');
-    assert(describeFreshness(9_000, 10_000) === 'Updated just now', 'future timestamps read as just now');
-    assert(describeFreshness(0, 120_000) === 'Updated 2m ago', 'minute freshness counts minutes');
-    assert(describeFreshness(0, 3_600_000) === 'Updated 1h ago', 'hour freshness counts hours');
-    assert(describeFreshness(0, 172_800_000) === 'Updated 2d ago', 'day freshness counts days');
+    assert(describeFreshness(null, MISSING_FETCH_NOW_MS) === '', 'missing fetch renders nothing');
+    assert(describeFreshness(SUB_MINUTE_MS, SUB_MINUTE_MS) === 'Updated just now', 'sub-minute freshness is just now');
+    assert(
+        describeFreshness(SUB_MINUTE_MS, FUTURE_TIMESTAMP_MS) === 'Updated just now',
+        'future timestamps read as just now',
+    );
+    assert(describeFreshness(0, TWO_MINUTES_MS) === 'Updated 2m ago', 'minute freshness counts minutes');
+    assert(describeFreshness(0, ONE_HOUR_MS) === 'Updated 1h ago', 'hour freshness counts hours');
+    assert(describeFreshness(0, TWO_DAYS_MS) === 'Updated 2d ago', 'day freshness counts days');
 }

@@ -3,6 +3,9 @@ import { apiUrl } from '../src/services/api';
 import { buildMigratePayload } from '../src/services/migrate-export';
 import { assert } from './smoke-assert';
 
+const ACCESS_TOKEN_TTL_SECONDS = 900;
+const MILLISECONDS_PER_SECOND = 1000;
+
 // ---- api.ts: apiUrl joins base + path ----
 
 assert(apiUrl('/library').endsWith('/api/library'), 'apiUrl appends path to /api base');
@@ -76,7 +79,11 @@ assert(
     const store = shims['localStorage'] as { setItem: (k: string, v: string) => void } | undefined;
     store?.setItem(
         'times-up.auth.tokens',
-        JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+        JSON.stringify({
+            access: 'test-access',
+            refresh: 'r',
+            exp: Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + ACCESS_TOKEN_TTL_SECONDS,
+        }),
     );
     shims['fetch'] = async (url: unknown, init?: { headers?: Record<string, string>; body?: unknown }) => {
         seen.push({
@@ -134,7 +141,11 @@ assert(
     shims['window'] = { dispatchEvent: () => false };
     (shims['localStorage'] as { setItem: (k: string, v: string) => void })?.setItem(
         'times-up.auth.tokens',
-        JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+        JSON.stringify({
+            access: 'test-access',
+            refresh: 'r',
+            exp: Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + ACCESS_TOKEN_TTL_SECONDS,
+        }),
     );
     const calls: string[] = [];
     shims['fetch'] = async (url: unknown, init?: { method?: string }) => {

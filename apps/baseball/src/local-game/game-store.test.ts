@@ -4,6 +4,8 @@ import { GameStore } from './game-store';
 import { DEFAULT_AWAY_PITCHER, DEFAULT_HOME_PITCHER } from './default-lineups';
 import { loadGameState } from './save-state';
 
+const LEADOFF_JERSEY_NUMBER = 19;
+
 describe('GameStore lineups', () => {
     it('starts a game with the custom batting orders from setup', () => {
         const store = new GameStore();
@@ -22,7 +24,7 @@ describe('GameStore lineups', () => {
 
         const game = store.current();
         expect(game?.engine.awayLineup.rows[0]!.batterName).toBe('Tony Gwynn');
-        expect(game?.engine.awayLineup.rows[0]!.jerseyNumber).toBe(19);
+        expect(game?.engine.awayLineup.rows[0]!.jerseyNumber).toBe(LEADOFF_JERSEY_NUMBER);
         expect(game?.engine.homeLineup.rows[0]!.batterName).toBe('Ryne Sandberg');
         expect(game?.engine.awayLineup.pitcherName).toBe('Trevor Hoffman');
         expect(game?.engine.homeLineup.pitcherName).toBe('Shota Imanaga');

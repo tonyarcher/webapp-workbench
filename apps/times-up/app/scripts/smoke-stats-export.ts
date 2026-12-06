@@ -3,6 +3,13 @@ import { assert } from './smoke-assert';
 import { statsCsv, statsJson, summarizeStats } from '../src/services/stats-export';
 import type { Article } from '../src/types';
 
+const FOCUS_STREAK = 3;
+const TOTAL_ARTICLES = 3;
+const TOTAL_MINUTES_READ = 3;
+const ARTICLE_C_WORDS = 400;
+const ARTICLE_B_WORDS = 200;
+const ARTICLE_A_WORDS = 400;
+
 function article(id: string, read: 0 | 1, topic: string, words: number): Article {
     return {
         id,
@@ -16,14 +23,18 @@ function article(id: string, read: 0 | 1, topic: string, words: number): Article
 }
 
 const summary = summarizeStats(
-    [article('a', 1, 'World', 400), article('b', 1, 'World, "quoted"', 200), article('c', 0, 'Tech', 400)],
-    3,
+    [
+        article('a', 1, 'World', ARTICLE_A_WORDS),
+        article('b', 1, 'World, "quoted"', ARTICLE_B_WORDS),
+        article('c', 0, 'Tech', ARTICLE_C_WORDS),
+    ],
+    TOTAL_ARTICLES,
     new Date('2026-11-27T12:00:00Z'),
 );
-assert(summary.minutesRead === 3, 'minutes read sums only read articles');
-assert(summary.articlesRead === 2 && summary.articlesTotal === 3, 'read and total counts are aggregate');
-assert(summary.finishRate === 2 / 3, 'finish rate is read over total');
-assert(summary.focusStreak === 3, 'focus streak is included');
+assert(summary.minutesRead === TOTAL_MINUTES_READ, 'minutes read sums only read articles');
+assert(summary.articlesRead === 2 && summary.articlesTotal === TOTAL_ARTICLES, 'read and total counts are aggregate');
+assert(summary.finishRate === 2 / TOTAL_ARTICLES, 'finish rate is read over total');
+assert(summary.focusStreak === FOCUS_STREAK, 'focus streak is included');
 assert(summary.topicMix[0]?.topic === 'World' && summary.topicMix[0]?.count === 1, 'topic mix counts read articles');
 
 const json = statsJson(summary);

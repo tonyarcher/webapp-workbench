@@ -1,5 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 
+const QUEUE_ITEM_COUNT = 3;
+const AUTH_TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+
 const now = Date.now();
 const article = (id: string, title: string) => ({
     id,
@@ -20,7 +24,7 @@ const articles = [article('a1', 'First story'), article('a2', 'Saved story'), ar
 async function seedReader(page: Page): Promise<void> {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
     });
@@ -87,8 +91,8 @@ test('finishing every queued article records one kept session', async ({ page })
     await page.goto('/#/focus');
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     const queue = page.locator('.queue');
-    await expect(queue.locator('.q-title')).toHaveCount(3);
-    for (let index = 0; index < 3; index++) {
+    await expect(queue.locator('.q-title')).toHaveCount(QUEUE_ITEM_COUNT);
+    for (let index = 0; index < QUEUE_ITEM_COUNT; index++) {
         await queue.locator('.q-title').nth(index).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();

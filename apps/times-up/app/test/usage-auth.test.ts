@@ -2,6 +2,9 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { flushUsageNow, loadUsageCounts, saveUsageEnabled } from '../src/services/usage';
 
+const SECONDS_PER_HOUR = 3600;
+const MILLIS_PER_SECOND = 1000;
+
 describe('usage reporting authentication', () => {
     const originalFetch = globalThis.fetch;
 
@@ -17,7 +20,11 @@ describe('usage reporting authentication', () => {
     it('sends the bearer token and API version when flushing counters', async () => {
         localStorage.setItem(
             'times-up.auth.tokens',
-            JSON.stringify({ access: 'token', refresh: 'refresh', exp: Math.floor(Date.now() / 1000) + 3600 }),
+            JSON.stringify({
+                access: 'token',
+                refresh: 'refresh',
+                exp: Math.floor(Date.now() / MILLIS_PER_SECOND) + SECONDS_PER_HOUR,
+            }),
         );
         saveUsageEnabled(true);
         localStorage.setItem(

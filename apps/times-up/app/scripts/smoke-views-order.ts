@@ -12,6 +12,11 @@ import {
 import { lineSide, reorderInterestingIds } from '../src/web-components/source-list/source-list-drag';
 import { assert } from './smoke-assert';
 
+const BELOW_ROW_Y = 200;
+const AFTER_MIDPOINT_Y = 120;
+const ABOVE_MIDPOINT_Y = 119;
+const TOP_EDGE_Y = 100;
+
 const mem = new Map<string, string>();
 const gStorage = globalThis as Record<string, unknown>;
 gStorage['localStorage'] = {
@@ -82,9 +87,9 @@ assert(
 
 // ---- the pointer-half test the line and the drop share ----
 const row = { getBoundingClientRect: () => ({ top: 100, height: 40 }) } as unknown as HTMLElement;
-assert(lineSide(row, 100) === 'before', 'the top edge reads before');
-assert(lineSide(row, 119) === 'before', 'above the midpoint reads before');
-assert(lineSide(row, 120) === 'after', 'the midpoint reads after');
-assert(lineSide(row, 200) === 'after', 'below the row reads after');
+assert(lineSide(row, TOP_EDGE_Y) === 'before', 'the top edge reads before');
+assert(lineSide(row, ABOVE_MIDPOINT_Y) === 'before', 'above the midpoint reads before');
+assert(lineSide(row, AFTER_MIDPOINT_Y) === 'after', 'the midpoint reads after');
+assert(lineSide(row, BELOW_ROW_Y) === 'after', 'below the row reads after');
 const flat = { getBoundingClientRect: () => ({ top: 0, height: 0 }) } as unknown as HTMLElement;
 assert(lineSide(flat, 0) === null, 'a row with no box reads neither side');

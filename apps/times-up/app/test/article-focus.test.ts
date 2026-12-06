@@ -2,6 +2,8 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { ArticleFocus } from '../src/web-components/article-view/article-view-focus';
 
+const ARTICLE_COUNT = 3;
+
 describe('article focus mode', () => {
     it('spotlights one block and cleans up when disabled', async () => {
         const host = document.createElement('div');
@@ -10,7 +12,7 @@ describe('article focus mode', () => {
         const shadow = host.attachShadow({ mode: 'open' });
         const content = document.createElement('div');
         content.className = 'content';
-        for (let index = 0; index < 3; index += 1) {
+        for (let index = 0; index < ARTICLE_COUNT; index += 1) {
             const paragraph = document.createElement('p');
             paragraph.textContent = `Paragraph ${index + 1}`;
             paragraph.style.height = '100px';

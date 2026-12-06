@@ -14,6 +14,15 @@ import { assert } from './smoke-assert';
 import { interestingBadgeCap } from '../src/web-components/source-list/source-list-helpers';
 import type { Feed } from '../src/types';
 
+const SUBPIXEL_OFFSET = 0.4;
+const OVERSIZED_SIDEBAR_WIDTH = 99999;
+const EXPECTED_F2_UNREAD = 53;
+const SHARED_WITH_IGNORED_FOLDER_UNREAD = 50;
+const EXPECTED_F1_UNREAD = 83;
+const FEED_C_UNREAD = 20;
+const FEED_B_UNREAD = 33;
+const FEED_A_UNREAD = 50;
+
 // ---- Interesting is a subset of All ----
 {
     const feed = (id: string, unread: number, folderIds: string[]): Feed => ({
@@ -24,11 +33,18 @@ import type { Feed } from '../src/types';
         unread,
         addedAt: 1,
     });
-    const feeds = [feed('a', 50, ['f1']), feed('b', 33, ['f1', 'f2']), feed('c', 20, ['f2'])];
-    assert(interestingBadgeCap(feeds, 'f1', {}) === 83, 'a folder cap is the unread sum of its feeds');
+    const feeds = [
+        feed('a', FEED_A_UNREAD, ['f1']),
+        feed('b', FEED_B_UNREAD, ['f1', 'f2']),
+        feed('c', FEED_C_UNREAD, ['f2']),
+    ];
+    assert(interestingBadgeCap(feeds, 'f1', {}) === EXPECTED_F1_UNREAD, 'a folder cap is the unread sum of its feeds');
     assert(interestingBadgeCap(feeds, 'f1', { f1: true }) === 0, 'an ignored folder cannot feed the badge');
-    assert(interestingBadgeCap(feeds, 'f1', { f2: true }) === 50, 'a feed shared with an ignored folder is excluded');
-    assert(interestingBadgeCap(feeds, 'f2', {}) === 53, 'the other folder keeps its own unread');
+    assert(
+        interestingBadgeCap(feeds, 'f1', { f2: true }) === SHARED_WITH_IGNORED_FOLDER_UNREAD,
+        'a feed shared with an ignored folder is excluded',
+    );
+    assert(interestingBadgeCap(feeds, 'f2', {}) === EXPECTED_F2_UNREAD, 'the other folder keeps its own unread');
 }
 
 const mid = Math.round((MIN_SIDEBAR_WIDTH + MAX_SIDEBAR_WIDTH) / 2);
@@ -62,9 +78,9 @@ for (const key of ['Enter', ' ', 'Escape', 'a', 'PageDown', 'Tab', 'ArrowUp', 'A
 
 // ---- the drag path shares the same clamp, so the two cannot disagree ----
 assert(clampSidebarWidth(0) === MIN_SIDEBAR_WIDTH, 'clamp below min');
-assert(clampSidebarWidth(99999) === MAX_SIDEBAR_WIDTH, 'clamp above max');
+assert(clampSidebarWidth(OVERSIZED_SIDEBAR_WIDTH) === MAX_SIDEBAR_WIDTH, 'clamp above max');
 assert(clampSidebarWidth(mid) === mid, 'clamp passes a mid value through');
-assert(clampSidebarWidth(mid + 0.4) === mid, 'clamp rounds to a whole pixel');
+assert(clampSidebarWidth(mid + SUBPIXEL_OFFSET) === mid, 'clamp rounds to a whole pixel');
 assert(
     nextSidebarWidth(mid, 'ArrowRight', false) === clampSidebarWidth(mid + SIDEBAR_KEY_STEP),
     'the key path and the drag clamp agree',

@@ -4,6 +4,12 @@ import '../src/widgets/scorebook/baseball-scorebook-grid.ts';
 import { BaseballDefenseDiagram } from '../src/widgets/scorebook/baseball-defense-diagram/baseball-defense-diagram.ts';
 import { BaseballScorebookGrid } from '../src/widgets/scorebook/baseball-scorebook-grid.ts';
 
+const CENTER_COORDINATE_52 = 52;
+const BADGE_CORNER_X_OFFSET_3 = 3;
+const FLOAT_TOLERANCE = 0.001;
+const SQRT_HALF = 0.7071;
+const MIN_RIGHT_EDGE_52 = 52;
+
 describe('Scorebook Components', () => {
     describe('BaseballDefenseDiagram', () => {
         let element: BaseballDefenseDiagram;
@@ -275,16 +281,18 @@ describe('Scorebook Components', () => {
                 expect(after.height).to.equal('2px');
                 expect(after.left).to.equal('37px');
                 expect(after.top).to.equal('51px');
-                expect(parseFloat(after.left) + parseFloat(after.width)).to.be.above(52);
+                expect(parseFloat(after.left) + parseFloat(after.width)).to.be.above(MIN_RIGHT_EDGE_52);
                 expect(after.transformOrigin).to.equal('15px 1px');
                 const z = parseFloat(after.zIndex);
                 expect(z).to.be.above(0);
                 expect(z).to.be.below(10);
                 const [a, b] = (after.transform.match(/matrix\(([^)]+)\)/)?.[1] ?? '').split(',').map(Number);
-                expect(a).to.be.closeTo(0.7071, 0.001);
-                expect(b).to.be.closeTo(-0.7071, 0.001);
-                const badgeCorner = { x: 52 - 3, y: 52 - 2 };
-                const distance = Math.abs((badgeCorner.x - 52) * -1 - (badgeCorner.y - 52) * 1) / Math.SQRT2;
+                expect(a).to.be.closeTo(SQRT_HALF, FLOAT_TOLERANCE);
+                expect(b).to.be.closeTo(-SQRT_HALF, FLOAT_TOLERANCE);
+                const badgeCorner = { x: CENTER_COORDINATE_52 - BADGE_CORNER_X_OFFSET_3, y: CENTER_COORDINATE_52 - 2 };
+                const distance =
+                    Math.abs((badgeCorner.x - CENTER_COORDINATE_52) * -1 - (badgeCorner.y - CENTER_COORDINATE_52) * 1) /
+                    Math.SQRT2;
                 expect(distance).to.be.above(1);
             });
         });

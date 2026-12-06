@@ -1,5 +1,14 @@
 import { test, expect } from '@playwright/test';
 
+const SETTLE_DELAY_MS = 50;
+const MAX_REFRESH_BATCHES = 4;
+const REFRESH_WAIT_MS = 1000;
+const HOT_SCORE_BASE = 100;
+const MINUTE_IN_MS = 60_000;
+const STORY_TITLE_CYCLE = 7;
+const AUTH_TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+
 /**
  * Opening the ✨ Interesting row while a folder refresh is in
  * flight must not loop. The Interesting view fetches one bounded newest
@@ -9,7 +18,7 @@ import { test, expect } from '@playwright/test';
 test('the Interesting view settles while a refresh finishes', async ({ page }) => {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
         localStorage.setItem('times-up:interesting-shadow', JSON.stringify({ f1: true }));
@@ -21,12 +30,12 @@ test('the Interesting view settles while a refresh finishes', async ({ page }) =
         id: `a${i}`,
         feedId: 'feed1',
         guid: `g${i}`,
-        title: i % 7 === 0 ? `Rust Story ${i}` : `Zebra Story ${i}`,
+        title: i % STORY_TITLE_CYCLE === 0 ? `Rust Story ${i}` : `Zebra Story ${i}`,
         link: `https://example.com/${i}`,
         summary: 'body',
-        published: now - i * 60_000,
+        published: now - i * MINUTE_IN_MS,
         fetchedAt: now,
-        hot: 100 - i,
+        hot: HOT_SCORE_BASE - i,
         popularity: 1,
         engagement: 1,
         read: 0,
@@ -108,12 +117,14 @@ test('the Interesting view settles while a refresh finishes', async ({ page }) =
     // never a stream. The lower bound fails if the view silently stops
     // fetching; before the fix the tab never yielded, so the liveness probe
     // below is the real freeze detector.
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(REFRESH_WAIT_MS);
     const batches = interestingRequests - before;
     expect(batches).toBeGreaterThanOrEqual(1);
-    expect(batches).toBeLessThan(4);
+    expect(batches).toBeLessThan(MAX_REFRESH_BATCHES);
 
     // The tab must still answer: a blocked main thread never runs this.
-    const alive = await page.evaluate(() => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 50)));
+    const alive = await page.evaluate(
+        () => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), SETTLE_DELAY_MS)),
+    );
     expect(alive).toBe(true);
 });

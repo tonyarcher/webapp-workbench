@@ -11,6 +11,9 @@
 // it carries the runtime config block (the API origin) the publish renders
 // per environment, so it must never be served from a stale precached copy.
 // A successful navigation caches the document only as the offline fallback.
+
+const MS_PER_SECOND = 1000;
+const MAX_FETCHED_URLS = 50;
 const ASSETS = __ASSETS__;
 const CACHE = 'times-up-' + __CACHE_HASH__;
 const CACHE_PREFIX = 'times-up-';
@@ -164,7 +167,7 @@ async function cacheArticleImages(items, cache) {
         const html = `${item.content || ''} ${item.summary || ''}`;
         for (const match of html.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)) urls.push(match[1]);
         for (const url of urls) {
-            if (seen.has(url) || fetched >= 50) continue;
+            if (seen.has(url) || fetched >= MAX_FETCHED_URLS) continue;
             seen.add(url);
             try {
                 const res = await fetch(url);
@@ -176,7 +179,7 @@ async function cacheArticleImages(items, cache) {
                 // One bad image must not fail the background sync.
             }
         }
-        if (fetched >= 50) break;
+        if (fetched >= MAX_FETCHED_URLS) break;
     }
     await trimImageCache(cache);
 }
@@ -195,7 +198,7 @@ async function backgroundFetchUnread() {
         if (!stashRes) return;
         const stash = await stashRes.json();
         if (!stash.access || !stash.apiBase) return;
-        if (jwtExp(stash.access) < Date.now() / 1000 + 60) return;
+        if (jwtExp(stash.access) < Date.now() / MS_PER_SECOND + 60) return;
         const res = await fetch(`${stash.apiBase}/articles?unreadOnly=1&limit=200&sort=newest`, {
             headers: { Authorization: `Bearer ${stash.access}`, 'X-Api-Version': '1' },
         });

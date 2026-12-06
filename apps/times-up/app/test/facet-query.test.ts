@@ -3,6 +3,8 @@ import { expect } from '@esm-bundle/chai';
 import { composeFacetQuery, toggleFacetChoice } from '../src/services/facet-query';
 import { parseFacetResponse } from '../src/services/api-facets';
 
+const EXPECTED_TOTAL_SCANNED = 42;
+
 const NOW = Date.parse('2026-12-05T12:00:00Z');
 
 describe('composeFacetQuery', () => {
@@ -77,7 +79,7 @@ describe('parseFacetResponse', () => {
                 { nope: true },
             ],
         });
-        expect(parsed?.totalScanned).to.equal(42);
+        expect(parsed?.totalScanned).to.equal(EXPECTED_TOTAL_SCANNED);
         expect(parsed?.truncated).to.equal(true);
         expect(parsed?.dimensions.length).to.equal(1);
         expect(parsed?.dimensions[0]?.values.length).to.equal(1);

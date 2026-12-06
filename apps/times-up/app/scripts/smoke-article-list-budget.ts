@@ -7,6 +7,20 @@ import { buildItemsAndBumps, INGEST_YIELD_EVERY } from '../src/services/sync';
 import type { Feed, ParsedFeed } from '../src/types';
 import { assert } from './smoke-assert';
 
+const CHUNKED_BUILD_ITEM_COUNT = 250;
+const FIXED_TIMESTAMP_MS = 1_700_000_000_000;
+const ARTICLE_PUBLISH_SPACING_MS = 1000;
+const FIXED_PUBLISHED_BASE_MS = 1_700_000_000_000;
+const EXPECTED_PER_FEED_LIMIT_FEW_FEEDS = 5;
+const PAGE_LIMIT = 50;
+const ARTICLE_COUNT_MANY_FEEDS = 200;
+const CARD_ROW_COUNT = 1250;
+const HEADLINE_ROW_HEIGHT = 46;
+const SAMPLE_ROW_INDEX = 7;
+const DETAILED_ROW_HEIGHT = 82;
+const DETAILED_OVERSCAN_LIMIT = 8;
+const DETAILED_ROW_COUNT = 5000;
+
 const bigItems = Array.from({ length: 5000 }, (_, i) => ({
     id: `id-${i}`,
 }));
@@ -19,22 +33,22 @@ const baseHost = {
 };
 
 const detailed = virtualizerOptionsFor(baseHost);
-assert(detailed.count === 5000, 'detailed virtualizer counts every loaded item');
-assert(detailed.overscan <= 8, 'overscan stays within the frame budget');
-assert(detailed.estimateSize() === 82, 'detailed estimate matches the row budget');
-assert(detailed.getItemKey(7) === 'id-7', 'row keys are the stable article ids');
-assert(detailed.getItemKey(7) === detailed.getItemKey(7), 'row keys are deterministic');
+assert(detailed.count === DETAILED_ROW_COUNT, 'detailed virtualizer counts every loaded item');
+assert(detailed.overscan <= DETAILED_OVERSCAN_LIMIT, 'overscan stays within the frame budget');
+assert(detailed.estimateSize() === DETAILED_ROW_HEIGHT, 'detailed estimate matches the row budget');
+assert(detailed.getItemKey(SAMPLE_ROW_INDEX) === 'id-7', 'row keys are the stable article ids');
+assert(detailed.getItemKey(SAMPLE_ROW_INDEX) === detailed.getItemKey(SAMPLE_ROW_INDEX), 'row keys are deterministic');
 
 const headline = virtualizerOptionsFor({ ...baseHost, listView: 'headline' as const });
-assert(headline.estimateSize() === 46, 'headline estimate matches the row budget');
+assert(headline.estimateSize() === HEADLINE_ROW_HEIGHT, 'headline estimate matches the row budget');
 
 const cards = virtualizerOptionsFor({ ...baseHost, listView: 'cards' as const, cols: 4 });
-assert(cards.count === 1250, 'cards virtualizer counts rows, not articles');
+assert(cards.count === CARD_ROW_COUNT, 'cards virtualizer counts rows, not articles');
 assert(cards.estimateSize() === CARD_ROW_HEIGHT, 'card estimate matches the row budget');
 
 assert(capItems(bigItems).length === MAX_LIST_ITEMS, 'list cap bounds a 5000-item library');
-assert(perFeedLimit(50, 200) === 1, 'per-feed limit spreads one page across many feeds');
-assert(perFeedLimit(50, 10) === 5, 'per-feed limit tops up from fewer feeds');
+assert(perFeedLimit(PAGE_LIMIT, ARTICLE_COUNT_MANY_FEEDS) === 1, 'per-feed limit spreads one page across many feeds');
+assert(perFeedLimit(PAGE_LIMIT, 10) === EXPECTED_PER_FEED_LIMIT_FEW_FEEDS, 'per-feed limit tops up from fewer feeds');
 
 // Chunked ingest: 250 items yield exactly twice at the chunk boundary.
 const parsed: ParsedFeed = {
@@ -43,7 +57,7 @@ const parsed: ParsedFeed = {
         guid: `g${i}`,
         title: `Story ${i}`,
         link: `https://example.com/story-${i}`,
-        published: 1_700_000_000_000 - i * 1000,
+        published: FIXED_PUBLISHED_BASE_MS - i * ARTICLE_PUBLISH_SPACING_MS,
     })),
 };
 let yields = 0;
@@ -53,11 +67,14 @@ const built = await buildItemsAndBumps(
     new Map(),
     new Map(),
     0,
-    1_700_000_000_000,
+    FIXED_TIMESTAMP_MS,
     async () => {
         yields++;
     },
 );
-assert(built.items.length === 250, 'chunked build keeps every item');
-assert(yields === Math.floor((250 - 1) / INGEST_YIELD_EVERY), 'chunked build yields at the ingest chunk boundary');
+assert(built.items.length === CHUNKED_BUILD_ITEM_COUNT, 'chunked build keeps every item');
+assert(
+    yields === Math.floor((CHUNKED_BUILD_ITEM_COUNT - 1) / INGEST_YIELD_EVERY),
+    'chunked build yields at the ingest chunk boundary',
+);
 assert(built.items[249]?.title === 'Story 249', 'chunked build preserves order');

@@ -1,11 +1,15 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
+
+const TOKEN_TTL_SECONDS = 900;
+const MS_PER_SECOND = 1000;
+const FRAME_COUNT = 6;
 import '../src/web-components/alerts-view/alerts-view';
 
 const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
 async function settle(): Promise<void> {
-    for (let i = 0; i < 6; i += 1) await nextFrame();
+    for (let i = 0; i < FRAME_COUNT; i += 1) await nextFrame();
 }
 
 describe('alerts-view', () => {
@@ -18,7 +22,11 @@ describe('alerts-view', () => {
         origToken = localStorage.getItem('times-up.auth.tokens');
         localStorage.setItem(
             'times-up.auth.tokens',
-            JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+            JSON.stringify({
+                access: 'test-access',
+                refresh: 'r',
+                exp: Math.floor(Date.now() / MS_PER_SECOND) + TOKEN_TTL_SECONDS,
+            }),
         );
     });
 

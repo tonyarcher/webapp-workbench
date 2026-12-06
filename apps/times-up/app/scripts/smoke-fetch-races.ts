@@ -2,6 +2,15 @@
 // and last-starter-wins overlap resolution.
 import { assert } from './smoke-assert';
 
+const POLL_ATTEMPTS = 20;
+const TOKEN_TTL_SECONDS = 900;
+const MILLIS_PER_SECOND = 1000;
+const EXPECTED_FOLDER_UNREAD = 9;
+const STRESS_LOOP_ITERATIONS = 200;
+const FOLDER_POLL_ATTEMPTS = 50;
+const EXPECTED_UNREAD_COUNT = 4;
+const EXPECTED_CALLS_AFTER_BUST = 3;
+
 // ---- superseded counts fetch cannot overwrite post-mark badges ----
 {
     const { queryClient, fetchLibrary, bustCounts } = await import('../src/query');
@@ -12,7 +21,11 @@ import { assert } from './smoke-assert';
     const store = shims['localStorage'] as { setItem: (k: string, v: string) => void } | undefined;
     store?.setItem(
         'times-up.auth.tokens',
-        JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+        JSON.stringify({
+            access: 'test-access',
+            refresh: 'r',
+            exp: Math.floor(Date.now() / MILLIS_PER_SECOND) + TOKEN_TTL_SECONDS,
+        }),
     );
     const libBody = JSON.stringify({
         folders: [],
@@ -49,15 +62,15 @@ import { assert } from './smoke-assert';
     try {
         bustCounts();
         const pendingA = fetchLibrary();
-        for (let i = 0; i < 20 && countsCalls === 0; i++) await new Promise((r) => setTimeout(r, 0));
+        for (let i = 0; i < POLL_ATTEMPTS && countsCalls === 0; i++) await new Promise((r) => setTimeout(r, 0));
         assert(countsCalls === 1, 'stale fetch reaches the counts gate');
         bustCounts();
         const mergedB = await fetchLibrary();
-        assert(mergedB.feeds[0]!.unread === 4, 'post-mark refetch paints exact badges');
+        assert(mergedB.feeds[0]!.unread === EXPECTED_UNREAD_COUNT, 'post-mark refetch paints exact badges');
         resolveStale(json({ a: 5 }));
         await pendingA;
         const cached = queryClient.getQueryData(['library']) as { feeds: Array<{ unread: number }> };
-        assert(cached.feeds[0]!.unread === 4, 'late superseded fetch cannot overwrite badges');
+        assert(cached.feeds[0]!.unread === EXPECTED_UNREAD_COUNT, 'late superseded fetch cannot overwrite badges');
         bustCounts();
         await fetchLibrary();
         // Read through a number-typed local. `assert` is an assertion function, so the
@@ -65,7 +78,7 @@ import { assert } from './smoke-assert';
         // compiler can see widens it again before this line -- the increment
         // happens inside a fetch stub. The annotation restores the declared type.
         const callsAfterBust: number = countsCalls;
-        assert(callsAfterBust === 3, 'dropped fetch does not re-arm the throttle');
+        assert(callsAfterBust === EXPECTED_CALLS_AFTER_BUST, 'dropped fetch does not re-arm the throttle');
     } finally {
         queryClient.clear();
         shims['fetch'] = realFetch;
@@ -83,7 +96,11 @@ import { assert } from './smoke-assert';
     const store = shims['localStorage'] as { setItem: (k: string, v: string) => void } | undefined;
     store?.setItem(
         'times-up.auth.tokens',
-        JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+        JSON.stringify({
+            access: 'test-access',
+            refresh: 'r',
+            exp: Math.floor(Date.now() / MILLIS_PER_SECOND) + TOKEN_TTL_SECONDS,
+        }),
     );
     const feedA = JSON.stringify({
         feeds: [{ id: 'a', title: 'A', url: 'https://a.example/rss', folderIds: [], unread: 0, addedAt: 0 }],
@@ -121,15 +138,18 @@ import { assert } from './smoke-assert';
         });
         bustCounts();
         const pendingA = fetchLibrary();
-        for (let i = 0; i < 20 && feedsCalls === 0; i++) await new Promise((r) => setTimeout(r, 0));
+        for (let i = 0; i < POLL_ATTEMPTS && feedsCalls === 0; i++) await new Promise((r) => setTimeout(r, 0));
         assert(feedsCalls === 1, 'stale fetch reaches the feeds gate');
         bustCounts();
         const mergedB = await fetchLibrary();
-        assert(mergedB.feeds[0]!.unread === 4, 'post-mark refetch paints exact badges');
+        assert(mergedB.feeds[0]!.unread === EXPECTED_UNREAD_COUNT, 'post-mark refetch paints exact badges');
         resolveStaleFeeds(new Response(feedA, { status: 200, headers: { 'Content-Type': 'application/json' } }));
         await pendingA;
         const cached = queryClient.getQueryData(['library']) as { feeds: Array<{ unread: number }> };
-        assert(cached.feeds[0]!.unread === 4, 'late superseded feeds paint cannot overwrite badges');
+        assert(
+            cached.feeds[0]!.unread === EXPECTED_UNREAD_COUNT,
+            'late superseded feeds paint cannot overwrite badges',
+        );
     } finally {
         queryClient.clear();
         shims['fetch'] = realFetch;
@@ -149,7 +169,11 @@ import { assert } from './smoke-assert';
     const store = shims['localStorage'] as { setItem: (k: string, v: string) => void } | undefined;
     store?.setItem(
         'times-up.auth.tokens',
-        JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+        JSON.stringify({
+            access: 'test-access',
+            refresh: 'r',
+            exp: Math.floor(Date.now() / MILLIS_PER_SECOND) + TOKEN_TTL_SECONDS,
+        }),
     );
     let resolveParkedFolders!: (v: Response) => void;
     let firstFolders = true;
@@ -189,19 +213,19 @@ import { assert } from './smoke-assert';
         queryClient.clear();
         bustCounts();
         wired.hostConnected();
-        for (let i = 0; i < 50 && foldersCalls === 0; i++) await new Promise((r) => setTimeout(r, 0));
+        for (let i = 0; i < FOLDER_POLL_ATTEMPTS && foldersCalls === 0; i++) await new Promise((r) => setTimeout(r, 0));
         assert(foldersCalls === 1, 'observer starts the cold fetch');
         bustCounts();
         await invalidateLibrary();
         resolveParkedFolders(new Response(JSON.stringify({ folders: [] }), jsonHeaders));
-        for (let i = 0; i < 200; i++) {
+        for (let i = 0; i < STRESS_LOOP_ITERATIONS; i++) {
             const cur = queryClient.getQueryData(libraryKey) as { feeds: Array<{ unread: number }> } | undefined;
-            if (cur && cur.feeds.length === 1 && cur.feeds[0]!.unread === 9) break;
+            if (cur && cur.feeds.length === 1 && cur.feeds[0]!.unread === EXPECTED_FOLDER_UNREAD) break;
             await new Promise((r) => setTimeout(r, 0));
         }
         const cached = queryClient.getQueryData(libraryKey) as { feeds: Array<{ unread: number }> };
         assert(
-            cached.feeds.length === 1 && cached.feeds[0]!.unread === 9,
+            cached.feeds.length === 1 && cached.feeds[0]!.unread === EXPECTED_FOLDER_UNREAD,
             'busted cold fetch restarts and paints exact badges',
         );
     } finally {
@@ -222,7 +246,11 @@ import { assert } from './smoke-assert';
     const store = shims['localStorage'] as { setItem: (k: string, v: string) => void } | undefined;
     store?.setItem(
         'times-up.auth.tokens',
-        JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+        JSON.stringify({
+            access: 'test-access',
+            refresh: 'r',
+            exp: Math.floor(Date.now() / MILLIS_PER_SECOND) + TOKEN_TTL_SECONDS,
+        }),
     );
     const feedAs = (title: string) =>
         JSON.stringify({
@@ -251,7 +279,7 @@ import { assert } from './smoke-assert';
         queryClient.clear();
         bustCounts();
         const pendingA = fetchLibrary();
-        for (let i = 0; i < 20 && firstFeeds; i++) await new Promise((r) => setTimeout(r, 0));
+        for (let i = 0; i < POLL_ATTEMPTS && firstFeeds; i++) await new Promise((r) => setTimeout(r, 0));
         const mergedB = await fetchLibrary();
         assert(mergedB.feeds[0]!.title === 'B-new', 'newer fetch paints');
         resolveStaleFeeds(new Response(feedAs('A-stale'), jsonHeaders));

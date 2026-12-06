@@ -1,5 +1,17 @@
 import { test, expect } from '@playwright/test';
 
+const MAX_LONG_TASK_DURATION_MS = 250;
+const MAX_LONG_TASKS = 6;
+const MIN_SCROLL_TOP_PX = 1000;
+const MAX_MOUNTED_ITEMS = 40;
+const SCROLL_SETTLE_DELAY_MS = 400;
+const SCROLL_ANIMATION_TIMEOUT_MS = 2500;
+const SCROLL_STEP_PX = 1200;
+const DEFAULT_PAGE_LIMIT = 50;
+const AUTH_TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+const BASE_PUBLISHED_MS = 1_700_000_000_000;
+
 /**
  * Sustained-scroll budget (H2): scrolling a 2,000-article library must keep
  * the virtualized window mounted-count bounded and produce no long tasks
@@ -14,7 +26,7 @@ function fixtureArticles() {
         guid: `g${i}`,
         title: `Budget article ${i}`,
         link: `https://example.com/story-${i}`,
-        published: 1_700_000_000_000 - i * 1000,
+        published: BASE_PUBLISHED_MS - i * MILLISECONDS_PER_SECOND,
         fetchedAt: 1_700_000_000_000,
         read: 0,
         starred: false,
@@ -27,7 +39,7 @@ test('sustained scroll keeps mounted rows and long tasks within budget', async (
     const now = Date.now();
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
         const w = window as unknown as { __longtasks: number[] };
@@ -72,7 +84,7 @@ test('sustained scroll keeps mounted rows and long tasks within budget', async (
     );
     await page.route('**/api/articles?**', (route) => {
         const url = new URL(route.request().url());
-        const limit = Number(url.searchParams.get('limit') ?? 50) || 50;
+        const limit = Number(url.searchParams.get('limit') ?? DEFAULT_PAGE_LIMIT) || DEFAULT_PAGE_LIMIT;
         const cursor = url.searchParams.get('cursor');
         const start = cursor ? Number(cursor) || 0 : 0;
         const slice = articles.slice(start, start + limit);
@@ -105,13 +117,16 @@ test('sustained scroll keeps mounted rows and long tasks within budget', async (
         const start = performance.now();
         await new Promise<void>((resolve) => {
             const step = () => {
-                scroller.scrollTop = Math.min(scroller.scrollTop + 1200, scroller.scrollHeight - scroller.clientHeight);
-                if (performance.now() - start < 2500) requestAnimationFrame(step);
+                scroller.scrollTop = Math.min(
+                    scroller.scrollTop + SCROLL_STEP_PX,
+                    scroller.scrollHeight - scroller.clientHeight,
+                );
+                if (performance.now() - start < SCROLL_ANIMATION_TIMEOUT_MS) requestAnimationFrame(step);
                 else resolve();
             };
             requestAnimationFrame(step);
         });
-        await new Promise((r) => setTimeout(r, 400));
+        await new Promise((r) => setTimeout(r, SCROLL_SETTLE_DELAY_MS));
         const w = window as unknown as { __longtasks: number[] };
         return {
             mountedBefore,
@@ -123,9 +138,9 @@ test('sustained scroll keeps mounted rows and long tasks within budget', async (
 
     expect(metrics.error).toBeUndefined();
     expect(metrics.mountedAfter).toBeGreaterThan(0);
-    expect(metrics.mountedAfter).toBeLessThanOrEqual(40);
-    expect(metrics.scrollTop ?? 0).toBeGreaterThan(1000);
+    expect(metrics.mountedAfter).toBeLessThanOrEqual(MAX_MOUNTED_ITEMS);
+    expect(metrics.scrollTop ?? 0).toBeGreaterThan(MIN_SCROLL_TOP_PX);
     const longtasks = metrics.longtasks ?? [];
-    expect(longtasks.length).toBeLessThanOrEqual(6);
-    expect(longtasks.length ? Math.max(...longtasks) : 0).toBeLessThanOrEqual(250);
+    expect(longtasks.length).toBeLessThanOrEqual(MAX_LONG_TASKS);
+    expect(longtasks.length ? Math.max(...longtasks) : 0).toBeLessThanOrEqual(MAX_LONG_TASK_DURATION_MS);
 });

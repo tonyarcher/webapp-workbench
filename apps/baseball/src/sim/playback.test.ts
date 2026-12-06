@@ -1,13 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import { delayForPlay, PlaybackClock, SPEED_OPTIONS, yieldDelay } from './playback';
 
+const ADVANCE_TIMERS_MS = 20_000;
+const YIELD_DELAY_MS = 5000;
+const STEPS_BEFORE_PAUSE = 3;
+const EXPECTED_HOME_RUN_DELAY_NO_PITCH_MS = 40;
+const EXPECTED_SINGLE_DELAY_PITCH_1_MS = 5500;
+const EXPECTED_BALL_DELAY_PITCH_2_MS = 2000;
+const EXPECTED_BALL_DELAY_PITCH_1_MS = 4000;
+
 describe('playback', () => {
     it('scales delay with speed and collapses it when animations are off', () => {
-        expect(delayForPlay('BALL', 1, true)).toBe(4000);
-        expect(delayForPlay('BALL', 2, true)).toBe(2000);
-        expect(delayForPlay('SINGLE', 1, true)).toBe(5500);
+        expect(delayForPlay('BALL', 1, true)).toBe(EXPECTED_BALL_DELAY_PITCH_1_MS);
+        expect(delayForPlay('BALL', 2, true)).toBe(EXPECTED_BALL_DELAY_PITCH_2_MS);
+        expect(delayForPlay('SINGLE', 1, true)).toBe(EXPECTED_SINGLE_DELAY_PITCH_1_MS);
         expect(delayForPlay('BALL', 0, true)).toBe(0);
-        expect(delayForPlay('HOME_RUN', 1, false)).toBe(40);
+        expect(delayForPlay('HOME_RUN', 1, false)).toBe(EXPECTED_HOME_RUN_DELAY_NO_PITCH_MS);
     });
 
     it('exposes speed presets including max', () => {
@@ -19,10 +27,10 @@ describe('playback', () => {
         let steps = 0;
         await clock.play(async () => {
             steps += 1;
-            if (steps === 3) clock.pause();
+            if (steps === STEPS_BEFORE_PAUSE) clock.pause();
             return true;
         });
-        expect(steps).toBe(3);
+        expect(steps).toBe(STEPS_BEFORE_PAUSE);
         expect(clock.playing).toBe(false);
     });
 
@@ -53,12 +61,12 @@ describe('playback', () => {
         const clock = new PlaybackClock();
         let continued = false;
         const run = clock.play(async () => {
-            await yieldDelay(5000, clock.signal);
+            await yieldDelay(YIELD_DELAY_MS, clock.signal);
             continued = true;
             return false;
         });
         clock.pause();
-        await vi.advanceTimersByTimeAsync(20_000);
+        await vi.advanceTimersByTimeAsync(ADVANCE_TIMERS_MS);
         await run;
         expect(continued).toBe(true);
         expect(clock.playing).toBe(false);

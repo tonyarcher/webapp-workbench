@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 
+const AUTH_TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+
 /**
  * Bulk mark-as-read over a large library takes tens of seconds server-side.
  * While one is in flight the menu must refuse a second (overlapping bulk
@@ -11,7 +14,7 @@ import { test, expect } from '@playwright/test';
 test('a second mark waits while one is in flight', async ({ page }) => {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
     });

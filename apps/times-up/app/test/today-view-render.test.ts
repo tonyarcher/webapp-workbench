@@ -5,6 +5,12 @@ import { getScopedItem, removeScopedItem, setScopedItem } from '../src/services/
 import { setActiveAccount } from '../src/db/db';
 import type { Article, Feed, Folder, SavedArticleSnapshot } from '../src/types';
 
+const EXPECTED_SECTION_ARTICLE_COUNT = 3;
+const SECONDS_PER_HOUR = 3600;
+const MILLIS_PER_SECOND = 1000;
+const POLL_INTERVAL_MS = 20;
+const DEADLINE_OFFSET_MS = 1000000;
+
 const folder: Folder = { id: 'f1', title: 'Tech', createdAt: 1 };
 const feed: Feed = {
     id: 'feed1',
@@ -45,10 +51,10 @@ function todayKey(): string {
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + 1000000;
+    const deadline = Date.now() + DEADLINE_OFFSET_MS;
     while (Date.now() < deadline) {
         if (done()) return;
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
     }
     throw new Error('timed out waiting for Today view');
 }
@@ -66,7 +72,11 @@ describe('today reading view', function () {
         laneRows = [];
         localStorage.setItem(
             'times-up.auth.tokens',
-            JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 3600 }),
+            JSON.stringify({
+                access: 't',
+                refresh: 'r',
+                exp: Math.floor(Date.now() / MILLIS_PER_SECOND) + SECONDS_PER_HOUR,
+            }),
         );
         setScopedItem(
             'times-up:today-settings',
@@ -259,7 +269,9 @@ describe('today reading view', function () {
             ]);
             // Per-folder cap holds; the hottest rows in each folder win.
             const sections = [...root.querySelectorAll('.today-section')];
-            expect(sections[0]!.querySelector('.section-articles')!.children.length).to.equal(3);
+            expect(sections[0]!.querySelector('.section-articles')!.children.length).to.equal(
+                EXPECTED_SECTION_ARTICLE_COUNT,
+            );
             expect(sections[1]!.querySelector('.section-articles')!.children.length).to.equal(1);
             expect(sections[0]!.querySelector('.title')?.textContent).to.equal('A hot 1');
             expect(root.textContent).to.not.contain('A lowest');

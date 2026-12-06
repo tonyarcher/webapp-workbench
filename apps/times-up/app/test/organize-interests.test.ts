@@ -7,15 +7,22 @@ import {
     type InterestImportState,
 } from '../src/web-components/organize-view/organize-interests';
 
+const EXPECTED_REVIEW_ROW_COUNT = 4;
+const RESOLVED_INTEREST_COUNT = 3;
+const TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+const POLL_INTERVAL_MS = 20;
+const TEST_DEADLINE_MS = 300000;
+
 function json(body: unknown): Response {
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + 300000;
+    const deadline = Date.now() + TEST_DEADLINE_MS;
     while (Date.now() < deadline) {
         if (done()) return;
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
     }
     throw new Error('timed out waiting for interest import');
 }
@@ -52,7 +59,11 @@ describe('R20 interest import workbench', function () {
         delayImport = false;
         localStorage.setItem(
             'times-up.auth.tokens',
-            JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 3600 }),
+            JSON.stringify({
+                access: 't',
+                refresh: 'r',
+                exp: Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + TOKEN_TTL_SECONDS,
+            }),
         );
         globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
             const url = String(input);
@@ -90,7 +101,7 @@ describe('R20 interest import workbench', function () {
                     id: 'b',
                     state: batchState,
                     parsed: 3,
-                    resolved: batchState === 'done' ? 3 : 1,
+                    resolved: batchState === 'done' ? RESOLVED_INTEREST_COUNT : 1,
                     discovered: 1,
                     failed: 0,
                     pending: batchState === 'done' ? 0 : 2,
@@ -140,7 +151,7 @@ describe('R20 interest import workbench', function () {
         expect(panel.querySelector<HTMLButtonElement>('[data-interest-apply]')!.disabled).to.equal(true);
 
         panel.querySelector<HTMLButtonElement>('[data-interest-preview]')!.click();
-        await waitFor(() => panel.querySelectorAll('.interest-review-row').length === 4);
+        await waitFor(() => panel.querySelectorAll('.interest-review-row').length === EXPECTED_REVIEW_ROW_COUNT);
         expect(calls.length).to.equal(0);
         expect(statuses.at(-1)).to.contain('Nothing has been saved');
         const apply = applyButton();

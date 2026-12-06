@@ -4,6 +4,9 @@ import { clearSavedArticles, getSavedArticles, putSavedArticle, setActiveAccount
 import { fetchSavedArticlesList } from '../src/query';
 import type { SavedArticleSnapshot } from '../src/types';
 
+const TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+
 const serverItem: SavedArticleSnapshot = {
     id: 'server-1',
     articleId: 'a1',
@@ -33,7 +36,11 @@ describe('saved article cache refresh', () => {
     it('replaces the cache atomically while preserving local-only snapshots', async () => {
         localStorage.setItem(
             'times-up.auth.tokens',
-            JSON.stringify({ access: 'token', refresh: 'refresh', exp: Math.floor(Date.now() / 1000) + 3600 }),
+            JSON.stringify({
+                access: 'token',
+                refresh: 'refresh',
+                exp: Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + TOKEN_TTL_SECONDS,
+            }),
         );
         globalThis.fetch = async () =>
             new Response(JSON.stringify({ items: [serverItem] }), {
@@ -51,7 +58,11 @@ describe('saved article cache refresh', () => {
     it('does not write a response from an older auth epoch', async () => {
         localStorage.setItem(
             'times-up.auth.tokens',
-            JSON.stringify({ access: 'token', refresh: 'refresh', exp: Math.floor(Date.now() / 1000) + 3600 }),
+            JSON.stringify({
+                access: 'token',
+                refresh: 'refresh',
+                exp: Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + TOKEN_TTL_SECONDS,
+            }),
         );
         globalThis.fetch = async () =>
             new Response(JSON.stringify({ items: [serverItem] }), {

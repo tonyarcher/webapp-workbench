@@ -1,7 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+const UI_SETTLE_TIMEOUT_MS = 700;
+const TEST_TIMEOUT_MS = 60000;
+
 test('generates teams and watches a simulated game', async ({ page }) => {
-    test.setTimeout(60000);
+    test.setTimeout(TEST_TIMEOUT_MS);
     await page.goto('/');
 
     await page.getByTestId('generate-teams-button').click();
@@ -23,7 +26,7 @@ test('generates teams and watches a simulated game', async ({ page }) => {
     await page.getByTestId('sim-pause-button').click();
     await expect(page.getByTestId('sim-badge')).toHaveText('PAUSED');
     const pausedCount = await page.getByTestId('event-log-list').locator('li').count();
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(UI_SETTLE_TIMEOUT_MS);
     expect(await page.getByTestId('event-log-list').locator('li').count()).toBe(pausedCount);
 
     await page.getByTestId('sim-speed-select').selectOption('0');

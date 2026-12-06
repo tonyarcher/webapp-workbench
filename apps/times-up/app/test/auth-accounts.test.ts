@@ -1,4 +1,4 @@
-﻿import './test-setup';
+import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import {
     currentAccountId,
@@ -9,6 +9,8 @@ import {
     switchAccount,
 } from '../src/services/auth';
 
+const MS_PER_SECOND = 1000;
+
 function jwt(payload: Record<string, unknown>): string {
     const body = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
     return `x.${body}.y`;
@@ -16,9 +18,9 @@ function jwt(payload: Record<string, unknown>): string {
 
 function token(sub: string, username: string, expOffset = 3600) {
     return {
-        access: jwt({ sub, preferred_username: username, exp: Math.floor(Date.now() / 1000) + expOffset }),
+        access: jwt({ sub, preferred_username: username, exp: Math.floor(Date.now() / MS_PER_SECOND) + expOffset }),
         refresh: `refresh-${sub}`,
-        exp: Math.floor(Date.now() / 1000) + expOffset,
+        exp: Math.floor(Date.now() / MS_PER_SECOND) + expOffset,
     };
 }
 

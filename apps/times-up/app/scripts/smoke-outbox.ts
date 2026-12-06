@@ -7,6 +7,11 @@ import { flushOutbox, listOutbox } from '../src/services/outbox';
 import { assert, resetDb } from './db-smoke-helpers';
 import type { Feed } from '../src/types';
 
+const OP_BATCH_SIZE = 3;
+const ITEM_PUBLISH_SPACING_MS = 1000;
+const TOKEN_TTL_SECONDS = 3600;
+const MS_PER_SECOND = 1000;
+
 const mem = new Map<string, string>();
 const priorStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 Object.defineProperty(globalThis, 'localStorage', {
@@ -21,7 +26,7 @@ const priorWindow = (globalThis as Record<string, unknown>)['window'];
 (globalThis as Record<string, unknown>)['window'] = { dispatchEvent: () => false };
 
 const b64url = (value: string): string => Buffer.from(value, 'utf8').toString('base64url');
-const exp = Math.floor(Date.now() / 1000) + 3600;
+const exp = Math.floor(Date.now() / MS_PER_SECOND) + TOKEN_TTL_SECONDS;
 const token = [b64url('{"alg":"RS256"}'), b64url(JSON.stringify({ sub: 'u1', exp })), 'sig'].join('.');
 mem.set('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
 
@@ -63,7 +68,7 @@ try {
                 guid: `g${i}`,
                 title: `Outbox story ${i}`,
                 link: `https://outbox.example/${i}`,
-                published: Date.now() - i * 1000,
+                published: Date.now() - i * ITEM_PUBLISH_SPACING_MS,
             })),
         },
         feed,
@@ -83,13 +88,13 @@ try {
     assert((await toggleStar('feed-outbox:g1', true)) === true, 'offline star queues');
     assert((await saveBoardNote('board-1', 'feed-outbox:g1', 'offline note')) === true, 'offline board note queues');
     ops = await listOutbox();
-    assert(ops.length === 3, 'three distinct ops are queued');
+    assert(ops.length === OP_BATCH_SIZE, 'three distinct ops are queued');
 
     mode = 'ok';
     seenBodies.length = 0;
     const flushed = await flushOutbox();
     assert(
-        flushed.sent === 3 && flushed.dropped.length === 0 && flushed.remaining === 0,
+        flushed.sent === OP_BATCH_SIZE && flushed.dropped.length === 0 && flushed.remaining === 0,
         'flush replays every queued op',
     );
     assert(

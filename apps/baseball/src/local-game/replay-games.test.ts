@@ -4,6 +4,16 @@ import type { EngineGameState, ScoringEvent } from './rule-engine';
 import { DEFAULT_AWAY_LINEUP, DEFAULT_HOME_LINEUP } from './default-lineups';
 import { buildBoxScore } from './box-score';
 
+const EXPECTED_AWAY_RUNS_THREE = 3;
+const THREE_EVENT_REPEATS = 3;
+const FINAL_INNING = 9;
+const EIGHTH_INNING = 8;
+const EXPECTED_AWAY_RUNS_FOUR = 4;
+const EXPECTED_RBI_FOUR = 4;
+const EXPECTED_BATTER_INDEX_SIX = 6;
+const EXPECTED_AT_BATS_THREE = 3;
+const REGULATION_INNINGS = 9;
+
 function apply(game: EngineGameState, ...events: ScoringEvent[]): EngineGameState {
     return events.reduce((current, event) => reduceGame(current, event), game);
 }
@@ -13,7 +23,7 @@ function k(times: number): ScoringEvent[] {
 }
 
 function threeUpThreeDown(): ScoringEvent[] {
-    return k(3);
+    return k(THREE_EVENT_REPEATS);
 }
 
 describe('playing games: batting order over a regulation game', () => {
@@ -26,7 +36,7 @@ describe('playing games: batting order over a regulation game', () => {
             totalInnings: 9,
         });
 
-        for (let inning = 1; inning <= 9; inning++) {
+        for (let inning = 1; inning <= REGULATION_INNINGS; inning++) {
             game = apply(game, ...threeUpThreeDown(), ...threeUpThreeDown());
         }
 
@@ -35,10 +45,10 @@ describe('playing games: batting order over a regulation game', () => {
         expect(game.awayScore).toBe(0);
         expect(game.homeScore).toBe(0);
         for (const row of game.awayLineup.rows) {
-            expect(row.atBats, `${row.batterName} away AB`).toBe(3);
+            expect(row.atBats, `${row.batterName} away AB`).toBe(EXPECTED_AT_BATS_THREE);
         }
         for (const row of game.homeLineup.rows) {
-            expect(row.atBats, `${row.batterName} home AB`).toBe(3);
+            expect(row.atBats, `${row.batterName} home AB`).toBe(EXPECTED_AT_BATS_THREE);
         }
         expect(game.awayBatterIdx).toBe(0);
         expect(game.homeBatterIdx).toBe(0);
@@ -87,7 +97,7 @@ describe('playing games: Kirk Gibson walk-off shape', () => {
             ],
         });
 
-        game = apply(game, { type: 'HOME_RUN' }, ...k(3));
+        game = apply(game, { type: 'HOME_RUN' }, ...k(THREE_EVENT_REPEATS));
         expect(game.half).toBe('BOTTOM');
         expect(game.awayScore).toBe(1);
         expect(game.homeScore).toBe(0);
@@ -141,7 +151,7 @@ describe('playing games: a messy sandlot half-inning', () => {
         expect(game.awayLineup.rows[2]!.rbi).toBe(1);
         expect(game.awayLineup.rows[3]!.atBats).toBe(0);
         expect(game.awayLineup.rows[3]!.innings['1']).toMatchObject({ notation: 'SF8' });
-        expect(game.awayBatterIdx).toBe(6);
+        expect(game.awayBatterIdx).toBe(EXPECTED_BATTER_INDEX_SIX);
     });
 
     it('credits every grand slam run to the player who scored it', () => {
@@ -153,14 +163,14 @@ describe('playing games: a messy sandlot half-inning', () => {
             totalInnings: 9,
         });
         game = apply(game, { type: 'WALK' }, { type: 'WALK' }, { type: 'WALK' }, { type: 'HOME_RUN' });
-        expect(game.awayScore).toBe(4);
+        expect(game.awayScore).toBe(EXPECTED_AWAY_RUNS_FOUR);
         expect(game.awayLineup.rows[0]!.runs).toBe(1);
         expect(game.awayLineup.rows[1]!.runs).toBe(1);
         expect(game.awayLineup.rows[2]!.runs).toBe(1);
         expect(game.awayLineup.rows[3]!.runs).toBe(1);
-        expect(game.awayLineup.rows[3]!.rbi).toBe(4);
+        expect(game.awayLineup.rows[3]!.rbi).toBe(EXPECTED_RBI_FOUR);
         const box = buildBoxScore(game);
-        expect(box.away.runs).toBe(4);
+        expect(box.away.runs).toBe(EXPECTED_AWAY_RUNS_FOUR);
         expect(box.away.hits).toBe(1);
     });
 });
@@ -175,9 +185,9 @@ describe('playing games: a full nine-inning script', () => {
             totalInnings: 9,
         });
 
-        game = apply(game, { type: 'HOME_RUN' }, ...k(3));
+        game = apply(game, { type: 'HOME_RUN' }, ...k(THREE_EVENT_REPEATS));
         game = apply(game, ...threeUpThreeDown());
-        for (let inning = 2; inning <= 8; inning++) {
+        for (let inning = 2; inning <= EIGHTH_INNING; inning++) {
             game = apply(game, ...threeUpThreeDown(), ...threeUpThreeDown());
         }
 
@@ -191,16 +201,16 @@ describe('playing games: a full nine-inning script', () => {
             { type: 'STRIKEOUT' },
             { type: 'STRIKEOUT' },
         );
-        expect(game.awayScore).toBe(3);
+        expect(game.awayScore).toBe(EXPECTED_AWAY_RUNS_THREE);
         expect(game.half).toBe('BOTTOM');
-        expect(game.inning).toBe(9);
+        expect(game.inning).toBe(FINAL_INNING);
 
-        game = apply(game, { type: 'HOME_RUN' }, { type: 'HOME_RUN' }, ...k(3));
+        game = apply(game, { type: 'HOME_RUN' }, { type: 'HOME_RUN' }, ...k(THREE_EVENT_REPEATS));
         expect(game.homeScore).toBe(2);
         expect(game.over).toBe(true);
 
         const box = buildBoxScore(game);
-        expect(box.away.runs).toBe(3);
+        expect(box.away.runs).toBe(EXPECTED_AWAY_RUNS_THREE);
         expect(box.home.runs).toBe(2);
         expect(box.away.batting.reduce((sum, line) => sum + line.ab, 0)).toBeGreaterThan(24);
     });

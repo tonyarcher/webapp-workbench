@@ -3,15 +3,24 @@ import { expect } from '@esm-bundle/chai';
 import '../src/web-components/sources-settings/sources-settings';
 import type { SourcesSettings } from '../src/web-components/sources-settings/sources-settings';
 
+const EXPECTED_SOURCE_ROWS = 3;
+const UNAPPROVED_CONFIDENCE = 0.7;
+const APPROVED_CONFIDENCE = 0.9;
+const UNDO_WINDOW_MS = 600_000;
+const SECONDS_PER_HOUR = 3600;
+const MILLIS_PER_SECOND = 1000;
+const POLL_INTERVAL_MS = 20;
+const DEADLINE_OFFSET_MS = 300000;
+
 function json(body: unknown): Response {
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + 300000;
+    const deadline = Date.now() + DEADLINE_OFFSET_MS;
     while (Date.now() < deadline) {
         if (done()) return;
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
     }
     throw new Error('timed out waiting for sources settings');
 }
@@ -28,7 +37,11 @@ describe('sources settings', function () {
         localStorage.removeItem('times-up:source-approvals');
         localStorage.setItem(
             'times-up.auth.tokens',
-            JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 3600 }),
+            JSON.stringify({
+                access: 't',
+                refresh: 'r',
+                exp: Math.floor(Date.now() / MILLIS_PER_SECOND) + SECONDS_PER_HOUR,
+            }),
         );
         globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
             const url = String(input);
@@ -62,7 +75,12 @@ describe('sources settings', function () {
             if (url.endsWith('/interests/sources/s1/approve')) {
                 approvalBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
                 approved = true;
-                return json({ feedId: 'f1', created: true, approvalId: 'approval1', undoUntil: Date.now() + 600_000 });
+                return json({
+                    feedId: 'f1',
+                    created: true,
+                    approvalId: 'approval1',
+                    undoUntil: Date.now() + UNDO_WINDOW_MS,
+                });
             }
             if (url.endsWith('/interests/sources/approvals/approval1/undo')) {
                 approved = false;
@@ -78,7 +96,7 @@ describe('sources settings', function () {
                         feedId: approved ? 'f1' : null,
                         resolved: true,
                         validated: approved,
-                        confidence: approved ? 0.9 : 0.7,
+                        confidence: approved ? APPROVED_CONFIDENCE : UNAPPROVED_CONFIDENCE,
                     },
                     {
                         id: 's2',
@@ -121,7 +139,7 @@ describe('sources settings', function () {
         await waitFor(() => view.shadowRoot?.textContent?.includes('Your sources (3)') ?? false);
         const root = view.shadowRoot!;
         expect(root.querySelector('h3')?.textContent).to.equal('Sources');
-        expect(root.querySelectorAll('.source-row').length).to.equal(3);
+        expect(root.querySelectorAll('.source-row').length).to.equal(EXPECTED_SOURCE_ROWS);
         expect(root.querySelectorAll('.source-row')[0]?.textContent).to.contain('Reuters');
         expect(root.querySelectorAll('.source-row')[0]?.textContent).to.contain('Publisher resolved');
         expect(root.querySelectorAll('.source-row')[1]?.textContent).to.contain('BBC');

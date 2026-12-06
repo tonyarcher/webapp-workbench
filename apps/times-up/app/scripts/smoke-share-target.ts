@@ -4,6 +4,8 @@ import { isSharedSnapshotId, sharedLinkFromParams, sharedSnapshot } from '../src
 import type { SavedArticleSnapshot } from '../src/types';
 import { assert } from './smoke-assert';
 
+const SNAPSHOT_SAVED_AT = 1_000;
+
 const direct = sharedLinkFromParams(new URLSearchParams('url=https%3A%2F%2Fexample.com%2Fstory&title=Story'));
 assert(direct?.url === 'https://example.com/story', 'share target reads the URL parameter');
 assert(direct?.title === 'Story', 'share target keeps the title');
@@ -16,11 +18,14 @@ assert(
 );
 assert(sharedLinkFromParams(new URLSearchParams('text=no%20link')) === null, 'text without a URL is rejected');
 
-const snapshot = sharedSnapshot({ url: 'https://www.example.com/story?utm_source=share', title: 'Story' }, 1_000);
+const snapshot = sharedSnapshot(
+    { url: 'https://www.example.com/story?utm_source=share', title: 'Story' },
+    SNAPSHOT_SAVED_AT,
+);
 assert(snapshot.id === 'shared:example.com/story', 'shared snapshots use a stable normalized id');
 assert(isSharedSnapshotId(snapshot.id) && !isSharedSnapshotId('a1'), 'local snapshot ids are distinguishable');
 assert(
-    snapshot.savedAt === 1_000 && snapshot.link === 'https://www.example.com/story?utm_source=share',
+    snapshot.savedAt === SNAPSHOT_SAVED_AT && snapshot.link === 'https://www.example.com/story?utm_source=share',
     'snapshot keeps the original link and time',
 );
 

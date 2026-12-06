@@ -2,9 +2,11 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { clearClientDb, closeDb, getDb, setActiveAccount } from '../src/db/db-base';
 
+const TEST_DB_VERSION = 6;
+
 function openCurrentDatabase(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open('times-up:test-user', 6);
+        const request = indexedDB.open('times-up:test-user', TEST_DB_VERSION);
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
     });

@@ -4,6 +4,8 @@ import styles from '../src/web-components/article-list/article-list.css?inline';
 import { cardRowTemplate } from '../src/web-components/article-list/article-list-render';
 import type { Article } from '../src/types';
 
+const SETTLE_DELAY_MS = 200;
+
 const article: Article = {
     id: 'a1',
     feedId: 'f1',
@@ -89,7 +91,7 @@ describe('article-list card actions overlay (VIEW3)', () => {
         expect(getComputedStyle(layer!).opacity).to.equal('0');
 
         star?.focus();
-        await new Promise((resolve) => setTimeout(resolve, 200));
+        await new Promise((resolve) => setTimeout(resolve, SETTLE_DELAY_MS));
         expect(document.activeElement).to.equal(star);
         expect(getComputedStyle(layer!).opacity).to.equal('1');
     });

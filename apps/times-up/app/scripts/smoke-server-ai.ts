@@ -1,6 +1,9 @@
 // Server AI smoke: server summarize preferred, local fallback on failure or no server.
 import { assert } from './smoke-assert';
 
+const TOKEN_TTL_SECONDS = 900;
+const MILLISECONDS_PER_SECOND = 1000;
+
 // ---- server AI summarize: use when available, local fallback ----
 {
     const { resetServerAi, summarizeBest, summarizeWithServer } = await import('../src/ai');
@@ -12,7 +15,11 @@ import { assert } from './smoke-assert';
     const store = shims['localStorage'] as { setItem: (k: string, v: string) => void } | undefined;
     store?.setItem(
         'times-up.auth.tokens',
-        JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+        JSON.stringify({
+            access: 'test-access',
+            refresh: 'r',
+            exp: Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + TOKEN_TTL_SECONDS,
+        }),
     );
     const seen: Array<{ url: string; auth: string | null; body: string | null }> = [];
     let summarizeMode: 'ok' | 'fail' = 'ok';

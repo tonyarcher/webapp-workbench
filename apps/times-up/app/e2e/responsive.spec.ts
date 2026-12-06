@@ -1,11 +1,19 @@
 import { test, expect, type Page } from '@playwright/test';
 
+const EXPANDED_SIDEBAR_MIN_WIDTH = 100;
+const RESIZE_SETTLE_DELAY_MS = 250;
+const COLLAPSED_SIDEBAR_WIDTH = 20;
+const MOBILE_VIEWPORT_HEIGHT = 600;
+const MOBILE_VIEWPORT_WIDTH = 390;
+const AUTH_TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+
 /** Narrow screens must keep popouts inside the viewport and give the reader
  *  the full width instead of a fixed sidebar. */
 async function seed(page: Page, folders: unknown[], feeds: unknown[]) {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
     });
@@ -43,8 +51,8 @@ test('folder popover stays inside a narrow viewport', async ({ page }) => {
     expect(box?.open).toBe(true);
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.y).toBeGreaterThanOrEqual(0);
-    expect(box!.right).toBeLessThanOrEqual(390);
-    expect(box!.bottom).toBeLessThanOrEqual(600);
+    expect(box!.right).toBeLessThanOrEqual(MOBILE_VIEWPORT_WIDTH);
+    expect(box!.bottom).toBeLessThanOrEqual(MOBILE_VIEWPORT_HEIGHT);
 });
 
 test('narrow layout gives the reader the full width', async ({ page }) => {
@@ -61,12 +69,12 @@ test('narrow layout gives the reader the full width', async ({ page }) => {
         const main = root.querySelector('.layout main')!.getBoundingClientRect();
         return { sidebar: sidebar.width, main: main.width, viewport: window.innerWidth };
     });
-    expect(widths.sidebar).toBeLessThanOrEqual(20);
+    expect(widths.sidebar).toBeLessThanOrEqual(COLLAPSED_SIDEBAR_WIDTH);
     expect(widths.main).toBeGreaterThan(widths.viewport - 24);
 
     // The sidebar expands as an overlay when hovered, without pushing main.
     await page.locator('source-list').hover();
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(RESIZE_SETTLE_DELAY_MS);
     const hovered = await page.locator('app-shell').evaluate((shell) => {
         const root = shell.shadowRoot!;
         return {
@@ -74,6 +82,6 @@ test('narrow layout gives the reader the full width', async ({ page }) => {
             main: root.querySelector('.layout main')!.getBoundingClientRect().width,
         };
     });
-    expect(hovered.sidebar).toBeGreaterThan(100);
+    expect(hovered.sidebar).toBeGreaterThan(EXPANDED_SIDEBAR_MIN_WIDTH);
     expect(hovered.main).toBeGreaterThan(widths.viewport - 24);
 });
