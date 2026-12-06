@@ -61,6 +61,18 @@ describe('detectCorrection goldens', () => {
                 summary: 'Runners will pass the corrected course map booth.',
             }),
         ).to.equal(null);
+        expect(
+            detectCorrection({
+                title: 'Convoy arrives',
+                summary: 'Escorted by military corrections officers, the van reached the warehouse.',
+            }),
+        ).to.equal(null);
+        expect(
+            detectCorrection({
+                title: 'Spec Q2',
+                summary: 'The third edition clarifies Q2 scope and updates requirements.',
+            }),
+        ).to.equal(null);
     });
 
     it('returns the matched phrase capped at 80 chars', () => {

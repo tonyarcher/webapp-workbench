@@ -67,6 +67,13 @@ class CorrectionPatternsTest {
         assertNull(kind("Troops withdrawn from border region"))
         assertNull(kind("City council approves budget", summary = "The vote was 7-2 after a long debate."))
         assertNull(kind("Marathon route announced", excerpt = "Runners will pass the corrected course map booth."))
+        assertNull(
+            kind(
+                "Convoy arrives",
+                summary = "Escorted by military corrections officers, the van reached the warehouse.",
+            ),
+        )
+        assertNull(kind("Spec Q2", summary = "The third edition clarifies Q2 scope and updates requirements."))
     }
 
     @Test

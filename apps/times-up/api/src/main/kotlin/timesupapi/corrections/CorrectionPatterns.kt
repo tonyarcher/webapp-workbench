@@ -20,11 +20,11 @@ object CorrectionPatterns {
     )
     private val CORRECTION =
         Regex(
-            """\bcorrections?\b|\bcorrects\b|\b(?:was|has been) corrected\b|\bcorrected\s*:|\berrata?\b""",
+            """\bcorrections?\s*:|\bcorrections? issued\b|\b(?:issued|makes?|made|publishes?) a corrections?\b|\bcorrects\b|\b(?:was|has been) corrected\b|\bcorrected\s*:|\berrata?\b""",
             RegexOption.IGNORE_CASE,
         )
     private val CLARIFICATION = Regex(
-        """\bclarif(?:y|ies|ied|ication)\b|\beditor'?s note\b|\ban earlier version\b|\bprevious version of (?:this|the) (?:article|story)\b""",
+        """\bclarifications?\s*:|\bclarif\w*\s+that\b|\beditor'?s note\b|\ban earlier version\b|\bprevious version of (?:this|the) (?:article|story)\b""",
         RegexOption.IGNORE_CASE,
     )
     private val UPDATE = Regex(

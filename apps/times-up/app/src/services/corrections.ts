@@ -23,9 +23,10 @@ export const CORRECTION_LABELS: Record<CorrectionKind, string> = {
 };
 
 const RETRACTION = /\bretract\w*\b|\b(?:story|article|report) (?:has been|was) withdrawn\b|\bwe (?:have )?withdrawn\b/i;
-const CORRECTION = /\bcorrections?\b|\bcorrects\b|\b(?:was|has been) corrected\b|\bcorrected\s*:|\berrata?\b/i;
+const CORRECTION =
+    /\bcorrections?\s*:|\bcorrections? issued\b|\b(?:issued|makes?|made|publishes?) a corrections?\b|\bcorrects\b|\b(?:was|has been) corrected\b|\bcorrected\s*:|\berrata?\b/i;
 const CLARIFICATION =
-    /\bclarif(?:y|ies|ied|ication)\b|\beditor'?s note\b|\ban earlier version\b|\bprevious version of (?:this|the) (?:article|story)\b/i;
+    /\bclarifications?\s*:|\bclarif\w*\s+that\b|\beditor'?s note\b|\ban earlier version\b|\bprevious version of (?:this|the) (?:article|story)\b/i;
 const UPDATE = /^\s*updated?\s*:|\bthis (?:article|story) (?:has been|was) updated\b/i;
 
 const KINDS: ReadonlyArray<readonly [CorrectionKind, RegExp]> = [
