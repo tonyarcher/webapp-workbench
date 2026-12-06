@@ -111,6 +111,16 @@
                     }
                 }
             }
+        },
+        {
+            "includes": ["apps/user/client/src/sha256.ts", "apps/coldwater/src/web-components/fish-art/**"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noMagicNumbers": "off"
+                    }
+                }
+            }
         }
     ]
 }
