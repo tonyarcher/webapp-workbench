@@ -1,5 +1,7 @@
 import type { Personnel, Player, PlayerUnit, TeamId } from './types';
 
+const PLAYERS_PER_SIDE = 11;
+
 const OFFENSE: { position: string; jersey: number }[] = [
     { position: 'QB', jersey: 9 },
     { position: 'RB', jersey: 22 },
@@ -55,15 +57,15 @@ export function generateRoster(team: TeamId): Player[] {
 export function personnelFromRosters(offenseRoster: Player[], defenseRoster: Player[]): Personnel {
     const offense = offenseRoster
         .filter((p) => p.unit === 'offense')
-        .slice(0, 11)
+        .slice(0, PLAYERS_PER_SIDE)
         .map((p) => p.id);
     const defense = defenseRoster
         .filter((p) => p.unit === 'defense')
-        .slice(0, 11)
+        .slice(0, PLAYERS_PER_SIDE)
         .map((p) => p.id);
     return { offense, defense, grouping: '11' };
 }
 
 export function isValidPersonnel(personnel: Personnel): boolean {
-    return personnel.offense.length === 11 && personnel.defense.length === 11;
+    return personnel.offense.length === PLAYERS_PER_SIDE && personnel.defense.length === PLAYERS_PER_SIDE;
 }

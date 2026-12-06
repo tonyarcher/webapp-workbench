@@ -1,6 +1,10 @@
 import type { Situation } from './types';
 import { oppositeTeam } from './rulebook';
 
+const END_ZONE_YARDLINE = 100;
+const MAX_YARDLINE = 99;
+const FOURTH_DOWN = 4;
+
 export interface SpotResult {
     yardline100: number;
     touchdown: boolean;
@@ -10,7 +14,7 @@ export interface SpotResult {
 export function applyYards(yardline100: number, yards: number): SpotResult {
     const next = yardline100 - yards;
     if (next <= 0) return { yardline100: 0, touchdown: true, safety: false };
-    if (next >= 100) return { yardline100: 100, touchdown: false, safety: true };
+    if (next >= END_ZONE_YARDLINE) return { yardline100: END_ZONE_YARDLINE, touchdown: false, safety: true };
     return { yardline100: next, touchdown: false, safety: false };
 }
 
@@ -19,7 +23,7 @@ export function goalToGoDistance(yardline100: number): number {
 }
 
 export function flipSpot(deadAtYardline100: number): number {
-    return Math.min(99, Math.max(1, 100 - deadAtYardline100));
+    return Math.min(MAX_YARDLINE, Math.max(1, END_ZONE_YARDLINE - deadAtYardline100));
 }
 
 export function flipPossession(situation: Situation, deadAtYardline100: number): Situation {
@@ -78,7 +82,7 @@ export function advanceDownDistance(
     if (opts.forceFirstDown === true || gained >= situation.distance) {
         return advanceResult(1, goalToGoDistance(spot.yardline100), spot.yardline100, true);
     }
-    if (situation.down === 4) {
+    if (situation.down === FOURTH_DOWN) {
         return advanceResult(1, goalToGoDistance(spot.yardline100), spot.yardline100, false, { turnoverOnDowns: true });
     }
     return advanceResult((situation.down + 1) as 2 | 3 | 4, situation.distance - gained, spot.yardline100, false);

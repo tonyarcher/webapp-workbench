@@ -17,6 +17,9 @@ import type { ClockFactsInput } from './reduce-helpers';
 import { playResult } from './reduce-plays-shared';
 import type { GameState, Play, PlayInput, TeamId } from './types';
 
+const MAX_YARDLINE = 99;
+const TOUCHDOWN_POINTS = 6;
+
 function turnoverFacts(game: GameState, input: PlayInput, incomplete = false): ClockFactsInput {
     return {
         downBefore: game.situation.down,
@@ -149,7 +152,7 @@ export function applyTurnover(
     kind: 'interception' | 'fumble',
     yards: number,
 ): GameState {
-    const spot = Math.min(99, Math.max(1, game.situation.yardline100 - yards));
+    const spot = Math.min(MAX_YARDLINE, Math.max(1, game.situation.yardline100 - yards));
     const defense = oppositeTeam(game.situation.possession);
     if (input.touchdown === true) {
         return applyTouchdown(recordTurnoverPlay(game, input, kind, yards, spot, true), input, yards, defense);
@@ -159,7 +162,7 @@ export function applyTurnover(
 
 export function applyTouchdown(game: GameState, input: PlayInput, yards: number, scoringTeam: TeamId): GameState {
     const base = withTouchdownPlay(game, input, yards);
-    return finishPlay(afterScore(base, scoringTeam, addScore(base, scoringTeam, 6), true), input, {
+    return finishPlay(afterScore(base, scoringTeam, addScore(base, scoringTeam, TOUCHDOWN_POINTS), true), input, {
         downBefore: game.situation.down,
         firstDown: true,
         incomplete: false,

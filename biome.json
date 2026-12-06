@@ -85,6 +85,8 @@
                 "apps/stock-game/shared/src/**",
                 "apps/fitness/app/src/**",
                 "apps/basketball/src/**",
+                "apps/football/src/**",
+                "!apps/football/src/**/*.test.ts",
                 "!apps/basketball/src/**/*.test.ts",
                 "!apps/stock-game/app/src/**/*.test.ts"
             ],

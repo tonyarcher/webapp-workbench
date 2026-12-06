@@ -15,13 +15,34 @@ import {
 import { playResult } from './reduce-plays-shared';
 import type { GameState, Play, PlayInput, Situation, TeamId } from './types';
 
+const MAX_YARDLINE = 99;
+const END_ZONE_YARDLINE = 100;
+const TOUCHBACK_YARDLINE = 25;
+const FIRST_DOWN_DISTANCE = 10;
+const OUT_OF_BOUNDS_YARDLINE = 60;
+const PUNT_TOUCHBACK_YARDLINE = 80;
+const DEFAULT_PUNT_YARDS = 40;
+const FIELD_GOAL_POINTS = 3;
+
 function kickoffSpot(game: GameState, input: PlayInput, receiving: TeamId): Situation {
     if (input.outOfBounds === true) {
-        return { down: 1, distance: 10, yardline100: 60, hash: 'middle', possession: receiving };
+        return {
+            down: 1,
+            distance: FIRST_DOWN_DISTANCE,
+            yardline100: OUT_OF_BOUNDS_YARDLINE,
+            hash: 'middle',
+            possession: receiving,
+        };
     }
     if (input.touchback !== false) return kickoffSituation(game, receiving);
-    const ownYard = Math.min(99, Math.max(1, input.yards ?? 25));
-    return { down: 1, distance: 10, yardline100: 100 - ownYard, hash: 'middle', possession: receiving };
+    const ownYard = Math.min(MAX_YARDLINE, Math.max(1, input.yards ?? TOUCHBACK_YARDLINE));
+    return {
+        down: 1,
+        distance: FIRST_DOWN_DISTANCE,
+        yardline100: END_ZONE_YARDLINE - ownYard,
+        hash: 'middle',
+        possession: receiving,
+    };
 }
 
 export function applyKickoff(game: GameState, input: PlayInput): GameState {
@@ -115,9 +136,15 @@ function tryPlay(game: GameState, input: PlayInput, playId: string, made: boolea
 
 function puntSituation(game: GameState, yards: number, touchback: boolean) {
     const receiving = oppositeTeam(game.situation.possession);
-    const deadAt = touchback ? 0 : Math.min(99, Math.max(1, game.situation.yardline100 - yards));
+    const deadAt = touchback ? 0 : Math.min(MAX_YARDLINE, Math.max(1, game.situation.yardline100 - yards));
     const situation = touchback
-        ? { down: 1 as const, distance: 10, yardline100: 80, hash: game.situation.hash, possession: receiving }
+        ? {
+              down: 1 as const,
+              distance: FIRST_DOWN_DISTANCE,
+              yardline100: PUNT_TOUCHBACK_YARDLINE,
+              hash: game.situation.hash,
+              possession: receiving,
+          }
         : flipPossession(game.situation, deadAt);
     return { receiving, deadAt, situation };
 }
@@ -145,7 +172,7 @@ function puntPlay(
 }
 
 export function applyPunt(game: GameState, input: PlayInput): GameState {
-    const yards = input.yards ?? 40;
+    const yards = input.yards ?? DEFAULT_PUNT_YARDS;
     const touchback = game.situation.yardline100 - yards <= 0 || input.touchback === true;
     const { receiving, deadAt, situation } = puntSituation(game, yards, touchback);
     const playId = `play-${game.nextPlayId}`;
@@ -173,7 +200,7 @@ function applyMadeFieldGoal(game: GameState, input: PlayInput): GameState {
     const ready = kickoffReady(game, kicking);
     const next: GameState = {
         ...game,
-        score: addScore(game, kicking, 3),
+        score: addScore(game, kicking, FIELD_GOAL_POINTS),
         ...ready,
         personnel: personnelForPossession(game, kicking),
         plays: [...game.plays, play],

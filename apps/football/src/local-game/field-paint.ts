@@ -14,6 +14,21 @@ import {
 } from './field-geom';
 import type { FieldAnimKind, PlayFlight } from './field-geom';
 
+const QB_DROP_FEET = 7;
+const MAJOR_YARD_STEP = 5;
+const END_ZONE_YARDLINE = 100;
+const BORDER_INSET_PX = 4;
+const POST_STEM = 16;
+const TEAM_NAME_MAX_CHARS = 12;
+const YARD_20 = 20;
+const YARD_30 = 30;
+const YARD_40 = 40;
+const YARD_50 = 50;
+const YARD_60 = 60;
+const YARD_70 = 70;
+const YARD_80 = 80;
+const YARD_90 = 90;
+
 const LINE = '#f4f7f2';
 const PAD_X = 90;
 const PAD_Y = 24;
@@ -62,7 +77,7 @@ export function playPath(flight: PlayFlight): string {
         return `M ${flight.fromX} ${flight.fromY} L ${flight.toX} ${flight.toY}`;
     }
     if (flight.kind === 'pass') {
-        const qbX = flight.fromX - dir * 7 * FIELD_SCALE;
+        const qbX = flight.fromX - dir * QB_DROP_FEET * FIELD_SCALE;
         const midX = (qbX + flight.toX) / 2;
         return `M ${qbX} ${flight.fromY} Q ${midX} ${flight.fromY - PASS_BEND} ${flight.toX} ${flight.toY}`;
     }
@@ -92,7 +107,7 @@ export function paintFieldSvg(input: FieldPaintInput): string {
 function turfMarkup(): string {
     const padW = FIELD_WIDTH + PAD_X * 2;
     const padH = H + PAD_Y * 2;
-    const stripes = [10, 30, 50, 70, 90]
+    const stripes = [10, YARD_30, YARD_50, YARD_70, YARD_90]
         .map((yard) => {
             const x = HOME_GOAL_X + yard * FIELD_SCALE;
             return `<rect x="${x}" y="0" width="${10 * FIELD_SCALE}" height="${H}" fill="#156f39"/>`;
@@ -104,7 +119,7 @@ function turfMarkup(): string {
         `<rect x="0" y="0" width="${EZ}" height="${H}" fill="#0f5c2c"/>`,
         `<rect x="${AWAY_GOAL_X}" y="0" width="${EZ}" height="${H}" fill="#0f5c2c"/>`,
         stripes,
-        `<rect x="2" y="2" width="${FIELD_WIDTH - 4}" height="${H - 4}" fill="none" stroke="${LINE}" stroke-width="4"/>`,
+        `<rect x="2" y="2" width="${FIELD_WIDTH - BORDER_INSET_PX}" height="${H - BORDER_INSET_PX}" fill="none" stroke="${LINE}" stroke-width="4"/>`,
         `<line class="gl" x1="${HOME_GOAL_X}" y1="0" x2="${HOME_GOAL_X}" y2="${H}" stroke="${LINE}" stroke-width="${YARD_MAJOR}"/>`,
         `<line class="gl" x1="${AWAY_GOAL_X}" y1="0" x2="${AWAY_GOAL_X}" y2="${H}" stroke="${LINE}" stroke-width="${YARD_MAJOR}"/>`,
     ].join('');
@@ -112,11 +127,13 @@ function turfMarkup(): string {
 
 function yardLineMarkup(): string {
     const lines: string[] = [];
-    for (let yard = 5; yard < 100; yard += 5) {
+    for (let yard = MAJOR_YARD_STEP; yard < END_ZONE_YARDLINE; yard += MAJOR_YARD_STEP) {
         const x = HOME_GOAL_X + yard * FIELD_SCALE;
         const major = yard % 10 === 0;
         const width = major ? YARD_MAJOR : YARD_MINOR;
-        const opacity = major ? 0.95 : 0.7;
+        const MAJOR_OPACITY = 0.95;
+        const MINOR_OPACITY = 0.7;
+        const opacity = major ? MAJOR_OPACITY : MINOR_OPACITY;
         lines.push(
             `<line class="yl" x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="${LINE}" stroke-width="${width}" opacity="${opacity}"/>`,
         );
@@ -127,7 +144,7 @@ function yardLineMarkup(): string {
 function hashMarkup(): string {
     const ticks: string[] = [];
     const rows = [hashY('left'), hashY('right')];
-    for (let yard = 1; yard < 100; yard += 1) {
+    for (let yard = 1; yard < END_ZONE_YARDLINE; yard += 1) {
         const x = HOME_GOAL_X + yard * FIELD_SCALE;
         for (const y of rows) {
             ticks.push(
@@ -145,8 +162,8 @@ function hashMarkup(): string {
 }
 
 function numberMarkup(): string {
-    const marks = [10, 20, 30, 40, 50, 40, 30, 20, 10];
-    const yards = [10, 20, 30, 40, 50, 60, 70, 80, 90];
+    const marks = [10, YARD_20, YARD_30, YARD_40, YARD_50, YARD_40, YARD_30, YARD_20, 10];
+    const yards = [10, YARD_20, YARD_30, YARD_40, YARD_50, YARD_60, YARD_70, YARD_80, YARD_90];
     const topY = NUMBER_EDGE;
     const bottomY = round1(H - NUMBER_EDGE);
     return yards
@@ -167,8 +184,8 @@ function numberText(x: number, y: number, transform: string | null, label: strin
 }
 
 function endzoneMarkup(homeName: string, awayName: string): string {
-    const home = escapeXml(homeName.slice(0, 12).toUpperCase());
-    const away = escapeXml(awayName.slice(0, 12).toUpperCase());
+    const home = escapeXml(homeName.slice(0, TEAM_NAME_MAX_CHARS).toUpperCase());
+    const away = escapeXml(awayName.slice(0, TEAM_NAME_MAX_CHARS).toUpperCase());
     const homeX = EZ / 2;
     const awayX = AWAY_GOAL_X + EZ / 2;
     const y = H / 2;
@@ -181,7 +198,7 @@ function endzoneMarkup(homeName: string, awayName: string): string {
 function postMarkup(goalX: number, intoPad: 1 | -1): string {
     const cy = H / 2;
     const arm = POST_ARM * intoPad;
-    const stem = 16 * -intoPad;
+    const stem = POST_STEM * -intoPad;
     return [
         `<g class="posts" stroke="#ffd54a" stroke-width="${POST_STROKE}" stroke-linecap="square" fill="none">`,
         `<line x1="${goalX}" y1="${cy - POST_HALF}" x2="${goalX}" y2="${cy + POST_HALF}"/>`,

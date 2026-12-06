@@ -2,14 +2,16 @@ import { formatClock } from './clock';
 import type { Play, PlayFamily, Situation, TeamId } from './types';
 
 const DOWN_ORD = ['1st', '2nd', '3rd', '4th'] as const;
+const END_ZONE_YARDLINE = 100;
+const MIDFIELD_YARDLINE = 50;
 
 export function formatYardline(yardline100: number, possession: TeamId, homeName: string, awayName: string): string {
     if (yardline100 <= 0) return 'end zone';
-    if (yardline100 >= 100) return 'own end zone';
+    if (yardline100 >= END_ZONE_YARDLINE) return 'own end zone';
     const possName = possession === 'home' ? homeName : awayName;
     const defName = possession === 'home' ? awayName : homeName;
-    if (yardline100 === 50) return '50';
-    if (yardline100 > 50) return `${possName} ${100 - yardline100}`;
+    if (yardline100 === MIDFIELD_YARDLINE) return '50';
+    if (yardline100 > MIDFIELD_YARDLINE) return `${possName} ${END_ZONE_YARDLINE - yardline100}`;
     return `${defName} ${yardline100}`;
 }
 

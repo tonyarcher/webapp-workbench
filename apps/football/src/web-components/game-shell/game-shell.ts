@@ -11,6 +11,8 @@ import { yieldDelay } from '../../sim/playback';
 import '../field/field';
 import styles from './game-shell.css?inline';
 
+const FALLBACK_YARDS = 5;
+
 type PadButton = { label: string; family: PlayFamily; extra?: Partial<PlayInput>; primary?: boolean };
 
 const TRY_BUTTONS: PadButton[] = [
@@ -245,7 +247,7 @@ export class GameShell extends LitElement {
                 this.record({
                     type: 'penalty',
                     team: possession,
-                    yards: Math.abs(this.yards) || 5,
+                    yards: Math.abs(this.yards) || FALLBACK_YARDS,
                     accepted: true,
                     foul: 'generic',
                 })}>Penalty vs offense</button>
