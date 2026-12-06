@@ -285,19 +285,37 @@ function parseAtom(doc: Document, fallbackPublished: number): ParsedFeed {
     return { title, siteUrl, items, icon };
 }
 
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+    nbsp: ' ',
+};
+
+function decodeHtmlEntities(text: string): string {
+    return text.replace(/&(#(?:x[0-9a-fA-F]+|\d+)|[A-Za-z][A-Za-z0-9]*);/g, (whole, body: string) => {
+        const code =
+            body.startsWith('#x') || body.startsWith('#X')
+                ? Number.parseInt(body.slice(2), 16)
+                : body.startsWith('#')
+                  ? Number.parseInt(body.slice(1), 10)
+                  : Number.NaN;
+        if (Number.isFinite(code)) {
+            try {
+                return String.fromCodePoint(code);
+            } catch {
+                return whole;
+            }
+        }
+        return NAMED_HTML_ENTITIES[body] ?? whole;
+    });
+}
+
 export function stripHtml(html: string | undefined): string {
     if (!html) return '';
-    let text: string;
-    try {
-        // CodeQL js/xss-through-dom: this parse only extracts textContent below;
-        // the result is plain text and is never re-inserted as HTML.
-        // codeql[js/xss-through-dom]
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        const root = (doc as Document & { body?: HTMLElement }).body ?? doc.documentElement;
-        text = root?.textContent ?? '';
-    } catch {
-        text = html.replace(/<[^>]*>/g, ' ');
-    }
+    const text = decodeHtmlEntities(html.replace(/<[^>]*>/g, ' '));
     return text.replace(/\s+/g, ' ').trim();
 }
 
