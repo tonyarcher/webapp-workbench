@@ -50,5 +50,14 @@
         "formatter": {
             "quoteStyle": "single"
         }
+    },
+    "linter": {
+        "enabled": true,
+        "rules": {
+            "preset": "none",
+            "style": {
+                "noMagicNumbers": "warn"
+            }
+        }
     }
 }

@@ -255,6 +255,7 @@ class ScopedSpecsTest(unittest.TestCase):
 
             self.assertIn("tsc[demo]", labels)
             self.assertIn("biome", labels)
+            self.assertIn("biome-lint", labels)
             self.assertIn("taplo", labels)
             self.assertIn("ruff-check", labels)
             self.assertNotIn("gitleaks", labels)
@@ -263,6 +264,10 @@ class ScopedSpecsTest(unittest.TestCase):
             self.assertIn(str(config), commands["taplo"])
             self.assertIn(str(tool), commands["ruff-check"])
             self.assertNotIn(".", commands["biome"])
+            self.assertIn(str(source), commands["biome-lint"])
+            self.assertIn("--error-on-warnings", commands["biome-lint"])
+            self.assertIn("--no-errors-on-unmatched", commands["biome-lint"])
+            self.assertNotIn(".", commands["biome-lint"])
 
     def test_shared_tsconfig_change_checks_its_workspace(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import importlib
-import json
 import shutil
 import subprocess
 import sys
@@ -33,6 +32,36 @@ discover_changed_files: Callable[[Path, frozenset[str]], list[Path]] = (
 discover_workspace_typechecks: Callable[
     [Path, list[Path], tuple[str, ...]], list[Check]
 ] = _scope.workspace_typechecks
+
+_specs_mod = importlib.import_module("tools.verify_specs")
+GLOBAL_SCANS = _specs_mod.GLOBAL_SCANS
+_configs_mod = importlib.import_module("tools.verify_configs")
+specs = _specs_mod.specs
+workspace_typechecks = _specs_mod.workspace_typechecks
+by_suffix = _specs_mod.by_suffix
+named = _specs_mod.named
+quote = _specs_mod.quote
+analyzer_argv = _specs_mod.analyzer_argv
+analyzer_settings = _specs_mod.analyzer_settings
+multi = _specs_mod.multi
+BUDGET = _specs_mod.BUDGET
+TOML = _specs_mod.TOML
+PYTHON = _specs_mod.PYTHON
+TYPESCRIPT = _specs_mod.TYPESCRIPT
+PRETTIER = _specs_mod.PRETTIER
+KOTLIN = _specs_mod.KOTLIN
+SHELL = _specs_mod.SHELL
+SQL = _specs_mod.SQL
+YAML = _specs_mod.YAML
+POWERSHELL = _specs_mod.POWERSHELL
+Check = _specs_mod.Check
+lint_config_errors = _configs_mod.lint_config_errors
+overlong = _configs_mod.overlong
+_strip_jsonc = _configs_mod._strip_jsonc
+MAX_FILE_LINES = _configs_mod.MAX_FILE_LINES
+SOURCE_SUFFIXES = _configs_mod.SOURCE_SUFFIXES
+JSONC = _configs_mod.JSONC
+LINT_CONFIGS = _configs_mod.LINT_CONFIGS
 
 HELP = """Run every formatter and linter in check mode.
 
@@ -73,63 +102,6 @@ SKIP_DIRS = frozenset(
     }
 )
 
-# Rough ceiling on one command line. A .bat/.cmd shim routes through cmd.exe,
-# which caps near 8k characters, so paths are packed by length not by count.
-BUDGET = 5000
-
-TOML = (".toml",)
-PYTHON = (".py", ".pyi")
-TYPESCRIPT = (".ts", ".tsx", ".js", ".mjs", ".cjs")
-PRETTIER = (
-    ".ts",
-    ".tsx",
-    ".js",
-    ".mjs",
-    ".cjs",
-    ".json",
-    ".jsonc",
-    ".css",
-    ".scss",
-    ".less",
-    ".html",
-    ".md",
-    ".mdx",
-    ".yaml",
-    ".yml",
-)
-KOTLIN = (".kt", ".kts")
-SHELL = (".sh", ".bash")
-SQL = (".sql",)
-YAML = (".yml", ".yaml")
-POWERSHELL = (".ps1", ".psm1")
-# Config files that allow // comments, so they are JSONC rather than JSON and
-# json.loads rejects them. Named explicitly because the extension is .json.
-JSONC = (".oxlintrc.json", ".oxlintrc.jsonc")
-SOURCE_SUFFIXES = frozenset(
-    {".kt", ".kts", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".py", ".pyi", ".sh", ".bash"}
-)
-
-Check = tuple[str, str, list[str]]
-
-# Config files carrying the repo's lint rules. Nothing else validated these:
-# prettier does not format .oxlintrc.json, and oxlint only reads a config when
-# some app happens to run its own lint. A malformed one therefore passed every
-# gate here and then failed confusingly, inside an unrelated app's lint run.
-#
-# This happened for real: a trailing comma left in apps/baseball/.oxlintrc.json
-# survived `verify.py --strict` reporting 0 failed.
-LINT_CONFIGS = (".oxlintrc.json",)
-GLOBAL_SCANS = (
-    ("gitleaks", "gitleaks", ["gitleaks", "detect", "--no-banner", "--redact"]),
-    ("osv-scanner", "osv-scanner", ["osv-scanner", "-r", "."]),
-    ("npm-audit", "npm", ["npm", "audit", "--omit=dev", "--audit-level=high"]),
-)
-
-# Shared file-length budget. Only oxlint (`max-lines`) and detekt
-# (`LargeClass`) can express it natively; ruff and ktlint cannot, so this
-# check covers every source file regardless of language.
-MAX_FILE_LINES = 500
-
 
 def collect(root: Path) -> list[Path]:
     """Every file in the repo minus generated and vendored trees."""
@@ -145,295 +117,6 @@ def collect(root: Path) -> list[Path]:
 
 def changed_files(root: Path) -> list[Path]:
     return discover_changed_files(root, SKIP_DIRS)
-
-
-def workspace_typechecks(root: Path, files: list[Path]) -> list[Check]:
-    return discover_workspace_typechecks(root, files, TYPESCRIPT)
-
-
-def by_suffix(files: list[Path], suffixes: tuple[str, ...]) -> list[str]:
-    """Absolute paths of the files carrying one of the given suffixes."""
-    return [str(path) for path in files if path.suffix.lower() in suffixes]
-
-
-def named(files: list[Path], names: tuple[str, ...]) -> list[str]:
-    """Absolute paths of the files whose base name is one of the given names."""
-    return [str(path) for path in files if path.name in names]
-
-
-def quote(path: str) -> str:
-    """Single-quote a path for an inline PowerShell string literal."""
-    return "'" + path.replace("'", "''") + "'"
-
-
-def analyzer_argv(paths: list[str], settings: str | None) -> list[str]:
-    """One pwsh invocation that analyses every PowerShell file at once."""
-    listed = ", ".join(quote(path) for path in paths)
-    extra = " -Settings " + quote(settings) if settings else ""
-    call = " | ForEach-Object { Invoke-ScriptAnalyzer -Path $_" + extra + " }); "
-    scan = "$r = @(" + listed + call
-    report = (
-        "$r | Format-Table RuleName,Severity,ScriptName,Line -AutoSize | Out-String "
-    )
-    script = scan + report + "| Write-Host; if ($r.Count -gt 0) { exit 1 }; exit 0"
-    return ["pwsh", "-NoProfile", "-Command", script]
-
-
-def analyzer_settings(root: Path) -> str | None:
-    """The repo's PSScriptAnalyzer settings file, when it has one."""
-    for candidate in (
-        root / "PSScriptAnalyzerSettings.psd1",
-        root / "windows" / "PSScriptAnalyzerSettings.psd1",
-    ):
-        if candidate.exists():
-            return str(candidate)
-    return None
-
-
-def overlong(files: list[Path], limit: int = MAX_FILE_LINES) -> list[tuple[str, int]]:
-    """Source files over the shared length budget, longest first.
-
-    Counts non-blank lines so the number matches oxlint `max-lines` with
-    `skipBlankLines: true`; two checkers must not report different counts.
-    """
-    tall = [
-        (
-            str(path),
-            sum(
-                1
-                for line in path.open(encoding="utf-8", errors="replace")
-                if line.strip()
-            ),
-        )
-        for path in files
-        if path.suffix.lower() in SOURCE_SUFFIXES
-    ]
-    return sorted((x for x in tall if x[1] > limit), key=lambda x: -x[1])
-
-
-def multi(label: str, tool: str, head: list[str], paths: list[str]) -> list[Check]:
-    """One check per batch of paths, so no single command line overflows."""
-    if not paths:
-        return []
-    fixed = sum(len(part) for part in head)
-    groups: list[list[str]] = []
-    current: list[str] = []
-    used = fixed
-    for path in paths:
-        if current and used + len(path) > BUDGET:
-            groups.append(current)
-            current = []
-            used = fixed
-        current.append(path)
-        used += len(path) + 1
-    if current:
-        groups.append(current)
-    total = len(groups)
-    return [
-        (label if total == 1 else f"{label}[{index}]", tool, [*head, *group])
-        for index, group in enumerate(groups, start=1)
-    ]
-
-
-def _strip_jsonc(text: str) -> str:
-    """Blank out JSONC comments, keeping every line and column where it was.
-
-    Both comment forms are handled: `/* ... */` blocks, which may span lines, and
-    `//` to end of line. A later parse error therefore still points at the line
-    and column the author sees in their editor, which is why comment characters
-    are replaced by equal-length whitespace rather than removed, and why that
-    whitespace keeps any newlines inside it.
-
-    This scans the text rather than running two regexes, because a regex cannot
-    tell a comment marker from the same characters inside a JSON string, and
-    here that is not hypothetical. The root .oxlintrc.json carries the glob
-    "**/node_modules/**", and a naive block-comment regex reads its trailing `*/`
-    as closing a block that the leading `**/` never opened, blanking the whole
-    ignorePatterns list and turning a valid config into a parse error. Tracking
-    whether the scan is inside a string is what keeps that file readable, and it
-    also removes the earlier caveat about `//` inside strings for free.
-
-    Backslash escapes are honoured while inside a string, so a string holding an
-    escaped quote does not end early and turn the rest of the line into a
-    comment. Stated in prose rather than with a literal example on purpose: a
-    backslash inside a docstring needs doubling, and getting that count wrong
-    silently changes what the example claims.
-    """
-    out: list[str] = []
-    index = 0
-    length = len(text)
-    in_string = False
-    escaped = False
-
-    while index < length:
-        char = text[index]
-        nxt = text[index + 1] if index + 1 < length else ""
-
-        if in_string:
-            out.append(char)
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif char == '"':
-                in_string = False
-            index += 1
-            continue
-
-        if char == '"':
-            in_string = True
-            out.append(char)
-            index += 1
-            continue
-
-        if char == "/" and nxt == "/":
-            while index < length and text[index] != "\n":
-                out.append(" ")
-                index += 1
-            continue
-
-        if char == "/" and nxt == "*":
-            while index < length:
-                if text[index] == "*" and index + 1 < length and text[index + 1] == "/":
-                    out.append("  ")
-                    index += 2
-                    break
-                out.append("\n" if text[index] == "\n" else " ")
-                index += 1
-            continue
-
-        out.append(char)
-        index += 1
-
-    return "".join(out)
-
-
-def lint_config_errors(root: Path, files: list[Path]) -> list[tuple[str, str]]:
-    """Parse every oxlint config and report the ones that are not valid.
-
-    Nothing else validated these. Prettier does not format .oxlintrc.json, and
-    oxlint only reads a config when some app happens to run its own lint, so a
-    malformed one passed every other gate here and then failed confusingly much
-    later, inside an unrelated app's lint run. That happened for real: a trailing
-    comma in apps/baseball/.oxlintrc.json survived `verify.py --strict`
-    reporting 0 failed.
-
-    These files are JSONC, not JSON. The repo's own carry `//` comments saying
-    why a rule is off, which json.loads rejects outright, so comments are removed
-    before parsing rather than reaching for a permissive parser.
-
-    Comments are replaced with equivalent blank space rather than deleted, so a
-    parse error still reports the line and column the author sees in their editor.
-    See _strip_jsonc, which does the stripping; it tracks string context, so a
-    config may hold a URL or a glob containing "//" or "*/" without either being
-    read as a comment.
-    """
-    errors: list[tuple[str, str]] = []
-    for path in files:
-        if path.name not in LINT_CONFIGS:
-            continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except OSError as exc:  # unreadable is a failure, not a skip
-            errors.append((str(path.relative_to(root)), str(exc)))
-            continue
-        stripped = _strip_jsonc(text)
-        try:
-            json.loads(stripped)
-        except json.JSONDecodeError as exc:
-            errors.append(
-                (
-                    str(path.relative_to(root)),
-                    f"line {exc.lineno} column {exc.colno}: {exc.msg}",
-                )
-            )
-    return errors
-
-
-def specs(
-    root: Path, files: list[Path], fix: bool, scoped: bool = False
-) -> list[Check]:
-    """Label, executable and argv for each check, in run order."""
-    config = str(root / ".sqlfluff")
-    flag = ["-F"] if fix else []
-    edit = ["-w"] if fix else ["-d"]
-    biome_paths = by_suffix(files, PRETTIER)
-    biome_head = ["biome", "format", "--no-errors-on-unmatched"]
-    biome_head += ["--write"] if fix else []
-    biome_dot = biome_head + ["."]
-    prettier = (
-        multi("biome", "biome", biome_head, biome_paths)
-        if scoped
-        else [("biome", "biome", biome_dot)]
-    )
-    typechecks = (
-        workspace_typechecks(root, files)
-        if scoped
-        else [("tsc", "npm", ["npm", "run", "typecheck"])]
-    )
-    entries: list[Check] = [*prettier, *typechecks]
-    ruff_paths = by_suffix(files, PYTHON)
-    if not scoped or ruff_paths:
-        entries += [
-            (
-                "ruff-check",
-                "ruff",
-                [
-                    "ruff",
-                    "check",
-                    *(["--fix"] if fix else []),
-                    *(ruff_paths if scoped else ["."]),
-                ],
-            ),
-            (
-                "ruff-format",
-                "ruff",
-                [
-                    "ruff",
-                    "format",
-                    *([] if fix else ["--check"]),
-                    *(ruff_paths if scoped else ["."]),
-                ],
-            ),
-        ]
-    entries += multi("ty", "ty", ["ty", "check"], by_suffix(files, PYTHON))
-    entries += multi("ktlint", "ktlint", ["ktlint", *flag], by_suffix(files, KOTLIN))
-    entries += multi("shfmt", "shfmt", ["shfmt", *edit], by_suffix(files, SHELL))
-    entries += multi(
-        "shellcheck", "shellcheck", ["shellcheck"], by_suffix(files, SHELL)
-    )
-    entries += multi(
-        "hadolint", "hadolint", ["hadolint"], named(files, ("Dockerfile",))
-    )
-    entries += multi("yamllint", "yamllint", ["yamllint"], by_suffix(files, YAML))
-    if fix:
-        entries += multi("taplo", "taplo", ["taplo", "fmt"], by_suffix(files, TOML))
-        head = ["sqlfluff", "fix", "--config", config]
-        entries += multi("sqlfluff", "sqlfluff", head, by_suffix(files, SQL))
-    else:
-        entries += multi(
-            "taplo", "taplo", ["taplo", "fmt", "--check"], by_suffix(files, TOML)
-        )
-        head = ["sqlfluff", "lint", "--config", config]
-        entries += multi("sqlfluff", "sqlfluff", head, by_suffix(files, SQL))
-    # Check-only tools run in both modes: --fix applies formatters but still
-    # reports what it cannot fix, instead of exiting 0 unchecked.
-    powershell = by_suffix(files, POWERSHELL)
-    if powershell:
-        entries.append(
-            (
-                "psscriptanalyzer",
-                "pwsh",
-                analyzer_argv(powershell, analyzer_settings(root)),
-            )
-        )
-    # Repo-wide scans, not per-file: secrets in the working tree and history, and
-    # known CVEs in every dependency tree. Check-only, in both modes. They run
-    # last because they are the slowest and the least likely to need a rerun
-    # after a formatting fix.
-    if not scoped:
-        entries += list(GLOBAL_SCANS)
-    return entries
 
 
 def execute(argv: list[str], root: Path) -> tuple[int, str]:
