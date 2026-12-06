@@ -77,8 +77,11 @@ assert(compactNumber(COMPACT_K_INPUT) === '1.2K', 'compactNumber');
 assert(compactNumber(COMPACT_M_INPUT) === '3.4M', 'compactNumber M');
 
 // embeds
-assert(embedUrlFor('https://www.youtube.com/watch?v=dQw4w9WgXcQ')?.includes('youtube-nocookie.com'), 'youtube embed');
-assert(embedUrlFor('https://www.redgifs.com/watch/abc')?.includes('redgifs.com'), 'redgifs embed');
+assert(
+    new URL(embedUrlFor('https://www.youtube.com/watch?v=dQw4w9WgXcQ') ?? '').hostname === 'www.youtube-nocookie.com',
+    'youtube embed',
+);
+assert(new URL(embedUrlFor('https://www.redgifs.com/watch/abc') ?? '').hostname === 'www.redgifs.com', 'redgifs embed');
 assert(embedUrlFor('https://example.com/x') === null, 'no embed for plain url');
 assert(EMBED_PROVIDERS.length === EXPECTED_EMBED_PROVIDER_COUNT, 'built-in count includes instagram');
 assert(

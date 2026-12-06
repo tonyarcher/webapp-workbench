@@ -125,7 +125,7 @@ SUPPRESSED = re.compile(r"pointer-only\s*:\s*\S*[A-Za-z]{3}", re.IGNORECASE)
 # annotation syntaxes count. A JSDoc " * " line is deliberately excluded: JSDoc
 # is habitually written above a template section and would silence whatever
 # handler follows it, which is not what the convention says it means.
-COMMENT_LINE = re.compile(r"^\s*(?://|<!--|-->)")
+COMMENT_LINE = re.compile(r"^\s*(?://|<!--|--!?>)")
 
 
 def tag_end(text: str, start: int) -> int:

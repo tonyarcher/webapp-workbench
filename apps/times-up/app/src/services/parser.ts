@@ -289,6 +289,9 @@ export function stripHtml(html: string | undefined): string {
     if (!html) return '';
     let text: string;
     try {
+        // CodeQL js/xss-through-dom: this parse only extracts textContent below;
+        // the result is plain text and is never re-inserted as HTML.
+        // codeql[js/xss-through-dom]
         const doc = new DOMParser().parseFromString(html, 'text/html');
         const root = (doc as Document & { body?: HTMLElement }).body ?? doc.documentElement;
         text = root?.textContent ?? '';

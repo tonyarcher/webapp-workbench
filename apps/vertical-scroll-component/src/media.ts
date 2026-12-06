@@ -36,7 +36,6 @@ export function shouldEmitTimeEnded(currentTime: number, duration: number): bool
 
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp|avif|bmp)(\?|#|$)/i;
 const VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogg|ogv)(\?|#|$)/i;
-const IMAGE_LINK_RE = /!\[[^\]]*\]\((\S+)\)/g;
 
 function urlHasImageExt(url: string): boolean {
     return IMAGE_EXT.test(stripImageProxy(url));
@@ -79,6 +78,46 @@ export function classifyScrollItem(item: ScrollItem): 'image' | 'video' | 'text'
  * All images for the scroll view: the item's own media first, then any
  * image links embedded in the markdown body, deduped.
  */
+const MARKDOWN_IMAGE_OPEN = '![';
+const IMAGE_WHITESPACE = /\s/;
+
+/**
+ * Markdown image-link targets in order, without a regex. The old global
+ * pattern backtracked across repeated image runs; indexOf finds each
+ * delimiter once and every character is visited once, so this is linear
+ * in the body length. Matches the old pattern exactly: any alt text
+ * without a closing bracket, then a paren-wrapped non-space run.
+ */
+function markdownImageLinkUrls(body: string): string[] {
+    const urls: string[] = [];
+    let from = 0;
+    while (from < body.length) {
+        const bang = body.indexOf(MARKDOWN_IMAGE_OPEN, from);
+        if (bang < 0) break;
+        const closeBracket = body.indexOf(']', bang + MARKDOWN_IMAGE_OPEN.length);
+        if (closeBracket < 0) break;
+        if (body.charAt(closeBracket + 1) !== '(') {
+            from = bang + 1;
+            continue;
+        }
+        const urlStart = closeBracket + 2;
+        let runEnd = urlStart;
+        while (runEnd < body.length && !IMAGE_WHITESPACE.test(body.charAt(runEnd))) runEnd++;
+        const lastClose = body.lastIndexOf(')', runEnd - 1);
+        if (lastClose < urlStart + 1) {
+            from = bang + 1;
+            continue;
+        }
+        urls.push(body.slice(urlStart, lastClose));
+        from = lastClose + 1;
+    }
+    return urls;
+}
+
+/**
+ * All images for the scroll view: the item's own media first, then any
+ * image links embedded in the markdown body, deduped.
+ */
 export function extractImageUrls(item: ScrollItem): string[] {
     const urls: string[] = [];
     const push = (url: string | null): void => {
@@ -86,9 +125,8 @@ export function extractImageUrls(item: ScrollItem): string[] {
     };
     push(item.url ?? null);
     if (item.body) {
-        for (const match of item.body.matchAll(IMAGE_LINK_RE)) {
-            const [, link] = match;
-            if (link && link !== item.url) push(link);
+        for (const link of markdownImageLinkUrls(item.body)) {
+            if (link !== item.url) push(link);
         }
     }
     return urls;

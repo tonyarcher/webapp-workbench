@@ -36,7 +36,7 @@ assert(
     'an expired snooze lets the row return',
 );
 const stored = JSON.stringify(loadSnoozed(store));
-assert(!stored.includes('Private title') && !stored.includes('example.com'), 'snooze stores no article payload');
+assert(!stored.includes('Private title') && !stored.includes('/a1'), 'snooze stores no article payload');
 
 snoozeArticle(article, now.getTime() + LONG_SNOOZE_MS, store);
 assert(loadSnoozed(store).length === 1, 'snoozing the same row again replaces its wake time');

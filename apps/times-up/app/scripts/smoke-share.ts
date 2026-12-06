@@ -133,7 +133,7 @@ assert(
     md.startsWith('[Hello World](https://example.com/articles/hello-world)'),
     'markdown citation starts with linked title',
 );
-assert(md.includes('example.com'), 'markdown citation includes source');
+assert(md.includes(new URL(citeArticle.link ?? '').hostname), 'markdown citation includes source');
 const noLink = formatMarkdownCitation({ ...citeArticle, link: undefined });
 assert(noLink.startsWith('Hello World'), 'markdown citation without link keeps title text');
 assert(!noLink.includes(']('), 'markdown citation without link omits markdown link');

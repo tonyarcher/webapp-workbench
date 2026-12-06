@@ -24,6 +24,7 @@ function assert(cond: boolean, msg: string): asserts cond {
 
 const verifier = randomVerifier();
 assert(verifier.length === PKCE_VERIFIER_HEX_LENGTH, 'verifier length');
+assert(/^[A-Za-z0-9\-._~]+$/.test(verifier), 'verifier uses the unreserved charset');
 const challenge = await challengeS256(verifier);
 assert(challenge.length > MIN_S256_CHALLENGE_LENGTH, 's256 challenge');
 assert(challenge !== (await challengeS256(verifier + 'x')), 'challenge changes');

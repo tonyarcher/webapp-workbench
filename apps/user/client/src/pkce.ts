@@ -2,11 +2,24 @@ import { sha256Bytes } from './sha256.ts';
 
 const UNRESERVED = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
 
+// Largest byte value that maps fairly onto UNRESERVED: 256 = 3 * 66 + 58,
+// so indexing with (byte % 66) would favor the first 58 characters. Bytes
+// at or above this bound are drawn again instead of being folded in.
+const BYTE_COUNT = 256;
+const MAX_UNBIASED_BYTE = Math.floor(BYTE_COUNT / UNRESERVED.length) * UNRESERVED.length;
+
 export function randomVerifier(length = 64): string {
-    const bytes = crypto.getRandomValues(new Uint8Array(length));
-    let out = '';
-    for (const b of bytes) out += UNRESERVED[b % UNRESERVED.length];
-    return out;
+    const chars: string[] = [];
+    const batch = new Uint8Array(length);
+    while (chars.length < length) {
+        crypto.getRandomValues(batch);
+        for (const b of batch) {
+            if (b >= MAX_UNBIASED_BYTE) continue;
+            chars.push(UNRESERVED.charAt(b % UNRESERVED.length));
+            if (chars.length === length) break;
+        }
+    }
+    return chars.join('');
 }
 
 export async function challengeS256(verifier: string): Promise<string> {

@@ -5,6 +5,14 @@ const MAX_EXPORT_CONTENT_CHARS = 500;
 
 export type NotesFormat = 'obsidian' | 'notion' | 'bear' | 'generic';
 
+/**
+ * Escape for a YAML double-quoted scalar. Backslashes go first: escaping
+ * quotes first would double-escape the backslash the quote escape adds.
+ */
+function escapeYamlDouble(value: string): string {
+    return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
 export interface NotesExportOptions {
     format: NotesFormat;
     title: string;
@@ -23,7 +31,7 @@ export function buildNotesExport(articles: Article[], options: NotesExportOption
         const source = domainOf(a.link) || a.author || '';
         if (format === 'obsidian') {
             lines.push('---');
-            lines.push(`title: "${a.title.replace(/"/g, '\\"')}"`);
+            lines.push(`title: "${escapeYamlDouble(a.title)}"`);
             if (source) lines.push(`source: ${source}`);
             if (date) lines.push(`date: ${date}`);
             if (a.link) lines.push(`url: ${a.link}`);

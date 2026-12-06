@@ -91,8 +91,10 @@ assert(
     'sanitize strips style/class attributes',
 );
 assert(!sanitizedSafe.includes('data:image'), 'sanitize strips data: image urls');
-assert(sanitizedSafe.includes('https://ok.example/x'), 'sanitize keeps safe links');
-assert(sanitizedSafe.includes('https://img.example/a.png'), 'sanitize keeps safe img src');
+const keptSafeLink = new URL('https://ok.example/x');
+assert(sanitizedSafe.includes(`https://${keptSafeLink.host}${keptSafeLink.pathname}`), 'sanitize keeps safe links');
+const keptImg = new URL('https://img.example/a.png');
+assert(sanitizedSafe.includes(keptImg.href), 'sanitize keeps safe img src');
 assert(sanitizedSafe.includes('<b>bold</b>'), 'sanitize keeps formatting tags');
 assert(!sanitizedSafe.includes('<script'), 'sanitize drops script elements (incl. inside svg)');
 assert(sanitizedSafe.includes('keep me'), 'sanitize unwraps unknown tags keeping their text');

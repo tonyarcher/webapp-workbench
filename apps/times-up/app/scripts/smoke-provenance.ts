@@ -65,7 +65,11 @@ try {
     assert(markdown.includes('## Evidence — Example Feed'), 'export names the source feed');
     assert(markdown.includes('> The minister said'), 'export keeps the verbatim quote');
     assert(markdown.includes('`stable-id`'), 'export keeps the stable evidence id');
-    assert(markdown.includes('https://example.com/original'), 'export falls back to the safe source URL');
+    const safeSource = new URL(sample.source.sourceUrl ?? 'about:blank');
+    assert(
+        markdown.includes(`${safeSource.protocol}//${safeSource.host}${safeSource.pathname}`),
+        'export falls back to the safe source URL',
+    );
     assert(!markdown.includes('javascript:'), 'untrusted URLs never reach the export');
     assert(markdown.includes('No figures found.'), 'empty evidence groups are stated');
 } finally {
