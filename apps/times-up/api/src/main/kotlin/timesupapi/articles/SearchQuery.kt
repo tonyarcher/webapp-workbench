@@ -7,6 +7,10 @@ data class SearchOperators(
     val feeds: List<String> = emptyList(),
     val folders: List<String> = emptyList(),
     val interests: List<String> = emptyList(),
+    val topics: List<String> = emptyList(),
+    val lengthBucket: String? = null,
+    val hasImage: Boolean? = null,
+    val isPopular: Boolean? = null,
     val afterMs: Long? = null,
     val beforeMs: Long? = null,
     val isStarred: Boolean? = null,
@@ -24,13 +28,17 @@ data class ParsedSearchQuery(val text: String, val tokens: List<String>, val ope
         operators.feeds.isNotEmpty() ||
         operators.folders.isNotEmpty() ||
         operators.interests.isNotEmpty() ||
+        operators.topics.isNotEmpty() ||
+        operators.lengthBucket != null ||
         operators.afterMs != null ||
         operators.beforeMs != null
 
     private fun hasFlagOperator(): Boolean = operators.isStarred != null ||
         operators.isUnread != null ||
         operators.isRead != null ||
+        operators.isPopular != null ||
         operators.hasVideo != null ||
+        operators.hasImage != null ||
         operators.minReadMinutes != null
 
     /** Operators the server can enforce in the DB query. */
@@ -45,7 +53,9 @@ data class ParsedSearchQuery(val text: String, val tokens: List<String>, val ope
 
     private fun hasEnforceableFlag(): Boolean = operators.isStarred != null ||
         operators.isUnread != null ||
-        operators.isRead != null
+        operators.isRead != null ||
+        operators.isPopular != null ||
+        operators.hasImage != null
 }
 
 internal const val SEARCH_MAX_CHARS: Int = 2_048
@@ -55,7 +65,7 @@ internal const val SEARCH_MAX_OPERATOR_TERMS: Int = 16
 
 private val OPERATOR_RE =
     Regex(
-        """(^|\s)(author|feed|folder|interest|after|before|has|is|min|in):(?:"([^"]+)"|(\S+))""",
+        """(^|\s)(author|feed|folder|interest|topic|len|after|before|has|is|min|in):(?:"([^"]+)"|(\S+))""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -78,7 +88,7 @@ private fun parseMinRead(raw: String): Int? {
     return m.groupValues[1].toIntOrNull()?.coerceAtLeast(0)
 }
 
-private class OperatorState {
+class OperatorState {
     val authors = mutableListOf<String>()
     val feeds = mutableListOf<String>()
     val folders = mutableListOf<String>()
@@ -89,6 +99,10 @@ private class OperatorState {
     var isUnread: Boolean? = null
     var isRead: Boolean? = null
     var hasVideo: Boolean? = null
+    var hasImage: Boolean? = null
+    var isPopular: Boolean? = null
+    val topics = mutableListOf<String>()
+    var lengthBucket: String? = null
     var minReadMinutes: Int? = null
     var headlineOnly = false
 
@@ -97,6 +111,10 @@ private class OperatorState {
         feeds = feeds.distinct().take(SEARCH_MAX_OPERATOR_TERMS),
         folders = folders.distinct().take(SEARCH_MAX_OPERATOR_TERMS),
         interests = interests.distinct().take(SEARCH_MAX_OPERATOR_TERMS),
+        topics = topics.distinct().take(SEARCH_MAX_OPERATOR_TERMS),
+        lengthBucket = lengthBucket,
+        hasImage = hasImage,
+        isPopular = isPopular,
         afterMs = afterMs,
         beforeMs = beforeMs,
         isStarred = isStarred,
@@ -144,15 +162,36 @@ private fun applyOtherOperator(key: String, value: String, state: OperatorState)
         "feed" -> state.feeds.add(value)
         "folder" -> state.folders.add(value)
         "interest" -> state.interests.add(value)
-        "after" -> state.afterMs = parseDateStartMs(value) ?: state.afterMs
-        "before" -> state.beforeMs = parseDateEndMs(value) ?: state.beforeMs
-        else -> applyFlagOperator(key, value, state)
+        else -> if (!applyFacetOperator(key, value, state)) applyFlagOperator(key, value, state)
     }
 }
 
+private fun applyFacetOperator(key: String, value: String, state: OperatorState): Boolean = when (key) {
+    "topic" -> {
+        state.topics.add(value)
+        true
+    }
+
+    "len" -> {
+        state.lengthBucket = normalizeLengthBucket(value) ?: state.lengthBucket
+        true
+    }
+
+    "after" -> {
+        state.afterMs = parseDateStartMs(value) ?: state.afterMs
+        true
+    }
+
+    "before" -> {
+        state.beforeMs = parseDateEndMs(value) ?: state.beforeMs
+        true
+    }
+
+    else -> false
+}
 private fun applyFlagOperator(key: String, value: String, state: OperatorState) {
     when (key) {
-        "has" -> if (value.equals("video", ignoreCase = true)) state.hasVideo = true
+        "has" -> applyHasOperator(value, state)
         "is" -> applyIsOperator(value, state)
         "min" -> state.minReadMinutes = parseMinValue(value)
     }
@@ -171,6 +210,8 @@ private fun applyIsOperator(value: String, state: OperatorState) {
             state.isRead = true
             state.isUnread = null
         }
+
+        "popular" -> state.isPopular = true
     }
 }
 

@@ -1,0 +1,129 @@
+.view {
+    padding: 1rem;
+    overflow: auto;
+}
+.toolbar {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+.toolbar h2 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+.btn {
+    padding: 0.25rem 0.5rem;
+}
+.search-row {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+}
+.search-input {
+    flex: 1 1 16rem;
+    padding: 0.35rem 0.5rem;
+}
+.error {
+    color: #b00;
+}
+.explorer-layout {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+}
+.facets {
+    flex: 0 0 230px;
+    min-width: 180px;
+}
+.facets-note {
+    color: var(--muted, #888);
+    font-size: 0.85rem;
+}
+.facet-section {
+    margin-bottom: 1rem;
+}
+.facet-section h4 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted, #888);
+}
+.facet-empty {
+    color: var(--muted, #888);
+    font-size: 0.85rem;
+    margin: 0;
+}
+.facet-value {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    font-size: 13px;
+    padding: 4px 8px;
+    margin-bottom: 2px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+}
+.facet-value:hover,
+.facet-value:focus-visible {
+    background: var(--hover, #2a2a2a);
+}
+.facet-value.selected {
+    border-color: var(--accent, #3b82f6);
+    color: var(--accent, #3b82f6);
+    font-weight: 600;
+}
+.results {
+    flex: 1;
+    min-width: 0;
+}
+.results-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.result-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.result-title {
+    font: inherit;
+    font-weight: 600;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+}
+.result-title:hover,
+.result-title:focus-visible {
+    text-decoration: underline;
+}
+.result-meta {
+    color: var(--muted, #888);
+    font-size: 0.8rem;
+}
+.result-summary {
+    margin: 0;
+    color: var(--muted, #888);
+    font-size: 0.85rem;
+}
+@media (max-width: 700px) {
+    .explorer-layout {
+        flex-direction: column;
+    }
+    .facets {
+        flex: 1 1 auto;
+        width: 100%;
+    }
+}

@@ -123,4 +123,22 @@ class SearchQueryTest {
         )
         fields.forEach { assertTrue(ParsedSearchQuery("", emptyList(), it).hasEnforceableOperator()) }
     }
+
+    @Test
+    fun parsesFacetOperators() {
+        val q = parseSearchQueryText("topic:\"phrase:airbus a350\" len:long has:image is:popular batteries")
+        assertEquals(listOf("phrase:airbus a350"), q.operators.topics)
+        assertEquals("long", q.operators.lengthBucket)
+        assertEquals(true, q.operators.hasImage)
+        assertEquals(true, q.operators.isPopular)
+        assertEquals(listOf("batteries"), q.tokens)
+        assertTrue(q.hasEnforceableOperator())
+    }
+
+    @Test
+    fun invalidLengthBucketIgnored() {
+        val q = parseSearchQueryText("len:huge")
+        assertNull(q.operators.lengthBucket)
+        assertEquals(false, q.hasAnyOperator())
+    }
 }

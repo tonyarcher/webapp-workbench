@@ -101,6 +101,9 @@ export function parsePath(pathname: string, search = ''): View {
     if (parts[0] === 'storyline' && parts[1]) {
         return { kind: 'storyline', id: decodeURIComponent(parts[1]) };
     }
+    if (parts[0] === 'explore') {
+        return { kind: 'explore' };
+    }
     if (parts[0] === 's' && parts[1]) {
         return { kind: 'shared-board', token: decodeURIComponent(parts[1]) };
     }
@@ -172,6 +175,8 @@ export function viewToPath(view: View): string {
             return `/board/${encodeURIComponent(view.id)}`;
         case 'storyline':
             return `/storyline/${encodeURIComponent(view.id)}`;
+        case 'explore':
+            return '/explore';
         case 'shared-board':
             return `/s/${encodeURIComponent(view.token)}`;
         case 'folder':

@@ -23,6 +23,7 @@ export const DEFAULT_VIEWS_ORDER: string[] = [
     'listen',
     'backgrounder',
     'boards',
+    'explore',
     'coverage',
 ];
 

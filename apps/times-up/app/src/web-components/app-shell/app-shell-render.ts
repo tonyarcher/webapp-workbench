@@ -96,6 +96,7 @@ const VIEW_TAGS: Record<View['kind'], string> = {
     boards: 'boards-view',
     board: 'board-view',
     storyline: 'storyline-view',
+    explore: 'explorer-view',
     'shared-board': 'shared-board-view',
     search: 'article-list',
 };

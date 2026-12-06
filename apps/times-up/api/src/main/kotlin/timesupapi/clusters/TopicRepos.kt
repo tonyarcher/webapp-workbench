@@ -51,6 +51,18 @@ interface ArticleTopicRepo : JpaRepository<ArticleTopicEntity, ArticleTopicId> {
         """,
     )
     fun recent(@Param("since") since: Instant, page: Pageable): List<TopicRow>
+    interface TopicCount {
+        val topicKey: String
+        val cnt: Long
+    }
+
+    @Query(
+        """
+        select t.topicKey as topicKey, count(t) as cnt from ArticleTopicEntity t
+         where t.articleId in :ids group by t.topicKey order by count(t) desc
+        """,
+    )
+    fun countByArticleIdIn(@Param("ids") ids: Collection<String>, page: Pageable): List<TopicCount>
 }
 
 interface TopicClusterRepo : JpaRepository<TopicClusterEntity, String>
