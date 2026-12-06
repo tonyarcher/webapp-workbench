@@ -7,6 +7,7 @@ const lineupSetupSheet = new CSSStyleSheet();
 lineupSetupSheet.replaceSync(lineupSetupCssText);
 
 export const FIELD_POSITIONS = ['P', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'] as const;
+const LINEUP_SIZE = 9;
 
 export interface PlayerInfo {
     id: number;
@@ -56,8 +57,8 @@ function resolvePlayerId(record: Record<string, unknown> | null, index: number):
 }
 
 function padLineup(players: PlayerInfo[]): PlayerInfo[] {
-    const next = players.slice(0, 9).map((player, index) => ({ ...player, id: index + 1 }));
-    while (next.length < 9) {
+    const next = players.slice(0, LINEUP_SIZE).map((player, index) => ({ ...player, id: index + 1 }));
+    while (next.length < LINEUP_SIZE) {
         const index = next.length;
         next.push({
             id: index + 1,

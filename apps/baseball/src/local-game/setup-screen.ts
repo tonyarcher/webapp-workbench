@@ -12,6 +12,10 @@ import { generateMatchup, lineupFromRoster, rosterFromLineup } from '../sim/gene
 import { mulberry32 } from '../sim/rng';
 import type { SimRoster } from '../sim/types';
 
+const MAX_INNINGS = 9;
+const LINEUP_SIZE = 9;
+const SEED_RANGE = 1_000_000_000;
+
 interface EditorPlayer {
     name?: string;
     batterName?: string;
@@ -39,7 +43,7 @@ function toEditorJson(players: LineupPlayer[]): string {
 
 function fromEditorPlayers(players: EditorPlayer[] | undefined, fallback: LineupPlayer[]): LineupPlayer[] {
     if (!players || players.length === 0) return fallback;
-    return players.slice(0, 9).map((player, index) => mapEditorPlayer(player, fallback[index], index));
+    return players.slice(0, LINEUP_SIZE).map((player, index) => mapEditorPlayer(player, fallback[index], index));
 }
 
 function mapEditorPlayer(player: EditorPlayer, fallback: LineupPlayer | undefined, index: number): LineupPlayer {
@@ -67,7 +71,7 @@ function resolveJersey(player: EditorPlayer, fallback: LineupPlayer | undefined)
 }
 
 function nextSeed(): number {
-    return Math.floor(Math.random() * 1_000_000_000);
+    return Math.floor(Math.random() * SEED_RANGE);
 }
 
 export class BaseballSetupScreen extends LitElement {
@@ -134,7 +138,7 @@ export class BaseballSetupScreen extends LitElement {
         const setup: LocalGameSetup = {
             homeTeamName: this.homeTeam.trim() || DEFAULT_GAME_SETUP.homeTeamName,
             awayTeamName: this.awayTeam.trim() || DEFAULT_GAME_SETUP.awayTeamName,
-            innings: Math.min(9, Math.max(1, this.innings || DEFAULT_GAME_SETUP.innings)),
+            innings: Math.min(MAX_INNINGS, Math.max(1, this.innings || DEFAULT_GAME_SETUP.innings)),
             homeLineup: this.pendingHomeLineup,
             awayLineup: this.pendingAwayLineup,
             homePitcherName: this.pendingHomePitcher,

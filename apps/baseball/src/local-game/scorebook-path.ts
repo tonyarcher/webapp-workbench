@@ -4,6 +4,9 @@ import type { Advancement } from './notation';
 // bottom, first base on the right, second on top, and third on the left.
 // These coordinates MUST stay in sync with the SVG arc rendering in the
 // baseball-scorebook-grid web component (basePointX / basePointY).
+const THIRD_BASE = 3;
+const HOME_BASE = 4;
+
 export const SCOREBOOK_BASE_POINTS: Record<number, { x: number; y: number }> = {
     1: { x: 46, y: 26 },
     2: { x: 26, y: 6 },
@@ -26,9 +29,9 @@ export function basePathEdges(base: number): DiamondEdge[] {
             return ['right'];
         case 2:
             return ['right', 'top'];
-        case 3:
+        case THIRD_BASE:
             return ['right', 'top', 'left'];
-        case 4:
+        case HOME_BASE:
             return ['right', 'top', 'left', 'bottom'];
         default:
             return [];

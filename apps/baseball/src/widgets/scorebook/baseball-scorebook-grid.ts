@@ -2,6 +2,10 @@ import { html, svg, LitElement } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import scorebookCssText from './baseball-scorebook-grid.css?inline';
 
+import { SCOREBOOK_BASE_POINTS } from '../../local-game/scorebook-path';
+const DIAMOND_CENTER_X = 26;
+const DIAMOND_HOME_Y = 46;
+
 const scorebookSheet = new CSSStyleSheet();
 scorebookSheet.replaceSync(scorebookCssText);
 
@@ -169,29 +173,11 @@ export class BaseballScorebookGrid extends LitElement {
 }
 
 function basePointX(base: number): number {
-    switch (base) {
-        case 1:
-            return 46;
-        case 2:
-            return 26;
-        case 3:
-            return 6;
-        default:
-            return 26;
-    }
+    return SCOREBOOK_BASE_POINTS[base]?.x ?? DIAMOND_CENTER_X;
 }
 
 function basePointY(base: number): number {
-    switch (base) {
-        case 1:
-            return 26;
-        case 2:
-            return 6;
-        case 3:
-            return 26;
-        default:
-            return 46;
-    }
+    return SCOREBOOK_BASE_POINTS[base]?.y ?? DIAMOND_HOME_Y;
 }
 
 declare global {

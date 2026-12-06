@@ -2,6 +2,35 @@ import type { EngineGameState } from '../local-game/rule-engine';
 import { chance, pickItem } from './rng';
 import type { PitchLocation, PitchType, ResolvedPlay, SimMatchup, SimPlayer, SimPitcher } from './types';
 
+const CONTACT_WEIGHT = 0.55;
+const POWER_WEIGHT = 0.45;
+const STUFF_WEIGHT = 0.35;
+const CONTACT_QUALITY_NOISE = 25;
+const HIGH_QUALITY_THRESHOLD = 78;
+const STRONG_QUALITY_THRESHOLD = 70;
+const SOLID_QUALITY_THRESHOLD = 62;
+const CONTACT_QUALITY_THRESHOLD = 52;
+const POWER_HIT_BASE_CHANCE = 0.22;
+const POWER_HIT_SCALE = 0.004;
+const SPEED_HIT_BASE_CHANCE = 0.12;
+const SPEED_HIT_SCALE = 0.002;
+const SOLID_HIT_CHANCE = 0.35;
+const POS_2B = 4;
+const POS_SS = 6;
+const POS_LF = 7;
+const POS_CF = 8;
+const POS_RF = 9;
+const ERROR_CHANCE = 0.06;
+const FIELDER_CHOICE_CHANCE = 0.08;
+const SAC_FLY_QUALITY_THRESHOLD = 40;
+const SAC_FLY_CHANCE = 0.4;
+const GROUNDOUT_BASE_CHANCE = 0.22;
+const GB_TENDENCY_SCALE = 0.004;
+const DOUBLE_PLAY_BASE_CHANCE = 0.28;
+const DOUBLE_PLAY_SPEED_SCALE = 0.002;
+const FLYOUT_CHANCE = 0.35;
+const LINE_OUT_CHANCE = 0.5;
+
 const HIT_LOCATIONS = ['Left Field', 'Center Field', 'Right Field', 'Gap', 'Down the Line', 'Infield'] as const;
 
 export const INFIELD_POS = [
@@ -62,10 +91,10 @@ export function inPlayPlay(
 
 function contactQuality(matchup: SimMatchup, random: () => number): number {
     return (
-        matchup.batter.ratings.contact * 0.55 +
-        matchup.batter.ratings.power * 0.45 -
-        matchup.pitcher.ratings.stuff * 0.35 +
-        random() * 25
+        matchup.batter.ratings.contact * CONTACT_WEIGHT +
+        matchup.batter.ratings.power * POWER_WEIGHT -
+        matchup.pitcher.ratings.stuff * STUFF_WEIGHT +
+        random() * CONTACT_QUALITY_NOISE
     );
 }
 
@@ -75,19 +104,25 @@ function resolveHitQuality(
     context: PlayContext,
     random: () => number,
 ): ResolvedPlay | null {
-    if (quality > 78 && chance(random, 0.22 + matchup.batter.ratings.power * 0.004)) {
+    if (
+        quality > HIGH_QUALITY_THRESHOLD &&
+        chance(random, POWER_HIT_BASE_CHANCE + matchup.batter.ratings.power * POWER_HIT_SCALE)
+    ) {
         return inPlayPlay('HOME_RUN', context, outfieldHit(random));
     }
-    if (quality > 70 && chance(random, 0.12 + matchup.batter.ratings.speed * 0.002)) {
+    if (
+        quality > STRONG_QUALITY_THRESHOLD &&
+        chance(random, SPEED_HIT_BASE_CHANCE + matchup.batter.ratings.speed * SPEED_HIT_SCALE)
+    ) {
         return inPlayPlay('TRIPLE', context, outfieldHit(random));
     }
-    if (quality > 62 && chance(random, 0.35)) {
+    if (quality > SOLID_QUALITY_THRESHOLD && chance(random, SOLID_HIT_CHANCE)) {
         return inPlayPlay('DOUBLE', context, outfieldHit(random));
     }
-    if (quality > 52) {
+    if (quality > CONTACT_QUALITY_THRESHOLD) {
         return inPlayPlay('SINGLE', context, {
             location: pickItem(random, HIT_LOCATIONS),
-            fieldPos: pickItem(random, [7, 8, 9, 4, 6]),
+            fieldPos: pickItem(random, [POS_LF, POS_CF, POS_RF, POS_2B, POS_SS]),
         });
     }
     return null;
@@ -108,10 +143,10 @@ function resolveInPlayOut(
 }
 
 function resolveRareReach(engine: EngineGameState, context: PlayContext, random: () => number): ResolvedPlay | null {
-    if (chance(random, 0.06)) {
+    if (chance(random, ERROR_CHANCE)) {
         return inPlayPlay('ERROR', context, pickItem(random, [...INFIELD_POS, ...OUTFIELD_POS]));
     }
-    if (engine.runners[0] && chance(random, 0.08)) {
+    if (engine.runners[0] && chance(random, FIELDER_CHOICE_CHANCE)) {
         return inPlayPlay('FIELDER_CHOICE', context, pickItem(random, INFIELD_POS));
     }
     return null;
@@ -123,7 +158,7 @@ function resolveSacFly(
     random: () => number,
     quality: number,
 ): ResolvedPlay | null {
-    if (engine.runners[2] && engine.outs < 2 && quality > 40 && chance(random, 0.4)) {
+    if (engine.runners[2] && engine.outs < 2 && quality > SAC_FLY_QUALITY_THRESHOLD && chance(random, SAC_FLY_CHANCE)) {
         return inPlayPlay('SACRIFICE_FLY', context, pickItem(random, OUTFIELD_POS));
     }
     return null;
@@ -136,19 +171,21 @@ function resolvePlainOut(
     random: () => number,
 ): ResolvedPlay {
     const gb = matchup.pitcher.ratings.gbTendency;
-    if (chance(random, 0.22 + gb * 0.004)) {
+    if (chance(random, GROUNDOUT_BASE_CHANCE + gb * GB_TENDENCY_SCALE)) {
         const doublePlay = Boolean(
-            engine.runners[0] && engine.outs < 2 && chance(random, 0.28 - matchup.batter.ratings.speed * 0.002),
+            engine.runners[0] &&
+                engine.outs < 2 &&
+                chance(random, DOUBLE_PLAY_BASE_CHANCE - matchup.batter.ratings.speed * DOUBLE_PLAY_SPEED_SCALE),
         );
         return inPlayPlay('GROUNDOUT', context, { ...pickItem(random, INFIELD_POS), doublePlay });
     }
-    if (chance(random, 0.35)) return inPlayPlay('FLYOUT', context, pickItem(random, OUTFIELD_POS));
-    if (chance(random, 0.5))
+    if (chance(random, FLYOUT_CHANCE)) return inPlayPlay('FLYOUT', context, pickItem(random, OUTFIELD_POS));
+    if (chance(random, LINE_OUT_CHANCE))
         return inPlayPlay('LINE_OUT', context, pickItem(random, [...INFIELD_POS, ...OUTFIELD_POS]));
     return inPlayPlay('POP_OUT', context, pickItem(random, INFIELD_POS));
 }
 
 function outfieldHit(random: () => number): { location: string; fieldPos: number } {
-    const fieldPos = pickItem(random, [7, 8, 9]);
+    const fieldPos = pickItem(random, [POS_LF, POS_CF, POS_RF]);
     return { location: pickItem(random, HIT_LOCATIONS), fieldPos };
 }

@@ -13,6 +13,11 @@ const IN_PLAY = new Set([
     'FIELDER_CHOICE',
 ]);
 
+const HOME_RUN_DELAY_MS = 7000;
+const IN_PLAY_DELAY_MS = 5500;
+const STOLEN_BASE_DELAY_MS = 3000;
+const MIN_PLAYBACK_DELAY_MS = 40;
+
 export const SPEED_OPTIONS = [
     { label: '1x', value: 1 },
     { label: '2x', value: 2 },
@@ -25,11 +30,11 @@ export const SPEED_OPTIONS = [
 export function delayForPlay(type: string, speed: number, animations: boolean): number {
     if (speed <= 0) return 0;
     let base = 4000;
-    if (type === 'HOME_RUN') base = 7000;
-    else if (IN_PLAY.has(type)) base = 5500;
-    else if (type === 'STOLEN_BASE' || type === 'CAUGHT_STEALING') base = 3000;
+    if (type === 'HOME_RUN') base = HOME_RUN_DELAY_MS;
+    else if (IN_PLAY.has(type)) base = IN_PLAY_DELAY_MS;
+    else if (type === 'STOLEN_BASE' || type === 'CAUGHT_STEALING') base = STOLEN_BASE_DELAY_MS;
     const ms = base / speed;
-    if (!animations) return Math.min(ms, 40);
+    if (!animations) return Math.min(ms, MIN_PLAYBACK_DELAY_MS);
     return ms;
 }
 

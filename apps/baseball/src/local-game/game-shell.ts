@@ -24,6 +24,9 @@ import { yieldDelay } from '../sim/playback';
 import { renderScoreboardSlot } from './scoreboard-slot';
 import { renderWatchTransport } from './watch-transport';
 
+const EVENT_ROW_HEIGHT_PX = 28;
+const DEFAULT_PLAY_DURATION_MS = 1200;
+
 const HIT_EVENT_TYPES = new Set(['SINGLE', 'DOUBLE', 'TRIPLE', 'HOME_RUN']);
 const DOUBLE_PLAY_EVENT_TYPES = new Set(['GROUNDOUT', 'LINE_OUT']);
 
@@ -138,7 +141,7 @@ export class BaseballGameShell extends LitElement {
         return {
             count,
             getScrollElement: () => this.scrollEl,
-            estimateSize: () => 28,
+            estimateSize: () => EVENT_ROW_HEIGHT_PX,
             overscan: 8,
             getItemKey: (index) => this.visibleEvents()[index]?.id ?? index,
             observeElementRect,
@@ -411,7 +414,7 @@ export class BaseballGameShell extends LitElement {
             animations: this.watch.animations,
             activePlayJson: watch ? this.watch.activePlayJson : this.manualPlay.playJson,
             playSeq: watch ? this.watch.playSeq : this.manualPlay.playSeq,
-            playDurationMs: watch ? this.watch.playDurationMs : 1200,
+            playDurationMs: watch ? this.watch.playDurationMs : DEFAULT_PLAY_DURATION_MS,
             interactive: !watch,
             armedLocation: this.manualPlay.zone,
         });
@@ -499,7 +502,7 @@ export class BaseballGameShell extends LitElement {
         <ul
           class="event-log-list"
           data-testid="event-log-list"
-          style="position: relative; height: ${this.virtualizer?.getTotalSize() ?? events.length * 28}px;"
+          style="position: relative; height: ${this.virtualizer?.getTotalSize() ?? events.length * EVENT_ROW_HEIGHT_PX}px;"
         >
           ${this.renderLogItems(events)}
         </ul>

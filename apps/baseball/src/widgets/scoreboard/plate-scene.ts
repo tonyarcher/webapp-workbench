@@ -4,6 +4,16 @@ import { safeColor } from './plate-play';
 import type { Handedness, ParsedPlatePlay, PlateResult } from './plate-play';
 import { batterFigure, pitcherFigure } from './plate-figures';
 
+const ZONE_GRID_COLUMNS = 3;
+const ZONE_COUNT = 9;
+const PITCH_ZONE_COUNT = 17;
+const DEFAULT_PITCH_ZONE = 5;
+const PERCENT = 100;
+const CELL_CENTER_OFFSET = 0.5;
+const PITCH_DOT_Y_NUDGE = 9;
+const MIN_ANIMATION_DURATION_MS = 40;
+const RELEASE_OFFSET_X = 16;
+
 export interface PlateSceneInput {
     play: ParsedPlatePlay | null;
     bats: Handedness;
@@ -64,13 +74,13 @@ const ZONE_ROWS = ['Top', 'Middle', 'Bottom'] as const;
 const ZONE_COLS = ['left', 'center', 'right'] as const;
 
 /** The nine cells, 1..9, read left to right and top to bottom. */
-export const ZONE_CELLS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+export const ZONE_CELLS: readonly number[] = Array.from({ length: ZONE_COUNT }, (_, i) => i + 1);
 
 /** Accessible name for one cell. */
 export function zoneLabel(zone: number): string {
-    const z = Math.min(9, Math.max(1, Math.round(zone)));
-    const row = ZONE_ROWS[Math.floor((z - 1) / 3)] ?? 'Middle';
-    const col = ZONE_COLS[(z - 1) % 3] ?? 'center';
+    const z = Math.min(ZONE_COUNT, Math.max(1, Math.round(zone)));
+    const row = ZONE_ROWS[Math.floor((z - 1) / ZONE_GRID_COLUMNS)] ?? 'Middle';
+    const col = ZONE_COLS[(z - 1) % ZONE_GRID_COLUMNS] ?? 'center';
     return `${row} ${col}`;
 }
 
@@ -80,30 +90,30 @@ export function zoneLabel(zone: number): string {
  * keeps a key repeat from silently jumping to the opposite edge.
  */
 export function moveZone(zone: number, dr: number, dc: number): number {
-    const z = Math.min(9, Math.max(1, Math.round(zone)));
-    const col = Math.min(2, Math.max(0, ((z - 1) % 3) + dc));
-    const row = Math.min(2, Math.max(0, Math.floor((z - 1) / 3) + dr));
-    return row * 3 + col + 1;
+    const z = Math.min(ZONE_COUNT, Math.max(1, Math.round(zone)));
+    const col = Math.min(2, Math.max(0, ((z - 1) % ZONE_GRID_COLUMNS) + dc));
+    const row = Math.min(2, Math.max(0, Math.floor((z - 1) / ZONE_GRID_COLUMNS) + dr));
+    return row * ZONE_GRID_COLUMNS + col + 1;
 }
 
 /** Ball flight offset from the release point to the target zone cell. */
 export function zoneOffsets(zone: number | null): { dx: number; dy: number } {
-    const z = Math.min(17, Math.max(1, Math.round(zone ?? 5)));
+    const z = Math.min(PITCH_ZONE_COUNT, Math.max(1, Math.round(zone ?? DEFAULT_PITCH_ZONE)));
     const outside = OUTSIDE_OFFSETS[z];
     if (outside) return outside;
-    const col = (z - 1) % 3;
-    const row = Math.floor((z - 1) / 3);
+    const col = (z - 1) % ZONE_GRID_COLUMNS;
+    const row = Math.floor((z - 1) / ZONE_GRID_COLUMNS);
     return {
-        dx: Math.round(((col - 1) * ZONE_W) / 3),
-        dy: Math.round(ZONE_TOP + ((row + 0.5) * ZONE_H) / 3 - 9),
+        dx: Math.round(((col - 1) * ZONE_W) / ZONE_GRID_COLUMNS),
+        dy: Math.round(ZONE_TOP + ((row + CELL_CENTER_OFFSET) * ZONE_H) / ZONE_GRID_COLUMNS - PITCH_DOT_Y_NUDGE),
     };
 }
 
 /** Zone cell (1-9) under a point inside the zone box. */
 export function zoneFromPoint(x: number, y: number, width: number, height: number): number {
-    const col = Math.min(2, Math.max(0, Math.floor((x / width) * 3)));
-    const row = Math.min(2, Math.max(0, Math.floor((y / height) * 3)));
-    return row * 3 + col + 1;
+    const col = Math.min(2, Math.max(0, Math.floor((x / width) * ZONE_GRID_COLUMNS)));
+    const row = Math.min(2, Math.max(0, Math.floor((y / height) * ZONE_GRID_COLUMNS)));
+    return row * ZONE_GRID_COLUMNS + col + 1;
 }
 
 /** Map a click onto the zone padding box, ignoring the 2px border. */
@@ -122,7 +132,7 @@ export function zoneFromClick(
 export function renderPlateScene(input: PlateSceneInput) {
     const result = input.play?.result ?? '';
     const swinging = Boolean(input.play?.swinging);
-    const animated = input.animations && input.playDurationMs > 40 && Boolean(result);
+    const animated = input.animations && input.playDurationMs > MIN_ANIMATION_DURATION_MS && Boolean(result);
     const locationKnown = input.play !== null && input.play.zone !== null;
     return html`${repeat(
         [input.playSeq],
@@ -139,7 +149,7 @@ function plateSceneMarkup(
     locationKnown: boolean,
 ) {
     const { dx, dy } = zoneOffsets(input.play?.zone ?? null);
-    const releaseX = input.throws === 'L' ? 16 : -16;
+    const releaseX = input.throws === 'L' ? RELEASE_OFFSET_X : -RELEASE_OFFSET_X;
     return html`
       <div
           class=${plateSceneClass(result, swinging, animated, locationKnown, input.interactive)}
@@ -189,8 +199,8 @@ function plateGround() {
 
 function plateZone(result: PlateResult | '', input: PlateSceneInput) {
     const armed = input.armedZone;
-    const col = armed >= 1 && armed <= 9 ? (armed - 1) % 3 : -1;
-    const row = armed >= 1 && armed <= 9 ? Math.floor((armed - 1) / 3) : -1;
+    const col = armed >= 1 && armed <= ZONE_COUNT ? (armed - 1) % ZONE_GRID_COLUMNS : -1;
+    const row = armed >= 1 && armed <= ZONE_COUNT ? Math.floor((armed - 1) / ZONE_GRID_COLUMNS) : -1;
     return html`
       <!-- pointer-only: this container hit-tests a click onto one of the nine
            cells, and only those nine. zoneFromPoint clamps both indices to 0-2,
@@ -229,7 +239,7 @@ function zonePick(col: number, row: number) {
     return html`<div
         class="zone-pick"
         data-testid="zone-pick"
-        style="left: ${((col + 0.5) * 100) / 3}%; top: ${((row + 0.5) * 100) / 3}%"
+        style="left: ${((col + CELL_CENTER_OFFSET) * PERCENT) / ZONE_GRID_COLUMNS}%; top: ${((row + CELL_CENTER_OFFSET) * PERCENT) / ZONE_GRID_COLUMNS}%"
     ></div>`;
 }
 

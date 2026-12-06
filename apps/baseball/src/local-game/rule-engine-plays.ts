@@ -30,8 +30,13 @@ import {
     updateRunnerState,
 } from './rule-engine-helpers';
 
+const MAX_BALLS = 3;
+const OUTS_PER_INNING = 3;
+const MAX_BASE_BEFORE_HOME = 3;
+const HOME_BASE = 4;
+
 export function handleBall(game: EngineGameState): EngineGameState {
-    if (game.balls === 3) return handleWalk(game, 'WALK');
+    if (game.balls === MAX_BALLS) return handleWalk(game, 'WALK');
     return { ...game, balls: game.balls + 1 };
 }
 
@@ -85,7 +90,10 @@ function recordHitStats(
         pre.runnerSlots,
         pre.runnerInnings,
     );
-    const cell = finalCell(pre, hitNotation(eventType), bases === 4 ? 0 : bases, null, { run: bases === 4, rbiCount });
+    const cell = finalCell(pre, hitNotation(eventType), bases === HOME_BASE ? 0 : bases, null, {
+        run: bases === HOME_BASE,
+        rbiCount,
+    });
     const withStats = updateBatterStats(setCurrentBatterCell(withArcs, cell), (row) => ({
         ...row,
         atBats: row.atBats + 1,
@@ -99,8 +107,8 @@ export function handleHit(game: EngineGameState, eventType: ScoringEventType): E
     const bases = hitBaseCount(eventType);
     const batterSlot = currentBatterSlot(game);
     const advanced = advanceRunnerState(game.runners, game.runnerSlots, game.runnerInnings, bases);
-    const placed = bases === 4 ? advanced : placeBatterState(advanced, bases, batterSlot, game.inning);
-    const batterRun = bases === 4 ? 1 : 0;
+    const placed = bases === HOME_BASE ? advanced : placeBatterState(advanced, bases, batterSlot, game.inning);
+    const batterRun = bases === HOME_BASE ? 1 : 0;
     const withState = updateRunnerState(game, placed);
     const withRunnerRuns = creditPlateAppearanceRuns(withState, game.runners, game.runnerSlots, bases, batterRun);
     const withBatterRun = batterRun ? creditRunToSlot(withRunnerRuns, batterSlot) : withRunnerRuns;
@@ -120,7 +128,7 @@ export function handleInPlayOut(
         ...finalCell(game, inPlayOutNotation(eventType, fieldPos, forceDoublePlay), 0, game.outs + 1, {
             rbiCount: sacFly && game.runners[2] ? 1 : 0,
         }),
-        hasEndedInningLine: game.outs + outsAdded >= 3,
+        hasEndedInningLine: game.outs + outsAdded >= OUTS_PER_INNING,
     });
     const withAtBat = sacFly ? withCell : recordAtBat(withCell);
     if (forceDoublePlay) return handleForceDoublePlay(withAtBat, game);
@@ -241,12 +249,12 @@ export function handleStolenBase(game: EngineGameState, toBase?: number): Engine
     const from = stealFromBase(toBase);
     if (from == null) return game;
     if (!game.runners[from - 1]) return game;
-    const destination = toBase === 4 ? 4 : (toBase as number);
-    if (destination <= 3 && game.runners[destination - 1]) return game;
+    const destination = toBase === HOME_BASE ? HOME_BASE : (toBase as number);
+    if (destination <= MAX_BASE_BEFORE_HOME && game.runners[destination - 1]) return game;
     const slot = game.runnerSlots[from - 1] ?? null;
     const originInning = game.runnerInnings[from - 1] ?? null;
     const next = clearBase(game, from);
-    if (destination === 4) return handleStealHome(next, slot, originInning, from);
+    if (destination === HOME_BASE) return handleStealHome(next, slot, originInning, from);
     return handleStealAdvance(next, slot, originInning, from, destination);
 }
 
@@ -258,7 +266,7 @@ function handleStealHome(
 ): EngineGameState {
     const scored = addTeamScore(game, 1);
     const withRunner = creditRunToSlot(scored, slot);
-    return applyStealArc(withRunner, slot, originInning, from, 4);
+    return applyStealArc(withRunner, slot, originInning, from, HOME_BASE);
 }
 
 function handleStealAdvance(
@@ -276,7 +284,7 @@ export function handleCaughtStealing(game: EngineGameState, toBase?: number): En
     const from = stealFromBase(toBase);
     if (from == null) return game;
     if (!game.runners[from - 1]) return game;
-    const destination = toBase === 4 ? 4 : (toBase as number);
+    const destination = toBase === HOME_BASE ? HOME_BASE : (toBase as number);
     const slot = game.runnerSlots[from - 1] ?? null;
     const originInning = game.runnerInnings[from - 1] ?? null;
     const marked = markCaughtStealingCell(game, slot, originInning, from, destination);
@@ -292,7 +300,7 @@ function markCaughtStealingCell(
     to: number,
 ): EngineGameState {
     if (slot == null || originInning == null) return game;
-    const destination = to > 3 ? 4 : to;
+    const destination = to > MAX_BASE_BEFORE_HOME ? HOME_BASE : to;
     const withArc = appendAdvancement(game, slot, originInning, { from, to: destination, scored: false });
     return stampCaughtStealing(withArc, slot, originInning, game.outs);
 }

@@ -7,6 +7,8 @@ import { nextPlay } from '../sim/resolve-play';
 import { rngForEngine } from '../sim/simulate-game';
 import type { ResolvedPlay, SimRoster } from '../sim/types';
 
+const DEFAULT_PLAY_DURATION_MS = 4000;
+
 /** Session state for watch mode. The game shell owns the async loop. */
 export class WatchRunner {
     readonly clock = new PlaybackClock();
@@ -27,7 +29,7 @@ export class WatchRunner {
     reset(): void {
         this.activePlayJson = '';
         this.playSeq = 0;
-        this.playDurationMs = 4000;
+        this.playDurationMs = DEFAULT_PLAY_DURATION_MS;
         this.pause();
     }
 

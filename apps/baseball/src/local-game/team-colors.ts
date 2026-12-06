@@ -24,12 +24,15 @@ const TEAM_COLORS: Record<string, string> = {
 };
 
 /** Primary team color, with a stable hue for names the map does not know. */
+
+const HASH_MULTIPLIER = 31;
+const HUE_DEGREES = 360;
 export function teamPrimaryColor(name: string): string {
     const known = TEAM_COLORS[name];
     if (known) return known;
     let hash = 0;
     for (let i = 0; i < name.length; i += 1) {
-        hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+        hash = (hash * HASH_MULTIPLIER + name.charCodeAt(i)) >>> 0;
     }
-    return `hsl(${hash % 360} 78% 58%)`;
+    return `hsl(${hash % HUE_DEGREES} 78% 58%)`;
 }

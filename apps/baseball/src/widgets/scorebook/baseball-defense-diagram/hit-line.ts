@@ -1,3 +1,9 @@
+const FIELD_CENTER_PCT = 50;
+const HOME_RUN_EXTENSION = 1.25;
+const FIELD_MIN_PCT = 4;
+const FIELD_MAX_PCT = 96;
+const HOME_RUN_Y_DROP = 10;
+
 export const HOME_POINT = { x: 50, y: 88 };
 
 export const FIELD_POS_POINTS: Record<number, { x: number; y: number }> = {
@@ -17,8 +23,12 @@ export function hitEndpoint(fieldPos: number, eventType: string): { x: number; y
     if (!point) return null;
     if (eventType === 'HOME_RUN') {
         return {
-            x: clamp(50 + (point.x - 50) * 1.25, 4, 96),
-            y: Math.max(4, point.y - 10),
+            x: clamp(
+                FIELD_CENTER_PCT + (point.x - FIELD_CENTER_PCT) * HOME_RUN_EXTENSION,
+                FIELD_MIN_PCT,
+                FIELD_MAX_PCT,
+            ),
+            y: Math.max(FIELD_MIN_PCT, point.y - HOME_RUN_Y_DROP),
         };
     }
     return point;

@@ -2,6 +2,18 @@ import { clamp, pickItem, pickIndex } from './rng';
 import { PITCH_TYPES } from './types';
 import type { Handedness, PitchType, PlayerRatings, SimPlayer, SimPitcher, SimRoster } from './types';
 
+const LINEUP_SIZE = 9;
+const LEFTY_BAT_CHANCE = 0.28;
+const POSITION_THROW_LEFTY_CHANCE = 0.12;
+const PITCHER_THROW_LEFTY_CHANCE = 0.28;
+const JERSEY_MAX = 99;
+const EXTRA_PITCH_COUNT = 3;
+const RATING_BASE = 38;
+const RATING_SPREAD = 42;
+const MIN_RATING = 25;
+const MAX_RATING = 99;
+const MAX_NAME_ATTEMPTS = 40;
+
 const TEAM_NAMES: [string, ...string[]] = [
     'Springfield Isotopes',
     'New York Knights',
@@ -144,13 +156,13 @@ export function rosterFromLineup(
     pitcherName: string,
 ): SimRoster {
     const usedJerseys = new Set<number>();
-    const lineup = players.slice(0, 9).map((player, index) => lineupSlot(random, usedJerseys, player, index));
+    const lineup = players.slice(0, LINEUP_SIZE).map((player, index) => lineupSlot(random, usedJerseys, player, index));
     return {
         teamName,
         lineup,
         pitcher: {
             name: pitcherName,
-            throws: handedness(random, 0.28),
+            throws: handedness(random, PITCHER_THROW_LEFTY_CHANCE),
             ratings: rollPitcherRatings(random),
         },
     };
@@ -164,8 +176,8 @@ function lineupSlot(random: () => number, usedJerseys: Set<number>, player: Line
         batterName: player.batterName,
         position: player.position || BATTER_POSITIONS[index] || 'DH',
         jerseyNumber: jersey,
-        bats: handedness(random, 0.28),
-        throws: handedness(random, 0.12),
+        bats: handedness(random, LEFTY_BAT_CHANCE),
+        throws: handedness(random, POSITION_THROW_LEFTY_CHANCE),
         ratings: rollRatings(random, SLOT_BIAS[index] ?? {}),
     };
 }
@@ -189,8 +201,8 @@ function makeBatter(
         batterName: uniqueName(random, usedNames),
         position,
         jerseyNumber: uniqueJersey(random, usedJerseys),
-        bats: handedness(random, 0.28),
-        throws: handedness(random, 0.12),
+        bats: handedness(random, LEFTY_BAT_CHANCE),
+        throws: handedness(random, POSITION_THROW_LEFTY_CHANCE),
         ratings: rollRatings(random, bias),
     };
 }
@@ -199,7 +211,7 @@ function makePitcher(random: () => number, usedJerseys: Set<number>, usedNames: 
     void usedJerseys;
     return {
         name: uniqueName(random, usedNames),
-        throws: handedness(random, 0.28),
+        throws: handedness(random, PITCHER_THROW_LEFTY_CHANCE),
         ratings: rollPitcherRatings(random),
     };
 }
@@ -216,7 +228,7 @@ function rollRatings(random: () => number, bias: Partial<PlayerRatings>): Player
 
 function rollPitcherRatings(random: () => number): SimPitcher['ratings'] {
     const extras = PITCH_TYPES.filter((pitch) => pitch !== 'Fastball');
-    const extraCount = 2 + pickIndex(random, 3);
+    const extraCount = 2 + pickIndex(random, EXTRA_PITCH_COUNT);
     const arsenal: PitchType[] = ['Fastball'];
     const pool = [...extras];
     for (let i = 0; i < extraCount && pool.length > 0; i++) {
@@ -233,7 +245,7 @@ function rollPitcherRatings(random: () => number): SimPitcher['ratings'] {
 }
 
 function rating(random: () => number, bias = 0): number {
-    return clamp(Math.round(38 + random() * 42 + (bias ?? 0)), 25, 99);
+    return clamp(Math.round(RATING_BASE + random() * RATING_SPREAD + (bias ?? 0)), MIN_RATING, MAX_RATING);
 }
 
 function handedness(random: () => number, leftChance: number): Handedness {
@@ -241,7 +253,7 @@ function handedness(random: () => number, leftChance: number): Handedness {
 }
 
 function uniqueName(random: () => number, used: Set<string>): string {
-    for (let attempt = 0; attempt < 40; attempt++) {
+    for (let attempt = 0; attempt < MAX_NAME_ATTEMPTS; attempt++) {
         const name = `${pickItem(random, FIRST_NAMES)} ${pickItem(random, LAST_NAMES)}`;
         if (!used.has(name)) {
             used.add(name);
@@ -254,8 +266,8 @@ function uniqueName(random: () => number, used: Set<string>): string {
 }
 
 function uniqueJersey(random: () => number, used: Set<number>): number {
-    for (let attempt = 0; attempt < 40; attempt++) {
-        const number = 1 + Math.floor(random() * 99);
+    for (let attempt = 0; attempt < MAX_NAME_ATTEMPTS; attempt++) {
+        const number = 1 + Math.floor(random() * JERSEY_MAX);
         if (!used.has(number)) {
             used.add(number);
             return number;

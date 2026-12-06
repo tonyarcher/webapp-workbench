@@ -9,6 +9,9 @@ import type {
 } from './rule-engine';
 import type { Advancement } from './notation';
 
+const MAX_BASE_BEFORE_HOME = 3;
+const HOME_BASE = 4;
+
 export interface RunnerState {
     runners: RunnersOnBase;
     runnerSlots: RunnerSlots;
@@ -126,7 +129,7 @@ export function advanceRunnerState(
     const nextInnings: RunnerInnings = [null, null, null];
     for (const base of runnersOn(runners)) {
         const destination = base + bases;
-        if (destination > 3) continue;
+        if (destination > MAX_BASE_BEFORE_HOME) continue;
         nextRunners[destination - 1] = true;
         nextSlots[destination - 1] = runnerSlots[base - 1] ?? null;
         nextInnings[destination - 1] = runnerInnings[base - 1] ?? null;
@@ -135,7 +138,7 @@ export function advanceRunnerState(
 }
 
 export function placeBatterState(state: RunnerState, bases: number, batterSlot: number, inning: number): RunnerState {
-    if (bases === 4) return state;
+    if (bases === HOME_BASE) return state;
     const nextRunners: RunnersOnBase = [...state.runners] as RunnersOnBase;
     const nextSlots: RunnerSlots = [...state.runnerSlots] as RunnerSlots;
     const nextInnings: RunnerInnings = [...state.runnerInnings] as RunnerInnings;
@@ -201,7 +204,7 @@ export function appendAdvancement(
 }
 
 export function countRunsScored(runners: RunnersOnBase, bases: number): number {
-    return runnersOn(runners).filter((base) => base + bases > 3).length;
+    return runnersOn(runners).filter((base) => base + bases > MAX_BASE_BEFORE_HOME).length;
 }
 
 export function runnersOn(runners: RunnersOnBase): number[] {
@@ -234,7 +237,7 @@ export function creditPlateAppearanceRuns(
 ): EngineGameState {
     let result = addTeamScore(game, countRunsScored(runners, bases) + extraRuns);
     for (const base of runnersOn(runners)) {
-        if (base + bases > 3) {
+        if (base + bases > MAX_BASE_BEFORE_HOME) {
             result = creditRunToSlot(result, runnerSlots[base - 1] ?? null);
         }
     }
@@ -371,9 +374,9 @@ export function applyStealArc(
 }
 
 function runnerAdvancementsForSteal(from: number, to: number) {
-    if (from < 1 || from > 3) return [];
-    const destination = to > 3 ? 4 : to;
-    return [{ from, to: destination, scored: destination === 4 }];
+    if (from < 1 || from > MAX_BASE_BEFORE_HOME) return [];
+    const destination = to > MAX_BASE_BEFORE_HOME ? HOME_BASE : to;
+    return [{ from, to: destination, scored: destination === HOME_BASE }];
 }
 
 export function chargeError(game: EngineGameState): EngineGameState {
@@ -382,7 +385,7 @@ export function chargeError(game: EngineGameState): EngineGameState {
 }
 
 export function stealFromBase(toBase: number | undefined): number | null {
-    if (toBase === 2 || toBase === 3) return toBase - 1;
-    if (toBase === 4) return 3;
+    if (toBase === 2 || toBase === MAX_BASE_BEFORE_HOME) return toBase - 1;
+    if (toBase === HOME_BASE) return MAX_BASE_BEFORE_HOME;
     return null;
 }
