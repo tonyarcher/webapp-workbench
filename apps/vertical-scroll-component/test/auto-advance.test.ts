@@ -3,6 +3,14 @@ import '../src/index';
 import { VideoAutoAdvance } from '../src/media-video-auto-advance';
 import { item, settle, waitForEvent } from './helpers';
 
+const SHORT_PHOTO_MS = 20;
+const UNAVAILABLE_SHORT_MS = 20;
+const UNAVAILABLE_LONG_MS = 150;
+const UNAVAILABLE_MEDIUM_MS = 40;
+const ITEM_ID_3 = 3;
+const ITEM_ID_4 = 4;
+const SETTLE_WAIT_MS = 80;
+
 const PHOTO_MS = VideoAutoAdvance.PHOTO_MS;
 const UNAVAILABLE_MS = VideoAutoAdvance.UNAVAILABLE_MS;
 
@@ -21,7 +29,7 @@ describe('video auto-advance timers', () => {
     });
 
     it('ends a playing TikTok photo post after the photo timeout', async () => {
-        (VideoAutoAdvance as any).PHOTO_MS = 20;
+        (VideoAutoAdvance as any).PHOTO_MS = SHORT_PHOTO_MS;
         const element = await mountVideo({
             item: item(1, {
                 title: 'Photo post',
@@ -39,7 +47,7 @@ describe('video auto-advance timers', () => {
     });
 
     it('ends an unavailable native video after the stall timeout', async () => {
-        (VideoAutoAdvance as any).UNAVAILABLE_MS = 20;
+        (VideoAutoAdvance as any).UNAVAILABLE_MS = UNAVAILABLE_SHORT_MS;
         const element = await mountVideo({
             item: item(2, { title: 'Native', videoUrl: 'https://example.com/v.mp4' }),
             active: true,
@@ -53,9 +61,9 @@ describe('video auto-advance timers', () => {
     });
 
     it('ends a stalled embed that never reports playback progress', async () => {
-        (VideoAutoAdvance as any).UNAVAILABLE_MS = 150;
+        (VideoAutoAdvance as any).UNAVAILABLE_MS = UNAVAILABLE_LONG_MS;
         const element = await mountVideo({
-            item: item(3, {
+            item: item(ITEM_ID_3, {
                 title: 'TikTok',
                 videoUrl: 'https://www.tiktok.com/@user/video/1234567890',
             }),
@@ -69,9 +77,9 @@ describe('video auto-advance timers', () => {
     });
 
     it('cancels the stall timer when progress arrives or the slide deactivates', async () => {
-        (VideoAutoAdvance as any).UNAVAILABLE_MS = 40;
+        (VideoAutoAdvance as any).UNAVAILABLE_MS = UNAVAILABLE_MEDIUM_MS;
         const element = await mountVideo({
-            item: item(4, {
+            item: item(ITEM_ID_4, {
                 title: 'TikTok',
                 videoUrl: 'https://www.tiktok.com/@user/video/1234567890',
             }),
@@ -82,13 +90,13 @@ describe('video auto-advance timers', () => {
         element.addEventListener('playback-ended', () => ended++);
 
         element.handleParsedMessage({ type: 'time', currentTime: 1, duration: 10 });
-        await new Promise<void>((resolve) => setTimeout(resolve, 80));
+        await new Promise<void>((resolve) => setTimeout(resolve, SETTLE_WAIT_MS));
         expect(ended, 'progress cancels the timer').to.equal(0);
 
         element.sawPlaybackProgress = false;
         await settle();
         element.active = false;
-        await new Promise<void>((resolve) => setTimeout(resolve, 80));
+        await new Promise<void>((resolve) => setTimeout(resolve, SETTLE_WAIT_MS));
         expect(ended, 'deactivation cancels the timer').to.equal(0);
         element.remove();
     });

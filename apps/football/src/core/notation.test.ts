@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { describePlay, formatDownDistance, formatYardline } from './notation';
 import type { Play, PlayCall, PlayResult, Situation } from './types';
 
+const END_ZONE_YARDLINE = -5;
+const OWN_END_ZONE_YARDLINE = 100;
+const BEYOND_OWN_END_ZONE = 105;
+const MIDFIELD_YARDLINE = 50;
+const SEVENTY_FIVE_YARDLINE = 75;
+const THIRTY_YARDLINE = 30;
+
 const HOME = 'Hawks';
 const AWAY = 'Comets';
 
@@ -45,24 +52,24 @@ function play(
 describe('formatYardline', () => {
     it('names the end zones rather than a number', () => {
         expect(formatYardline(0, 'home', HOME, AWAY)).toBe('end zone');
-        expect(formatYardline(-5, 'home', HOME, AWAY)).toBe('end zone');
-        expect(formatYardline(100, 'home', HOME, AWAY)).toBe('own end zone');
-        expect(formatYardline(105, 'home', HOME, AWAY)).toBe('own end zone');
+        expect(formatYardline(END_ZONE_YARDLINE, 'home', HOME, AWAY)).toBe('end zone');
+        expect(formatYardline(OWN_END_ZONE_YARDLINE, 'home', HOME, AWAY)).toBe('own end zone');
+        expect(formatYardline(BEYOND_OWN_END_ZONE, 'home', HOME, AWAY)).toBe('own end zone');
     });
 
     it('reads midfield as 50', () => {
-        expect(formatYardline(50, 'home', HOME, AWAY)).toBe('50');
-        expect(formatYardline(50, 'away', HOME, AWAY)).toBe('50');
+        expect(formatYardline(MIDFIELD_YARDLINE, 'home', HOME, AWAY)).toBe('50');
+        expect(formatYardline(MIDFIELD_YARDLINE, 'away', HOME, AWAY)).toBe('50');
     });
 
     it('counts back from the opponent end zone past midfield', () => {
-        expect(formatYardline(75, 'home', HOME, AWAY)).toBe('Hawks 25');
-        expect(formatYardline(75, 'away', HOME, AWAY)).toBe('Comets 25');
+        expect(formatYardline(SEVENTY_FIVE_YARDLINE, 'home', HOME, AWAY)).toBe('Hawks 25');
+        expect(formatYardline(SEVENTY_FIVE_YARDLINE, 'away', HOME, AWAY)).toBe('Comets 25');
     });
 
     it('reads the near half as yards to go, attributed to the defence', () => {
-        expect(formatYardline(30, 'home', HOME, AWAY)).toBe('Comets 30');
-        expect(formatYardline(30, 'away', HOME, AWAY)).toBe('Hawks 30');
+        expect(formatYardline(THIRTY_YARDLINE, 'home', HOME, AWAY)).toBe('Comets 30');
+        expect(formatYardline(THIRTY_YARDLINE, 'away', HOME, AWAY)).toBe('Hawks 30');
     });
 });
 

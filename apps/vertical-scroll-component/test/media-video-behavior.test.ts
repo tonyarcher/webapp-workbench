@@ -3,6 +3,9 @@ import '../src/index';
 import { setSoundOn } from '../src/sound';
 import { item, settle } from './helpers';
 
+const EMBED_TIME_LOW = 5;
+const EMBED_TIME_HIGH = 8;
+
 const YOUTUBE_URL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 
 async function mountEmbed(url = YOUTUBE_URL): Promise<any> {
@@ -59,13 +62,13 @@ describe('vsc-media-video playback integration', () => {
         const times = element.shadowRoot.querySelectorAll('.seek-time');
         expect(times[0]?.textContent).to.equal('0:05');
         expect(times[1]?.textContent).to.equal('0:10');
-        expect(element.embedTime).to.equal(5);
+        expect(element.embedTime).to.equal(EMBED_TIME_LOW);
 
         const input = element.shadowRoot.querySelector('.seek-input') as HTMLInputElement;
         input.value = '8';
         input.dispatchEvent(new Event('input', { bubbles: true }));
         await settle();
-        expect(element.embedTime, 'input updates the model').to.equal(8);
+        expect(element.embedTime, 'input updates the model').to.equal(EMBED_TIME_HIGH);
         expect(element.seeking, 'seeking is active').to.equal(true);
 
         input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -85,7 +88,7 @@ describe('vsc-media-video playback integration', () => {
         element.handleParsedMessage({ type: 'time', currentTime: 9, duration: 10 });
         await settle();
 
-        expect(element.embedTime, 'dragged value wins over player time').to.equal(8);
+        expect(element.embedTime, 'dragged value wins over player time').to.equal(EMBED_TIME_HIGH);
         element.remove();
     });
 

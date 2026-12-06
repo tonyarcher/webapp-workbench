@@ -2,13 +2,22 @@ import { expect } from '@esm-bundle/chai';
 import '../src/index';
 import { item, settle } from './helpers';
 
+const NEGATIVE_TIME_S = -5;
+const SIXTY_FIVE_S = 65;
+const ITEM_ID_3 = 3;
+const ITEM_ID_4 = 4;
+const ITEM_ID_5 = 5;
+const ITEM_ID_6 = 6;
+const ITEM_ID_7 = 7;
+const ITEM_ID_8 = 8;
+
 describe('vsc-media-video edge cases', () => {
     it('renders 0:00 for invalid or negative times', async () => {
         const element = document.createElement('vsc-media-video') as any;
         document.body.appendChild(element);
         expect(element.formatTime(Number.NaN)).to.equal('0:00');
-        expect(element.formatTime(-5)).to.equal('0:00');
-        expect(element.formatTime(65)).to.equal('1:05');
+        expect(element.formatTime(NEGATIVE_TIME_S)).to.equal('0:00');
+        expect(element.formatTime(SIXTY_FIVE_S)).to.equal('1:05');
         element.remove();
     });
 
@@ -43,18 +52,18 @@ describe('vsc-media-video edge cases', () => {
 
     it('computes embed frame classes per provider', async () => {
         const element = document.createElement('vsc-media-video') as any;
-        element.item = item(3, { title: 'TikTok', videoUrl: 'https://www.tiktok.com/@user/video/1234567890' });
+        element.item = item(ITEM_ID_3, { title: 'TikTok', videoUrl: 'https://www.tiktok.com/@user/video/1234567890' });
         expect(element.embedFrameClass()).to.equal(' portrait');
-        element.item = item(4, { title: 'Instagram', videoUrl: 'https://www.instagram.com/reel/CxYz123AbCd/' });
+        element.item = item(ITEM_ID_4, { title: 'Instagram', videoUrl: 'https://www.instagram.com/reel/CxYz123AbCd/' });
         expect(element.embedFrameClass()).to.equal(' portrait');
-        element.item = item(5, { title: 'YT', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+        element.item = item(ITEM_ID_5, { title: 'YT', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
         expect(element.embedFrameClass()).to.equal('');
         element.remove();
     });
 
     it('renders a poster placeholder while an embed is inactive', async () => {
         const element = document.createElement('vsc-media-video') as any;
-        element.item = item(6, {
+        element.item = item(ITEM_ID_6, {
             title: 'YT',
             videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
             thumbnailUrl: 'https://example.com/poster.jpg',
@@ -71,7 +80,7 @@ describe('vsc-media-video edge cases', () => {
 
     it('keeps an activated embed iframe mounted when deactivated', async () => {
         const element = document.createElement('vsc-media-video') as any;
-        element.item = item(7, {
+        element.item = item(ITEM_ID_7, {
             title: 'TikTok',
             videoUrl: 'https://www.tiktok.com/@user/video/1234567890123456789',
         });
@@ -94,7 +103,7 @@ describe('vsc-media-video edge cases', () => {
 
     it('tears down non-scriptable embeds on deactivation to avoid audio leaks', async () => {
         const element = document.createElement('vsc-media-video') as any;
-        element.item = item(8, {
+        element.item = item(ITEM_ID_8, {
             title: 'YouTube',
             videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
             thumbnailUrl: 'https://example.com/poster.jpg',

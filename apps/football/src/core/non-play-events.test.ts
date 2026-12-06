@@ -4,6 +4,12 @@ import { goalToGoDistance } from './down-distance';
 import { createGame, reduce } from './reduce';
 import type { GameSetup, GameState, Personnel, PlayInput } from './types';
 
+const PLAYERS_PER_UNIT = 11;
+const YARD_SHIFT = 5;
+const FOUR_YARD_SHIFT = 4;
+const EXPECTED_YARDLINE_98 = 98;
+const EXPECTED_YARDLINE_99 = 99;
+
 const NFL_SETUP: GameSetup = {
     homeName: 'Hawks',
     awayName: 'Comets',
@@ -36,8 +42,8 @@ describe('set_personnel', () => {
         const next = reduce(afterKickoff(), { type: 'set_personnel', personnel: personnel('21') });
 
         expect(next.personnel.grouping).toBe('21');
-        expect(next.personnel.offense).toHaveLength(11);
-        expect(next.personnel.defense).toHaveLength(11);
+        expect(next.personnel.offense).toHaveLength(PLAYERS_PER_UNIT);
+        expect(next.personnel.defense).toHaveLength(PLAYERS_PER_UNIT);
     });
 
     it('refuses a group that is not eleven, leaving the game untouched', () => {
@@ -56,8 +62,8 @@ describe('penalty', () => {
         const before = afterKickoff();
         const next = reduce(before, { ...foul, team: before.situation.possession, accepted: true });
 
-        expect(next.situation.yardline100).toBe(before.situation.yardline100 + 5);
-        expect(next.situation.distance).toBe(before.situation.distance + 5);
+        expect(next.situation.yardline100).toBe(before.situation.yardline100 + YARD_SHIFT);
+        expect(next.situation.distance).toBe(before.situation.distance + YARD_SHIFT);
         expect(next.situation.down).toBe(before.situation.down);
         expect(next.clock.running).toBe(false);
     });
@@ -70,8 +76,8 @@ describe('penalty', () => {
             accepted: true,
         });
 
-        expect(next.situation.yardline100).toBe(before.situation.yardline100 - 5);
-        expect(next.situation.distance).toBe(before.situation.distance - 5);
+        expect(next.situation.yardline100).toBe(before.situation.yardline100 - YARD_SHIFT);
+        expect(next.situation.distance).toBe(before.situation.distance - YARD_SHIFT);
         expect(next.clock.running).toBe(false);
     });
 
@@ -81,7 +87,7 @@ describe('penalty', () => {
             type: 'penalty',
             team: before.situation.possession === 'home' ? 'away' : 'home',
             foul: 'offside',
-            yards: before.situation.distance + 4,
+            yards: before.situation.distance + FOUR_YARD_SHIFT,
             accepted: true,
         });
 
@@ -108,7 +114,7 @@ describe('penalty', () => {
     it('never backs the ball past the goal line or its own end zone', () => {
         // A loss past the 100 would read as a safety, so aim just inside it.
         const deep = snap(afterKickoff(), { family: 'scrimmage', concept: 'draw', yards: -28 });
-        expect(deep.situation.yardline100).toBe(98);
+        expect(deep.situation.yardline100).toBe(EXPECTED_YARDLINE_98);
 
         const long = reduce(deep, {
             type: 'penalty',
@@ -117,7 +123,7 @@ describe('penalty', () => {
             yards: 10,
             accepted: true,
         });
-        expect(long.situation.yardline100).toBe(99);
+        expect(long.situation.yardline100).toBe(EXPECTED_YARDLINE_99);
 
         const atGoal = snap(afterKickoff(), { family: 'scrimmage', concept: 'draw', yards: 69 });
         expect(atGoal.situation.yardline100).toBe(1);

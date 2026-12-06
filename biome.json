@@ -80,6 +80,8 @@
                 "apps/lemmy-vertical-scroll/src/**",
                 "apps/calendar-sync/src/**",
                 "apps/vertical-scroll-component/src/**",
+                "apps/vertical-scroll-component/scripts/**",
+                "apps/vertical-scroll-component/test/**",
                 "apps/user/app/src/**",
                 "apps/stock-game/app/src/**",
                 "apps/stock-game/shared/src/**",
@@ -97,7 +99,6 @@
                 "apps/calendar-sync/scripts/**",
                 "apps/lemmy-vertical-scroll/scripts/**",
                 "apps/lemmy-vertical-scroll/test/**",
-                "!apps/football/src/**/*.test.ts",
                 "!apps/basketball/src/**/*.test.ts",
                 "!apps/stock-game/app/src/**/*.test.ts"
             ],

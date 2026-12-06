@@ -1,5 +1,12 @@
 import { expect } from '@esm-bundle/chai';
 import type { ScrollItem } from '../src/types';
+
+const START_SCROLL_TOP = 800;
+const DURATION_S = 30;
+const EMBED_TIME_START = 7;
+const EMBED_TIME_LATER = 12;
+const EXPECTED_SCROLL_TOP = 400;
+const EXPECTED_SLIDE_COUNT = 4;
 import '../src/index';
 
 const youtubeItem: ScrollItem = {
@@ -27,8 +34,8 @@ describe('vsc-media-video in-place sync', () => {
         expect(iframe, 'embed renders an iframe').to.exist;
         iframe.setAttribute('data-keep', 'yes');
 
-        element.embedDuration = 30;
-        element.embedTime = 7;
+        element.embedDuration = DURATION_S;
+        element.embedTime = EMBED_TIME_START;
         element.playing = true;
         element.soundOn = true;
         await settle();
@@ -37,7 +44,7 @@ describe('vsc-media-video in-place sync', () => {
         expect(iframe.getAttribute('data-keep')).to.equal('yes');
         expect(element.shadowRoot.querySelector('.seek-bar'), 'seek bar appears on duration').to.exist;
 
-        element.embedTime = 12;
+        element.embedTime = EMBED_TIME_LATER;
         await settle();
         expect(element.shadowRoot.querySelector('iframe')).to.equal(iframe);
 
@@ -128,7 +135,7 @@ describe('vsc-scroll-viewport', () => {
         const items = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, title: `Item ${i}` }));
         const { host, viewport, scroller } = await mount(items);
         expect(scroller.clientHeight, 'viewport has layout').to.be.greaterThan(0);
-        expect(scroller.scrollTop, 'startIndex is applied').to.equal(400);
+        expect(scroller.scrollTop, 'startIndex is applied').to.equal(EXPECTED_SCROLL_TOP);
         scroller.setAttribute('data-keep', 'yes');
 
         viewport.items = items.map((item) => ({ ...item }));
@@ -136,7 +143,7 @@ describe('vsc-scroll-viewport', () => {
 
         expect(viewport.shadowRoot.querySelector('.scroll-viewport')).to.equal(scroller);
         expect(scroller.getAttribute('data-keep')).to.equal('yes');
-        expect(scroller.scrollTop, 'current slide is preserved').to.equal(400);
+        expect(scroller.scrollTop, 'current slide is preserved').to.equal(EXPECTED_SCROLL_TOP);
         host.remove();
     });
 
@@ -151,7 +158,7 @@ describe('vsc-scroll-viewport', () => {
         expect(viewport.shadowRoot.querySelector('.scroll-viewport')).to.equal(scroller);
         window.dispatchEvent(new PointerEvent('pointerup'));
 
-        scroller.scrollTop = 800;
+        scroller.scrollTop = START_SCROLL_TOP;
         scroller.dispatchEvent(new Event('scroll'));
         await settle();
         expect(viewport.shadowRoot.querySelector('.scroll-viewport')).to.equal(scroller);
@@ -167,7 +174,7 @@ describe('vsc-scroll-viewport', () => {
         const items = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, title: `Item ${i}` }));
         const { host, viewport } = await mount(items);
         // startIndex 1 -> SLIDE_WINDOW 2 -> indexes 0..3 are mounted.
-        expect(viewport.shadowRoot.querySelectorAll('vsc-scroll-slide').length).to.equal(4);
+        expect(viewport.shadowRoot.querySelectorAll('vsc-scroll-slide').length).to.equal(EXPECTED_SLIDE_COUNT);
         host.remove();
     });
 });

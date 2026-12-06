@@ -2,6 +2,9 @@ import { expect } from '@esm-bundle/chai';
 import '../src/index';
 import { item, settle } from './helpers';
 
+const EXPECTED_CAROUSEL_SLIDES = 3;
+const EXPECTED_DOT_COUNT = 3;
+
 describe('vsc-media-image', () => {
     it('renders only safe image URLs with alt text and no-referrer', async () => {
         const el = document.createElement('vsc-media-image') as any;
@@ -9,7 +12,7 @@ describe('vsc-media-image', () => {
         document.body.appendChild(el);
         await settle();
 
-        expect(el.shadowRoot.querySelectorAll('.carousel-slide').length).to.equal(3);
+        expect(el.shadowRoot.querySelectorAll('.carousel-slide').length).to.equal(EXPECTED_CAROUSEL_SLIDES);
         expect(el.shadowRoot.querySelectorAll('.media-img').length).to.equal(2);
         const img = el.shadowRoot.querySelector('.media-img') as HTMLImageElement;
         expect(img.getAttribute('alt')).to.equal('');
@@ -25,7 +28,7 @@ describe('vsc-media-image', () => {
 
         const track = el.shadowRoot.querySelector('.carousel-track') as HTMLElement;
         const dots = el.shadowRoot.querySelectorAll('.carousel-dots .dot');
-        expect(dots.length).to.equal(3);
+        expect(dots.length).to.equal(EXPECTED_DOT_COUNT);
 
         (el.shadowRoot.querySelector('.carousel-arrow.next') as HTMLButtonElement).click();
         await settle();

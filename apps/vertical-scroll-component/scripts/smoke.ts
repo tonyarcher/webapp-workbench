@@ -13,6 +13,16 @@ import { playedCommands, syncCommands } from '../src/embed-playback';
 import type { EmbedProvider } from '../src/embeds/types';
 import type { ScrollItem } from '../src/types';
 
+const COMPACT_K_INPUT = 1234;
+const COMPACT_M_INPUT = 3400000;
+const EXPECTED_EMBED_PROVIDER_COUNT = 4;
+const ASPECT_WIDTH = 1280;
+const ASPECT_HEIGHT = 720;
+const NEAR_END_S = 29.8;
+const DURATION_S = 30;
+const EARLY_TIME_S = 5;
+const EXPECTED_GALLERY_URLS = 3;
+
 function assert(cond: unknown, msg: string): void {
     if (!cond) throw new Error(`FAIL: ${msg}`);
 }
@@ -55,7 +65,7 @@ const galleryItem: ScrollItem = {
     body: '![a](https://x/a.png) ![b](https://x/b.png)',
     url: 'https://x/main.png',
 };
-assert(extractImageUrls(galleryItem).length === 3, 'gallery extraction');
+assert(extractImageUrls(galleryItem).length === EXPECTED_GALLERY_URLS, 'gallery extraction');
 
 // safeUrl
 assert(safeUrl('https://ok.com') === 'https://ok.com', 'safe url');
@@ -63,14 +73,14 @@ assert(safeUrl('javascript:alert(1)') === null, 'unsafe url');
 
 // format
 assert(timeAgo('2026-01-01T00:00:00Z', Date.parse('2026-01-02T00:00:00Z')) === '1d', 'timeAgo');
-assert(compactNumber(1234) === '1.2K', 'compactNumber');
-assert(compactNumber(3400000) === '3.4M', 'compactNumber M');
+assert(compactNumber(COMPACT_K_INPUT) === '1.2K', 'compactNumber');
+assert(compactNumber(COMPACT_M_INPUT) === '3.4M', 'compactNumber M');
 
 // embeds
 assert(embedUrlFor('https://www.youtube.com/watch?v=dQw4w9WgXcQ')?.includes('youtube-nocookie.com'), 'youtube embed');
 assert(embedUrlFor('https://www.redgifs.com/watch/abc')?.includes('redgifs.com'), 'redgifs embed');
 assert(embedUrlFor('https://example.com/x') === null, 'no embed for plain url');
-assert(EMBED_PROVIDERS.length === 4, 'built-in count includes instagram');
+assert(EMBED_PROVIDERS.length === EXPECTED_EMBED_PROVIDER_COUNT, 'built-in count includes instagram');
 assert(
     embedUrlFor('https://www.tiktok.com/@user/video/1234567890')?.includes('tiktok.com/player/v1/1234567890'),
     'tiktok @user/video embed',
@@ -175,7 +185,7 @@ const FAKE: EmbedProvider = {
     },
 };
 registerEmbedProvider(FAKE);
-assert(EMBED_PROVIDERS.length === 4, 'built-in count unchanged after register');
+assert(EMBED_PROVIDERS.length === EXPECTED_EMBED_PROVIDER_COUNT, 'built-in count unchanged after register');
 assert(
     embedUrlFor('https://example-embed.test/v/abc')?.includes('example-embed.test/embed/abc'),
     'registered provider',
@@ -206,7 +216,7 @@ assert(safeUrl('HTTPS://example.com/x') === 'HTTPS://example.com/x', 'uppercase 
 assert(embedUrlFor(null) === null, 'embed null safe');
 
 // aspectRatioFromUrl
-assert(aspectRatioFromUrl('https://x/pictrs/img_1280x720.png') === 1280 / 720, 'aspect ratio');
+assert(aspectRatioFromUrl('https://x/pictrs/img_1280x720.png') === ASPECT_WIDTH / ASPECT_HEIGHT, 'aspect ratio');
 
 // TikTok photo URL detection (used for auto-advance fallback behavior)
 assert(isTiktokPhotoUrl('https://www.tiktok.com/@user/photo/7123456789012345678'), 'tiktok photo url');
@@ -215,9 +225,9 @@ assert(!isTiktokPhotoUrl('https://www.tiktok.com/@user/video/7123456789012345678
 assert(!isTiktokPhotoUrl('https://example.com/@user/photo/7123456789012345678'), 'non-tiktok photo-like url');
 assert(!isTiktokPhotoUrl(null), 'null photo url');
 
-assert(shouldEmitTimeEnded(29.8, 30), 'time near duration ends');
-assert(shouldEmitTimeEnded(30, 30), 'time at duration ends');
-assert(!shouldEmitTimeEnded(10, 30), 'time before duration does not end');
-assert(!shouldEmitTimeEnded(5, 0), 'unknown duration does not end by time');
+assert(shouldEmitTimeEnded(NEAR_END_S, DURATION_S), 'time near duration ends');
+assert(shouldEmitTimeEnded(DURATION_S, DURATION_S), 'time at duration ends');
+assert(!shouldEmitTimeEnded(10, DURATION_S), 'time before duration does not end');
+assert(!shouldEmitTimeEnded(EARLY_TIME_S, 0), 'unknown duration does not end by time');
 
 console.log('smoke.ts: all assertions passed');

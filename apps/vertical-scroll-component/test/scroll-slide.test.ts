@@ -2,6 +2,8 @@ import { expect } from '@esm-bundle/chai';
 import '../src/index';
 import { item, settle } from './helpers';
 
+const ITEM_ID_3 = 3;
+
 describe('vsc-scroll-slide rendering integration', () => {
     it('renders letterbox metadata with date, name, handle, source, and links', async () => {
         const element = document.createElement('vsc-scroll-slide') as any;
@@ -57,7 +59,7 @@ describe('vsc-scroll-slide rendering integration', () => {
 
     it('delegates togglePlay to the active media element', async () => {
         const element = document.createElement('vsc-scroll-slide') as any;
-        element.item = item(3, { title: 'YT', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+        element.item = item(ITEM_ID_3, { title: 'YT', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
         element.active = true;
         document.body.appendChild(element);
         await settle();
