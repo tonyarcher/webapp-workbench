@@ -18,6 +18,23 @@ import {
 } from '../src/media';
 import { item } from './helpers';
 
+const BELOW_K_INPUT = 999;
+const COMPACT_K_INPUT = 1234;
+const COMPACT_NEGATIVE_K_INPUT = 1500;
+const COMPACT_M_INPUT = 3_400_000;
+const SEEK_POSITION_S = 7;
+const ITEM_ID_3 = 3;
+const ITEM_ID_4 = 4;
+const ITEM_ID_5 = 5;
+const ITEM_ID_6 = 6;
+const ITEM_ID_7 = 7;
+const ITEM_ID_8 = 8;
+const ASPECT_WIDTH = 1280;
+const ASPECT_HEIGHT = 720;
+const NEAR_END_S = 29.8;
+const DURATION_S = 30;
+const EARLY_TIME_S = 5;
+
 describe('formatting and URL safety', () => {
     it('formats relative times and compact counts', () => {
         const now = Date.parse('2026-11-29T12:00:00Z');
@@ -30,10 +47,10 @@ describe('formatting and URL safety', () => {
         expect(timeAgo('nonsense', now)).to.equal('');
         expect(timeAgo('2026-11-30T12:00:00Z', now)).to.equal('');
 
-        expect(compactNumber(999)).to.equal('999');
-        expect(compactNumber(1234)).to.equal('1.2K');
-        expect(compactNumber(-1500)).to.equal('-1.5K');
-        expect(compactNumber(3_400_000)).to.equal('3.4M');
+        expect(compactNumber(BELOW_K_INPUT)).to.equal('999');
+        expect(compactNumber(COMPACT_K_INPUT)).to.equal('1.2K');
+        expect(compactNumber(-COMPACT_NEGATIVE_K_INPUT)).to.equal('-1.5K');
+        expect(compactNumber(COMPACT_M_INPUT)).to.equal('3.4M');
     });
 
     it('allows only http(s) URLs', () => {
@@ -118,7 +135,7 @@ describe('embed providers', () => {
         const win = { postMessage: (data: unknown) => messages.push(data) } as unknown as Window;
         TIKTOK.commandPlayer?.(win, 'unmute');
         TIKTOK.commandPlayer?.(win, 'play');
-        TIKTOK.seekPlayer?.(win, 7);
+        TIKTOK.seekPlayer?.(win, SEEK_POSITION_S);
         expect(messages).to.deep.equal([
             { type: 'unMute', 'x-tiktok-player': true },
             { type: 'play', 'x-tiktok-player': true },
@@ -160,12 +177,14 @@ describe('post media helpers', () => {
     it('classifies media kinds', () => {
         expect(classifyScrollItem(item(1, { mediaType: 'Image' }))).to.equal('image');
         expect(classifyScrollItem(item(2, { mediaType: 'Video', videoUrl: null }))).to.equal('video');
-        expect(classifyScrollItem(item(3, { mediaType: 'Discussion' }))).to.equal('text');
-        expect(classifyScrollItem(item(4, { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }))).to.equal('video');
-        expect(classifyScrollItem(item(5, { url: 'https://example.com/v.mp4' }))).to.equal('video');
-        expect(classifyScrollItem(item(6, { url: 'https://example.com/a.png' }))).to.equal('image');
-        expect(classifyScrollItem(item(7, { url: 'https://example.com/article' }))).to.equal('link');
-        expect(classifyScrollItem(item(8, {}))).to.equal('text');
+        expect(classifyScrollItem(item(ITEM_ID_3, { mediaType: 'Discussion' }))).to.equal('text');
+        expect(classifyScrollItem(item(ITEM_ID_4, { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }))).to.equal(
+            'video',
+        );
+        expect(classifyScrollItem(item(ITEM_ID_5, { url: 'https://example.com/v.mp4' }))).to.equal('video');
+        expect(classifyScrollItem(item(ITEM_ID_6, { url: 'https://example.com/a.png' }))).to.equal('image');
+        expect(classifyScrollItem(item(ITEM_ID_7, { url: 'https://example.com/article' }))).to.equal('link');
+        expect(classifyScrollItem(item(ITEM_ID_8, {}))).to.equal('text');
     });
 
     it('extracts and dedupes images, including proxied and markdown images', () => {
@@ -185,16 +204,16 @@ describe('post media helpers', () => {
     });
 
     it('detects aspect ratios, TikTok photos, time endings, and direct sources', () => {
-        expect(aspectRatioFromUrl('https://x.example/pictrs/img_1280x720.png')).to.equal(1280 / 720);
+        expect(aspectRatioFromUrl('https://x.example/pictrs/img_1280x720.png')).to.equal(ASPECT_WIDTH / ASPECT_HEIGHT);
         expect(aspectRatioFromUrl('https://x.example/plain.png')).to.equal(null);
         expect(aspectRatioFromUrl(null)).to.equal(null);
         expect(isTiktokPhotoUrl('https://www.tiktok.com/@user/photo/7123456789012345678')).to.equal(true);
         expect(isTiktokPhotoUrl('https://m.tiktok.com/v/7123456789012345678')).to.equal(false);
         expect(isTiktokPhotoUrl(null)).to.equal(false);
-        expect(shouldEmitTimeEnded(29.8, 30)).to.equal(true);
-        expect(shouldEmitTimeEnded(10, 30)).to.equal(false);
-        expect(shouldEmitTimeEnded(5, 0)).to.equal(false);
-        expect(shouldEmitTimeEnded(Number.NaN, 30)).to.equal(false);
+        expect(shouldEmitTimeEnded(NEAR_END_S, DURATION_S)).to.equal(true);
+        expect(shouldEmitTimeEnded(10, DURATION_S)).to.equal(false);
+        expect(shouldEmitTimeEnded(EARLY_TIME_S, 0)).to.equal(false);
+        expect(shouldEmitTimeEnded(Number.NaN, DURATION_S)).to.equal(false);
 
         expect(resolveVideoUrl(null)).to.deep.equal({ src: null, poster: null, candidates: [] });
         expect(resolveVideoUrl('https://example.com/v.mp4')).to.deep.equal({

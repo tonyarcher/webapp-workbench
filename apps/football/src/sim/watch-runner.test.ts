@@ -5,6 +5,8 @@ import { DEFAULT_GAME_SETUP } from '../local-game/game-types';
 import { clearGameState } from '../local-game/save-state';
 import { WatchRunner, highlightLabel, watchLoopAlive } from './watch-runner';
 
+const MIN_HISTORY_INDEX = 400;
+
 beforeEach(async () => {
     await clearGameState();
 });
@@ -22,7 +24,7 @@ describe('WatchRunner', () => {
             store.recordEvent(event);
         }
         const game = store.current();
-        expect(game?.historyIndex).toBeGreaterThan(400);
+        expect(game?.historyIndex).toBeGreaterThan(MIN_HISTORY_INDEX);
         expect(game?.engine.over).toBe(true);
     });
 

@@ -3,9 +3,19 @@ import '../src/index';
 import { setSoundOn } from '../src/sound';
 import { item } from './helpers';
 
+const MAX_TICKS = 8;
+const ITEM_ID_8 = 8;
+const NEGATIVE_TIME_S = -5;
+const SIXTY_FIVE_S = 65;
+const ITEM_ID_3 = 3;
+const ITEM_ID_4 = 4;
+const ITEM_ID_5 = 5;
+const ITEM_ID_6 = 6;
+const ITEM_ID_7 = 7;
+
 // Renders are queued as microtasks; flush them without relying on rAF.
 async function flush(): Promise<void> {
-    for (let i = 0; i < 8; i++) await Promise.resolve();
+    for (let i = 0; i < MAX_TICKS; i++) await Promise.resolve();
 }
 
 const TIKTOK = 'https://www.tiktok.com/@user/video/1234567890';
@@ -18,8 +28,8 @@ describe('vsc-media-video edge paths', () => {
         const element = document.createElement('vsc-media-video') as any;
         document.body.appendChild(element);
         expect(element.formatTime(Number.NaN)).to.equal('0:00');
-        expect(element.formatTime(-5)).to.equal('0:00');
-        expect(element.formatTime(65)).to.equal('1:05');
+        expect(element.formatTime(NEGATIVE_TIME_S)).to.equal('0:00');
+        expect(element.formatTime(SIXTY_FIVE_S)).to.equal('1:05');
         element.remove();
     });
 
@@ -54,18 +64,18 @@ describe('vsc-media-video edge paths', () => {
 
     it('computes embed frame classes per provider', async () => {
         const element = document.createElement('vsc-media-video') as any;
-        element.item = item(3, { title: 'TikTok', videoUrl: TIKTOK });
+        element.item = item(ITEM_ID_3, { title: 'TikTok', videoUrl: TIKTOK });
         expect(element.embedFrameClass()).to.equal(' portrait');
-        element.item = item(4, { title: 'Instagram', videoUrl: INSTAGRAM });
+        element.item = item(ITEM_ID_4, { title: 'Instagram', videoUrl: INSTAGRAM });
         expect(element.embedFrameClass()).to.equal(' portrait');
-        element.item = item(5, { title: 'YT', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+        element.item = item(ITEM_ID_5, { title: 'YT', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
         expect(element.embedFrameClass()).to.equal('');
         element.remove();
     });
 
     it('renders a poster placeholder while an embed is inactive', async () => {
         const element = document.createElement('vsc-media-video') as any;
-        element.item = item(6, {
+        element.item = item(ITEM_ID_6, {
             title: 'YT',
             videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
             thumbnailUrl: 'https://example.com/poster.jpg',
@@ -83,7 +93,7 @@ describe('vsc-media-video edge paths', () => {
 
     it('keeps an activated embed iframe mounted when deactivated', async () => {
         const element = document.createElement('vsc-media-video') as any;
-        element.item = item(7, {
+        element.item = item(ITEM_ID_7, {
             title: 'TikTok',
             videoUrl: 'https://www.tiktok.com/@user/video/1234567890123456789',
         });
@@ -106,7 +116,7 @@ describe('vsc-media-video edge paths', () => {
 
     it('tears down non-scriptable embeds on deactivation to avoid audio leaks', async () => {
         const element = document.createElement('vsc-media-video') as any;
-        element.item = item(8, {
+        element.item = item(ITEM_ID_8, {
             title: 'YouTube',
             videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
             thumbnailUrl: 'https://example.com/poster.jpg',

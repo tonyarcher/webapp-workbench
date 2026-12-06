@@ -2,6 +2,11 @@ import { expect } from '@esm-bundle/chai';
 import '../src/index';
 import { item, settle } from './helpers';
 
+const ITEM_ID_3 = 3;
+const ITEM_ID_4 = 4;
+const ITEM_ID_5 = 5;
+const ITEM_ID_6 = 6;
+
 const TIKTOK = 'https://www.tiktok.com/@user/video/1234567890';
 const INSTAGRAM = 'https://www.instagram.com/reel/CxYz123AbCd/';
 
@@ -43,7 +48,7 @@ describe('letterbox metadata cases', () => {
 
     it('does not repeat a display name that equals the handle', async () => {
         const element = document.createElement('vsc-scroll-slide') as any;
-        element.item = item(3, { title: 'Clip', author: 'user', authorName: 'user', videoUrl: TIKTOK });
+        element.item = item(ITEM_ID_3, { title: 'Clip', author: 'user', authorName: 'user', videoUrl: TIKTOK });
         element.active = true;
         document.body.appendChild(element);
         await settle();
@@ -53,7 +58,7 @@ describe('letterbox metadata cases', () => {
 
     it('builds Instagram and Redgifs source ids and profile links', async () => {
         const element = document.createElement('vsc-scroll-slide') as any;
-        element.item = item(4, { title: 'Reel', author: 'iguser', videoUrl: INSTAGRAM });
+        element.item = item(ITEM_ID_4, { title: 'Reel', author: 'iguser', videoUrl: INSTAGRAM });
         element.active = true;
         document.body.appendChild(element);
         await settle();
@@ -62,7 +67,7 @@ describe('letterbox metadata cases', () => {
             'instagram.com/iguser',
         );
 
-        element.item = item(5, { title: 'Redgif', videoUrl: 'https://www.redgifs.com/watch/abc' });
+        element.item = item(ITEM_ID_5, { title: 'Redgif', videoUrl: 'https://www.redgifs.com/watch/abc' });
         await settle();
         expect(element.shadowRoot.querySelector('.meta-source')).to.equal(null);
         element.remove();
@@ -70,7 +75,7 @@ describe('letterbox metadata cases', () => {
 
     it('omits stats and source links when the post has none', async () => {
         const element = document.createElement('vsc-scroll-slide') as any;
-        element.item = item(6, { title: 'Plain link', url: 'https://example.com', mediaType: 'Link' });
+        element.item = item(ITEM_ID_6, { title: 'Plain link', url: 'https://example.com', mediaType: 'Link' });
         element.active = true;
         document.body.appendChild(element);
         await settle();

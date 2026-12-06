@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { generateRoster, isValidPersonnel, personnelFromRosters } from './default-roster';
 
+const PLAYERS_PER_UNIT = 11;
+const SPECIAL_TEAMS_COUNT = 3;
+
 describe('generateRoster', () => {
     it('fills all three units for either team', () => {
         for (const team of ['home', 'away'] as const) {
             const roster = generateRoster(team);
-            expect(roster.filter((p) => p.unit === 'offense')).toHaveLength(11);
-            expect(roster.filter((p) => p.unit === 'defense')).toHaveLength(11);
-            expect(roster.filter((p) => p.unit === 'special')).toHaveLength(3);
+            expect(roster.filter((p) => p.unit === 'offense')).toHaveLength(PLAYERS_PER_UNIT);
+            expect(roster.filter((p) => p.unit === 'defense')).toHaveLength(PLAYERS_PER_UNIT);
+            expect(roster.filter((p) => p.unit === 'special')).toHaveLength(SPECIAL_TEAMS_COUNT);
         }
     });
 
@@ -26,8 +29,8 @@ describe('personnelFromRosters', () => {
         const roster = generateRoster('home');
         const personnel = personnelFromRosters(roster, roster);
 
-        expect(personnel.offense).toHaveLength(11);
-        expect(personnel.defense).toHaveLength(11);
+        expect(personnel.offense).toHaveLength(PLAYERS_PER_UNIT);
+        expect(personnel.defense).toHaveLength(PLAYERS_PER_UNIT);
         expect(personnel.grouping).toBe('11');
         expect(personnel.offense).not.toContain(roster.find((p) => p.position === 'K')?.id);
         expect(personnel.defense).not.toContain(roster.find((p) => p.position === 'P')?.id);
@@ -61,7 +64,7 @@ describe('personnelFromRosters', () => {
             ...generateRoster('home').filter((p) => p.unit === 'offense'),
             ...generateRoster('home').filter((p) => p.unit === 'offense'),
         ];
-        expect(personnelFromRosters(overflow, overflow).offense).toHaveLength(11);
+        expect(personnelFromRosters(overflow, overflow).offense).toHaveLength(PLAYERS_PER_UNIT);
     });
 });
 

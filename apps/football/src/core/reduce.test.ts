@@ -2,6 +2,31 @@ import { describe, expect, it } from 'vitest';
 import { createGame, reduce, replay } from './reduce';
 import type { GameSetup, GameState, PlayInput, ScoringEvent, TeamId } from './types';
 
+const MN_CLOCK_S = 720;
+const NFL_CLOCK_S = 900;
+const PLAYERS_PER_UNIT = 11;
+const FOURTH_DOWN = 4;
+const PERIODS_TO_END = 4;
+const FOURTH_QUARTER = 4;
+const CLOCK_AFTER_10S = 890;
+const TIMEOUTS_REMAINING = 3;
+const CLOCK_118_S = 118;
+const AWAY_TD_SCORE = 6;
+const DEAD_BALL_OFFSET_S = 40;
+const AWAY_PAT_SCORE = 7;
+const TOUCHDOWNS = 5;
+const PERIOD_ENDS = 5;
+const SIX_TOUCHDOWNS = 6;
+const FIVE_TOUCHDOWN_SCORE = 35;
+const HOME_PAT_SCORE = 7;
+const SIX_TOUCHDOWN_SCORE = 42;
+const EXPECTED_PERIOD_FIVE = 5;
+const EXPECTED_CLOCK_600_S = 600;
+const EXPECTED_PERIOD_SIX = 6;
+const EXPECTED_PLAY_COUNT = 3;
+const DEAD_OFFSET_5_S = 5;
+const EXPECTED_YARDLINE_80 = 80;
+
 const NFL_SETUP: GameSetup = {
     homeName: 'Vikings',
     awayName: 'Packers',
@@ -68,19 +93,19 @@ describe('createGame', () => {
         const game = createGame(NFL_SETUP);
         expect(game.kickoffPending).toBe(true);
         expect(game.situation.possession).toBe('home');
-        expect(game.clock.gameClockSeconds).toBe(900);
-        expect(game.personnel.offense).toHaveLength(11);
-        expect(game.personnel.defense).toHaveLength(11);
+        expect(game.clock.gameClockSeconds).toBe(NFL_CLOCK_S);
+        expect(game.personnel.offense).toHaveLength(PLAYERS_PER_UNIT);
+        expect(game.personnel.defense).toHaveLength(PLAYERS_PER_UNIT);
     });
 
     it('uses 12-minute quarters for Minnesota HS', () => {
-        expect(createGame(MN_SETUP).clock.gameClockSeconds).toBe(720);
+        expect(createGame(MN_SETUP).clock.gameClockSeconds).toBe(MN_CLOCK_S);
     });
 });
 
 describe('kickoff and down/distance', () => {
     it('touchback puts the receiving team at its 30 in the NFL', () => {
-        const game = kickoffTb(createGame(NFL_SETUP), 900);
+        const game = kickoffTb(createGame(NFL_SETUP), NFL_CLOCK_S);
         expect(game.kickoffPending).toBe(false);
         expect(game.situation.possession).toBe('away');
         expect(game.situation).toMatchObject({ down: 1, distance: 10, yardline100: 70 });
@@ -100,7 +125,7 @@ describe('kickoff and down/distance', () => {
         game = reduce(game, snapPlay({ family: 'scrimmage', incomplete: true, snap: 900, dead: 900 }));
         game = reduce(game, snapPlay({ family: 'scrimmage', incomplete: true, snap: 900, dead: 900 }));
         game = reduce(game, snapPlay({ family: 'scrimmage', incomplete: true, snap: 900, dead: 900 }));
-        expect(game.situation.down).toBe(4);
+        expect(game.situation.down).toBe(FOURTH_DOWN);
         game = reduce(game, snapPlay({ family: 'scrimmage', yards: 1, snap: 900, dead: 890 }));
         expect(game.situation.possession).toBe('home');
         expect(game.situation.down).toBe(1);
@@ -112,13 +137,13 @@ describe('clock', () => {
     it('NFL incomplete stops the clock at the dead time', () => {
         let game = kickoffTb(createGame(NFL_SETUP));
         game = reduce(game, snapPlay({ family: 'scrimmage', incomplete: true, snap: 900, dead: 890 }));
-        expect(game.clock.gameClockSeconds).toBe(890);
+        expect(game.clock.gameClockSeconds).toBe(CLOCK_AFTER_10S);
         expect(game.clock.running).toBe(false);
         expect(game.plays.at(-1)?.clock.stopReason).toBe('incomplete');
     });
 
     it('NFHS first down stops the clock', () => {
-        let game = kickoffTb(createGame(MN_SETUP), 720);
+        let game = kickoffTb(createGame(MN_SETUP), MN_CLOCK_S);
         game = reduce(game, snapPlay({ family: 'scrimmage', yards: 12, snap: 720, dead: 710 }));
         expect(game.clock.running).toBe(false);
         expect(game.plays.at(-1)?.clock.stopReason).toBe('first_down');
@@ -132,7 +157,7 @@ describe('clock', () => {
         expect(game.clock.twoMinuteWarnedThisHalf).toBe(true);
         expect(game.clock.running).toBe(false);
         expect(game.plays.at(-1)?.clock.stopReason).toBe('two_minute_warning');
-        expect(game.clock.gameClockSeconds).toBe(118);
+        expect(game.clock.gameClockSeconds).toBe(CLOCK_118_S);
     });
 });
 
@@ -150,7 +175,7 @@ describe('scoring and tries', () => {
                 dead: before,
             }),
         );
-        expect(game.score.away).toBe(6);
+        expect(game.score.away).toBe(AWAY_TD_SCORE);
         expect(game.pendingTry).toBe(true);
         expect(game.plays).toHaveLength(2);
         game = reduce(
@@ -159,14 +184,14 @@ describe('scoring and tries', () => {
                 family: 'extra_point',
                 extraPointMade: true,
                 snap: before,
-                dead: before - 40,
+                dead: before - DEAD_BALL_OFFSET_S,
             }),
         );
-        expect(game.score.away).toBe(7);
+        expect(game.score.away).toBe(AWAY_PAT_SCORE);
         expect(game.pendingTry).toBe(false);
         expect(game.kickoffPending).toBe(true);
         expect(game.clock.gameClockSeconds).toBe(before);
-        expect(game.plays).toHaveLength(3);
+        expect(game.plays).toHaveLength(EXPECTED_PLAY_COUNT);
         expect(game.plays.at(-1)?.call.family).toBe('extra_point');
     });
 });
@@ -199,16 +224,16 @@ describe('turnovers', () => {
 describe('mercy rules', () => {
     it('MN: 35-point Q4 running clock, TIPS only, resumes below 30', () => {
         let game = createGame(MN_SETUP);
-        for (let i = 0; i < 5; i += 1) game = scoreTouchdown(game);
-        expect(game.score.away).toBe(35);
+        for (let i = 0; i < TOUCHDOWNS; i += 1) game = scoreTouchdown(game);
+        expect(game.score.away).toBe(FIVE_TOUCHDOWN_SCORE);
         expect(game.clock.mercyActive).toBe(false);
         game = reduce(game, { type: 'period_end' });
         game = reduce(game, { type: 'period_end' });
         game = reduce(game, { type: 'period_end' });
-        expect(game.clock.period).toBe(4);
+        expect(game.clock.period).toBe(FOURTH_QUARTER);
         expect(game.clock.mercyActive).toBe(true);
 
-        game = kickoffTb(game, 720);
+        game = kickoffTb(game, MN_CLOCK_S);
         game = reduce(game, snapPlay({ family: 'scrimmage', incomplete: true, snap: 720, dead: 700 }));
         expect(game.clock.running).toBe(true);
         expect(game.plays.at(-1)?.clock.stopReason).toBe('none');
@@ -226,15 +251,15 @@ describe('mercy rules', () => {
             }),
         );
         game = scoreTouchdown(game, 'home');
-        expect(game.score.home).toBe(7);
-        expect(game.score.away).toBe(35);
+        expect(game.score.home).toBe(HOME_PAT_SCORE);
+        expect(game.score.away).toBe(FIVE_TOUCHDOWN_SCORE);
         expect(game.clock.mercyActive).toBe(false);
     });
 
     it('CO: 40-point mercy is sticky and ignores out of bounds', () => {
         let game = createGame(CO_SETUP);
-        for (let i = 0; i < 6; i += 1) game = scoreTouchdown(game);
-        expect(game.score.away).toBe(42);
+        for (let i = 0; i < SIX_TOUCHDOWNS; i += 1) game = scoreTouchdown(game);
+        expect(game.score.away).toBe(SIX_TOUCHDOWN_SCORE);
         expect(game.clock.mercyActive).toBe(true);
         game = kickoffTb(game, game.clock.gameClockSeconds);
         game = reduce(
@@ -244,7 +269,7 @@ describe('mercy rules', () => {
                 yards: 4,
                 outOfBounds: true,
                 snap: game.clock.gameClockSeconds,
-                dead: game.clock.gameClockSeconds - 5,
+                dead: game.clock.gameClockSeconds - DEAD_OFFSET_5_S,
             }),
         );
         expect(game.clock.running).toBe(true);
@@ -282,7 +307,7 @@ describe('kickoff returns and punt touchbacks', () => {
                     dead: game.clock.gameClockSeconds,
                 }),
             );
-            expect(game.situation.yardline100).toBe(80);
+            expect(game.situation.yardline100).toBe(EXPECTED_YARDLINE_80);
             expect(game.situation.possession).toBe('home');
         }
     });
@@ -291,35 +316,35 @@ describe('kickoff returns and punt touchbacks', () => {
 describe('overtime', () => {
     it('NFL OT is a timed period with a kickoff', () => {
         let game = createGame(NFL_SETUP);
-        for (let i = 0; i < 4; i += 1) game = reduce(game, { type: 'period_end' });
-        expect(game.clock.period).toBe(5);
-        expect(game.clock.gameClockSeconds).toBe(600);
+        for (let i = 0; i < PERIODS_TO_END; i += 1) game = reduce(game, { type: 'period_end' });
+        expect(game.clock.period).toBe(EXPECTED_PERIOD_FIVE);
+        expect(game.clock.gameClockSeconds).toBe(EXPECTED_CLOCK_600_S);
         expect(game.clock.untimed).toBe(false);
         expect(game.kickoffPending).toBe(true);
     });
 
     it('NFL OT expires as a tie after one overtime period', () => {
         let game = createGame(NFL_SETUP);
-        for (let i = 0; i < 5; i += 1) game = reduce(game, { type: 'period_end' });
+        for (let i = 0; i < PERIOD_ENDS; i += 1) game = reduce(game, { type: 'period_end' });
         expect(game.over).toBe(true);
         expect(game.score).toEqual({ home: 0, away: 0 });
-        expect(game.clock.period).toBe(5);
+        expect(game.clock.period).toBe(EXPECTED_PERIOD_FIVE);
     });
 
     it('NCAA OT is untimed from the 25 and continues if still tied', () => {
         let game = createGame(NCAA_SETUP);
-        for (let i = 0; i < 4; i += 1) game = reduce(game, { type: 'period_end' });
+        for (let i = 0; i < PERIODS_TO_END; i += 1) game = reduce(game, { type: 'period_end' });
         expect(game.clock.untimed).toBe(true);
         expect(game.kickoffPending).toBe(false);
         expect(game.situation).toMatchObject({ down: 1, yardline100: 25, possession: 'home' });
         game = reduce(game, { type: 'period_end' });
         expect(game.over).toBe(false);
-        expect(game.clock.period).toBe(6);
+        expect(game.clock.period).toBe(EXPECTED_PERIOD_SIX);
     });
 
     it('NFHS Kansas plan starts 1st & goal at the 10', () => {
         let game = createGame(MN_SETUP);
-        for (let i = 0; i < 4; i += 1) game = reduce(game, { type: 'period_end' });
+        for (let i = 0; i < PERIODS_TO_END; i += 1) game = reduce(game, { type: 'period_end' });
         expect(game.situation).toMatchObject({ down: 1, distance: 10, yardline100: 10, possession: 'home' });
         expect(game.clock.untimed).toBe(true);
     });
@@ -348,7 +373,7 @@ describe('invalid events and replay', () => {
         expect(again).toEqual(once);
         const undone = replay(NFL_SETUP, events.slice(0, 2));
         expect(undone.situation.down).toBe(2);
-        expect(undone.timeouts.away).toBe(3);
+        expect(undone.timeouts.away).toBe(TIMEOUTS_REMAINING);
         expect(once.timeouts.away).toBe(2);
     });
 });

@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { createGame, reduce } from './reduce';
 import type { GameSetup, GameState } from './types';
 
+const HOME_TD_SCORE = 6;
+const AWAY_FIELD_GOAL_SCORE = 3;
+const KICK_YARDLINE_70 = 70;
+const KICK_YARDLINE_85 = 85;
+
 const SETUP: GameSetup = {
     homeName: 'Vikings',
     awayName: 'Packers',
@@ -32,7 +37,7 @@ describe('field goals', () => {
             type: 'play',
             input: { family: 'field_goal', fieldGoalMade: true, snapClock: clock, deadClock: clock },
         });
-        expect(game.score.away).toBe(3);
+        expect(game.score.away).toBe(AWAY_FIELD_GOAL_SCORE);
         expect(game.kickoffPending).toBe(true);
         expect(game.plays[game.plays.length - 1]?.result.scoring).toBe('field_goal');
     });
@@ -80,11 +85,11 @@ describe('kickoff spots', () => {
     });
 
     it('defaults to a touchback on the receiving 30', () => {
-        expect(kick(createGame(SETUP), {}).situation.yardline100).toBe(70);
+        expect(kick(createGame(SETUP), {}).situation.yardline100).toBe(KICK_YARDLINE_70);
     });
 
     it('takes the yard line the receiving side is put on, not a return distance', () => {
-        expect(kick(createGame(SETUP), { touchback: false, yards: 15 }).situation.yardline100).toBe(85);
+        expect(kick(createGame(SETUP), { touchback: false, yards: 15 }).situation.yardline100).toBe(KICK_YARDLINE_85);
         expect(kick(createGame(SETUP), { touchback: false, yards: 400 }).situation.yardline100).toBe(1);
     });
 });
@@ -93,7 +98,7 @@ describe('turnovers and safeties', () => {
     it('interception return touchdown scores for the defense', () => {
         let game = kickoffTb(createGame(SETUP));
         game = snap(game, { interception: true, yards: 30, touchdown: true });
-        expect(game.score.home).toBe(6);
+        expect(game.score.home).toBe(HOME_TD_SCORE);
         expect(game.plays[game.plays.length - 1]?.result.turnover).toBe('interception');
     });
 

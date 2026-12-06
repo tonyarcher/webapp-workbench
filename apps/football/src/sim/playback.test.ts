@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { delayForPlay } from './playback';
 import { highlightLabel } from './watch-runner';
 
+const MIN_PLAY_DURATION_MS = 4000;
+
 describe('playback', () => {
     it('holds a scrimmage about four seconds at 1x with animations', () => {
-        expect(delayForPlay('scrimmage', 1, true)).toBeGreaterThanOrEqual(4000);
+        expect(delayForPlay('scrimmage', 1, true)).toBeGreaterThanOrEqual(MIN_PLAY_DURATION_MS);
     });
 });
 

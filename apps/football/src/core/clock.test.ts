@@ -3,6 +3,12 @@ import { clockStopsAfterPlay, formatClock, parseClock, shouldIssueTwoMinuteWarni
 import { NFL, NFHS_CO, NFHS_MN } from './rulebook';
 import type { ClockState } from './types';
 
+const FIFTEEN_MINUTES_S = 900;
+const SIXTY_FIVE_S = 65;
+const TWELVE_MINUTES_S = 720;
+const BEFORE_WARN_S = 125;
+const AFTER_WARN_S = 118;
+
 function facts(overrides: Partial<Parameters<typeof clockStopsAfterPlay>[1]> = {}) {
     return {
         incomplete: false,
@@ -21,9 +27,9 @@ function facts(overrides: Partial<Parameters<typeof clockStopsAfterPlay>[1]> = {
 
 describe('formatClock / parseClock', () => {
     it('round-trips mm:ss', () => {
-        expect(formatClock(900)).toBe('15:00');
-        expect(formatClock(65)).toBe('1:05');
-        expect(parseClock('12:00')).toBe(720);
+        expect(formatClock(FIFTEEN_MINUTES_S)).toBe('15:00');
+        expect(formatClock(SIXTY_FIVE_S)).toBe('1:05');
+        expect(parseClock('12:00')).toBe(TWELVE_MINUTES_S);
         expect(parseClock('nope')).toBeNull();
     });
 });
@@ -108,14 +114,16 @@ describe('shouldIssueTwoMinuteWarning', () => {
     };
 
     it('fires when a play crosses 2:00 in Q2/Q4', () => {
-        expect(shouldIssueTwoMinuteWarning(NFL, clock, 125, 118)).toBe(true);
+        expect(shouldIssueTwoMinuteWarning(NFL, clock, BEFORE_WARN_S, AFTER_WARN_S)).toBe(true);
     });
 
     it('does not fire twice in the same half', () => {
-        expect(shouldIssueTwoMinuteWarning(NFL, { ...clock, twoMinuteWarnedThisHalf: true }, 125, 118)).toBe(false);
+        expect(
+            shouldIssueTwoMinuteWarning(NFL, { ...clock, twoMinuteWarnedThisHalf: true }, BEFORE_WARN_S, AFTER_WARN_S),
+        ).toBe(false);
     });
 
     it('does not fire under NFHS', () => {
-        expect(shouldIssueTwoMinuteWarning(NFHS_MN, clock, 125, 118)).toBe(false);
+        expect(shouldIssueTwoMinuteWarning(NFHS_MN, clock, BEFORE_WARN_S, AFTER_WARN_S)).toBe(false);
     });
 });
