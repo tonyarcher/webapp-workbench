@@ -1,5 +1,8 @@
-﻿import { authorizeUrl, challengeS256, endSession, parseJwtPayload, randomVerifier } from 'user-client';
+import { authorizeUrl, challengeS256, endSession, parseJwtPayload, randomVerifier } from 'user-client';
 import { appConfig, resolveIdentityBase } from './config';
+
+const MS_PER_SECOND = 1000;
+const PKCE_VERIFIER_BYTES = 32;
 
 const CLIENT_ID = 'times-up';
 const TOKENS_KEY = 'times-up.auth.tokens';
@@ -43,7 +46,7 @@ export function tokenExp(token: string): number | null {
     return typeof exp === 'number' ? exp : null;
 }
 
-export function isTokenFresh(exp: number, nowSec: number = Date.now() / 1000): boolean {
+export function isTokenFresh(exp: number, nowSec: number = Date.now() / MS_PER_SECOND): boolean {
     return exp - nowSec > 60;
 }
 
@@ -151,7 +154,7 @@ function toTokens(body: unknown): AuthTokens | null {
     const { access_token: access, refresh_token: refresh, expires_in: expiresIn } = body as Record<string, unknown>;
     if (typeof access !== 'string' || typeof refresh !== 'string') return null;
     if (typeof expiresIn !== 'number') return null;
-    return { access, refresh, exp: Math.floor(Date.now() / 1000) + expiresIn };
+    return { access, refresh, exp: Math.floor(Date.now() / MS_PER_SECOND) + expiresIn };
 }
 
 async function postToken(form: Record<string, string>): Promise<AuthTokens | null> {
@@ -187,7 +190,7 @@ export function listSavedAccounts(): SavedAccount[] {
 
 export async function startLogin(): Promise<void> {
     const verifier = randomVerifier();
-    const state = randomVerifier(32);
+    const state = randomVerifier(PKCE_VERIFIER_BYTES);
     sessionStorage.setItem(VERIFIER_KEY, verifier);
     sessionStorage.setItem(STATE_KEY, state);
     location.assign(

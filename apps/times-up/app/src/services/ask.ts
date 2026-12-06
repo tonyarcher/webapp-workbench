@@ -1,5 +1,7 @@
 import type { AskRequestBody } from '../types';
 
+const EXPECTED_ID_PARTS = 3;
+
 export type AskScopeKind = 'all' | 'folder' | 'feed' | 'board';
 
 export type AskRequestBuild = { request: AskRequestBody } | { error: string };
@@ -15,7 +17,7 @@ const SCOPE_LABELS: Record<Exclude<AskScopeKind, 'all'>, string> = {
 /** Inclusive start-of-day UTC ms for a yyyy-mm-dd input, or null when unset/invalid. */
 function dayStartMs(date: string): number | null {
     const parts = date.trim().split('-').map(Number);
-    if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+    if (parts.length !== EXPECTED_ID_PARTS || parts.some((n) => !Number.isFinite(n))) return null;
     const [year, month, day] = parts as [number, number, number];
     return Date.UTC(year, month - 1, day);
 }

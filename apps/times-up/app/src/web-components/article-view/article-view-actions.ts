@@ -33,6 +33,8 @@ import { resetTermState } from './article-view-explain';
 import type { ArticleClusterState } from './article-view-cluster';
 import { persistReadingProgress } from './article-view-progress';
 
+const MAX_EXTRACT_TEXT_CHARS = 1200;
+
 /**
  * State and methods the action helpers read and update on the component. The
  * component passes itself (`this as never`, matching the article-list modules).
@@ -345,7 +347,7 @@ export async function ensureRichContent(host: ArticleViewActionsHost, a: Article
         const current = open();
         if (!current) return;
         const text = stripTags(current.content ?? current.summary ?? '');
-        if (text.length >= 1200 || !current.link) return;
+        if (text.length >= MAX_EXTRACT_TEXT_CHARS || !current.link) return;
         const res = await extractArticle(current.id);
         if (!res.extracted || !open()) return;
         // The extract response intentionally omits the body. Read the stored

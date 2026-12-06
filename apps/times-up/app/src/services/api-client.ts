@@ -1,6 +1,8 @@
 import { currentAccountId, getAccessToken, refreshTokens } from './auth';
 import { appConfig, resolveApiBase } from './config';
 
+const UNAUTHORIZED_STATUS = 401;
+
 // ---- base fetch ----
 
 export const API_VERSION_HEADER: string = 'X-Api-Version';
@@ -67,7 +69,7 @@ export async function apiFetch(path: string, init?: RequestInit, retried = false
         throw new AuthError();
     }
     const res = await fetch(apiUrl(path), withAuthHeaders(init, token));
-    if (res.status === 401 && !retried) return retryFetch(path, init);
+    if (res.status === UNAUTHORIZED_STATUS && !retried) return retryFetch(path, init);
     if (!res.ok) await throwForStatus(res);
     return res.json() as Promise<unknown>;
 }
@@ -91,7 +93,7 @@ async function retryFetch(path: string, init: RequestInit | undefined): Promise<
 }
 
 async function throwForStatus(res: Response): Promise<never> {
-    if (res.status === 401) {
+    if (res.status === UNAUTHORIZED_STATUS) {
         emitAuthRequired();
         throw new AuthError();
     }
@@ -114,8 +116,8 @@ export async function authedFetch(path: string, init?: RequestInit, retried = fa
         throw new AuthError();
     }
     const res = await fetch(apiUrl(path), withAuthHeaders(init, token));
-    if (res.status === 401 && !retried) return retryFetchRaw(path, init);
-    if (res.status === 401) {
+    if (res.status === UNAUTHORIZED_STATUS && !retried) return retryFetchRaw(path, init);
+    if (res.status === UNAUTHORIZED_STATUS) {
         emitAuthRequired();
         throw new AuthError();
     }

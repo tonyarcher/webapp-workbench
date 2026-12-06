@@ -1,6 +1,19 @@
 import { domainOf, formatDate, stripTags } from '../util';
 import type { Article } from '../types';
 
+const EXCERPT_WORD_BOUNDARY_MIN = 80;
+const TITLE_TOP_OFFSET = 52;
+const TITLE_LINE_HEIGHT = 58;
+const TITLE_MAX_LINES = 4;
+const TITLE_BOTTOM_GAP = 18;
+const EXCERPT_TOP_GAP = 30;
+const EXCERPT_LINE_HEIGHT = 40;
+const EXCERPT_MAX_LINES = 4;
+const EXCERPT_BOTTOM_GAP = 24;
+const META_BOTTOM_OFFSET = 34;
+const HREF_MAX_CHARS = 70;
+const HREF_TRUNCATED_CHARS = 67;
+
 export function safeCitationLink(article: Article): string | undefined {
     if (!article.link) return undefined;
     try {
@@ -31,7 +44,7 @@ function excerptForCard(article: Article, max = 220): string {
     if (text.length <= max) return text;
     const cut = text.slice(0, max);
     const space = cut.lastIndexOf(' ');
-    return `${(space > 80 ? cut.slice(0, space) : cut).trim()}…`;
+    return `${(space > EXCERPT_WORD_BOUNDARY_MIN ? cut.slice(0, space) : cut).trim()}…`;
 }
 
 function wrapText(
@@ -107,15 +120,31 @@ export async function renderQuoteCard(article: Article, link?: string): Promise<
     ctx.fillStyle = '#e2e8f0';
     ctx.font = 'bold 46px system-ui, -apple-system, Segoe UI, sans-serif';
     const title = (article.title || 'Untitled').trim();
-    const titleLines = wrapText(ctx, title, pad, pad + 52, width - pad * 2, 58, 4);
-    let y = pad + 52 + titleLines * 58 + 18;
+    const titleLines = wrapText(
+        ctx,
+        title,
+        pad,
+        pad + TITLE_TOP_OFFSET,
+        width - pad * 2,
+        TITLE_LINE_HEIGHT,
+        TITLE_MAX_LINES,
+    );
+    let y = pad + TITLE_TOP_OFFSET + titleLines * TITLE_LINE_HEIGHT + TITLE_BOTTOM_GAP;
 
     const excerpt = excerptForCard(article);
     if (excerpt) {
         ctx.fillStyle = '#cbd5e1';
         ctx.font = '28px system-ui, -apple-system, Segoe UI, sans-serif';
-        const exLines = wrapText(ctx, excerpt, pad, y + 30, width - pad * 2, 40, 4);
-        y += 30 + exLines * 40 + 24;
+        const exLines = wrapText(
+            ctx,
+            excerpt,
+            pad,
+            y + EXCERPT_TOP_GAP,
+            width - pad * 2,
+            EXCERPT_LINE_HEIGHT,
+            EXCERPT_MAX_LINES,
+        );
+        y += EXCERPT_TOP_GAP + exLines * EXCERPT_LINE_HEIGHT + EXCERPT_BOTTOM_GAP;
     }
 
     const source = domainOf(article.link) || article.author || '';
@@ -123,13 +152,13 @@ export async function renderQuoteCard(article: Article, link?: string): Promise<
     const meta = [source, date].filter(Boolean).join(' · ');
     ctx.fillStyle = '#94a3b8';
     ctx.font = '24px system-ui, -apple-system, Segoe UI, sans-serif';
-    if (meta) ctx.fillText(meta, pad, height - pad - 34);
+    if (meta) ctx.fillText(meta, pad, height - pad - META_BOTTOM_OFFSET);
 
     const href = link ?? safeCitationLink(article) ?? '';
     if (href) {
         ctx.fillStyle = '#60a5fa';
         ctx.font = '22px system-ui, -apple-system, Segoe UI, sans-serif';
-        const shown = href.length > 70 ? `${href.slice(0, 67)}…` : href;
+        const shown = href.length > HREF_MAX_CHARS ? `${href.slice(0, HREF_TRUNCATED_CHARS)}…` : href;
         ctx.fillText(shown, pad, height - pad);
     }
 

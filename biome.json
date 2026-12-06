@@ -88,6 +88,8 @@
                 "apps/football/src/**",
                 "apps/baseball/src/**",
                 "!apps/baseball/src/**/*.test.ts",
+                "apps/times-up/app/src/**",
+                "!apps/times-up/app/src/**/*.test.ts",
                 "!apps/football/src/**/*.test.ts",
                 "!apps/basketball/src/**/*.test.ts",
                 "!apps/stock-game/app/src/**/*.test.ts"

@@ -22,6 +22,8 @@ import { safeLocalStorage } from './local-storage';
 import { loadNotificationsEnabled, notificationState, type NotificationState } from './notifications';
 import { isQuietAt, loadQuietHours, minutesOfDay, type QuietHours } from './quiet-hours';
 
+const FIVE_MINUTES_MS = 300_000;
+
 export const CLUSTER_SNAPSHOT_KEY = 'times-up:cluster-alerts';
 
 /** Account-scoped snapshot key. Falls back to the base key where no account exists (tests, signed-out). */
@@ -33,7 +35,7 @@ function snapshotKey(): string {
     }
 }
 export const CLUSTER_NOTIFICATION_TAG = 'times-up-cluster-alerts';
-export const CLUSTER_CHECK_MS = 5 * 60_000;
+export const CLUSTER_CHECK_MS = FIVE_MINUTES_MS;
 export const CLUSTER_FETCH_LIMIT = 100;
 
 /** A breaking story spans this many feeds. Calibrated: ~8 of prod top-100 reach it. */

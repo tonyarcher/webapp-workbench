@@ -13,6 +13,11 @@ import { selectInteresting } from './interesting-words';
 import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from './mute-rules';
 import type { Article, Feed } from '../types';
 
+const MODEL_CHANGE_DELAY_MS = 800;
+const DATA_CHANGE_DELAY_MS = 1200;
+const VISIBILITY_DELAY_MS = 300;
+const INITIAL_REFRESH_DELAY_MS = 600;
+
 interface InterestingViewSettings {
     unreadOnly: boolean;
 }
@@ -196,22 +201,22 @@ export function scheduleInterestingCountsRefresh(opts?: { refetch?: boolean; imm
 
 function onLightModelChange() {
     // Word map/strictness/mute/shadow changed: recompute from cached batches.
-    schedule(false, 800);
+    schedule(false, MODEL_CHANGE_DELAY_MS);
 }
 
 function onStarChange() {
     // A like changed the seed set, so the next pass must fetch it again.
     invalidateStarredTitles();
-    schedule(false, 800);
+    schedule(false, MODEL_CHANGE_DELAY_MS);
 }
 
 function onDataChange() {
     // Feeds/articles/library likely changed: allow refetch (TTL still applies).
-    schedule(true, 1200);
+    schedule(true, DATA_CHANGE_DELAY_MS);
 }
 
 function onVisibility() {
-    if (document.visibilityState === 'visible') schedule(false, 300);
+    if (document.visibilityState === 'visible') schedule(false, VISIBILITY_DELAY_MS);
 }
 
 export function startInterestingCountsRefresh(): void {
@@ -229,11 +234,11 @@ export function startInterestingCountsRefresh(): void {
     unsubscribeCache = queryClient.getQueryCache().subscribe((event) => {
         if (event?.query?.queryKey?.[0] === libraryKey[0]) {
             // Library feeds/folders/counts changed; recompute (batches may still be fresh).
-            schedule(false, 800);
+            schedule(false, MODEL_CHANGE_DELAY_MS);
         }
     });
     // Initial refresh soon after startup/library paint.
-    schedule(false, 600);
+    schedule(false, INITIAL_REFRESH_DELAY_MS);
 }
 
 export function stopInterestingCountsRefresh(): void {

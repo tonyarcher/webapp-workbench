@@ -1,6 +1,8 @@
 import type { MenuAnchor } from '../feed-menu/feed-menu';
 import { setSearchQuery, setSearchScope, type SearchHost } from './article-list-search';
 
+const ANCHOR_OFFSET_PX = 6;
+
 export function onSearchQueryAction(host: SearchHost, q: string): void {
     setSearchQuery(host, q);
 }
@@ -21,7 +23,7 @@ export interface AdvancedHost {
 export function toggleAdvancedAction(host: AdvancedHost, e: Event): void {
     e.stopPropagation();
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    host.advancedAnchor = { x: rect.right, y: rect.bottom + 6 };
+    host.advancedAnchor = { x: rect.right, y: rect.bottom + ANCHOR_OFFSET_PX };
     host.advancedOpen = !host.advancedOpen;
 }
 

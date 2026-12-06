@@ -30,6 +30,9 @@ import { archiveToText, buildArchive, parseArchive } from '../../services/portab
 import { importArchive, isArchiveFile } from '../../services/archive-import';
 import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
 
+const MAX_STARRED_PAGES = 20;
+const KB_BYTES = 1024;
+
 export type ExportFormat = 'json' | 'text' | 'opml';
 
 const MIGRATE_SIZE_LIMIT = 1_800_000;
@@ -46,7 +49,7 @@ async function fetchAllStarredArticles() {
         publishedAt?: number;
     }> = [];
     let cursor: string | undefined;
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < MAX_STARRED_PAGES; i++) {
         const page = await fetchArticlesPage({ q: 'is:starred', limit: 200, ...(cursor ? { cursor } : {}) });
         for (const a of page.items)
             out.push({
@@ -302,7 +305,7 @@ async function migrate(host: FeedsHost): Promise<void> {
     const payload = buildMigratePayload(folders, feeds, articles, metaEntries);
     const json = JSON.stringify(payload);
     if (json.length > MIGRATE_SIZE_LIMIT)
-        throw new Error(`Payload too large (${Math.round(json.length / 1024)} KB). Use OPML import instead.`);
+        throw new Error(`Payload too large (${Math.round(json.length / KB_BYTES)} KB). Use OPML import instead.`);
     const result = await migrateLibrary(payload);
     host.status = `Migrated ${result.feedsAdded} feeds, ${result.foldersAdded} folders, ${result.statesQueued} states. Syncing.`;
     host.statusError = false;

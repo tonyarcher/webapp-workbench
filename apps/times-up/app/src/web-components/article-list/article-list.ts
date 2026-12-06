@@ -45,7 +45,10 @@ import {
 } from './article-list-advanced';
 import { onStarAction, onToggleDerankAction } from './article-list-star-derank';
 import {
+    DEFAULT_CARD_COLS,
     DEFAULT_PAGE_SIZE,
+    DEFAULT_VIEW_SETTINGS,
+    defineReactive,
     feedTitleOf,
     readViewSettings,
     viewKeyOf,
@@ -53,11 +56,13 @@ import {
     viewTitleOf,
     virtualizerOptionsFor,
 } from './article-list-helpers';
+import { DEFAULT_CATCH_UP_BUDGET } from '../../services/catch-up';
 import { anchor, paint as paintRegions, type Regions } from './article-list-paint';
 import { handleSlideshowUpdated, handleSlideshowWillUpdate, refreshSavedArticles } from './article-list-slideshow';
 import type { Article, ArticleSort, Feed, Folder, ListViewType, View } from '../../types';
 import { areHighlightsEnabled } from '../../services/highlights';
 import { syncHighlightsEnabled, toggleRowHighlight, type RowHighlightsHost } from './article-list-row-highlights';
+
 import { createRowExcerptObserver, observeVisibleRows } from './article-list-row-excerpts';
 import {
     applyAllViewsAction,
@@ -95,23 +100,6 @@ interface Library {
 }
 
 export { INTERESTING_BATCH } from './article-list-interesting';
-
-function defineReactive<T>(host: ArticleList, name: string, initial: T): void {
-    let current = initial;
-    Object.defineProperty(host, name, {
-        configurable: true,
-        enumerable: true,
-        get(): T {
-            return current;
-        },
-        set(next: T): void {
-            if (Object.is(current, next)) return;
-            const previous = current;
-            current = next;
-            host.requestUpdate(name, previous);
-        },
-    });
-}
 
 /** Vanilla custom element; behavior lives in typed `article-list-*` host modules. */
 export class ArticleList extends HTMLElement implements ReactiveControllerHost {
@@ -238,12 +226,12 @@ export class ArticleList extends HTMLElement implements ReactiveControllerHost {
         defineReactive(this, 'sort', 'hot' as ArticleSort);
         defineReactive(this, 'cursor', -1);
         defineReactive(this, 'listView', 'detailed' as ListViewType);
-        defineReactive(this, 'maxCardCols', 4);
-        defineReactive(this, 'cols', 3);
+        defineReactive(this, 'maxCardCols', DEFAULT_VIEW_SETTINGS.maxCardCols);
+        defineReactive(this, 'cols', DEFAULT_CARD_COLS);
         defineReactive(this, 'pageSize', DEFAULT_PAGE_SIZE);
         defineReactive(this, 'advancedOpen', false);
         defineReactive(this, 'marking', false);
-        defineReactive(this, 'catchUpBudget', 5);
+        defineReactive(this, 'catchUpBudget', DEFAULT_CATCH_UP_BUDGET);
         defineReactive(this, 'advancedAnchor', null as MenuAnchor | null);
         defineReactive(this, 'interestingStrictness', DEFAULT_INTERESTING_STRICTNESS);
         defineReactive(this, 'loadError', null as string | null);

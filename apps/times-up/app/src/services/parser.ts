@@ -9,6 +9,8 @@ import { safeHttpUrl } from './url';
 export { safeHttpUrl } from './url';
 import { firstImageUrl } from './image';
 
+const SUMMARY_MAX_CHARS = 500;
+
 function el(root: Document, name: string): Element | null {
     return root.getElementsByTagName(name)[0] ?? null;
 }
@@ -202,7 +204,7 @@ function rssItem(item: Element, fallbackPublished: number, feedTitle: string) {
         title: childText(item, 'title') || '(untitled)',
         link,
         author: rssAuthor(item),
-        summary: stripHtml(description).slice(0, 500) || undefined,
+        summary: stripHtml(description).slice(0, SUMMARY_MAX_CHARS) || undefined,
         content,
         media: parseMedia(item, link) ?? firstImageUrl(content, link),
         comments: parseCommentCount(item),
@@ -264,7 +266,7 @@ function atomEntry(entry: Element, fallbackPublished: number, feedTitle: string)
         title: childText(entry, 'title') || '(untitled)',
         link,
         author: childText(entry, 'name') || undefined,
-        summary: stripHtml(summary).slice(0, 500) || undefined,
+        summary: stripHtml(summary).slice(0, SUMMARY_MAX_CHARS) || undefined,
         content: content || summary || undefined,
         media: parseAtomMedia(entry) ?? firstImageUrl((content || summary) ?? undefined, link),
         comments: parseCommentCount(entry),

@@ -5,6 +5,10 @@ import { getFeeds, getFolders } from '../../db/db';
 import { toastInfo } from '../../services/toast';
 import type { Article } from '../../types';
 
+const MAX_SELECTION_CHARS = 120;
+const MAX_SELECTION_WORDS = 12;
+const SELECTION_OFFSET_PX = 6;
+
 /** State and handlers the term-explain actions read. The component passes itself. */
 export interface TermActionsHost {
     article: Article | null;
@@ -49,7 +53,12 @@ export function onSelectionChange(host: TermActionsHost): void {
     const inside = !!selection?.anchorNode && selection.anchorNode.getRootNode() === host.shadowRoot;
     const words = text ? text.split(/\s+/).length : 0;
     const valid =
-        inside && !!selection && !selection.isCollapsed && text.length >= 2 && text.length <= 120 && words <= 12;
+        inside &&
+        !!selection &&
+        !selection.isCollapsed &&
+        text.length >= 2 &&
+        text.length <= MAX_SELECTION_CHARS &&
+        words <= MAX_SELECTION_WORDS;
     if (!valid) {
         button.hidden = true;
         return;
@@ -57,7 +66,7 @@ export function onSelectionChange(host: TermActionsHost): void {
     const rect = selection.getRangeAt(0).getBoundingClientRect();
     button.dataset['term'] = text;
     button.style.left = `${rect.left + rect.width / 2}px`;
-    button.style.top = `${rect.bottom + 6}px`;
+    button.style.top = `${rect.bottom + SELECTION_OFFSET_PX}px`;
     button.hidden = false;
 }
 

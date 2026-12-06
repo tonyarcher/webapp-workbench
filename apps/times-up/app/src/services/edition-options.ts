@@ -1,6 +1,10 @@
 import type { EditionSection } from '../types';
 import { getScopedItem, setScopedItem } from './account-scope';
 
+const DAY_WINDOW_HOURS = 24;
+const TWO_DAY_WINDOW_HOURS = 48;
+const WEEK_WINDOW_HOURS = 168;
+
 /**
  * Front Page edition options. windowHours/sectionCount shape the next server
  * build; the four weights re-sort the served sections instantly on the
@@ -29,7 +33,7 @@ export const DEFAULT_EDITION_OPTIONS: EditionOptions = {
     showFactCheck: true,
 };
 
-export const EDITION_WINDOW_HOURS_OPTIONS = [24, 48, 168] as const;
+export const EDITION_WINDOW_HOURS_OPTIONS = [DAY_WINDOW_HOURS, TWO_DAY_WINDOW_HOURS, WEEK_WINDOW_HOURS] as const;
 export const EDITION_SECTION_COUNT_MIN = 1;
 export const EDITION_SECTION_COUNT_MAX = 12;
 

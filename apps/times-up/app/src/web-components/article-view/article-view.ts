@@ -24,7 +24,7 @@ import {
 import { fetchArticleCluster } from '../../services/api-clusters';
 import type { Article, AskResult, Board, RowHighlight } from '../../types';
 import { stripTags } from '../../util';
-import { articleKeywords } from './article-view-helpers';
+import { PERCENT, articleKeywords } from './article-view-helpers';
 import { recordUsage } from '../../services/usage';
 import { snoozeArticle, snoozeUntil, type SnoozeWindow } from '../../services/snooze';
 import { renderBoardPicker, renderSpeedReadOverlay } from './article-view-overlays';
@@ -55,6 +55,7 @@ import {
 } from '../../services/reading-depth';
 import { buildTermsSection } from './article-view-terms';
 import { ArticleClusterState, buildClusterLine } from './article-view-cluster';
+
 import {
     onStar as onStarAction,
     onDerank as onDerankAction,
@@ -83,6 +84,7 @@ import {
     ensureExplainButton as ensureExplainButtonAction,
     onSelectionChange as onSelectionChangeAction,
 } from './article-view-explain';
+const OLDER_ARTICLE_THRESHOLD_MS = 31_536_000_000;
 
 export class ArticleView extends HTMLElement {
     static styles = { cssText: styles };
@@ -96,7 +98,7 @@ export class ArticleView extends HTMLElement {
         this._article = value;
         if (value?.published) {
             const ageMs = Date.now() - new Date(value.published).getTime();
-            if (ageMs > 365 * 24 * 60 * 60 * 1000) recordUsage('older_article_opened');
+            if (ageMs > OLDER_ARTICLE_THRESHOLD_MS) recordUsage('older_article_opened');
         }
         this.onArticleChanged();
         this.paint();
@@ -410,7 +412,7 @@ export class ArticleView extends HTMLElement {
         const progress = el('div', 'read-progress');
         progress.setAttribute('aria-hidden', 'true');
         const progressSpan = el('span');
-        progressSpan.style.width = `${Math.round(this.readProgress * 100)}%`;
+        progressSpan.style.width = `${Math.round(this.readProgress * PERCENT)}%`;
         progress.appendChild(progressSpan);
         nodes.push(progress);
         nodes.push(...this.buildToolbar(a, link));
@@ -478,7 +480,7 @@ export class ArticleView extends HTMLElement {
     private updateProgressBar(): void {
         const span = this.root?.querySelector('.read-progress span');
         if (span instanceof HTMLElement) {
-            span.style.width = `${Math.round(this.readProgress * 100)}%`;
+            span.style.width = `${Math.round(this.readProgress * PERCENT)}%`;
         }
     }
 

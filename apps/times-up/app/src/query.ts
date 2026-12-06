@@ -4,6 +4,8 @@ import { getDb, getSavedArticles } from './db/db';
 import { authEpoch } from './services/auth';
 import type { Article, Feed, Folder, SavedArticleSnapshot, SavedSearch } from './types';
 
+const FIVE_MINUTES_MS = 300_000;
+
 export interface ReactiveController {
     hostConnected?(): void;
     hostDisconnected?(): void;
@@ -22,7 +24,7 @@ export const queryClient = new QueryClient({
     defaultOptions: {
         queries: {
             staleTime: 30_000,
-            gcTime: 5 * 60_000,
+            gcTime: FIVE_MINUTES_MS,
             // No refetch on focus: switching windows or devtools panes used
             // to re-fire every active query and look like constant polling.
             // Freshness still comes from the 60s library/counts interval,
@@ -89,7 +91,7 @@ export function unreadTitle(totalUnread: number): string {
  * so background refetches reuse counts younger than this. Mutations that
  * change read state call bustCounts() first so the next refetch is exact.
  */
-export const COUNTS_STALE_MS = 5 * 60_000;
+export const COUNTS_STALE_MS = FIVE_MINUTES_MS;
 let lastCountsAt = 0;
 let fetchSeq = 0;
 let countsChangingUntil = 0;

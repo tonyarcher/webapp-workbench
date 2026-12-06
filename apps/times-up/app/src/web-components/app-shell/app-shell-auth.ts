@@ -30,6 +30,8 @@ import { clearCatchUpUndo } from '../../services/catch-up';
 import { invalidateStarredTitles } from '../../services/interesting-starred';
 import { forgetLearning } from '../../services/interesting-settings';
 
+const TOAST_DURATION_MS = 6000;
+
 export interface AppShellAuthHost {
     authed: boolean;
     username: string | null;
@@ -248,7 +250,7 @@ export function syncToastTimers(host: AppShellAuthHost, dismissToast: (id: numbe
             setTimeout(() => {
                 host.toastTimers.delete(id);
                 dismissToast(id);
-            }, 6000),
+            }, TOAST_DURATION_MS),
         );
     }
 }

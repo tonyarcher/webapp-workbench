@@ -3,6 +3,8 @@ import { searchLocalCorpus } from '../../services/offline-search';
 import type { Article } from '../../types';
 import styles from './search-view.css?inline';
 
+const MAX_SEARCH_RESULTS = 50;
+
 export class SearchView extends HTMLElement {
     private query = '';
     private results: Article[] = [];
@@ -35,7 +37,7 @@ export class SearchView extends HTMLElement {
             this.results = page.items;
         } catch {
             try {
-                this.results = (await searchLocalCorpus(q)).slice(0, 50);
+                this.results = (await searchLocalCorpus(q)).slice(0, MAX_SEARCH_RESULTS);
             } catch {
                 this.results = [];
             }

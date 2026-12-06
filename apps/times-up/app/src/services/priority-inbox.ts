@@ -4,15 +4,22 @@
 
 import type { Article } from '../types';
 
+const MS_PER_SECOND = 1000;
+const DEFAULT_AGE_DAYS = 30;
+const RECENCY_DECAY_DAYS = 3;
+const INTEREST_WEIGHT = 0.45;
+const WORTHY_WEIGHT = 0.35;
+const RECENCY_WEIGHT = 0.2;
+
 export const PRIORITY_THRESHOLD = 0.55;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * MS_PER_SECOND;
 
 export function priorityScore(article: Article, now = Date.now()): number {
     const interest = article.scores?.interest ?? 0;
     const worthy = article.scores?.worthy ?? 0;
-    const ageDays = article.published ? Math.max(0, now - article.published) / DAY_MS : 30;
-    const recency = Math.exp(-ageDays / 3);
-    return 0.45 * interest + 0.35 * worthy + 0.2 * recency;
+    const ageDays = article.published ? Math.max(0, now - article.published) / DAY_MS : DEFAULT_AGE_DAYS;
+    const recency = Math.exp(-ageDays / RECENCY_DECAY_DAYS);
+    return INTEREST_WEIGHT * interest + WORTHY_WEIGHT * worthy + RECENCY_WEIGHT * recency;
 }
 
 export function isPriorityArticle(article: Article, now = Date.now()): boolean {

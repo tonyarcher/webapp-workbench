@@ -7,6 +7,8 @@
  */
 import type { Article } from '../types';
 
+const MAX_MATCHED_LABEL_CHARS = 80;
+
 export type CorrectionKind = 'retraction' | 'correction' | 'clarification' | 'update';
 
 export interface CorrectionSignal {
@@ -42,7 +44,12 @@ export function detectCorrection(article: Pick<Article, 'title' | 'summary'>): C
     for (const [kind, pattern] of KINDS) {
         for (const field of fields) {
             const matched = field.match(pattern)?.[0];
-            if (matched) return { kind, label: CORRECTION_LABELS[kind], matched: matched.trim().slice(0, 80) };
+            if (matched)
+                return {
+                    kind,
+                    label: CORRECTION_LABELS[kind],
+                    matched: matched.trim().slice(0, MAX_MATCHED_LABEL_CHARS),
+                };
         }
     }
     return null;

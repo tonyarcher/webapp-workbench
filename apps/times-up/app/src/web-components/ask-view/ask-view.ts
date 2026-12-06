@@ -3,6 +3,8 @@ import { buildAskRequest, syncedScopeId, type AskScopeKind } from '../../service
 import type { AskResult, Board, Feed, Folder } from '../../types';
 import styles from './ask-view.css?inline';
 
+const PERCENT = 100;
+
 const SCOPE_KINDS: Array<{ kind: AskScopeKind; label: string }> = [
     { kind: 'all', label: 'Everything' },
     { kind: 'folder', label: 'Folder' },
@@ -271,7 +273,7 @@ export class AskView extends HTMLElement {
         const metaParts: string[] = [];
         if (result.feedTitle) metaParts.push(result.feedTitle);
         if (result.publishedAt) metaParts.push(new Date(result.publishedAt).toLocaleDateString());
-        metaParts.push(`${Math.round(result.score * 100)}% match`);
+        metaParts.push(`${Math.round(result.score * PERCENT)}% match`);
         item.appendChild(this.node('p', 'meta', metaParts.join(' · ')));
         item.appendChild(this.node('p', 'text', result.text));
         return item;

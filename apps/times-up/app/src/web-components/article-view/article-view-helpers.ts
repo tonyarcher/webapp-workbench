@@ -7,6 +7,15 @@ import type { Article, RowHighlight } from '../../types';
 import type { ShareTarget } from '../../services/share';
 import { copyImageBlob, downloadBlob, formatMarkdownCitation, renderQuoteCard } from '../../services/citation';
 
+const INTEREST_WEIGHT = 0.6;
+const WORTHY_WEIGHT = 0.4;
+const WORTH_IT_THRESHOLD = 0.7;
+const SKIP_THRESHOLD = 0.3;
+export const PERCENT = 100;
+const MAX_LEARNED_WORDS = 4;
+const SPAM_THRESHOLD = 0.5;
+const MAX_QUOTE_FILENAME_CHARS = 40;
+
 export function articleKeywords(article: Article): ArticleKeyword[] {
     return articleKeywordsOf(article.title, article.summary, article.content, loadWordMap());
 }
@@ -16,24 +25,24 @@ export function worthMinutesVerdict(article: Article): { verdict: string; why: s
     const minutes = readMinutes(article.content, article.summary, article.bodyWords);
     const interest = article.scores?.interest ?? 0;
     const worthy = article.scores?.worthy ?? 0;
-    const score = interest * 0.6 + worthy * 0.4;
+    const score = interest * INTEREST_WEIGHT + worthy * WORTHY_WEIGHT;
     let verdict = 'Maybe';
-    if (score >= 0.7) verdict = 'Worth it';
-    else if (score < 0.3) verdict = 'Skip';
-    const why = `Read time ${minutes} min; interest ${(interest * 100).toFixed(0)}%; worthiness ${(worthy * 100).toFixed(0)}%.`;
+    if (score >= WORTH_IT_THRESHOLD) verdict = 'Worth it';
+    else if (score < SKIP_THRESHOLD) verdict = 'Skip';
+    const why = `Read time ${minutes} min; interest ${(interest * PERCENT).toFixed(0)}%; worthiness ${(worthy * PERCENT).toFixed(0)}%.`;
     return { verdict, why };
 }
 export function whyLineFor(result: RowHighlight, keywords: ArticleKeyword[], article: Article | null): string {
     const parts: string[] = [];
     const learned = keywords
         .filter((k) => k.score !== 0)
-        .slice(0, 4)
+        .slice(0, MAX_LEARNED_WORDS)
         .map((k) => `${k.word} ${k.score > 0 ? '+' : ''}${k.score}`);
     if (learned.length) parts.push(`learned: ${learned.join(', ')}`);
     if (result.interesting !== null && result.interesting !== undefined) {
-        parts.push(`Jev interest ${Math.round(result.interesting * 100)}%`);
+        parts.push(`Jev interest ${Math.round(result.interesting * PERCENT)}%`);
     }
-    if (result.spam != null && result.spam >= 0.5) parts.push('looks like boilerplate');
+    if (result.spam != null && result.spam >= SPAM_THRESHOLD) parts.push('looks like boilerplate');
     const minutes = readMinutes(article?.content ?? '', article?.summary, article?.bodyWords);
     if (minutes > 0) parts.push(`${minutes} min read`);
     return parts.join(' · ') || 'selected key excerpts';
@@ -284,7 +293,7 @@ export async function copyQuoteCard(a: Article, link: string): Promise<void> {
             (a.title || 'quote')
                 .replace(/[^a-z0-9]+/gi, '-')
                 .replace(/^-+|-+$/g, '')
-                .slice(0, 40) || 'quote'
+                .slice(0, MAX_QUOTE_FILENAME_CHARS) || 'quote'
         }.png`;
         downloadBlob(blob, name);
         noteShare(a.id, a.title);

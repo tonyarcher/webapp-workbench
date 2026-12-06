@@ -4,6 +4,8 @@
 const FOCUS_CLASS = 'focus-mode';
 const ACTIVE_CLASS = 'focus-active';
 
+const READING_LINE_MAX_PX = 180;
+const READING_LINE_FRACTION = 0.3;
 export class ArticleFocus {
     private active: HTMLElement | null = null;
     private frame: number | null = null;
@@ -59,7 +61,7 @@ export class ArticleFocus {
         const first = blocks[0];
         if (!first) return;
         const top = this.host.getBoundingClientRect().top;
-        const readingLine = top + Math.min(180, this.host.clientHeight * 0.3);
+        const readingLine = top + Math.min(READING_LINE_MAX_PX, this.host.clientHeight * READING_LINE_FRACTION);
         let best = first;
         let distance = Number.POSITIVE_INFINITY;
         for (const block of blocks) {

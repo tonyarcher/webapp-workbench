@@ -6,6 +6,8 @@ import { readMinutes } from '../../util';
 import type { Article } from '../../types';
 import styles from './stats-view.css?inline';
 
+const PERCENT = 100;
+
 export class StatsView extends HTMLElement {
     private articles: Article[] = [];
     private loading = true;
@@ -99,7 +101,7 @@ export class StatsView extends HTMLElement {
             const streak = loadFocusStreak();
             const cards = [
                 { label: 'Minutes read', value: String(this.totalMinutes) },
-                { label: 'Finish rate', value: `${Math.round(this.finishRate * 100)}%` },
+                { label: 'Finish rate', value: `${Math.round(this.finishRate * PERCENT)}%` },
                 { label: 'Articles read', value: `${this.readArticles.length} / ${this.articles.length}` },
                 { label: 'Focus streak', value: String(streak.kept) },
             ];

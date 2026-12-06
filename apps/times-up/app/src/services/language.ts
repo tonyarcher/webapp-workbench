@@ -1,10 +1,12 @@
+const SAMPLE_MAX_CHARS = 500;
+const LATIN_MAJORITY_RATIO = 0.5;
 export function detectLanguage(text: string): string {
-    const sample = text.slice(0, 500);
+    const sample = text.slice(0, SAMPLE_MAX_CHARS);
     if (!sample) return 'en';
     const latin = (sample.match(/[a-zA-Z]/g) || []).length;
     const total = sample.replace(/\s/g, '').length || 1;
     const ratio = latin / total;
-    if (ratio < 0.5) {
+    if (ratio < LATIN_MAJORITY_RATIO) {
         // Non-Latin script; crude bucketing
         if (/[а-яА-Я]/.test(sample)) return 'ru';
         if (/[一-龯]/.test(sample)) return 'zh';

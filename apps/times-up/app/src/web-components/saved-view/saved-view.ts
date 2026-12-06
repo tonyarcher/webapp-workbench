@@ -8,6 +8,10 @@ import { savedSnapshotToArticle } from '../../services/saved-queue';
 import type { Article, SavedArticleSnapshot } from '../../types';
 import styles from './saved-view.css?inline';
 
+const MIB_BYTES = 1024;
+const DECIMAL_MB_BYTES = 1_000_000;
+const ITEMS_PER_BATCH = 6;
+
 export class SavedView extends HTMLElement {
     private items: SavedArticleSnapshot[] = [];
     private storageEstimate: { usage: number; quota: number } | null = null;
@@ -146,8 +150,8 @@ export class SavedView extends HTMLElement {
     }
 
     private storageLine(): string {
-        const used = this.storageEstimate ? this.storageEstimate.usage / 1024 / 1024 : 0;
-        const packed = this.packBytes() / 1024 / 1024;
+        const used = this.storageEstimate ? this.storageEstimate.usage / MIB_BYTES / MIB_BYTES : 0;
+        const packed = this.packBytes() / MIB_BYTES / MIB_BYTES;
         return `${used.toFixed(1)} MB used · pack ${packed.toFixed(1)} MB`;
     }
 
@@ -227,7 +231,7 @@ export class SavedView extends HTMLElement {
         section.appendChild(bar);
         const cap = document.createElement('p');
         cap.className = 'pack-cap';
-        cap.textContent = `Evicts oldest-packed first past ${(manifest.capBytes / 1000000).toFixed(0)} MB.`;
+        cap.textContent = `Evicts oldest-packed first past ${(manifest.capBytes / DECIMAL_MB_BYTES).toFixed(0)} MB.`;
         section.appendChild(cap);
         return section;
     }
@@ -264,9 +268,9 @@ export class SavedView extends HTMLElement {
     private async exportNotes() {
         const items = this.items;
         const articles: Article[] = [];
-        for (let i = 0; i < items.length; i += 6) {
+        for (let i = 0; i < items.length; i += ITEMS_PER_BATCH) {
             const batch = await Promise.all(
-                items.slice(i, i + 6).map(async (s) => {
+                items.slice(i, i + ITEMS_PER_BATCH).map(async (s) => {
                     const article = savedSnapshotToArticle(s);
                     if (!article.content && article.snapshotSource?.kind === 'saved') {
                         try {

@@ -51,6 +51,8 @@ import { STAR_WORD_WEIGHT } from './services/interesting-words';
 import { queueOrReport } from './services/outbox';
 import { isSharedSnapshotId } from './services/shared-links';
 
+const STARRED_AFFINITY_SCORE = 4;
+
 // Elevator-button coalescing for refreshes: mashing Refresh joins the
 // in-flight job rather than spawning a second sync.
 const allSyncs = createCoalescer<string, { queued: number }>();
@@ -365,7 +367,7 @@ export async function toggleStar(articleId: string, nowStarred: boolean): Promis
             return false;
         }
     }
-    if (nowStarred) void recordAffinity(articleId, 4).catch(() => {});
+    if (nowStarred) void recordAffinity(articleId, STARRED_AFFINITY_SCORE).catch(() => {});
     // Teach the shadow word map from the toggled title when it is visible in
     // a cached page; the folder filter merges uncounted page stars from its
     // own batch for the rest.
@@ -404,7 +406,7 @@ export async function bulkStar(items: Array<{ id: string; title: string }>): Pro
     }
     const teach = isSignalEnabled('star');
     for (const item of items) {
-        void recordAffinity(item.id, 4).catch(() => {});
+        void recordAffinity(item.id, STARRED_AFFINITY_SCORE).catch(() => {});
         if (teach) adjustWordMap(item.title, STAR_WORD_WEIGHT, item.id);
     }
     invalidateStarredTitles();

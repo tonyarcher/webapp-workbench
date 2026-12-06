@@ -2,14 +2,33 @@ import { elementScroll, observeElementOffset, observeElementRect, type Virtualiz
 import { getScopedItem, removeScopedItem, setScopedItem } from '../../services/account-scope';
 import type { ArticleSort, Feed, Folder, ListViewType, View } from '../../types';
 
+const FIVE_PER_PAGE = 5;
+const TEN_PER_PAGE = 10;
+const TWENTY_PER_PAGE = 20;
+const FIFTY_PER_PAGE = 50;
+const HUNDRED_PER_PAGE = 100;
+const FIVE_HUNDRED_PER_PAGE = 500;
+const MAX_CARD_COLS = 6;
+const MINUTE_MS = 60_000;
+const HEADLINE_ROW_HEIGHT = 46;
+const STANDARD_ROW_HEIGHT = 82;
+
 export const DEFAULT_PAGE_SIZE = 50;
-export const PAGE_SIZES = [5, 10, 20, 50, 100, 500] as const;
+export const PAGE_SIZES = [
+    FIVE_PER_PAGE,
+    TEN_PER_PAGE,
+    TWENTY_PER_PAGE,
+    FIFTY_PER_PAGE,
+    HUNDRED_PER_PAGE,
+    FIVE_HUNDRED_PER_PAGE,
+] as const;
 export const VIEW_SETTINGS_KEY = 'times-up:view-settings';
 export const DEFAULT_VIEW_SETTINGS_KEY = 'times-up:default-view-settings';
 export const CARD_MIN_WIDTH = 240;
 export const CARD_HEIGHT = 470;
 export const CARD_ROW_GAP = 32;
 export const CARD_ROW_HEIGHT = CARD_HEIGHT + CARD_ROW_GAP;
+export const DEFAULT_CARD_COLS = 3;
 
 export interface ViewSettings {
     listView: ListViewType;
@@ -48,7 +67,7 @@ export function normalizeViewSettings(input: Partial<ViewSettings> | null | unde
         input?.sort === 'newest' || input?.sort === 'oldest' || input?.sort === 'need' ? input.sort : 'hot';
     const maxCardCols =
         typeof input?.maxCardCols === 'number'
-            ? Math.min(6, Math.max(2, Math.round(input.maxCardCols)))
+            ? Math.min(MAX_CARD_COLS, Math.max(2, Math.round(input.maxCardCols)))
             : DEFAULT_VIEW_SETTINGS.maxCardCols;
     return {
         listView,
@@ -181,7 +200,7 @@ export function freshestFetchAt(view: View, library: { feeds: Feed[] } | undefin
  */
 export function describeFreshness(fetchedAt: number | null, now: number): string {
     if (fetchedAt === null) return '';
-    const minutes = Math.floor(Math.max(0, now - fetchedAt) / 60_000);
+    const minutes = Math.floor(Math.max(0, now - fetchedAt) / MINUTE_MS);
     if (minutes < 1) return 'Updated just now';
     if (minutes < 60) return `Updated ${minutes}m ago`;
     const hours = Math.floor(minutes / 60);
@@ -266,7 +285,8 @@ export function virtualizerOptionsFor(host: {
     return {
         count: cards ? Math.max(1, Math.ceil(host.items.length / Math.max(1, host.cols))) : host.items.length,
         getScrollElement: () => host.scrollElRef.value ?? null,
-        estimateSize: () => (cards ? CARD_ROW_HEIGHT : host.listView === 'headline' ? 46 : 82),
+        estimateSize: () =>
+            cards ? CARD_ROW_HEIGHT : host.listView === 'headline' ? HEADLINE_ROW_HEIGHT : STANDARD_ROW_HEIGHT,
         getItemKey: (index: number) => (cards ? `row:${index}` : (host.items[index]?.id ?? index)),
         overscan: 8,
         scrollEndThreshold: 300,
@@ -288,4 +308,26 @@ function measureRow(
     const height = element.offsetHeight;
     if (height > 0) return height;
     return instance.options.estimateSize(instance.indexFromElement(element));
+}
+
+/** Define a reactive accessor on a Lit host without a class field. */
+export function defineReactive<T>(
+    host: { requestUpdate(name: string, previous: T): void },
+    name: string,
+    initial: T,
+): void {
+    let current = initial;
+    Object.defineProperty(host, name, {
+        configurable: true,
+        enumerable: true,
+        get(): T {
+            return current;
+        },
+        set(next: T): void {
+            if (Object.is(current, next)) return;
+            const previous = current;
+            current = next;
+            host.requestUpdate(name, previous);
+        },
+    });
 }

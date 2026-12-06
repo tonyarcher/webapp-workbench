@@ -18,10 +18,12 @@ import { safeLocalStorage } from './local-storage';
 import { loadNotificationsEnabled, notificationState, showNotification, type NotificationState } from './notifications';
 import { isQuietAt, loadQuietHours, minutesOfDay, type QuietHours } from './quiet-hours';
 
+const FIVE_MINUTES_MS = 300_000;
+
 export const ALERT_SNAPSHOT_KEY = 'times-up:alert-hits';
 export const ALERT_NOTIFICATION_TAG = 'times-up-alerts';
 export const ALERTS_ROUTE = '/alerts';
-export const ALERT_CHECK_MS = 5 * 60_000;
+export const ALERT_CHECK_MS = FIVE_MINUTES_MS;
 
 /** Unread hit count per alert id. Counts only, never article ids. */
 export type AlertHitCounts = Record<string, number>;

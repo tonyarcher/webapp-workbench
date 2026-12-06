@@ -2,12 +2,15 @@ import { detectCorrection } from '../../services/corrections';
 import type { AskResult } from '../../types';
 import { el } from './article-view-dom';
 
+const COMPANION_SEED_WORDS = 3;
+const PERCENT = 100;
+
 /** Seed query for related coverage: top article keywords beat the full title, whose rare words rarely all co-occur in another row. */
 export function companionSeedQuestion(title: string | undefined, keywordWords: readonly string[]): string {
     const seeded = keywordWords
         .map((w) => w.trim())
         .filter(Boolean)
-        .slice(0, 3)
+        .slice(0, COMPANION_SEED_WORDS)
         .join(' ');
     return seeded || (title ?? '').trim();
 }
@@ -69,7 +72,7 @@ function buildItem(host: CompanionHost, result: AskResult): HTMLLIElement {
     const metaParts: string[] = [];
     if (result.feedTitle) metaParts.push(result.feedTitle);
     if (result.publishedAt) metaParts.push(new Date(result.publishedAt).toLocaleDateString());
-    metaParts.push(`${Math.round(result.score * 100)}% match`);
+    metaParts.push(`${Math.round(result.score * PERCENT)}% match`);
     item.appendChild(el('p', 'companion-meta', metaParts.join(' · ')));
     item.appendChild(el('blockquote', undefined, result.text));
     return item;

@@ -1,6 +1,10 @@
 import type { Article } from '../types';
 import { stripTags } from '../util';
 
+const MIN_SENTENCE_CHARS = 30;
+const MAX_SENTENCE_CHARS = 320;
+const MAX_GLOSSARY_HITS = 3;
+
 export function extractTerms(text: string): string[] {
     const acronyms = text.match(/\b[A-Z]{2,6}\b/g) ?? [];
     const unique = [...new Set(acronyms)];
@@ -85,7 +89,7 @@ function splitSentences(text: string): string[] {
         .replace(/\s+/g, ' ')
         .split(/(?<=[.!?])\s+(?=[A-Z0-9"\u201c])/)
         .map((s) => s.trim())
-        .filter((s) => s.length >= 30 && s.length <= 320);
+        .filter((s) => s.length >= MIN_SENTENCE_CHARS && s.length <= MAX_SENTENCE_CHARS);
 }
 
 function classifySentence(sentence: string, term: string): GlossaryHitKind | null {
@@ -138,7 +142,7 @@ export function findDefinitions(term: string, articles: Article[], excludeArticl
         if (seen.has(hit.text)) continue;
         seen.add(hit.text);
         out.push(hit);
-        if (out.length >= 3) break;
+        if (out.length >= MAX_GLOSSARY_HITS) break;
     }
     return out;
 }

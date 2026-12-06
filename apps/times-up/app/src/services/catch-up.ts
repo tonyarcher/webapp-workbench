@@ -5,7 +5,17 @@
 import { getScopedItem, setScopedItem } from './account-scope';
 import type { View } from '../types';
 
-export const CATCH_UP_BUDGETS = [5, 10, 15, 30] as const;
+const CATCH_UP_BUDGET_5_MINUTES = 5;
+const CATCH_UP_BUDGET_10_MINUTES = 10;
+const CATCH_UP_BUDGET_15_MINUTES = 15;
+const CATCH_UP_BUDGET_30_MINUTES = 30;
+
+export const CATCH_UP_BUDGETS = [
+    CATCH_UP_BUDGET_5_MINUTES,
+    CATCH_UP_BUDGET_10_MINUTES,
+    CATCH_UP_BUDGET_15_MINUTES,
+    CATCH_UP_BUDGET_30_MINUTES,
+] as const;
 export const DEFAULT_CATCH_UP_BUDGET = 5;
 
 export interface CatchUpUndo {

@@ -3,6 +3,8 @@ import { fetchArticleNote, saveArticleNote, NoteConflictError } from '../../serv
 import { el } from './article-view-dom';
 import type { Article } from '../../types';
 
+const NOTE_FIELD_ROWS = 4;
+
 /** Note state and handlers the section builder reads. */
 export interface ArticleNoteHost {
     articleNoteBody: string;
@@ -35,7 +37,7 @@ export function buildNoteSection(host: ArticleNoteHost, a: Article): Node[] {
     section.setAttribute('aria-label', 'Your note');
     section.appendChild(el('h2', undefined, 'Your note'));
     const field = el('textarea', 'note-input') as HTMLTextAreaElement;
-    field.rows = 4;
+    field.rows = NOTE_FIELD_ROWS;
     field.placeholder = 'Add a note…';
     field.setAttribute('aria-label', 'Your note');
     field.value = host.articleNoteBody;

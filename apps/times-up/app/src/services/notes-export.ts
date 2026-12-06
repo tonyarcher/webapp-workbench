@@ -1,6 +1,8 @@
 import type { Article } from '../types';
 import { domainOf, stripTags } from '../util';
 
+const MAX_EXPORT_CONTENT_CHARS = 500;
+
 export type NotesFormat = 'obsidian' | 'notion' | 'bear' | 'generic';
 
 export interface NotesExportOptions {
@@ -35,7 +37,7 @@ export function buildNotesExport(articles: Article[], options: NotesExportOption
         if (a.link) lines.push(`\n${link}`);
         lines.push('');
         if (a.summary) lines.push(a.summary);
-        if (a.content) lines.push(stripTags(a.content).slice(0, 500));
+        if (a.content) lines.push(stripTags(a.content).slice(0, MAX_EXPORT_CONTENT_CHARS));
         lines.push('');
         if (format === 'bear') lines.push('#times-up #reading');
         lines.push('');

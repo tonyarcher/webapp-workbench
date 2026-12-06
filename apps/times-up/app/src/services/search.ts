@@ -10,6 +10,14 @@ import { getScopedItem, removeScopedItem, setScopedItem } from './account-scope'
 import { filterMutedArticles, loadMuteRules } from './mute-rules';
 import { parseVideo } from './video';
 
+const IES_STEM_MIN_LENGTH = 4;
+const IES_SUFFIX_LENGTH = 3;
+const Y_STEM_MIN_LENGTH = 3;
+const ES_STEM_MIN_LENGTH = 4;
+const S_STEM_MIN_LENGTH = 3;
+const TITLE_MATCH_WEIGHT = 5;
+const FEED_MATCH_WEIGHT = 4;
+
 export interface SearchScope {
     kind: 'all' | 'folder' | 'feed';
     id?: string | undefined;
@@ -160,10 +168,12 @@ function haystack(article: Article, feedTitle: string | undefined): string {
 
 function tokenVariants(token: string): string[] {
     const variants = [token];
-    if (token.endsWith('ies') && token.length > 4) variants.push(`${token.slice(0, -3)}y`);
-    if (token.endsWith('y') && token.length > 3) variants.push(`${token.slice(0, -1)}ies`);
-    if (token.endsWith('es') && token.length > 4) variants.push(token.slice(0, -2));
-    if (token.endsWith('s') && !token.endsWith('ss') && token.length > 3) variants.push(token.slice(0, -1));
+    if (token.endsWith('ies') && token.length > IES_STEM_MIN_LENGTH)
+        variants.push(`${token.slice(0, -IES_SUFFIX_LENGTH)}y`);
+    if (token.endsWith('y') && token.length > Y_STEM_MIN_LENGTH) variants.push(`${token.slice(0, -1)}ies`);
+    if (token.endsWith('es') && token.length > ES_STEM_MIN_LENGTH) variants.push(token.slice(0, -2));
+    if (token.endsWith('s') && !token.endsWith('ss') && token.length > S_STEM_MIN_LENGTH)
+        variants.push(token.slice(0, -1));
     if (!token.endsWith('s') && token.length > 2) variants.push(`${token}s`);
     return variants;
 }
@@ -271,8 +281,8 @@ export function searchArticlesWithMeta(query: string, corpus: SearchCorpus): Sea
                 allMatch = false;
                 break;
             }
-            if (fieldScore(title, token)) score += 5;
-            if (fieldScore(feedName, token)) score += 4;
+            if (fieldScore(title, token)) score += TITLE_MATCH_WEIGHT;
+            if (fieldScore(feedName, token)) score += FEED_MATCH_WEIGHT;
             if (fieldScore(author, token)) score += 2;
             score += 1;
         }

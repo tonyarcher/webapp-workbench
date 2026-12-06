@@ -6,6 +6,9 @@
  */
 import { getScopedItem, setScopedItem } from './account-scope';
 
+const RECENT_SESSION_DAYS = 7;
+const LARGE_COUNT_THRESHOLD = 10_000;
+
 export interface ResearchSession {
     id: string;
     name: string;
@@ -86,7 +89,7 @@ export function touchSession(id: string, now = Date.now()): ResearchSession[] {
 
 function sinceLabel(savedAt: number, now: number): string {
     const dayMs = 86_400_000;
-    if (now - savedAt < 7 * dayMs) {
+    if (now - savedAt < RECENT_SESSION_DAYS * dayMs) {
         return new Date(savedAt).toLocaleDateString('en-US', { weekday: 'long' });
     }
     return new Date(savedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -98,6 +101,6 @@ export function stalenessLabel(savedAt: number, count: number | null, now = Date
     const day = sinceLabel(savedAt, now);
     if (count === 0) return `No new rows since ${day}`;
     if (count === 1) return `1 new row since ${day}`;
-    const shown = count >= 10_000 ? '10,000+' : String(count);
+    const shown = count >= LARGE_COUNT_THRESHOLD ? '10,000+' : String(count);
     return `${shown} new rows since ${day}`;
 }

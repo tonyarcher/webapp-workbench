@@ -12,13 +12,15 @@
  */
 import { fetchArticlesPage } from './api';
 
+const FIVE_MINUTES_MS = 300_000;
+
 export interface StarredSeed {
     title: string;
 }
 
 /** The server windows search at 400 rows; 200 likes is already plenty of signal. */
 const STARRED_LIMIT = 200;
-const STARRED_TTL_MS = 5 * 60_000;
+const STARRED_TTL_MS = FIVE_MINUTES_MS;
 
 export interface StarredLoader {
     /** Cached likes; `force` refetches. Never rejects: a failure returns the last list. */

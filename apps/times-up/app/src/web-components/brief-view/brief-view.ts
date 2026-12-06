@@ -26,6 +26,12 @@ import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import type { Edition, EditionExcerpt, EditionMeta, EditionSection } from '../../types';
 import styles from './brief-view.css?inline';
 
+const TOP_CLUSTER_COUNT = 20;
+const MAX_CLUSTERS_SHOWN = 5;
+const PERCENT = 100;
+const MAX_CLUSTER_ID_CHARS = 12;
+const CLUSTER_ID_PREFIX_CHARS = 8;
+
 const TIER_KEY = 'times-up:brief-tier';
 const KEY_EXCERPT_SCORE = 0.6;
 
@@ -78,7 +84,7 @@ export class BriefView extends HTMLElement {
         try {
             const [nextEditions, clusters, corrections] = await Promise.all([
                 fetchEditions(10),
-                fetchTopClusters(20),
+                fetchTopClusters(TOP_CLUSTER_COUNT),
                 fetchCorrections().catch(() => [] as CorrectionRow[]),
             ]);
             this.corrections = corrections;
@@ -192,7 +198,10 @@ export class BriefView extends HTMLElement {
               ? 'Nothing new since your last visit.'
               : `${newCount} new topic${newCount === 1 ? '' : 's'} · ${growingCount} growing.`;
         card.appendChild(document.createTextNode(text));
-        const clusters = [...this.clusterDelta.newClusters, ...this.clusterDelta.growingClusters].slice(0, 5);
+        const clusters = [...this.clusterDelta.newClusters, ...this.clusterDelta.growingClusters].slice(
+            0,
+            MAX_CLUSTERS_SHOWN,
+        );
         if (clusters.length) {
             const list = document.createElement('ul');
             list.className = 'cluster-rows';
@@ -204,7 +213,7 @@ export class BriefView extends HTMLElement {
                 label.textContent = cluster.label;
                 const meta = document.createElement('span');
                 meta.className = 'cluster-meta';
-                const growth = Math.round(cluster.growthRate * 100);
+                const growth = Math.round(cluster.growthRate * PERCENT);
                 meta.textContent = `${cluster.memberCount} sources · ${growth}% new`;
                 row.append(label, meta);
                 list.appendChild(row);
@@ -311,7 +320,7 @@ export class BriefView extends HTMLElement {
             const match = section.excerpts?.find((item) => item.articleId === id);
             if (match?.title) return match.title;
         }
-        return id.length > 12 ? `${id.slice(0, 8)}…` : id;
+        return id.length > MAX_CLUSTER_ID_CHARS ? `${id.slice(0, CLUSTER_ID_PREFIX_CHARS)}…` : id;
     }
 
     private async open(articleId: string): Promise<void> {

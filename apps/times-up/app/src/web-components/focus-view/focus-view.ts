@@ -16,6 +16,13 @@ import { isSharedSnapshotId } from '../../services/shared-links';
 import type { Article } from '../../types';
 import styles from './focus-view.css?inline';
 
+const MS_PER_SECOND = 1000;
+const TICK_INTERVAL_MS = 1000;
+const MINUTE_MS = 60_000;
+const MIN_FOCUS_MINUTES = 5;
+const DEFAULT_FOCUS_MINUTES = 15;
+const PERCENT = 100;
+
 export class FocusView extends HTMLElement {
     private session: FocusSessionState | null = null;
     private queue: Article[] = [];
@@ -63,7 +70,7 @@ export class FocusView extends HTMLElement {
             if (gen !== this.generation || !this.isConnected) return;
             const combined = uniqueArticles([...seed, ...saved, ...page.items]);
             const priorityIds = [...saved, ...seed].map((article) => article.id);
-            this.session = startFocusSession(combined, this.duration * 60_000, Date.now(), 10, priorityIds);
+            this.session = startFocusSession(combined, this.duration * MINUTE_MS, Date.now(), 10, priorityIds);
             this.queue = articlesFor(this.session, combined);
             this.startTimer();
         } catch {
@@ -105,9 +112,10 @@ export class FocusView extends HTMLElement {
         this.timer = window.setInterval(() => {
             if (!this.isConnected || !this.session) return;
             const timer = this.root?.querySelector('.timer');
-            if (timer) timer.textContent = `${Math.max(0, Math.ceil((this.session.endsAt - Date.now()) / 1000))}s`;
+            if (timer)
+                timer.textContent = `${Math.max(0, Math.ceil((this.session.endsAt - Date.now()) / MS_PER_SECOND))}s`;
             if (Date.now() >= this.session.endsAt) this.finish();
-        }, 1000);
+        }, TICK_INTERVAL_MS);
     }
 
     private clearTimer(): void {
@@ -208,7 +216,7 @@ export class FocusView extends HTMLElement {
         input.max = '60';
         input.value = String(this.duration);
         input.addEventListener('input', () => {
-            this.duration = Math.min(60, Math.max(5, Number(input.value) || 15));
+            this.duration = Math.min(60, Math.max(MIN_FOCUS_MINUTES, Number(input.value) || DEFAULT_FOCUS_MINUTES));
         });
         label.appendChild(input);
         const start = textNode('button', 'btn primary', 'Start');
@@ -221,7 +229,7 @@ export class FocusView extends HTMLElement {
     private paintRunning(body: HTMLElement): void {
         const session = this.session;
         if (!session) return;
-        const remaining = Math.max(0, Math.ceil((session.endsAt - Date.now()) / 1000));
+        const remaining = Math.max(0, Math.ceil((session.endsAt - Date.now()) / MS_PER_SECOND));
         body.appendChild(textNode('div', 'timer', `${remaining}s`));
         const progress = document.createElement('div');
         progress.className = 'progress';
@@ -232,7 +240,7 @@ export class FocusView extends HTMLElement {
         progress.setAttribute('aria-valuenow', String(session.doneIds.length));
         const bar = document.createElement('div');
         bar.className = 'bar';
-        bar.style.width = `${session.queueIds.length ? (session.doneIds.length / session.queueIds.length) * 100 : 0}%`;
+        bar.style.width = `${session.queueIds.length ? (session.doneIds.length / session.queueIds.length) * PERCENT : 0}%`;
         progress.appendChild(bar);
         body.appendChild(progress);
         const queue = document.createElement('div');

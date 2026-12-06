@@ -6,6 +6,8 @@ import { interleaveArticles } from '../../util';
 import { searchQuery } from './article-list-search';
 import type { Article, ArticleSort, Feed, View } from '../../types';
 
+const FEEDS_PER_BATCH = 12;
+
 const PRIORITY_SCAN_LIMIT = 10_000;
 
 function mergeSorted(current: Article[], incoming: Article[], sort: ArticleSort): Article[] {
@@ -78,9 +80,11 @@ async function fetchFeeds(
     pages: Map<string, Article[]>,
     lastHasMore: Map<string, boolean>,
 ) {
-    for (let i = 0; i < targets.length; i += 12) {
+    for (let i = 0; i < targets.length; i += FEEDS_PER_BATCH) {
         if (ctx.gen !== ctx.currentGen()) return;
-        await Promise.all(targets.slice(i, i + 12).map((feed) => fetchOneFeed(feed, perFeed, ctx, pages, lastHasMore)));
+        await Promise.all(
+            targets.slice(i, i + FEEDS_PER_BATCH).map((feed) => fetchOneFeed(feed, perFeed, ctx, pages, lastHasMore)),
+        );
     }
 }
 

@@ -15,6 +15,8 @@ import { isModalOpen } from '../../services/modal-guard';
 import type { Article } from '../../types';
 import { canLoadMore, loadNextPageAction } from './article-list-loading';
 
+const SLIDESHOW_AUTO_ADVANCE_MS = 12_000;
+
 export interface SlideshowHost {
     items: Article[];
     cursor: number;
@@ -215,7 +217,7 @@ export function scheduleSlideshowAuto(host: SlideshowHost): void {
         if (!host.isConnected || !host.slideshowAutoAdvance || host.listView !== 'slideshow') return;
         slideshowNext(host);
         host.requestUpdate();
-    }, 12_000);
+    }, SLIDESHOW_AUTO_ADVANCE_MS);
 }
 
 export function handleSlideshowWillUpdate(

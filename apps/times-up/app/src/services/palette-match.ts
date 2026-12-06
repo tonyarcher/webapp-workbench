@@ -4,6 +4,11 @@
  * appear in order in the target; the score rewards consecutive runs, word
  * starts, earlier matches, and shorter targets.
  */
+
+const RUN_WEIGHT = 4;
+const WORD_START_BONUS = 8;
+const SHORT_TARGET_CAP = 40;
+const EARLY_MATCH_CAP = 20;
 export interface PaletteMatch {
     score: number;
     /** Indices into the target that matched, for highlight. */
@@ -26,12 +31,12 @@ export function fuzzyScore(query: string, target: string): PaletteMatch | null {
         indices.push(ti);
         run = ti === last + 1 ? run + 1 : 1;
         const wordStart = ti === 0 || WORD_BOUNDARY.test(t[ti - 1] ?? '');
-        score += 10 + run * 4 + (wordStart ? 8 : 0);
+        score += 10 + run * RUN_WEIGHT + (wordStart ? WORD_START_BONUS : 0);
         last = ti;
         qi++;
     }
     if (qi < q.length) return null;
-    score += Math.max(0, 40 - t.length);
-    score += Math.max(0, 20 - (indices[0] ?? 0));
+    score += Math.max(0, SHORT_TARGET_CAP - t.length);
+    score += Math.max(0, EARLY_MATCH_CAP - (indices[0] ?? 0));
     return { score, indices };
 }

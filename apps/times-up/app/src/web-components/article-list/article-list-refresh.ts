@@ -4,13 +4,15 @@ import { feedsForView, viewRefreshKeyOf } from './article-list-helpers';
 import { resetList } from './article-list-loading';
 import type { Feed, View } from '../../types';
 
+const MINUTE_MS = 60_000;
+
 /**
  * How often the ingest watch re-reads the library while a refresh settles.
  * Each tick is a small folders+feeds fetch; counts stay on their own throttle.
  */
 export const INGEST_POLL_MS = 5_000;
 /** Give up waiting for the poller after this long; the button clears anyway. */
-export const INGEST_WAIT_MS = 10 * 60_000;
+export const INGEST_WAIT_MS = 10 * MINUTE_MS;
 
 /** Everything a refresh job reads and writes on the component. */
 export interface RefreshHost {

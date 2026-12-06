@@ -1,17 +1,35 @@
 import type { MenuAnchor } from '../feed-menu/feed-menu';
 import styles from './advanced-menu.css?inline';
 
-const PAGE_SIZE_OPTIONS: readonly number[] = [5, 10, 20, 50, 100, 500];
+const FIVE_PER_PAGE = 5;
+const TEN_PER_PAGE = 10;
+const TWENTY_PER_PAGE = 20;
+const FIFTY_PER_PAGE = 50;
+const HUNDRED_PER_PAGE = 100;
+const FIVE_HUNDRED_PER_PAGE = 500;
+const TWELVE_HOURS = 12;
+const THREE_DAYS = 3;
+const SEVEN_DAYS = 7;
+const THIRTY_DAYS = 30;
+
+const PAGE_SIZE_OPTIONS: readonly number[] = [
+    FIVE_PER_PAGE,
+    TEN_PER_PAGE,
+    TWENTY_PER_PAGE,
+    FIFTY_PER_PAGE,
+    HUNDRED_PER_PAGE,
+    FIVE_HUNDRED_PER_PAGE,
+];
 
 const HOUR = 3_600_000;
 
 const AGE_OPTIONS: { label: string; age: number | null }[] = [
     { label: 'Older than 1 hour', age: HOUR },
-    { label: 'Older than 12 hours', age: 12 * HOUR },
+    { label: 'Older than 12 hours', age: TWELVE_HOURS * HOUR },
     { label: 'Older than 1 day', age: 24 * HOUR },
-    { label: 'Older than 3 days', age: 3 * 24 * HOUR },
-    { label: 'Older than 7 days', age: 7 * 24 * HOUR },
-    { label: 'Older than 30 days', age: 30 * 24 * HOUR },
+    { label: 'Older than 3 days', age: THREE_DAYS * 24 * HOUR },
+    { label: 'Older than 7 days', age: SEVEN_DAYS * 24 * HOUR },
+    { label: 'Older than 30 days', age: THIRTY_DAYS * 24 * HOUR },
     { label: 'All time', age: null },
 ];
 

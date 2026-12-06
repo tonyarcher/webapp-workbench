@@ -3,6 +3,12 @@ import type { InterestImportReport } from './api-interests';
 import { loadMuteRules, type MuteRule } from './mute-rules';
 import { parseInterestReport } from './interest-report';
 
+const LEGACY_FIELD_COUNT = 4;
+const LEGACY_SITE_URL_FIELD = 2;
+const SITE_URL_FIELD = 3;
+const LEGACY_FOLDERS_FIELD = 3;
+const FOLDERS_FIELD = 4;
+
 /** D3 portable export: a JSON archive and a line-separated text mirror. */
 export const ARCHIVE_VERSION = 1;
 const CELL_ESCAPE = /\\([\\tnr|,])/g;
@@ -172,13 +178,16 @@ export function textToArchive(text: string): LibraryArchive | null {
             });
         }
         if (kind === 'feed') {
-            const legacy = fields.length === 4;
+            const legacy = fields.length === LEGACY_FIELD_COUNT;
             feeds.push({
                 id: legacy ? undefined : uncell(fields[0] ?? '') || undefined,
                 title: uncell(fields[legacy ? 0 : 1] ?? ''),
                 url: uncell(fields[legacy ? 1 : 2] ?? ''),
-                siteUrl: uncell(fields[legacy ? 2 : 3] ?? '') || undefined,
-                folders: (fields[legacy ? 3 : 4] ?? '').split('|').filter(Boolean).map(uncell),
+                siteUrl: uncell(fields[legacy ? LEGACY_SITE_URL_FIELD : SITE_URL_FIELD] ?? '') || undefined,
+                folders: (fields[legacy ? LEGACY_FOLDERS_FIELD : FOLDERS_FIELD] ?? '')
+                    .split('|')
+                    .filter(Boolean)
+                    .map(uncell),
             });
         }
         if (kind === 'search') {

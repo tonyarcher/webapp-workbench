@@ -9,6 +9,10 @@ export type TodayListView = 'medium' | 'detailed' | 'headline' | 'cards';
 
 import { scheduleSettingsPush } from './settings-push';
 
+const THREE_PER_FOLDER = 3;
+const FIVE_PER_FOLDER = 5;
+const TEN_PER_FOLDER = 10;
+
 export interface TodaySettings {
     excludedFolderIds: string[];
     perFolder: number;
@@ -17,7 +21,7 @@ export interface TodaySettings {
 }
 
 export const DEFAULT_PER_FOLDER = 5;
-export const PER_FOLDER_OPTIONS = [3, 5, 10] as const;
+export const PER_FOLDER_OPTIONS = [THREE_PER_FOLDER, FIVE_PER_FOLDER, TEN_PER_FOLDER] as const;
 export const TODAY_LIST_VIEWS = ['medium', 'detailed', 'headline', 'cards'] as const;
 
 const STORAGE_KEY = 'times-up:today-settings';

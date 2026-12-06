@@ -1,6 +1,8 @@
 import type { ArticleVideo } from '../../services/video';
 import styles from './video-header.css?inline';
 
+const MIN_POSTER_WIDTH_PX = 200;
+
 export type VideoHeaderMode = 'preview' | 'embed';
 
 export class VideoHeader extends HTMLElement {
@@ -76,7 +78,7 @@ export class VideoHeader extends HTMLElement {
     }
 
     private onPosterLoad(img: HTMLImageElement) {
-        if (img && img.naturalWidth > 0 && img.naturalWidth < 200) this.stepPoster();
+        if (img && img.naturalWidth > 0 && img.naturalWidth < MIN_POSTER_WIDTH_PX) this.stepPoster();
     }
 
     private paint() {

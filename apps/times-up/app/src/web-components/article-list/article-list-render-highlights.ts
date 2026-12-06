@@ -1,6 +1,10 @@
 import { append, el } from './article-list-dom';
 import type { RowHighlight } from '../../types';
 
+const PERCENT = 100;
+const SPAM_THRESHOLD = 0.5;
+const MIN_HIGHLIGHT_MINUTES = 4;
+
 export interface RowHighlightRenderState {
     enabled: boolean;
     open: boolean;
@@ -30,8 +34,8 @@ export function highlightArgs(host: HighlightHost, articleId: string): RowHighli
 function whyLineForRow(result: RowHighlight): string {
     const parts: string[] = [];
     if (result.interesting !== null && result.interesting !== undefined)
-        parts.push(`Jev interest ${Math.round(result.interesting * 100)}%`);
-    if (result.spam != null && result.spam >= 0.5) parts.push('looks like boilerplate');
+        parts.push(`Jev interest ${Math.round(result.interesting * PERCENT)}%`);
+    if (result.spam != null && result.spam >= SPAM_THRESHOLD) parts.push('looks like boilerplate');
     return parts.join(' · ') || 'key excerpts';
 }
 
@@ -60,7 +64,7 @@ export function renderRowHighlights(h: { loading: boolean; result: RowHighlight 
 }
 
 export function highlightToggle(minutes: number, h: RowHighlightRenderState | undefined): HTMLButtonElement | null {
-    if (!h?.enabled || minutes < 4) return null;
+    if (!h?.enabled || minutes < MIN_HIGHLIGHT_MINUTES) return null;
     const button = el('button', 'row-highlight-toggle', h.open ? 'Hide key lines' : 'Key lines');
     button.setAttribute('aria-expanded', String(h.open));
     button.addEventListener('click', h.onToggle);

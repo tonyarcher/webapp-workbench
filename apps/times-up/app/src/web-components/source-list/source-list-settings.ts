@@ -2,6 +2,8 @@ import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import { scheduleSettingsPush } from '../../services/settings-push';
 import type { FeedSort } from '../../types';
 
+const DEFAULT_SIDEBAR_WIDTH = 280;
+
 export const COLLAPSED_KEY = 'times-up:collapsed-folders';
 export const AUTO_HIDE_KEY = 'times-up:auto-hide-sidebar';
 export const SIDEBAR_WIDTH_KEY = 'times-up:sidebar-width';
@@ -87,9 +89,9 @@ export function loadSidebarWidth(): number {
     try {
         const raw = getScopedItem(SIDEBAR_WIDTH_KEY);
         const width = raw ? Number(raw) : NaN;
-        return Number.isFinite(width) ? width : 280;
+        return Number.isFinite(width) ? width : DEFAULT_SIDEBAR_WIDTH;
     } catch {
-        return 280;
+        return DEFAULT_SIDEBAR_WIDTH;
     }
 }
 

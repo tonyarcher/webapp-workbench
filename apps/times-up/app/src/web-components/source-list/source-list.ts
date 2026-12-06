@@ -46,6 +46,8 @@ import { endResize, keyResize, moveResize, startResize } from './source-list-res
 import { loadSidebarWidth, saveCollapsed, saveIgnoredFolders } from './source-list-settings';
 import { initMenuState, initViewState, reflectAttribute, reloadSyncedSettings } from './source-list-state';
 
+const HOVER_HIDE_DELAY_MS = 1500;
+
 interface Library {
     folders: Folder[];
     feeds: Feed[];
@@ -291,7 +293,7 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
         this.hideTimer = window.setTimeout(() => {
             this.hideTimer = null;
             this.hover = false;
-        }, 1500);
+        }, HOVER_HIDE_DELAY_MS);
     };
 
     onResizeStart(e: PointerEvent) {

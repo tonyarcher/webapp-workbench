@@ -1,5 +1,10 @@
 import { safeHttpUrl } from './url';
 
+const DENSITY_SCALE = 1000;
+const HASH_MULTIPLIER = 31;
+const HUE_DEGREES = 360;
+const SECONDARY_HUE_OFFSET = 42;
+
 export function firstImageUrl(html: string | undefined, base?: string): string | undefined {
     if (!html) return undefined;
     const patterns: RegExp[] = [
@@ -26,7 +31,7 @@ export function firstImageUrl(html: string | undefined, base?: string): string |
                 const desc = tokens[1] ?? '';
                 const w = /^(\d+)w$/i.exec(desc)?.[1];
                 const x = /^(\d+(?:\.\d+)?)x$/i.exec(desc)?.[1];
-                const score = w ? Number(w) : x ? Math.round(Number(x) * 1000) : 0;
+                const score = w ? Number(w) : x ? Math.round(Number(x) * DENSITY_SCALE) : 0;
                 if (score >= best) {
                     best = score;
                     bestUrl = url;
@@ -118,9 +123,9 @@ export function faviconUrl(url: string | undefined): string | undefined {
 export function cardPlaceholderStyle(article: { id: string; title: string }): string {
     let h = 0;
     const seed = article.id || article.title;
-    for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-    const hue = h % 360;
-    const hue2 = (hue + 42) % 360;
+    for (let i = 0; i < seed.length; i++) h = (h * HASH_MULTIPLIER + seed.charCodeAt(i)) >>> 0;
+    const hue = h % HUE_DEGREES;
+    const hue2 = (hue + SECONDARY_HUE_OFFSET) % HUE_DEGREES;
     return `background: linear-gradient(135deg, hsl(${hue}, 32%, 86%), hsl(${hue2}, 38%, 74%));`;
 }
 

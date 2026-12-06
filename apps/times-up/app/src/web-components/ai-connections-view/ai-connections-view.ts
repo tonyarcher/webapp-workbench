@@ -8,6 +8,8 @@ import {
 } from '../../services/api';
 import styles from './ai-connections-view.css?inline';
 
+const MAX_CLIENT_NAME_LENGTH = 80;
+
 /** One credential per AI client. The raw token is shown only when issued. */
 export class AiConnectionsView extends HTMLElement {
     private root: HTMLDivElement | null = null;
@@ -135,7 +137,7 @@ export class AiConnectionsView extends HTMLElement {
         input.type = 'text';
         input.name = 'label';
         input.required = true;
-        input.maxLength = 80;
+        input.maxLength = MAX_CLIENT_NAME_LENGTH;
         input.setAttribute('aria-label', 'Client name');
         label.appendChild(input);
         const button = document.createElement('button');

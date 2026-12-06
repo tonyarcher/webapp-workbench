@@ -1,6 +1,8 @@
 import type { FeedPreviewJson } from '../../services/api';
 import { element } from './organize-view-dom';
 
+const MAX_RECENT_ITEMS_SHOWN = 5;
+
 /** Swap a folder with its neighbour. Out-of-range moves return the same order. */
 export function movedFolderOrder(ids: readonly string[], index: number, delta: -1 | 1): string[] {
     const target = index + delta;
@@ -20,7 +22,7 @@ export function renderFeedPreview(p: FeedPreviewJson): HTMLElement {
     if (p.siteUrl) card.append(element('p', 'bundle-desc', p.siteUrl));
     if (p.recentItems.length) {
         const list = element('ul', 'bundle-feeds');
-        for (const item of p.recentItems.slice(0, 5)) {
+        for (const item of p.recentItems.slice(0, MAX_RECENT_ITEMS_SHOWN)) {
             const li = element('li');
             li.textContent = item.title;
             list.append(li);
