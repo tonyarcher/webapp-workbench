@@ -1,5 +1,7 @@
 import { fetchArticleById, fetchEdition, fetchEditions } from '../../services/api';
 import { fetchTopClusters } from '../../services/api-clusters';
+import { fetchCorrections, type CorrectionRow } from '../../services/api-corrections';
+import { buildCorrectionsCard } from './brief-corrections';
 import {
     loadExpandedBriefSections,
     saveExpandedBriefSections,
@@ -56,6 +58,7 @@ export class BriefView extends HTMLElement {
     private hasClusterSnapshot = false;
     private deltaReady = false;
     private expandedSections = loadExpandedBriefSections();
+    private corrections: CorrectionRow[] = [];
 
     connectedCallback() {
         const shadow = this.attachShadow({ mode: 'open' });
@@ -73,7 +76,12 @@ export class BriefView extends HTMLElement {
         this.deltaReady = false;
         this.paint();
         try {
-            const [nextEditions, clusters] = await Promise.all([fetchEditions(10), fetchTopClusters(20)]);
+            const [nextEditions, clusters, corrections] = await Promise.all([
+                fetchEditions(10),
+                fetchTopClusters(20),
+                fetchCorrections().catch(() => [] as CorrectionRow[]),
+            ]);
+            this.corrections = corrections;
             this.editions = nextEditions;
             const previous = loadBriefClusterSnapshot();
             this.clusterDelta = diffBriefClusters(clusters, previous);
@@ -128,6 +136,11 @@ export class BriefView extends HTMLElement {
             body.appendChild(this.empty('Loading…'));
         } else {
             if (this.deltaReady) body.appendChild(this.deltaCard());
+            const correctionsCard = buildCorrectionsCard({
+                corrections: this.corrections,
+                onOpenCorrection: (row) => void this.open(row.articleId),
+            });
+            if (correctionsCard) body.appendChild(correctionsCard);
             if (!this.current) {
                 body.appendChild(this.empty('No brief available yet.'));
             } else {

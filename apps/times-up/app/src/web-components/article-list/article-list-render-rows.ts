@@ -5,6 +5,7 @@ import { articleVideo, watchUrlFor } from '../../services/video';
 import { readMinutes, domainOf, formatDate } from '../../util';
 import { isDeranked } from '../../services/interesting-settings';
 import { contentQuality } from '../../services/content-quality';
+import { detectCorrection } from '../../services/corrections';
 import { headsUpLine } from '../../services/heads-up';
 import type { Article } from '../../types';
 import { append, el, svgIcon } from './article-list-dom';
@@ -295,6 +296,14 @@ function qualityBadge(article: Article): HTMLElement | null {
     return badge;
 }
 
+function correctionBadge(article: Article): HTMLElement | null {
+    const signal = detectCorrection(article);
+    if (!signal) return null;
+    const badge = el('span', `correction-badge correction-${signal.kind}`, signal.label);
+    badge.title = `${signal.label}: matched \u201c${signal.matched}\u201d.`;
+    return badge;
+}
+
 function detailMeta(
     article: Article,
     showFeed: boolean,
@@ -313,6 +322,7 @@ function detailMeta(
         minutes > 0 ? el('span', 'meta-time', `${minutes} min read`) : null,
         article.author ? el('span', 'meta-author', `by ${article.author}`) : null,
         qualityBadge(article),
+        correctionBadge(article),
         highlightToggle(minutes, highlight),
         link ? origLink(link) : null,
     ];
@@ -373,6 +383,7 @@ export function headlineRowTemplate(
         highlightToggle(minutes, highlight),
         el('span', 'headline-date', `${formatDate(article.published)}${minutes > 0 ? ` · ${minutes} min` : ''}`),
         qualityBadge(article),
+        correctionBadge(article),
         derankButton(article),
         starButton(article, onStar),
     );
@@ -438,6 +449,7 @@ export function cardRowTemplate(
         el('span', 'meta-domain', domainOf(article.link)),
         el('span', 'meta-date', `${formatDate(article.published)}${minutes > 0 ? ` · ${minutes} min` : ''}`),
         qualityBadge(article),
+        correctionBadge(article),
         highlightToggle(minutes, highlight),
         link ? origLink(link) : null,
     );
