@@ -1,0 +1,149 @@
+"""Config-file validation helpers: JSONC stripping, oxlint config checks."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+JSONC = (".oxlintrc.json", ".oxlintrc.jsonc")
+LINT_CONFIGS = (".oxlintrc.json",)
+MAX_FILE_LINES = 500
+SOURCE_SUFFIXES = frozenset(
+    {".kt", ".kts", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".py", ".pyi", ".sh", ".bash"}
+)
+
+
+def overlong(files: list[Path], limit: int = MAX_FILE_LINES) -> list[tuple[str, int]]:
+    """Source files over the shared length budget, longest first.
+
+    Counts non-blank lines so the number matches oxlint `max-lines` with
+    `skipBlankLines: true`; two checkers must not report different counts.
+    """
+    tall = [
+        (
+            str(path),
+            sum(
+                1
+                for line in path.open(encoding="utf-8", errors="replace")
+                if line.strip()
+            ),
+        )
+        for path in files
+        if path.suffix.lower() in SOURCE_SUFFIXES
+    ]
+    return sorted((x for x in tall if x[1] > limit), key=lambda x: -x[1])
+
+
+def _strip_jsonc(text: str) -> str:
+    """Blank out JSONC comments, keeping every line and column where it was.
+
+    Both comment forms are handled: `/* ... */` blocks, which may span lines, and
+    `//` to end of line. A later parse error therefore still points at the line
+    and column the author sees in their editor, which is why comment characters
+    are replaced by equal-length whitespace rather than removed, and why that
+    whitespace keeps any newlines inside it.
+
+    This scans the text rather than running two regexes, because a regex cannot
+    tell a comment marker from the same characters inside a JSON string, and
+    here that is not hypothetical. The root .oxlintrc.json carries the glob
+    "**/node_modules/**", and a naive block-comment regex reads its trailing `*/`
+    as closing a block that the leading `**/` never opened, blanking the whole
+    ignorePatterns list and turning a valid config into a parse error. Tracking
+    whether the scan is inside a string is what keeps that file readable, and it
+    also removes the earlier caveat about `//` inside strings for free.
+
+    Backslash escapes are honoured while inside a string, so a string holding an
+    escaped quote does not end early and turn the rest of the line into a
+    comment. Stated in prose rather than with a literal example on purpose: a
+    backslash inside a docstring needs doubling, and getting that count wrong
+    silently changes what the example claims.
+    """
+    out: list[str] = []
+    index = 0
+    length = len(text)
+    in_string = False
+    escaped = False
+
+    while index < length:
+        char = text[index]
+        nxt = text[index + 1] if index + 1 < length else ""
+
+        if in_string:
+            out.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            index += 1
+            continue
+
+        if char == '"':
+            in_string = True
+            out.append(char)
+            index += 1
+            continue
+
+        if char == "/" and nxt == "/":
+            while index < length and text[index] != "\n":
+                out.append(" ")
+                index += 1
+            continue
+
+        if char == "/" and nxt == "*":
+            while index < length:
+                if text[index] == "*" and index + 1 < length and text[index + 1] == "/":
+                    out.append("  ")
+                    index += 2
+                    break
+                out.append("\n" if text[index] == "\n" else " ")
+                index += 1
+            continue
+
+        out.append(char)
+        index += 1
+
+    return "".join(out)
+
+
+def lint_config_errors(root: Path, files: list[Path]) -> list[tuple[str, str]]:
+    """Parse every oxlint config and report the ones that are not valid.
+
+    Nothing else validated these. Prettier does not format .oxlintrc.json, and
+    oxlint only reads a config when some app happens to run its own lint, so a
+    malformed one passed every other gate here and then failed confusingly much
+    later, inside an unrelated app's lint run. That happened for real: a trailing
+    comma in apps/baseball/.oxlintrc.json survived `verify.py --strict`
+    reporting 0 failed.
+
+    These files are JSONC, not JSON. The repo's own carry `//` comments saying
+    why a rule is off, which json.loads rejects outright, so comments are removed
+    before parsing rather than reaching for a permissive parser.
+
+    Comments are replaced with equivalent blank space rather than deleted, so a
+    parse error still reports the line and column the author sees in their editor.
+    See _strip_jsonc, which does the stripping; it tracks string context, so a
+    config may hold a URL or a glob containing "//" or "*/" without either being
+    read as a comment.
+    """
+    errors: list[tuple[str, str]] = []
+    for path in files:
+        if path.name not in LINT_CONFIGS:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as exc:  # unreadable is a failure, not a skip
+            errors.append((str(path.relative_to(root)), str(exc)))
+            continue
+        stripped = _strip_jsonc(text)
+        try:
+            json.loads(stripped)
+        except json.JSONDecodeError as exc:
+            errors.append(
+                (
+                    str(path.relative_to(root)),
+                    f"line {exc.lineno} column {exc.colno}: {exc.msg}",
+                )
+            )
+    return errors
