@@ -5,6 +5,7 @@ import { expect } from '@esm-bundle/chai';
 import '../src/web-components/settings-general/settings-general';
 import type { SettingsGeneral } from '../src/web-components/settings-general/settings-general';
 import { QUIET_HOURS_KEY, loadQuietHours } from '../src/services/quiet-hours';
+import { NOTIFICATIONS_ENABLED_KEY, loadNotificationsEnabled } from '../src/services/notifications';
 
 function notificationsSection(el: SettingsGeneral): HTMLElement {
     const section = el.shadowRoot?.querySelector<HTMLElement>('[data-setting="notifications"]');
@@ -13,8 +14,16 @@ function notificationsSection(el: SettingsGeneral): HTMLElement {
 }
 
 function quietToggle(el: SettingsGeneral): HTMLInputElement {
-    const input = notificationsSection(el).querySelector<HTMLInputElement>('input[type="checkbox"]');
+    const inputs = [...notificationsSection(el).querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    const input = inputs.find((candidate) => candidate.closest('label')?.textContent.includes('Quiet hours'));
     if (!input) throw new Error('Quiet hours toggle missing');
+    return input;
+}
+
+function notificationsToggle(el: SettingsGeneral): HTMLInputElement {
+    const inputs = [...notificationsSection(el).querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    const input = inputs.find((candidate) => candidate.closest('label')?.textContent.includes('Notifications'));
+    if (!input) throw new Error('Notifications toggle missing');
     return input;
 }
 
@@ -38,12 +47,14 @@ describe('settings quiet hours', () => {
 
     beforeEach(() => {
         localStorage.removeItem(QUIET_HOURS_KEY);
+        localStorage.removeItem(NOTIFICATIONS_ENABLED_KEY);
     });
 
     afterEach(() => {
         el?.remove();
         el = undefined;
         localStorage.removeItem(QUIET_HOURS_KEY);
+        localStorage.removeItem(NOTIFICATIONS_ENABLED_KEY);
     });
 
     it('starts off and hides the window', async () => {
@@ -105,5 +116,14 @@ describe('settings quiet hours', () => {
         expect(timeInputs(el).length).to.equal(0);
         expect(loadQuietHours().enabled).to.equal(false);
         expect(loadQuietHours().startMinute).to.equal(22 * 60);
+    });
+    it('master notifications toggle defaults on and persists off', async () => {
+        el = await mount();
+        const toggle = notificationsToggle(el);
+        expect(toggle.checked).to.equal(true);
+        toggle.click();
+        await el.updateComplete;
+        expect(loadNotificationsEnabled()).to.equal(false);
+        expect(notificationsToggle(el).checked).to.equal(false);
     });
 });

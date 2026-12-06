@@ -9,6 +9,11 @@
 // This module shows one generic test notification; the alert and briefing
 // payloads stay with the slices that select them.
 
+import { getScopedItem, setScopedItem } from './account-scope';
+import { scheduleSettingsPush } from './settings-push';
+
+export const NOTIFICATIONS_ENABLED_KEY = 'times-up:notifications-enabled';
+
 export type NotificationState = 'unsupported' | 'default' | 'granted' | 'denied';
 
 /** The slice of the Notification API this module uses, so tests can stand in. */
@@ -112,6 +117,28 @@ export async function showNotification(title: string, options: NotificationOptio
     } catch {
         return false;
     }
+}
+
+/**
+ * Master switch (account-level, synced): when off, neither the open-tab
+ * pollers nor the server dispatcher may notify. Defaults on; only an
+ * explicit stored 'false' turns it off.
+ */
+export function loadNotificationsEnabled(): boolean {
+    try {
+        return getScopedItem(NOTIFICATIONS_ENABLED_KEY) !== 'false';
+    } catch {
+        return true;
+    }
+}
+
+export function saveNotificationsEnabled(enabled: boolean): void {
+    try {
+        setScopedItem(NOTIFICATIONS_ENABLED_KEY, enabled ? 'true' : 'false');
+    } catch {
+        // storage unavailable; the switch just will not persist
+    }
+    scheduleSettingsPush();
 }
 
 /**

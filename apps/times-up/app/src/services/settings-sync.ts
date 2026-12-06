@@ -38,6 +38,7 @@ import {
 } from './today-settings';
 import { VIEWS_ORDER_KEY, loadViewsOrder, saveViewsOrder } from './views-order';
 import { loadQuietHours, localTimeZone, parseQuietHours, saveQuietHours } from './quiet-hours';
+import { NOTIFICATIONS_ENABLED_KEY, loadNotificationsEnabled, saveNotificationsEnabled } from './notifications';
 import {
     READING_DEPTH_KEY,
     loadReadingDepthSettings,
@@ -64,6 +65,7 @@ export const SYNCED_SETTING_KEYS: string[] = [
     'ignored-folders',
     'quiet-hours',
     'reading-depth',
+    'notifications-enabled',
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -113,6 +115,7 @@ export function collectSyncedSettings(): Record<string, unknown> {
         'ignored-folders': loadIgnoredFolders(),
         'quiet-hours': quietHoursForSync(),
         'reading-depth': loadReadingDepthSettings(),
+        'notifications-enabled': loadNotificationsEnabled(),
     };
 }
 
@@ -175,6 +178,11 @@ export function applySyncedSettings(map: unknown): string[] {
     if (isRecord(readingDepth)) {
         saveReadingDepthSettings(parseReadingDepthSettings(readingDepth));
         applied.push('reading-depth');
+    }
+    const notificationsEnabled = map['notifications-enabled'];
+    if (typeof notificationsEnabled === 'boolean') {
+        saveNotificationsEnabled(notificationsEnabled);
+        applied.push('notifications-enabled');
     }
     const quiet = map['quiet-hours'];
     if (isRecord(quiet)) {
@@ -246,6 +254,7 @@ export function clearSyncedSettings(): void {
         IGNORED_KEY,
         'times-up:quiet-hours',
         READING_DEPTH_KEY,
+        NOTIFICATIONS_ENABLED_KEY,
     ]) {
         try {
             localStorage.removeItem(key);

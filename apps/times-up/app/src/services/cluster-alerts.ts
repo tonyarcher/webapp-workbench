@@ -19,7 +19,7 @@ import { scopedAccountKey } from './account-scope';
 import { alertNotificationGate, showAlertNotification, type AlertNotificationPayload } from './alert-notifications';
 import { fetchTopClusters } from './api-clusters';
 import { safeLocalStorage } from './local-storage';
-import { notificationState, type NotificationState } from './notifications';
+import { loadNotificationsEnabled, notificationState, type NotificationState } from './notifications';
 import { isQuietAt, loadQuietHours, minutesOfDay, type QuietHours } from './quiet-hours';
 
 export const CLUSTER_SNAPSHOT_KEY = 'times-up:cluster-alerts';
@@ -143,6 +143,7 @@ export interface ClusterCheckDeps {
     hidden?: boolean;
     permission?: NotificationState;
     quietHours?: QuietHours;
+    enabled?: boolean;
 }
 
 export async function runClusterAlertCheck(deps: ClusterCheckDeps): Promise<ClusterCheckResult> {
@@ -154,6 +155,7 @@ export async function runClusterAlertCheck(deps: ClusterCheckDeps): Promise<Clus
         permission,
         hidden,
         quiet: isQuietAt(minutesOfDay(deps.now ?? new Date()), prefs),
+        enabled: deps.enabled ?? loadNotificationsEnabled(),
     });
     if (gate === 'unsupported' || gate === 'blocked' || gate === 'quiet') return gate;
 

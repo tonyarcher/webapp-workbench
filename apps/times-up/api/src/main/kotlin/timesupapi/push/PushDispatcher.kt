@@ -12,6 +12,7 @@ import java.util.UUID
 internal const val BREAKING_MIN_MEMBERS = 5
 internal const val BREAKING_MIN_GROWTH = 0.25
 private const val CLUSTER_FETCH_LIMIT = 100
+private const val SETTING_NOTIFICATIONS_ENABLED = "notifications-enabled"
 
 data class PushDispatchSummary(val alertNew: Int, val clusterNew: Int, val sent: Int)
 
@@ -43,6 +44,13 @@ class PushDispatcher(
     fun dispatch(userId: UUID, now: Instant): PushDispatchSummary {
         val subs = subscriptions.findByUserId(userId)
         if (subs.isEmpty()) return PushDispatchSummary(0, 0, 0)
+        if (!notificationsEnabled(settings, mapper, userId)) {
+            // Master switch off: advance baselines silently so re-enabling
+            // does not burst-notify everything that arrived while off.
+            saveAlertCounts(userId, currentAlertCounts(userId))
+            saveClusterCounts(userId, currentClusterCounts())
+            return PushDispatchSummary(0, 0, 0)
+        }
         if (QuietHoursPolicy.isQuiet(now, quietWindow(userId))) return PushDispatchSummary(0, 0, 0)
         val alertNew = growthAlerts(userId, subs)
         val clusterNew = growthClusters(userId, subs)
@@ -109,4 +117,9 @@ class PushDispatcher(
 
     private fun quietWindow(userId: UUID): QuietWindow =
         QuietHoursPolicy.parse(settings.findByUserIdAndSettingKey(userId, "quiet-hours")?.value, mapper)
+}
+
+private fun notificationsEnabled(settings: UserSettingRepo, mapper: ObjectMapper, userId: UUID): Boolean {
+    val raw = settings.findByUserIdAndSettingKey(userId, SETTING_NOTIFICATIONS_ENABLED)?.value ?: return true
+    return runCatching { mapper.readTree(raw).asBoolean(true) }.getOrDefault(true)
 }

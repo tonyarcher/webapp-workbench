@@ -15,7 +15,7 @@
 
 import { fetchAlerts } from './api-alerts';
 import { safeLocalStorage } from './local-storage';
-import { notificationState, showNotification, type NotificationState } from './notifications';
+import { loadNotificationsEnabled, notificationState, showNotification, type NotificationState } from './notifications';
 import { isQuietAt, loadQuietHours, minutesOfDay, type QuietHours } from './quiet-hours';
 
 export const ALERT_SNAPSHOT_KEY = 'times-up:alert-hits';
@@ -125,8 +125,10 @@ export function alertNotificationGate(input: {
     permission: NotificationState;
     hidden: boolean;
     quiet: boolean;
+    enabled?: boolean;
 }): AlertGate {
     if (input.permission === 'unsupported') return 'unsupported';
+    if (input.enabled === false) return 'blocked';
     if (input.permission !== 'granted') return 'blocked';
     if (input.quiet) return 'quiet';
     return input.hidden ? 'show' : 'focused';
@@ -142,6 +144,7 @@ export interface AlertCheckDeps {
     hidden?: boolean;
     permission?: NotificationState;
     quietHours?: QuietHours;
+    enabled?: boolean;
 }
 
 export async function runAlertCheck(deps: AlertCheckDeps): Promise<AlertCheckResult> {
@@ -153,6 +156,7 @@ export async function runAlertCheck(deps: AlertCheckDeps): Promise<AlertCheckRes
         permission,
         hidden,
         quiet: isQuietAt(minutesOfDay(deps.now ?? new Date()), prefs),
+        enabled: deps.enabled ?? loadNotificationsEnabled(),
     });
     if (gate === 'unsupported' || gate === 'blocked' || gate === 'quiet') return gate;
 

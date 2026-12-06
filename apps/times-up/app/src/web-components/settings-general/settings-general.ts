@@ -25,6 +25,7 @@ import {
     sendServerTestPush,
 } from '../../services/web-push';
 import { badgeEnabled, refreshAppBadge, saveBadgeEnabled } from '../../services/app-badge';
+import { loadNotificationsEnabled, saveNotificationsEnabled } from '../../services/notifications';
 import { promptInstall } from '../../services/pwa-install';
 import type { DiscoveredFeed, ScrapeCandidate, ScrapePreview } from '../../services/api';
 import type { ShareTarget } from '../../services/share';
@@ -102,6 +103,7 @@ export class SettingsGeneral extends HTMLElement {
     declare quietHours: QuietHours;
     declare webPushSubscribed: boolean;
     declare badgeEnabled: boolean;
+    declare notificationsEnabled: boolean;
 
     private bodyEl: HTMLDivElement | null = null;
     private updateScheduled = false;
@@ -149,6 +151,7 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'quietHours', loadQuietHours());
         defineReactive(this, 'webPushSubscribed', false);
         defineReactive(this, 'badgeEnabled', badgeEnabled());
+        defineReactive(this, 'notificationsEnabled', loadNotificationsEnabled());
         this.resetState();
     }
 
@@ -295,6 +298,7 @@ export class SettingsGeneral extends HTMLElement {
         this.notificationStatusError = false;
         this.quietHours = loadQuietHours();
         this.badgeEnabled = badgeEnabled();
+        this.notificationsEnabled = loadNotificationsEnabled();
     }
 
     setReaderMode = (mode: ReaderMode): void => {
@@ -421,6 +425,11 @@ export class SettingsGeneral extends HTMLElement {
         this.badgeEnabled = enabled;
         saveBadgeEnabled(enabled);
         refreshAppBadge();
+    };
+
+    setNotificationsEnabled = (enabled: boolean): void => {
+        this.notificationsEnabled = enabled;
+        saveNotificationsEnabled(enabled);
     };
 
     installApp = (): void => {
