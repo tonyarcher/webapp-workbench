@@ -42,6 +42,10 @@ assert(
     alertNotificationGate({ permission: 'granted', hidden: true, quiet: false }) === 'show',
     'a hidden granted tab may notify',
 );
+assert(
+    alertNotificationGate({ permission: 'granted', hidden: true, quiet: false, enabled: false }) === 'blocked',
+    'master switch off blocks even when granted',
+);
 
 const counts = alertHitCounts([
     { id: 'a', hits: [1, 2] },
@@ -145,6 +149,14 @@ const pushOff = await runAlertCheck({
 assert(pushOff === 'no-new-hits', 'push-disabled alert does not produce a notification');
 assert(shownCount() === 0, 'push-disabled alert shows nothing');
 assert(loadAlertSnapshot(store)['a'] === undefined, 'push-disabled alert is not baselined as push');
+
+clearAlertSnapshot(store);
+shown = [];
+assert(
+    (await runAlertCheck({ ...deps, hidden: true, enabled: false })) === 'blocked',
+    'master switch off blocks delivery',
+);
+assert(shownCount() === 0, 'master switch off shows nothing');
 
 clearAlertSnapshot(store);
 shown = [];

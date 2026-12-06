@@ -124,6 +124,46 @@ class PushDispatcherTest {
     }
 
     @Test
+    fun notificationsDisabledAdvancesBaselinesWithoutSending() {
+        whenever(subscriptions.findByUserId(userId)).thenReturn(listOf(sub))
+        whenever(alerts.forUser(userId)).thenReturn(listOf(alertGroup(3)))
+        whenever(alertStates.findByUserId(userId)).thenReturn(emptyList())
+        whenever(alertStates.save(any<PushAlertStateEntity>())).thenAnswer { it.arguments[0] }
+        whenever(clusterStates.findByUserId(userId)).thenReturn(emptyList())
+        stubClusters()
+        whenever(settings.findByUserIdAndSettingKey(userId, "notifications-enabled")).thenReturn(
+            UserSettingEntity(userId = userId, settingKey = "notifications-enabled", value = "false"),
+        )
+
+        val summary = dispatcher.dispatch(userId, noon)
+
+        assertEquals(PushDispatchSummary(0, 0, 0), summary)
+        verify(sender, never()).send(any(), any())
+        verify(alertStates).save(any<PushAlertStateEntity>())
+    }
+
+    @Test
+    fun malformedNotificationsSettingIsTreatedAsEnabled() {
+        whenever(subscriptions.findByUserId(userId)).thenReturn(listOf(sub))
+        whenever(alerts.forUser(userId)).thenReturn(listOf(alertGroup(2)))
+        whenever(alertStates.findByUserId(userId)).thenReturn(emptyList())
+        whenever(alertStates.findByUserIdAndAlertId(userId, alertId)).thenReturn(
+            PushAlertStateEntity(userId = userId, alertId = alertId, hitCount = 0),
+        )
+        whenever(alertStates.save(any<PushAlertStateEntity>())).thenAnswer { it.arguments[0] }
+        whenever(clusterStates.findByUserId(userId)).thenReturn(emptyList())
+        stubClusters()
+        whenever(settings.findByUserIdAndSettingKey(userId, "notifications-enabled")).thenReturn(
+            UserSettingEntity(userId = userId, settingKey = "notifications-enabled", value = "junk"),
+        )
+        whenever(sender.send(any(), any())).thenReturn(PushSendResult.SENT)
+
+        val summary = dispatcher.dispatch(userId, noon)
+
+        assertEquals(2, summary.alertNew)
+    }
+
+    @Test
     fun clusterGrowthSendsAndGoneSubscriptionIsDeleted() {
         whenever(subscriptions.findByUserId(userId)).thenReturn(listOf(sub))
         whenever(alerts.forUser(userId)).thenReturn(emptyList())

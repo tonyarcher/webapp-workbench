@@ -10,6 +10,7 @@ export interface SettingsGeneralNotificationsHost {
     notificationStatusError: boolean;
     quietHours: QuietHours;
     badgeEnabled: boolean;
+    notificationsEnabled: boolean;
     webPushSubscribed: boolean;
     requestNotifications: () => void;
     enableWebPush: () => void;
@@ -18,6 +19,7 @@ export interface SettingsGeneralNotificationsHost {
     refreshNotificationState: () => void;
     setQuietHours: (next: QuietHours) => void;
     setBadgeEnabled: (enabled: boolean) => void;
+    setNotificationsEnabled: (enabled: boolean) => void;
     installApp: () => void;
 }
 
@@ -31,7 +33,7 @@ const STATE_HINT: Record<NotificationState, string> = {
     default:
         'Times Up can notify you about alerts and briefings. The browser asks only when you press Enable, never on its own.',
     granted:
-        "Alerts and briefings can reach you away from this tab. To turn them off, remove this site's permission in your browser settings.",
+        'Alerts and briefings can reach you away from this tab. Turn Notifications off above to silence them on every device.',
     denied: "Notifications are blocked for this site. Allow them in your browser's site settings, then press Recheck.",
 };
 
@@ -120,6 +122,12 @@ function buildBrowserSurfaces(host: SettingsGeneralNotificationsHost): HTMLEleme
 export function buildNotificationsSection(host: SettingsGeneralNotificationsHost): HTMLElement {
     const root = section('Browser surfaces');
     root.setAttribute('data-setting', 'notifications');
+    root.append(
+        checkboxField('Notifications', host.notificationsEnabled, (enabled) => host.setNotificationsEnabled(enabled)),
+        hint(
+            'Master switch for alerts and breaking stories on all your devices. Per-alert push toggles and quiet hours still apply on top.',
+        ),
+    );
     const action = actionFor(host);
     if (action) {
         // One stable key across the three states, so a repaint after the prompt
