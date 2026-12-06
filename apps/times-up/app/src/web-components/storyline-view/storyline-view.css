@@ -165,3 +165,97 @@
     color: var(--muted, #888);
     font-size: 0.85rem;
 }
+.spectrum-card {
+    border: 1px solid var(--border, #eee);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 1rem;
+}
+.spectrum-card h3 {
+    margin: 0 0 8px;
+    font-size: 13px;
+}
+.spectrum-outlets {
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.spectrum-outlet {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+}
+.outlet-name {
+    flex: 0 0 38%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.outlet-bar {
+    flex: 1;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--hover, #2a2a2a);
+    overflow: hidden;
+}
+.outlet-fill {
+    display: block;
+    height: 100%;
+    background: var(--accent, #3b82f6);
+}
+.outlet-count {
+    color: var(--muted, #888);
+    flex: none;
+}
+.spectrum-section h4 {
+    margin: 10px 0 4px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted, #888);
+}
+.spectrum-piece-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.spectrum-piece {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.spectrum-wire {
+    margin-left: 12px;
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    font-size: 0.85rem;
+}
+.wire-marker {
+    color: var(--muted, #888);
+    flex: none;
+}
+.piece-title {
+    font: inherit;
+    font-weight: 600;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+}
+.piece-title:hover,
+.piece-title:focus-visible {
+    text-decoration: underline;
+}
+.piece-meta {
+    color: var(--muted, #888);
+    font-size: 0.8rem;
+}

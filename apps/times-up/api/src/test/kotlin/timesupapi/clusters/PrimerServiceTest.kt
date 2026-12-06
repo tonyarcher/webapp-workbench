@@ -126,4 +126,22 @@ class PrimerServiceTest {
         assertTrue(result.essential.isEmpty())
         assertEquals(0, result.sourceCount)
     }
+
+    @Test
+    fun corruptCacheBodyFallsBackToEmptyEssentials() {
+        whenever(storyline.storyline("topic:1", userId)).thenReturn(fullStory())
+        val cached = ClusterPrimerEntity(
+            clusterId = "topic:1",
+            memberCount = 42,
+            lastSeenAt = Instant.ofEpochMilli(9000),
+            generatedAt = Instant.ofEpochMilli(5000),
+            body = "{broken",
+        )
+        whenever(primers.findById("topic:1")).thenReturn(Optional.of(cached))
+
+        val result = service.primer("topic:1", userId)
+
+        assertTrue(result.cached)
+        assertTrue(result.essential.isEmpty())
+    }
 }

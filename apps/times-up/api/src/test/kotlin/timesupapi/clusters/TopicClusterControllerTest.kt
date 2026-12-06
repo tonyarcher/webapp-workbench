@@ -25,8 +25,18 @@ class TopicClusterControllerTest {
     private val memberService: TopicClusterMemberService = mock()
     private val storylineService: StorylineService = mock()
     private val primerService: PrimerService = mock()
+    private val spectrumService: SpectrumService = mock()
     private val controller =
-        TopicClusterController(user, articles, subs, service, memberService, storylineService, primerService)
+        TopicClusterController(
+            user,
+            articles,
+            subs,
+            service,
+            memberService,
+            storylineService,
+            primerService,
+            spectrumService,
+        )
     private val userId = UUID.randomUUID()
     private val feedId = UUID.randomUUID()
     private val article = ArticleEntity(id = "a1", feedId = feedId)

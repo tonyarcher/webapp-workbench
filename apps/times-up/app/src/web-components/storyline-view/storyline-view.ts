@@ -1,8 +1,11 @@
 import { fetchArticleById } from '../../services/api';
 import {
     fetchPrimer,
+    fetchSpectrum,
     fetchStoryline,
     type Primer,
+    type Spectrum,
+    type SpectrumPiece,
     type Storyline,
     type StorylineEntry,
 } from '../../services/api-clusters';
@@ -32,6 +35,7 @@ export class StorylineView extends HTMLElement {
     private clusterId = '';
     private storyline: Storyline | null = null;
     private primer: Primer | null = null;
+    private spectrum: Spectrum | null = null;
     private loading = true;
     private root: HTMLDivElement | null = null;
 
@@ -49,12 +53,14 @@ export class StorylineView extends HTMLElement {
 
     private async load() {
         try {
-            const [storyline, primer] = await Promise.all([
+            const [storyline, primer, spectrum] = await Promise.all([
                 fetchStoryline(this.clusterId),
                 fetchPrimer(this.clusterId).catch(() => null),
+                fetchSpectrum(this.clusterId).catch(() => null),
             ]);
             this.storyline = storyline;
             this.primer = primer;
+            this.spectrum = spectrum;
         } catch {
             this.storyline = null;
         }
@@ -103,6 +109,8 @@ export class StorylineView extends HTMLElement {
         this.root.appendChild(this.metaLine());
         const primerCard = this.primer ? buildPrimerCard(this.primer, (id) => void this.open(id)) : null;
         if (primerCard) this.root.appendChild(primerCard);
+        const spectrumCard = this.spectrum ? buildSpectrumCard(this.spectrum, (id) => void this.open(id)) : null;
+        if (spectrumCard) this.root.appendChild(spectrumCard);
         const stands = this.standsNowCard();
         if (stands) this.root.appendChild(stands);
         this.root.appendChild(this.timeline());
@@ -266,6 +274,123 @@ function buildPrimerRow(row: Primer['essential'][number], onOpen: (articleId: st
         li.appendChild(excerpt);
     }
     return li;
+}
+
+/** Perspective spectrum card: outlet spread + pieces by label. */
+export function buildSpectrumCard(spectrum: Spectrum, onOpen: (articleId: string) => void): HTMLElement | null {
+    if (spectrum.pieces.length === 0) return null;
+    const card = document.createElement('section');
+    card.className = 'spectrum-card';
+    const heading = document.createElement('h3');
+    heading.textContent = 'Perspective spectrum';
+    card.appendChild(heading);
+    card.appendChild(buildOutlets(spectrum));
+    card.appendChild(buildPieceGroups(spectrum, onOpen));
+    return card;
+}
+
+function buildOutlets(spectrum: Spectrum): HTMLUListElement {
+    const list = document.createElement('ul');
+    list.className = 'spectrum-outlets';
+    for (const outlet of spectrum.outlets) list.appendChild(buildOutletRow(outlet));
+    return list;
+}
+
+function buildOutletRow(outlet: Spectrum['outlets'][number]): HTMLLIElement {
+    const li = document.createElement('li');
+    li.className = 'spectrum-outlet';
+    const name = document.createElement('span');
+    name.className = 'outlet-name';
+    name.textContent = outlet.feedTitle ?? outlet.domain ?? outlet.feedId;
+    const bar = document.createElement('span');
+    bar.className = 'outlet-bar';
+    const fill = document.createElement('span');
+    fill.className = 'outlet-fill';
+    fill.style.width = `${Math.round(outlet.share * 100)}%`;
+    bar.appendChild(fill);
+    const count = document.createElement('span');
+    count.className = 'outlet-count';
+    count.textContent = `${outlet.count} · ${Math.round(outlet.share * 100)}%`;
+    li.append(name, bar, count);
+    return li;
+}
+
+const SPECTRUM_SECTIONS: ReadonlyArray<readonly [string, string]> = [
+    ['primary', 'Primary sources'],
+    ['reporting', 'Reporting'],
+    ['opinion', 'Opinion'],
+];
+
+function buildPieceGroups(spectrum: Spectrum, onOpen: (articleId: string) => void): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.className = 'spectrum-pieces';
+    const wiresByCanonical = new Map<string, SpectrumPiece[]>();
+    for (const piece of spectrum.pieces) {
+        if (piece.label !== 'wire' || !piece.canonicalId) continue;
+        const list = wiresByCanonical.get(piece.canonicalId) ?? [];
+        list.push(piece);
+        wiresByCanonical.set(piece.canonicalId, list);
+    }
+    for (const [label, headingText] of SPECTRUM_SECTIONS) {
+        const pieces = spectrum.pieces.filter((p) => p.label === label);
+        if (pieces.length === 0) continue;
+        wrap.appendChild(pieceSection(headingText, pieces, wiresByCanonical, onOpen));
+    }
+    const orphanWires = spectrum.pieces.filter((p) => p.label === 'wire' && !p.canonicalId);
+    if (orphanWires.length > 0) wrap.appendChild(pieceSection('Wire copies', orphanWires, wiresByCanonical, onOpen));
+    return wrap;
+}
+
+function pieceSection(
+    headingText: string,
+    pieces: SpectrumPiece[],
+    wiresByCanonical: Map<string, SpectrumPiece[]>,
+    onOpen: (articleId: string) => void,
+): HTMLElement {
+    const section = document.createElement('section');
+    section.className = 'spectrum-section';
+    const heading = document.createElement('h4');
+    heading.textContent = headingText;
+    section.appendChild(heading);
+    const list = document.createElement('ul');
+    list.className = 'spectrum-piece-list';
+    for (const piece of pieces) {
+        list.appendChild(pieceRow(piece, onOpen));
+        for (const wire of wiresByCanonical.get(piece.articleId) ?? []) list.appendChild(wireRow(wire, onOpen));
+    }
+    section.appendChild(list);
+    return section;
+}
+
+function pieceRow(piece: SpectrumPiece, onOpen: (articleId: string) => void): HTMLLIElement {
+    const li = document.createElement('li');
+    li.className = 'spectrum-piece';
+    li.appendChild(pieceTitle(piece, onOpen));
+    const meta = document.createElement('span');
+    meta.className = 'piece-meta';
+    meta.textContent = `${piece.feedTitle ?? piece.domain ?? ''} · ${formatDate(piece.publishedAt)}`;
+    li.appendChild(meta);
+    return li;
+}
+
+function wireRow(piece: SpectrumPiece, onOpen: (articleId: string) => void): HTMLLIElement {
+    const li = document.createElement('li');
+    li.className = 'spectrum-wire';
+    const marker = document.createElement('span');
+    marker.className = 'wire-marker';
+    marker.textContent = 'Wire copy:';
+    li.appendChild(marker);
+    li.appendChild(pieceTitle(piece, onOpen));
+    return li;
+}
+
+function pieceTitle(piece: SpectrumPiece, onOpen: (articleId: string) => void): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.className = 'piece-title';
+    button.type = 'button';
+    button.textContent = piece.title;
+    button.addEventListener('click', () => onOpen(piece.articleId));
+    return button;
 }
 
 customElements.define('storyline-view', StorylineView);
