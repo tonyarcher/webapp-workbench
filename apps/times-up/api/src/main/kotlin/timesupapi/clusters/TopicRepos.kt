@@ -51,6 +51,77 @@ interface ArticleTopicRepo : JpaRepository<ArticleTopicEntity, ArticleTopicId> {
         """,
     )
     fun recent(@Param("since") since: Instant, page: Pageable): List<TopicRow>
+    fun findByArticleIdIn(articleIds: Collection<String>): List<ArticleTopicEntity>
+
+    interface MonthCount {
+        val yr: Int
+        val mo: Int
+        val cnt: Long
+    }
+
+    interface TopicStats {
+        val cnt: Long
+        val sources: Long
+        val firstSeen: Instant?
+        val lastSeen: Instant?
+    }
+
+    @Query(
+        """
+        select count(distinct t.articleId) as cnt, count(distinct a.feedId) as sources,
+               min(a.publishedAt) as firstSeen, max(a.publishedAt) as lastSeen
+          from ArticleTopicEntity t join ArticleEntity a on a.id = t.articleId
+         where a.feedId in :feedIds and t.topicKey = :topicKey
+        """,
+    )
+    fun topicStats(@Param("feedIds") feedIds: Collection<UUID>, @Param("topicKey") topicKey: String): TopicStats
+
+    @Query(
+        """
+        select year(a.publishedAt) as yr, month(a.publishedAt) as mo, count(distinct t.articleId) as cnt
+          from ArticleTopicEntity t join ArticleEntity a on a.id = t.articleId
+         where a.feedId in :feedIds and t.topicKey = :topicKey
+         group by year(a.publishedAt), month(a.publishedAt)
+         order by year(a.publishedAt), month(a.publishedAt)
+        """,
+    )
+    fun topicMonths(@Param("feedIds") feedIds: Collection<UUID>, @Param("topicKey") topicKey: String): List<MonthCount>
+
+    interface TopicCountFull {
+        val topicKey: String
+        val cnt: Long
+        val sources: Long
+        val firstSeen: Instant
+        val lastSeen: Instant
+    }
+
+    @Query(
+        """
+        select t.topicKey as topicKey, count(distinct t.articleId) as cnt,
+               count(distinct a.feedId) as sources, min(a.publishedAt) as firstSeen, max(a.publishedAt) as lastSeen
+          from ArticleTopicEntity t join ArticleEntity a on a.id = t.articleId
+         where a.feedId in :feedIds and t.topicKey like 'phrase:%'
+         group by t.topicKey having count(distinct t.articleId) >= :minCount order by count(distinct t.articleId) desc
+        """,
+    )
+    fun topicCounts(
+        @Param("feedIds") feedIds: Collection<UUID>,
+        @Param("minCount") minCount: Long,
+        pageable: Pageable,
+    ): List<TopicCountFull>
+
+    @Query(
+        """
+        select a from ArticleEntity a join ArticleTopicEntity t on t.articleId = a.id
+         where a.feedId in :feedIds and t.topicKey = :topicKey order by a.publishedAt desc
+        """,
+    )
+    fun articlesByTopic(
+        @Param("feedIds") feedIds: Collection<UUID>,
+        @Param("topicKey") topicKey: String,
+        pageable: Pageable,
+    ): List<ArticleEntity>
+
     interface TopicCount {
         val topicKey: String
         val cnt: Long

@@ -1,5 +1,6 @@
 import { navigate } from '../../router';
 import { buildAddFeedButton, buildSaveSessionButton, buildSearchButton } from './header-buttons';
+import { attachBoardId, attachClusterId, attachEntityKey, attachSharedToken } from './app-shell-attach';
 import type { AccountMenuHost } from '../account-menu/account-menu';
 import type { MenuAnchor } from '../menu-popover';
 import type { SharedLink } from '../../services/shared-links';
@@ -62,12 +63,6 @@ interface SettingsViewElement extends HTMLElement {
 interface SharedViewElement extends HTMLElement {
     link: SharedLink | null;
 }
-interface BoardViewElement extends HTMLElement {
-    boardId: string;
-}
-interface SharedBoardViewElement extends HTMLElement {
-    shareToken: string;
-}
 interface ArticleViewElement extends HTMLElement {
     article: Article | null;
     relatedCorpus: Article[];
@@ -97,6 +92,8 @@ const VIEW_TAGS: Record<View['kind'], string> = {
     board: 'board-view',
     storyline: 'storyline-view',
     explore: 'explorer-view',
+    entities: 'entities-view',
+    dossier: 'dossier-view',
     'shared-board': 'shared-board-view',
     search: 'article-list',
 };
@@ -245,22 +242,6 @@ function buildDialogs(host: AppShellRenderHost): DialogNodes {
     return { shortcuts, palette, toasts };
 }
 
-function attachBoardId(node: HTMLElement, route: View): void {
-    const id = route.kind === 'board' ? route.id : '';
-    node.setAttribute('board-id', id);
-    (node as BoardViewElement).boardId = id;
-}
-
-function attachSharedToken(node: HTMLElement, route: View): void {
-    const token = route.kind === 'shared-board' ? route.token : '';
-    node.setAttribute('token', token);
-    (node as SharedBoardViewElement).shareToken = token;
-}
-
-function attachClusterId(node: HTMLElement, route: View): void {
-    node.setAttribute('cluster-id', route.kind === 'storyline' ? route.id : '');
-}
-
 /**
  * Builds the shell's DOM once and then updates it in place. The active main
  * view, the overlay, and the dialogs keep their element instances across
@@ -383,7 +364,9 @@ export class ShellDom {
                   ? route.token
                   : route.kind === 'storyline'
                     ? route.id
-                    : '';
+                    : route.kind === 'dossier'
+                      ? route.key
+                      : '';
         const key = boardKey ? tag + '|' + boardKey : tag;
         if (this.view && this.viewKey === key) return;
         const next = document.createElement(tag);
@@ -392,6 +375,7 @@ export class ShellDom {
         if (tag === 'board-view') attachBoardId(next, route);
         if (tag === 'shared-board-view') attachSharedToken(next, route);
         if (tag === 'storyline-view') attachClusterId(next, route);
+        if (tag === 'dossier-view') attachEntityKey(next, route);
         if (this.view) this.main.replaceChild(next, this.view);
         else this.main.insertBefore(next, this.overlay);
         this.view = next;

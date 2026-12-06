@@ -1,4 +1,5 @@
 import { noteOriginal } from '../../mutations';
+import { navigate } from '../../router';
 import { detectLanguage, LANGUAGE_NAMES } from '../../services/language';
 import type { ArticleKeyword } from '../../services/keywords';
 import { domainOf, formatDate, readMinutes } from '../../util';
@@ -41,7 +42,13 @@ export function buildMeta(host: ArticleViewContentHost, a: Article): Node[] {
     const meta = el('div', 'meta');
     meta.appendChild(el('span', undefined, domainOf(a.link) || 'unknown source'));
     meta.appendChild(el('span', undefined, formatDate(a.published)));
-    if (a.author) meta.appendChild(el('span', undefined, `by ${a.author}`));
+    if (a.author) {
+        const authorButton = el('button', 'meta-author-link', `by ${a.author}`);
+        authorButton.type = 'button';
+        authorButton.title = `Open dossier for ${a.author}`;
+        authorButton.addEventListener('click', () => navigate({ kind: 'dossier', key: `author:${a.author}` }));
+        meta.appendChild(authorButton);
+    }
     const minutes = readMinutes(a.content, a.summary);
     if (minutes > 0) meta.appendChild(el('span', undefined, `${minutes} min read`));
     const { verdict, why } = worthMinutesVerdict(a);

@@ -60,6 +60,8 @@ import '../boards-view/boards-view';
 import '../board-view/board-view';
 import '../storyline-view/storyline-view';
 import '../explorer-view/explorer-view';
+import '../entities-view/entities-view';
+import '../dossier-view/dossier-view';
 import '../shared-board-view/shared-board-view';
 import '../focus-view/focus-view';
 import '../shortcuts-dialog/shortcuts-dialog';

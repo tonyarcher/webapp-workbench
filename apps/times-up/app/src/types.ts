@@ -204,6 +204,8 @@ export type View =
     | { kind: 'shared-board'; token: string }
     | { kind: 'storyline'; id: string }
     | { kind: 'explore' }
+    | { kind: 'entities' }
+    | { kind: 'dossier'; key: string }
     | {
           kind: 'search';
           scope?: SearchScopeKind | undefined;

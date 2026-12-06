@@ -1,0 +1,71 @@
+.view {
+    padding: 1rem;
+    overflow: auto;
+}
+.toolbar {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+    margin-bottom: 0.5rem;
+}
+.toolbar h2 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+.meta {
+    color: var(--muted, #888);
+    font-size: 0.85rem;
+}
+.body {
+    overflow: auto;
+}
+.empty {
+    padding: 2rem;
+    text-align: center;
+    color: var(--muted, #888);
+}
+.entity-section {
+    margin-bottom: 1.25rem;
+}
+.entity-section h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+}
+.entity-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.entity-row {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border, #eee);
+}
+.entity-open {
+    font: inherit;
+    font-weight: 600;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+}
+.entity-open:hover,
+.entity-open:focus-visible,
+.btn:hover,
+.btn:focus-visible {
+    text-decoration: underline;
+}
+.entity-meta {
+    color: var(--muted, #888);
+    font-size: 0.85rem;
+    flex: 1;
+}
+.btn {
+    padding: 0.25rem 0.5rem;
+}
