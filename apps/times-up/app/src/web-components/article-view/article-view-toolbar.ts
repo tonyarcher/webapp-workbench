@@ -2,6 +2,7 @@ import { noteOriginal, noteShare } from '../../mutations';
 import { canNativeShare, mailtoShareUrl, shareUrl, type ShareTarget } from '../../services/share';
 import { loadMastodonHost, loadShareTargets } from '../../services/share-settings';
 import { loadFeedReaderMode } from '../../services/reader-mode';
+import { READING_DEPTHS, type ReadingDepth } from '../../services/reading-depth';
 import { isSnapshotArticle } from '../../services/saved-queue';
 import type { SnoozeWindow } from '../../services/snooze';
 import type { ArticleFocus } from './article-view-focus';
@@ -41,6 +42,8 @@ export interface ArticleViewToolbarHost {
     onReaderModeForFeed(): void;
     onSnooze(when: SnoozeWindow): void;
     focusMode: ArticleFocus;
+    readingDepth: ReadingDepth;
+    onReadingDepthChange(depth: ReadingDepth): void;
     paint(): void;
 }
 
@@ -63,6 +66,7 @@ export function buildToolbar(host: ArticleViewToolbarHost, a: Article, link: str
     }
 
     toolbar.appendChild(el('div', 'spacer'));
+    toolbar.appendChild(buildDepthControl(host));
     toolbar.appendChild(
         iconButton(actionIcon('search'), {
             label: 'Find in article',
@@ -74,6 +78,44 @@ export function buildToolbar(host: ArticleViewToolbarHost, a: Article, link: str
     return [toolbar];
 }
 
+const DEPTH_LABELS: Record<ReadingDepth, string> = { skim: 'Skim', standard: 'Standard', deep: 'Deep' };
+
+function buildDepthControl(host: ArticleViewToolbarHost): HTMLElement {
+    const group = el('div', 'depth-control');
+    group.setAttribute('role', 'radiogroup');
+    group.setAttribute('aria-label', 'Reading depth');
+    for (const depth of READING_DEPTHS) {
+        const label = DEPTH_LABELS[depth];
+        const button = el('button', host.readingDepth === depth ? 'depth-btn active' : 'depth-btn', label);
+        button.type = 'button';
+        button.setAttribute('role', 'radio');
+        button.setAttribute('aria-checked', String(host.readingDepth === depth));
+        button.dataset['depth'] = depth;
+        button.tabIndex = host.readingDepth === depth ? 0 : -1;
+        button.title = `Reading depth: ${label}`;
+        button.addEventListener('click', () => host.onReadingDepthChange(depth));
+        group.appendChild(button);
+    }
+    group.addEventListener('keydown', (event) => {
+        const next = nextDepthOnKey(host.readingDepth, (event as KeyboardEvent).key);
+        if (!next) return;
+        event.preventDefault();
+        host.onReadingDepthChange(next);
+        const rootNode = group.getRootNode() as ShadowRoot;
+        rootNode.querySelector<HTMLElement>(`[data-depth="${next}"]`)?.focus();
+    });
+    return group;
+}
+
+function nextDepthOnKey(current: ReadingDepth, key: string): ReadingDepth | null {
+    const index = READING_DEPTHS.indexOf(current);
+    if (key === 'ArrowRight' || key === 'ArrowDown') return READING_DEPTHS[(index + 1) % READING_DEPTHS.length] ?? null;
+    if (key === 'ArrowLeft' || key === 'ArrowUp')
+        return READING_DEPTHS[(index - 1 + READING_DEPTHS.length) % READING_DEPTHS.length] ?? null;
+    if (key === 'Home') return READING_DEPTHS[0] ?? null;
+    if (key === 'End') return READING_DEPTHS[READING_DEPTHS.length - 1] ?? null;
+    return null;
+}
 export function buildStateButtons(host: ArticleViewToolbarHost, a: Article): Node[] {
     const group = el('div', 'toolbar-group');
     group.setAttribute('aria-label', 'Article state');

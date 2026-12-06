@@ -27,6 +27,7 @@ import type { GlossaryHit } from '../../services/glossary';
 import { articleKeywords, copyText } from './article-view-helpers';
 import { provenanceToMarkdown } from '../../services/provenance-export';
 import { companionSeedQuestion } from './article-view-companion';
+import type { ReadingDepth, ReadingDepthSettings } from '../../services/reading-depth';
 import { resetArticleNoteState } from './article-view-notes';
 import { resetTermState } from './article-view-explain';
 import type { ArticleClusterState } from './article-view-cluster';
@@ -58,6 +59,10 @@ export interface ArticleViewActionsHost {
     companionLoading: boolean;
     companionResults: AskResult[] | null;
     companionError: string | null;
+    readingDepth: ReadingDepth;
+    readingDepthSession: ReadingDepth | null;
+    readingDepthSettings: ReadingDepthSettings;
+    feedFolderById: Map<string, string | null>;
     clusterState: ArticleClusterState;
     evidencePickerFor: string | null;
     evidenceBoards: Board[];
@@ -398,6 +403,10 @@ export async function refreshProvenanceAction(host: ArticleViewActionsHost): Pro
         if (!host.isConnected || host.article?.id !== id) return;
         host.provenance = null;
     } finally {
+        if (host.article?.id === id && host.readingDepth === 'deep') {
+            host.companionOpen = true;
+            void refreshCompanionAction(host);
+        }
         if (host.isConnected && host.article?.id === id) {
             host.provenanceLoading = false;
             host.paint();
@@ -450,6 +459,7 @@ export function resetArticleTransientState(host: ArticleViewActionsHost): void {
     host.companionLoading = false;
     host.companionResults = null;
     host.companionError = null;
+    host.readingDepthSession = null;
     resetTermState(host as never);
     host.provenanceLoading = false;
     host.evidencePickerFor = null;

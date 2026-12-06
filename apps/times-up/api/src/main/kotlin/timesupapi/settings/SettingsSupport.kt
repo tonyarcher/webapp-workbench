@@ -18,6 +18,7 @@ val ALLOWED_SETTING_KEYS: Set<String> = setOf(
     "hide-read-by-folder",
     "ignored-folders",
     "quiet-hours",
+    "reading-depth",
 )
 
 const val MAX_SETTING_VALUE_CHARS: Int = 16384

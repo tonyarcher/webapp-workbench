@@ -923,3 +923,24 @@ h1 a:hover {
 .companion-error {
     color: #b91c1c;
 }
+
+.depth-control {
+    display: inline-flex;
+    gap: 0.25rem;
+    align-items: center;
+}
+.depth-btn {
+    cursor: pointer;
+    padding: 0.25rem 0.55rem;
+}
+.depth-btn.active {
+    font-weight: 700;
+    border-color: var(--accent, #3b82f6);
+}
+.content-summary {
+    color: var(--muted, #555);
+}
+.skim-more {
+    cursor: pointer;
+    margin-top: 0.5rem;
+}
