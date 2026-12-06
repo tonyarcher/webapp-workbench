@@ -749,3 +749,97 @@ h1 a:hover {
     gap: 0.5rem;
     flex-wrap: wrap;
 }
+.terms-section {
+    margin: 0 0 16px;
+}
+.terms-head h2 {
+    font-size: 13px;
+    margin: 0 0 8px;
+}
+.term-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.term-chip {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+}
+.term-chip:hover,
+.term-chip:focus-visible,
+.term-chip[aria-pressed='true'] {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+.term-explain {
+    margin-top: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel-bg);
+    padding: 12px 14px;
+}
+.term-explain-term {
+    margin: 0 0 8px;
+    font-size: 14px;
+}
+.term-explain-empty {
+    color: var(--text-muted);
+    font-size: 13px;
+    margin: 0;
+}
+.term-hits {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.term-hit-text {
+    margin: 0 0 4px;
+    padding-left: 10px;
+    border-left: 2px solid var(--accent);
+    font-size: 13px;
+    line-height: 1.5;
+}
+.term-hit-source,
+.term-hit-save {
+    font: inherit;
+    font-size: 12px;
+    padding: 2px 8px;
+    margin-right: 6px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+.term-hit-source:hover,
+.term-hit-save:hover,
+.term-hit-source:focus-visible,
+.term-hit-save:focus-visible {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+.explain-selection-btn {
+    position: fixed;
+    z-index: 40;
+    transform: translateX(-50%);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    background: var(--panel-bg);
+    color: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}

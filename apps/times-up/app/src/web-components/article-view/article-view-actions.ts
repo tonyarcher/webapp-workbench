@@ -23,7 +23,12 @@ import { toastError, toastInfo } from '../../services/toast';
 import { navigate } from '../../router';
 import { loadRowHighlights, setHighlightsEnabled } from '../../services/highlights';
 import { fetchArticleProvenance, type ArticleProvenance, type EvidenceItem } from '../../services/api-provenance';
-import { articleKeywords } from './article-view-helpers';
+import type { GlossaryHit } from '../../services/glossary';
+import { articleKeywords, copyText } from './article-view-helpers';
+import { provenanceToMarkdown } from '../../services/provenance-export';
+import { resetArticleNoteState } from './article-view-notes';
+import { resetTermState } from './article-view-explain';
+import type { ArticleClusterState } from './article-view-cluster';
 import { persistReadingProgress } from './article-view-progress';
 
 /**
@@ -48,8 +53,15 @@ export interface ArticleViewActionsHost {
     highlightsOn: boolean;
     provenance: ArticleProvenance | null;
     provenanceLoading: boolean;
+    clusterState: ArticleClusterState;
     evidencePickerFor: string | null;
     evidenceBoards: Board[];
+    explainedTerm: string | null;
+    termHits: GlossaryHit[];
+    termLoading: boolean;
+    selectionTerm: string;
+    explainBtn: HTMLButtonElement | null;
+    shadowRoot: ShadowRoot | null;
     isConnected: boolean;
     sanitizedBody: { id: string; source: string | undefined; html: string } | null;
     keywords: ArticleKeyword[];
@@ -422,4 +434,29 @@ export async function pinEvidenceToBoard(
     host.evidenceBoards = [];
     toastInfo(`Pinned to ${board.title}`);
     host.paint();
+}
+
+/** Transient per-article state reset when the open article changes. */
+export function resetArticleTransientState(host: ArticleViewActionsHost): void {
+    host.keyLines = null;
+    host.keyLinesLoading = false;
+    host.provenance = null;
+    resetTermState(host as never);
+    host.provenanceLoading = false;
+    host.evidencePickerFor = null;
+    host.evidenceBoards = [];
+    resetArticleNoteState(host as never);
+    host.clusterState.reset(null, null);
+    host.bodyLoading = false;
+    host.prevDeranked = false;
+    host.prevStarred = false;
+}
+
+export function copyProvenance(host: ArticleViewActionsHost): void {
+    const data = host.provenance;
+    if (!data) return;
+    void copyText(provenanceToMarkdown(data)).then((copied) => {
+        if (copied) toastInfo('Evidence copied as markdown');
+        else toastError('Could not copy evidence');
+    });
 }
