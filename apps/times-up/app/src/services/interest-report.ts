@@ -1,5 +1,12 @@
 import type { InterestImportReport, InterestReportImportResult, InterestReportRow } from './api-interests';
 
+const MAX_CONFLICTS_SHOWN = 3;
+const TEXT_REPORT_HEADER_LINE_COUNT = 3;
+const BASE_FIELD_COUNT = 8;
+const EXTENDED_FIELD_COUNT = 12;
+const MAX_REASON_LENGTH = 32;
+const MAX_SKIP_REASON_LENGTH = 255;
+
 export const INTEREST_REPORT_VERSION = 1;
 
 const KINDS = new Set(['TOPIC', 'ENTITY', 'PLACE', 'SOURCE']);
@@ -43,10 +50,11 @@ export function describeInterestImport(result: InterestReportImportResult): stri
     const summary = `Imported ${result.imported} interest records.`;
     if (result.conflicts.length === 0) return summary;
     const labels = result.conflicts
-        .slice(0, 3)
+        .slice(0, MAX_CONFLICTS_SHOWN)
         .map((conflict) => conflict.label)
         .join(', ');
-    const remaining = result.conflicts.length > 3 ? `, +${result.conflicts.length - 3} more` : '';
+    const remaining =
+        result.conflicts.length > MAX_CONFLICTS_SHOWN ? `, +${result.conflicts.length - MAX_CONFLICTS_SHOWN} more` : '';
     return `${summary} Kept ${result.conflicts.length} local records unchanged: ${labels}${remaining}.`;
 }
 
@@ -75,7 +83,7 @@ function parseTextReport(text: string): InterestImportReport | null {
     const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '');
     const generatedAtLine = lines[1];
     if (
-        lines.length < 3 ||
+        lines.length < TEXT_REPORT_HEADER_LINE_COUNT ||
         lines[0] !== `version\t${INTEREST_REPORT_VERSION}` ||
         generatedAtLine?.startsWith('generatedAt\t') !== true
     ) {
@@ -87,7 +95,7 @@ function parseTextReport(text: string): InterestImportReport | null {
     const generatedAt = Number(generatedAtText);
     if (!isTimestamp(generatedAt)) return null;
     const rows: InterestReportRow[] = [];
-    for (const line of lines.slice(3)) {
+    for (const line of lines.slice(TEXT_REPORT_HEADER_LINE_COUNT)) {
         const row = rowFromCells(line.split('\t'));
         if (!row) return null;
         rows.push(row);
@@ -97,7 +105,8 @@ function parseTextReport(text: string): InterestImportReport | null {
 }
 
 function rowFromCells(fields: string[]): InterestReportRow | null {
-    if ((fields.length !== 8 && fields.length !== 12) || !(fields[5] ?? '').trim()) return null;
+    if ((fields.length !== BASE_FIELD_COUNT && fields.length !== EXTENDED_FIELD_COUNT) || !(fields[5] ?? '').trim())
+        return null;
     return validRow({
         kind: uncell(fields[0] ?? ''),
         label: uncell(fields[1] ?? ''),
@@ -110,7 +119,7 @@ function rowFromCells(fields: string[]): InterestReportRow | null {
         editedAt: timestampCell(fields[8]),
         lastHitAt: timestampCell(fields[9]),
         skippedAt: timestampCell(fields[10]),
-        skipReason: fields.length === 12 ? uncell(fields[11] ?? '') || null : null,
+        skipReason: fields.length === EXTENDED_FIELD_COUNT ? uncell(fields[11] ?? '') || null : null,
     });
 }
 
@@ -138,12 +147,13 @@ function validRow(value: unknown): InterestReportRow | null {
     if (typeof label !== 'string' || !label.trim()) return null;
     if (typeof key !== 'string' || typeof decision !== 'string' || !DECISIONS.has(decision)) return null;
     if (kind !== 'SOURCE' && (decision === 'pending' || decision === 'skipped')) return null;
-    if (typeof reason !== 'string' || reason.length > 32) return null;
+    if (typeof reason !== 'string' || reason.length > MAX_REASON_LENGTH) return null;
     if (typeof weight !== 'number' || !Number.isFinite(weight)) return null;
     if (host != null && typeof host !== 'string') return null;
     if (feedUrl != null && typeof feedUrl !== 'string') return null;
     if (!optionalTimestamp(editedAt) || !optionalTimestamp(lastHitAt) || !optionalTimestamp(skippedAt)) return null;
-    if (skipReason != null && (typeof skipReason !== 'string' || skipReason.length > 255)) return null;
+    if (skipReason != null && (typeof skipReason !== 'string' || skipReason.length > MAX_SKIP_REASON_LENGTH))
+        return null;
     return {
         kind,
         label,

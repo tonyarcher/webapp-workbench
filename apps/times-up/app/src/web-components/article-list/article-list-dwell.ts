@@ -9,6 +9,8 @@ import {
 } from '../../services/engagement';
 import type { Article } from '../../types';
 
+const MS_PER_SECOND = 1000;
+
 /**
  * Headline dwell with an active mouse, owned by the article list element.
  * Every pointer or wheel moment marks input and resolves the row (or card
@@ -61,7 +63,7 @@ export class DwellTracker {
         if (Date.now() - this.lastInputAt > INPUT_IDLE_MS) return;
         for (const hovered of this.hover) {
             const pending = this.pending.get(hovered.id) ?? { seconds: 0, title: hovered.title };
-            pending.seconds += DWELL_TICK_MS / 1000;
+            pending.seconds += DWELL_TICK_MS / MS_PER_SECOND;
             pending.title = hovered.title;
             this.pending.set(hovered.id, pending);
         }

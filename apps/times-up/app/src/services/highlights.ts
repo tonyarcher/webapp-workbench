@@ -7,8 +7,10 @@ import { fetchRowHighlights } from './api';
 import { getScopedItem, setScopedItem } from './account-scope';
 import type { RowHighlight } from '../types';
 
+const MINUTE_MS = 60_000;
+
 const ENABLED_KEY = 'times-up:highlights-enabled';
-const CACHE_TTL_MS = 60 * 60_000;
+const CACHE_TTL_MS = 60 * MINUTE_MS;
 
 interface CacheEntry {
     at: number;

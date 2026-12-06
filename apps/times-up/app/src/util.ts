@@ -1,5 +1,7 @@
 import type { Article } from './types';
 
+const DAY_MS = 86_400_000;
+
 export function formatDate(ts: number): string {
     const d = new Date(ts);
     const now = new Date();
@@ -7,7 +9,7 @@ export function formatDate(ts: number): string {
     if (ts >= startOfToday) {
         return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     }
-    if (ts >= startOfToday - 86_400_000) return 'Yesterday';
+    if (ts >= startOfToday - DAY_MS) return 'Yesterday';
     if (d.getFullYear() === now.getFullYear()) {
         return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
     }

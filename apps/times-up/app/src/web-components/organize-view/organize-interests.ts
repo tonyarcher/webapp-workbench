@@ -21,6 +21,10 @@ import { renderInterestReview } from './organize-interest-review';
 import { importBatchStatusText, renderImportBatchResults, renderImportBatchStatus } from './organize-import-status';
 import { element } from './organize-view-dom';
 
+const INITIAL_POLL_DELAY_MS = 1_000;
+const MAX_POLL_DELAY_MS = 10_000;
+const INTEREST_INPUT_ROWS = 6;
+
 export interface InterestImportState {
     topics: string;
     sources: string;
@@ -307,7 +311,7 @@ async function applyOverrides(
 function startPolling(host: InterestImportHost, state: InterestImportState, batchId: string): void {
     if (state.pollTimer !== null) window.clearTimeout(state.pollTimer);
     state.pollTimer = null;
-    state.pollDelay = 1_000;
+    state.pollDelay = INITIAL_POLL_DELAY_MS;
     watchVisibility(host, state, batchId);
     void pollOnce(host, state, batchId);
 }
@@ -353,14 +357,14 @@ async function pollOnce(host: InterestImportHost, state: InterestImportState, ba
         host.status(importBatchStatusText(status));
         if (status.state === 'running' && document.visibilityState !== 'hidden') {
             state.pollTimer = window.setTimeout(() => void pollOnce(host, state, batchId), state.pollDelay);
-            state.pollDelay = Math.min(state.pollDelay * 2, 10_000);
+            state.pollDelay = Math.min(state.pollDelay * 2, MAX_POLL_DELAY_MS);
         }
     } catch (err) {
         if (host.connected?.() === false || state.queuedBatchId !== batchId) return;
         host.status(errorText(err, 'Import status failed'), true);
         if (state.queuedBatchId === batchId && document.visibilityState !== 'hidden') {
             state.pollTimer = window.setTimeout(() => void pollOnce(host, state, batchId), state.pollDelay);
-            state.pollDelay = Math.min(state.pollDelay * 2, 10_000);
+            state.pollDelay = Math.min(state.pollDelay * 2, MAX_POLL_DELAY_MS);
         }
     }
 }
@@ -413,7 +417,7 @@ function textarea(
     const field = element('fieldset');
     field.appendChild(element('legend', undefined, label));
     const input = element('textarea');
-    input.rows = 6;
+    input.rows = INTEREST_INPUT_ROWS;
     input.value = value;
     input.disabled = disabled;
     input.placeholder = `${label} (one per line)`;

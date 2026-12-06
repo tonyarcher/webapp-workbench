@@ -1,5 +1,7 @@
 import { API_VERSION, API_VERSION_HEADER, AuthError, authedFetch, errorMessage } from './api-client';
 
+const UNAUTHORIZED_STATUS = 401;
+
 export interface InterestJson {
     id: string;
     kind: string;
@@ -139,7 +141,7 @@ export interface LaneResult {
 
 export async function fetchInterests(): Promise<InterestJson[]> {
     const res = await authedFetch('/interests');
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as InterestJson[];
 }
@@ -199,7 +201,7 @@ export async function editInterest(id: string, changes: InterestEdit): Promise<b
         headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
         body: JSON.stringify({ id, ...changes }),
     });
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return ((await res.json()) as { ok?: boolean }).ok === true;
 }
@@ -210,7 +212,7 @@ export async function addInterest(kind: string, label: string): Promise<string |
         headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
         body: JSON.stringify({ kind, label }),
     });
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     const id = ((await res.json()) as { id?: string | null }).id;
     return typeof id === 'string' ? id : null;
@@ -222,7 +224,7 @@ export async function forgetInterest(id: string, reason: string): Promise<boolea
         headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
         body: JSON.stringify({ id, reason }),
     });
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return ((await res.json()) as { ok?: boolean }).ok === true;
 }
@@ -233,21 +235,21 @@ export async function mergeInterests(id: string, targetId: string): Promise<bool
         headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
         body: JSON.stringify({ id, targetId }),
     });
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return ((await res.json()) as { ok?: boolean }).ok === true;
 }
 
 export async function fetchInterestReport(): Promise<InterestImportReport> {
     const res = await authedFetch('/interests/report');
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as InterestImportReport;
 }
 
 export async function fetchInterestReportText(): Promise<string> {
     const res = await authedFetch('/interests/report.txt');
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return res.text();
 }
@@ -262,21 +264,21 @@ export async function importInterestReport(
         headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
         body: JSON.stringify(report),
     });
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as InterestReportImportResult;
 }
 
 export async function fetchInterestActions(limit = 20): Promise<InterestAction[]> {
     const res = await authedFetch(`/interests/actions?limit=${limit}`);
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as InterestAction[];
 }
 
 export async function fetchInterestSources(): Promise<InterestSourceJson[]> {
     const res = await authedFetch('/interests/sources');
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as InterestSourceJson[];
 }
@@ -288,7 +290,7 @@ async function postImport(path: string, topics: string, sources: string, signal?
         body: JSON.stringify({ topics, sources }),
         ...(signal ? { signal } : {}),
     });
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as ImportResult;
 }
@@ -305,14 +307,14 @@ export function importInterests(topics: string, sources: string, signal?: AbortS
 
 export async function fetchImportBatch(batchId: string): Promise<ImportBatchStatus> {
     const res = await authedFetch(`/interests/import/${encodeURIComponent(batchId)}`);
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as ImportBatchStatus;
 }
 
 export async function fetchImportBatchResults(batchId: string): Promise<ImportCandidateJson[]> {
     const res = await authedFetch(`/interests/import/${encodeURIComponent(batchId)}/results`);
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as ImportCandidateJson[];
 }
@@ -322,7 +324,7 @@ export async function cancelImportBatch(batchId: string): Promise<boolean> {
         method: 'POST',
         headers: { [API_VERSION_HEADER]: API_VERSION },
     });
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return ((await res.json()) as { ok?: boolean }).ok === true;
 }
@@ -332,7 +334,7 @@ export async function fetchSourceCandidates(sourceId: string): Promise<SourceCan
         method: 'POST',
         headers: { [API_VERSION_HEADER]: API_VERSION },
     });
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as SourceCandidateResponse;
 }
@@ -347,7 +349,7 @@ export async function previewSourceApproval(
         headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
         body: JSON.stringify({ feedUrl, title }),
     });
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as SourceApprovalPreview;
 }
@@ -362,7 +364,7 @@ export async function approveSourceFeed(
         headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
         body: JSON.stringify({ feedUrl, title, confirm: 'approve' }),
     });
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as SourceApprovalResult;
 }
@@ -372,7 +374,7 @@ export async function undoSourceApproval(approvalId: string): Promise<boolean> {
         method: 'POST',
         headers: { [API_VERSION_HEADER]: API_VERSION },
     });
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     const json = (await res.json()) as { undone?: boolean };
     return json.undone === true;
@@ -380,21 +382,21 @@ export async function undoSourceApproval(approvalId: string): Promise<boolean> {
 
 export async function fetchSourcePicks(): Promise<SourcePick[]> {
     const res = await authedFetch('/interests/source-picks');
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as SourcePick[];
 }
 
 export async function fetchWirePicks(): Promise<WirePick[]> {
     const res = await authedFetch('/interests/wire-picks');
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as WirePick[];
 }
 
 export async function fetchLane(): Promise<LaneResult> {
     const res = await authedFetch('/interests/lane');
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     return (await res.json()) as LaneResult;
 }
@@ -405,7 +407,7 @@ export async function postFeedback(interestKey: string, action: string): Promise
         headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
         body: JSON.stringify({ interestKey, action }),
     });
-    if (res.status === 401) throw new AuthError();
+    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!res.ok) throw new Error(await errorMessage(res));
     const json = (await res.json()) as { newWeight: number };
     return json.newWeight;

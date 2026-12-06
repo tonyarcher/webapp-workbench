@@ -4,6 +4,9 @@ import { saveSession, touchSession, type ResearchSession } from '../../services/
 import { toastInfo } from '../../services/toast';
 import type { View } from '../../types';
 
+const MAX_SEARCH_QUERY_CHARS = 40;
+const CAPTURE_POLL_DELAY_MS = 100;
+
 function* walkElements(root: ParentNode): Generator<HTMLElement> {
     const stack: ParentNode[] = [root];
     while (stack.length) {
@@ -39,7 +42,7 @@ function apiScopeFor(view: View): string {
 }
 
 function defaultSessionName(view: View): string {
-    if (view.kind === 'search' && view.q) return view.q.slice(0, 40);
+    if (view.kind === 'search' && view.q) return view.q.slice(0, MAX_SEARCH_QUERY_CHARS);
     if (view.kind === 'board') return 'Board investigation';
     return 'Research session';
 }
@@ -94,7 +97,7 @@ export async function restoreScrollWhenReady(
             container.scrollTop = scrollTop;
             applied = true;
         }
-        await new Promise((done) => setTimeout(done, 100));
+        await new Promise((done) => setTimeout(done, CAPTURE_POLL_DELAY_MS));
     }
 }
 

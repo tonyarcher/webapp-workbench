@@ -23,6 +23,8 @@ import {
 } from './article-list-helpers';
 import type { Article, ArticleSort, Feed, ListViewType, View } from '../../types';
 
+const NEAR_BOTTOM_PX = 300;
+
 function withGroupFlags(a: Article): Article {
     return a;
 }
@@ -116,7 +118,7 @@ export function onScroll(host: any): void {
     if (!isIdle(host.loadState) || !canLoadMore(host)) return;
     const el = host.scrollElRef.value;
     if (!el) return;
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 300) void loadNextPageAction(host);
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - NEAR_BOTTOM_PX) void loadNextPageAction(host);
 }
 
 export function loadViewSettings(host: any): void {

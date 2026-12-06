@@ -7,7 +7,9 @@
 const SYNC_TAG = 'times-up-sync';
 const PERIODIC_TAG = 'times-up-periodic';
 const WAKE_MESSAGE = 'times-up:background-sync';
-const PERIODIC_INTERVAL_MS = 12 * 60 * 60 * 1000;
+const HOURS_PER_PERIOD = 12;
+const MS_PER_SECOND = 1000;
+const PERIODIC_INTERVAL_MS = HOURS_PER_PERIOD * 60 * 60 * MS_PER_SECOND;
 export const BG_SYNC_CACHE = 'times-up-bg-sync';
 const BG_AUTH_CACHE = 'times-up-bg-auth';
 const BG_UNREAD_KEY = 'bg-unread.json';

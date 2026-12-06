@@ -12,10 +12,12 @@ import { toastError, toastInfo } from '../../services/toast';
 import { formatDate } from '../../util';
 import styles from './dossier-view.css?inline';
 
+const PERCENT = 100;
+
 /** Relative bar widths (percent) for monthly mention counts. */
 export function monthBarPercents(counts: number[]): number[] {
     const max = Math.max(...counts, 1);
-    return counts.map((c) => Math.round((c / max) * 100));
+    return counts.map((c) => Math.round((c / max) * PERCENT));
 }
 
 export class DossierView extends HTMLElement {

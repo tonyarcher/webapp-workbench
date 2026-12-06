@@ -9,6 +9,8 @@ import type {
 } from '../types';
 import { ApiError, apiFetchWithStatus } from './api-domains';
 
+const NOT_FOUND_STATUS = 404;
+
 const EDITION_STATUSES: readonly string[] = ['ready', 'building', 'failed'];
 
 function editionStatusOf(value: unknown): EditionStatus {
@@ -141,7 +143,7 @@ export async function fetchLatestEdition(): Promise<Edition | null> {
     try {
         return normalizeEditionJson(await apiFetchWithStatus('/editions/latest'));
     } catch (err) {
-        if (err instanceof ApiError && err.status === 404) return null;
+        if (err instanceof ApiError && err.status === NOT_FOUND_STATUS) return null;
         throw err;
     }
 }

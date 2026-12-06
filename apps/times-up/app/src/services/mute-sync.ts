@@ -2,6 +2,9 @@ import { getScopedItem, setScopedItem } from './account-scope';
 import { AuthError, authedFetch, errorMessage } from './api-client';
 import type { MuteRule } from './mute-rules';
 
+const UNAUTHORIZED_STATUS = 401;
+const CONFLICT_STATUS = 409;
+
 export interface MuteRulesResponse {
     version: number;
     rules: MuteRule[];
@@ -80,7 +83,7 @@ export function resolveMuteRules(
 
 export async function fetchMuteRules(): Promise<MuteRulesResponse> {
     const response = await authedFetch('/interests/mutes');
-    if (response.status === 401) throw new AuthError();
+    if (response.status === UNAUTHORIZED_STATUS) throw new AuthError();
     if (!response.ok) throw new Error(await errorMessage(response));
     return (await response.json()) as MuteRulesResponse;
 }
@@ -90,8 +93,9 @@ export async function syncMuteRules(rules: MuteRule[], expectedVersion: number):
         method: 'PUT',
         body: JSON.stringify({ expectedVersion, rules }),
     });
-    if (response.status === 401) throw new AuthError();
-    if (response.status === 409) throw new MuteSyncConflict((await response.json()) as MuteSyncConflictBody);
+    if (response.status === UNAUTHORIZED_STATUS) throw new AuthError();
+    if (response.status === CONFLICT_STATUS)
+        throw new MuteSyncConflict((await response.json()) as MuteSyncConflictBody);
     if (!response.ok) throw new Error(await errorMessage(response));
     return (await response.json()) as MuteRulesResponse;
 }

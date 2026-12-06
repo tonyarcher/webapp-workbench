@@ -1,6 +1,10 @@
 import type { Article } from '../../types';
 import styles from './coverage-view.css?inline';
 
+const MIN_OUTLETS = 3;
+const MIN_TOTAL_FOR_NUDGE = 3;
+const PERCENT = 100;
+
 export class CoverageView extends HTMLElement {
     private articles: Article[] = [];
     private loading = true;
@@ -48,7 +52,13 @@ export class CoverageView extends HTMLElement {
             .map(([topic, e]) => {
                 const outlets = e.outlets.size;
                 const breadth = e.total ? outlets / e.total : 0;
-                return { topic, total: e.total, outlets, breadth, nudge: outlets < 3 && e.total >= 3 };
+                return {
+                    topic,
+                    total: e.total,
+                    outlets,
+                    breadth,
+                    nudge: outlets < MIN_OUTLETS && e.total >= MIN_TOTAL_FOR_NUDGE,
+                };
             })
             .sort((a, b) => b.total - a.total);
     }
@@ -92,7 +102,7 @@ export class CoverageView extends HTMLElement {
                 const bar = document.createElement('div');
                 bar.className = 'bar';
                 const span = document.createElement('span');
-                span.style.width = `${Math.round(b.breadth * 100)}%`;
+                span.style.width = `${Math.round(b.breadth * PERCENT)}%`;
                 bar.appendChild(span);
                 li.appendChild(bar);
                 if (b.nudge) {

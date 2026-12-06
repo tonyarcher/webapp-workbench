@@ -4,6 +4,9 @@
 import { domainOf } from '../util';
 import type { Article, Feed } from '../types';
 
+const MIN_OUTLETS = 3;
+const DOMINANT_SHARE_THRESHOLD = 0.75;
+
 export interface CoverageSuggestion {
     feedId: string;
     title: string;
@@ -43,13 +46,13 @@ export function coverageBalance(articles: Article[], feeds: Feed[]): CoverageBal
     }
     const outlets = counts.size;
     const topShare = Math.max(...counts.values()) / articles.length;
-    const narrow = outlets < 3 || topShare >= 0.75;
+    const narrow = outlets < MIN_OUTLETS || topShare >= DOMINANT_SHARE_THRESHOLD;
     const label =
         outlets === 1
             ? 'One outlet'
-            : topShare >= 0.75
+            : topShare >= DOMINANT_SHARE_THRESHOLD
               ? 'Mostly one outlet'
-              : outlets < 3
+              : outlets < MIN_OUTLETS
                 ? 'Limited breadth'
                 : 'Broad coverage';
     const suggestions = narrow

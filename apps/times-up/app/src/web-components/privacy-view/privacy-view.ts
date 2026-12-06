@@ -14,6 +14,8 @@ import {
 import { LEARNING_SIGNALS, setSignalEnabled, type LearningSignal } from '../../services/learning-signals';
 import styles from './privacy-view.css?inline';
 
+const HOUR_MS = 3_600_000;
+
 /** Deranked ids are shown as a sample; the count above is the real number. */
 const DERANK_SAMPLE = 20;
 
@@ -221,7 +223,7 @@ export class PrivacyView extends HTMLElement {
     private decay(profile: LearningProfile): HTMLElement {
         const section = document.createElement('section');
         section.append(text('h3', '', 'Daily decay'));
-        const hours = Math.round(profile.decayIntervalMs / 3_600_000);
+        const hours = Math.round(profile.decayIntervalMs / HOUR_MS);
         const last =
             profile.decayAt === null
                 ? 'Decay has not run yet.'

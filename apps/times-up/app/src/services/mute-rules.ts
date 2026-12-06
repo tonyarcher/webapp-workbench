@@ -1,6 +1,10 @@
 import type { Article } from '../types';
 import { getScopedItem, setScopedItem } from './account-scope';
 
+const BASE36_RADIX = 36;
+const RANDOM_ID_END_INDEX = 8;
+const MAX_HIDDEN_TITLES = 5;
+
 export type MuteMatch = 'title' | 'body' | 'either' | 'author' | 'domain';
 export type MuteMode = 'plain' | 'pattern';
 export type MuteScope = { kind: 'all' } | { kind: 'folders'; folderIds: string[] };
@@ -118,7 +122,7 @@ export function saveMuteRules(rules: MuteRule[]): void {
 }
 
 export function createMuteRuleId(): string {
-    return `mute:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
+    return `mute:${Date.now()}:${Math.random().toString(BASE36_RADIX).slice(2, RANDOM_ID_END_INDEX)}`;
 }
 
 function folderIdsForFeed(feedId: string, lookup: FeedFolderLookup | undefined): readonly string[] {
@@ -230,7 +234,7 @@ export function previewMutedArticles(
     for (const article of articles) {
         if (!isMutedArticle(article, [rule], lookup)) continue;
         hidden++;
-        if (hiddenTitles.length < 5) hiddenTitles.push(article.title || '(untitled)');
+        if (hiddenTitles.length < MAX_HIDDEN_TITLES) hiddenTitles.push(article.title || '(untitled)');
     }
     return { total: articles.length, hidden, samples: hiddenTitles };
 }

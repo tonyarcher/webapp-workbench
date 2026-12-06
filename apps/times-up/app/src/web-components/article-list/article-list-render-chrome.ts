@@ -1,5 +1,5 @@
 import type { Virtualizer } from '@tanstack/virtual-core';
-import { topWords } from '../../services/interesting-words';
+import { DEFAULT_INTERESTING_STRICTNESS, topWords } from '../../services/interesting-words';
 import { canUndoCatchUp, runCatchUpAction, setCatchUpBudget, undoCatchUpAction } from './article-list-catch-up';
 import { CATCH_UP_BUDGETS } from '../../services/catch-up';
 import { interestingWordMapOf } from './article-list-interesting';
@@ -10,6 +10,8 @@ import { append, el } from './article-list-dom';
 import type { ArticleListRenderHost } from './article-list-render';
 import { renderCardRow, renderHeadlineRow, renderRow } from './article-list-render-rows';
 import { togglePriorityOnly } from './article-list-host-handlers';
+
+const TOP_WORDS_TO_SHOW = 3;
 
 type VirtualItems = ReturnType<Virtualizer<HTMLDivElement, HTMLDivElement>['getVirtualItems']>;
 
@@ -185,8 +187,8 @@ function renderFreshness(host: ArticleListRenderHost): HTMLElement | null {
 
 export function renderInterestingHint(host: ArticleListRenderHost): HTMLElement | null {
     if (!host.interestingActive()) return null;
-    const strictness = host.interestingStrictness ?? 50;
-    const words = topWords(interestingWordMapOf(host.items), 3);
+    const strictness = host.interestingStrictness ?? DEFAULT_INTERESTING_STRICTNESS;
+    const words = topWords(interestingWordMapOf(host.items), TOP_WORDS_TO_SHOW);
     const hint = !words.length
         ? 'Star articles to teach this filter.'
         : `✨ ${words.map((w) => `${w.word} · ${w.score}`).join(', ')} · showing ${host.items.length}`;

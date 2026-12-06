@@ -5,6 +5,10 @@
  * select keeps the composed query predictable and savable as-is.
  */
 
+const WEEK_START_DAYS_AGO = 6;
+const MONTH_START_DAYS_AGO = 29;
+const MONTH_MIDPOINT_DAYS_AGO = 7;
+const OLDER_THAN_DAYS_AGO = 30;
 export interface FacetChoice {
     value: string;
     label: string;
@@ -38,11 +42,14 @@ function dateOperators(bucket: string, now: number): string[] {
         case 'today':
             return [`after:${isoDay(today)}`, `before:${isoDay(today)}`];
         case 'week':
-            return [`after:${isoDay(today - 6 * DAY_MS)}`, `before:${isoDay(today - DAY_MS)}`];
+            return [`after:${isoDay(today - WEEK_START_DAYS_AGO * DAY_MS)}`, `before:${isoDay(today - DAY_MS)}`];
         case 'month':
-            return [`after:${isoDay(today - 29 * DAY_MS)}`, `before:${isoDay(today - 7 * DAY_MS)}`];
+            return [
+                `after:${isoDay(today - MONTH_START_DAYS_AGO * DAY_MS)}`,
+                `before:${isoDay(today - MONTH_MIDPOINT_DAYS_AGO * DAY_MS)}`,
+            ];
         case 'older':
-            return [`before:${isoDay(today - 30 * DAY_MS)}`];
+            return [`before:${isoDay(today - OLDER_THAN_DAYS_AGO * DAY_MS)}`];
         default:
             return [];
     }

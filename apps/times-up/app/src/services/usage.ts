@@ -1,6 +1,9 @@
 import { getScopedItem, setScopedItem } from './account-scope';
 import { authedFetch } from './api-client';
 
+const NOT_FOUND_STATUS = 404;
+const MAX_COUNT_PER_FLUSH = 1000;
+
 export const USAGE_FEATURES = [
     'tab_opened',
     'body_loaded',
@@ -106,7 +109,7 @@ async function flushUsage(): Promise<void> {
     const current = loadUsageCounts();
     const events = USAGE_FEATURES.flatMap((feature) => {
         const count = current.counts[feature] ?? 0;
-        return count > 0 ? [{ feature, count: Math.min(count, 1000) }] : [];
+        return count > 0 ? [{ feature, count: Math.min(count, MAX_COUNT_PER_FLUSH) }] : [];
     }).slice(0, MAX_BATCH);
     if (events.length === 0) return;
     flushing = true;
@@ -125,7 +128,7 @@ async function flushUsage(): Promise<void> {
             saveUsageCounts(next);
             return;
         }
-        if (res.status === 404) {
+        if (res.status === NOT_FOUND_STATUS) {
             // Server has usage disabled; keep local counts visible but stop retry churn.
             return;
         }

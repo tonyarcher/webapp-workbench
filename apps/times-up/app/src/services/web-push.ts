@@ -6,6 +6,8 @@
 import { apiFetch } from './api-client';
 import { requestNotificationPermission } from './notifications';
 
+const BASE64_GROUP_LENGTH = 4;
+
 export type WebPushEnableResult = 'subscribed' | 'unsupported' | 'unavailable' | 'denied' | 'failed';
 
 interface PushKeysJson {
@@ -24,7 +26,7 @@ function pushSupported(): boolean {
 
 /** Base64url VAPID public key to the byte form PushManager expects. */
 export function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
-    const padding = '='.repeat((4 - (base64.length % 4)) % 4);
+    const padding = '='.repeat((BASE64_GROUP_LENGTH - (base64.length % BASE64_GROUP_LENGTH)) % BASE64_GROUP_LENGTH);
     const normalized = (base64 + padding).replaceAll('-', '+').replaceAll('_', '/');
     const raw = atob(normalized);
     return Uint8Array.from(raw, (char) => char.charCodeAt(0));

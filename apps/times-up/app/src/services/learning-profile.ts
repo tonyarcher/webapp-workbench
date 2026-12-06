@@ -16,6 +16,8 @@ import {
 } from './interesting-settings';
 import { loadSignalToggles, type LearningSignal } from './learning-signals';
 
+const TWO_DECIMAL_SCALE = 100;
+
 export const PROFILE_EXPORT_VERSION = 1;
 
 /** Engagement kinds in dashboard order; `decay` is not per-article. */
@@ -145,6 +147,6 @@ export function profileFileName(now: number = Date.now()): string {
 
 /** Round for display without turning `8` into `8.00`. */
 export function formatWeight(weight: number): string {
-    const rounded = Math.round(weight * 100) / 100;
+    const rounded = Math.round(weight * TWO_DECIMAL_SCALE) / TWO_DECIMAL_SCALE;
     return rounded > 0 ? `+${rounded}` : String(rounded);
 }

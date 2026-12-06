@@ -1,6 +1,9 @@
 import { loadQueue, dequeue, clearQueue, speak, stopSpeaking, type ListenItem } from '../../services/listen-queue';
 import styles from './listen-view.css?inline';
 
+const AUTOPLAY_DELAY_MS = 100;
+const MINUTE_MS = 60_000;
+
 export class ListenView extends HTMLElement {
     private queue: ListenItem[] = [];
     private index = 0;
@@ -21,7 +24,7 @@ export class ListenView extends HTMLElement {
         shadow.appendChild(this.root);
         this.queue = loadQueue();
         if (this.queue.length) {
-            this.autoPlayTimer = window.setTimeout(() => this.play(), 100);
+            this.autoPlayTimer = window.setTimeout(() => this.play(), AUTOPLAY_DELAY_MS);
         }
         this.paint();
     }
@@ -89,7 +92,7 @@ export class ListenView extends HTMLElement {
             this.sleepTimer = window.setTimeout(() => {
                 this.pause();
                 this.sleepTimer = null;
-            }, mins * 60_000);
+            }, mins * MINUTE_MS);
         }
     }
 

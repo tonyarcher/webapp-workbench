@@ -38,6 +38,9 @@ import { applySyncedSettings, collectSyncedSettings } from '../../services/setti
 import { element } from './organize-view-dom';
 import { renderFeedPreview } from './organize-view-helpers';
 
+const MAX_STARRED_PAGES = 20;
+const MAX_BUNDLE_FEEDS_SHOWN = 8;
+
 /** Feed management controls that live under Organize, not General. */
 export interface FeedToolsHost {
     status(text: string, error?: boolean): void;
@@ -69,7 +72,7 @@ async function fetchAllStarredArticles() {
         publishedAt?: number;
     }> = [];
     let cursor: string | undefined;
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < MAX_STARRED_PAGES; i++) {
         const page = await fetchArticlesPage({ q: 'is:starred', limit: 200, ...(cursor ? { cursor } : {}) });
         for (const a of page.items)
             out.push({
@@ -419,7 +422,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         card.append(element('p', 'bundle-desc', bundle.description));
         card.append(element('p', 'bundle-notes', `Update notes: ${bundle.updateNotes}`));
         const list = element('ul', 'bundle-feeds');
-        for (const feed of bundle.feeds.slice(0, 8)) {
+        for (const feed of bundle.feeds.slice(0, MAX_BUNDLE_FEEDS_SHOWN)) {
             const li = element('li');
             li.textContent = feed.htmlUrl ? `${feed.title} — ${feed.htmlUrl}` : feed.title;
             list.append(li);

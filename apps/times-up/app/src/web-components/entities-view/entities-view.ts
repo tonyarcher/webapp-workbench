@@ -3,6 +3,8 @@ import { navigate } from '../../router';
 import { formatDate } from '../../util';
 import styles from './entities-view.css?inline';
 
+const MAX_ENTITIES_TO_FETCH = 100;
+
 /** Group index entries into Authors / Topics / Muted sections. */
 export function entitySections(entries: EntityIndexEntry[]): Array<{ heading: string; entries: EntityIndexEntry[] }> {
     const active = entries.filter((e) => !e.muted);
@@ -33,7 +35,7 @@ export class EntitiesView extends HTMLElement {
 
     private async load() {
         try {
-            this.entries = await fetchEntities(100);
+            this.entries = await fetchEntities(MAX_ENTITIES_TO_FETCH);
         } catch {
             this.entries = [];
         }

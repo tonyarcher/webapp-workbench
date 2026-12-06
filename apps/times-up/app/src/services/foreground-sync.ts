@@ -11,7 +11,9 @@ import { stashBackgroundToken } from './background-sync';
 import { syncAllFeeds } from '../mutations';
 import type { Feed } from '../types';
 
-export const AUTO_SYNC_MS = 5 * 60_000;
+const FIVE_MINUTES_MS = 300_000;
+
+export const AUTO_SYNC_MS = FIVE_MINUTES_MS;
 /** Returning to the tab forces a sync only after this long, so alt-tabbing is cheap. */
 export const FOCUS_SYNC_GAP_MS = 60_000;
 /** Give the poller time to drain a large library; a partial refresh still reloads. */

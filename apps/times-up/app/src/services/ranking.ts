@@ -19,6 +19,20 @@ const TRACKING_PARAMS = new Set([
  * Canonicalize a URL so the same story from different feeds maps to the same key.
  * Everything else in ranking is computed locally from this — no external services.
  */
+
+const SYNDICATION_WEIGHT = 3;
+const MAX_COMMENTS_CREDIT = 50;
+const LONG_FORM_MIN_WORDS = 1000;
+const LONG_FORM_SCORE = 3;
+const SUBSTANTIAL_MIN_WORDS = 250;
+const SHORT_MIN_WORDS = 50;
+const LINK_SCORE_MIN_LINKS = 3;
+const AFFINITY_BOOST_CAP = 4;
+const AFFINITY_BOOST_SCALE = 1.5;
+const HOUR_MS = 3_600_000;
+const VELOCITY_BONUS_CAP = 3;
+const MS_PER_SECOND = 1000;
+const NEED_RECENCY_DAYS = 7;
 export function normalizeLink(url: string): string {
     try {
         const u = new URL(url);
@@ -40,7 +54,11 @@ export function normalizeLink(url: string): string {
  *   +1 per comment reported by the feed (capped)
  */
 export function popularityScore(syndicationCount: number, comments: number): number {
-    return 1 + 3 * Math.max(0, syndicationCount - 1) + Math.min(Math.max(0, comments), 50);
+    return (
+        1 +
+        SYNDICATION_WEIGHT * Math.max(0, syndicationCount - 1) +
+        Math.min(Math.max(0, comments), MAX_COMMENTS_CREDIT)
+    );
 }
 
 /**
@@ -86,9 +104,9 @@ function mediaScore(input: EngagementInput, content: string): number {
 
 function substanceScore(content: string): number {
     const words = stripTags(content).split(/\s+/).filter(Boolean).length;
-    if (words >= 1000) return 3;
-    if (words >= 250) return 2;
-    if (words >= 50) return 1;
+    if (words >= LONG_FORM_MIN_WORDS) return LONG_FORM_SCORE;
+    if (words >= SUBSTANTIAL_MIN_WORDS) return 2;
+    if (words >= SHORT_MIN_WORDS) return 1;
     return 0;
 }
 
@@ -109,7 +127,7 @@ function titleScore(title: string): number {
 
 function linkScore(content: string): number {
     const count = (content.match(/<a[\s>]/gi) ?? []).length;
-    return count >= 3 ? 1 : 0;
+    return count >= LINK_SCORE_MIN_LINKS ? 1 : 0;
 }
 
 export function contentEngagement(input: EngagementInput): number {
@@ -126,10 +144,10 @@ export function contentEngagement(input: EngagementInput): number {
 
 /** Turn raw accumulated affinity into a bounded per-article boost (0..4). */
 export function affinityBoostScore(affinity: number): number {
-    return Math.min(4, Math.log10(1 + Math.max(0, affinity)) * 1.5);
+    return Math.min(AFFINITY_BOOST_CAP, Math.log10(1 + Math.max(0, affinity)) * AFFINITY_BOOST_SCALE);
 }
 
-const VELOCITY_WINDOW_MS = 24 * 3_600_000;
+const VELOCITY_WINDOW_MS = 24 * HOUR_MS;
 
 /**
  * Reward a story that is spreading across subscribed feeds right now:
@@ -138,7 +156,7 @@ const VELOCITY_WINDOW_MS = 24 * 3_600_000;
 export function velocityBonus(extraFeedCount: number, ageMs: number | undefined): number {
     if (!ageMs || ageMs < 0 || ageMs > VELOCITY_WINDOW_MS) return 0;
     const recency = 1 - ageMs / VELOCITY_WINDOW_MS;
-    return Math.min(3, extraFeedCount * recency);
+    return Math.min(VELOCITY_BONUS_CAP, extraFeedCount * recency);
 }
 
 const REDDIT_EPOCH = 1_134_028_003;
@@ -152,10 +170,10 @@ const HOT_GRAVITY = 90_000;
  */
 export function hotScore(popularity: number, engagement: number, publishedMs: number): number {
     const p = Math.max(popularity + Math.max(0, engagement), 1);
-    return Math.log10(p) + (publishedMs / 1000 - REDDIT_EPOCH) / HOT_GRAVITY;
+    return Math.log10(p) + (publishedMs / MS_PER_SECOND - REDDIT_EPOCH) / HOT_GRAVITY;
 }
 
-const NEED_RECENCY_WINDOW_MS = 7 * 24 * 3_600_000;
+const NEED_RECENCY_WINDOW_MS = NEED_RECENCY_DAYS * 24 * HOUR_MS;
 const NEED_UNREAD_WEIGHT = 0.3;
 const NEED_AFFINITY_WEIGHT = 0.2;
 const NEED_GROWTH_WEIGHT = 0.15;

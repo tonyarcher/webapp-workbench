@@ -11,6 +11,11 @@
  * `jev_ask` call can rank or explain the Interesting list. It never fetches.
  */
 
+const MIN_WORD_LENGTH = 3;
+const PERCENT = 100;
+const KEEP_FRACTION_SPAN = 0.9;
+const MIN_SCORE_SPAN = 1.5;
+const DECISION_TOP_WORDS = 50;
 export const STAR_WORD_WEIGHT = 4;
 export const READ_WORD_WEIGHT = 1;
 
@@ -89,7 +94,7 @@ export function extractWords(title: string): string[] {
     return title
         .toLowerCase()
         .split(/[^a-z]+/)
-        .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
+        .filter((w) => w.length >= MIN_WORD_LENGTH && !STOPWORDS.has(w));
 }
 
 /** Starred titles weigh STAR_WORD_WEIGHT each, read titles READ_WORD_WEIGHT. */
@@ -199,7 +204,7 @@ export const DEFAULT_INTERESTING_STRICTNESS = 50;
 /** Clamp any input to an integer 0…100; anything unexpected is the default. */
 export function clampInterestingStrictness(n: unknown): number {
     if (typeof n !== 'number' || !Number.isFinite(n)) return DEFAULT_INTERESTING_STRICTNESS;
-    return Math.min(100, Math.max(0, Math.round(n)));
+    return Math.min(PERCENT, Math.max(0, Math.round(n)));
 }
 
 /**
@@ -209,7 +214,7 @@ export function clampInterestingStrictness(n: unknown): number {
  * batch larger than a handful, even when every title shares a learned word.
  */
 export function strictnessKeepFraction(strictness: number): number {
-    return 1 - (clampInterestingStrictness(strictness) / 100) * 0.9;
+    return 1 - (clampInterestingStrictness(strictness) / PERCENT) * KEEP_FRACTION_SPAN;
 }
 
 /**
@@ -219,7 +224,7 @@ export function strictnessKeepFraction(strictness: number): number {
  * with the default 0.75 a lone star word needs a short title to survive.
  */
 export function strictnessMinScore(strictness: number): number {
-    return (clampInterestingStrictness(strictness) / 100) * 1.5;
+    return (clampInterestingStrictness(strictness) / PERCENT) * MIN_SCORE_SPAN;
 }
 
 /**
@@ -266,7 +271,7 @@ export function toDecisionState(
 ): string {
     let candidates = articles.map((a) => ({ id: a.id, title: a.title, feed: a.feedId, hot: a.hot }));
     const words: Record<string, number> = {};
-    for (const { word, score } of topWords(wordMap, 50)) words[word] = score;
+    for (const { word, score } of topWords(wordMap, DECISION_TOP_WORDS)) words[word] = score;
     const aff: Record<string, number> = { ...affinity };
     const encode = () => JSON.stringify({ candidates, wordScores: words, affinity: aff });
     let out = encode();

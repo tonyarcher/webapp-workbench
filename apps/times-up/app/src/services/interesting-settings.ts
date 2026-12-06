@@ -14,6 +14,9 @@ import {
 import { isSignalEnabled } from './learning-signals';
 import { scheduleSettingsPush } from './settings-push';
 
+const HOUR_MS = 3_600_000;
+const PRUNE_THRESHOLD = 0.125;
+
 /** Re-exported so views import settings only; the words module owns the value. */
 export const DEFAULT_INTERESTING_STRICTNESS = WORDS_DEFAULT_STRICTNESS;
 
@@ -149,7 +152,7 @@ const ENGAGEMENT_TOTALS_KEY = 'times-up:engagement-totals';
 
 /** Last daily decay run, so old lessons fade and recent behavior dominates. */
 const DECAY_AT_KEY = 'times-up:engagement-decayed-at';
-export const DECAY_INTERVAL_MS = 24 * 3_600_000;
+export const DECAY_INTERVAL_MS = 24 * HOUR_MS;
 const DECAY_FACTOR = 0.5;
 /** Bound the map: beyond this many words the tail is noise, not signal. */
 const MAX_WORD_MAP_WORDS = 500;
@@ -359,7 +362,7 @@ export function decayLearnedIfDue(now: number): void {
         const next = weight * DECAY_FACTOR;
         // Halving never reaches exactly zero, so anything below an eighth
         // of a star-step counts as forgotten.
-        if (Math.abs(next) < 0.125) delete map[word];
+        if (Math.abs(next) < PRUNE_THRESHOLD) delete map[word];
         else map[word] = next;
     }
     const pruned = Object.entries(map).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
@@ -369,7 +372,7 @@ export function decayLearnedIfDue(now: number): void {
     const totals = loadEngagementTotals();
     for (const [key, total] of Object.entries(totals)) {
         const next = total * DECAY_FACTOR;
-        if (Math.abs(next) < 0.125) delete totals[key];
+        if (Math.abs(next) < PRUNE_THRESHOLD) delete totals[key];
         else totals[key] = next;
     }
     saveEngagementTotals(totals);

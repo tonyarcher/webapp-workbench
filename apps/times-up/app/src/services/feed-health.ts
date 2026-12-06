@@ -1,5 +1,8 @@
 import type { Feed } from '../types';
 
+const MS_PER_SECOND = 1000;
+const TITLES_TO_SHOW = 3;
+
 /**
  * D4 feed health, derived from the library plus a bounded recent-count read.
  * Status fields come from `feed_sync`; recent counts come from `/library/recent`.
@@ -20,7 +23,7 @@ export interface FeedHealthRow {
     suggestion: string;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * MS_PER_SECOND;
 
 export function deriveHealth(
     feeds: Feed[],
@@ -105,8 +108,8 @@ export const REMOVAL_UNDO_MS = 8_000;
 
 /** Explicit confirm copy for a bulk removal. Actual delete is delayed for an undo window. */
 export function removalMessage(titles: string[]): string {
-    const names = titles.slice(0, 3).join(', ');
-    const rest = titles.length > 3 ? ` and ${titles.length - 3} more` : '';
+    const names = titles.slice(0, TITLES_TO_SHOW).join(', ');
+    const rest = titles.length > TITLES_TO_SHOW ? ` and ${titles.length - TITLES_TO_SHOW} more` : '';
     return `Remove ${titles.length} feed${titles.length === 1 ? '' : 's'} (${names}${rest}) and their saved articles? You’ll have a short undo window.`;
 }
 

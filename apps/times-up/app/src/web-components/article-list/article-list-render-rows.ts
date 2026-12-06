@@ -21,6 +21,8 @@ import { renderRowExcerpt } from './article-list-render-excerpts';
 import type { ArticleListRenderHost } from './article-list-render';
 import { createLazyMedia } from '../media-image-fallback';
 
+const POPULARITY_THRESHOLD = 4;
+
 const DERANK_ACTIVE = 'M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z';
 const DERANK_SLASH = 'M4 4l16 16';
 const BOOKMARK = 'M6 4h12v17l-6-4-6 4z';
@@ -341,7 +343,7 @@ export function detailRowTemplate(
     excerpt?: string | null,
     resolveFeedTitle?: (feedId: string) => string | undefined,
 ): HTMLElement {
-    const popular = article.popularity >= 4;
+    const popular = article.popularity >= POPULARITY_THRESHOLD;
     const link = safeHttpUrl(article.link);
     const video = articleVideo(article);
     const image = articleImage(article, feedIcon);
@@ -370,7 +372,7 @@ export function headlineRowTemplate(
     highlight?: RowHighlightRenderState,
     excerpt?: string | null,
 ): DocumentFragment {
-    const popular = article.popularity >= 4;
+    const popular = article.popularity >= POPULARITY_THRESHOLD;
     const minutes = readMinutes(article.content, article.summary, article.bodyWords);
     const row = el('div', 'row-top');
     row.dataset['articleId'] = article.id;

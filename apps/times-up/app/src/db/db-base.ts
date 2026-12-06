@@ -1,6 +1,9 @@
 import { type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames, openDB } from 'idb';
 import type { Article, Feed, Folder, OutboxOp, SavedArticleSnapshot } from '../types';
 
+const READER_DB_VERSION = 6;
+const BASE36_RADIX = 36;
+
 export interface ReaderDB extends DBSchema {
     folders: {
         key: string;
@@ -205,7 +208,7 @@ export async function migrateLegacyDatabase(targetName: string): Promise<void> {
     const hasLegacyRss = databases.some((database) => database.name === LEGACY_DB);
     if (!hasLegacyCurrent && !hasLegacyRss) return;
 
-    const current = await openDB<ReaderDB>(targetName, 6, {
+    const current = await openDB<ReaderDB>(targetName, READER_DB_VERSION, {
         upgrade(db, _oldVersion, _newVersion, tx) {
             ensureSchema(db, tx);
         },
@@ -241,7 +244,7 @@ export function getDb(): Promise<IDBPDatabase<ReaderDB>> {
         const accountId = requireActiveAccount();
         const dbName = accountDbName(accountId);
         dbPromise = migrateLegacyDatabase(dbName).then(() =>
-            openDB<ReaderDB>(dbName, 6, {
+            openDB<ReaderDB>(dbName, READER_DB_VERSION, {
                 upgrade(db, _oldVersion, _newVersion, tx) {
                     ensureSchema(db, tx);
                 },
@@ -285,4 +288,4 @@ async function performClear(): Promise<void> {
 export const uid = () =>
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
         ? crypto.randomUUID()
-        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+        : `${Date.now().toString(BASE36_RADIX)}-${Math.random().toString(BASE36_RADIX).slice(2)}`;

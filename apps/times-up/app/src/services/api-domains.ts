@@ -12,6 +12,10 @@ import type { SummaryLength } from '../ai';
 import { API_VERSION, API_VERSION_HEADER, AuthError, apiFetch, apiUrl, authedFetch, errorMessage } from './api-client';
 import { getAccessToken, refreshTokens } from './auth';
 
+const UNAUTHORIZED_STATUS = 401;
+const NOT_FOUND_STATUS = 404;
+const TOO_MANY_REQUESTS_STATUS = 429;
+
 // ---- library (progressive: folders/saved searches, then names, then badges) ----
 
 export async function getLibraryFolders(): Promise<{ folders: Folder[]; savedSearches?: SavedSearch[] }> {
@@ -321,14 +325,14 @@ async function apiFetchText(path: string, retried = false): Promise<string> {
     const res = await fetch(apiUrl(path), {
         headers: { Authorization: `Bearer ${token}`, [API_VERSION_HEADER]: API_VERSION },
     });
-    if (res.status === 401 && !retried) {
+    if (res.status === UNAUTHORIZED_STATUS && !retried) {
         const next = await refreshTokens();
         if (next) return apiFetchText(path, true);
         window.dispatchEvent(new CustomEvent('times-up-auth-required'));
         throw new AuthError();
     }
     if (!res.ok) {
-        if (res.status === 401) {
+        if (res.status === UNAUTHORIZED_STATUS) {
             window.dispatchEvent(new CustomEvent('times-up-auth-required'));
             throw new AuthError();
         }
@@ -419,7 +423,7 @@ export async function extractArticle(articleId: string): Promise<{ article: Arti
 
 export async function fetchArticleBody(articleId: string): Promise<string | null> {
     const res = await authedFetch(`/articles/${encodeURIComponent(articleId)}/body.raw`);
-    if (res.status === 404) return null;
+    if (res.status === NOT_FOUND_STATUS) return null;
     if (!res.ok) throw new Error(await errorMessage(res));
     return res.text();
 }
@@ -521,7 +525,7 @@ export class QuotaError extends Error {
 
 export async function apiFetchWithStatus(path: string, init?: RequestInit): Promise<unknown> {
     const res = await authedFetch(path, init);
-    if (res.status === 401) {
+    if (res.status === UNAUTHORIZED_STATUS) {
         window.dispatchEvent(new CustomEvent('times-up-auth-required'));
         throw new AuthError();
     }
@@ -543,7 +547,7 @@ export async function buildEdition(windowHours: number, sectionCount: number): P
             status: typeof json.status === 'string' ? json.status : 'building',
         };
     } catch (err) {
-        if (err instanceof ApiError && err.status === 429) throw new QuotaError();
+        if (err instanceof ApiError && err.status === TOO_MANY_REQUESTS_STATUS) throw new QuotaError();
         throw err;
     }
 }

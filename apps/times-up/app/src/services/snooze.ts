@@ -4,6 +4,11 @@
 import { safeLocalStorage } from './local-storage';
 import type { Article } from '../types';
 
+const TONIGHT_HOUR = 20;
+const MORNING_HOUR = 9;
+const SATURDAY = 6;
+const DAYS_PER_WEEK = 7;
+
 const KEY = 'times-up:snoozed';
 export type SnoozeWindow = 'tonight' | 'tomorrow' | 'weekend';
 
@@ -84,8 +89,8 @@ function at(now: Date, dayOffset: number, hour: number): number {
 }
 
 export function snoozeUntil(window: SnoozeWindow, now = new Date()): number {
-    if (window === 'tonight') return at(now, now.getHours() >= 20 ? 1 : 0, 20);
-    if (window === 'tomorrow') return at(now, 1, 9);
-    const daysUntilSaturday = (6 - now.getDay() + 7) % 7 || 7;
-    return at(now, daysUntilSaturday, 9);
+    if (window === 'tonight') return at(now, now.getHours() >= TONIGHT_HOUR ? 1 : 0, TONIGHT_HOUR);
+    if (window === 'tomorrow') return at(now, 1, MORNING_HOUR);
+    const daysUntilSaturday = (SATURDAY - now.getDay() + DAYS_PER_WEEK) % DAYS_PER_WEEK || DAYS_PER_WEEK;
+    return at(now, daysUntilSaturday, MORNING_HOUR);
 }

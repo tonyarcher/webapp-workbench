@@ -3,6 +3,8 @@ import { imageCandidates } from '../../services/image';
 import { fetchArticleImage } from '../../services/api';
 import styles from './lazy-img.css?inline';
 
+const UPGRADE_WIDTH_RATIO = 0.7;
+
 type LoadState = 'waiting' | 'loading' | 'loaded' | 'error';
 
 const loadedSrcs = new Set<string>();
@@ -124,7 +126,7 @@ export class LazyImg extends HTMLElement {
         const displayed = this.clientWidth || this.getBoundingClientRect().width;
         if (!displayed || !img.naturalWidth) return false;
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
-        return img.naturalWidth < displayed * ratio * 0.7;
+        return img.naturalWidth < displayed * ratio * UPGRADE_WIDTH_RATIO;
     }
 
     /** Move to the next candidate when one fails or turns out to be a placeholder. */

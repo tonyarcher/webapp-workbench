@@ -9,6 +9,11 @@
 import { safeLocalStorage } from './local-storage';
 import { scheduleSettingsPush } from './settings-push';
 
+const QUIET_START_HOUR = 22;
+const QUIET_END_HOUR = 7;
+const MAX_HOUR = 23;
+const MAX_MINUTE = 59;
+
 export interface QuietHours {
     enabled: boolean;
     startMinute: number;
@@ -22,8 +27,8 @@ const MINUTES_PER_DAY = 24 * 60;
 
 export const DEFAULT_QUIET_HOURS: QuietHours = {
     enabled: false,
-    startMinute: 22 * 60,
-    endMinute: 7 * 60,
+    startMinute: QUIET_START_HOUR * 60,
+    endMinute: QUIET_END_HOUR * 60,
 };
 
 function validMinute(value: unknown, fallback: number): number {
@@ -70,7 +75,7 @@ export function parseTimeValue(value: string): number | null {
     if (!match) return null;
     const hours = Number(match[1]);
     const minutes = Number(match[2]);
-    if (hours > 23 || minutes > 59) return null;
+    if (hours > MAX_HOUR || minutes > MAX_MINUTE) return null;
     return hours * 60 + minutes;
 }
 

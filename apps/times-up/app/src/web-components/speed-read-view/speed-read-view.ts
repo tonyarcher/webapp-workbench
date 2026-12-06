@@ -1,6 +1,8 @@
 import { chunkWords, nextDelay } from '../../services/speed-read';
 import styles from './speed-read-view.css?inline';
 
+const PERCENT = 100;
+
 export class SpeedReadView extends HTMLElement {
     set text(value: string) {
         this._text = value;
@@ -113,7 +115,7 @@ export class SpeedReadView extends HTMLElement {
             const progress = document.createElement('div');
             progress.className = 'progress';
             const span = document.createElement('span');
-            span.style.width = `${this.chunks.length ? Math.round((this.index / this.chunks.length) * 100) : 0}%`;
+            span.style.width = `${this.chunks.length ? Math.round((this.index / this.chunks.length) * PERCENT) : 0}%`;
             progress.appendChild(span);
             this.root.appendChild(progress);
             const controls = document.createElement('div');

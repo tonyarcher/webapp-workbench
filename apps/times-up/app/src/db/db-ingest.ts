@@ -3,6 +3,8 @@ import type { Article, Feed } from '../types';
 import { getDb, type ReaderDB } from './db-base';
 import type { IDBPObjectStore } from 'idb';
 
+const POPULARITY_BONUS = 3;
+
 export interface BumpSpec {
     id: string;
     affinityBoost: number;
@@ -45,10 +47,10 @@ async function applyBumpForSpec(
     if (!current) return;
     const bumped = {
         ...current,
-        popularity: current.popularity + 3,
+        popularity: current.popularity + POPULARITY_BONUS,
         engagement: contentEngagement(current) + spec.affinityBoost + spec.velocity,
         hot: hotScore(
-            current.popularity + 3,
+            current.popularity + POPULARITY_BONUS,
             contentEngagement(current) + spec.affinityBoost + spec.velocity,
             current.published,
         ),

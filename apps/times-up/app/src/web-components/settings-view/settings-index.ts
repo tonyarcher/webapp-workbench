@@ -1,5 +1,7 @@
 import type { SettingsSection } from '../../types';
 
+const PREFIX_MATCH_SCORE = 3;
+
 /**
  * One searchable setting. `target` is a CSS selector resolved inside the
  * panel's own root, so a result can jump to the control rather than only to
@@ -302,7 +304,7 @@ export function searchSettings(query: string, limit = 8): SettingEntry[] {
                 everyTerm = false;
                 break;
             }
-            score += label.startsWith(term) ? 3 : label.includes(term) ? 2 : 1;
+            score += label.startsWith(term) ? PREFIX_MATCH_SCORE : label.includes(term) ? 2 : 1;
         }
         if (everyTerm) matches.push({ entry, score });
     }

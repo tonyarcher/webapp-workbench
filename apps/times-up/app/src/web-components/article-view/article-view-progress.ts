@@ -1,6 +1,10 @@
 import { loadReadingProgress, saveReadingProgress } from '../../services/reading-progress';
 import type { Article } from '../../types';
 
+const PROGRESS_SAVE_DEBOUNCE_MS = 400;
+const RESTORE_FIRST_DELAY_MS = 250;
+const RESTORE_SECOND_DELAY_MS = 1000;
+
 export interface ProgressHost extends HTMLElement {
     article: Article | null;
     progressArticleId: string | null;
@@ -31,7 +35,7 @@ export function handleProgressScroll(host: ProgressHost): void {
     host.progressSaveTimer = window.setTimeout(() => {
         host.progressSaveTimer = null;
         persistReadingProgress(host);
-    }, 400);
+    }, PROGRESS_SAVE_DEBOUNCE_MS);
 }
 
 export function flushProgressOnSwitch(host: ProgressHost): void {
@@ -74,7 +78,7 @@ export async function restoreReadingProgress(host: ProgressHost, articleId: stri
         return;
     }
     host.progressRestorePending = false;
-    for (const delay of [250, 1000]) {
+    for (const delay of [RESTORE_FIRST_DELAY_MS, RESTORE_SECOND_DELAY_MS]) {
         await new Promise<void>((resolve) => window.setTimeout(resolve, delay));
         if (host.article?.id !== articleId || host.progressRestoreUserScrolled) return;
         apply();

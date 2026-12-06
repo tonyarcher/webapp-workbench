@@ -15,6 +15,10 @@ import { navigate } from '../../router';
 import { formatDate } from '../../util';
 import styles from './storyline-view.css?inline';
 
+const TREND_WINDOW_HOURS = 168;
+const TREND_MAX_POINTS = 200;
+const PERCENT = 100;
+
 export interface StorylineDay {
     dayKey: string;
     label: string;
@@ -60,7 +64,7 @@ export class StorylineView extends HTMLElement {
                 fetchStoryline(this.clusterId),
                 fetchPrimer(this.clusterId).catch(() => null),
                 fetchSpectrum(this.clusterId).catch(() => null),
-                fetchNumbers(168, 200).catch(() => null),
+                fetchNumbers(TREND_WINDOW_HOURS, TREND_MAX_POINTS).catch(() => null),
             ]);
             this.storyline = storyline;
             this.primer = primer;
@@ -313,11 +317,11 @@ function buildOutletRow(outlet: Spectrum['outlets'][number]): HTMLLIElement {
     bar.className = 'outlet-bar';
     const fill = document.createElement('span');
     fill.className = 'outlet-fill';
-    fill.style.width = `${Math.round(outlet.share * 100)}%`;
+    fill.style.width = `${Math.round(outlet.share * PERCENT)}%`;
     bar.appendChild(fill);
     const count = document.createElement('span');
     count.className = 'outlet-count';
-    count.textContent = `${outlet.count} · ${Math.round(outlet.share * 100)}%`;
+    count.textContent = `${outlet.count} · ${Math.round(outlet.share * PERCENT)}%`;
     li.append(name, bar, count);
     return li;
 }

@@ -3,6 +3,8 @@ import { OPEN_READ_CAP, expandedReadWeight } from '../../services/engagement';
 import { markArticleReadOnOpen } from '../../mutations';
 import type { Article } from '../../types';
 
+const MS_PER_SECOND = 1000;
+
 /** Open-article timing state. The shell owns one instance for its lifetime. */
 export interface OpenTiming {
     openArticleId: string | null;
@@ -14,7 +16,7 @@ export function initialOpenTiming(): OpenTiming {
 }
 
 function bank(timing: OpenTiming, articleId: string, title: string, dismissed: boolean): void {
-    const seconds = (Date.now() - timing.openedAt) / 1000;
+    const seconds = (Date.now() - timing.openedAt) / MS_PER_SECOND;
     timing.openArticleId = null;
     timing.openedAt = 0;
     accrueEngagement(title, expandedReadWeight(seconds, dismissed), articleId, OPEN_READ_CAP, 'open');
