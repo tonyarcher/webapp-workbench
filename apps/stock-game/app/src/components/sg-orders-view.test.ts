@@ -10,12 +10,21 @@ import './sg-orders-view';
 import type { SgOrdersView } from './sg-orders-view';
 import { getQueryClient } from '../lib/queryClient';
 
+const FUTURE_EXECUTE_MS = 60_000;
+const FLUSH_TICKS = 8;
+const SERVER_ERROR_STATUS = 500;
+const ONE_SECOND_MS = 1000;
+const PAST_EXECUTE_MS = 30_100;
+const REFRESH_INTERVAL_MS = 30_000;
+const FIVE_SECONDS_MS = 5_000;
+const SHORT_WAIT_MS = 50;
+
 const ORDER = {
     id: 1,
     symbol: 'AAPL',
     side: 'buy',
     qty: 10,
-    executeAt: Date.now() + 60_000,
+    executeAt: Date.now() + FUTURE_EXECUTE_MS,
     status: 'pending',
     createdAt: Date.now(),
     tradeId: null,
@@ -32,7 +41,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 async function settled(): Promise<void> {
-    for (let i = 0; i < 8; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+    for (let i = 0; i < FLUSH_TICKS; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function rowSymbols(el: SgOrdersView): Array<string | null | undefined> {
@@ -84,7 +93,7 @@ describe('sg-orders-view', () => {
         vi.stubGlobal(
             'fetch',
             vi.fn(async (_url: string, init?: RequestInit) => {
-                if (init?.method === 'POST') return jsonResponse({ error: 'boom' }, 500);
+                if (init?.method === 'POST') return jsonResponse({ error: 'boom' }, SERVER_ERROR_STATUS);
                 return jsonResponse([ORDER]);
             }),
         );
@@ -104,7 +113,7 @@ describe('sg-orders-view', () => {
         vi.stubGlobal(
             'fetch',
             vi.fn(async (url: string) => {
-                await new Promise((resolve) => setTimeout(resolve, 1000));
+                await new Promise((resolve) => setTimeout(resolve, ONE_SECOND_MS));
                 gets.push(url);
                 return jsonResponse([ORDER]);
             }),
@@ -114,9 +123,9 @@ describe('sg-orders-view', () => {
         try {
             el = document.createElement('sg-orders-view') as SgOrdersView;
             document.body.appendChild(el);
-            await vi.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(ONE_SECOND_MS);
             expect(gets.length).toBe(1);
-            await vi.advanceTimersByTimeAsync(30_100);
+            await vi.advanceTimersByTimeAsync(PAST_EXECUTE_MS);
             expect(gets.length).toBe(2);
         } finally {
             el?.remove();
@@ -136,7 +145,7 @@ describe('sg-orders-view', () => {
             document.body.appendChild(el);
             await settled();
             expect(setSpy).toHaveBeenCalledTimes(1);
-            expect(setSpy).toHaveBeenCalledWith(expect.any(Function), 30_000);
+            expect(setSpy).toHaveBeenCalledWith(expect.any(Function), REFRESH_INTERVAL_MS);
             el.remove();
             expect(clearSpy).toHaveBeenCalledWith(setSpy.mock.results[0]?.value);
         } finally {
@@ -156,7 +165,7 @@ describe('sg-orders-view', () => {
             el = document.createElement('sg-orders-view') as SgOrdersView;
             document.body.appendChild(el);
             // The query client retries once with a backoff, so let it run out.
-            await vi.advanceTimersByTimeAsync(5_000);
+            await vi.advanceTimersByTimeAsync(FIVE_SECONDS_MS);
             expect(el.error).toBe('orders unavailable');
         } finally {
             el?.remove();
@@ -176,7 +185,7 @@ describe('sg-orders-view', () => {
         try {
             el = document.createElement('sg-orders-view') as SgOrdersView;
             document.body.appendChild(el);
-            await vi.advanceTimersByTimeAsync(5_000);
+            await vi.advanceTimersByTimeAsync(FIVE_SECONDS_MS);
             expect(el.error).toBe('plain string failure');
         } finally {
             el?.remove();
@@ -212,7 +221,7 @@ describe('sg-orders-view', () => {
             vi.fn(async (url: string) => {
                 if (url.includes('/cancel')) {
                     cancels += 1;
-                    await new Promise((resolve) => setTimeout(resolve, 50));
+                    await new Promise((resolve) => setTimeout(resolve, SHORT_WAIT_MS));
                     return jsonResponse({ ok: true });
                 }
                 return jsonResponse([ORDER]);

@@ -20,6 +20,9 @@ import './sg-dashboard-view';
 import type { SgDashboardView } from './sg-dashboard-view';
 import { getQueryClient } from '../lib/queryClient';
 
+const FLUSH_TICKS = 8;
+const SERVER_ERROR_STATUS = 500;
+
 const CONFIG = {
     startingCashCents: 1_000_000,
     startDate: Date.parse('2024-01-01'),
@@ -63,7 +66,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 async function settled(): Promise<void> {
-    for (let i = 0; i < 8; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+    for (let i = 0; i < FLUSH_TICKS; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 describe('sg-dashboard-view', () => {
@@ -106,7 +109,7 @@ describe('sg-dashboard-view', () => {
             vi.stubGlobal(
                 'fetch',
                 vi.fn(async (url: string) => {
-                    if (url.includes('/portfolio')) return jsonResponse({ error: 'boom' }, 500);
+                    if (url.includes('/portfolio')) return jsonResponse({ error: 'boom' }, SERVER_ERROR_STATUS);
                     if (url.endsWith('/config')) return jsonResponse(CONFIG);
                     if (url.endsWith('/holdings')) return jsonResponse([HOLDING]);
                     throw new Error(`unexpected fetch ${url}`);

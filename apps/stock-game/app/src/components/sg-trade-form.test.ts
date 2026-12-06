@@ -4,6 +4,15 @@ import type { Quote } from '@stock-game/shared';
 import './sg-trade-form';
 import { SgTradeForm } from './sg-trade-form';
 
+const FRACTIONAL_QTY = 1.5;
+const ZERO_QTY = 0;
+const NEGATIVE_QTY = -3;
+const INVALID_QTYS = [ZERO_QTY, NEGATIVE_QTY, FRACTIONAL_QTY, Number.NaN];
+const QTY_40 = 40;
+const QTY_7 = 7;
+const BUY_COST_CENTS = 20_099;
+const SELL_COST_CENTS = 20_000;
+
 type Internals = Record<string, unknown>;
 type SubmitDetail = { mode: string; data: Record<string, unknown> };
 
@@ -65,7 +74,7 @@ describe('symbol and quantity validation', () => {
     });
 
     it('refuses a quantity that is not a positive whole number', async () => {
-        for (const qty of [0, -3, 1.5, Number.NaN]) {
+        for (const qty of INVALID_QTYS) {
             const { el, seen } = mount({ qty });
             await submit(el);
             expect(error(el)).toBe('Enter a positive whole number of shares');
@@ -245,7 +254,7 @@ describe('quantity limits', () => {
         await tick();
 
         expect(error(el)).toBeUndefined();
-        expect(internals(el)['qty']).toBe(40);
+        expect(internals(el)['qty']).toBe(QTY_40);
     });
 
     it('asks for a symbol before sizing a max buy', async () => {
@@ -281,7 +290,7 @@ describe('quantity limits', () => {
         });
         (internals(el)['onMaxQty'] as () => void)();
         await tick();
-        expect(internals(el)['qty']).toBe(7);
+        expect(internals(el)['qty']).toBe(QTY_7);
     });
 });
 
@@ -293,10 +302,10 @@ describe('estimated cost', () => {
 
     it('adds the commission to a buy and not to a sell', async () => {
         const buy = mount({ side: 'buy', quote: QUOTE, qty: 2, commissionCents: 99 });
-        expect(internals(buy.el)['estimatedCostCents']).toBe(20_099);
+        expect(internals(buy.el)['estimatedCostCents']).toBe(BUY_COST_CENTS);
 
         const sell = mount({ side: 'sell', quote: QUOTE, qty: 2, commissionCents: 99 });
-        expect(internals(sell.el)['estimatedCostCents']).toBe(20_000);
+        expect(internals(sell.el)['estimatedCostCents']).toBe(SELL_COST_CENTS);
     });
 });
 

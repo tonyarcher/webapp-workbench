@@ -98,9 +98,7 @@
                 "apps/user/client/scripts/**",
                 "apps/calendar-sync/scripts/**",
                 "apps/lemmy-vertical-scroll/scripts/**",
-                "apps/lemmy-vertical-scroll/test/**",
-                "!apps/basketball/src/**/*.test.ts",
-                "!apps/stock-game/app/src/**/*.test.ts"
+                "apps/lemmy-vertical-scroll/test/**"
             ],
             "linter": {
                 "rules": {

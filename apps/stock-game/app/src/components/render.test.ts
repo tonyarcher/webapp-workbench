@@ -28,6 +28,11 @@ import { SgTradeForm } from './sg-trade-form';
 import { SgSettingsForm } from './sg-settings-form';
 import type { HoldingsEntry, Order, Quote, SymbolSearchResult, Trade } from '@stock-game/shared';
 
+const AFFORDABLE_CASH_CENTS = 1_000_000;
+const SHARE_PRICE_CENTS = 234.56;
+const FUTURE_EXECUTE_MS = 60_000;
+const POINTS_VALUE = 200;
+
 const QUOTE: Quote = {
     symbol: 'AAPL',
     name: 'Apple Inc.',
@@ -74,7 +79,7 @@ const ORDER: Order = {
     symbol: 'AAPL',
     side: 'buy',
     qty: 10,
-    executeAt: Date.now() + 60_000,
+    executeAt: Date.now() + FUTURE_EXECUTE_MS,
     status: 'pending',
     createdAt: Date.now(),
     tradeId: null,
@@ -360,7 +365,7 @@ describe('custom elements render and react to properties', () => {
         const calls = setDataSpy.mock.calls.map((c) => c[0] as Array<{ value: number }>);
         const pointsCall = calls.find((c) => c.length === 2);
         expect(pointsCall).toBeDefined();
-        expect(pointsCall?.[1]?.value).toBe(200);
+        expect(pointsCall?.[1]?.value).toBe(POINTS_VALUE);
         el.remove();
     });
 
@@ -392,7 +397,7 @@ describe('custom elements render and react to properties', () => {
         maxBtn!.click();
         await tick();
         const input = el.shadowRoot?.querySelector('.shares-row input') as HTMLInputElement | null;
-        expect(input!.value).toBe(String(maxAffordableQty(1_000_000, 234.56, 0)));
+        expect(input!.value).toBe(String(maxAffordableQty(AFFORDABLE_CASH_CENTS, SHARE_PRICE_CENTS, 0)));
         el.remove();
     });
 

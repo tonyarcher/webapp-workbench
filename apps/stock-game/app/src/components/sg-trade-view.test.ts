@@ -10,6 +10,13 @@ import './sg-trade-view';
 import type { SgTradeView } from './sg-trade-view';
 import { getQueryClient } from '../lib/queryClient';
 
+const FLUSH_TICKS = 8;
+const SERVER_ERROR_STATUS = 500;
+const NOT_FOUND_STATUS = 404;
+const SHORT_WAIT_MS = 30;
+const TINY_WAIT_MS = 5;
+const FUTURE_EXECUTE_MS = 60_000;
+
 const CONFIG = {
     startingCashCents: 123400,
     startDate: Date.parse('2024-01-01'),
@@ -64,7 +71,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 async function settled(): Promise<void> {
-    for (let i = 0; i < 8; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+    for (let i = 0; i < FLUSH_TICKS; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function stubTrading(): void {
@@ -176,7 +183,7 @@ describe('sg-trade-view', () => {
         vi.stubGlobal(
             'fetch',
             vi.fn(async (url: string, init?: RequestInit) => {
-                if (init?.method === 'POST') return jsonResponse({ error: 'boom' }, 500);
+                if (init?.method === 'POST') return jsonResponse({ error: 'boom' }, SERVER_ERROR_STATUS);
                 if (url.endsWith('/holdings')) return jsonResponse([HOLDING]);
                 if (url.endsWith('/trades')) return jsonResponse([TRADE]);
                 if (url.endsWith('/cash')) return jsonResponse({ cashCents: 50000 });
@@ -206,7 +213,8 @@ describe('sg-trade-view', () => {
         vi.stubGlobal(
             'fetch',
             vi.fn(async (url: string) => {
-                if (url.includes('/quote?symbol=MSFT')) return jsonResponse({ error: 'unknown symbol' }, 404);
+                if (url.includes('/quote?symbol=MSFT'))
+                    return jsonResponse({ error: 'unknown symbol' }, NOT_FOUND_STATUS);
                 if (url.includes('/quote?')) return jsonResponse(QUOTE);
                 if (url.endsWith('/holdings')) return jsonResponse([HOLDING]);
                 if (url.endsWith('/trades')) return jsonResponse([TRADE]);
@@ -238,7 +246,7 @@ describe('sg-trade-view', () => {
         vi.stubGlobal(
             'fetch',
             vi.fn(async (url: string) => {
-                if (url.endsWith('/config')) return jsonResponse({ error: 'boom' }, 500);
+                if (url.endsWith('/config')) return jsonResponse({ error: 'boom' }, SERVER_ERROR_STATUS);
                 if (url.endsWith('/holdings')) return jsonResponse([HOLDING]);
                 if (url.endsWith('/trades')) return jsonResponse([TRADE]);
                 if (url.endsWith('/cash')) return jsonResponse({ cashCents: 50000 });
@@ -356,7 +364,7 @@ describe('sg-trade-view', () => {
                         // The abandoned query is the slow one, so its failure
                         // lands after the query has already moved on.
                         if (url.includes('q=app')) {
-                            await new Promise((resolve) => setTimeout(resolve, 30));
+                            await new Promise((resolve) => setTimeout(resolve, SHORT_WAIT_MS));
                             return new Response(JSON.stringify({ error: 'rate limited' }), { status: 429 });
                         }
                         return jsonResponse([RESULT]);
@@ -375,7 +383,7 @@ describe('sg-trade-view', () => {
 
             const form = tradeForm(el);
             form?.dispatchEvent(new CustomEvent('sg-symbol-search-input', { detail: { query: 'app' } }));
-            await new Promise((resolve) => setTimeout(resolve, 5));
+            await new Promise((resolve) => setTimeout(resolve, TINY_WAIT_MS));
             form?.dispatchEvent(new CustomEvent('sg-symbol-search-input', { detail: { query: 'msft' } }));
             await settled();
 
@@ -399,7 +407,7 @@ describe('sg-trade-view', () => {
                         symbol: 'AAPL',
                         side: 'buy',
                         qty: 1,
-                        executeAt: Date.now() + 60_000,
+                        executeAt: Date.now() + FUTURE_EXECUTE_MS,
                         status: 'pending',
                         createdAt: Date.now(),
                         tradeId: null,

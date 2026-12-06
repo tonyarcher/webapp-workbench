@@ -4,6 +4,8 @@ import { createGame } from './reduce';
 import { describeEvent } from './notation';
 import type { GameSetup } from './types';
 
+const MINUTES_125_S = 125;
+
 const SETUP: GameSetup = {
     homeName: 'Home',
     awayName: 'Away',
@@ -97,6 +99,6 @@ describe('notation', () => {
                 game,
             ),
         ).toBe('Home lineup');
-        expect(formatMinutes(125)).toBe('2:05');
+        expect(formatMinutes(MINUTES_125_S)).toBe('2:05');
     });
 });

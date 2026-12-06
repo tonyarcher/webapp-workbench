@@ -1,5 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const MS_PER_SECOND = 1000;
+const EXP_FUTURE_S = 900;
+const EXP_PAST_S = -900;
+const EXP_NEAR_S = 61;
+const NOW_S = 900;
+const KILO_S = 1_000;
+const ALMOST_EXPIRED_S = 961;
+const EXPIRED_S = 960;
+const TOO_OLD_S = 10;
+
 const clientMocks = vi.hoisted(() => ({
     authorizeUrl: vi.fn(() => 'https://identity.test/authorize?x=1'),
     challengeS256: vi.fn(async (verifier: string) => `challenge-${verifier}`),
@@ -49,7 +59,7 @@ function setSearch(search: string): void {
 function seedTokens(expOffsetSec = 900, refresh = 'r-old'): void {
     localStorage.setItem(
         'sg.auth.tokens',
-        JSON.stringify({ access: 'access-1', refresh, exp: Math.floor(Date.now() / 1000) + expOffsetSec }),
+        JSON.stringify({ access: 'access-1', refresh, exp: Math.floor(Date.now() / MS_PER_SECOND) + expOffsetSec }),
     );
 }
 
@@ -79,15 +89,15 @@ describe('isTokenFresh', () => {
     it('needs more than a minute of headroom, and refuses exactly sixty seconds', async () => {
         const { isTokenFresh } = await load();
 
-        expect(isTokenFresh(1_000, 900)).toBe(true);
-        expect(isTokenFresh(961, 900)).toBe(true);
-        expect(isTokenFresh(960, 900)).toBe(false);
-        expect(isTokenFresh(10, 900)).toBe(false);
+        expect(isTokenFresh(KILO_S, NOW_S)).toBe(true);
+        expect(isTokenFresh(ALMOST_EXPIRED_S, NOW_S)).toBe(true);
+        expect(isTokenFresh(EXPIRED_S, NOW_S)).toBe(false);
+        expect(isTokenFresh(TOO_OLD_S, NOW_S)).toBe(false);
     });
 
     it('defaults the clock to now', async () => {
         const { isTokenFresh } = await load();
-        expect(isTokenFresh(Math.floor(Date.now() / 1000) + 61)).toBe(true);
+        expect(isTokenFresh(Math.floor(Date.now() / MS_PER_SECOND) + EXP_NEAR_S)).toBe(true);
     });
 });
 
@@ -255,7 +265,7 @@ describe('getAccessToken', () => {
 
     it('refreshes a stale token', async () => {
         const { getAccessToken } = await load();
-        seedTokens(-900);
+        seedTokens(EXP_PAST_S);
         vi.stubGlobal(
             'fetch',
             vi.fn(async () => jsonResponse(tokenBody())),
@@ -269,7 +279,7 @@ describe('getAccessToken', () => {
 
     it('is null when the refresh is refused', async () => {
         const { getAccessToken } = await load();
-        seedTokens(-900);
+        seedTokens(EXP_PAST_S);
         vi.stubGlobal(
             'fetch',
             vi.fn(async () => new Response('no', { status: 500 })),
@@ -282,7 +292,7 @@ describe('getAccessToken', () => {
 describe('refreshTokens', () => {
     it('shares one in-flight refresh between callers', async () => {
         const { refreshTokens } = await load();
-        seedTokens(-900);
+        seedTokens(EXP_PAST_S);
         const fetchMock = vi.fn(async () => jsonResponse(tokenBody()));
         vi.stubGlobal('fetch', fetchMock);
 
@@ -299,7 +309,7 @@ describe('refreshTokens', () => {
 
     it('clears a dead refresh token, but leaves a rotated one alone', async () => {
         const { refreshTokens } = await load();
-        seedTokens(-900, 'r-old');
+        seedTokens(EXP_PAST_S, 'r-old');
         vi.stubGlobal(
             'fetch',
             vi.fn(async () => new Response('no', { status: 401 })),
@@ -311,13 +321,17 @@ describe('refreshTokens', () => {
 
     it('keeps tokens another caller already rotated', async () => {
         const { refreshTokens } = await load();
-        seedTokens(-900, 'r-old');
+        seedTokens(EXP_PAST_S, 'r-old');
         vi.stubGlobal(
             'fetch',
             vi.fn(async () => {
                 localStorage.setItem(
                     'sg.auth.tokens',
-                    JSON.stringify({ access: 'a2', refresh: 'r-new', exp: Math.floor(Date.now() / 1000) + 900 }),
+                    JSON.stringify({
+                        access: 'a2',
+                        refresh: 'r-new',
+                        exp: Math.floor(Date.now() / MS_PER_SECOND) + EXP_FUTURE_S,
+                    }),
                 );
                 return new Response('no', { status: 401 });
             }),
@@ -331,7 +345,7 @@ describe('refreshTokens', () => {
 
     it('abandons a refresh that finishes after a logout', async () => {
         const { logout, refreshTokens } = await load();
-        seedTokens(-900);
+        seedTokens(EXP_PAST_S);
         vi.stubGlobal(
             'fetch',
             vi.fn(async () => {

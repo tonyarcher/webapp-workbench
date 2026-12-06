@@ -6,6 +6,27 @@ import { boxRows } from './box-score';
 import { describeEvent } from './notation';
 import type { ClockStamp, GameSetup, ScoringEvent, ShotEvent } from './types';
 
+const TEST_CLOCK_S = 700;
+const HOOP_8_FT = 8;
+const HOOP_30_FT = 30;
+const ON_COURT = 5;
+const PERIOD_S = 720;
+const THREE_POINTS = 3;
+const FREE_THROW_ATTEMPTS = 7;
+const CLOCK_1100_S = 1100;
+const TEAM_FOULS = 5;
+const CLOCK_680_S = 680;
+const SHOT_8_S = 8;
+const CLOCK_678_S = 678;
+const SHOT_CLOCK_14_S = 14;
+const CLOCK_698_S = 698;
+const CLOCK_65_S = 65;
+const OVERTIME_PERIOD = 5;
+const OVERTIME_CLOCK_S = 300;
+const THIRD_PERIOD = 3;
+const CLOCK_690_S = 690;
+const TIMEOUTS = 6;
+
 const SETUP: GameSetup = {
     homeName: 'Home',
     awayName: 'Away',
@@ -23,10 +44,10 @@ function paintMake(overrides: Partial<ShotEvent> = {}): ShotEvent {
         type: 'shot',
         team: 'away',
         shooterId: 'away-1',
-        xFeet: hoop.x + 8,
+        xFeet: hoop.x + HOOP_8_FT,
         yFeet: hoop.y,
         made: true,
-        clock: stamp(700),
+        clock: stamp(TEST_CLOCK_S),
         ...overrides,
     };
 }
@@ -34,7 +55,7 @@ function paintMake(overrides: Partial<ShotEvent> = {}): ShotEvent {
 function threeMake(): ShotEvent {
     const hoop = leftHoop(NBA.court);
     return paintMake({
-        xFeet: hoop.x + 30,
+        xFeet: hoop.x + HOOP_30_FT,
         yFeet: hoop.y,
         assistId: 'away-2',
     });
@@ -43,10 +64,10 @@ function threeMake(): ShotEvent {
 describe('createGame', () => {
     it('puts five on the floor and the opening team on offense', () => {
         const game = createGame(SETUP);
-        expect(game.home.onCourt).toHaveLength(5);
-        expect(game.away.onCourt).toHaveLength(5);
+        expect(game.home.onCourt).toHaveLength(ON_COURT);
+        expect(game.away.onCourt).toHaveLength(ON_COURT);
         expect(game.possession).toBe('away');
-        expect(game.clock.gameClockSeconds).toBe(720);
+        expect(game.clock.gameClockSeconds).toBe(PERIOD_S);
         expect(game.homeAttacksLeft).toBe(false);
     });
 });
@@ -64,7 +85,7 @@ describe('shots', () => {
 
     it('counts a three with an on-court assist', () => {
         const game = reduce(createGame(SETUP), threeMake());
-        expect(game.score.away).toBe(3);
+        expect(game.score.away).toBe(THREE_POINTS);
         expect(game.stats['away-1']?.tpm).toBe(1);
         expect(game.stats['away-2']?.ast).toBe(1);
         expect(game.shots[0]?.assistId).toBe('away-2');
@@ -93,8 +114,8 @@ describe('shots', () => {
         expect(game.possession).toBe('away');
         expect(game.pendingFt?.remaining).toBe(1);
         expect(game.pendingFt?.andOne).toBe(true);
-        const after = reduce(game, { type: 'free_throw', shooterId: 'away-1', made: true, clock: stamp(700) });
-        expect(after.score.away).toBe(3);
+        const after = reduce(game, { type: 'free_throw', shooterId: 'away-1', made: true, clock: stamp(TEST_CLOCK_S) });
+        expect(after.score.away).toBe(THREE_POINTS);
         expect(after.possession).toBe('home');
         expect(after.pendingFt).toBeNull();
     });
@@ -103,18 +124,18 @@ describe('shots', () => {
 describe('free throws and bonus', () => {
     it('stops a 1-and-1 after a miss', () => {
         let game = createGame({ ...SETUP, rulebookId: 'ncaa' });
-        for (let i = 0; i < 7; i += 1) {
+        for (let i = 0; i < FREE_THROW_ATTEMPTS; i += 1) {
             game = reduce(game, {
                 type: 'foul',
                 team: 'home',
                 playerId: 'home-1',
                 fouledId: 'away-1',
-                clock: stamp(1100),
+                clock: stamp(CLOCK_1100_S),
             });
         }
         expect(game.pendingFt?.oneAndOne).toBe(true);
         expect(game.pendingFt?.remaining).toBe(2);
-        game = reduce(game, { type: 'free_throw', shooterId: 'away-1', made: false, clock: stamp(1100) });
+        game = reduce(game, { type: 'free_throw', shooterId: 'away-1', made: false, clock: stamp(CLOCK_1100_S) });
         expect(game.pendingFt).toBeNull();
         expect(game.stats['away-1']?.fta).toBe(1);
         expect(game.stats['away-1']?.ftm).toBe(0);
@@ -122,33 +143,33 @@ describe('free throws and bonus', () => {
 
     it('NBA fifth team foul is two shots', () => {
         let game = createGame(SETUP);
-        for (let i = 0; i < 5; i += 1) {
+        for (let i = 0; i < ON_COURT; i += 1) {
             game = reduce(game, {
                 type: 'foul',
                 team: 'home',
                 playerId: 'home-1',
                 fouledId: 'away-1',
-                clock: stamp(700),
+                clock: stamp(TEST_CLOCK_S),
             });
         }
         expect(game.pendingFt?.oneAndOne).toBe(false);
         expect(game.pendingFt?.remaining).toBe(2);
-        expect(game.teamFouls.home).toBe(5);
+        expect(game.teamFouls.home).toBe(TEAM_FOULS);
     });
 });
 
 describe('rebound and shot clock', () => {
     it('resets to 14 on an NBA offensive rebound', () => {
-        let game = reduce(createGame(SETUP), paintMake({ made: false, clock: stamp(680, 8) }));
+        let game = reduce(createGame(SETUP), paintMake({ made: false, clock: stamp(CLOCK_680_S, SHOT_8_S) }));
         game = reduce(game, {
             type: 'rebound',
             team: 'away',
             playerId: 'away-11',
             offensive: true,
-            clock: stamp(678, 8),
+            clock: stamp(CLOCK_678_S, SHOT_8_S),
         });
         expect(game.possession).toBe('away');
-        expect(game.clock.shotClockSeconds).toBe(14);
+        expect(game.clock.shotClockSeconds).toBe(SHOT_CLOCK_14_S);
         expect(game.stats['away-11']?.orb).toBe(1);
     });
 
@@ -159,7 +180,7 @@ describe('rebound and shot clock', () => {
             team: 'home',
             playerId: 'home-1',
             offensive: false,
-            clock: stamp(698),
+            clock: stamp(CLOCK_698_S),
         });
         expect(game.possession).toBe('home');
         expect(game.clock.shotClockSeconds).toBe(24);
@@ -170,7 +191,7 @@ describe('rebound and shot clock', () => {
 describe('substitutions', () => {
     it('keeps five on the floor', () => {
         const game = reduce(createGame(SETUP), { type: 'substitution', team: 'away', outId: 'away-1', inId: 'away-3' });
-        expect(game.away.onCourt).toHaveLength(5);
+        expect(game.away.onCourt).toHaveLength(ON_COURT);
         expect(game.away.onCourt.includes('away-3')).toBe(true);
         expect(game.away.onCourt.includes('away-1')).toBe(false);
         const illegal = reduce(game, { type: 'substitution', team: 'away', outId: 'away-2', inId: 'away-3' });
@@ -182,11 +203,11 @@ describe('clock and periods', () => {
     it('set_clock writes the bug', () => {
         const game = reduce(createGame(SETUP), {
             type: 'set_clock',
-            clock: stamp(65, 14),
+            clock: stamp(CLOCK_65_S, SHOT_CLOCK_14_S),
             running: true,
         });
-        expect(game.clock.gameClockSeconds).toBe(65);
-        expect(game.clock.shotClockSeconds).toBe(14);
+        expect(game.clock.gameClockSeconds).toBe(CLOCK_65_S);
+        expect(game.clock.shotClockSeconds).toBe(SHOT_CLOCK_14_S);
         expect(game.clock.running).toBe(true);
     });
 
@@ -203,8 +224,8 @@ describe('clock and periods', () => {
         game = { ...game, clock: { ...game.clock, period: 4 } };
         game = reduce(game, { type: 'period_end' });
         expect(game.over).toBe(false);
-        expect(game.clock.period).toBe(5);
-        expect(game.clock.gameClockSeconds).toBe(300);
+        expect(game.clock.period).toBe(OVERTIME_PERIOD);
+        expect(game.clock.gameClockSeconds).toBe(OVERTIME_CLOCK_S);
         expect(game.home.timeouts).toBe(1);
     });
 
@@ -214,7 +235,7 @@ describe('clock and periods', () => {
         game = reduce(game, { type: 'period_end' });
         expect(game.homeAttacksLeft).toBe(true);
         expect(game.possession).toBe('home');
-        expect(game.clock.period).toBe(3);
+        expect(game.clock.period).toBe(THIRD_PERIOD);
     });
 
     it('college half is after period 1', () => {
@@ -233,7 +254,7 @@ describe('turnover timeout lineup', () => {
             team: 'away',
             playerId: 'away-1',
             stealPlayerId: 'home-1',
-            clock: stamp(690),
+            clock: stamp(CLOCK_690_S),
         });
         expect(game.possession).toBe('home');
         expect(game.stats['away-1']?.tov).toBe(1);
@@ -242,7 +263,7 @@ describe('turnover timeout lineup', () => {
 
     it('timeouts decrement and stop the clock', () => {
         const game = reduce(createGame(SETUP), { type: 'timeout', team: 'home' });
-        expect(game.home.timeouts).toBe(6);
+        expect(game.home.timeouts).toBe(TIMEOUTS);
         expect(game.clock.running).toBe(false);
         let empty = game;
         for (let i = 0; i < 10; i += 1) empty = reduce(empty, { type: 'timeout', team: 'home' });
@@ -292,7 +313,7 @@ describe('blocks and offensive fouls', () => {
             team: 'away',
             playerId: 'away-1',
             offensive: true,
-            clock: stamp(700),
+            clock: stamp(TEST_CLOCK_S),
         });
         expect(game.possession).toBe('home');
         expect(game.stats['away-1']?.tov).toBe(1);

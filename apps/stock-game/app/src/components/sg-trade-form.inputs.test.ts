@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import './sg-trade-form';
 import { SgTradeForm } from './sg-trade-form';
 
+const QTY = 7;
+const STOP_PRICE = 90;
+
 type Internals = Record<string, unknown>;
 
 async function tick(): Promise<void> {
@@ -74,7 +77,7 @@ describe('order type', () => {
         await fire(limit, 'input');
 
         expect(internals(el)['limitPrice']).toBeUndefined();
-        expect(internals(el)['stopPrice']).toBe(90);
+        expect(internals(el)['stopPrice']).toBe(STOP_PRICE);
     });
 });
 
@@ -129,7 +132,7 @@ describe('shares and time', () => {
         qty.value = '7';
         await fire(qty, 'input');
 
-        expect(internals(el)['qty']).toBe(7);
+        expect(internals(el)['qty']).toBe(QTY);
     });
 
     it('takes the mode from its buttons', async () => {

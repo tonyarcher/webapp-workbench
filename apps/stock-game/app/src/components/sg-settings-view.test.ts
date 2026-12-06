@@ -10,6 +10,10 @@ import './sg-settings-view';
 import type { SgSettingsView } from './sg-settings-view';
 import { getQueryClient } from '../lib/queryClient';
 
+const FLUSH_TICKS = 8;
+const SERVER_ERROR_STATUS = 500;
+const SHORT_WAIT_MS = 50;
+
 const CONFIG = {
     startingCashCents: 123400,
     startDate: Date.parse('2024-01-01'),
@@ -31,7 +35,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 async function settled(): Promise<void> {
-    for (let i = 0; i < 8; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+    for (let i = 0; i < FLUSH_TICKS; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function cashInput(el: SgSettingsView): HTMLInputElement | null {
@@ -79,7 +83,7 @@ describe('sg-settings-view', () => {
         vi.stubGlobal(
             'fetch',
             vi.fn(async (_url: string, init?: RequestInit) => {
-                if (init?.method === 'PUT') return jsonResponse({ error: 'boom' }, 500);
+                if (init?.method === 'PUT') return jsonResponse({ error: 'boom' }, SERVER_ERROR_STATUS);
                 return jsonResponse(CONFIG);
             }),
         );
@@ -105,7 +109,7 @@ describe('sg-settings-view', () => {
                 vi.fn(async (_url: string, init?: RequestInit) => {
                     if (init?.method === 'PUT') return jsonResponse(SUBMIT);
                     gets += 1;
-                    if (gets > 1) return jsonResponse({ error: 'stale' }, 500);
+                    if (gets > 1) return jsonResponse({ error: 'stale' }, SERVER_ERROR_STATUS);
                     return jsonResponse(CONFIG);
                 }),
             );
@@ -206,7 +210,7 @@ describe('sg-settings-view', () => {
                 vi.fn(async (_url: string, init?: RequestInit) => {
                     if (init?.method === 'PUT') {
                         puts += 1;
-                        await new Promise((resolve) => setTimeout(resolve, 50));
+                        await new Promise((resolve) => setTimeout(resolve, SHORT_WAIT_MS));
                         return jsonResponse(SUBMIT);
                     }
                     return jsonResponse(CONFIG);

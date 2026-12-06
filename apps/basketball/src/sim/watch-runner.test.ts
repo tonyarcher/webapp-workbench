@@ -4,6 +4,13 @@ import { DEFAULT_GAME_SETUP } from '../local-game/game-types';
 import { delayForPlay, PlaybackClock, yieldDelay } from './playback';
 import { WatchRunner, watchBadge, watchLoopAlive } from './watch-runner';
 
+const SHOT_MAX_MS = 80;
+const PERIOD_END_MS = 900;
+const YIELD_50_MS = 50;
+const FREE_THROW_MS = 700;
+const TIMEOUT_MS = 1600;
+const YIELD_80_MS = 80;
+
 describe('watch-runner', () => {
     it('only emits in watch mode', () => {
         const runner = new WatchRunner();
@@ -50,8 +57,8 @@ describe('watch-runner', () => {
 describe('playback', () => {
     it('scales delay and aborts', async () => {
         expect(delayForPlay('shot', 0, true)).toBe(0);
-        expect(delayForPlay('shot', 1, false)).toBeLessThanOrEqual(80);
-        expect(delayForPlay('period_end', 1, true)).toBe(900);
+        expect(delayForPlay('shot', 1, false)).toBeLessThanOrEqual(SHOT_MAX_MS);
+        expect(delayForPlay('period_end', 1, true)).toBe(PERIOD_END_MS);
         const clock = new PlaybackClock();
         let steps = 0;
         const run = clock.play(async () => {
@@ -64,16 +71,16 @@ describe('playback', () => {
         await yieldDelay(1);
         const aborted = new AbortController();
         aborted.abort();
-        await yieldDelay(50, aborted.signal);
+        await yieldDelay(YIELD_50_MS, aborted.signal);
         const clock2 = new PlaybackClock();
         await clock2.play(async () => {
             expect(clock2.signal).toBeDefined();
             return false;
         });
-        expect(delayForPlay('free_throw', 2, true)).toBe(700);
-        expect(delayForPlay('timeout', 1, true)).toBe(1600);
+        expect(delayForPlay('free_throw', 2, true)).toBe(FREE_THROW_MS);
+        expect(delayForPlay('timeout', 1, true)).toBe(TIMEOUT_MS);
         const mid = new AbortController();
-        const wait = yieldDelay(80, mid.signal);
+        const wait = yieldDelay(YIELD_80_MS, mid.signal);
         mid.abort();
         await wait;
     });

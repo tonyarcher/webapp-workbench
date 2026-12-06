@@ -10,6 +10,9 @@ import './sg-portfolio-view';
 import type { SgPortfolioView } from './sg-portfolio-view';
 import { getQueryClient } from '../lib/queryClient';
 
+const FLUSH_TICKS = 8;
+const SERVER_ERROR_STATUS = 500;
+
 const HOLDING = {
     symbol: 'AAPL',
     name: 'Apple Inc.',
@@ -39,7 +42,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 async function settled(): Promise<void> {
-    for (let i = 0; i < 8; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+    for (let i = 0; i < FLUSH_TICKS; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function stubListings(): void {
@@ -102,7 +105,7 @@ describe('sg-portfolio-view', () => {
             vi.stubGlobal(
                 'fetch',
                 vi.fn(async (url: string) => {
-                    if (url.endsWith('/holdings')) return jsonResponse({ error: 'boom' }, 500);
+                    if (url.endsWith('/holdings')) return jsonResponse({ error: 'boom' }, SERVER_ERROR_STATUS);
                     return jsonResponse([TRADE]);
                 }),
             );

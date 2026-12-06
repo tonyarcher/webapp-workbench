@@ -4,16 +4,24 @@ import { mulberry32 } from './rng';
 import { generateMatchup } from './generate-roster';
 import { simulateGame } from './simulate-game';
 
+const SIM_SEED = 21;
+const ROSTER_SEED = 9;
+const ON_COURT = 5;
+const MIN_EVENTS = 20;
+const ALT_SEED = 3;
+const ALT_INNINGS = 2;
+const POSSESSION_SEED = 99;
+
 describe('simulateGame', () => {
     it('is deterministic for a seed', () => {
-        const first = simulateGame(DEFAULT_GAME_SETUP, 21);
-        const second = simulateGame(DEFAULT_GAME_SETUP, 21);
+        const first = simulateGame(DEFAULT_GAME_SETUP, SIM_SEED);
+        const second = simulateGame(DEFAULT_GAME_SETUP, SIM_SEED);
         expect(first.engine.score).toEqual(second.engine.score);
         expect(first.events).toEqual(second.events);
     });
 
     it('finishes with five on the floor', () => {
-        const generated = generateMatchup(mulberry32(9));
+        const generated = generateMatchup(mulberry32(ROSTER_SEED));
         const result = simulateGame(
             {
                 ...DEFAULT_GAME_SETUP,
@@ -23,16 +31,16 @@ describe('simulateGame', () => {
                 awayRoster: generated.away.roster,
                 simRatings: { ...generated.home.ratings, ...generated.away.ratings },
             },
-            99,
+            POSSESSION_SEED,
         );
         expect(result.engine.over).toBe(true);
-        expect(result.engine.home.onCourt).toHaveLength(5);
-        expect(result.engine.away.onCourt).toHaveLength(5);
-        expect(result.events.length).toBeGreaterThan(20);
+        expect(result.engine.home.onCourt).toHaveLength(ON_COURT);
+        expect(result.engine.away.onCourt).toHaveLength(ON_COURT);
+        expect(result.events.length).toBeGreaterThan(MIN_EVENTS);
     });
 
     it('winds down with period ends if the cap is tiny', () => {
-        const result = simulateGame(DEFAULT_GAME_SETUP, 3, 2);
+        const result = simulateGame(DEFAULT_GAME_SETUP, ALT_SEED, ALT_INNINGS);
         expect(result.events.length).toBeGreaterThan(2);
         expect(result.events.some((event) => event.type === 'period_end')).toBe(true);
     });

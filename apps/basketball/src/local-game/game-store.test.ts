@@ -4,6 +4,10 @@ import { clearGameState, loadGameState } from './save-state';
 import { DEFAULT_GAME_SETUP } from './game-types';
 import { GameStore } from './game-store';
 
+const TIMEOUTS_AFTER_FIRST = 6;
+const TIMEOUTS_AFTER_SECOND = 7;
+const SETTLE_MS = 450;
+
 beforeEach(async () => {
     await clearGameState();
 });
@@ -34,11 +38,11 @@ describe('GameStore', () => {
         store.startGame(DEFAULT_GAME_SETUP);
         store.recordEvent(PAINT);
         store.recordEvent({ type: 'timeout', team: 'home' });
-        expect(store.current()?.engine.home.timeouts).toBe(6);
+        expect(store.current()?.engine.home.timeouts).toBe(TIMEOUTS_AFTER_FIRST);
         store.undo();
-        expect(store.current()?.engine.home.timeouts).toBe(7);
+        expect(store.current()?.engine.home.timeouts).toBe(TIMEOUTS_AFTER_SECOND);
         store.redo();
-        expect(store.current()?.engine.home.timeouts).toBe(6);
+        expect(store.current()?.engine.home.timeouts).toBe(TIMEOUTS_AFTER_FIRST);
         store.undo();
         store.undo();
         expect(store.current()?.historyIndex).toBe(0);
@@ -111,7 +115,7 @@ describe('GameStore', () => {
         store.recordEvent(PAINT);
         store.recordEvent({ type: 'timeout', team: 'home' });
         await new Promise((resolve) => {
-            setTimeout(resolve, 450);
+            setTimeout(resolve, SETTLE_MS);
         });
         await expect(loadGameState()).resolves.toMatchObject({ historyIndex: 2 });
     });
