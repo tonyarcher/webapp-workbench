@@ -26,6 +26,7 @@ import { fetchArticleProvenance, type ArticleProvenance, type EvidenceItem } fro
 import type { GlossaryHit } from '../../services/glossary';
 import { articleKeywords, copyText } from './article-view-helpers';
 import { provenanceToMarkdown } from '../../services/provenance-export';
+import { companionSeedQuestion } from './article-view-companion';
 import { resetArticleNoteState } from './article-view-notes';
 import { resetTermState } from './article-view-explain';
 import type { ArticleClusterState } from './article-view-cluster';
@@ -483,7 +484,8 @@ export async function refreshCompanionAction(host: ArticleViewActionsHost): Prom
     const article = host.article;
     if (!article) return;
     const id = article.id;
-    const question = article.title?.trim() ?? '';
+    const keywordWords = (host.keywords?.length ? host.keywords : articleKeywords(article)).map((k) => k.word);
+    const question = companionSeedQuestion(article.title, keywordWords);
     if (!question) {
         host.companionError = 'This article has no title to search with.';
         host.paint();

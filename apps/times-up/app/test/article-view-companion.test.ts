@@ -1,6 +1,10 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { buildCompanion, type CompanionHost } from '../src/web-components/article-view/article-view-companion';
+import {
+    buildCompanion,
+    companionSeedQuestion,
+    type CompanionHost,
+} from '../src/web-components/article-view/article-view-companion';
 import {
     toggleCompanionAction,
     type ArticleViewActionsHost,
@@ -73,6 +77,16 @@ describe('reading companion', () => {
         const host = stubHost({ companionOpen: true, companionResults: [] });
         const wrap = render(host);
         expect(wrap.querySelector('.companion-empty')?.textContent).to.contain('No related coverage');
+    });
+
+    it('seeds related coverage from top keywords, falling back to the title', () => {
+        expect(
+            companionSeedQuestion('Cellnex deploys Two TETRA Networks', ['cellnex', 'tetra', 'networks', 'andalusia']),
+        ).to.equal('cellnex tetra networks');
+        expect(companionSeedQuestion('Cellnex deploys Two TETRA Networks', [])).to.equal(
+            'Cellnex deploys Two TETRA Networks',
+        );
+        expect(companionSeedQuestion(undefined, ['  ', 'grid'])).to.equal('grid');
     });
 
     it('toggle action opens without fetching when results are already loaded', () => {
