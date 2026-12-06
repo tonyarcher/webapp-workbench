@@ -2,6 +2,16 @@ import { detectCorrection } from '../../services/corrections';
 import type { AskResult } from '../../types';
 import { el } from './article-view-dom';
 
+/** Seed query for related coverage: top article keywords beat the full title, whose rare words rarely all co-occur in another row. */
+export function companionSeedQuestion(title: string | undefined, keywordWords: readonly string[]): string {
+    const seeded = keywordWords
+        .map((w) => w.trim())
+        .filter(Boolean)
+        .slice(0, 3)
+        .join(' ');
+    return seeded || (title ?? '').trim();
+}
+
 export interface CompanionHost {
     companionOpen: boolean;
     companionLoading: boolean;
