@@ -201,6 +201,11 @@ do not split one cohesive template into unrelated files.
   explicitly (`renderRow(host, item)`) instead of attaching behavior to an object
   (`host.renderRow(item)`). Reserve methods for lifecycle behavior and operations
   that depend on encapsulated instance state.
+- Name meaningful literals instead of scattering them: storage keys, event names,
+  limits, thresholds, timings, and repeated status strings are module constants
+  (`SCREAMING_SNAKE`), not bare strings or numbers at the use site. Comment any
+  constant whose value is a heuristic. This mirrors Detekt `MagicNumber` on the
+  Kotlin side; there is no lint equivalent here, so hold the line in review.
 
 ### Formatting
 
