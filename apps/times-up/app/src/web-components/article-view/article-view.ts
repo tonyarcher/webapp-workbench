@@ -403,8 +403,8 @@ export class ArticleView extends HTMLElement {
         appendAll(bodyDiv, buildTermsSection(this as never));
         appendAll(bodyDiv, buildClusterLine(this.clusterState));
         appendAll(bodyDiv, this.buildKeyLines());
-        appendAll(bodyDiv, buildProvenanceNodes(this));
         appendAll(bodyDiv, buildContentNodes(a, body, video, this.bodyLoading));
+        appendAll(bodyDiv, buildProvenanceNodes(this));
         appendAll(bodyDiv, buildNoteSection(this as never, a));
         nodes.push(bodyDiv);
 
