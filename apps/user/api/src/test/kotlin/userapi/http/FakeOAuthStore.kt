@@ -9,7 +9,9 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 class FakeOAuthStore : OAuthStore {
-    var jwk: String? = null
+    // Newest first, mirroring SigningKeyRepo.findAllByOrderByCreatedAtDesc: the signer
+    // picks the newest EC key, so insertion order here must match JPA ordering.
+    private val keys = mutableListOf<Pair<String, String>>()
     private val clients = ConcurrentHashMap<String, OAuthClient>()
     private val codes = ConcurrentHashMap<String, Pair<StoredAuthCode, Instant>>()
     private val refresh = ConcurrentHashMap<String, StoredRefresh>()
@@ -21,10 +23,13 @@ class FakeOAuthStore : OAuthStore {
 
     override fun findClient(clientId: String): OAuthClient? = clients[clientId]
 
-    override fun loadSigningJwk(): String? = jwk
+    override fun loadSigningJwk(): String? = keys.firstOrNull()?.second
+
+    override fun loadSigningJwks(): List<String> = keys.map { it.second }
 
     override fun saveSigningJwk(kid: String, jwk: String) {
-        if (this.jwk == null) this.jwk = jwk
+        if (keys.any { it.first == kid }) return
+        keys.add(0, kid to jwk)
     }
 
     override fun insertAuthCode(

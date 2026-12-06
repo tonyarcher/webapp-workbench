@@ -141,6 +141,8 @@ class S3SupportTest {
         assertTrue(tls.contains("listen 80;"), tls)
         assertTrue(tls.contains("listen 443 ssl;"), tls)
         assertTrue(tls.contains("ssl_certificate /etc/nginx/certs/leaf.crt;"), tls)
+        assertTrue(!tls.contains("ssl_ecdh_curve"), tls)
+        assertTrue(tls.contains("ssl_prefer_server_ciphers on;"), tls)
         val redirect = assetServerBlock(apps, env, true, true)
         assertFalse(redirect.contains("listen 80;"), redirect)
         assertTrue(redirect.contains("listen 443 ssl;"), redirect)

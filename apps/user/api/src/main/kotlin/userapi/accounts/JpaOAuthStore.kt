@@ -29,6 +29,8 @@ open class JpaOAuthStore(
 
     override fun loadSigningJwk(): String? = signingKeys.findFirstByOrderByCreatedAtDesc()?.jwk
 
+    override fun loadSigningJwks(): List<String> = signingKeys.findAllByOrderByCreatedAtDesc().map { it.jwk }
+
     override fun saveSigningJwk(kid: String, jwk: String) {
         if (signingKeys.existsById(kid)) return
         try {

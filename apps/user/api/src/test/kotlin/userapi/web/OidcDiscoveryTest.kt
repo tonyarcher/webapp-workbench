@@ -146,7 +146,7 @@ class OidcDiscoveryTest {
         // the opposite while none was, and the absence was the bug: goth's
         // openidConnect client will not complete a login without one.
         assertEquals(
-            listOf("RS256"),
+            listOf("ES256", "RS256"),
             doc["id_token_signing_alg_values_supported"].map { it.asText() },
         )
         // No scope-specific claims are issued, so naming scopes would describe a

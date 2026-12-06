@@ -23,6 +23,26 @@ fun certHostsOf(env: Map<String, String>, tlsHosts: List<String>): List<String> 
     return (tlsHosts + assetsHost).filter { it.isNotEmpty() }.distinct()
 }
 
+/**
+ * TLS hardening shared by the gateway and the asset origin.
+ *
+ * TLS 1.3 negotiates its own suites; the cipher list pins TLS 1.2 to
+ * ECDHE-only suites so every handshake has forward secrecy — a captured
+ * stream stays useless without the ephemeral key, which is the harvest-now
+ * property. There is deliberately no ssl_ecdh_curve line: OpenSSL 3.5+, which
+ * the pinned nginx image carries, already leads its default group list with
+ * the hybrid X25519MLKEM768 KEM, and naming a group the linked OpenSSL does
+ * not know rejects the whole list with emerg at startup. An explicit list
+ * would turn a future-proof default into a crash loop.
+ */
+fun tlsHardeningLines(): List<String> = listOf(
+    "    ssl_protocols TLSv1.2 TLSv1.3;",
+    "    ssl_prefer_server_ciphers on;",
+    "    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:" +
+        "ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-AES128-GCM-SHA256:" +
+        "ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-CHACHA20-POLY1305;",
+)
+
 /** Values for the @@TOKEN@@ placeholders in the gateway template. */
 fun Project.gatewayTokens(hosts: List<String>): Map<String, String> {
     val env = gatewayEnv()
@@ -32,9 +52,12 @@ fun Project.gatewayTokens(hosts: List<String>): Map<String, String> {
         "HTTP_LISTEN" to if (redirect) "" else "    listen 80;",
         "TLS_LISTEN" to if (tls) "    listen 443 ssl;" else "",
         "TLS_CERTS" to if (tls) {
-            "    ssl_certificate /etc/nginx/certs/leaf.crt;\n" +
-                "    ssl_certificate_key /etc/nginx/certs/leaf.key;\n" +
-                "    ssl_protocols TLSv1.2 TLSv1.3;"
+            (
+                listOf(
+                    "    ssl_certificate /etc/nginx/certs/leaf.crt;",
+                    "    ssl_certificate_key /etc/nginx/certs/leaf.key;",
+                ) + tlsHardeningLines()
+                ).joinToString("\n")
         } else {
             ""
         },

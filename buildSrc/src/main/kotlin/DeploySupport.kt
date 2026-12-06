@@ -256,7 +256,7 @@ fun Project.writeLeafRequest(
     opensslRun(
         openssl,
         listOf(
-            "req", "-newkey", "rsa:2048", "-nodes",
+            "req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
             "-keyout", leafKey.absolutePath, "-out", csr.absolutePath,
             "-subj", "/CN=${hosts.first()}",
             "-addext", "subjectAltName=$san",
@@ -320,18 +320,22 @@ fun installLeafPair(crtOut: java.io.File, keyOut: java.io.File, certs: GatewayCe
     ownerOnly(certs.leafKey)
 }
 
-/** openssl modulus line, or null when the file is not a cert/key of that kind. */
-fun Project.modulusOf(openssl: String, args: List<String>): String? {
+/** PEM public key for a cert or key file, or null when openssl cannot read it. RSA and EC alike. */
+fun Project.pubkeyOf(openssl: String, args: List<String>): String? {
     val (code, output) = runProcess(listOf(openssl) + args)
-    return if (code == 0) output.lineSequence().firstOrNull { it.startsWith("Modulus=") } else null
+    return output.trim().takeIf { code == 0 && "BEGIN PUBLIC KEY" in it }
 }
 
 /** True when the leaf cert and key are a pair. A failed mint must not leave them split. */
 fun Project.pairMatches(openssl: String, cert: java.io.File, key: java.io.File): Boolean {
-    val certMod = modulusOf(openssl, listOf("x509", "-noout", "-modulus", "-in", cert.absolutePath))
-    val keyMod = modulusOf(openssl, listOf("rsa", "-noout", "-modulus", "-in", key.absolutePath))
-    return certMod != null && certMod == keyMod
+    val certPub = pubkeyOf(openssl, listOf("x509", "-noout", "-pubkey", "-in", cert.absolutePath))
+    val keyPub = pubkeyOf(openssl, listOf("pkey", "-in", key.absolutePath, "-pubout"))
+    return certPub != null && certPub == keyPub
 }
+
+/** True when the key file holds an RSA private key. EC and missing files answer false. */
+fun Project.keyIsRsa(openssl: String, key: java.io.File): Boolean =
+    runProcess(listOf(openssl, "rsa", "-in", key.absolutePath, "-noout", "-check")).first == 0
 
 fun Project.mintLeaf(openssl: String, hosts: List<String>, certs: GatewayCerts) {
     // Work files sit next to the live pair, not in the system temp directory.
@@ -386,12 +390,17 @@ fun Project.installProvidedCert(
 
 /** Mint the local CA when missing; returns true when it was created. */
 fun Project.ensureLocalCa(openssl: String, caKey: java.io.File, caCrt: java.io.File): Boolean {
-    if (caKey.exists() && caCrt.exists()) return false
+    if (caKey.exists() && caCrt.exists() && !keyIsRsa(openssl, caKey)) return false
+    if (keyIsRsa(openssl, caKey)) {
+        println("==> gateway CA is RSA; rotating to ECDSA - re-trust ca.crt on each device")
+        caKey.delete()
+        caCrt.delete()
+    }
     println("==> minting local gateway CA")
     opensslRun(
         openssl,
         listOf(
-            "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+            "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
             "-keyout", caKey.absolutePath, "-out", caCrt.absolutePath,
             "-days", "825", "-subj", "/CN=workbench-lan-ca",
             "-addext", "basicConstraints=critical,CA:TRUE",
@@ -409,6 +418,12 @@ fun Project.mintLocalLeaf(env: Map<String, String>, hosts: List<String>, certs: 
     val freshCa = ensureLocalCa(openssl, caKey = certs.caKey, caCrt = certs.caCrt)
     if (env["TLS_FORCE"] == "1" || freshCa) {
         // A fresh CA never signed the old leaf: re-mint so devices trust it.
+        certs.leafCrt.delete()
+        certs.leafKey.delete()
+    }
+    if (keyIsRsa(openssl, certs.leafKey)) {
+        // RSA leaf from before the migration: re-mint as ECDSA on next deploy.
+        println("==> gateway leaf is RSA; re-minting as ECDSA")
         certs.leafCrt.delete()
         certs.leafKey.delete()
     }
