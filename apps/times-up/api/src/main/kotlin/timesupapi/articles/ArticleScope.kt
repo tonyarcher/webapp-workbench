@@ -11,6 +11,7 @@ sealed class ArticleScope {
     data object All : ArticleScope()
     data class Feed(val id: UUID) : ArticleScope()
     data class Folder(val id: UUID) : ArticleScope()
+    data class Board(val id: UUID) : ArticleScope()
 }
 
 enum class ArticleSort { NEWEST, OLDEST, HOT, NEED }
@@ -19,6 +20,7 @@ fun parseArticleScope(raw: String): ArticleScope {
     if (raw == "all") return ArticleScope.All
     prefixedUuid(raw, "feed:")?.let { return ArticleScope.Feed(it) }
     prefixedUuid(raw, "folder:")?.let { return ArticleScope.Folder(it) }
+    prefixedUuid(raw, "board:")?.let { return ArticleScope.Board(it) }
     throw IllegalArgumentException("invalid scope")
 }
 

@@ -1,4 +1,13 @@
-import type { Article, Feed, Folder, RowHighlight, SavedArticleSnapshot, SavedSearch } from '../types';
+import type {
+    Article,
+    AskRequestBody,
+    AskResult,
+    Feed,
+    Folder,
+    RowHighlight,
+    SavedArticleSnapshot,
+    SavedSearch,
+} from '../types';
 import type { SummaryLength } from '../ai';
 import { API_VERSION, API_VERSION_HEADER, AuthError, apiFetch, apiUrl, authedFetch, errorMessage } from './api-client';
 import { getAccessToken, refreshTokens } from './auth';
@@ -388,6 +397,13 @@ export async function fetchFrontPage(params: FrontPageParams = {}): Promise<Fron
 }
 
 // ---- server AI (admin provider setting; hidden when unavailable) ----
+
+export async function fetchAsk(request: AskRequestBody): Promise<AskResult[]> {
+    const data = (await apiFetch('/ask', { method: 'POST', body: JSON.stringify(request) })) as {
+        results: AskResult[];
+    };
+    return data.results;
+}
 
 export async function fetchRowHighlights(articleId: string): Promise<RowHighlight> {
     return apiFetch(`/ai/highlights/${encodeURIComponent(articleId)}`) as Promise<RowHighlight>;

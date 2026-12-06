@@ -68,6 +68,7 @@ export function buildCommands(
     go('focus', 'Focus session', () => ctx.navigate({ kind: 'focus' }));
     go('saved', 'Saved for later', () => ctx.navigate({ kind: 'saved' }));
     go('coverage', 'Coverage balance', () => ctx.navigate({ kind: 'coverage' }));
+    go('ask', 'Ask your feeds', () => ctx.navigate({ kind: 'ask' }));
     go('listen', 'Listen queue', () => ctx.navigate({ kind: 'listen' }));
     go('backgrounder', 'Catch me up', () => ctx.navigate({ kind: 'backgrounder' }));
     go('boards', 'Boards', () => ctx.navigate({ kind: 'boards' }));

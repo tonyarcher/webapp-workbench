@@ -87,6 +87,7 @@ const VIEW_TAGS: Record<View['kind'], string> = {
     backgrounder: 'backgrounder-view',
     listen: 'listen-view',
     coverage: 'coverage-view',
+    ask: 'ask-view',
     health: 'health-view',
     boards: 'boards-view',
     board: 'board-view',

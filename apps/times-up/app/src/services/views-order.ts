@@ -26,6 +26,7 @@ export const DEFAULT_VIEWS_ORDER: string[] = [
     'explore',
     'entities',
     'coverage',
+    'ask',
 ];
 
 /** Views pinned in the top group, above Interesting. */

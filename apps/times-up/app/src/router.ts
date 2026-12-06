@@ -89,6 +89,9 @@ export function parsePath(pathname: string, search = ''): View {
     if (parts[0] === 'coverage') {
         return { kind: 'coverage' };
     }
+    if (parts[0] === 'ask') {
+        return { kind: 'ask' };
+    }
     if (parts[0] === 'health') {
         return { kind: 'health' };
     }
@@ -173,6 +176,8 @@ export function viewToPath(view: View): string {
             return '/listen';
         case 'coverage':
             return '/coverage';
+        case 'ask':
+            return '/ask';
         case 'health':
             return '/settings/feed-health';
         case 'boards':

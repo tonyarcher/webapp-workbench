@@ -4,6 +4,8 @@ import jakarta.persistence.criteria.CriteriaQuery
 import jakarta.persistence.criteria.Root
 import jakarta.persistence.criteria.Subquery
 import org.springframework.data.jpa.domain.Specification
+import timesupapi.boards.BoardEntity
+import timesupapi.boards.BoardEntryEntity
 import timesupapi.feeds.FeedEntity
 import timesupapi.feeds.FolderEntity
 import timesupapi.feeds.FolderFeedEntity
@@ -21,6 +23,7 @@ fun articleSpec(
     cursor: CursorPayload?,
     sinceMs: Long?,
     search: ParsedSearchQuery? = null,
+    untilMs: Long? = null,
 ): Specification<ArticleEntity> = Specification { root, query, cb ->
     val parts = mutableListOf(
         scopePredicate(userId, scope, root, query, cb),
@@ -28,6 +31,9 @@ fun articleSpec(
     if (unreadOnly) parts.add(unreadPredicate(userId, root, query, cb))
     if (sinceMs != null) {
         parts.add(cb.greaterThanOrEqualTo(root.get("publishedAt"), Instant.ofEpochMilli(sinceMs)))
+    }
+    if (untilMs != null) {
+        parts.add(cb.lessThanOrEqualTo(root.get("publishedAt"), Instant.ofEpochMilli(untilMs)))
     }
     searchPredicate(search, root, query, cb)?.let { parts.add(it) }
     operatorPredicates(search?.operators, userId, root, query, cb).forEach { parts.add(it) }
@@ -50,6 +56,8 @@ private fun scopePredicate(
     )
 
     is ArticleScope.Folder -> root.get<UUID>("feedId").`in`(folderFeedSub(userId, scope.id, query, cb))
+
+    is ArticleScope.Board -> root.get<String>("id").`in`(boardArticleSub(userId, scope.id, query, cb))
 }
 
 private fun userFeedSub(userId: UUID, query: CriteriaQuery<*>, cb: CriteriaBuilder): Subquery<UUID> {
@@ -69,6 +77,24 @@ private fun folderFeedSub(userId: UUID, folderId: UUID, query: CriteriaQuery<*>,
         cb.equal(ff.get<UUID>("folderId"), folderId),
         cb.equal(folder.get<UUID>("id"), folderId),
         cb.equal(folder.get<UUID>("userId"), userId),
+    )
+    return sub
+}
+
+private fun boardArticleSub(
+    userId: UUID,
+    boardId: UUID,
+    query: CriteriaQuery<*>,
+    cb: CriteriaBuilder,
+): Subquery<String> {
+    val sub = query.subquery(String::class.java)
+    val entry = sub.from(BoardEntryEntity::class.java)
+    val board = sub.from(BoardEntity::class.java)
+    sub.select(entry.get<String>("articleId"))
+    sub.where(
+        cb.equal(entry.get<UUID>("boardId"), boardId),
+        cb.equal(board.get<UUID>("id"), boardId),
+        cb.equal(board.get<UUID>("userId"), userId),
     )
     return sub
 }
