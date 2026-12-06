@@ -125,4 +125,34 @@ class ArticleSpecsTest {
         )
         assertNotNull(spec.toPredicate(root, query, cb))
     }
+
+    @Test
+    fun facetOperatorsBuild() {
+        val spec = articleSpec(
+            userId,
+            ArticleScope.All,
+            false,
+            ArticleSort.NEWEST,
+            null,
+            null,
+            parseSearchQueryText("topic:\"phrase:airbus a350\" has:image is:popular batteries"),
+        )
+        assertNotNull(spec.toPredicate(root, query, cb))
+    }
+
+    @Test
+    fun lengthBucketsBuild() {
+        for (bucket in listOf("short", "medium", "long")) {
+            val spec = articleSpec(
+                userId,
+                ArticleScope.All,
+                false,
+                ArticleSort.NEWEST,
+                null,
+                null,
+                parseSearchQueryText("len:$bucket"),
+            )
+            assertNotNull(spec.toPredicate(root, query, cb))
+        }
+    }
 }

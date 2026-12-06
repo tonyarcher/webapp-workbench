@@ -1,7 +1,7 @@
 import { navigate } from '../../router';
+import { buildAddFeedButton, buildSaveSessionButton, buildSearchButton } from './header-buttons';
 import type { AccountMenuHost } from '../account-menu/account-menu';
 import type { MenuAnchor } from '../menu-popover';
-import { requestAddFeed } from '../../services/add-feed-intent';
 import type { SharedLink } from '../../services/shared-links';
 import { dismissToast, type ToastNotice } from '../../services/toast';
 import { MAX_ARTICLE_PANEL_WIDTH, MIN_ARTICLE_PANEL_WIDTH } from './article-panel-settings';
@@ -95,6 +95,8 @@ const VIEW_TAGS: Record<View['kind'], string> = {
     health: 'health-view',
     boards: 'boards-view',
     board: 'board-view',
+    storyline: 'storyline-view',
+    explore: 'explorer-view',
     'shared-board': 'shared-board-view',
     search: 'article-list',
 };
@@ -211,32 +213,15 @@ function buildHeader(_host: AppShellRenderHost): HeaderNodes {
     account.addEventListener('close', () => {
         account.open = false;
     });
-    header.append(brandButton(), el('div', 'spacer'), buildSearchButton(), buildAddFeedButton(), account);
+    header.append(
+        brandButton(),
+        el('div', 'spacer'),
+        buildSearchButton(),
+        buildSaveSessionButton(),
+        buildAddFeedButton(),
+        account,
+    );
     return { root: header, account };
-}
-
-function buildSearchButton(): HTMLButtonElement {
-    const button = el('button', 'gear search-nav');
-    button.type = 'button';
-    button.title = 'Search';
-    button.setAttribute('aria-label', 'Search');
-    button.textContent = '🔎';
-    button.addEventListener('click', () => navigate({ kind: 'search' }));
-    return button;
-}
-
-function buildAddFeedButton(): HTMLButtonElement {
-    const button = el('button', 'add-feed');
-    button.type = 'button';
-    button.title = 'Add feed';
-    button.setAttribute('aria-label', 'Add feed');
-    const plus = el('span', 'add-feed-plus');
-    plus.textContent = '+';
-    const text = el('span', 'add-feed-text');
-    text.textContent = 'Add feed';
-    button.append(plus, text);
-    button.addEventListener('click', () => requestAddFeed());
-    return button;
 }
 
 interface DialogNodes {
@@ -270,6 +255,10 @@ function attachSharedToken(node: HTMLElement, route: View): void {
     const token = route.kind === 'shared-board' ? route.token : '';
     node.setAttribute('token', token);
     (node as SharedBoardViewElement).shareToken = token;
+}
+
+function attachClusterId(node: HTMLElement, route: View): void {
+    node.setAttribute('cluster-id', route.kind === 'storyline' ? route.id : '');
 }
 
 /**
@@ -387,7 +376,14 @@ export class ShellDom {
 
     /** Reuse the mounted view unless the route needs a different element. */
     private ensureView(route: View, tag: string): void {
-        const boardKey = route.kind === 'board' ? route.id : route.kind === 'shared-board' ? route.token : '';
+        const boardKey =
+            route.kind === 'board'
+                ? route.id
+                : route.kind === 'shared-board'
+                  ? route.token
+                  : route.kind === 'storyline'
+                    ? route.id
+                    : '';
         const key = boardKey ? tag + '|' + boardKey : tag;
         if (this.view && this.viewKey === key) return;
         const next = document.createElement(tag);
@@ -395,6 +391,7 @@ export class ShellDom {
         next.addEventListener('open-cluster-member', this.host.onOpenClusterMember);
         if (tag === 'board-view') attachBoardId(next, route);
         if (tag === 'shared-board-view') attachSharedToken(next, route);
+        if (tag === 'storyline-view') attachClusterId(next, route);
         if (this.view) this.main.replaceChild(next, this.view);
         else this.main.insertBefore(next, this.overlay);
         this.view = next;

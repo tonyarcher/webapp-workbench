@@ -3,6 +3,8 @@ import timesupapi.boards.BoardEntity
 import timesupapi.boards.BoardEntryEntity
 import timesupapi.boards.BoardEntryJson
 import timesupapi.boards.BoardEntryRepo
+import timesupapi.boards.BoardEvidencePinEntity
+import timesupapi.boards.BoardEvidencePinJson
 import timesupapi.boards.BoardJson
 import timesupapi.boards.SavedArticleEntity
 import timesupapi.boards.SavedArticleJson
@@ -128,6 +130,21 @@ fun BoardEntryRepo.Summary.toJson(): BoardEntryJson = BoardEntryJson(
     content = null,
     contentPending = contentPending,
     published = publishedAt?.toEpochMilli(),
+    note = note,
+    addedAt = addedAt.toEpochMilli(),
+    sortOrder = sortOrder,
+)
+
+fun BoardEvidencePinEntity.toJson(): BoardEvidencePinJson = BoardEvidencePinJson(
+    id = id.toString(),
+    boardId = boardId.toString(),
+    articleId = articleId,
+    articleTitle = articleTitle,
+    feedTitle = feedTitle,
+    link = link,
+    evidenceId = evidenceId,
+    kind = kind,
+    text = evidenceText,
     note = note,
     addedAt = addedAt.toEpochMilli(),
     sortOrder = sortOrder,

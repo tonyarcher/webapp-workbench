@@ -51,6 +51,18 @@ interface ArticleTopicRepo : JpaRepository<ArticleTopicEntity, ArticleTopicId> {
         """,
     )
     fun recent(@Param("since") since: Instant, page: Pageable): List<TopicRow>
+    interface TopicCount {
+        val topicKey: String
+        val cnt: Long
+    }
+
+    @Query(
+        """
+        select t.topicKey as topicKey, count(t) as cnt from ArticleTopicEntity t
+         where t.articleId in :ids group by t.topicKey order by count(t) desc
+        """,
+    )
+    fun countByArticleIdIn(@Param("ids") ids: Collection<String>, page: Pageable): List<TopicCount>
 }
 
 interface TopicClusterRepo : JpaRepository<TopicClusterEntity, String>
@@ -86,6 +98,32 @@ interface TopicClusterMemberRepo : JpaRepository<TopicClusterMemberEntity, Clust
         @Param("feedIds") feedIds: Collection<UUID>,
         page: Pageable,
     ): List<MemberRow>
+
+    interface StorylineRow {
+        val id: String
+        val title: String
+        val feedId: UUID
+        val link: String?
+        val summary: String?
+        val excerpt: String?
+        val hot: Float
+        val publishedAt: Instant
+    }
+
+    @Query(
+        """
+        select a.id as id, a.title as title, a.feedId as feedId, a.link as link,
+               a.summary as summary, a.excerpt as excerpt, a.hot as hot, a.publishedAt as publishedAt
+          from TopicClusterMemberEntity m join ArticleEntity a on a.id = m.articleId
+         where m.clusterId = :clusterId and a.feedId in :feedIds
+         order by a.publishedAt asc
+        """,
+    )
+    fun findStorylineRows(
+        @Param("clusterId") clusterId: String,
+        @Param("feedIds") feedIds: Collection<UUID>,
+        page: Pageable,
+    ): List<StorylineRow>
 
     @Query(
         """

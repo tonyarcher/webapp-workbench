@@ -1,10 +1,16 @@
 import type { ArticleProvenance, EvidenceItem } from '../../services/api-provenance';
+import type { Board } from '../../types';
 import { el } from './article-view-dom';
 
 export interface ProvenanceHost {
     provenance: ArticleProvenance | null;
     provenanceLoading: boolean;
+    /** Evidence id whose board picker is open, if any. */
+    evidencePickerFor: string | null;
+    evidenceBoards: Board[];
     onCopyProvenance: () => void;
+    onToggleEvidencePicker(item: EvidenceItem): void;
+    onPinEvidence(board: Board, item: EvidenceItem): void;
 }
 
 /** Evidence section for the article panel. All text comes from the API as verbatim slices. */
@@ -25,12 +31,18 @@ export function buildProvenance(host: ProvenanceHost): Node[] {
 
     const origin = data.source.sourceKind ?? data.source.connectorId;
     section.appendChild(el('p', 'provenance-source', `${data.source.feedTitle}${origin ? ` · ${origin}` : ''}`));
-    appendList(section, 'Quotes', data.quotes, 'No quotes found for this article.');
-    appendList(section, 'Figures', data.figures, 'No figures found for this article.');
+    appendList(section, host, 'Quotes', data.quotes, 'No quotes found for this article.');
+    appendList(section, host, 'Figures', data.figures, 'No figures found for this article.');
     return [section];
 }
 
-function appendList(section: HTMLElement, label: string, items: EvidenceItem[], empty: string): void {
+function appendList(
+    section: HTMLElement,
+    host: ProvenanceHost,
+    label: string,
+    items: EvidenceItem[],
+    empty: string,
+): void {
     section.appendChild(el('h3', 'provenance-label', label));
     if (items.length === 0) {
         section.appendChild(el('p', 'provenance-empty', empty));
@@ -38,10 +50,36 @@ function appendList(section: HTMLElement, label: string, items: EvidenceItem[], 
     }
     const list = el('ul', 'provenance-list');
     for (const item of items) {
-        const li = el('li', 'provenance-item');
-        li.dataset['evidenceId'] = item.id;
-        li.appendChild(el('blockquote', undefined, item.text));
-        list.appendChild(li);
+        list.appendChild(buildItem(host, item));
     }
     section.appendChild(list);
+}
+
+function buildItem(host: ProvenanceHost, item: EvidenceItem): HTMLLIElement {
+    const li = el('li', 'provenance-item');
+    li.dataset['evidenceId'] = item.id;
+    li.appendChild(el('blockquote', undefined, item.text));
+    const pin = el('button', 'provenance-pin', 'Pin to board');
+    pin.setAttribute('aria-label', `Pin this ${item.kind} to a board`);
+    pin.setAttribute('aria-expanded', String(host.evidencePickerFor === item.id));
+    pin.addEventListener('click', () => host.onToggleEvidencePicker(item));
+    li.appendChild(pin);
+    if (host.evidencePickerFor === item.id) li.appendChild(buildPicker(host, item));
+    return li;
+}
+
+function buildPicker(host: ProvenanceHost, item: EvidenceItem): HTMLElement {
+    const picker = el('div', 'evidence-picker');
+    if (host.evidenceBoards.length === 0) {
+        picker.appendChild(
+            el('span', 'evidence-picker-empty', 'No boards yet. Create one from the Boards view, then pin.'),
+        );
+        return picker;
+    }
+    for (const board of host.evidenceBoards) {
+        const button = el('button', 'evidence-picker-board', board.title);
+        button.addEventListener('click', () => host.onPinEvidence(board, item));
+        picker.appendChild(button);
+    }
+    return picker;
 }

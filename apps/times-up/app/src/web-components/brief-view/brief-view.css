@@ -383,3 +383,63 @@
     text-align: center;
     color: var(--text-muted);
 }
+.corrections-card {
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent, #3b82f6);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 0 0 14px;
+}
+.corrections-card h3 {
+    margin: 0 0 8px;
+    font-size: 13px;
+}
+.corrections-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.correction-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: baseline;
+}
+.correction-kind {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent, #3b82f6);
+    background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent);
+}
+.correction-kind-retraction {
+    color: #b00;
+    background: color-mix(in srgb, #b00 12%, transparent);
+}
+.correction-title {
+    font: inherit;
+    font-weight: 600;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+}
+.correction-title:hover,
+.correction-title:focus-visible {
+    text-decoration: underline;
+}
+.correction-snippet {
+    flex: 1 1 100%;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+.correction-meta {
+    color: var(--text-muted);
+    font-size: 11px;
+}

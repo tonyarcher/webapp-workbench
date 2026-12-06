@@ -268,6 +268,20 @@
     background: var(--badge-bg);
 }
 
+.correction-badge {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent, #3b82f6);
+    background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent);
+}
+
+.correction-retraction {
+    color: #b00;
+    background: color-mix(in srgb, #b00 12%, transparent);
+}
 .coverage-badge {
     flex: none;
     padding: 1px 6px;

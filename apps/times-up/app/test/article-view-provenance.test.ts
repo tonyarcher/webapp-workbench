@@ -1,0 +1,87 @@
+import './test-setup';
+import { expect } from '@esm-bundle/chai';
+import { buildProvenance, type ProvenanceHost } from '../src/web-components/article-view/article-view-provenance';
+import type { ArticleProvenance, EvidenceItem } from '../src/services/api-provenance';
+import type { Board } from '../src/types';
+
+const quote: EvidenceItem = { id: 'q1', articleId: 'a1', kind: 'quote', text: 'A verbatim quote.' };
+const figure: EvidenceItem = { id: 'f1', articleId: 'a1', kind: 'figure', text: 'Revenue rose 42% last year.' };
+
+function provenance(): ArticleProvenance {
+    return {
+        articleId: 'a1',
+        source: {
+            articleId: 'a1',
+            feedId: 'feed-1',
+            feedTitle: 'Daily News',
+            sourceKind: 'rss',
+            connectorId: null,
+            connectorVersion: null,
+            fetchMode: null,
+            canonicalUrl: null,
+            sourceUrl: null,
+            fetchedAt: 1000,
+        },
+        quotes: [quote],
+        figures: [figure],
+    };
+}
+
+describe('article-view provenance pinning', () => {
+    function render(host: ProvenanceHost): HTMLElement {
+        const wrap = document.createElement('div');
+        for (const node of buildProvenance(host)) wrap.appendChild(node);
+        document.body.append(wrap);
+        return wrap;
+    }
+
+    function stubHost(
+        overrides: Partial<ProvenanceHost> = {},
+    ): ProvenanceHost & { toggled: EvidenceItem[]; pinned: Array<{ board: Board; item: EvidenceItem }> } {
+        const toggled: EvidenceItem[] = [];
+        const pinned: Array<{ board: Board; item: EvidenceItem }> = [];
+        return {
+            provenance: provenance(),
+            provenanceLoading: false,
+            evidencePickerFor: null,
+            evidenceBoards: [],
+            onCopyProvenance: () => {},
+            onToggleEvidencePicker: (item) => toggled.push(item),
+            onPinEvidence: (board, item) => pinned.push({ board, item }),
+            toggled,
+            pinned,
+            ...overrides,
+        };
+    }
+
+    it('renders a pin button per quote and figure', () => {
+        const host = stubHost();
+        const wrap = render(host);
+        const pins = wrap.querySelectorAll('.provenance-pin');
+        expect(pins.length).to.equal(2);
+        expect(pins[0]?.getAttribute('aria-label')).to.equal('Pin this quote to a board');
+        expect(pins[1]?.getAttribute('aria-label')).to.equal('Pin this figure to a board');
+        wrap.remove();
+    });
+
+    it('asks the host to toggle the picker for the clicked item', () => {
+        const host = stubHost();
+        const wrap = render(host);
+        (wrap.querySelectorAll('.provenance-pin')[1] as HTMLButtonElement).click();
+        expect(host.toggled.map((x) => x.id)).to.deep.equal(['f1']);
+        wrap.remove();
+    });
+
+    it('renders board choices and pins to the clicked board', () => {
+        const board: Board = { id: 'b1', title: 'Case A', createdAt: 1000 };
+        const host = stubHost({ evidencePickerFor: 'q1', evidenceBoards: [board] });
+        const wrap = render(host);
+        const choice = wrap.querySelector('.evidence-picker-board') as HTMLButtonElement;
+        expect(choice.textContent).to.equal('Case A');
+        choice.click();
+        expect(host.pinned.length).to.equal(1);
+        expect(host.pinned[0]?.board.id).to.equal('b1');
+        expect(host.pinned[0]?.item.id).to.equal('q1');
+        wrap.remove();
+    });
+});

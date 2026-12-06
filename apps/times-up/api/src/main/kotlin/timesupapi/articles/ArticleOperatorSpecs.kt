@@ -24,6 +24,8 @@ internal fun operatorPredicates(
         addAll(feedPredicates(ops, userId, root, query, cb))
         addAll(folderPredicates(ops, userId, root, query, cb))
         addAll(flagPredicates(ops, userId, root, query, cb))
+        addAll(topicPredicates(ops, root, query, cb))
+        addAll(lengthPredicates(ops, root, cb))
     }
 }
 
@@ -91,6 +93,8 @@ private fun flagPredicates(
     if (ops.isStarred == true) add(starredPredicate(userId, root, query, cb, true))
     if (ops.isUnread == true) add(unreadPredicate(userId, root, query, cb))
     if (ops.isRead == true) add(starredPredicate(userId, root, query, cb, null, read = true))
+    if (ops.hasImage == true) add(cb.isNotNull(root.get<String>("image")))
+    if (ops.isPopular == true) add(cb.greaterThanOrEqualTo(root.get<Float>("popularity"), POPULAR_MIN))
     // hasVideo/minReadMinutes not enforceable server-side (no columns); client refines.
 }
 
@@ -113,6 +117,38 @@ private fun starredPredicate(
     if (read != null) conds.add(cb.equal(state.get<Boolean>("read"), read))
     sub.where(*conds.toTypedArray())
     return cb.exists(sub)
+}
+
+private const val POPULAR_MIN = 4f
+private const val LENGTH_MEDIUM_MIN = 1200
+private const val LENGTH_LONG_MIN = 6000
+
+private fun topicPredicates(
+    ops: SearchOperators,
+    root: Root<ArticleEntity>,
+    query: CriteriaQuery<*>,
+    cb: CriteriaBuilder,
+): List<Predicate> = ops.topics.map { term ->
+    val sub = query.subquery(Long::class.java)
+    val topic = sub.from(timesupapi.clusters.ArticleTopicEntity::class.java)
+    sub.select(cb.literal(1L))
+    sub.where(
+        cb.equal(topic.get<String>("articleId"), root.get<String>("id")),
+        cb.like(cb.lower(topic.get("topicKey")), likeContains(term), '\\'),
+    )
+    cb.exists(sub)
+}
+
+private fun lengthPredicates(ops: SearchOperators, root: Root<ArticleEntity>, cb: CriteriaBuilder): List<Predicate> {
+    val bucket = ops.lengthBucket ?: return emptyList()
+    val len = cb.coalesce(cb.length(root.get<String>("excerpt")), 0)
+    return listOf(
+        when (bucket) {
+            "short" -> cb.lessThan(len, LENGTH_MEDIUM_MIN)
+            "long" -> cb.greaterThanOrEqualTo(len, LENGTH_LONG_MIN)
+            else -> cb.and(cb.greaterThanOrEqualTo(len, LENGTH_MEDIUM_MIN), cb.lessThan(len, LENGTH_LONG_MIN))
+        },
+    )
 }
 
 internal fun likeContains(term: String): String =

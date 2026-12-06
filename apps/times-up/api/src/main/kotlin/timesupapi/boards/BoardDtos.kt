@@ -39,3 +39,24 @@ data class BoardNoteBody(val note: String?)
 data class BoardArticleIdsBody(val articleIds: List<String>?)
 
 data class SnapshotContentJson(val content: String?)
+
+data class BoardEvidencePinJson(
+    val id: String,
+    val boardId: String,
+    val articleId: String,
+    val articleTitle: String,
+    val feedTitle: String? = null,
+    val link: String? = null,
+    val evidenceId: String,
+    val kind: String,
+    val text: String,
+    val note: String = "",
+    val addedAt: Long,
+    val sortOrder: Int = 0,
+)
+
+data class BoardEvidencePinListJson(val items: List<BoardEvidencePinJson>)
+
+data class BoardEvidencePinBody(val articleId: String?, val evidenceId: String?)
+
+data class BoardEvidencePinIdsBody(val pinIds: List<String>?)

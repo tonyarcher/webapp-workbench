@@ -6,6 +6,7 @@ import {
     noteDerank,
     noteShare,
     removeFromBoard,
+    pinBoardEvidence,
     saveForLater,
     toggleStar,
     unsaveForLater,
@@ -21,7 +22,7 @@ import { enqueue } from '../../services/listen-queue';
 import { toastError, toastInfo } from '../../services/toast';
 import { navigate } from '../../router';
 import { loadRowHighlights, setHighlightsEnabled } from '../../services/highlights';
-import { fetchArticleProvenance, type ArticleProvenance } from '../../services/api-provenance';
+import { fetchArticleProvenance, type ArticleProvenance, type EvidenceItem } from '../../services/api-provenance';
 import { articleKeywords } from './article-view-helpers';
 import { persistReadingProgress } from './article-view-progress';
 
@@ -47,6 +48,8 @@ export interface ArticleViewActionsHost {
     highlightsOn: boolean;
     provenance: ArticleProvenance | null;
     provenanceLoading: boolean;
+    evidencePickerFor: string | null;
+    evidenceBoards: Board[];
     isConnected: boolean;
     sanitizedBody: { id: string; source: string | undefined; html: string } | null;
     keywords: ArticleKeyword[];
@@ -383,4 +386,40 @@ export async function refreshProvenanceAction(host: ArticleViewActionsHost): Pro
             host.paint();
         }
     }
+}
+
+/** Open the board picker under one evidence item and load the board list. */
+export function toggleEvidencePicker(host: ArticleViewActionsHost, item: EvidenceItem): void {
+    if (host.evidencePickerFor === item.id) {
+        host.evidencePickerFor = null;
+        host.paint();
+        return;
+    }
+    host.evidencePickerFor = item.id;
+    host.evidenceBoards = [];
+    host.paint();
+    void fetchBoards()
+        .then((boards) => {
+            if (host.evidencePickerFor !== item.id) return;
+            host.evidenceBoards = boards;
+            host.paint();
+        })
+        .catch(() => {
+            if (host.evidencePickerFor !== item.id) return;
+            host.evidenceBoards = [];
+            host.paint();
+        });
+}
+
+export async function pinEvidenceToBoard(
+    host: ArticleViewActionsHost,
+    board: Board,
+    item: EvidenceItem,
+): Promise<void> {
+    const ok = await pinBoardEvidence(board.id, item.articleId, item.id);
+    if (!ok) return;
+    host.evidencePickerFor = null;
+    host.evidenceBoards = [];
+    toastInfo(`Pinned to ${board.title}`);
+    host.paint();
 }
