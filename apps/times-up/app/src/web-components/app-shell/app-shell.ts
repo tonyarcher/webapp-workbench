@@ -54,6 +54,7 @@ import '../saved-view/saved-view';
 import '../backgrounder-view/backgrounder-view';
 import '../listen-view/listen-view';
 import '../coverage-view/coverage-view';
+import '../ask-view/ask-view';
 import '../health-view/health-view';
 import '../account-menu/account-menu';
 import '../boards-view/boards-view';

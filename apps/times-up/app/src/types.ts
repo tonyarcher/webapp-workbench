@@ -93,6 +93,24 @@ export interface RowHighlight {
     spam?: number | null;
 }
 
+export interface AskResult {
+    articleId: string;
+    title: string;
+    text: string;
+    score: number;
+    link?: string | undefined;
+    feedTitle?: string | undefined;
+    publishedAt?: number | undefined;
+}
+
+export interface AskRequestBody {
+    question: string;
+    scope?: string | undefined;
+    fromMs?: number | undefined;
+    toMs?: number | undefined;
+    limit?: number | undefined;
+}
+
 export interface HighlightExcerpt {
     index: number;
     text: string;
@@ -199,6 +217,7 @@ export type View =
     | { kind: 'backgrounder' }
     | { kind: 'listen' }
     | { kind: 'coverage' }
+    | { kind: 'ask' }
     | { kind: 'health' }
     | { kind: 'boards' }
     | { kind: 'board'; id: string }

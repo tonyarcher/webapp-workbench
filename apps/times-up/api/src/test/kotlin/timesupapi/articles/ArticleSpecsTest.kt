@@ -155,4 +155,16 @@ class ArticleSpecsTest {
             assertNotNull(spec.toPredicate(root, query, cb))
         }
     }
+
+    @Test
+    fun boardScopeBuilds() {
+        val spec = articleSpec(userId, ArticleScope.Board(feedId), false, ArticleSort.NEWEST, null, null)
+        assertNotNull(spec.toPredicate(root, query, cb))
+    }
+
+    @Test
+    fun untilBoundBuilds() {
+        val spec = articleSpec(userId, ArticleScope.All, false, ArticleSort.NEWEST, null, 1_000L, null, 2_000L)
+        assertNotNull(spec.toPredicate(root, query, cb))
+    }
 }

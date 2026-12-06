@@ -47,6 +47,7 @@ export {
     fetchBundles,
     fetchArticleBody,
     fetchArticlesPage,
+    fetchAsk,
     fetchFrontPage,
     fetchRowHighlights,
     fetchSavedArticles,
