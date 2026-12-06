@@ -1,5 +1,6 @@
 import { getAccessToken, refreshTokens } from './auth';
 import { appConfig, resolveApiBase } from './config';
+const HTTP_UNAUTHORIZED = 401;
 
 export const API_VERSION_HEADER: string = 'X-Api-Version';
 export const API_VERSION: string = '1';
@@ -56,7 +57,7 @@ async function apiFetch(path: string, init?: RequestInit, retried = false): Prom
         throw new AuthError();
     }
     const res = await fetch(apiUrl(path), withAuthHeaders(init, token));
-    if (res.status === 401 && !retried) return retryFetch(path, init);
+    if (res.status === HTTP_UNAUTHORIZED && !retried) return retryFetch(path, init);
     if (!res.ok) await throwForStatus(res);
     return res.json() as Promise<unknown>;
 }
@@ -79,7 +80,7 @@ async function retryFetch(path: string, init: RequestInit | undefined): Promise<
 }
 
 async function throwForStatus(res: Response): Promise<never> {
-    if (res.status === 401) {
+    if (res.status === HTTP_UNAUTHORIZED) {
         emitAuthRequired();
         throw new AuthError();
     }

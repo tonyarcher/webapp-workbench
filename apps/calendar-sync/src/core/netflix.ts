@@ -1,5 +1,10 @@
 import type { CalEvent } from './types';
 import { asArray, fnv1a64, isRecord } from './util';
+const MS_PER_MINUTE = 60_000;
+const SKIPPED_LINE_CHARS = 80;
+const TWO_DIGIT_YEAR_LIMIT = 100;
+const YEAR_2000_OFFSET = 2000;
+const BOM_CHAR_CODE = 0xfeff;
 
 export const DEFAULT_NETFLIX_MINUTES = 60;
 const DAY_MS = 86_400_000;
@@ -36,7 +41,7 @@ export function parseFlexibleDate(raw: string): { ms: number; hasTime: boolean }
     const us = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/.exec(s);
     if (us) {
         let year = Number(us[3]);
-        if (year < 100) year += 2000;
+        if (year < TWO_DIGIT_YEAR_LIMIT) year += YEAR_2000_OFFSET;
         return { ms: Date.UTC(year, Number(us[1]) - 1, Number(us[2])), hasTime: false };
     }
     return null;
@@ -137,7 +142,7 @@ function toEvent(title: string, dateRaw: string): CalEvent | null {
             source: 'netflix',
             title,
             start: parsed.ms,
-            end: parsed.ms + DEFAULT_NETFLIX_MINUTES * 60_000,
+            end: parsed.ms + DEFAULT_NETFLIX_MINUTES * MS_PER_MINUTE,
             allDay: false,
         };
     }
@@ -236,7 +241,7 @@ function parseCsvExport(text: string): NetflixParseResult {
 }
 
 export function parseNetflixExport(text: string): NetflixParseResult {
-    const trimmed = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+    const trimmed = text.charCodeAt(0) === BOM_CHAR_CODE ? text.slice(1) : text;
     const sliced = trimmed.trim();
     if (!sliced) return { events: [], skipped: [] };
     if (sliced.startsWith('{') || sliced.startsWith('[')) {
@@ -245,9 +250,9 @@ export function parseNetflixExport(text: string): NetflixParseResult {
             const records = recordsFromJson(data);
             if (records) return fromRecords(records);
         } catch {
-            return { events: [], skipped: [{ line: sliced.slice(0, 80), reason: 'garbage' }] };
+            return { events: [], skipped: [{ line: sliced.slice(0, SKIPPED_LINE_CHARS), reason: 'garbage' }] };
         }
-        return { events: [], skipped: [{ line: sliced.slice(0, 80), reason: 'garbage' }] };
+        return { events: [], skipped: [{ line: sliced.slice(0, SKIPPED_LINE_CHARS), reason: 'garbage' }] };
     }
     return parseCsvExport(sliced);
 }

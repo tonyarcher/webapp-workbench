@@ -42,7 +42,7 @@ const REGISTRY_LIMIT = 25;
 const REGISTRY_TIMEOUT_MS = 15_000;
 /** Upper bound for the CSV body (~500KB in practice); guards against a runaway response. */
 const REGISTRY_MAX_BYTES = 2_000_000;
-export const REGISTRY_TTL_MS = 24 * 60 * 60_000;
+export const REGISTRY_TTL_MS = 86_400_000;
 
 /** Hosts known to be dedicated NSFW instances; the registry CSV has no such flag. */
 const NSFW_HOSTS = new Set(['lemmynsfw.com', 'fedinsfw.app']);

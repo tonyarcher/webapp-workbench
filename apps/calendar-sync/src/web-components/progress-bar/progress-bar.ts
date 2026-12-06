@@ -2,6 +2,7 @@ import { LitElement, html, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import styles from './progress-bar.css?inline';
+const PERCENT = 100;
 
 @customElement('cal-progress-bar')
 export class ProgressBar extends LitElement {
@@ -15,7 +16,7 @@ export class ProgressBar extends LitElement {
     override render(): TemplateResult {
         const total = this.total;
         const done = this.done;
-        const pct = total > 0 ? Math.min(100, (done / total) * 100) : 0;
+        const pct = total > 0 ? Math.min(PERCENT, (done / total) * PERCENT) : 0;
         const count = total > 0 ? `${done} / ${total} events` : `${done} events`;
         return html`
             <div class="wrap" role="progressbar" aria-valuemin="0" aria-valuemax=${total || 0} aria-valuenow=${done}>

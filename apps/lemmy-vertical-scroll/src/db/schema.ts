@@ -37,7 +37,8 @@ export function getDB(): Promise<import('idb').IDBPDatabase<LvsDB>> {
 }
 
 function openLvsDb(): Promise<import('idb').IDBPDatabase<LvsDB>> {
-    return openDB<LvsDB>('lemmy-vertical-scroll', 3, {
+    const DB_VERSION = 3;
+    return openDB<LvsDB>('lemmy-vertical-scroll', DB_VERSION, {
         upgrade(db) {
             upgradeLvs(db);
         },

@@ -1,6 +1,7 @@
 import { elementScroll, observeElementOffset, observeElementRect, Virtualizer } from '@tanstack/virtual-core';
 import type { VirtualItem, VirtualizerOptions } from '@tanstack/virtual-core';
 import type { ReactiveController, ReactiveControllerHost } from './controller-types';
+const ESTIMATED_ROW_HEIGHT = 120;
 
 const NEAR_END_THRESHOLD = 400;
 
@@ -36,7 +37,7 @@ export class VirtualizerController<TItem extends { id: number }> implements Reac
         return {
             count,
             getScrollElement: () => this.getScrollEl(),
-            estimateSize: () => 120,
+            estimateSize: () => ESTIMATED_ROW_HEIGHT,
             overscan: 6,
             indexAttribute: 'data-index',
             getItemKey: (index) => this.items[index]?.id ?? index,

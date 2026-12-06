@@ -13,6 +13,9 @@ import type {
     Software,
 } from '../types';
 import { classifyPost, extractImageUrls } from './post-media';
+const HTTP_OK = 200;
+const HTTP_NOT_FOUND = 404;
+const HTTP_UNAUTHORIZED = 401;
 
 // ---- raw lemmy api shapes (snake_case wire format) ----
 
@@ -136,7 +139,7 @@ function throwNetworkError(instance: string, error: unknown): never {
 }
 
 function throwGetError(instance: string, path: string, status: number, detail: string, hint404: string | null): never {
-    if (status === 404 && hint404)
+    if (status === HTTP_NOT_FOUND && hint404)
         throw new ApiError(
             `${instance} does not appear to run a Lemmy-compatible API (${path} returned 404). ${hint404}`,
             status,
@@ -205,7 +208,7 @@ export async function apiPost(
 
 /** Shared guard against 200 responses whose JSON does not match the endpoint shape. */
 function unexpectedResponse(instance: string, path: string): ApiError {
-    return new ApiError(`Unexpected response from ${instance} for ${path}`, 200);
+    return new ApiError(`Unexpected response from ${instance} for ${path}`, HTTP_OK);
 }
 
 function assertPosts(data: unknown, instance: string, path: string): { posts: RawPostView[] } {
@@ -370,7 +373,7 @@ function assertLoginOk(
 
 function loginJwt(data: { jwt?: string | { jwt: string } | null }): string {
     const jwt = typeof data.jwt === 'string' ? data.jwt : data.jwt?.jwt;
-    if (!jwt) throw new ApiError('Login failed — check your username and password.', 401);
+    if (!jwt) throw new ApiError('Login failed — check your username and password.', HTTP_UNAUTHORIZED);
     return jwt;
 }
 

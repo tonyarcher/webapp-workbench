@@ -258,4 +258,4 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export const PAGE_SIZE = 20;
-export const CACHE_TTL_MS = 10 * 60_000;
+export const CACHE_TTL_MS = 600_000;

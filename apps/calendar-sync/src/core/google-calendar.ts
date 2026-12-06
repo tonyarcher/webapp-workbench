@@ -1,5 +1,6 @@
 import type { CalEvent, FetchLike, WriteResult } from './types';
 import { asArray, asString, isRecord, joinUrl, utcYmd } from './util';
+const HTTP_CONFLICT = 409;
 
 export const GOOGLE_CALENDAR_NAME = 'Calendar Sync';
 export const GOOGLE_CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
@@ -69,7 +70,7 @@ export async function googleInsertEvent(
         headers: googleHeaders(accessToken),
         body: JSON.stringify(body),
     });
-    if (res.status === 409) return 'exists';
+    if (res.status === HTTP_CONFLICT) return 'exists';
     if (res.ok) return 'ok';
     return 'fail';
 }
