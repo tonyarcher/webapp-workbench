@@ -12,6 +12,21 @@ import {
 } from './clock';
 import type { ClockState } from './types';
 
+const CLOCK_5_S = 5;
+const LOSS_10_S = -10;
+const LOSS_1_S = -1;
+const CLOCK_10_S = 10;
+const REMAINING_9_S = 9;
+
+const PERIOD_S = 720;
+const SIXTY_FIVE_S = 65;
+const SHOT_24_4_S = 24.4;
+const SHOT_14_S = 14;
+const CLOCK_710_S = 710;
+const GAIN_20_S = 20;
+const REMAINING_80_S = 80;
+const START_100_S = 100;
+
 const CLOCK: ClockState = {
     period: 1,
     gameClockSeconds: 720,
@@ -21,9 +36,9 @@ const CLOCK: ClockState = {
 
 describe('formatClock / parseClock', () => {
     it('round-trips mm:ss', () => {
-        expect(formatClock(720)).toBe('12:00');
-        expect(formatClock(65)).toBe('1:05');
-        expect(parseClock('12:00')).toBe(720);
+        expect(formatClock(PERIOD_S)).toBe('12:00');
+        expect(formatClock(SIXTY_FIVE_S)).toBe('1:05');
+        expect(parseClock('12:00')).toBe(PERIOD_S);
         expect(parseClock('nope')).toBeNull();
         expect(parseClock('1:60')).toBeNull();
     });
@@ -31,8 +46,8 @@ describe('formatClock / parseClock', () => {
 
 describe('shot clock', () => {
     it('formats and parses whole seconds', () => {
-        expect(formatShotClock(24.4)).toBe('24');
-        expect(parseShotClock('14')).toBe(14);
+        expect(formatShotClock(SHOT_24_4_S)).toBe('24');
+        expect(parseShotClock('14')).toBe(SHOT_14_S);
         expect(parseShotClock('')).toBeNull();
         expect(parseShotClock('24.5')).toBeNull();
     });
@@ -40,9 +55,9 @@ describe('shot clock', () => {
 
 describe('stepSeconds', () => {
     it('clamps to the period length', () => {
-        expect(stepSeconds(5, -10, 720)).toBe(0);
-        expect(stepSeconds(710, 20, 720)).toBe(720);
-        expect(stepSeconds(10, -1, 720)).toBe(9);
+        expect(stepSeconds(CLOCK_5_S, LOSS_10_S, PERIOD_S)).toBe(0);
+        expect(stepSeconds(CLOCK_710_S, GAIN_20_S, PERIOD_S)).toBe(PERIOD_S);
+        expect(stepSeconds(CLOCK_10_S, LOSS_1_S, PERIOD_S)).toBe(REMAINING_9_S);
     });
 });
 
@@ -62,7 +77,9 @@ describe('stamps', () => {
 
     it('elapsed time uses the countdown', () => {
         const start = { period: 1, gameClockSeconds: 100, shotClockSeconds: 24 };
-        expect(elapsedSeconds(start, { ...start, gameClockSeconds: 80 })).toBe(20);
-        expect(elapsedSeconds(start, { period: 2, gameClockSeconds: 720, shotClockSeconds: 24 })).toBe(100);
+        expect(elapsedSeconds(start, { ...start, gameClockSeconds: REMAINING_80_S })).toBe(GAIN_20_S);
+        expect(elapsedSeconds(start, { period: 2, gameClockSeconds: PERIOD_S, shotClockSeconds: 24 })).toBe(
+            START_100_S,
+        );
     });
 });

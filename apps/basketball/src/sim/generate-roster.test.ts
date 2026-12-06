@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { mulberry32 } from './rng';
 import { generateMatchup, generateSide } from './generate-roster';
 
+const RNG_SEED = 3;
+const ROSTER_SIZE = 12;
+
 describe('generate-roster', () => {
     it('builds unique names and twelve players', () => {
-        const side = generateSide(mulberry32(3), 'home', 'Harbor');
-        expect(side.roster).toHaveLength(12);
-        expect(new Set(side.roster.map((p) => p.name)).size).toBe(12);
-        expect(new Set(side.roster.map((p) => p.jersey)).size).toBe(12);
-        expect(Object.keys(side.ratings)).toHaveLength(12);
+        const side = generateSide(mulberry32(RNG_SEED), 'home', 'Harbor');
+        expect(side.roster).toHaveLength(ROSTER_SIZE);
+        expect(new Set(side.roster.map((p) => p.name)).size).toBe(ROSTER_SIZE);
+        expect(new Set(side.roster.map((p) => p.jersey)).size).toBe(ROSTER_SIZE);
+        expect(Object.keys(side.ratings)).toHaveLength(ROSTER_SIZE);
     });
 
     it('picks two different team names', () => {

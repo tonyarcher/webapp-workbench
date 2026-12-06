@@ -17,6 +17,16 @@ import {
 } from './api';
 import { finishLoginFromCallback } from './auth';
 
+const SERVER_ERROR_STATUS = 500;
+const CANCEL_ORDER_ID = 3;
+const QUOTE_PRICE = 90;
+const MS_PER_SECOND = 1000;
+const EXP_OFFSET_S = 900;
+const CASH_CENTS = 42;
+const BAD_REQUEST_STATUS = 400;
+const ORDER_ID = 7;
+const BAR_COUNT = 9;
+
 function fakeJwt(payload: Record<string, unknown>): string {
     const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
     return `${b64({ alg: 'RS256' })}.${b64(payload)}.sig`;
@@ -31,9 +41,9 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function seedTokens(refresh = 'r-old', expOffsetSec = 900): void {
     const tokens = {
-        access: fakeJwt({ exp: Math.floor(Date.now() / 1000) + expOffsetSec, preferred_username: 'alice' }),
+        access: fakeJwt({ exp: Math.floor(Date.now() / MS_PER_SECOND) + expOffsetSec, preferred_username: 'alice' }),
         refresh,
-        exp: Math.floor(Date.now() / 1000) + expOffsetSec,
+        exp: Math.floor(Date.now() / MS_PER_SECOND) + expOffsetSec,
     };
     localStorage.setItem('sg.auth.tokens', JSON.stringify(tokens));
 }
@@ -126,7 +136,7 @@ describe('api client', () => {
             return jsonResponse({ ok: true });
         });
 
-        await cancelOrder(7, { signal: controller.signal });
+        await cancelOrder(ORDER_ID, { signal: controller.signal });
 
         expect(seen[0]).toBeDefined();
         expect(seen[0]).not.toBe(controller.signal);
@@ -175,7 +185,7 @@ describe('api client', () => {
     it('prefers the error field from the body over the status text', async () => {
         seedTokens();
         stubWindowEvents([]);
-        vi.stubGlobal('fetch', async () => jsonResponse({ error: 'rate limited' }, 500));
+        vi.stubGlobal('fetch', async () => jsonResponse({ error: 'rate limited' }, SERVER_ERROR_STATUS));
 
         await expect(fetchHoldings()).rejects.toThrow('rate limited');
         vi.unstubAllGlobals();
@@ -185,7 +195,7 @@ describe('api client', () => {
         seedTokens();
         vi.stubGlobal('fetch', async () => jsonResponse({ ok: 'yes' }));
 
-        await expect(cancelOrder(3)).rejects.toThrow('invalid cancel response');
+        await expect(cancelOrder(CANCEL_ORDER_ID)).rejects.toThrow('invalid cancel response');
         vi.unstubAllGlobals();
     });
 
@@ -216,7 +226,7 @@ describe('api client', () => {
             return jsonResponse({ symbol: 'AAPL', name: 'Apple', price: 90, currency: 'USD', exchange: 'T', time: 0 });
         });
         const quote = await fetchQuote('aapl');
-        expect(quote.price).toBe(90);
+        expect(quote.price).toBe(QUOTE_PRICE);
         expect(quote.bid).toBeUndefined();
         expect(seen).toHaveLength(1);
         expect(seen[0]?.startsWith('Bearer ')).toBe(true);
@@ -257,7 +267,7 @@ describe('api client', () => {
             if (`${url}`.endsWith('/oauth/token')) {
                 tokenCalls += 1;
                 return jsonResponse({
-                    access_token: fakeJwt({ exp: Math.floor(Date.now() / 1000) + 900 }),
+                    access_token: fakeJwt({ exp: Math.floor(Date.now() / MS_PER_SECOND) + EXP_OFFSET_S }),
                     refresh_token: 'r-new',
                     expires_in: 900,
                 });
@@ -266,7 +276,7 @@ describe('api client', () => {
             if (apiCalls === 1) return new Response('x', { status: 401 });
             return jsonResponse({ cashCents: 42 });
         });
-        expect(await fetchCash()).toBe(42);
+        expect(await fetchCash()).toBe(CASH_CENTS);
         expect(tokenCalls).toBe(1);
         expect(apiCalls).toBe(2);
         vi.unstubAllGlobals();
@@ -288,7 +298,7 @@ describe('api client', () => {
     it('maps the error envelope', async () => {
         seedTokens();
         vi.stubGlobal('fetch', async () =>
-            jsonResponse({ error: 'Scheduled execution time must be in the future' }, 400),
+            jsonResponse({ error: 'Scheduled execution time must be in the future' }, BAD_REQUEST_STATUS),
         );
         await expect(placeOrder({ symbol: 'AAPL', side: 'buy', qty: 1, executeAt: 1 })).rejects.toThrow(
             'Scheduled execution time must be in the future',
@@ -364,7 +374,7 @@ describe('api client', () => {
         expect((await saveConfig({ startingCashCents: 1, startDate: 2 })).startingCashCents).toBe(1);
         expect(await listTrades()).toEqual([]);
         expect((await placeTrade({ symbol: 'AAPL', side: 'buy', qty: 1, at: 2 })).id).toBe(1);
-        expect((await cancelOrder(7)).ok).toBe(true);
+        expect((await cancelOrder(ORDER_ID)).ok).toBe(true);
         expect(await fetchHoldings()).toEqual([]);
         expect((await fetchPortfolioSeries()).points).toEqual([]);
         expect(await searchSymbols('app')).toEqual([]);
@@ -377,7 +387,7 @@ describe('api client', () => {
             expect(`${url}`).toContain('/bars?');
             return jsonResponse([{ time: 1, open: 2, high: 3, low: 1, close: 2, volume: 10 }]);
         });
-        const bars = await fetchBars('AAPL', '1d', 0, 9);
+        const bars = await fetchBars('AAPL', '1d', 0, BAR_COUNT);
         expect(bars).toHaveLength(1);
         expect(bars[0]?.close).toBe(2);
         vi.unstubAllGlobals();

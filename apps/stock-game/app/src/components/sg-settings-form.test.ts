@@ -4,6 +4,17 @@ import type { GameConfig } from '@stock-game/shared';
 import './sg-settings-form';
 import { SgSettingsForm } from './sg-settings-form';
 
+const STARTING_CASH_CENTS = 100_000;
+const COMMISSION_CENTS = 15;
+const STARTING_CASH_STORED = 500_025;
+const COMMISSION_STORED = 150;
+const FUTURE_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+const STALE_CASH = 11;
+const MAX_BROKER_CHARS = 16;
+const TOO_LONG_BROKER_CHARS = 17;
+const BAD_RATE = 1.5;
+
 type Internals = Record<string, unknown>;
 type SubmitDetail = {
     startingCashCents: number;
@@ -107,7 +118,7 @@ describe('a valid form emits cents and epoch milliseconds', () => {
         await submit(el);
 
         expect(seen).toHaveLength(1);
-        expect(seen[0]?.startingCashCents).toBe(500_025);
+        expect(seen[0]?.startingCashCents).toBe(STARTING_CASH_STORED);
     });
 
     it('carries the configured start date when the field is untouched', async () => {
@@ -130,7 +141,7 @@ describe('a valid form emits cents and epoch milliseconds', () => {
         await setField(el, 'commission', '1.50');
         await submit(el);
 
-        expect(seen[0]?.commissionCentsPerTrade).toBe(150);
+        expect(seen[0]?.commissionCentsPerTrade).toBe(COMMISSION_STORED);
     });
 
     it('accepts every shipped provider', async () => {
@@ -153,13 +164,13 @@ describe('validation', () => {
     it('refuses a start date that is not a real, already-reached day', async () => {
         expect(await expectRefused({ startDate: 0 })).toEqual([]);
         expect(await expectRefused({ startDate: -1 })).toEqual([]);
-        expect(await expectRefused({ startDate: Date.now() + 86_400_000 })).toEqual([]);
-        expect(await expectRefused({ startDate: Date.now() + 3_600_000 })).toEqual([]);
+        expect(await expectRefused({ startDate: Date.now() + DAY_MS })).toEqual([]);
+        expect(await expectRefused({ startDate: Date.now() + FUTURE_MS })).toEqual([]);
     });
 
     it('accepts today and any past start date', async () => {
         expect(await expectRefused({ startDate: Date.now() })).toHaveLength(1);
-        expect(await expectRefused({ startDate: Date.now() - 86_400_000 })).toHaveLength(1);
+        expect(await expectRefused({ startDate: Date.now() - DAY_MS })).toHaveLength(1);
     });
 
     it('refuses starting cash that is not a positive whole number of cents', async () => {
@@ -170,7 +181,7 @@ describe('validation', () => {
     it('rounds a fractional cent away rather than refusing it', async () => {
         const { el, seen } = await mount({ ...CONFIG, startingCashCents: 10.5 });
         await submit(el);
-        expect(seen[0]?.startingCashCents).toBe(11);
+        expect(seen[0]?.startingCashCents).toBe(STALE_CASH);
     });
 
     it('refuses a quote delay outside zero to one hundred twenty', async () => {
@@ -204,12 +215,16 @@ describe('validation', () => {
         const { el, seen } = await mount();
         const emit = validatorFor(el);
 
-        expect(emit(100_000, CONFIG.startDate, 'my-broker', 15, 0)).toBe(true);
+        expect(emit(STARTING_CASH_CENTS, CONFIG.startDate, 'my-broker', COMMISSION_CENTS, 0)).toBe(true);
         expect(seen[0]?.provider).toBe('my-broker');
 
-        expect(emit(100_000, CONFIG.startDate, 'x'.repeat(17), 15, 0)).toBe(false);
-        expect(emit(100_000, CONFIG.startDate, 'x'.repeat(16), 15, 0)).toBe(true);
-        expect(emit(100_000, CONFIG.startDate, undefined, 15, 0)).toBe(false);
+        expect(
+            emit(STARTING_CASH_CENTS, CONFIG.startDate, 'x'.repeat(TOO_LONG_BROKER_CHARS), COMMISSION_CENTS, 0),
+        ).toBe(false);
+        expect(emit(STARTING_CASH_CENTS, CONFIG.startDate, 'x'.repeat(MAX_BROKER_CHARS), COMMISSION_CENTS, 0)).toBe(
+            true,
+        );
+        expect(emit(STARTING_CASH_CENTS, CONFIG.startDate, undefined, COMMISSION_CENTS, 0)).toBe(false);
     });
 
     it('refuses a date the input cannot hold, which the browser also rejects', async () => {
@@ -218,9 +233,9 @@ describe('validation', () => {
 
         // A date input drops an unparseable value outright, so this reaches the
         // validator only from a config, not from typing.
-        expect(emit(100_000, Number.NaN, 'yahoo', 15, 0)).toBe(false);
-        expect(emit(100_000, 1.5, 'yahoo', 15, 0)).toBe(false);
-        expect(emit(100_000, Date.parse('2024-01-02T00:00:00'), 'yahoo', 15, 0)).toBe(true);
+        expect(emit(STARTING_CASH_CENTS, Number.NaN, 'yahoo', COMMISSION_CENTS, 0)).toBe(false);
+        expect(emit(STARTING_CASH_CENTS, BAD_RATE, 'yahoo', COMMISSION_CENTS, 0)).toBe(false);
+        expect(emit(STARTING_CASH_CENTS, Date.parse('2024-01-02T00:00:00'), 'yahoo', COMMISSION_CENTS, 0)).toBe(true);
         expect(seen).toHaveLength(1);
     });
 

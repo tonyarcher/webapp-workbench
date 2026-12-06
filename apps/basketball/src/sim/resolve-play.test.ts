@@ -3,6 +3,9 @@ import { createGame, reduce } from '../core/index.js';
 import { DEFAULT_GAME_SETUP } from '../local-game/game-types';
 import { nextEvent, rngForEngine } from './resolve-play';
 
+const EVENTS = 40;
+const RNG_SEED = 7;
+
 describe('nextEvent', () => {
     it('ends the period when the clock is out', () => {
         const game = createGame(DEFAULT_GAME_SETUP);
@@ -12,8 +15,8 @@ describe('nextEvent', () => {
 
     it('emits a legal event on a live clock', () => {
         let engine = createGame(DEFAULT_GAME_SETUP);
-        for (let i = 0; i < 40; i += 1) {
-            const event = nextEvent(engine, rngForEngine(7, engine, i));
+        for (let i = 0; i < EVENTS; i += 1) {
+            const event = nextEvent(engine, rngForEngine(RNG_SEED, engine, i));
             expect(event.type).toBeTruthy();
             engine = reduce(engine, event);
         }

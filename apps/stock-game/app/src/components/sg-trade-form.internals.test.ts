@@ -4,6 +4,16 @@ import type { Quote } from '@stock-game/shared';
 import './sg-trade-form';
 import { SgTradeForm } from './sg-trade-form';
 
+const MAX_SYMBOL_CHARS = 16;
+const TOO_LONG_SYMBOL_CHARS = 17;
+const TYPED_SYMBOL_CHARS = 20;
+const HELD_QTY = 12;
+const SIZING_PRICE_LOW = 25;
+const SIZING_PRICE_HIGH = 100;
+const ESTIMATED_COST_CENTS = 20_099;
+const CASH_CENTS = 50_000;
+const RENDER_COST_CENTS = 12_345;
+
 type Internals = Record<string, unknown>;
 type SubmitDetail = { mode: string; data: Record<string, unknown> };
 
@@ -85,8 +95,8 @@ describe('payload guards', () => {
 
         expect(check({ ...base, symbol: 5 })).toBe(false);
         expect(check({ ...base, symbol: '' })).toBe(false);
-        expect(check({ ...base, symbol: 'A'.repeat(17) })).toBe(false);
-        expect(check({ ...base, symbol: 'A'.repeat(16) })).toBe(true);
+        expect(check({ ...base, symbol: 'A'.repeat(TOO_LONG_SYMBOL_CHARS) })).toBe(false);
+        expect(check({ ...base, symbol: 'A'.repeat(MAX_SYMBOL_CHARS) })).toBe(true);
     });
 
     it('rejects a trade payload whose quantity or time is not a positive integer', async () => {
@@ -117,7 +127,7 @@ describe('payload guards', () => {
             mode: 'backdated',
             useCalendar: true,
             when: '2024-01-02T16:00',
-            typedSymbol: 'A'.repeat(20),
+            typedSymbol: 'A'.repeat(TYPED_SYMBOL_CHARS),
         });
         await submit(el);
 
@@ -134,7 +144,7 @@ describe('sizing', () => {
         expect(internals(blank.el)['heldQty']).toBe(0);
 
         const matching = mount({ typedSymbol: 'aapl', holdings });
-        expect(internals(matching.el)['heldQty']).toBe(12);
+        expect(internals(matching.el)['heldQty']).toBe(HELD_QTY);
     });
 
     it('does not match a malformed holding that has a blank symbol', async () => {
@@ -148,17 +158,17 @@ describe('sizing', () => {
 
     it('uses the limit price to size when the order is a limit', async () => {
         const { el } = mount({ orderType: 'limit', limitPrice: 25, quote: QUOTE, cashCents: 250_000 });
-        expect(privateCall<() => number | undefined>(el, 'sizingPrice').call(el)).toBe(25);
+        expect(privateCall<() => number | undefined>(el, 'sizingPrice').call(el)).toBe(SIZING_PRICE_LOW);
     });
 
     it('falls back to the last price for a backdated trade', async () => {
         const { el } = mount({ mode: 'backdated', quote: QUOTE, orderType: 'market' });
-        expect(privateCall<() => number | undefined>(el, 'sizingPrice').call(el)).toBe(100);
+        expect(privateCall<() => number | undefined>(el, 'sizingPrice').call(el)).toBe(SIZING_PRICE_HIGH);
     });
 
     it('costs a backdated trade at the last price rather than the fill source', async () => {
         const { el } = mount({ mode: 'backdated', quote: QUOTE, qty: 2, side: 'buy', commissionCents: 99 });
-        expect(internals(el)['estimatedCostCents']).toBe(20_099);
+        expect(internals(el)['estimatedCostCents']).toBe(ESTIMATED_COST_CENTS);
     });
 
     it('tells a cover back when there is no cash for the shares', async () => {
@@ -173,7 +183,7 @@ describe('sizing', () => {
         const { el } = mount({ side: 'short', quote: QUOTE, qty: 5, cashCents: 100, holdings: [] });
         const warn = privateCall<(c: number | undefined) => string | undefined>(el, 'getWarning');
 
-        expect(warn.call(el, 50_000)).toBe('Not enough cash for this order');
+        expect(warn.call(el, CASH_CENTS)).toBe('Not enough cash for this order');
         expect(warn.call(el, undefined)).toBeUndefined();
     });
 
@@ -181,13 +191,13 @@ describe('sizing', () => {
         const { el } = mount({ side: 'short', quote: QUOTE, qty: 5, cashCents: 1_000_000, holdings: [] });
         const warn = privateCall<(c: number | undefined) => string | undefined>(el, 'getWarning');
 
-        expect(warn.call(el, 50_000)).toBeUndefined();
+        expect(warn.call(el, CASH_CENTS)).toBeUndefined();
     });
 
     it('warns a sell of more than it holds', async () => {
         const { el } = mount({ side: 'sell', quote: QUOTE, qty: 5, cashCents: 0 });
         const warn = privateCall<(c: number | undefined) => string | undefined>(el, 'getWarning');
-        expect(warn.call(el, 50_000)).toBe('Only 0 share(s) held');
+        expect(warn.call(el, CASH_CENTS)).toBe('Only 0 share(s) held');
     });
 });
 
@@ -233,7 +243,7 @@ describe('rendering details', () => {
         const render = privateCall<(c: number | undefined) => unknown>(el, 'renderQuoteDetails');
 
         expect(textOf(render.call(el, undefined))).not.toContain('Est.');
-        expect(textOf(render.call(el, 12_345))).toContain('Est.');
+        expect(textOf(render.call(el, RENDER_COST_CENTS))).toContain('Est.');
     });
 
     it('copes with a quote detail render that has no quote', async () => {
