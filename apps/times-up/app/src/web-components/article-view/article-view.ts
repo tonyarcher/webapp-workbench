@@ -14,19 +14,17 @@ import type { ArticleKeyword } from '../../services/keywords';
 import { areHighlightsEnabled } from '../../services/highlights';
 import { applyArticleReaderMode, toggleArticleReaderMode } from './article-view-reader-mode';
 import type { ArticleProvenance, EvidenceItem } from '../../services/api-provenance';
+import type { GlossaryHit } from '../../services/glossary';
 import {
     buildNoteSection,
     refreshArticleNote as refreshArticleNoteAction,
-    resetArticleNoteState,
     saveArticleNoteNow,
     useServerNote,
 } from './article-view-notes';
 import { fetchArticleCluster } from '../../services/api-clusters';
-import { provenanceToMarkdown } from '../../services/provenance-export';
-import { toastError, toastInfo } from '../../services/toast';
 import type { Article, Board, RowHighlight } from '../../types';
 import { stripTags } from '../../util';
-import { articleKeywords, copyText } from './article-view-helpers';
+import { articleKeywords } from './article-view-helpers';
 import { recordUsage } from '../../services/usage';
 import { snoozeArticle, snoozeUntil, type SnoozeWindow } from '../../services/snooze';
 import { renderBoardPicker, renderSpeedReadOverlay } from './article-view-overlays';
@@ -47,6 +45,7 @@ import {
     buildContentNodes,
 } from './article-view-content';
 import { buildProvenance as buildProvenanceNodes } from './article-view-provenance';
+import { buildTermsSection } from './article-view-terms';
 import { ArticleClusterState, buildClusterLine } from './article-view-cluster';
 import {
     onStar as onStarAction,
@@ -66,7 +65,15 @@ import {
     refreshProvenanceAction,
     toggleEvidencePicker as toggleEvidencePickerAction,
     pinEvidenceToBoard as pinEvidenceToBoardAction,
+    resetArticleTransientState as resetArticleTransientStateAction,
+    copyProvenance as copyProvenanceAction,
 } from './article-view-actions';
+import {
+    explainTerm as explainTermAction,
+    saveTermHit as saveTermHitAction,
+    ensureExplainButton as ensureExplainButtonAction,
+    onSelectionChange as onSelectionChangeAction,
+} from './article-view-explain';
 
 export class ArticleView extends HTMLElement {
     static styles = { cssText: styles };
@@ -110,6 +117,10 @@ export class ArticleView extends HTMLElement {
     /** Extractive evidence for the open article; loaded on article change. */
     provenance: ArticleProvenance | null = null;
     provenanceLoading = false;
+    explainedTerm: string | null = null;
+    termHits: GlossaryHit[] = [];
+    termLoading = false;
+    private explainBtn: HTMLButtonElement | null = null;
     evidencePickerFor: string | null = null;
     evidenceBoards: Board[] = [];
     /** Synced per-article user note for the open article (H4). */
@@ -184,6 +195,8 @@ export class ArticleView extends HTMLElement {
         window.addEventListener('saved-articles-changed', this.onSavedArticlesChanged);
         this.addEventListener('scroll', this.onScroll);
         this.addEventListener('keydown', this.onFindKey);
+        ensureExplainButtonAction(this as never);
+        document.addEventListener('selectionchange', this.onSelectionChange);
         this.paint();
     }
 
@@ -193,6 +206,7 @@ export class ArticleView extends HTMLElement {
         window.removeEventListener('saved-articles-changed', this.onSavedArticlesChanged);
         this.removeEventListener('scroll', this.onScroll);
         this.removeEventListener('keydown', this.onFindKey);
+        document.removeEventListener('selectionchange', this.onSelectionChange);
         this.find.close(false);
         this.focusMode.reset();
         if (this.progressSaveTimer !== null) window.clearTimeout(this.progressSaveTimer);
@@ -267,17 +281,7 @@ export class ArticleView extends HTMLElement {
             this.progressArticleId = this.article?.id ?? null;
             this.savedStateGen++;
             this.savedForLater = false;
-            this.keyLines = null;
-            this.keyLinesLoading = false;
-            this.provenance = null;
-            this.provenanceLoading = false;
-            this.evidencePickerFor = null;
-            this.evidenceBoards = [];
-            resetArticleNoteState(this as never);
-            this.clusterState.reset(null, null);
-            this.bodyLoading = false;
-            this.prevDeranked = false;
-            this.prevStarred = false;
+            resetArticleTransientStateAction(this as never);
             const saved = beginArticleProgress(this);
             if (saved !== null && this.article) {
                 void restoreArticleReadingProgress(this, this.article.id, saved);
@@ -348,18 +352,18 @@ export class ArticleView extends HTMLElement {
 
     onToggleEvidencePicker = (item: EvidenceItem): void => toggleEvidencePickerAction(this as never, item);
 
-    onPinEvidence = (board: Board, item: EvidenceItem): void => {
+    onPinEvidence = (board: Board, item: EvidenceItem): void =>
         void pinEvidenceToBoardAction(this as never, board, item);
-    };
 
-    onCopyProvenance = (): void => {
-        const data = this.provenance;
-        if (!data) return;
-        void copyText(provenanceToMarkdown(data)).then((copied) => {
-            if (copied) toastInfo('Evidence copied as markdown');
-            else toastError('Could not copy evidence');
-        });
-    };
+    onExplainTerm = (term: string): void => void explainTermAction(this as never, term);
+
+    onSaveTermHit = (hit: GlossaryHit): void => void saveTermHitAction(this as never, hit);
+
+    onOpenTermSource = (articleId: string): void => this.openClusterMember(articleId);
+
+    private onSelectionChange = (): void => onSelectionChangeAction(this as never);
+
+    onCopyProvenance = (): void => copyProvenanceAction(this as never);
 
     /** Rebuild the whole view from current state. */
     private paint(): void {
@@ -396,6 +400,7 @@ export class ArticleView extends HTMLElement {
         const bodyDiv = el('div', 'body');
         appendAll(bodyDiv, this.buildTitle(a, link));
         appendAll(bodyDiv, this.buildMeta(a));
+        appendAll(bodyDiv, buildTermsSection(this as never));
         appendAll(bodyDiv, buildClusterLine(this.clusterState));
         appendAll(bodyDiv, this.buildKeyLines());
         appendAll(bodyDiv, buildProvenanceNodes(this));
@@ -439,6 +444,7 @@ export class ArticleView extends HTMLElement {
             ...nodes,
             ...(this.feedFoldersMenu ? [this.feedFoldersMenu] : []),
         );
+        if (this.explainBtn) root.appendChild(this.explainBtn);
         this.find.refresh(root.querySelector('.content'));
         if (findFocused) this.find.focusInput(false);
 

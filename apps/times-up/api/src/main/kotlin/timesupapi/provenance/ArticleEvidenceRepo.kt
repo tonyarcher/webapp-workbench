@@ -11,6 +11,7 @@ import java.time.Instant
 interface ArticleEvidenceRepo : JpaRepository<ArticleEvidenceEntity, String> {
     fun deleteByArticleId(articleId: String)
     fun findByArticleIdOrderByKindAscIdAsc(articleId: String): List<ArticleEvidenceEntity>
+    fun findByArticleIdInAndKind(articleIds: Collection<String>, kind: String): List<ArticleEvidenceEntity>
 }
 
 interface EvidenceArticleRepo : JpaRepository<ArticleEntity, String> {

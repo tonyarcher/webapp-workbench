@@ -24,6 +24,7 @@ export const DEFAULT_VIEWS_ORDER: string[] = [
     'backgrounder',
     'boards',
     'explore',
+    'entities',
     'coverage',
 ];
 

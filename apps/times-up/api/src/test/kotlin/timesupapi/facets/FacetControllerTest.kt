@@ -76,4 +76,14 @@ class FacetControllerTest {
         }
             .andExpect { status { isNotFound() } }
     }
+
+    @Test
+    fun facetsWithoutQueryUsesEmptyText() {
+        mvc.get("/articles/facets") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer good")
+        }
+            .andExpect { status { isOk() } }
+        verify(facets).facets(eq(uid), eq(""))
+    }
 }

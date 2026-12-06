@@ -44,3 +44,53 @@
     color: var(--muted, #888);
     font-size: 0.85rem;
 }
+.saved-glossary {
+    margin-bottom: 1rem;
+}
+.saved-glossary h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+}
+.saved-folder h4 {
+    margin: 10px 0 4px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted, #888);
+}
+.saved-entry {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 4px 0;
+}
+.saved-term {
+    font-weight: 600;
+    flex: none;
+}
+.saved-text {
+    flex: 1;
+    color: var(--muted, #888);
+    font-size: 0.85rem;
+}
+.term-btn {
+    font: inherit;
+    font-weight: 600;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+}
+.term-defs {
+    flex: 1 1 100%;
+    margin: 4px 0 0;
+    padding-left: 12px;
+    border-left: 2px solid var(--border, #eee);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.term-def {
+    font-size: 0.85rem;
+}

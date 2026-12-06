@@ -1,4 +1,5 @@
 import type { Article } from '../types';
+import { stripTags } from '../util';
 
 export function extractTerms(text: string): string[] {
     const acronyms = text.match(/\b[A-Z]{2,6}\b/g) ?? [];
@@ -60,4 +61,84 @@ export function termContext(articles: Article[], term: string): string {
         }
     }
     return '';
+}
+
+export type GlossaryHitKind = 'expansion' | 'definition' | 'context';
+
+export interface GlossaryHit {
+    text: string;
+    articleId: string;
+    articleTitle: string;
+    feedId: string;
+    publishedAt: number;
+    kind: GlossaryHitKind;
+}
+
+const HIT_SCORES: Record<GlossaryHitKind, number> = { expansion: 3, definition: 2, context: 1 };
+
+function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function splitSentences(text: string): string[] {
+    return text
+        .replace(/\s+/g, ' ')
+        .split(/(?<=[.!?])\s+(?=[A-Z0-9"\u201c])/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 30 && s.length <= 320);
+}
+
+function classifySentence(sentence: string, term: string): GlossaryHitKind | null {
+    const escaped = escapeRegExp(term);
+    if (new RegExp(`\\b${escaped}\\b\\s*\\([^)]{3,90}\\)`, 'i').test(sentence)) return 'expansion';
+    if (
+        new RegExp(`\\(\\s*${escaped}\\s*\\)`, 'i').test(sentence) &&
+        /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,5}\s*\(/.test(sentence)
+    ) {
+        return 'expansion';
+    }
+    if (new RegExp(`\\b${escaped}\\b\\s+(is|means|refers to|stands for|known as)\\b`, 'i').test(sentence))
+        return 'definition';
+    if (sentence.toLowerCase().includes(term.toLowerCase())) return 'context';
+    return null;
+}
+
+/**
+ * Cited definition candidates for a term from the reader's own corpus.
+ * Acronym expansions and defining sentences rank above mere mentions;
+ * the article being explained is excluded so answers come from elsewhere.
+ */
+export function findDefinitions(term: string, articles: Article[], excludeArticleId?: string): GlossaryHit[] {
+    const needle = term.trim();
+    if (!needle) return [];
+    const scored: Array<{ hit: GlossaryHit; score: number }> = [];
+    for (const article of articles) {
+        if (article.id === excludeArticleId) continue;
+        const text = stripTags(article.content ?? '') || article.summary || '';
+        for (const sentence of splitSentences(text)) {
+            const kind = classifySentence(sentence, needle);
+            if (kind)
+                scored.push({
+                    hit: {
+                        text: sentence,
+                        articleId: article.id,
+                        articleTitle: article.title,
+                        feedId: article.feedId,
+                        publishedAt: article.published,
+                        kind,
+                    },
+                    score: HIT_SCORES[kind],
+                });
+        }
+    }
+    scored.sort((a, b) => b.score - a.score || b.hit.publishedAt - a.hit.publishedAt);
+    const seen = new Set<string>();
+    const out: GlossaryHit[] = [];
+    for (const { hit } of scored) {
+        if (seen.has(hit.text)) continue;
+        seen.add(hit.text);
+        out.push(hit);
+        if (out.length >= 3) break;
+    }
+    return out;
 }

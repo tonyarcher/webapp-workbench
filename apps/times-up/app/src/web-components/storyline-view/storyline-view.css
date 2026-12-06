@@ -106,3 +106,205 @@
     color: var(--muted, #888);
     font-size: 0.85rem;
 }
+.primer-card {
+    border: 1px solid var(--border, #eee);
+    border-left: 3px solid var(--accent, #3b82f6);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 1rem;
+}
+.primer-card h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+}
+.primer-meta,
+.primer-empty {
+    color: var(--muted, #888);
+    font-size: 0.85rem;
+    margin: 0 0 8px;
+}
+.primer-list {
+    margin: 0;
+    padding-left: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.primer-row-head {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.primer-role {
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent, #3b82f6);
+    background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent);
+}
+.primer-source {
+    color: var(--muted, #888);
+    font-size: 0.8rem;
+}
+.primer-title {
+    font: inherit;
+    font-weight: 600;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+}
+.primer-title:hover,
+.primer-title:focus-visible {
+    text-decoration: underline;
+}
+.primer-excerpt {
+    margin: 4px 0 0;
+    color: var(--muted, #888);
+    font-size: 0.85rem;
+}
+.spectrum-card {
+    border: 1px solid var(--border, #eee);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 1rem;
+}
+.spectrum-card h3 {
+    margin: 0 0 8px;
+    font-size: 13px;
+}
+.spectrum-outlets {
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.spectrum-outlet {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+}
+.outlet-name {
+    flex: 0 0 38%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.outlet-bar {
+    flex: 1;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--hover, #2a2a2a);
+    overflow: hidden;
+}
+.outlet-fill {
+    display: block;
+    height: 100%;
+    background: var(--accent, #3b82f6);
+}
+.outlet-count {
+    color: var(--muted, #888);
+    flex: none;
+}
+.spectrum-section h4 {
+    margin: 10px 0 4px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted, #888);
+}
+.spectrum-piece-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.spectrum-piece {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.spectrum-wire {
+    margin-left: 12px;
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    font-size: 0.85rem;
+}
+.wire-marker {
+    color: var(--muted, #888);
+    flex: none;
+}
+.piece-title {
+    font: inherit;
+    font-weight: 600;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+}
+.piece-title:hover,
+.piece-title:focus-visible {
+    text-decoration: underline;
+}
+.piece-meta {
+    color: var(--muted, #888);
+    font-size: 0.8rem;
+}
+.disagreements-card {
+    border: 1px solid var(--border, #eee);
+    border-left: 3px solid #b00;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 1rem;
+}
+.disagreements-card h3 {
+    margin: 0 0 8px;
+    font-size: 13px;
+}
+.disagreement-unit {
+    margin: 0 0 4px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted, #888);
+}
+.disagreement-values {
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.disagreement-value {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: baseline;
+}
+.disagreement-feeds {
+    color: var(--muted, #888);
+    font-size: 0.85rem;
+}
+.disagreement-open {
+    font: inherit;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    color: var(--accent, #3b82f6);
+}
+.disagreement-open:hover,
+.disagreement-open:focus-visible {
+    text-decoration: underline;
+}

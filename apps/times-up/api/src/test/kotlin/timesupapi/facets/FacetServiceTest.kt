@@ -113,4 +113,22 @@ class FacetServiceTest {
         assertEquals(0, result.dimensions.first { it.key == "media" }.values.single().count)
         assertEquals(1, result.dimensions.first { it.key == "length" }.values.first { it.value == "short" }.count)
     }
+
+    @Test
+    fun truncatedWhenPageExceedsScan() {
+        val page = PageImpl(listOf(article("a1")), org.springframework.data.domain.PageRequest.of(0, 5000), 9000L)
+        whenever(articles.findAll(any<Specification<ArticleEntity>>(), any<Pageable>())).thenReturn(page)
+        whenever(states.findByUserIdAndArticleIdIn(eq(userId), eq(listOf("a1")))).thenReturn(emptyList())
+        whenever(feeds.findAllById(eq(listOf(feedId)))).thenReturn(
+            listOf(FeedEntity(id = feedId, xmlUrl = "https://f.example/rss", title = "Daily")),
+        )
+        whenever(folderFeeds.findByFeedIdIn(eq(listOf(feedId)))).thenReturn(emptyList())
+        whenever(folders.findAllById(eq(emptyList<UUID>()))).thenReturn(emptyList())
+        whenever(topics.countByArticleIdIn(eq(listOf("a1")), any<Pageable>())).thenReturn(emptyList())
+
+        val result = service.facets(userId, null)
+
+        assertTrue(result.truncated)
+        assertEquals(1, result.totalScanned)
+    }
 }

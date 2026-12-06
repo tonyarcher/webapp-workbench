@@ -154,3 +154,145 @@ export function parseStoryline(value: unknown): Storyline | null {
 export async function fetchStoryline(clusterId: string): Promise<Storyline | null> {
     return parseStoryline(await apiFetch(`/clusters/${encodeURIComponent(clusterId)}/storyline`));
 }
+
+export interface PrimerRow {
+    articleId: string;
+    title: string;
+    link?: string | undefined;
+    feedTitle?: string | undefined;
+    publishedAt: number;
+    role: string;
+    excerpt?: string | undefined;
+}
+
+export interface Primer {
+    clusterId: string;
+    label: string;
+    memberCount: number;
+    sourceCount: number;
+    generatedAt: number;
+    cached: boolean;
+    essential: PrimerRow[];
+}
+
+function parsePrimerRow(value: unknown): PrimerRow | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const row = value as Record<string, unknown>;
+    if (typeof row['articleId'] !== 'string' || typeof row['title'] !== 'string' || typeof row['role'] !== 'string')
+        return null;
+    return {
+        articleId: row['articleId'],
+        title: row['title'],
+        link: typeof row['link'] === 'string' ? row['link'] : undefined,
+        feedTitle: typeof row['feedTitle'] === 'string' ? row['feedTitle'] : undefined,
+        publishedAt: typeof row['publishedAt'] === 'number' ? row['publishedAt'] : 0,
+        role: row['role'],
+        excerpt: typeof row['excerpt'] === 'string' ? row['excerpt'] : undefined,
+    };
+}
+
+export function parsePrimer(value: unknown): Primer | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const raw = value as Record<string, unknown>;
+    if (typeof raw['clusterId'] !== 'string' || typeof raw['label'] !== 'string') return null;
+    const essential = Array.isArray(raw['essential'])
+        ? raw['essential'].flatMap((item) => {
+              const parsed = parsePrimerRow(item);
+              return parsed ? [parsed] : [];
+          })
+        : [];
+    return {
+        clusterId: raw['clusterId'],
+        label: raw['label'],
+        memberCount: typeof raw['memberCount'] === 'number' ? raw['memberCount'] : 0,
+        sourceCount: typeof raw['sourceCount'] === 'number' ? raw['sourceCount'] : 0,
+        generatedAt: typeof raw['generatedAt'] === 'number' ? raw['generatedAt'] : 0,
+        cached: raw['cached'] === true,
+        essential,
+    };
+}
+
+/** Cached catch-me-up primer for one cluster (M3), rebuilt as it grows. */
+export async function fetchPrimer(clusterId: string): Promise<Primer | null> {
+    return parsePrimer(await apiFetch(`/clusters/${encodeURIComponent(clusterId)}/primer`));
+}
+
+export interface SpectrumOutlet {
+    feedId: string;
+    feedTitle?: string | undefined;
+    domain?: string | undefined;
+    count: number;
+    share: number;
+}
+
+export interface SpectrumPiece {
+    articleId: string;
+    title: string;
+    link?: string | undefined;
+    feedTitle?: string | undefined;
+    domain?: string | undefined;
+    publishedAt: number;
+    label: string;
+    canonicalId?: string | undefined;
+}
+
+export interface Spectrum {
+    cluster: TopicCluster;
+    outlets: SpectrumOutlet[];
+    pieces: SpectrumPiece[];
+}
+
+function parseSpectrumPiece(value: unknown): SpectrumPiece | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const piece = value as Record<string, unknown>;
+    if (
+        typeof piece['articleId'] !== 'string' ||
+        typeof piece['title'] !== 'string' ||
+        typeof piece['label'] !== 'string'
+    )
+        return null;
+    return {
+        articleId: piece['articleId'],
+        title: piece['title'],
+        link: typeof piece['link'] === 'string' ? piece['link'] : undefined,
+        feedTitle: typeof piece['feedTitle'] === 'string' ? piece['feedTitle'] : undefined,
+        domain: typeof piece['domain'] === 'string' ? piece['domain'] : undefined,
+        publishedAt: typeof piece['publishedAt'] === 'number' ? piece['publishedAt'] : 0,
+        label: piece['label'],
+        canonicalId: typeof piece['canonicalId'] === 'string' ? piece['canonicalId'] : undefined,
+    };
+}
+
+export function parseSpectrum(value: unknown): Spectrum | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const raw = value as Record<string, unknown>;
+    const cluster = parseTopicClusters({ clusters: [raw['cluster']] })[0];
+    if (!cluster) return null;
+    const outletsRaw = Array.isArray(raw['outlets']) ? raw['outlets'] : [];
+    const outlets: SpectrumOutlet[] = outletsRaw.flatMap((item) => {
+        if (typeof item !== 'object' || item === null) return [];
+        const outlet = item as Record<string, unknown>;
+        if (typeof outlet['feedId'] !== 'string') return [];
+        return [
+            {
+                feedId: outlet['feedId'],
+                feedTitle: typeof outlet['feedTitle'] === 'string' ? outlet['feedTitle'] : undefined,
+                domain: typeof outlet['domain'] === 'string' ? outlet['domain'] : undefined,
+                count: typeof outlet['count'] === 'number' ? outlet['count'] : 0,
+                share: typeof outlet['share'] === 'number' ? outlet['share'] : 0,
+            },
+        ];
+    });
+    const pieces = Array.isArray(raw['pieces'])
+        ? raw['pieces'].flatMap((item) => {
+              const parsed = parseSpectrumPiece(item);
+              return parsed ? [parsed] : [];
+          })
+        : [];
+    return { cluster, outlets, pieces };
+}
+
+/** Perspective spectrum for one learned topic cluster (M1). */
+export async function fetchSpectrum(clusterId: string): Promise<Spectrum | null> {
+    return parseSpectrum(await apiFetch(`/clusters/${encodeURIComponent(clusterId)}/spectrum`));
+}
