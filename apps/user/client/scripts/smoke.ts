@@ -12,15 +12,20 @@ import {
 } from '../src/index.ts';
 import { sha256Bytes } from '../src/sha256.ts';
 
+const PKCE_VERIFIER_HEX_LENGTH = 64;
+const MIN_S256_CHALLENGE_LENGTH = 20;
+const HEX_RADIX = 16;
+const LONG_SHA256_INPUT_REPEAT = 200;
+
 function assert(cond: boolean, msg: string): asserts cond {
     if (!cond) throw new Error(`FAIL: ${msg}`);
     console.log(`ok: ${msg}`);
 }
 
 const verifier = randomVerifier();
-assert(verifier.length === 64, 'verifier length');
+assert(verifier.length === PKCE_VERIFIER_HEX_LENGTH, 'verifier length');
 const challenge = await challengeS256(verifier);
-assert(challenge.length > 20, 's256 challenge');
+assert(challenge.length > MIN_S256_CHALLENGE_LENGTH, 's256 challenge');
 assert(challenge !== (await challengeS256(verifier + 'x')), 'challenge changes');
 const url = authorizeUrl({
     authorizeEndpoint: '/user-api/oauth/authorize',
@@ -36,7 +41,7 @@ const payload = btoa(JSON.stringify({ sub: '1' })).replace(/=+$/g, '');
 assert(parseJwtPayload(`aaa.${payload}.bbb`)?.['sub'] === '1', 'parse jwt payload');
 
 function hex(bytes: Uint8Array): string {
-    return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return [...bytes].map((b) => b.toString(HEX_RADIX).padStart(2, '0')).join('');
 }
 
 const enc = new TextEncoder();
@@ -48,7 +53,7 @@ assert(
     hex(sha256Bytes(enc.encode('abc'))) === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
     'sha256 abc vector',
 );
-for (const input of ['abcdbcdecdefdefgefghfghighijhijk', 'x'.repeat(200)]) {
+for (const input of ['abcdbcdecdefdefgefghfghighijhijk', 'x'.repeat(LONG_SHA256_INPUT_REPEAT)]) {
     const data = enc.encode(input);
     const ref = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
     assert(hex(sha256Bytes(data)) === hex(ref), `sha256 matches WebCrypto for ${data.length} bytes`);

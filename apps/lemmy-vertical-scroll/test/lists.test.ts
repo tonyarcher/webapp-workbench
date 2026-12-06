@@ -6,6 +6,10 @@ import { queryClient } from '../src/query-client';
 import { communitiesKey, postsKey } from '../src/query-keys';
 import { community, post, settle, shadow, shadowAll } from './helpers';
 
+const MAX_RENDER_ATTEMPTS = 20;
+const POLL_INTERVAL_MS = 25;
+const RENDER_WAIT_MS = 30;
+
 function seedPosts(): void {
     queryClient.setQueryData(postsKey('example.com', 'All', 'Hot', 'Include', 'lemmy', ''), {
         pages: [{ posts: [post(1), post(2)], page: 1 }],
@@ -68,8 +72,8 @@ describe('lvs-post-list', () => {
         list.software = 'lemmy';
         list.nsfwFilter = 'Include';
         document.body.appendChild(list);
-        for (let attempt = 0; attempt < 20 && !shadow(list, '.list-scroller'); attempt++) {
-            await new Promise<void>((resolve) => setTimeout(resolve, 25));
+        for (let attempt = 0; attempt < MAX_RENDER_ATTEMPTS && !shadow(list, '.list-scroller'); attempt++) {
+            await new Promise<void>((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
             await settle();
         }
 
@@ -92,7 +96,7 @@ describe('lvs-community-list', () => {
         document.body.appendChild(list);
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        await new Promise<void>((resolve) => setTimeout(resolve, 30));
+        await new Promise<void>((resolve) => setTimeout(resolve, RENDER_WAIT_MS));
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
         expect(shadow(list, '.search-input')?.getAttribute('placeholder')).to.equal('Search communities');

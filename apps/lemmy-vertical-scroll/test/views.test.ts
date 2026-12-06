@@ -7,6 +7,9 @@ import '../src/web-components/scroll-feed/scroll-feed';
 import type { Settings } from '../src/types';
 import { cleanup, settle, shadow, shadowAll } from './helpers';
 
+const EXPECTED_SECTION_COUNT = 4;
+const COMMUNITY_ID = 7;
+
 const settings: Settings = {
     instance: 'example.com',
     feedType: 'All',
@@ -108,7 +111,7 @@ describe('lvs-settings-view', () => {
         document.body.appendChild(view);
         await settle();
 
-        expect(shadowAll(view, '.section').length).to.equal(4);
+        expect(shadowAll(view, '.section').length).to.equal(EXPECTED_SECTION_COUNT);
         const input = shadow(view, '.instance-input') as HTMLInputElement;
         expect(input.value).to.equal('example.com');
         input.value = 'typed.example';
@@ -145,19 +148,19 @@ describe('lvs-community-view', () => {
     it('renders the community header and reuses the active feed element', async () => {
         const view = document.createElement('lvs-community-view') as any;
         view.instance = 'example.com';
-        view.communityId = 7;
+        view.communityId = COMMUNITY_ID;
         document.body.appendChild(view);
         await settle();
 
         expect(shadow(view, '.community-header')).to.exist;
         const list = shadow(view, 'lvs-post-list');
         expect(list).to.exist;
-        expect((list as any).communityId).to.equal(7);
+        expect((list as any).communityId).to.equal(COMMUNITY_ID);
 
         view.viewMode = 'scroll';
         await settle();
         expect(shadow(view, 'lvs-scroll-feed')).to.exist;
-        expect((shadow(view, 'lvs-scroll-feed') as any).communityId).to.equal(7);
+        expect((shadow(view, 'lvs-scroll-feed') as any).communityId).to.equal(COMMUNITY_ID);
         view.remove();
     });
 });

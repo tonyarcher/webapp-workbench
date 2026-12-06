@@ -9,6 +9,16 @@ import {
 import { appConfig, parseAppConfig, resolveApiBase, resolveIdentityBase, setAppConfig } from '../src/services/config';
 import { isTokenFresh, tokenExp } from '../src/services/auth';
 
+const MS_PER_SECOND = 1000;
+const AUTH_HELPER_FRESH_BUFFER_SECONDS = 600;
+const API_CLIENT_FRESH_BUFFER_SECONDS = 900;
+const NEAR_EXPIRY_MARGIN_SECONDS = 30;
+const STUB_EXPIRES_AT = 123;
+const DEVICE_CODE_INTERVAL_SECONDS = 5;
+const MIN_ORCHESTRATED_EVENTS = 3;
+const POLLS_UNTIL_AUTHORIZED = 3;
+const FLAKY_FAILURE_LIMIT = 3;
+
 function assert(cond: unknown, msg: string): void {
     if (!cond) throw new Error(`FAIL: ${msg}`);
 }
@@ -106,11 +116,14 @@ function fakeJwt(payload: Record<string, unknown>): string {
     return `${b64({ alg: 'RS256' })}.${b64(payload)}.sig`;
 }
 {
-    const freshExp = Math.floor(Date.now() / 1000) + 600;
+    const freshExp = Math.floor(Date.now() / MS_PER_SECOND) + AUTH_HELPER_FRESH_BUFFER_SECONDS;
     assert(tokenExp(fakeJwt({ exp: freshExp })) === freshExp, 'tokenExp reads exp');
     assert(tokenExp('not-a-jwt') === null, 'tokenExp null for malformed');
     assert(isTokenFresh(freshExp) === true, 'fresh token accepted');
-    assert(isTokenFresh(Math.floor(Date.now() / 1000) + 30) === false, 'margin rejects near-expiry');
+    assert(
+        isTokenFresh(Math.floor(Date.now() / MS_PER_SECOND) + NEAR_EXPIRY_MARGIN_SECONDS) === false,
+        'margin rejects near-expiry',
+    );
 }
 
 // ---- api client against stub fetch ----
@@ -127,7 +140,7 @@ function fakeJwt(payload: Record<string, unknown>): string {
         removeItem: (k: string) => void store.delete(k),
     };
     shims['window'] = { dispatchEvent: () => true };
-    const freshExp = Math.floor(Date.now() / 1000) + 900;
+    const freshExp = Math.floor(Date.now() / MS_PER_SECOND) + API_CLIENT_FRESH_BUFFER_SECONDS;
     store.set(
         'calendar-sync.auth.tokens',
         JSON.stringify({ access: fakeJwt({ exp: freshExp }), refresh: 'r', exp: freshExp }),
@@ -181,12 +194,12 @@ function fakeJwt(payload: Record<string, unknown>): string {
         assert(String(saved?.init?.body).includes('"clientSecret":"sec"'), 'secret in vault body');
         assert((saved?.init?.headers as Record<string, string>)['X-Api-Version'] === '1', 'version header sent');
         const status = await api.traktStatus();
-        assert(status.configured && status.authorized && status.expiresAt === 123, 'status maps');
+        assert(status.configured && status.authorized && status.expiresAt === STUB_EXPIRES_AT, 'status maps');
         const code = await api.requestDeviceCode();
-        assert(code.userCode === 'UC-1' && code.interval === 5, 'device code maps');
+        assert(code.userCode === 'UC-1' && code.interval === DEVICE_CODE_INTERVAL_SECONDS, 'device code maps');
         assert((await api.pollDeviceToken('dc')) === true, 'poll true authorizes');
         const events = await fetchTraktEventsViaApi({ now: Date.parse('2026-06-01T00:00:00Z') });
-        assert(events.length >= 3, `orchestration maps windows, got ${events.length}`);
+        assert(events.length >= MIN_ORCHESTRATED_EVENTS, `orchestration maps windows, got ${events.length}`);
         assert(
             events.some((e) => e.uid.includes(':air:show:')),
             'show mapped',
@@ -239,7 +252,7 @@ function fakeJwt(payload: Record<string, unknown>): string {
         (await pollDeviceUntil({
             poll: () => {
                 polls += 1;
-                return Promise.resolve(polls >= 3);
+                return Promise.resolve(polls >= POLLS_UNTIL_AUTHORIZED);
             },
             intervalMs: 1_000,
             expiresAt: 9_000,
@@ -248,13 +261,13 @@ function fakeJwt(payload: Record<string, unknown>): string {
         })) === 'authorized',
         'authorization after pending polls',
     );
-    assert(polls === 3, 'pending polls do not count as failures');
+    assert(polls === POLLS_UNTIL_AUTHORIZED, 'pending polls do not count as failures');
     let flaky = 0;
     assert(
         (await pollDeviceUntil({
             poll: () => {
                 flaky += 1;
-                if (flaky < 3) return Promise.reject(new Error('boom'));
+                if (flaky < FLAKY_FAILURE_LIMIT) return Promise.reject(new Error('boom'));
                 return Promise.resolve(true);
             },
             intervalMs: 1_000,

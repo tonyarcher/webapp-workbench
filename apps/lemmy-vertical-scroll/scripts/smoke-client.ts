@@ -9,6 +9,15 @@ import { POST_SORTS, PIEFED_POST_SORTS, postSortsFor } from '../src/types';
 import type { LemmyPost } from '../src/types';
 import { assert, makePost } from './smoke-helpers';
 
+const EXPECTED_REGISTRY_ROWS = 3;
+const EXPECTED_INCLUDE_COUNT = 5;
+const EXPECTED_EXCLUDE_COUNT = 3;
+const COMPACT_K_INPUT = 1234;
+const COMPACT_M_INPUT = 3400000;
+const COMPACT_PLAIN_INPUT = 42;
+const EXPECTED_COMMUNITY_ID = 123;
+const EXPECTED_PIEFED_SORT_COUNT = 16;
+
 // ---- popular server registry ----
 
 export async function runRegistryTests(): Promise<void> {
@@ -22,7 +31,7 @@ export async function runRegistryTests(): Promise<void> {
         '',
     ].join('\n');
     const parsed = parseRegistryCsv(csv);
-    assert(parsed.length === 3, 'registry parse skips malformed and empty rows');
+    assert(parsed.length === EXPECTED_REGISTRY_ROWS, 'registry parse skips malformed and empty rows');
     assert(parsed[0]!.host === 'lemmy.world' && parsed[0]!.name === 'Lemmy.World', 'registry sorts by monthly users');
     assert(parsed[1]!.host === 'lemmynsfw.com' && parsed[1]!.nsfw === true, 'registry tags known NSFW hosts');
     assert(parsed[2]!.host === 'small.example', 'registry keeps smaller instances after the top');
@@ -64,8 +73,8 @@ export function runNsfwFilterTests(): void {
     const sfwPost = makePost({ nsfw: false });
     const mixed = [sfwPost, nsfwPost, sfwPost, nsfwPost, sfwPost];
 
-    assert(clientFilterPosts(mixed, 'Include').length === 5, 'Include returns all');
-    assert(clientFilterPosts(mixed, 'Exclude').length === 3, 'Exclude removes NSFW');
+    assert(clientFilterPosts(mixed, 'Include').length === EXPECTED_INCLUDE_COUNT, 'Include returns all');
+    assert(clientFilterPosts(mixed, 'Exclude').length === EXPECTED_EXCLUDE_COUNT, 'Exclude removes NSFW');
     assert(
         clientFilterPosts(mixed, 'Exclude').every((p: LemmyPost) => !p.nsfw),
         'Exclude only has SFW',
@@ -87,9 +96,9 @@ export function runFormatTests(): void {
     assert(timeAgo('2026-01-01T23:59:00Z', now) === '1m', 'timeAgo minutes');
     assert(timeAgo('2026-01-01T23:59:58Z', now) === 'just now', 'timeAgo seconds');
     assert(timeAgo('2027-01-01T00:00:00Z', now) === '', 'future timestamps render empty');
-    assert(compactNumber(1234) === '1.2K', 'compact K');
-    assert(compactNumber(3400000) === '3.4M', 'compact M');
-    assert(compactNumber(42) === '42', 'compact plain');
+    assert(compactNumber(COMPACT_K_INPUT) === '1.2K', 'compact K');
+    assert(compactNumber(COMPACT_M_INPUT) === '3.4M', 'compact M');
+    assert(compactNumber(COMPACT_PLAIN_INPUT) === '42', 'compact plain');
 }
 
 // ---- router ----
@@ -99,7 +108,7 @@ export function runRouterTests(): void {
     assert(parseView('').kind === 'feed', 'empty path parses to feed');
     assert(parseView('/communities').kind === 'communities', 'communities view');
     const comm = parseView('/community/123');
-    assert(comm.kind === 'community' && comm.communityId === 123, 'community view with id');
+    assert(comm.kind === 'community' && comm.communityId === EXPECTED_COMMUNITY_ID, 'community view with id');
     assert(parseView('/community/abc').kind === 'communities', 'bad community id falls back');
     assert(parseView('/settings').kind === 'settings', 'settings view');
     assert(viewToPath(parseView('/community/5')) === '/community/5', 'view roundtrip');
@@ -124,7 +133,7 @@ export function runSortsTests(): void {
     for (const sort of ['Active', 'Hot', 'New', 'TopDay', 'TopAll', 'Controversial', 'Scaled']) {
         assert(POST_SORTS.includes(sort as never), `sort ${sort} covered`);
     }
-    assert(PIEFED_POST_SORTS.length === 16, 'piefed post sorts are a curated subset');
+    assert(PIEFED_POST_SORTS.length === EXPECTED_PIEFED_SORT_COUNT, 'piefed post sorts are a curated subset');
     assert(
         postSortsFor('piefed').includes('TopAll') && !postSortsFor('piefed').includes('Controversial'),
         'piefed sort filtering',

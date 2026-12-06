@@ -21,6 +21,13 @@ import {
     request,
 } from './smoke-helpers';
 
+const OK_STATUS = 200;
+const BAD_REQUEST_STATUS = 400;
+const NOT_FOUND_STATUS = 404;
+const EXPECTED_POST_SCORE = 42;
+const EXPECTED_COMMENT_COUNT = 3;
+const COMMUNITY_ID = 7;
+
 // ---- normalizeInstanceUrl ----
 
 export function runInstanceUrlTests(): void {
@@ -58,7 +65,10 @@ export async function runPostsTests(): Promise<void> {
     assert(query().get('nsfw') === 'Only', 'posts forward nsfwFilter Only');
     assert(page.posts.length === 1, 'posts mapped');
     assert(page.posts[0]!.communityTitle === 'Main', 'community title mapped');
-    assert(page.posts[0]!.score === 42 && page.posts[0]!.comments === 3, 'counts mapped');
+    assert(
+        page.posts[0]!.score === EXPECTED_POST_SCORE && page.posts[0]!.comments === EXPECTED_COMMENT_COUNT,
+        'counts mapped',
+    );
     assert(page.posts[0]!.creatorDisplayName === 'Bob', 'creator mapped');
     assert(page.posts[0]!.postUrl === 'https://lemmy.ca/post/12345', 'ap_id mapped to postUrl');
     assert(
@@ -70,20 +80,20 @@ export async function runPostsTests(): Promise<void> {
         () =>
             fetchPosts(
                 { instance: 'lemmy.ml', feedType: 'All', sort: 'Hot', page: 1, limit: 20 },
-                mockFetchImpl({}, 400),
+                mockFetchImpl({}, BAD_REQUEST_STATUS),
             ),
-        (e) => e instanceof ApiError && e.status === 400 && e.message.includes('invalid_sort'),
+        (e) => e instanceof ApiError && e.status === BAD_REQUEST_STATUS && e.message.includes('invalid_sort'),
         'non-ok response becomes ApiError with status',
     );
     await assertRejects(
         () =>
             fetchPosts(
                 { instance: 'fedinsfw.app', feedType: 'All', sort: 'Hot', page: 1, limit: 20 },
-                mockFetchImpl({}, 404),
+                mockFetchImpl({}, NOT_FOUND_STATUS),
             ),
         (e) =>
             e instanceof ApiError &&
-            e.status === 404 &&
+            e.status === NOT_FOUND_STATUS &&
             /does not appear to run a Lemmy-compatible API/.test(e.message) &&
             /PieFed/.test(e.message),
         '404 maps to a PieFed-style compatibility hint',
@@ -92,7 +102,7 @@ export async function runPostsTests(): Promise<void> {
         () =>
             fetchPosts(
                 { instance: 'lemmy.ml', feedType: 'All', sort: 'Hot', page: 1, limit: 20 },
-                mockFetchImpl({}, 200, true),
+                mockFetchImpl({}, OK_STATUS, true),
             ),
         (e) => e instanceof ApiError && /Could not reach/.test(e.message),
         'network failure becomes ApiError',
@@ -261,7 +271,7 @@ export async function runSiteCommunityTests(): Promise<void> {
 export async function runCommunityByIdTests(): Promise<void> {
     await fetchCommunity(
         'lemmy.ml',
-        7,
+        COMMUNITY_ID,
         capturingFetchImpl({
             community_view: {
                 community: rawPost.community,
@@ -281,13 +291,13 @@ export async function runErrorMappingTests(): Promise<void> {
         () =>
             fetchPosts(
                 { instance: 'lemmy.ml', feedType: 'All', sort: 'Hot', page: 1, limit: 20 },
-                mockFetchImpl({}, 200),
+                mockFetchImpl({}, OK_STATUS),
             ),
-        (e) => e instanceof ApiError && e.status === 200 && /Unexpected response/.test(e.message),
+        (e) => e instanceof ApiError && e.status === OK_STATUS && /Unexpected response/.test(e.message),
         'non-JSON 200 body becomes an ApiError',
     );
     await assertRejects(
-        () => fetchSite('lemmy.ml', mockFetchImpl({ some: 'html-ish json' }, 200)),
+        () => fetchSite('lemmy.ml', mockFetchImpl({ some: 'html-ish json' }, OK_STATUS)),
         (e) => e instanceof ApiError && /Unexpected response/.test(e.message),
         'malformed site response becomes an ApiError',
     );
@@ -295,7 +305,7 @@ export async function runErrorMappingTests(): Promise<void> {
         () =>
             fetchCommunities(
                 { instance: 'lemmy.ml', type: 'All', sort: 'Hot', page: 1, limit: 20 },
-                mockFetchImpl({ posts: [] }, 200),
+                mockFetchImpl({ posts: [] }, OK_STATUS),
             ),
         (e) => e instanceof ApiError && /Unexpected response/.test(e.message),
         'wrong-shaped community list becomes an ApiError',

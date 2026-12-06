@@ -33,6 +33,11 @@ import {
 import type { FediverseHost } from '../src/web-components/app-shell/app-shell-fediverse.ts';
 import { b64urlRoundTrip } from '../src/services/webauthn.ts';
 
+const PINNED_AUTHORIZE_PATH_LENGTH = 287;
+const OVERLONG_RETURN_PATH_REPEAT = 2000;
+const TRAVERSAL_RETURN_PATH_REPEAT = 500;
+const NEAR_LIMIT_RETURN_PATH_REPEAT = 400;
+
 function assert(cond: boolean, msg: string): asserts cond {
     if (!cond) throw new Error(`FAIL: ${msg}`);
     console.log(`ok: ${msg}`);
@@ -238,30 +243,36 @@ const AUTHORIZE_RETURN =
     '/user-api/oauth/authorize?client_id=grafana&code_challenge=oJLiYoZVdPOE5_M60eZaVHeXv1AT4AK5aFicqmNSlfA' +
     '&code_challenge_method=S256&redirect_uri=http%3A%2F%2F10.0.0.63%2Flogs%2Flogin%2Fgeneric_oauth' +
     '&response_type=code&scope=user%3Aemail&state=gmV20Y_-aAJwC69j8fpOy1xCKggjG6UcTBZ5_2blzXY%3D';
-assert(AUTHORIZE_RETURN.length === 287, 'the pinned authorize path is the measured length');
+assert(AUTHORIZE_RETURN.length === PINNED_AUTHORIZE_PATH_LENGTH, 'the pinned authorize path is the measured length');
 assert(safeReturnPath(AUTHORIZE_RETURN) === AUTHORIZE_RETURN, 'a full oauth authorize return path survives');
 assert(
     returnPathFromSearch(`?return=${encodeURIComponent(AUTHORIZE_RETURN)}`) === AUTHORIZE_RETURN,
     'oauth authorize return path survives the search round trip',
 );
 // The bound is still real, and a hostile path that is merely long is still refused.
-assert(safeReturnPath(`/${'a'.repeat(2000)}`) === null, 'over-long return path still rejected');
+assert(safeReturnPath(`/${'a'.repeat(OVERLONG_RETURN_PATH_REPEAT)}`) === null, 'over-long return path still rejected');
 // Raising the cap must not have weakened the open-redirect defence. Dot segments
 // and an embedded '//' are accepted by the shape checks, because a '/'-prefixed
 // value is a PATH against the current origin rather than a protocol-relative
 // URL, so the thing worth asserting is where the browser actually lands.
-const traversal = safeReturnPath(`/${'a'.repeat(500)}/../..//evil.example`);
+const traversal = safeReturnPath(`/${'a'.repeat(TRAVERSAL_RETURN_PATH_REPEAT)}/../..//evil.example`);
 assert(traversal !== null, 'long path with dot segments is accepted');
 assert(
     new URL(traversal as string, 'http://localhost/auth/').origin === 'http://localhost',
     'a long path cannot smuggle an off-site target',
 );
 // The shapes that really are off-site stay rejected at any length.
-assert(safeReturnPath(`/${'a'.repeat(400)}//evil.example`)?.startsWith('//') === false, 'no protocol-relative');
-assert(safeReturnPath(`/${'a'.repeat(400)}/https://evil.example`) === null, 'no embedded absolute url');
+assert(
+    safeReturnPath(`/${'a'.repeat(NEAR_LIMIT_RETURN_PATH_REPEAT)}//evil.example`)?.startsWith('//') === false,
+    'no protocol-relative',
+);
+assert(
+    safeReturnPath(`/${'a'.repeat(NEAR_LIMIT_RETURN_PATH_REPEAT)}/https://evil.example`) === null,
+    'no embedded absolute url',
+);
 // A real backslash, so the test exercises the check rather than a template
 // literal swallowing it: `\e` is just `e` in TypeScript.
-assert(safeReturnPath(`/${'a'.repeat(400)}/\\evil.example`) === null, 'no backslash escape');
+assert(safeReturnPath(`/${'a'.repeat(NEAR_LIMIT_RETURN_PATH_REPEAT)}/\\evil.example`) === null, 'no backslash escape');
 assert(safeReturnPath('/\\evil.example') === null, 'no leading backslash escape');
 
 console.log('user-web smoke ok');

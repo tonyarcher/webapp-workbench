@@ -9,6 +9,11 @@ import {
 } from '../src/services/piefed';
 import { assert, capturingAuthFetchImpl, capturingFetchImpl, query, request } from './smoke-helpers';
 
+const EXPECTED_POST_SCORE = 42;
+const EXPECTED_POST_COUNT = 5;
+const COMMUNITY_SEARCH_LIMIT = 20;
+const COMMUNITY_ID = 7;
+
 // ---- piefed provider ----
 
 export async function runPiefedTests(): Promise<void> {
@@ -24,7 +29,7 @@ export async function runPiefedTests(): Promise<void> {
             sticky: false,
             instance_sticky: true,
             published: '2026-01-01T00:00:00Z',
-            community_id: 7,
+            community_id: COMMUNITY_ID,
         },
         community: {
             id: 7,
@@ -57,7 +62,7 @@ export async function runPiefedTests(): Promise<void> {
         capturingAuthFetchImpl({ posts: [] }),
     );
     assert(query().get('nsfw') === 'Exclude', 'piefed posts forward nsfwFilter');
-    assert(pp.posts[0]!.communityTitle === 'NSFW' && pp.posts[0]!.score === 42, 'piefed post mapped');
+    assert(pp.posts[0]!.communityTitle === 'NSFW' && pp.posts[0]!.score === EXPECTED_POST_SCORE, 'piefed post mapped');
     assert(pp.posts[0]!.creatorDisplayName === 'Bob' && pp.posts[0]!.pinnedLocal, 'piefed creator/sticky mapped');
     assert(pp.posts[0]!.nsfw === true, 'piefed nsfw mapped');
 
@@ -114,14 +119,16 @@ export async function runPiefedTests(): Promise<void> {
     );
     assert(query().get('show_nsfw') === 'true', 'piefed Only degrades to showing nsfw (boolean API)');
     assert(
-        pc.communities[0]!.subscribers === 10 && pc.communities[0]!.posts === 5 && pc.communities[0]!.comments === 2,
+        pc.communities[0]!.subscribers === 10 &&
+            pc.communities[0]!.posts === EXPECTED_POST_COUNT &&
+            pc.communities[0]!.comments === 2,
         'piefed community counts mapped',
     );
 
     const searchHits = await fetchPiefedCommunitySearch(
         'fedinsfw.app',
         'nsfw',
-        20,
+        COMMUNITY_SEARCH_LIMIT,
         capturingFetchImpl({
             communities: [
                 {
@@ -156,7 +163,7 @@ export async function runPiefedTests(): Promise<void> {
     await fetchPiefedCommunitySearch(
         'fedinsfw.app',
         'nsfw',
-        20,
+        COMMUNITY_SEARCH_LIMIT,
         capturingFetchImpl({ communities: [] }),
         'Include',
         'Local',
@@ -166,11 +173,11 @@ export async function runPiefedTests(): Promise<void> {
 
     const single = await fetchPiefedCommunity(
         'fedinsfw.app',
-        7,
+        COMMUNITY_ID,
         capturingFetchImpl({
             community_view: {
                 community: {
-                    id: 7,
+                    id: COMMUNITY_ID,
                     name: 'x',
                     title: 'X',
                     actor_id: 'https://fedinsfw.app/c/x',
@@ -191,7 +198,7 @@ export async function runPiefedTests(): Promise<void> {
             },
         }),
     );
-    assert(single.subscribed === true && single.id === 7, 'piefed community by id mapped');
+    assert(single.subscribed === true && single.id === COMMUNITY_ID, 'piefed community by id mapped');
 
     const alphaSite = await fetchPiefedSite(
         'fedinsfw.app',

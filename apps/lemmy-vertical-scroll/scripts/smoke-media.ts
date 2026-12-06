@@ -10,6 +10,10 @@ import {
 import { embedPosterFor, embedProviderForUrl, embedUrlFor } from '../src/services/embeds';
 import { assert, makePost } from './smoke-helpers';
 
+const EXPECTED_GALLERY_URL_COUNT = 3;
+const ASPECT_RATIO_WIDTH = 16;
+const ASPECT_RATIO_HEIGHT = 9;
+
 // ---- post-media classification ----
 
 export function runPostMediaTests(): void {
@@ -50,7 +54,7 @@ export function runPostMediaTests(): void {
         body: 'see ![one](https://x/one.png) and ![two](https://x/two.webp) plus ![main](https://x/main.png)',
     });
     const galleryUrls = extractImageUrls(gallery);
-    assert(galleryUrls.length === 3, 'primary + body images collected');
+    assert(galleryUrls.length === EXPECTED_GALLERY_URL_COUNT, 'primary + body images collected');
     assert(
         galleryUrls[0] === 'https://x/main.png' && galleryUrls.includes('https://x/one.png'),
         'gallery order and dedupe',
@@ -59,7 +63,10 @@ export function runPostMediaTests(): void {
         extractImageUrls(makePost({ body: '![link](https://x/doc.pdf)' })).length === 0,
         'non-image body links ignored',
     );
-    assert(aspectRatioFromUrl('https://x/foo_1280x720.png') === 16 / 9, 'pictrs aspect ratio parsed');
+    assert(
+        aspectRatioFromUrl('https://x/foo_1280x720.png') === ASPECT_RATIO_WIDTH / ASPECT_RATIO_HEIGHT,
+        'pictrs aspect ratio parsed',
+    );
 }
 
 // ---- embed providers (redgifs, youtube) ----
