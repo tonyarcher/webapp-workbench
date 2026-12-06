@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CwStartScreen } from './start-screen';
 
+const HIGH_SCORE_VALUE = 42;
+
 interface StartDetail {
     mode: 'practice' | 'points';
     speciesId: string;
@@ -72,7 +74,7 @@ describe('start screen', () => {
 
     it('shows a best score when one exists', async () => {
         const element = new CwStartScreen();
-        element.highScore = 42;
+        element.highScore = HIGH_SCORE_VALUE;
         document.body.appendChild(element);
         await element.updateComplete;
         expect(element.renderRoot.textContent).toContain('Best score: 42');

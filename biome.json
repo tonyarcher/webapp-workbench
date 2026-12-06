@@ -64,7 +64,7 @@
         {
             "includes": [
                 "apps/coldwater/src/**",
-                "!apps/coldwater/src/**/*.test.ts",
+                "apps/coldwater/e2e/**",
                 "!apps/coldwater/src/web-components/fish-art/**"
             ],
             "linter": {
@@ -84,6 +84,7 @@
                 "apps/stock-game/app/src/**",
                 "apps/stock-game/shared/src/**",
                 "apps/fitness/app/src/**",
+                "apps/fitness/app/scripts/**",
                 "apps/basketball/src/**",
                 "apps/football/src/**",
                 "apps/baseball/src/**",

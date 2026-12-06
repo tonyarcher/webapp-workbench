@@ -3,14 +3,17 @@ import { chooseAction, currentEncounter, currentSpecies, startRun } from '../../
 import type { Action, EncounterId, SpeciesId } from '../../core/types';
 import { sceneAnimation } from './animation';
 
+const TEST_SEED = 7;
+const HIGH_RANDOM = 0.99;
+
 function at(speciesId: SpeciesId, encounterId: EncounterId, action: Action, roll = 0) {
-    const base = startRun('practice', speciesId, 7);
+    const base = startRun('practice', speciesId, TEST_SEED);
     const run = chooseAction({ ...base, encounterId }, action, roll);
     return sceneAnimation(run, currentSpecies(run), currentEncounter(run));
 }
 
 function choosing(speciesId: SpeciesId, encounterId: EncounterId) {
-    const run = { ...startRun('practice', speciesId, 7), encounterId };
+    const run = { ...startRun('practice', speciesId, TEST_SEED), encounterId };
     return sceneAnimation(run, currentSpecies(run), currentEncounter(run));
 }
 
@@ -73,7 +76,7 @@ describe('scene animation state', () => {
     });
 
     it('shows a fish slipping away and a predator being mouthed', () => {
-        expect(at('walleye', 'chub', 'eat', 0.99)).toMatchObject({
+        expect(at('walleye', 'chub', 'eat', HIGH_RANDOM)).toMatchObject({
             playerGulp: 'none',
             playerMouth: 'chomp',
             playerClass: 'lunge',
