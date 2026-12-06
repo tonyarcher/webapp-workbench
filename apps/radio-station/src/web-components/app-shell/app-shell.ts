@@ -40,10 +40,11 @@ export class AppShell extends LitElement {
         // A disconnect mid-generate leaves busy=true (finally skips reset
         // on a detached node); clear it so a reconnected shell is usable.
         this.busy = false;
+        const CLOCK_TICK_MS = 1_000;
         this.timer = window.setInterval(() => {
             if (document.hidden) return;
             this.now = Date.now();
-        }, 1_000);
+        }, CLOCK_TICK_MS);
         window.addEventListener('visibilitychange', this.onVisibility);
         const saved = loadSession();
         if (saved) {

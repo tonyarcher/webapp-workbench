@@ -178,6 +178,7 @@ export class WatchView extends ClipElement {
     private scheduleLinksSave(): void {
         if (!this.isConnected) return;
         if (this.linksSaveTimer !== null) clearTimeout(this.linksSaveTimer);
+        const LINKS_SAVE_DEBOUNCE_MS = 400;
         this.linksSaveTimer = setTimeout(() => {
             this.linksSaveTimer = null;
             if (!this.isConnected) return;
@@ -188,12 +189,13 @@ export class WatchView extends ClipElement {
                     composed: true,
                 }),
             );
-        }, 400);
+        }, LINKS_SAVE_DEBOUNCE_MS);
     }
 
     private scheduleProgress(): void {
         if (!this.isConnected) return;
         if (this.progressTimer !== null) clearTimeout(this.progressTimer);
+        const PROGRESS_DEBOUNCE_MS = 300;
         this.progressTimer = setTimeout(() => {
             this.progressTimer = null;
             if (!this.isConnected) return;
@@ -204,7 +206,7 @@ export class WatchView extends ClipElement {
                     composed: true,
                 }),
             );
-        }, 300);
+        }, PROGRESS_DEBOUNCE_MS);
     }
 
     private readonly onJump = (event: Event): void => {

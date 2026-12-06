@@ -42,13 +42,15 @@ describe('clipstack import-to-watch integration', () => {
         const viewport = shadow(watch, 'vsc-scroll-viewport') as any;
         const sidebar = shadow(watch, 'cs-progress-sidebar') as HTMLElement;
         expect(watch, 'watch view replaces the import view').to.exist;
-        expect(shadowAll(sidebar, 'li.row').length).to.equal(3);
+        const EXPECTED_ITEM_COUNT = 3;
+        expect(shadowAll(sidebar, 'li.row').length).to.equal(EXPECTED_ITEM_COUNT);
         expect(shadow(sidebar, '.count')?.textContent).to.equal('1 / 3');
-        expect(loadSession()?.items.length).to.equal(3);
+        expect(loadSession()?.items.length).to.equal(EXPECTED_ITEM_COUNT);
 
         (shadow(sidebar, 'li.row button[data-index="2"]') as HTMLButtonElement).click();
         await settle();
-        await waitMs(50);
+        const FLUSH_MS = 50;
+        await waitMs(FLUSH_MS);
         await settle();
         expect(viewport.activeIndex, 'sidebar jump moves the viewport').to.equal(2);
         const scroller = viewport.shadowRoot.querySelector('.scroll-viewport') as HTMLElement;

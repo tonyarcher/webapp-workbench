@@ -3,10 +3,13 @@ import '../src/web-components/watch-view/watch-view';
 import { AUTO_ADVANCE_KEY } from '../src/services/session-store';
 import { link, settle, shadow, waitForEvent, waitMs } from './helpers';
 
+const VIDEO_ID_BASE = 111111;
+const FLUSH_MS = 50;
+
 function items(count: number) {
     // pageUrl set -> no oEmbed fetch during DOM tests.
     return Array.from({ length: count }, (_, index) =>
-        link(String(111111 + index), { pageUrl: `https://www.tiktok.com/@user/video/${111111 + index}` }),
+        link(String(VIDEO_ID_BASE + index), { pageUrl: `https://www.tiktok.com/@user/video/${VIDEO_ID_BASE + index}` }),
     );
 }
 
@@ -50,14 +53,15 @@ describe('cs-watch-view', () => {
     });
 
     it('keeps the viewport on the selected slide after a real jump', async () => {
-        const view = await mount(4);
+        const INITIAL_COUNT = 4;
+        const view = await mount(INITIAL_COUNT);
         const viewport = shadow(view, 'vsc-scroll-viewport') as any;
         const scroller = viewport.shadowRoot.querySelector('.scroll-viewport') as HTMLElement;
         expect(scroller.clientHeight).to.be.greaterThan(0);
 
         viewport.goToIndex(2);
         await settle();
-        await waitMs(50);
+        await waitMs(FLUSH_MS);
         await settle();
 
         expect(viewport.activeIndex, 'active slide stays on 2').to.equal(2);
@@ -94,7 +98,8 @@ describe('cs-watch-view', () => {
             jumped = index;
         };
         sidebar.dispatchEvent(new CustomEvent('jump', { detail: { index: 3 } }));
-        expect(jumped).to.equal(3);
+        const EXPECTED_JUMPED = 3;
+        expect(jumped).to.equal(EXPECTED_JUMPED);
         view.remove();
     });
 
@@ -173,7 +178,7 @@ describe('cs-watch-view', () => {
             view.items = [link('111111')];
             document.body.appendChild(view);
             await settle();
-            await new Promise<void>((resolve) => setTimeout(resolve, 50));
+            await new Promise<void>((resolve) => setTimeout(resolve, FLUSH_MS));
             expect(view.shadowRoot.querySelector('vsc-scroll-viewport')).to.exist;
             view.remove();
         } finally {

@@ -8,7 +8,17 @@ function assert(cond: boolean, msg: string): asserts cond {
     console.log(`ok: ${msg}`);
 }
 
-const START = Date.UTC(2026, 8, 1, 0, 0, 0);
+const START_YEAR = 2026;
+// Date.UTC months are 0-based: 8 is September.
+const START_MONTH = 8;
+const START_DAY = 1;
+const ONE_SECOND_MS = 1_000;
+const ONE_MINUTE_MS = 60_000;
+const THREE_MINUTES_MS = 180_000;
+const SIX_MINUTES_MS = 360_000;
+const ONE_HOUR_MS = 3_600_000;
+const HOURS_PER_DAY = 24;
+const START = Date.UTC(START_YEAR, START_MONTH, START_DAY, 0, 0, 0);
 
 const DEFAULT_WEIGHTS: Weights = {
     hitGravity: 70,
@@ -23,7 +33,7 @@ function entry(partial: Partial<PlaylistEntry> & Pick<PlaylistEntry, 'idx' | 'st
         trackId: 't',
         artist: 'Artist',
         title: 'Title',
-        durationMs: 180_000,
+        durationMs: THREE_MINUTES_MS,
         rotation: 'power',
         era: 'current',
         ...partial,
@@ -37,7 +47,7 @@ const txt = formatPlaylistTxt({
     timeZone: 'UTC',
     entries: [
         entry({ idx: 0, startsAt: START, artist: 'The Chartliners', title: 'Neon Boulevard' }),
-        entry({ idx: 1, startsAt: START + 180_000, artist: 'Luna Vox', title: 'Midnight Static' }),
+        entry({ idx: 1, startsAt: START + THREE_MINUTES_MS, artist: 'Luna Vox', title: 'Midnight Static' }),
     ],
 });
 assert(txt.startsWith('Pulse 101 — 2026-09-01 to 2026-09-08\n'), 'txt header station + week');
@@ -45,20 +55,23 @@ assert(txt.includes('seed: autumn-oak'), 'txt includes seed');
 assert(txt.includes('2026-09-01 00:00  The Chartliners — Neon Boulevard'), 'txt first row');
 
 const npEntries = [
-    entry({ idx: 0, startsAt: START, durationMs: 180_000, trackId: 'a' }),
-    entry({ idx: 1, startsAt: START + 180_000, durationMs: 180_000, trackId: 'b' }),
+    entry({ idx: 0, startsAt: START, durationMs: THREE_MINUTES_MS, trackId: 'a' }),
+    entry({ idx: 1, startsAt: START + THREE_MINUTES_MS, durationMs: THREE_MINUTES_MS, trackId: 'b' }),
 ];
 assert(findNowPlaying(npEntries, START - 1).kind === 'outside', 'now-playing before week');
-const mid = findNowPlaying(npEntries, START + 60_000);
+const mid = findNowPlaying(npEntries, START + ONE_MINUTE_MS);
 assert(mid.kind === 'track' && mid.entry.trackId === 'a', 'now-playing during first');
-assert(findNowPlaying(npEntries, START + 180_000).kind === 'track', 'now-playing at boundary is next');
+assert(findNowPlaying(npEntries, START + THREE_MINUTES_MS).kind === 'track', 'now-playing at boundary is next');
 assert(findNowPlaying([], START).kind === 'outside', 'now-playing empty is outside');
-assert(findNowPlaying(npEntries, START + 360_000 + 1_000).kind === 'outside', 'now-playing after week is outside');
+assert(
+    findNowPlaying(npEntries, START + SIX_MINUTES_MS + ONE_SECOND_MS).kind === 'outside',
+    'now-playing after week is outside',
+);
 
 const listEntries = [
     entry({ idx: 0, startsAt: START, artist: 'A', title: 'One' }),
-    entry({ idx: 1, startsAt: START + 3_600_000, artist: 'B', title: 'Two' }),
-    entry({ idx: 2, startsAt: START + 24 * 3_600_000, artist: 'C', title: 'Three' }),
+    entry({ idx: 1, startsAt: START + ONE_HOUR_MS, artist: 'B', title: 'Two' }),
+    entry({ idx: 2, startsAt: START + HOURS_PER_DAY * ONE_HOUR_MS, artist: 'C', title: 'Three' }),
 ];
 const items = toListItems(listEntries, 'all');
 assert(items.filter((i) => i.kind === 'day').length === 2, 'list inserts day headers');

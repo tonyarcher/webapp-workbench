@@ -73,7 +73,8 @@ describe('cs-import-view', () => {
         fileInput.files = transfer.files;
         fileInput.dispatchEvent(new Event('change', { bubbles: true }));
         await settle();
-        await waitMs(20);
+        const FLUSH_MS = 20;
+        await waitMs(FLUSH_MS);
         await settle();
 
         expect(view.text).to.contain('111111');
