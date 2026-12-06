@@ -1,6 +1,7 @@
 import { noteOriginal } from '../../mutations';
 import { navigate } from '../../router';
 import { detectLanguage, LANGUAGE_NAMES } from '../../services/language';
+import type { ReadingDepth } from '../../services/reading-depth';
 import type { ArticleKeyword } from '../../services/keywords';
 import { domainOf, formatDate, readMinutes } from '../../util';
 import type { Article, RowHighlight } from '../../types';
@@ -20,6 +21,7 @@ export interface ArticleViewContentHost {
     highlightsOn: boolean;
     keyLines: RowHighlight | null;
     keyLinesLoading: boolean;
+    readingDepth: ReadingDepth;
     onToggleKeyLines(): void;
 }
 
@@ -97,7 +99,8 @@ export function buildKeyLines(host: ArticleViewContentHost): Node[] {
     if (settledEmpty) section.appendChild(el('p', 'key-why', 'No key lines found for this article.'));
     if (has && result) {
         const list = el('ul');
-        for (const e of result.excerpts) {
+        const excerpts = host.readingDepth === 'skim' ? result.excerpts.slice(0, 1) : result.excerpts;
+        for (const e of excerpts) {
             const li = el('li');
             li.appendChild(el('blockquote', undefined, e.text));
             list.appendChild(li);
@@ -124,6 +127,8 @@ export function buildContentNodes(
     body: string,
     video: ArticleVideo | undefined,
     bodyLoading: boolean,
+    depth: ReadingDepth = 'standard',
+    onShowFullBody?: () => void,
 ): Node[] {
     const nodes: Node[] = [];
     const loadStatus = bodyLoadStatus(a, bodyLoading);
@@ -140,6 +145,16 @@ export function buildContentNodes(
         header.video = video;
         header.videoTitle = a.title;
         nodes.push(header);
+    }
+    if (depth === 'skim') {
+        if (a.summary) nodes.push(el('div', 'content-summary', a.summary));
+        if (onShowFullBody) {
+            const showFull = el('button', 'skim-more', 'Show full article');
+            showFull.type = 'button';
+            showFull.addEventListener('click', onShowFullBody);
+            nodes.push(showFull);
+        }
+        return nodes;
     }
     if (body) {
         const content = el('div', 'content');

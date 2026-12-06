@@ -38,6 +38,12 @@ import {
 } from './today-settings';
 import { VIEWS_ORDER_KEY, loadViewsOrder, saveViewsOrder } from './views-order';
 import { loadQuietHours, localTimeZone, parseQuietHours, saveQuietHours } from './quiet-hours';
+import {
+    READING_DEPTH_KEY,
+    loadReadingDepthSettings,
+    parseReadingDepthSettings,
+    saveReadingDepthSettings,
+} from './reading-depth';
 
 /**
  * Account-owned UI settings, synced across a reader's devices Feedly-style:
@@ -57,6 +63,7 @@ export const SYNCED_SETTING_KEYS: string[] = [
     'hide-read-by-folder',
     'ignored-folders',
     'quiet-hours',
+    'reading-depth',
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -105,6 +112,7 @@ export function collectSyncedSettings(): Record<string, unknown> {
         'hide-read-by-folder': loadHideReadByFolder(),
         'ignored-folders': loadIgnoredFolders(),
         'quiet-hours': quietHoursForSync(),
+        'reading-depth': loadReadingDepthSettings(),
     };
 }
 
@@ -162,6 +170,11 @@ export function applySyncedSettings(map: unknown): string[] {
     if (ignored !== null) {
         saveIgnoredFolders(ignored);
         applied.push('ignored-folders');
+    }
+    const readingDepth = map['reading-depth'];
+    if (isRecord(readingDepth)) {
+        saveReadingDepthSettings(parseReadingDepthSettings(readingDepth));
+        applied.push('reading-depth');
     }
     const quiet = map['quiet-hours'];
     if (isRecord(quiet)) {
@@ -232,6 +245,7 @@ export function clearSyncedSettings(): void {
         HIDE_READ_KEY,
         IGNORED_KEY,
         'times-up:quiet-hours',
+        READING_DEPTH_KEY,
     ]) {
         try {
             localStorage.removeItem(key);

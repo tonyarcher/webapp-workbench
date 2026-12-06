@@ -46,6 +46,13 @@ import {
 } from './article-view-content';
 import { buildProvenance as buildProvenanceNodes } from './article-view-provenance';
 import { buildCompanion as buildCompanionNodes } from './article-view-companion';
+import { loadFeedFoldersAction, onReadingDepthChangeAction, onShowFullBodyAction } from './article-view-reading-depth';
+import {
+    loadReadingDepthSettings,
+    readingDepthFor,
+    type ReadingDepth,
+    type ReadingDepthSettings,
+} from '../../services/reading-depth';
 import { buildTermsSection } from './article-view-terms';
 import { ArticleClusterState, buildClusterLine } from './article-view-cluster';
 import {
@@ -123,6 +130,15 @@ export class ArticleView extends HTMLElement {
     companionLoading = false;
     companionResults: AskResult[] | null = null;
     companionError: string | null = null;
+    readingDepthSession: ReadingDepth | null = null;
+    readingDepthSettings: ReadingDepthSettings = loadReadingDepthSettings();
+    feedFolderById: Map<string, string | null> = new Map();
+
+    get readingDepth(): ReadingDepth {
+        if (this.readingDepthSession) return this.readingDepthSession;
+        const folderId = this.article ? (this.feedFolderById.get(this.article.feedId) ?? null) : null;
+        return readingDepthFor(this.readingDepthSettings, folderId);
+    }
     explainedTerm: string | null = null;
     termHits: GlossaryHit[] = [];
     termLoading = false;
@@ -203,6 +219,7 @@ export class ArticleView extends HTMLElement {
         this.addEventListener('keydown', this.onFindKey);
         ensureExplainButtonAction(this as never);
         document.addEventListener('selectionchange', this.onSelectionChange);
+        void loadFeedFoldersAction(this as never);
         this.paint();
     }
 
@@ -228,16 +245,10 @@ export class ArticleView extends HTMLElement {
     private onFindKey = (event: KeyboardEvent) => {
         this.find.handleKeyDown(event);
     };
-    toggleFind(): void {
-        this.find.toggle();
-    }
+    toggleFind = (): void => this.find.toggle();
     /** Keyboard entry points, called by the shell which owns global keys. */
-    keyboardStar(): void {
-        void this.onStar();
-    }
-    keyboardDerank(): void {
-        this.onDerank();
-    }
+    keyboardStar = (): void => void this.onStar();
+    keyboardDerank = (): void => this.onDerank();
     keyboardOriginal(): void {
         const a = this.article;
         if (!a) return;
@@ -370,6 +381,8 @@ export class ArticleView extends HTMLElement {
     onToggleCompanion = (): void => toggleCompanionAction(this as never);
 
     onOpenCompanionResult = (result: AskResult): void => this.openClusterMember(result.articleId);
+    onReadingDepthChange = (depth: ReadingDepth): void => onReadingDepthChangeAction(this as never, depth);
+    onShowFullBody = (): void => onShowFullBodyAction(this as never);
 
     /** Rebuild the whole view from current state. */
     private paint(): void {
@@ -409,7 +422,7 @@ export class ArticleView extends HTMLElement {
         appendAll(bodyDiv, buildTermsSection(this as never));
         appendAll(bodyDiv, buildClusterLine(this.clusterState));
         appendAll(bodyDiv, this.buildKeyLines());
-        appendAll(bodyDiv, buildContentNodes(a, body, video, this.bodyLoading));
+        appendAll(bodyDiv, buildContentNodes(a, body, video, this.bodyLoading, this.readingDepth, this.onShowFullBody));
         appendAll(bodyDiv, buildProvenanceNodes(this));
         appendAll(bodyDiv, buildCompanionNodes(this));
         appendAll(bodyDiv, buildNoteSection(this as never, a));
@@ -487,13 +500,9 @@ export class ArticleView extends HTMLElement {
 
     onToggleSaved = (): Promise<void> => onToggleSavedAction(this as never);
 
-    private refreshSavedState(): Promise<void> {
-        return refreshSavedStateAction(this as never);
-    }
+    private refreshSavedState = (): Promise<void> => refreshSavedStateAction(this as never);
 
-    enqueueListen(): void {
-        enqueueListenAction(this as never);
-    }
+    enqueueListen = (): void => enqueueListenAction(this as never);
 
     private relatedView(): SimilarView {
         if (!this.similarView) {
@@ -513,9 +522,7 @@ export class ArticleView extends HTMLElement {
         this.paint();
     }
 
-    openBoardPicker(): Promise<void> {
-        return openBoardPickerAction(this as never);
-    }
+    openBoardPicker = (): Promise<void> => openBoardPickerAction(this as never);
 
     private toggleBoardMembership(board: Board, articleId: string): Promise<void> {
         return toggleBoardMembershipAction(this as never, board, articleId);
