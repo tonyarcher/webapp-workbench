@@ -8,12 +8,15 @@ const AUTH_TOKEN_TTL_SECONDS = 3600;
 const MILLISECONDS_PER_SECOND = 1000;
 
 test('more like this ranks local related stories and opens one', async ({ page }) => {
-    await page.addInitScript(() => {
-        const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
-        const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
-        localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
-    });
+    await page.addInitScript(
+        ({ millisecondsPerSecond, tokenTtlSeconds }) => {
+            const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
+            const exp = Math.floor(Date.now() / millisecondsPerSecond) + tokenTtlSeconds;
+            const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
+            localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
+        },
+        { millisecondsPerSecond: MILLISECONDS_PER_SECOND, tokenTtlSeconds: AUTH_TOKEN_TTL_SECONDS },
+    );
     const now = Date.now();
     await page.route('**/api/library/folders', (route) => route.fulfill({ status: 200, body: '{"folders":[]}' }));
     await page.route('**/api/library/feeds', (route) =>
@@ -98,9 +101,9 @@ test('more like this ranks local related stories and opens one', async ({ page }
 
     await page.goto('/#/all');
     await page.getByRole('button', { name: 'Battery grid storage', exact: true }).click();
-    await page.locator('article-view').evaluate((node) => {
-        node.scrollTop = SCROLL_POSITION_PX;
-    });
+    await page.locator('article-view').evaluate((node, scrollPositionPx) => {
+        node.scrollTop = scrollPositionPx;
+    }, SCROLL_POSITION_PX);
     const scrollBefore = await page.locator('article-view').evaluate((node) => node.scrollTop);
     expect(scrollBefore).toBeGreaterThan(0);
     await page.getByRole('button', { name: 'More actions' }).click();

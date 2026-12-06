@@ -5,12 +5,15 @@ const MILLISECONDS_PER_SECOND = 1000;
 const MINUTE_IN_MS = 60_000;
 
 test('an article deep link opens the target and closing it removes the query', async ({ page }) => {
-    await page.addInitScript(() => {
-        const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
-        const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
-        localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
-    });
+    await page.addInitScript(
+        ({ millisecondsPerSecond, tokenTtlSeconds }) => {
+            const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
+            const exp = Math.floor(Date.now() / millisecondsPerSecond) + tokenTtlSeconds;
+            const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
+            localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
+        },
+        { millisecondsPerSecond: MILLISECONDS_PER_SECOND, tokenTtlSeconds: AUTH_TOKEN_TTL_SECONDS },
+    );
     const now = Date.now();
     await page.route('**/api/library/folders', (route) => route.fulfill({ status: 200, body: '{"folders":[]}' }));
     await page.route('**/api/library/feeds', (route) =>
@@ -65,12 +68,15 @@ test('an article deep link opens the target and closing it removes the query', a
 });
 
 test('a deep link opens an article outside the loaded list window', async ({ page }) => {
-    await page.addInitScript(() => {
-        const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
-        const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
-        localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
-    });
+    await page.addInitScript(
+        ({ millisecondsPerSecond, tokenTtlSeconds }) => {
+            const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
+            const exp = Math.floor(Date.now() / millisecondsPerSecond) + tokenTtlSeconds;
+            const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
+            localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
+        },
+        { millisecondsPerSecond: MILLISECONDS_PER_SECOND, tokenTtlSeconds: AUTH_TOKEN_TTL_SECONDS },
+    );
     const now = Date.now();
     const article = (id: string, title: string) => ({
         id,

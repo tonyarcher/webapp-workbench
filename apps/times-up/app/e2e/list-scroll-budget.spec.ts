@@ -37,21 +37,24 @@ function fixtureArticles() {
 
 test('sustained scroll keeps mounted rows and long tasks within budget', async ({ page }) => {
     const now = Date.now();
-    await page.addInitScript(() => {
-        const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
-        const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
-        localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
-        const w = window as unknown as { __longtasks: number[] };
-        w.__longtasks = [];
-        try {
-            new PerformanceObserver((list) => {
-                for (const e of list.getEntries()) w.__longtasks.push(Math.round(e.duration));
-            }).observe({ entryTypes: ['longtask'] });
-        } catch {
-            // Longtask observer unsupported: the mounted-row bound still applies.
-        }
-    });
+    await page.addInitScript(
+        ({ millisecondsPerSecond, tokenTtlSeconds }) => {
+            const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
+            const exp = Math.floor(Date.now() / millisecondsPerSecond) + tokenTtlSeconds;
+            const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
+            localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
+            const w = window as unknown as { __longtasks: number[] };
+            w.__longtasks = [];
+            try {
+                new PerformanceObserver((list) => {
+                    for (const e of list.getEntries()) w.__longtasks.push(Math.round(e.duration));
+                }).observe({ entryTypes: ['longtask'] });
+            } catch {
+                // Longtask observer unsupported: the mounted-row bound still applies.
+            }
+        },
+        { millisecondsPerSecond: MILLISECONDS_PER_SECOND, tokenTtlSeconds: AUTH_TOKEN_TTL_SECONDS },
+    );
 
     const articles = fixtureArticles();
     await page.route('**/api/library/folders', (route) =>
@@ -99,42 +102,49 @@ test('sustained scroll keeps mounted rows and long tasks within budget', async (
     await page.goto('/');
     await expect(page.locator('.title-open').first()).toBeVisible({ timeout: 15000 });
 
-    const metrics = await page.evaluate(async () => {
-        const hosts: Element[] = [];
-        const stack: (Document | ShadowRoot)[] = [document];
-        while (stack.length) {
-            const root = stack.pop() as Document | ShadowRoot;
-            for (const el of root.querySelectorAll('*')) {
-                if (el.tagName === 'ARTICLE-LIST') hosts.push(el);
-                if (el.shadowRoot) stack.push(el.shadowRoot);
+    const metrics = await page.evaluate(
+        async ({ scrollStepPx, scrollAnimationTimeoutMs, scrollSettleDelayMs }) => {
+            const hosts: Element[] = [];
+            const stack: (Document | ShadowRoot)[] = [document];
+            while (stack.length) {
+                const root = stack.pop() as Document | ShadowRoot;
+                for (const el of root.querySelectorAll('*')) {
+                    if (el.tagName === 'ARTICLE-LIST') hosts.push(el);
+                    if (el.shadowRoot) stack.push(el.shadowRoot);
+                }
             }
-        }
-        const host = hosts[0];
-        const scroller = host?.shadowRoot?.querySelector<HTMLElement>('.scroll');
-        if (!host?.shadowRoot || !scroller) return { error: 'no virtualizer scroller' };
-        const mounted = () => host.shadowRoot?.querySelectorAll('.row').length ?? 0;
-        const mountedBefore = mounted();
-        const start = performance.now();
-        await new Promise<void>((resolve) => {
-            const step = () => {
-                scroller.scrollTop = Math.min(
-                    scroller.scrollTop + SCROLL_STEP_PX,
-                    scroller.scrollHeight - scroller.clientHeight,
-                );
-                if (performance.now() - start < SCROLL_ANIMATION_TIMEOUT_MS) requestAnimationFrame(step);
-                else resolve();
+            const host = hosts[0];
+            const scroller = host?.shadowRoot?.querySelector<HTMLElement>('.scroll');
+            if (!host?.shadowRoot || !scroller) return { error: 'no virtualizer scroller' };
+            const mounted = () => host.shadowRoot?.querySelectorAll('.row').length ?? 0;
+            const mountedBefore = mounted();
+            const start = performance.now();
+            await new Promise<void>((resolve) => {
+                const step = () => {
+                    scroller.scrollTop = Math.min(
+                        scroller.scrollTop + scrollStepPx,
+                        scroller.scrollHeight - scroller.clientHeight,
+                    );
+                    if (performance.now() - start < scrollAnimationTimeoutMs) requestAnimationFrame(step);
+                    else resolve();
+                };
+                requestAnimationFrame(step);
+            });
+            await new Promise((r) => setTimeout(r, scrollSettleDelayMs));
+            const w = window as unknown as { __longtasks: number[] };
+            return {
+                mountedBefore,
+                mountedAfter: mounted(),
+                scrollTop: Math.round(scroller.scrollTop),
+                longtasks: w.__longtasks ?? [],
             };
-            requestAnimationFrame(step);
-        });
-        await new Promise((r) => setTimeout(r, SCROLL_SETTLE_DELAY_MS));
-        const w = window as unknown as { __longtasks: number[] };
-        return {
-            mountedBefore,
-            mountedAfter: mounted(),
-            scrollTop: Math.round(scroller.scrollTop),
-            longtasks: w.__longtasks ?? [],
-        };
-    });
+        },
+        {
+            scrollStepPx: SCROLL_STEP_PX,
+            scrollAnimationTimeoutMs: SCROLL_ANIMATION_TIMEOUT_MS,
+            scrollSettleDelayMs: SCROLL_SETTLE_DELAY_MS,
+        },
+    );
 
     expect(metrics.error).toBeUndefined();
     expect(metrics.mountedAfter).toBeGreaterThan(0);

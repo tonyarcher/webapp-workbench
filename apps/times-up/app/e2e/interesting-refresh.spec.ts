@@ -16,14 +16,17 @@ const MILLISECONDS_PER_SECOND = 1000;
  * the two resets feed each other the tab never yields.
  */
 test('the Interesting view settles while a refresh finishes', async ({ page }) => {
-    await page.addInitScript(() => {
-        const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
-        const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
-        localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
-        localStorage.setItem('times-up:interesting-shadow', JSON.stringify({ f1: true }));
-        localStorage.setItem('times-up:word-map', JSON.stringify({ rust: 4 }));
-    });
+    await page.addInitScript(
+        ({ millisecondsPerSecond, tokenTtlSeconds }) => {
+            const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
+            const exp = Math.floor(Date.now() / millisecondsPerSecond) + tokenTtlSeconds;
+            const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
+            localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
+            localStorage.setItem('times-up:interesting-shadow', JSON.stringify({ f1: true }));
+            localStorage.setItem('times-up:word-map', JSON.stringify({ rust: 4 }));
+        },
+        { millisecondsPerSecond: MILLISECONDS_PER_SECOND, tokenTtlSeconds: AUTH_TOKEN_TTL_SECONDS },
+    );
 
     const now = Date.now();
     const articles = Array.from({ length: 60 }, (_, i) => ({
@@ -124,7 +127,8 @@ test('the Interesting view settles while a refresh finishes', async ({ page }) =
 
     // The tab must still answer: a blocked main thread never runs this.
     const alive = await page.evaluate(
-        () => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), SETTLE_DELAY_MS)),
+        (settleDelayMs) => new Promise<boolean>((resolve) => setTimeout(() => resolve(true), settleDelayMs)),
+        SETTLE_DELAY_MS,
     );
     expect(alive).toBe(true);
 });

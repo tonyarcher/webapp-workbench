@@ -12,12 +12,15 @@ type Folder = { id: string; title: string; createdAt: number; sortOrder: number 
 type Feed = { id: string; title: string; url: string; folderIds: string[]; unread: number; addedAt: number };
 
 test('Organize manages multi-folder membership, rename, and reorder', async ({ page }) => {
-    await page.addInitScript(() => {
-        const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
-        const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
-        localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
-    });
+    await page.addInitScript(
+        ({ millisecondsPerSecond, tokenTtlSeconds }) => {
+            const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
+            const exp = Math.floor(Date.now() / millisecondsPerSecond) + tokenTtlSeconds;
+            const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
+            localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
+        },
+        { millisecondsPerSecond: MILLISECONDS_PER_SECOND, tokenTtlSeconds: AUTH_TOKEN_TTL_SECONDS },
+    );
 
     let folders: Folder[] = [
         { id: 'f1', title: 'Tech', createdAt: 1, sortOrder: 0 },

@@ -11,15 +11,18 @@ const MILLISECONDS_PER_SECOND = 1000;
  * unread total beside All, even when the ranking batch contains read rows.
  */
 test('the Interesting badge never exceeds the All unread badge', async ({ page }) => {
-    await page.addInitScript(() => {
-        const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
-        const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
-        localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
-        localStorage.setItem('times-up:interesting-shadow', JSON.stringify({ f1: true }));
-        localStorage.setItem('times-up:word-map', JSON.stringify({ rust: 8 }));
-        localStorage.removeItem('times-up:interesting-counts');
-    });
+    await page.addInitScript(
+        ({ millisecondsPerSecond, tokenTtlSeconds }) => {
+            const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
+            const exp = Math.floor(Date.now() / millisecondsPerSecond) + tokenTtlSeconds;
+            const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
+            localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
+            localStorage.setItem('times-up:interesting-shadow', JSON.stringify({ f1: true }));
+            localStorage.setItem('times-up:word-map', JSON.stringify({ rust: 8 }));
+            localStorage.removeItem('times-up:interesting-counts');
+        },
+        { millisecondsPerSecond: MILLISECONDS_PER_SECOND, tokenTtlSeconds: AUTH_TOKEN_TTL_SECONDS },
+    );
 
     const now = Date.now();
     await page.route('**/api/library/folders', (route) =>
