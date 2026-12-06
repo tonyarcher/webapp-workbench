@@ -3,6 +3,11 @@ import { personnelFromRosters } from './default-roster';
 import { getRulebook, oppositeTeam } from './rulebook';
 import type { Drive, DriveResult, GameState, Play, PlayEvent, PlayInput, Situation, TeamId } from './types';
 
+const TRY_MIN_DISTANCE = 3;
+const END_ZONE_YARDLINE = 100;
+const DEFAULT_PLAY_CLOCK_SEC = 40;
+const TWO_MINUTE_THRESHOLD_SEC = 120;
+
 export function rosterFor(game: GameState, team: TeamId) {
     return team === 'home' ? game.home.roster : game.away.roster;
 }
@@ -110,7 +115,7 @@ export function trySituation(game: GameState, team: TeamId): Situation {
     const rb = getRulebook(game.rulebookId);
     return {
         down: 1,
-        distance: Math.min(3, rb.extraPointYardline100),
+        distance: Math.min(TRY_MIN_DISTANCE, rb.extraPointYardline100),
         yardline100: rb.extraPointYardline100,
         hash: game.situation.hash,
         possession: team,
@@ -122,7 +127,7 @@ export function kickoffSituation(game: GameState, receiving: TeamId): Situation 
     return {
         down: 1,
         distance: 10,
-        yardline100: 100 - rb.touchbackYardline,
+        yardline100: END_ZONE_YARDLINE - rb.touchbackYardline,
         hash: 'middle',
         possession: receiving,
     };
@@ -169,7 +174,7 @@ function playClock(input: PlayInput, stopReason: Play['clock']['stopReason']): P
     return {
         snap: input.snapClock,
         dead: input.deadClock,
-        playClockAtSnap: input.playClockAtSnap ?? 40,
+        playClockAtSnap: input.playClockAtSnap ?? DEFAULT_PLAY_CLOCK_SEC,
         stopReason,
     };
 }
@@ -197,7 +202,7 @@ function withTwoMinute(
 ): { clockSeconds: number; warned: boolean; stopReason: Play['clock']['stopReason']; running: boolean } {
     if (stop.stops) return { clockSeconds, warned: true, stopReason: stop.reason, running: false };
     return {
-        clockSeconds: Math.min(clockSeconds, 120),
+        clockSeconds: Math.min(clockSeconds, TWO_MINUTE_THRESHOLD_SEC),
         warned: true,
         stopReason: 'two_minute_warning',
         running: false,

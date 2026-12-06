@@ -1,6 +1,11 @@
 import { getRulebook } from './rulebook';
 import type { ClockState, ClockStopReason, GameState, Rulebook } from './types';
 
+const FOURTH_PERIOD = 4;
+const OVERTIME_START_PERIOD = 5;
+const TWO_MINUTE_THRESHOLD_SEC = 120;
+const FOURTH_DOWN = 4;
+
 export interface PlayClockFacts {
     incomplete: boolean;
     outOfBounds: boolean;
@@ -15,7 +20,7 @@ export interface PlayClockFacts {
 }
 
 export function isTwoMinutePeriod(period: number): boolean {
-    return period === 2 || period === 4 || period >= 5;
+    return period === 2 || period === FOURTH_PERIOD || period >= OVERTIME_START_PERIOD;
 }
 
 export function formatClock(seconds: number): string {
@@ -34,7 +39,7 @@ export function parseClock(text: string): number | null {
 function stopOnFirstDown(rulebook: Rulebook, period: number, deadClock: number): boolean {
     if (rulebook.firstDownClock === 'always') return true;
     if (rulebook.firstDownClock === 'never') return false;
-    return isTwoMinutePeriod(period) && deadClock <= 120;
+    return isTwoMinutePeriod(period) && deadClock <= TWO_MINUTE_THRESHOLD_SEC;
 }
 
 /**
@@ -48,7 +53,7 @@ function liveClockStop(rulebook: Rulebook, facts: PlayClockFacts): { stops: bool
     if (facts.firstDown && stopOnFirstDown(rulebook, facts.period, facts.deadClock)) {
         return { stops: true, reason: 'first_down' };
     }
-    if (rulebook.clockStopsOnFourthDown && facts.downBefore === 4) {
+    if (rulebook.clockStopsOnFourthDown && facts.downBefore === FOURTH_DOWN) {
         return { stops: true, reason: 'fourth_down' };
     }
     return { stops: false, reason: 'none' };
@@ -73,7 +78,7 @@ export function shouldIssueTwoMinuteWarning(
     if (!rulebook.twoMinuteWarning) return false;
     if (clock.twoMinuteWarnedThisHalf) return false;
     if (!isTwoMinutePeriod(clock.period)) return false;
-    return snapClock > 120 && deadClock <= 120;
+    return snapClock > TWO_MINUTE_THRESHOLD_SEC && deadClock <= TWO_MINUTE_THRESHOLD_SEC;
 }
 
 export function updateMercy(game: GameState): boolean {

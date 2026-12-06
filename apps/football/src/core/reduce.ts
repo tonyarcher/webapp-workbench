@@ -6,6 +6,10 @@ import { closeDrive, personnelForPossession } from './reduce-helpers';
 import { applyFieldGoal, applyKickoff, applyPunt, applyScrimmage, applyTry } from './reduce-plays';
 import type { GameSetup, GameState, PlayInput, Player, ScoringEvent, TeamId } from './types';
 
+const MAX_YARDLINE = 99;
+const OVERTIME_START_PERIOD = 5;
+const FINAL_REGULATION_PERIOD = 4;
+
 function initialClock(quarterLength: number): GameState['clock'] {
     return {
         period: 1,
@@ -75,7 +79,7 @@ function handlePenalty(game: GameState, event: Extract<ScoringEvent, { type: 'pe
     const againstOffense = event.team === game.situation.possession;
     let { yardline100, distance, down } = game.situation;
     if (againstOffense) {
-        yardline100 = Math.min(99, yardline100 + event.yards);
+        yardline100 = Math.min(MAX_YARDLINE, yardline100 + event.yards);
         distance += event.yards;
     } else {
         yardline100 = Math.max(1, yardline100 - event.yards);
@@ -186,9 +190,10 @@ function endGame(game: GameState): GameState {
 }
 
 function handlePeriodEnd(game: GameState): GameState {
-    if (game.clock.period < 4) return advanceQuarter(game);
+    if (game.clock.period < FINAL_REGULATION_PERIOD) return advanceQuarter(game);
     if (game.score.home !== game.score.away) return endGame(game);
-    const nflOtDone = getRulebook(game.rulebookId).overtime.kind === 'nfl-2024' && game.clock.period >= 5;
+    const nflOtDone =
+        getRulebook(game.rulebookId).overtime.kind === 'nfl-2024' && game.clock.period >= OVERTIME_START_PERIOD;
     return nflOtDone ? endGame(game) : enterOvertime(game);
 }
 

@@ -5,19 +5,26 @@ export const FIELD_SCALE = 10;
 export const ENDZONE_YARDS = 10;
 export const FIELD_YARDS = 100;
 export const FIELD_WIDTH = (ENDZONE_YARDS * 2 + FIELD_YARDS) * FIELD_SCALE;
-export const FIELD_HEIGHT = 53.3 * FIELD_SCALE;
+const FIELD_WIDTH_YARDS = 53.3;
+const HASH_LEFT_FRACTION = 0.35;
+const HASH_RIGHT_FRACTION = 0.65;
+const END_ZONE_YARDLINE = 100;
+const GOAL_PADDING_YARDS = 20;
+const GOAL_POST_OUTSIDE_YARDS = 34;
+const INCOMPLETE_FALLBACK_YARDS = 12;
+export const FIELD_HEIGHT = FIELD_WIDTH_YARDS * FIELD_SCALE;
 export const HOME_GOAL_X = ENDZONE_YARDS * FIELD_SCALE;
 export const AWAY_GOAL_X = (ENDZONE_YARDS + FIELD_YARDS) * FIELD_SCALE;
 
 const HASH = {
-    left: FIELD_HEIGHT * 0.35,
+    left: FIELD_HEIGHT * HASH_LEFT_FRACTION,
     middle: FIELD_HEIGHT / 2,
-    right: FIELD_HEIGHT * 0.65,
+    right: FIELD_HEIGHT * HASH_RIGHT_FRACTION,
 } as const;
 
 export function yardsFromHomeGoal(yardline100: number, possession: TeamId): number {
-    const clamped = Math.min(100, Math.max(0, yardline100));
-    return possession === 'home' ? 100 - clamped : clamped;
+    const clamped = Math.min(END_ZONE_YARDLINE, Math.max(0, yardline100));
+    return possession === 'home' ? END_ZONE_YARDLINE - clamped : clamped;
 }
 
 export function xFromHomeYards(yards: number): number {
@@ -43,7 +50,7 @@ export function hashY(hash: 'left' | 'middle' | 'right'): number {
 export function unitX(losX: number, possession: TeamId, side: 'offense' | 'defense', yards = 5): number {
     const towardScore = possession === 'home' ? 1 : -1;
     const delta = (side === 'offense' ? -towardScore : towardScore) * yards * FIELD_SCALE;
-    return Math.min(AWAY_GOAL_X - 20, Math.max(HOME_GOAL_X + 20, losX + delta));
+    return Math.min(AWAY_GOAL_X - GOAL_PADDING_YARDS, Math.max(HOME_GOAL_X + GOAL_PADDING_YARDS, losX + delta));
 }
 
 export type FieldAnimKind = 'run' | 'pass' | 'fg' | 'kick';
@@ -61,7 +68,7 @@ export interface PlayFlight {
 /** Half the width of the goal posts, in field units (18.5 ft goal, 10 units per yard). */
 export const POST_HALF = 31;
 const POST_CENTER_Y = FIELD_HEIGHT / 2;
-const POST_WIDE = POST_HALF + 34;
+const POST_WIDE = POST_HALF + GOAL_POST_OUTSIDE_YARDS;
 const POST_PAST = 35;
 
 export function animKind(family: PlayFamily, incomplete: boolean, concept?: string): FieldAnimKind | null {
@@ -128,7 +135,7 @@ export function playFlight(play: Play): PlayFlight | null {
         return { kind, fromX, fromY, toX, toY, aim };
     }
     const dir = poss === 'home' ? 1 : -1;
-    const yards = play.result.incomplete ? 12 : play.result.yards;
+    const yards = play.result.incomplete ? INCOMPLETE_FALLBACK_YARDS : play.result.yards;
     const toX = xFromHomeYards(yardsFromHomeGoal(play.situation.yardline100, poss) + dir * yards);
     return { kind, fromX, fromY, toX, toY: fromY };
 }
