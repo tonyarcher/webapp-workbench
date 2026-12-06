@@ -6,6 +6,9 @@ import { nextPlay } from './resolve-play';
 import type { ResolvedPlay, SimRoster } from './types';
 
 const MAX_PLAYS = 5000;
+const FIELD_POS_MAX = 9;
+const BASE_MAX = 4;
+const DEFAULT_TOTAL_INNINGS = 9;
 
 export function rngForEngine(seed: number, engine: EngineGameState, eventCount: number): () => number {
     return mulberry32(
@@ -32,8 +35,8 @@ export function toScoringEvent(play: ResolvedPlay): ScoringEvent {
     const event: ScoringEvent = { type: play.type as ScoringEventType };
     const fieldPos = Number(play.detail['fieldPos']);
     const base = Number(play.detail['base']);
-    if (Number.isFinite(fieldPos) && fieldPos >= 1 && fieldPos <= 9) event.fieldPos = fieldPos;
-    if (Number.isFinite(base) && base >= 1 && base <= 4) event.base = base;
+    if (Number.isFinite(fieldPos) && fieldPos >= 1 && fieldPos <= FIELD_POS_MAX) event.fieldPos = fieldPos;
+    if (Number.isFinite(base) && base >= 1 && base <= BASE_MAX) event.base = base;
     if (play.detail['doublePlay'] === true) event.doublePlay = true;
     return event;
 }
@@ -47,7 +50,7 @@ export function simulateGame(options: { home: SimRoster; away: SimRoster; seed: 
         awayName: options.away.teamName,
         homeLineup: options.home.lineup,
         awayLineup: options.away.lineup,
-        totalInnings: options.innings ?? 9,
+        totalInnings: options.innings ?? DEFAULT_TOTAL_INNINGS,
         homePitcherName: options.home.pitcher.name,
         awayPitcherName: options.away.pitcher.name,
     });
