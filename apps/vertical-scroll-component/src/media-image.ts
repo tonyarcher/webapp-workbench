@@ -2,6 +2,9 @@ import { VscElement } from './element';
 import { safeUrl } from './url';
 import styles from './media-image.css?inline';
 
+const PERCENT = 100;
+const DRAG_START_THRESHOLD_PX = 6;
+
 const DRAG_THRESHOLD_PX = 40;
 
 export class ScrollMediaImage extends VscElement {
@@ -40,7 +43,7 @@ export class ScrollMediaImage extends VscElement {
 
     private readonly onDragMove = (move: PointerEvent): void => {
         this.dragDelta = move.clientX - this.dragStartX;
-        if (Math.abs(this.dragDelta) > 6) this.dragged = true;
+        if (Math.abs(this.dragDelta) > DRAG_START_THRESHOLD_PX) this.dragged = true;
     };
     private readonly onDragEnd = (): void => {
         window.removeEventListener('pointermove', this.onDragMove);
@@ -175,7 +178,7 @@ export class ScrollMediaImage extends VscElement {
     }
 
     private updatePosition(): void {
-        if (this.track) this.track.style.transform = `translateX(${-this.index * 100}%)`;
+        if (this.track) this.track.style.transform = `translateX(${-this.index * PERCENT}%)`;
         if (this.dots) {
             const children = this.dots.children;
             for (let i = 0; i < children.length; i++) {

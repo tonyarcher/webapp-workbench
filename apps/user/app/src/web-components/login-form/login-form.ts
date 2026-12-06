@@ -1,5 +1,11 @@
 import styles from './login-form.css?inline';
 
+const USERNAME_MIN_LENGTH = 3;
+const USERNAME_MAX_LENGTH = 32;
+const PASSWORD_MIN_LENGTH = 12;
+const PASSWORD_MAX_LENGTH = 128;
+const HOST_MAX_LENGTH = 253;
+
 export class LoginForm extends HTMLElement {
     private _mode: 'login' | 'register' = 'login';
     private _error = '';
@@ -89,8 +95,8 @@ export class LoginForm extends HTMLElement {
         usernameInput.name = 'username';
         usernameInput.autocomplete = 'username';
         usernameInput.required = true;
-        usernameInput.minLength = 3;
-        usernameInput.maxLength = 32;
+        usernameInput.minLength = USERNAME_MIN_LENGTH;
+        usernameInput.maxLength = USERNAME_MAX_LENGTH;
         usernameLabel.appendChild(usernameInput);
 
         const passwordLabel = document.createElement('label');
@@ -101,8 +107,8 @@ export class LoginForm extends HTMLElement {
         passwordInput.type = 'password';
         passwordInput.autocomplete = register ? 'new-password' : 'current-password';
         passwordInput.required = true;
-        passwordInput.minLength = 12;
-        passwordInput.maxLength = 128;
+        passwordInput.minLength = PASSWORD_MIN_LENGTH;
+        passwordInput.maxLength = PASSWORD_MAX_LENGTH;
         passwordLabel.appendChild(passwordInput);
 
         const submit = document.createElement('button');
@@ -177,7 +183,7 @@ export class LoginForm extends HTMLElement {
         hostInput.autocomplete = 'off';
         hostInput.placeholder = 'mastodon.social';
         hostInput.required = true;
-        hostInput.maxLength = 253;
+        hostInput.maxLength = HOST_MAX_LENGTH;
         hostInput.value = existingHost;
         hostLabel.appendChild(hostInput);
         const submit = document.createElement('button');

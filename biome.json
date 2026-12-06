@@ -62,7 +62,26 @@
     },
     "overrides": [
         {
-            "includes": ["apps/lemmy-vertical-scroll/src/**", "apps/calendar-sync/src/**"],
+            "includes": [
+                "apps/coldwater/src/**",
+                "!apps/coldwater/src/**/*.test.ts",
+                "!apps/coldwater/src/web-components/fish-art/**"
+            ],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noMagicNumbers": "error"
+                    }
+                }
+            }
+        },
+        {
+            "includes": [
+                "apps/lemmy-vertical-scroll/src/**",
+                "apps/calendar-sync/src/**",
+                "apps/vertical-scroll-component/src/**",
+                "apps/user/app/src/**"
+            ],
             "linter": {
                 "rules": {
                     "style": {

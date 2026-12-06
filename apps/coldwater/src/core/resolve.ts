@@ -1,6 +1,10 @@
 import { encounterById, speciesById } from './data';
 import type { Action, Encounter, EncounterId, Outcome, Species, SpeciesId } from './types';
 
+const CATCH_CHANCE = 0.82;
+const PREDATOR_FLEE_CHANCE = 0.12;
+const WRONG_FOOD_PENALTY = 4;
+
 export type Relationship = 'prey' | 'predator' | 'food' | 'hazard' | 'neutral';
 
 type Resolution = Omit<Outcome, 'action'>;
@@ -36,7 +40,7 @@ function eatPrey(encounter: Encounter, roll: number): Resolution {
             true,
         );
     }
-    if (roll < 0.82) {
+    if (roll < CATCH_CHANCE) {
         return outcome('good', 'Caught it', `You catch the ${encounter.name.toLowerCase()}.`, encounter.points, true);
     }
     return outcome('neutral', 'It slips away', 'A flick of the tail and the fish is gone.', 0, true);
@@ -61,7 +65,7 @@ function eatWrongFood(encounter: Encounter): Resolution {
         'bad',
         'Wrong food',
         `The ${encounter.name.toLowerCase()} does not sit well. You spit it out and lose points.`,
-        -4,
+        -WRONG_FOOD_PENALTY,
         true,
     );
 }
@@ -90,7 +94,7 @@ function chase(relationship: Relationship, encounter: Encounter, roll: number): 
         return outcome('neutral', 'Driven off', 'You chase it away. No meal, but no danger.', 0, true);
     }
     if (relationship === 'predator') {
-        if (roll < 0.12) {
+        if (roll < PREDATOR_FLEE_CHANCE) {
             return outcome('good', 'It veers away', 'A sudden rush makes the hunter think twice.', 0, true);
         }
         return outcome(

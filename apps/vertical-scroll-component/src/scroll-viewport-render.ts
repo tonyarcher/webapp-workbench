@@ -1,6 +1,8 @@
 import type { ScrollViewport } from './scroll-viewport';
 import type { ScrollItem } from './types';
 
+const PERCENT = 100;
+
 /** Slides mounted on each side of the active one; keeps DOM and media work bounded. */
 export const SLIDE_WINDOW = 2;
 
@@ -63,8 +65,8 @@ export function renderSlideItem(
     const hh = host(h);
     const section = document.createElement('section');
     section.className = 'slide';
-    section.style.transform = `translateY(${index * 100}%)`;
-    section.style.height = `${100 / count}%`;
+    section.style.transform = `translateY(${index * PERCENT}%)`;
+    section.style.height = `${PERCENT / count}%`;
 
     const inner = document.createElement('div');
     inner.className = `slide-inner${index === hh._activeIndex ? ' active' : ''}`;
@@ -135,7 +137,7 @@ export function renderSlides(h: ScrollViewport): Node {
 
     const slides = document.createElement('div');
     slides.className = 'slides';
-    slides.style.height = `${count * 100}%`;
+    slides.style.height = `${count * PERCENT}%`;
     for (let i = 0; i < count; i++) {
         slides.appendChild(renderSlideItem(h, hh._items[i]!, i, from, to, count));
     }
