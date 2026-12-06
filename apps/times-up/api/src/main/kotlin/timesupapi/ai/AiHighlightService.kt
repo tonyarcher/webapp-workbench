@@ -117,32 +117,32 @@ class AiHighlightService(
             .sortedByDescending { it.score }
             .take(MAX_EXCERPTS)
             .sortedBy { it.index }
+}
 
-    /**
-     * Sentence-sized candidates from the article body: strip markup, split on
-     * sentence ends and paragraph breaks, drop noise, dedupe, cap. Indices are
-     * stable for one article and shared with the question ids.
-     */
-    internal fun candidatesOf(contentHtml: String?): List<HighlightCandidate> {
-        if (contentHtml.isNullOrBlank()) return emptyList()
-        val plain = unescape(contentHtml.replace(Regex("<[^>]+>"), " "))
-        val seen = HashSet<String>()
-        return plain.split(Regex("\\n+|(?<=[.!?])\\s+"))
-            .asSequence()
-            .map { it.replace(Regex("\\s+"), " ").trim() }
-            .filter { it.length in MIN_CHARS..MAX_CHARS && seen.add(it.lowercase()) }
-            .take(MAX_CANDIDATES)
-            .mapIndexed { i, text -> HighlightCandidate(i, text) }
-            .toList()
-    }
+/**
+ * Sentence-sized candidates from the article body: strip markup, split on
+ * sentence ends and paragraph breaks, drop noise, dedupe, cap. Indices are
+ * stable for one article and shared with the question ids.
+ */
+private fun unescape(s: String): String = s
+    .replace("&nbsp;", " ")
+    .replace("&amp;", "&")
+    .replace("&lt;", "<")
+    .replace("&gt;", ">")
+    .replace("&quot;", "\"")
+    .replace("&#39;", "'")
 
-    private fun unescape(s: String): String = s
-        .replace("&nbsp;", " ")
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
+internal fun candidatesOf(contentHtml: String?, cap: Int = MAX_CANDIDATES): List<HighlightCandidate> {
+    if (contentHtml.isNullOrBlank()) return emptyList()
+    val plain = unescape(contentHtml.replace(Regex("<[^>]+>"), " "))
+    val seen = HashSet<String>()
+    return plain.split(Regex("\\n+|(?<=[.!?])\\s+"))
+        .asSequence()
+        .map { it.replace(Regex("\\s+"), " ").trim() }
+        .filter { it.length in MIN_CHARS..MAX_CHARS && seen.add(it.lowercase()) }
+        .take(cap)
+        .mapIndexed { i, text -> HighlightCandidate(i, text) }
+        .toList()
 }
 
 internal data class HighlightCandidate(val index: Int, val text: String)

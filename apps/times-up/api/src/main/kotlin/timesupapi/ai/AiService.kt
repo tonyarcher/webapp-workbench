@@ -9,6 +9,11 @@ data class AiStatus(val provider: String, val model: String, val available: Bool
 
 const val AI_SYSTEM_PROMPT: String = "You summarize news articles concisely and neutrally. Never invent facts."
 
+internal const val SUMMARY_MAX_CANDIDATES = 24
+internal const val CAP_BRIEF = 3
+internal const val CAP_STANDARD = 5
+internal const val CAP_DEEP = 8
+
 /** Summary length contract for `POST /ai/summarize`. Absent means standard; anything else is 400. */
 enum class SummaryLength {
     BRIEF,
@@ -38,12 +43,17 @@ class AiService(
     private val poster: HttpPoster = JdkHttpPoster(),
 ) {
     fun status(): AiStatus {
+        if (config.provider == "decision") {
+            val available = config.decisionApiKey.isNotEmpty() && DecisionBackend(config, poster).probe()
+            return AiStatus(config.provider, config.model, available)
+        }
         val backend = backend() ?: return AiStatus(config.provider, config.model, false)
         return AiStatus(config.provider, config.model, probeQuietly(backend))
     }
 
     fun summarize(userId: UUID, title: String?, text: String, length: SummaryLength = SummaryLength.STANDARD): String {
         val input = cleanInput(text)
+        if (config.provider == "decision") return summarizeExtractive(userId, title, input, length)
         val backend = requiredBackend()
         quotas.consume(userId, config.hourlyLimit, config.dailyLimit)
         val started = System.currentTimeMillis()
@@ -57,8 +67,6 @@ class AiService(
             val summary = requireText(backend.summarize(system, prompt).trim())
             logAi("summarize ok", input.length, elapsed(started))
             return summary
-        } catch (err: ApiException) {
-            throw err
         } catch (err: AiException) {
             logAi("summarize failed", input.length, elapsed(started))
             throw ApiException(HttpStatus.BAD_GATEWAY, "server AI failed", err)
@@ -94,6 +102,37 @@ class AiService(
     }
 
     private fun elapsed(started: Long): Long = System.currentTimeMillis() - started
+
+    /**
+     * Extractive summary under the decision provider: Jev selects the
+     * essential sentences, returned verbatim as bullets. No prose is
+     * generated, so nothing can be invented; a missing key is the same
+     * 503 as an unconfigured generative backend, and costs no quota.
+     */
+    private fun summarizeExtractive(userId: UUID, title: String?, input: String, length: SummaryLength): String {
+        if (config.decisionApiKey.isBlank()) {
+            throw ApiException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "server AI is not configured",
+            )
+        }
+        val candidates = candidatesOf(input, SUMMARY_MAX_CANDIDATES)
+        if (candidates.isEmpty()) return requireText(input)
+        quotas.consume(userId, config.hourlyLimit, config.dailyLimit)
+        val started = System.currentTimeMillis()
+        try {
+            val answers = DecisionBackend(
+                config,
+                poster,
+            ).score(stateFor(title, candidates), questionsFor(candidates.size))
+            val picked = selectSentences(candidates, answers, length)
+            logAi("summarize ok", input.length, elapsed(started))
+            return picked.joinToString("\n") { "- $it" }
+        } catch (err: AiException) {
+            logAi("summarize failed", input.length, elapsed(started))
+            throw ApiException(HttpStatus.BAD_GATEWAY, "server AI failed", err)
+        }
+    }
 
     private fun logAi(msg: String, inputChars: Int, durationMs: Long) {
         log(

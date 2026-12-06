@@ -147,8 +147,7 @@ class AiHighlightServiceTest {
             "<p>Short.</p>" +
             "<p>Battery costs fell again this quarter according to analysts.</p>" +
             List(12) { "Extra sentence number $it that is long enough to keep as a candidate." }.joinToString(" ")
-        val candidates = service(HighlightPoster { _, _, _ -> throw AssertionError("unused") })
-            .candidatesOf(content)
+        val candidates = candidatesOf(content)
         assertTrue(candidates.size <= 8)
         assertTrue(candidates.none { it.text.contains('<') })
         assertTrue(candidates.none { it.text.length < 40 })
