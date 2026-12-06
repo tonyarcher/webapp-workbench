@@ -9,6 +9,8 @@ import {
     type Storyline,
     type StorylineEntry,
 } from '../../services/api-clusters';
+import { fetchNumbers, type Disagreement } from '../../services/api-numbers';
+import { formatNumberValue } from '../../services/numbers';
 import { navigate } from '../../router';
 import { formatDate } from '../../util';
 import styles from './storyline-view.css?inline';
@@ -36,6 +38,7 @@ export class StorylineView extends HTMLElement {
     private storyline: Storyline | null = null;
     private primer: Primer | null = null;
     private spectrum: Spectrum | null = null;
+    private disagreements: Disagreement[] = [];
     private loading = true;
     private root: HTMLDivElement | null = null;
 
@@ -53,14 +56,16 @@ export class StorylineView extends HTMLElement {
 
     private async load() {
         try {
-            const [storyline, primer, spectrum] = await Promise.all([
+            const [storyline, primer, spectrum, numbers] = await Promise.all([
                 fetchStoryline(this.clusterId),
                 fetchPrimer(this.clusterId).catch(() => null),
                 fetchSpectrum(this.clusterId).catch(() => null),
+                fetchNumbers(168, 200).catch(() => null),
             ]);
             this.storyline = storyline;
             this.primer = primer;
             this.spectrum = spectrum;
+            this.disagreements = (numbers?.disagreements ?? []).filter((d) => d.clusterId === storyline?.cluster.id);
         } catch {
             this.storyline = null;
         }
@@ -111,6 +116,8 @@ export class StorylineView extends HTMLElement {
         if (primerCard) this.root.appendChild(primerCard);
         const spectrumCard = this.spectrum ? buildSpectrumCard(this.spectrum, (id) => void this.open(id)) : null;
         if (spectrumCard) this.root.appendChild(spectrumCard);
+        const disagreementsCard = buildDisagreementsCard(this.disagreements, (id) => void this.open(id));
+        if (disagreementsCard) this.root.appendChild(disagreementsCard);
         const stands = this.standsNowCard();
         if (stands) this.root.appendChild(stands);
         this.root.appendChild(this.timeline());
@@ -391,6 +398,64 @@ function pieceTitle(piece: SpectrumPiece, onOpen: (articleId: string) => void): 
     button.textContent = piece.title;
     button.addEventListener('click', () => onOpen(piece.articleId));
     return button;
+}
+
+/** Per-cluster figure disagreements: same unit, different cited values. */
+export function buildDisagreementsCard(
+    disagreements: Disagreement[],
+    onOpen: (articleId: string) => void,
+): HTMLElement | null {
+    if (disagreements.length === 0) return null;
+    const card = document.createElement('section');
+    card.className = 'disagreements-card';
+    const heading = document.createElement('h3');
+    heading.textContent = 'Feeds disagree on the numbers';
+    card.appendChild(heading);
+    for (const disagreement of disagreements) card.appendChild(disagreementBlock(disagreement, onOpen));
+    return card;
+}
+
+function disagreementBlock(disagreement: Disagreement, onOpen: (articleId: string) => void): HTMLElement {
+    const block = document.createElement('div');
+    block.className = 'disagreement';
+    const unitLine = document.createElement('p');
+    unitLine.className = 'disagreement-unit';
+    unitLine.textContent = disagreement.unit ? disagreement.unit : 'Values';
+    block.appendChild(unitLine);
+    const list = document.createElement('ul');
+    list.className = 'disagreement-values';
+    for (const value of disagreement.values) list.appendChild(disagreementValueRow(value, disagreement.unit, onOpen));
+    block.appendChild(list);
+    return block;
+}
+
+function disagreementValueRow(
+    value: Disagreement['values'][number],
+    unit: string,
+    onOpen: (articleId: string) => void,
+): HTMLLIElement {
+    const li = document.createElement('li');
+    li.className = 'disagreement-value';
+    const amount = document.createElement('strong');
+    amount.textContent = formatNumberValue({ raw: '', value: value.value, unit, normalized: String(value.value) });
+    li.appendChild(amount);
+    const feeds = document.createElement('span');
+    feeds.className = 'disagreement-feeds';
+    feeds.textContent = value.feedTitles.join(' · ');
+    li.appendChild(feeds);
+    value.articleIds.forEach((articleId, index) => {
+        const button = document.createElement('button');
+        button.className = 'disagreement-open';
+        button.type = 'button';
+        button.textContent = 'Open source';
+        button.setAttribute(
+            'aria-label',
+            `Open source ${index + 1} for ${formatNumberValue({ raw: '', value: value.value, unit, normalized: String(value.value) })}`,
+        );
+        button.addEventListener('click', () => onOpen(articleId));
+        li.appendChild(button);
+    });
+    return li;
 }
 
 customElements.define('storyline-view', StorylineView);

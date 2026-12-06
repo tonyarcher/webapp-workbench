@@ -843,3 +843,18 @@ h1 a:hover {
     cursor: pointer;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
+.number-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+.number-chip {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--panel-bg);
+    color: var(--text-muted);
+}

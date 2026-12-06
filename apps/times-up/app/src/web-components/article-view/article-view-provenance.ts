@@ -1,4 +1,5 @@
 import type { ArticleProvenance, EvidenceItem } from '../../services/api-provenance';
+import { formatNumberValue, parseNumbers } from '../../services/numbers';
 import type { Board } from '../../types';
 import { el } from './article-view-dom';
 
@@ -59,6 +60,10 @@ function buildItem(host: ProvenanceHost, item: EvidenceItem): HTMLLIElement {
     const li = el('li', 'provenance-item');
     li.dataset['evidenceId'] = item.id;
     li.appendChild(el('blockquote', undefined, item.text));
+    if (item.kind === 'figure') {
+        const chips = numberChips(item.text);
+        if (chips) li.appendChild(chips);
+    }
     const pin = el('button', 'provenance-pin', 'Pin to board');
     pin.setAttribute('aria-label', `Pin this ${item.kind} to a board`);
     pin.setAttribute('aria-expanded', String(host.evidencePickerFor === item.id));
@@ -66,6 +71,18 @@ function buildItem(host: ProvenanceHost, item: EvidenceItem): HTMLLIElement {
     li.appendChild(pin);
     if (host.evidencePickerFor === item.id) li.appendChild(buildPicker(host, item));
     return li;
+}
+
+function numberChips(text: string): HTMLElement | null {
+    const parsed = parseNumbers(text);
+    if (parsed.length === 0) return null;
+    const wrap = el('div', 'number-chips');
+    for (const hit of parsed) {
+        const chip = el('span', 'number-chip', formatNumberValue(hit));
+        chip.title = hit.raw;
+        wrap.appendChild(chip);
+    }
+    return wrap;
 }
 
 function buildPicker(host: ProvenanceHost, item: EvidenceItem): HTMLElement {

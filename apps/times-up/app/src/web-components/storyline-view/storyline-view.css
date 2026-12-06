@@ -259,3 +259,52 @@
     color: var(--muted, #888);
     font-size: 0.8rem;
 }
+.disagreements-card {
+    border: 1px solid var(--border, #eee);
+    border-left: 3px solid #b00;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 1rem;
+}
+.disagreements-card h3 {
+    margin: 0 0 8px;
+    font-size: 13px;
+}
+.disagreement-unit {
+    margin: 0 0 4px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted, #888);
+}
+.disagreement-values {
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.disagreement-value {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: baseline;
+}
+.disagreement-feeds {
+    color: var(--muted, #888);
+    font-size: 0.85rem;
+}
+.disagreement-open {
+    font: inherit;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    color: var(--accent, #3b82f6);
+}
+.disagreement-open:hover,
+.disagreement-open:focus-visible {
+    text-decoration: underline;
+}
