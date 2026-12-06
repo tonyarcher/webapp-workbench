@@ -5,6 +5,8 @@ const HOUR = 3_600_000;
 const DAY = 86_400_000;
 const WEEK = 604_800_000;
 const YEAR = 31_536_000_000;
+const THOUSAND = 1_000;
+const MILLION = 1_000_000;
 
 /** Relative time like `3h` / `2d` / `5mo`, compact for list rows. */
 export function timeAgo(publishedIso: string, now: number = Date.now()): string {
@@ -22,8 +24,8 @@ export function timeAgo(publishedIso: string, now: number = Date.now()): string 
 
 /** 1_234 -> `1.2K`, 3_400_000 -> `3.4M` */
 export function compactNumber(n: number): string {
-    if (Math.abs(n) >= 1_000_000) return `${trim(n / 1_000_000)}M`;
-    if (Math.abs(n) >= 1_000) return `${trim(n / 1_000)}K`;
+    if (Math.abs(n) >= MILLION) return `${trim(n / MILLION)}M`;
+    if (Math.abs(n) >= THOUSAND) return `${trim(n / THOUSAND)}K`;
     return String(n);
 }
 

@@ -38,6 +38,8 @@ import { fetchRegistryPopular, mergePopular, POPULAR_SERVERS, REGISTRY_TTL_MS } 
 import { fetchCommunity, fetchSite } from './services/lemmy';
 import { fetchPiefedCommunity } from './services/piefed';
 
+const SITE_STALE_TIME_MS = 300_000;
+
 // ---- query options ----
 
 export function settingsQuery(): QueryObserverOptions<Settings> {
@@ -45,7 +47,7 @@ export function settingsQuery(): QueryObserverOptions<Settings> {
 }
 
 export function siteQuery(instance: string): QueryObserverOptions<SiteResult> {
-    return { queryKey: siteKey(instance), queryFn: () => fetchSite(instance), staleTime: 5 * 60_000 };
+    return { queryKey: siteKey(instance), queryFn: () => fetchSite(instance), staleTime: SITE_STALE_TIME_MS };
 }
 
 /** Per-instance login session; null when anonymous. Sessions never expire in cache. */

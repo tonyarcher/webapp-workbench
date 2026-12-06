@@ -1,5 +1,7 @@
 import type { CalEvent, FetchLike, SyncProgress } from './types';
 import { asArray, asNumber, asString, isRecord, joinUrl, pad2, startOfUtcDay, utcYmd } from './util';
+const HTTP_TOO_MANY_REQUESTS = 429;
+const MS_PER_MINUTE = 60_000;
 
 export const TRAKT_API_VERSION = '2';
 export const TRAKT_MAX_CALENDAR_DAYS = 33;
@@ -129,7 +131,7 @@ export function parseDevicePollResponse(httpStatus: number, json: unknown): Devi
     const token = parseTokenResponse(json);
     if (token) return { status: 'token', token };
     const error = isRecord(json) ? asString(json['error']) : undefined;
-    if (error === 'slow_down' || httpStatus === 429) return { status: 'slow_down' };
+    if (error === 'slow_down' || httpStatus === HTTP_TOO_MANY_REQUESTS) return { status: 'slow_down' };
     if (error === 'access_denied' || error === 'denied') return { status: 'denied' };
     if (error === 'expired_token' || error === 'expired') return { status: 'expired' };
     return { status: 'pending' };
@@ -164,7 +166,7 @@ function idsSlug(ids: unknown): string | undefined {
 
 function runtimeMs(runtime: unknown, fallbackMinutes: number): number {
     const minutes = asNumber(runtime);
-    return (minutes && minutes > 0 ? minutes : fallbackMinutes) * 60_000;
+    return (minutes && minutes > 0 ? minutes : fallbackMinutes) * MS_PER_MINUTE;
 }
 
 function parseInstant(raw: unknown): number | undefined {

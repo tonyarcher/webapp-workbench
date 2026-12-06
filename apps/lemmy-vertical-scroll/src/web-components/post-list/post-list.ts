@@ -180,7 +180,8 @@ export class PostList extends VanillaElement {
         }
         if (status === 'pending') {
             const state = make('div', 'list-state');
-            for (let i = 0; i < 5; i++) state.appendChild(make('div', 'skeleton-row'));
+            const SKELETON_ROWS = 5;
+            for (let i = 0; i < SKELETON_ROWS; i++) state.appendChild(make('div', 'skeleton-row'));
             host.appendChild(state);
             return;
         }

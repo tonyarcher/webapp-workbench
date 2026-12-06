@@ -1,3 +1,6 @@
+const DEFAULT_TOKEN_LIFETIME_SEC = 3_600;
+const MS_PER_SECOND = 1_000;
+
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
 const SCOPES = [
     'https://www.googleapis.com/auth/calendar.events',
@@ -65,10 +68,10 @@ export async function requestGoogleToken(clientId: string, prompt: '' | 'consent
                     reject(new Error(resp.error ?? 'Google sign-in failed'));
                     return;
                 }
-                const expiresIn = resp.expires_in ?? 3_600;
+                const expiresIn = resp.expires_in ?? DEFAULT_TOKEN_LIFETIME_SEC;
                 resolve({
                     accessToken: resp.access_token,
-                    expiresAt: Date.now() + expiresIn * 1_000,
+                    expiresAt: Date.now() + expiresIn * MS_PER_SECOND,
                 });
             },
         });

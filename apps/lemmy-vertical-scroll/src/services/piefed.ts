@@ -13,6 +13,8 @@ import type {
 import { apiGet, apiPost, ApiError } from './lemmy';
 import type { LoginResult } from './lemmy';
 import { classifyPost, extractImageUrls } from './post-media';
+const HTTP_OK = 200;
+const HTTP_UNAUTHORIZED = 401;
 
 // ---- raw piefed alpha api shapes (snake_case wire format) ----
 
@@ -175,7 +177,7 @@ function mapCommunityView(view: RawPiefedCommunityView): LemmyCommunity {
 // ---- api calls ----
 
 function unexpectedResponse(instance: string, path: string): ApiError {
-    return new ApiError(`Unexpected response from ${instance} for ${path}`, 200);
+    return new ApiError(`Unexpected response from ${instance} for ${path}`, HTTP_OK);
 }
 
 function assertPosts(data: unknown, instance: string, path: string): { posts: RawPiefedPostView[] } {
@@ -372,6 +374,6 @@ export async function loginPiefed(
         throw new ApiError('That account is registered but not yet approved by the instance.');
     }
     const jwt = typeof data.jwt === 'string' ? data.jwt : data.jwt?.jwt;
-    if (!jwt) throw new ApiError('Login failed — check your username and password.', 401);
+    if (!jwt) throw new ApiError('Login failed — check your username and password.', HTTP_UNAUTHORIZED);
     return { jwt, username };
 }

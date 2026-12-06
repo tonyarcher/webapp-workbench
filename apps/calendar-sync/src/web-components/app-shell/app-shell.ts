@@ -32,6 +32,9 @@ import '../source-card/source-card';
 import '../progress-bar/progress-bar';
 import styles from './app-shell.css?inline';
 
+const MS_PER_SECOND = 1_000;
+const TOKEN_REFRESH_SKEW_MS = 60_000;
+
 @customElement('cal-app-shell')
 export class AppShell extends LitElement {
     static override styles = unsafeCSS(styles);
@@ -100,10 +103,11 @@ export class AppShell extends LitElement {
         // Debounce the localStorage write so typing doesn't write on every
         // keystroke; the final value always wins.
         if (this.saveTimer !== null) clearTimeout(this.saveTimer);
+        const SETTINGS_SAVE_DEBOUNCE_MS = 200;
         this.saveTimer = setTimeout(() => {
             this.saveTimer = null;
             saveSettings(next);
-        }, 200);
+        }, SETTINGS_SAVE_DEBOUNCE_MS);
     }
 
     private showNotice(msg: string): void {
@@ -211,8 +215,8 @@ export class AppShell extends LitElement {
         this.deviceFlow = { userCode: code.userCode, verificationUrl: code.verificationUrl };
         const outcome = await pollDeviceUntil({
             poll: () => pollDeviceToken(code.deviceCode),
-            intervalMs: Math.max(code.interval * 1_000, 1_000),
-            expiresAt: Date.now() + code.expiresIn * 1_000,
+            intervalMs: Math.max(code.interval * MS_PER_SECOND, MS_PER_SECOND),
+            expiresAt: Date.now() + code.expiresIn * MS_PER_SECOND,
             signal,
         });
         // Polling stopped on every path, so the card comes down on every
@@ -249,7 +253,7 @@ export class AppShell extends LitElement {
     private async ensureGoogleToken(): Promise<string> {
         const google = this.settings.google;
         if (!google.clientId) throw new Error('Paste a Google OAuth client id in Settings.');
-        const fresh = google.accessToken && (google.accessExpiresAt ?? 0) - 60_000 > Date.now();
+        const fresh = google.accessToken && (google.accessExpiresAt ?? 0) - TOKEN_REFRESH_SKEW_MS > Date.now();
         if (fresh && google.accessToken) return google.accessToken;
         const access = await requestGoogleToken(google.clientId, google.accessToken ? '' : 'consent');
         this.persist({

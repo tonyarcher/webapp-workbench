@@ -62,6 +62,16 @@
     },
     "overrides": [
         {
+            "includes": ["apps/lemmy-vertical-scroll/src/**", "apps/calendar-sync/src/**"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noMagicNumbers": "error"
+                    }
+                }
+            }
+        },
+        {
             "includes": ["apps/radio-station/**", "apps/clipstack/**"],
             "linter": {
                 "rules": {
