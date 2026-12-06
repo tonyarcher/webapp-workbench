@@ -7,6 +7,13 @@ import { safeUrl } from '../src/services/url';
 import { toScrollItem } from '../src/services/scroll-item';
 import { community, post, shadow, shadowAll } from './helpers';
 
+const BELOW_K_INPUT = 999;
+const COMPACT_K_INPUT = 1234;
+const COMPACT_NEGATIVE_K_INPUT = 2500;
+const COMPACT_M_INPUT = 3_400_000;
+const EXPECTED_UPVOTE_COUNT = 1300;
+const EXPECTED_STAT_COUNT = 3;
+
 describe('lemmy pure helpers', () => {
     it('formats relative times and compact counts', () => {
         const now = Date.parse('2026-11-29T12:00:00Z');
@@ -17,10 +24,10 @@ describe('lemmy pure helpers', () => {
         expect(timeAgo('2026-11-01T12:00:00Z', now)).to.equal('4w');
         expect(timeAgo('2025-11-29T12:00:00Z', now)).to.equal('1y');
         expect(timeAgo('bad date', now)).to.equal('');
-        expect(compactNumber(999)).to.equal('999');
-        expect(compactNumber(1234)).to.equal('1.2K');
-        expect(compactNumber(-2500)).to.equal('-2.5K');
-        expect(compactNumber(3_400_000)).to.equal('3.4M');
+        expect(compactNumber(BELOW_K_INPUT)).to.equal('999');
+        expect(compactNumber(COMPACT_K_INPUT)).to.equal('1.2K');
+        expect(compactNumber(-COMPACT_NEGATIVE_K_INPUT)).to.equal('-2.5K');
+        expect(compactNumber(COMPACT_M_INPUT)).to.equal('3.4M');
     });
 
     it('allows only http(s) URLs', () => {
@@ -51,7 +58,7 @@ describe('lemmy pure helpers', () => {
         expect(item.videoUrl).to.equal('https://example.com/v.mp4');
         expect(item.originalUrl).to.equal('https://example.com/post/1');
         expect(item.nsfw).to.equal(true);
-        expect(item.stats?.up).to.equal(1300);
+        expect(item.stats?.up).to.equal(EXPECTED_UPVOTE_COUNT);
         expect(item.metaLine).to.contain('test community');
     });
 });
@@ -72,7 +79,7 @@ describe('lvs-post-card', () => {
         const title = shadow(card, '.card-title') as HTMLAnchorElement;
         expect(title.getAttribute('href')).to.equal('https://example.com/article');
         expect(title.getAttribute('rel')).to.equal('noopener noreferrer');
-        expect(shadowAll(card, '.stat').length).to.equal(3);
+        expect(shadowAll(card, '.stat').length).to.equal(EXPECTED_STAT_COUNT);
         card.remove();
     });
 

@@ -1,6 +1,8 @@
 // Shared smoke helpers: assertions, fetch mocks with request capture, fixtures.
 import type { LemmyPost } from '../src/types';
 
+const ERROR_STATUS_FLOOR = 400;
+
 export function assert(cond: unknown, msg: string): void {
     if (!cond) throw new Error(`FAIL: ${msg}`);
 }
@@ -8,10 +10,13 @@ export function assert(cond: unknown, msg: string): void {
 export function mockFetchImpl(body: unknown, status = 200, throws = false): typeof fetch {
     const impl = async (_input: string | URL | Request, _init?: RequestInit): Promise<Response> => {
         if (throws) throw new TypeError('network down');
-        return new Response(status >= 400 ? JSON.stringify({ error: 'invalid_sort' }) : JSON.stringify(body), {
-            status,
-            headers: { 'Content-Type': 'application/json' },
-        });
+        return new Response(
+            status >= ERROR_STATUS_FLOOR ? JSON.stringify({ error: 'invalid_sort' }) : JSON.stringify(body),
+            {
+                status,
+                headers: { 'Content-Type': 'application/json' },
+            },
+        );
     };
     return impl as unknown as typeof fetch;
 }

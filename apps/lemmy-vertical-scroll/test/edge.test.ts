@@ -9,6 +9,9 @@ import { communityKey, popularServersKey, serversKey } from '../src/query-keys';
 import type { Settings } from '../src/types';
 import { community, settle, shadow, shadowAll } from './helpers';
 
+const RENDER_SETTLE_MS = 450;
+const COMMUNITY_ID = 4;
+
 const settings: Settings = {
     instance: 'example.com',
     feedType: 'All',
@@ -83,7 +86,7 @@ describe('settings view edge paths', () => {
         const input = shadow(list, '.search-input') as HTMLInputElement;
         input.value = 'query';
         input.dispatchEvent(new Event('input', { bubbles: true }));
-        await new Promise<void>((resolve) => setTimeout(resolve, 450));
+        await new Promise<void>((resolve) => setTimeout(resolve, RENDER_SETTLE_MS));
         await settle();
         expect(list.search).to.equal('query');
         list.remove();
@@ -93,8 +96,8 @@ describe('settings view edge paths', () => {
 describe('community view edge paths', () => {
     it('renders banner, icon, actor link, and description when cached', async () => {
         queryClient.setQueryData(
-            communityKey('example.com', 4, 'lemmy'),
-            community(4, {
+            communityKey('example.com', COMMUNITY_ID, 'lemmy'),
+            community(COMMUNITY_ID, {
                 icon: 'https://example.com/icon.png',
                 banner: 'https://example.com/banner.png',
                 description: 'A description',
@@ -104,7 +107,7 @@ describe('community view edge paths', () => {
         );
         const view = document.createElement('lvs-community-view') as any;
         view.instance = 'example.com';
-        view.communityId = 4;
+        view.communityId = COMMUNITY_ID;
         document.body.appendChild(view);
         await settle();
         await settle();

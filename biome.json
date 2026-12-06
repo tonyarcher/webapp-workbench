@@ -90,6 +90,12 @@
                 "!apps/baseball/src/**/*.test.ts",
                 "apps/times-up/app/src/**",
                 "!apps/times-up/app/src/**/*.test.ts",
+                "apps/user/client/src/**",
+                "apps/user/app/scripts/**",
+                "apps/user/client/scripts/**",
+                "apps/calendar-sync/scripts/**",
+                "apps/lemmy-vertical-scroll/scripts/**",
+                "apps/lemmy-vertical-scroll/test/**",
                 "!apps/football/src/**/*.test.ts",
                 "!apps/basketball/src/**/*.test.ts",
                 "!apps/stock-game/app/src/**/*.test.ts"

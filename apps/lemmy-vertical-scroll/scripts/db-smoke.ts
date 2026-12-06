@@ -15,6 +15,9 @@ import {
 } from '../src/db/posts-cache';
 import type { LemmyCommunity, LemmyPost } from '../src/types';
 
+const CACHE_TTL_MS = 60_000;
+const UPDATED_LAST_USED_AT = 9;
+
 function assert(cond: unknown, msg: string): void {
     if (!cond) throw new Error(`FAIL: ${msg}`);
 }
@@ -109,7 +112,7 @@ void (async () => {
     // ---- posts cache ----
 
     await putPostsCache('posts:test.instance:All:Hot:1', [post]);
-    const cached = await getPostsCache('posts:test.instance:All:Hot:1', 60_000);
+    const cached = await getPostsCache('posts:test.instance:All:Hot:1', CACHE_TTL_MS);
     assert(cached?.length === 1 && cached?.[0]!.id === 1, 'posts cache roundtrip');
 
     const expired = await getPostsCache('posts:test.instance:All:Hot:1', 0);
@@ -117,12 +120,12 @@ void (async () => {
 
     await putPostsCache('posts:test.instance:All:Hot:1', [post]);
     await clearPostsCache();
-    assert((await getPostsCache('posts:test.instance:All:Hot:1', 60_000)) === null, 'posts cache clears');
+    assert((await getPostsCache('posts:test.instance:All:Hot:1', CACHE_TTL_MS)) === null, 'posts cache clears');
 
     // ---- communities cache ----
 
     await putCommunitiesCache('communities:test.instance:Hot:1', [community]);
-    const cachedCommunities = await getCommunitiesCache('communities:test.instance:Hot:1', 60_000);
+    const cachedCommunities = await getCommunitiesCache('communities:test.instance:Hot:1', CACHE_TTL_MS);
     assert(cachedCommunities?.length === 1 && cachedCommunities?.[0]!.name === 'main', 'communities cache roundtrip');
 
     assert(
@@ -131,7 +134,10 @@ void (async () => {
     );
 
     await clearCommunitiesCache();
-    assert((await getCommunitiesCache('communities:test.instance:Hot:1', 60_000)) === null, 'communities cache clears');
+    assert(
+        (await getCommunitiesCache('communities:test.instance:Hot:1', CACHE_TTL_MS)) === null,
+        'communities cache clears',
+    );
 
     // ---- auth ----
 
@@ -154,17 +160,23 @@ void (async () => {
     await putServer({ host: 'piefed.social', name: 'PieFed', software: 'piefed', addedAt: 3, lastUsedAt: 4 });
     assert((await listServers()).length === 2, 'servers list all');
     assert((await getServer('lemmy.world'))?.name === 'Lemmy.World', 'servers get by host');
-    await putServer({ host: 'lemmy.world', name: 'Lemmy.World', software: 'lemmy', addedAt: 1, lastUsedAt: 9 });
-    assert((await getServer('lemmy.world'))?.lastUsedAt === 9, 'servers upsert overwrites');
+    await putServer({
+        host: 'lemmy.world',
+        name: 'Lemmy.World',
+        software: 'lemmy',
+        addedAt: 1,
+        lastUsedAt: UPDATED_LAST_USED_AT,
+    });
+    assert((await getServer('lemmy.world'))?.lastUsedAt === UPDATED_LAST_USED_AT, 'servers upsert overwrites');
     await deleteServer('lemmy.world');
     assert((await getServer('lemmy.world')) === undefined, 'servers delete');
     await deleteServer('piefed.social');
 
     // ---- registry cache ----
 
-    assert((await getRegistryCache(60_000)) === null, 'registry cache starts empty');
+    assert((await getRegistryCache(CACHE_TTL_MS)) === null, 'registry cache starts empty');
     await putRegistryCache([{ host: 'a.example', name: 'A', nsfw: false }]);
-    const registryCached = await getRegistryCache(60_000);
+    const registryCached = await getRegistryCache(CACHE_TTL_MS);
     assert(registryCached?.length === 1 && registryCached?.[0]!.host === 'a.example', 'registry cache roundtrip');
     assert((await getRegistryCache(0)) === null, 'registry cache respects ttl');
 

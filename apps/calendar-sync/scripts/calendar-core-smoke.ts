@@ -19,6 +19,27 @@ import {
 import { parseCsv, parseFlexibleDate, parseNetflixExport } from '../src/core/netflix';
 import { eventToGoogleBody, googleInsertEvent } from '../src/core/google-calendar';
 
+const SAMPLE_YEAR = 2026;
+const SAMPLE_YEAR_2024 = 2024;
+const SAMPLE_DAY = 15;
+const SAMPLE_NEXT_DAY = 16;
+const SAMPLE_END_HOUR = 3;
+const SAMPLE_STAMP_MINUTE = 3;
+const SAMPLE_STAMP_SECOND = 4;
+const SAMPLE_JUNE_MONTH = 5;
+const SAMPLE_NOON_HOUR = 12;
+const SHOW_RUNTIME_MINUTES = 45;
+const LONG_LINE_REPEAT = 80;
+const FOLD_OCTET_LIMIT = 75;
+const MULTIBYTE_LINE_REPEAT = 40;
+const MAX_TRUNCATION_PAGE = 50;
+const SHOWS_PATH_WINDOW_DAYS = 7;
+const WINDOW_OVERFLOW_DAY = 40;
+const WINDOW_DAYS = 33;
+const POLL_PENDING_STATUS = 400;
+const POLL_OK_STATUS = 200;
+const PROGRESS_DONE_TOTAL = 3;
+
 function assert(cond: unknown, msg: string): void {
     if (!cond) throw new Error(`FAIL: ${msg}`);
 }
@@ -27,8 +48,8 @@ const sample: CalEvent = {
     uid: 'cal-sync:trakt:air:show:1:s1e1',
     source: 'trakt',
     title: 'Show S01E01: Hello, world',
-    start: Date.UTC(2026, 0, 15, 2, 0, 0),
-    end: Date.UTC(2026, 0, 15, 3, 0, 0),
+    start: Date.UTC(SAMPLE_YEAR, 0, SAMPLE_DAY, 2, 0, 0),
+    end: Date.UTC(SAMPLE_YEAR, 0, SAMPLE_DAY, SAMPLE_END_HOUR, 0, 0),
     allDay: false,
     description: 'Line 1\nLine 2',
     url: 'https://trakt.tv/shows/show',
@@ -39,21 +60,25 @@ assert(escapeText('Hello, world; yes\\no') === 'Hello\\, world\\; yes\\\\no', 'e
 assert(escapeText('a\nb') === 'a\\nb', 'escape newline');
 
 // ICS timestamps
-assert(formatUtcStamp(Date.UTC(2026, 0, 15, 2, 3, 4)) === '20260115T020304Z', 'utc stamp');
-assert(formatUtcDate(Date.UTC(2026, 0, 15)) === '20260115', 'utc date');
+assert(
+    formatUtcStamp(Date.UTC(SAMPLE_YEAR, 0, SAMPLE_DAY, 2, SAMPLE_STAMP_MINUTE, SAMPLE_STAMP_SECOND)) ===
+        '20260115T020304Z',
+    'utc stamp',
+);
+assert(formatUtcDate(Date.UTC(SAMPLE_YEAR, 0, SAMPLE_DAY)) === '20260115', 'utc date');
 
 // Fold at 75 octets; continuation starts with space
 {
-    const long = 'SUMMARY:' + 'a'.repeat(80);
+    const long = 'SUMMARY:' + 'a'.repeat(LONG_LINE_REPEAT);
     const folded = foldLine(long);
     assert(folded.includes('\r\n '), 'fold uses CRLF space');
     const first = folded.split('\r\n')[0] ?? '';
-    assert(utf8ByteLength(first) <= 75, 'first fold line <= 75 octets');
+    assert(utf8ByteLength(first) <= FOLD_OCTET_LIMIT, 'first fold line <= 75 octets');
 }
 
 // Unicode fold does not split a code point
 {
-    const line = 'SUMMARY:' + 'é'.repeat(40);
+    const line = 'SUMMARY:' + 'é'.repeat(MULTIBYTE_LINE_REPEAT);
     const folded = foldLine(line);
     assert(!folded.includes('�'), 'no replacement char');
     assert(folded.includes('é'), 'keeps accented char');
@@ -61,7 +86,11 @@ assert(formatUtcDate(Date.UTC(2026, 0, 15)) === '20260115', 'utc date');
 
 // ICS document
 {
-    const ics = eventsToIcs([sample], 'Calendar Sync', Date.UTC(2026, 5, 1, 12, 0, 0));
+    const ics = eventsToIcs(
+        [sample],
+        'Calendar Sync',
+        Date.UTC(SAMPLE_YEAR, SAMPLE_JUNE_MONTH, 1, SAMPLE_NOON_HOUR, 0, 0),
+    );
     assert(ics.startsWith('BEGIN:VCALENDAR'), 'begins vcalendar');
     assert(ics.includes('UID:cal-sync:trakt:air:show:1:s1e1'), 'uid');
     assert(ics.includes('DTSTART:20260115T020000Z'), 'dtstart utc');
@@ -78,8 +107,8 @@ assert(formatUtcDate(Date.UTC(2026, 0, 15)) === '20260115', 'utc date');
         uid: 'cal-sync:netflix:abc',
         source: 'netflix',
         title: 'Film',
-        start: Date.UTC(2026, 0, 15),
-        end: Date.UTC(2026, 0, 16),
+        start: Date.UTC(SAMPLE_YEAR, 0, SAMPLE_DAY),
+        end: Date.UTC(SAMPLE_YEAR, 0, SAMPLE_NEXT_DAY),
         allDay: true,
     };
     const ics = eventsToIcs([allDay], 'X', 0);
@@ -109,7 +138,7 @@ assert(fnv1a64('a') === 'af63dc4c8601ec8c', 'fnv1a64 canonical vector');
     assert(show !== null, 'map show');
     assert(show?.uid === 'cal-sync:trakt:air:show:7:s1e2', 'show uid');
     assert(show?.title === 'Severance S01E02: Pilot', 'show title');
-    assert(show?.end === Date.UTC(2026, 0, 15, 2, 45, 0), 'show runtime 45m');
+    assert(show?.end === Date.UTC(SAMPLE_YEAR, 0, SAMPLE_DAY, 2, SHOW_RUNTIME_MINUTES, 0), 'show runtime 45m');
     assert(show?.url === 'https://trakt.tv/shows/severance/seasons/1/episodes/2', 'show url');
     assert(mapCalendarShow({}) === null, 'empty show skipped');
     assert(mapCalendarShow({ first_aired: 'nope', episode: {}, show: {} }) === null, 'bad air skipped');
@@ -134,7 +163,7 @@ assert(fnv1a64('a') === 'af63dc4c8601ec8c', 'fnv1a64 canonical vector');
         show: { title: 'Show', ids: { trakt: 8, slug: 'show' } },
     });
     assert(
-        watched?.uid === `cal-sync:trakt:watch:show:8:s2e3:${Date.UTC(2026, 0, 15, 2, 0, 0)}`,
+        watched?.uid === `cal-sync:trakt:watch:show:8:s2e3:${Date.UTC(SAMPLE_YEAR, 0, SAMPLE_DAY, 2, 0, 0)}`,
         'watch uid includes time',
     );
     assert(watched?.description === 'Watched', 'watch description');
@@ -144,13 +173,20 @@ assert(fnv1a64('a') === 'af63dc4c8601ec8c', 'fnv1a64 canonical vector');
     const headers = traktHeaders('cid', 'tok');
     assert(headers['trakt-api-key'] === 'cid', 'trakt key header');
     assert(headers['Authorization'] === 'Bearer tok', 'trakt bearer');
-    assert(calendarShowsPath('2026-01-01', 7) === '/calendars/my/shows/2026-01-01/7', 'shows path');
+    assert(
+        calendarShowsPath('2026-01-01', SHOWS_PATH_WINDOW_DAYS) === '/calendars/my/shows/2026-01-01/7',
+        'shows path',
+    );
 }
 
 {
-    const windows = calendarWindows(Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 40), 33);
+    const windows = calendarWindows(
+        Date.UTC(SAMPLE_YEAR, 0, 1),
+        Date.UTC(SAMPLE_YEAR, 0, WINDOW_OVERFLOW_DAY),
+        WINDOW_DAYS,
+    );
     assert(windows.length === 2, 'two calendar windows');
-    assert(windows[0]?.days === 33, 'first window 33 days');
+    assert(windows[0]?.days === WINDOW_DAYS, 'first window 33 days');
     assert(windows[0]?.start === '2026-01-01', 'first window start');
 }
 
@@ -212,10 +248,14 @@ assert(fnv1a64('a') === 'af63dc4c8601ec8c', 'fnv1a64 canonical vector');
         created_at: 1,
     });
     assert(token?.accessToken === 'a' && token.refreshToken === 'r', 'token parse');
-    assert(parseDevicePollResponse(400, { error: 'pending' }).status === 'pending', 'poll pending');
-    assert(parseDevicePollResponse(400, { error: 'slow_down' }).status === 'slow_down', 'poll slow_down');
+    assert(parseDevicePollResponse(POLL_PENDING_STATUS, { error: 'pending' }).status === 'pending', 'poll pending');
     assert(
-        parseDevicePollResponse(200, { access_token: 'a', refresh_token: 'r', expires_in: 1 }).status === 'token',
+        parseDevicePollResponse(POLL_PENDING_STATUS, { error: 'slow_down' }).status === 'slow_down',
+        'poll slow_down',
+    );
+    assert(
+        parseDevicePollResponse(POLL_OK_STATUS, { access_token: 'a', refresh_token: 'r', expires_in: 1 }).status ===
+            'token',
         'poll token',
     );
 }
@@ -226,7 +266,7 @@ assert(fnv1a64('a') === 'af63dc4c8601ec8c', 'fnv1a64 canonical vector');
     assert(csv.events.length === 1, 'csv one event');
     assert(csv.events[0]?.title === 'The Crown: Season 1: Windsor', 'csv title');
     assert(csv.events[0]?.allDay === true, 'csv all-day');
-    assert(csv.events[0]?.start === Date.UTC(2024, 0, 15), 'csv date utc');
+    assert(csv.events[0]?.start === Date.UTC(SAMPLE_YEAR_2024, 0, SAMPLE_DAY), 'csv date utc');
     assert(
         csv.skipped.some((s) => s.reason === 'no-date'),
         'csv no-date skipped',
@@ -263,7 +303,7 @@ assert(fnv1a64('a') === 'af63dc4c8601ec8c', 'fnv1a64 canonical vector');
 
 {
     const parsed = parseFlexibleDate('2024-01-15');
-    assert(parsed?.ms === Date.UTC(2024, 0, 15) && parsed.hasTime === false, 'ymd no time');
+    assert(parsed?.ms === Date.UTC(SAMPLE_YEAR_2024, 0, SAMPLE_DAY) && parsed.hasTime === false, 'ymd no time');
     assert(parseFlexibleDate('nope') === null, 'bad date');
 }
 
@@ -287,8 +327,8 @@ assert(fnv1a64('a') === 'af63dc4c8601ec8c', 'fnv1a64 canonical vector');
         uid: 'd',
         source: 'netflix',
         title: 'D',
-        start: Date.UTC(2026, 0, 15),
-        end: Date.UTC(2026, 0, 16),
+        start: Date.UTC(SAMPLE_YEAR, 0, SAMPLE_DAY),
+        end: Date.UTC(SAMPLE_YEAR, 0, SAMPLE_NEXT_DAY),
         allDay: true,
     });
     assert('date' in day.start && day.start.date === '2026-01-15', 'google all-day start');
@@ -343,7 +383,7 @@ assert(fnv1a64('a') === 'af63dc4c8601ec8c', 'fnv1a64 canonical vector');
     assert(result.failed === 1, 'one failed');
     assert(result.newUids.join(',') === '2', 'only new uid');
     const last = snapshots[snapshots.length - 1];
-    assert(last?.done === 3, 'progress done reaches total');
+    assert(last?.done === PROGRESS_DONE_TOTAL, 'progress done reaches total');
     assert(last?.failed === 1, 'progress failed count');
 }
 
@@ -382,7 +422,7 @@ assert(fnv1a64('a') === 'af63dc4c8601ec8c', 'fnv1a64 canonical vector');
         onTruncate: (info) => truncated.push({ type: info.type, page: info.page }),
     });
     assert(truncated.length === 2, 'truncation reported for shows and movies');
-    assert(truncated[0]?.page === 50, 'truncation at max page');
+    assert(truncated[0]?.page === MAX_TRUNCATION_PAGE, 'truncation at max page');
 }
 
 console.log('smoke.ts: all assertions passed');

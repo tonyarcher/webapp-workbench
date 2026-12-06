@@ -26,6 +26,10 @@ import { clearPostsCache, putPostsCache } from '../src/db/posts-cache';
 import { clearCommunitiesCache, putCommunitiesCache } from '../src/db/posts-cache';
 import type { LemmyCommunity, LemmyPost } from '../src/types';
 
+const COMMUNITY_ID = 7;
+const SEEDED_POST_ID = 99;
+const SEEDED_AUTH_POST_ID = 7;
+
 function assert(cond: unknown, msg: string): void {
     if (!cond) throw new Error(`FAIL: ${msg}`);
 }
@@ -93,15 +97,15 @@ void (async () => {
         postsKey('lemmy.ml', 'Subscribed', 'Hot', 'Include', 'lemmy', 'jwt1').includes('Subscribed'),
         'postsKey carries the Subscribed listing',
     );
-    assert(communityKey('lemmy.ml', 7, 'piefed').includes('piefed'), 'communityKey carries software');
+    assert(communityKey('lemmy.ml', COMMUNITY_ID, 'piefed').includes('piefed'), 'communityKey carries software');
     assert(
-        communityPostsKey('lemmy.ml', 7, 'Hot', 'Include', 'piefed', '').includes('piefed'),
+        communityPostsKey('lemmy.ml', COMMUNITY_ID, 'Hot', 'Include', 'piefed', '').includes('piefed'),
         'communityPostsKey carries software',
     );
     // Regression guard: the options builder must map software/nsfwFilter to
     // the same key positions (a swapped parameter order passes tsc callers
     // positionally but silently mis-keys the cache).
-    const communityOptions = communityPostsInfiniteQuery('lemmy.ml', 7, 'Hot', 'piefed', 'Include', '');
+    const communityOptions = communityPostsInfiniteQuery('lemmy.ml', COMMUNITY_ID, 'Hot', 'piefed', 'Include', '');
     assert(
         communityOptions.queryKey[4] === 'Include' && communityOptions.queryKey[5] === 'piefed',
         'communityPostsInfiniteQuery keeps nsfwFilter/software key positions',
@@ -141,15 +145,15 @@ void (async () => {
     const lemmySeeded = queryClient.getQueryData(postsKey('lemmy.ml', 'All', 'Hot', 'Include', 'lemmy', '')) as {
         pages: { posts: LemmyPost[] }[];
     };
-    assert(lemmySeeded.pages[0]!.posts[0]!.id === 99, 'software-scoped caches stay separate');
+    assert(lemmySeeded.pages[0]!.posts[0]!.id === SEEDED_POST_ID, 'software-scoped caches stay separate');
 
     // auth-scoped hydration stays separate
-    await putPostsCache('posts:lemmy.ml:All:Hot:Include:lemmy:jwt1:1', [{ ...post, id: 7 }]);
+    await putPostsCache('posts:lemmy.ml:All:Hot:Include:lemmy:jwt1:1', [{ ...post, id: SEEDED_AUTH_POST_ID }]);
     await hydratePosts('lemmy.ml', 'All', 'Hot', 'Include', 'lemmy', 'jwt1');
     const authSeeded = queryClient.getQueryData(postsKey('lemmy.ml', 'All', 'Hot', 'Include', 'lemmy', 'jwt1')) as {
         pages: { posts: LemmyPost[] }[];
     };
-    assert(authSeeded.pages[0]!.posts[0]!.id === 7, 'auth-scoped caches stay separate');
+    assert(authSeeded.pages[0]!.posts[0]!.id === SEEDED_AUTH_POST_ID, 'auth-scoped caches stay separate');
     await clearPostsCache();
 
     // ---- auth query resolves the persisted session ----

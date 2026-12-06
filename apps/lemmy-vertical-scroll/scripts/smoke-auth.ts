@@ -11,6 +11,8 @@ import {
     query,
 } from './smoke-helpers';
 
+const UNAUTHORIZED_STATUS = 401;
+
 // ---- auth headers on feed fetches ----
 
 export async function runAuthHeaderTests(): Promise<void> {
@@ -77,7 +79,7 @@ export async function runLoginTests(): Promise<void> {
     );
     await assertRejects(
         () => loginLemmy('lemmy.ml', 'bob', 'secret', undefined, capturingAuthFetchImpl({})),
-        (e) => e instanceof ApiError && e.status === 401 && /username and password/.test(e.message),
+        (e) => e instanceof ApiError && e.status === UNAUTHORIZED_STATUS && /username and password/.test(e.message),
         'missing jwt maps to bad credentials',
     );
     await assertRejects(
@@ -87,9 +89,9 @@ export async function runLoginTests(): Promise<void> {
                 'bob',
                 'wrong',
                 undefined,
-                capturingAuthFetchImpl({ error: 'incorrect_password' }, 401),
+                capturingAuthFetchImpl({ error: 'incorrect_password' }, UNAUTHORIZED_STATUS),
             ),
-        (e) => e instanceof ApiError && e.status === 401,
+        (e) => e instanceof ApiError && e.status === UNAUTHORIZED_STATUS,
         'login 401 keeps the status',
     );
 
