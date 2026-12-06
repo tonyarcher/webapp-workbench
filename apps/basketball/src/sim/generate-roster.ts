@@ -3,6 +3,12 @@ import { makePlayer } from '../core/index.js';
 import { between, clamp, pickIndex } from './rng';
 import type { SimRatings } from './types';
 
+const MAX_NAME_ATTEMPTS = 40;
+const RATING_BASE = 38;
+const RATING_JITTER = 42;
+const MIN_RATING = 25;
+const MAX_RATING = 99;
+
 const TEAM_NAMES: [string, ...string[]] = [
     'Harbor Lights',
     'Iron Range',
@@ -119,7 +125,7 @@ function namedPlayer(
 }
 
 function uniqueName(random: () => number, used: Set<string>): string {
-    for (let i = 0; i < 40; i += 1) {
+    for (let i = 0; i < MAX_NAME_ATTEMPTS; i += 1) {
         const first = FIRST_NAMES[pickIndex(random, FIRST_NAMES.length)] ?? 'Alex';
         const last = LAST_NAMES[pickIndex(random, LAST_NAMES.length)] ?? 'Lee';
         const name = `${first} ${last}`;
@@ -145,5 +151,5 @@ function rollRatings(random: () => number, bias: Partial<SimRatings>): SimRating
 }
 
 function rating(random: () => number, bias = 0): number {
-    return clamp(38 + between(random, 0, 42) + bias, 25, 99);
+    return clamp(RATING_BASE + between(random, 0, RATING_JITTER) + bias, MIN_RATING, MAX_RATING);
 }

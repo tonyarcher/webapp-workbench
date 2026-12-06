@@ -116,11 +116,12 @@ export class GameStore {
         if (!persist) return;
         if (debounce) {
             if (this.persistTimer != null) clearTimeout(this.persistTimer);
+            const PERSIST_DEBOUNCE_MS = 400;
             this.persistTimer = setTimeout(() => {
                 this.persistTimer = null;
                 const current = this.state;
                 this.persistChain = current ? saveGameState(current) : clearGameState();
-            }, 400);
+            }, PERSIST_DEBOUNCE_MS);
             return;
         }
         this.persistChain = state ? saveGameState(state) : clearGameState();

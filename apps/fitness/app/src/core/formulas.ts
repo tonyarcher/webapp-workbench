@@ -1,6 +1,27 @@
 import type { FormulaDef, MetricId, Sample, Sex } from './types';
 import { DAY_MS, mToIn } from './units';
 
+const BODY_FAT_DIVISOR = 495;
+const BODY_FAT_OFFSET = 450;
+const NAVY_MALE_INTERCEPT = 1.0324;
+const NAVY_MALE_GIRTH_COEF = -0.19077;
+const NAVY_MALE_HEIGHT_COEF = 0.15456;
+const NAVY_FEMALE_INTERCEPT = 1.29579;
+const NAVY_FEMALE_GIRTH_COEF = -0.35004;
+const NAVY_FEMALE_HEIGHT_COEF = 0.221;
+const PERCENT = 100;
+const DOTS_NUMERATOR = 500;
+const DOTS_MALE_C4 = -0.000001093;
+const DOTS_MALE_C3 = 0.0007391293;
+const DOTS_MALE_C2 = -0.1918759221;
+const DOTS_MALE_C1 = 24.0900756;
+const DOTS_MALE_C0 = -307.75076;
+const DOTS_FEMALE_C4 = -0.0000010706;
+const DOTS_FEMALE_C3 = 0.0005158568;
+const DOTS_FEMALE_C2 = -0.1126655495;
+const DOTS_FEMALE_C1 = 13.6175032;
+const DOTS_FEMALE_C0 = -57.96288;
+
 /**
  * Hodgdon / Beckett Navy circumference method (1984). Inputs in metres;
  * the published coefficients use inches. Returns body-fat percent (e.g. 15.2).
@@ -19,14 +40,18 @@ export function navyBodyFat(options: {
     if (options.sex === 'male') {
         const girth = waist - neck;
         if (girth <= 0) return null;
-        const denom = 1.0324 - 0.19077 * Math.log10(girth) + 0.15456 * Math.log10(height);
-        return 495 / denom - 450;
+        const denom =
+            NAVY_MALE_INTERCEPT + NAVY_MALE_GIRTH_COEF * Math.log10(girth) + NAVY_MALE_HEIGHT_COEF * Math.log10(height);
+        return BODY_FAT_DIVISOR / denom - BODY_FAT_OFFSET;
     }
     const hip = options.hipM == null ? 0 : mToIn(options.hipM);
     const girth = waist + hip - neck;
     if (girth <= 0 || hip <= 0) return null;
-    const denom = 1.29579 - 0.35004 * Math.log10(girth) + 0.221 * Math.log10(height);
-    return 495 / denom - 450;
+    const denom =
+        NAVY_FEMALE_INTERCEPT +
+        NAVY_FEMALE_GIRTH_COEF * Math.log10(girth) +
+        NAVY_FEMALE_HEIGHT_COEF * Math.log10(height);
+    return BODY_FAT_DIVISOR / denom - BODY_FAT_OFFSET;
 }
 
 export function navyBodyFatFraction(options: {
@@ -38,7 +63,7 @@ export function navyBodyFatFraction(options: {
 }): number | null {
     const pct = navyBodyFat(options);
     if (pct == null || !Number.isFinite(pct)) return null;
-    return pct / 100;
+    return pct / PERCENT;
 }
 
 export function bmi(massKg: number, heightM: number): number | null {
@@ -72,10 +97,10 @@ export function dotsCoefficient(massKg: number, sex: Sex): number | null {
     const bw4 = bw2 * bw2;
     const denom =
         sex === 'male'
-            ? -0.000001093 * bw4 + 0.0007391293 * bw3 - 0.1918759221 * bw2 + 24.0900756 * bw - 307.75076
-            : -0.0000010706 * bw4 + 0.0005158568 * bw3 - 0.1126655495 * bw2 + 13.6175032 * bw - 57.96288;
+            ? DOTS_MALE_C4 * bw4 + DOTS_MALE_C3 * bw3 + DOTS_MALE_C2 * bw2 + DOTS_MALE_C1 * bw + DOTS_MALE_C0
+            : DOTS_FEMALE_C4 * bw4 + DOTS_FEMALE_C3 * bw3 + DOTS_FEMALE_C2 * bw2 + DOTS_FEMALE_C1 * bw + DOTS_FEMALE_C0;
     if (denom === 0) return null;
-    return 500 / denom;
+    return DOTS_NUMERATOR / denom;
 }
 
 export function dotsScore(totalKg: number, massKg: number, sex: Sex): number | null {

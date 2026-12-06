@@ -83,6 +83,9 @@
                 "apps/user/app/src/**",
                 "apps/stock-game/app/src/**",
                 "apps/stock-game/shared/src/**",
+                "apps/fitness/app/src/**",
+                "apps/basketball/src/**",
+                "!apps/basketball/src/**/*.test.ts",
                 "!apps/stock-game/app/src/**/*.test.ts"
             ],
             "linter": {

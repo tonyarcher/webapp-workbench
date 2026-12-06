@@ -3,6 +3,8 @@ import type { GameState, ScoringEvent } from '../core/index.js';
 import type { LocalGameSetup } from '../local-game/game-types';
 import { nextEvent, rngForEngine } from './resolve-play';
 
+const EVENT_SAFETY_BUFFER = 8;
+
 const MAX_EVENTS = 700;
 
 export function simulateGame(
@@ -17,7 +19,7 @@ export function simulateGame(
         engine = reduce(engine, event);
         events.push(event);
     }
-    while (!engine.over && events.length < maxEvents + 8) {
+    while (!engine.over && events.length < maxEvents + EVENT_SAFETY_BUFFER) {
         engine = reduce(engine, { type: 'period_end' });
         events.push({ type: 'period_end' });
     }

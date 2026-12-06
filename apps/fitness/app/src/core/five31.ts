@@ -1,19 +1,41 @@
 import type { DisplayUnit, LiftId, MainSetSpec, PlannedSet, SetSlot, TemplateId, WeekKind } from './types';
 import { LB_TO_KG, kgToLb, roundLoadKg } from './units';
 
+const TRAINING_MAX_FRACTION = 0.9;
+const EPLEY_REPS_DIVISOR = 30;
+const WEEKS_PER_CYCLE = 4;
+const FALLBACK_FIRST_PCT = 0.65;
+const FALLBACK_SECOND_PCT = 0.75;
+const KG_PLATE_25 = 25;
+const KG_PLATE_20 = 20;
+const KG_PLATE_15 = 15;
+const KG_PLATE_10 = 10;
+const KG_PLATE_5 = 5;
+const KG_PLATE_2_5 = 2.5;
+const KG_PLATE_1_25 = 1.25;
+const LB_PLATE_45 = 45;
+const LB_PLATE_35 = 35;
+const LB_PLATE_25 = 25;
+const LB_PLATE_10 = 10;
+const LB_PLATE_5 = 5;
+const LB_PLATE_2_5 = 2.5;
+const OLYMPIC_BAR_KG = 20;
+const OLYMPIC_BAR_LB = 45;
+const PLATE_EPSILON = 1e-9;
+
 export const LIFTS: LiftId[] = ['squat', 'bench', 'deadlift', 'press'];
 
 export const WEEK_ORDER: WeekKind[] = ['5s', '3s', '531', 'deload'];
 
 /** Training max is 90% of a tested 1RM (Wendler). */
 export function trainingMax(oneRmKg: number): number {
-    return oneRmKg * 0.9;
+    return oneRmKg * TRAINING_MAX_FRACTION;
 }
 
 /** Epley: 1RM = w * (1 + r/30). A single is the 1RM. */
 export function epley1rm(weightKg: number, reps: number): number {
     if (reps <= 1) return weightKg;
-    return weightKg * (1 + reps / 30);
+    return weightKg * (1 + reps / EPLEY_REPS_DIVISOR);
 }
 
 export const WEEK_SETS: Record<WeekKind, MainSetSpec[]> = {
@@ -57,7 +79,7 @@ export function bumpTmKg(tmKg: number, lift: LiftId): number {
 }
 
 export function weekKindFromCycleWeek(week: number): WeekKind {
-    const i = (((week - 1) % 4) + 4) % 4;
+    const i = (((week - 1) % WEEKS_PER_CYCLE) + WEEKS_PER_CYCLE) % WEEKS_PER_CYCLE;
     return WEEK_ORDER[i] ?? '5s';
 }
 
@@ -80,11 +102,11 @@ export const TEMPLATES: TemplateInfo[] = [
 ];
 
 function firstWorkPct(week: WeekKind): number {
-    return WEEK_SETS[week][0]?.pct ?? 0.65;
+    return WEEK_SETS[week][0]?.pct ?? FALLBACK_FIRST_PCT;
 }
 
 function secondWorkPct(week: WeekKind): number {
-    return WEEK_SETS[week][1]?.pct ?? 0.75;
+    return WEEK_SETS[week][1]?.pct ?? FALLBACK_SECOND_PCT;
 }
 
 function pushSpecs(
@@ -156,8 +178,8 @@ export function planLift(options: {
     return out;
 }
 
-const KG_PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
-const LB_PLATES = [45, 35, 25, 10, 5, 2.5];
+const KG_PLATES = [KG_PLATE_25, KG_PLATE_20, KG_PLATE_15, KG_PLATE_10, KG_PLATE_5, KG_PLATE_2_5, KG_PLATE_1_25];
+const LB_PLATES = [LB_PLATE_45, LB_PLATE_35, LB_PLATE_25, LB_PLATE_10, LB_PLATE_5, LB_PLATE_2_5];
 
 /** Plates per side to load `weight` on a bar. Leftover (unplateable) is ignored. */
 export function platesPerSide(weight: number, bar: number, plates: number[]): number[] {
@@ -165,7 +187,7 @@ export function platesPerSide(weight: number, bar: number, plates: number[]): nu
     if (remain <= 0) return [];
     const out: number[] = [];
     for (const plate of plates) {
-        while (remain + 1e-9 >= plate) {
+        while (remain + PLATE_EPSILON >= plate) {
             out.push(plate);
             remain -= plate;
         }
@@ -179,7 +201,7 @@ export function platesForLoad(
 ): { bar: number; plates: number[]; unit: DisplayUnit } {
     if (display === 'lb') {
         const lb = kgToLb(weightKg);
-        return { bar: 45, plates: platesPerSide(lb, 45, LB_PLATES), unit: 'lb' };
+        return { bar: OLYMPIC_BAR_LB, plates: platesPerSide(lb, OLYMPIC_BAR_LB, LB_PLATES), unit: 'lb' };
     }
-    return { bar: 20, plates: platesPerSide(weightKg, 20, KG_PLATES), unit: 'kg' };
+    return { bar: OLYMPIC_BAR_KG, plates: platesPerSide(weightKg, OLYMPIC_BAR_KG, KG_PLATES), unit: 'kg' };
 }

@@ -1,5 +1,9 @@
 import type { CourtSpec, Point, TeamId } from './types';
 
+const CORNER_EPSILON = 1e-9;
+const THREE_POINTS = 3;
+const TWO_POINTS = 2;
+
 export function leftHoop(spec: CourtSpec): Point {
     return { x: spec.hoopFromBaseline, y: spec.width / 2 };
 }
@@ -25,7 +29,7 @@ export function isThreePoint(x: number, y: number, hoop: Point, spec: CourtSpec)
     const across = y - hoop.y;
     const dist = Math.hypot(along, across);
     const cornerAcross = spec.width / 2 - spec.threeCornerSidelineOffset;
-    if (Math.abs(across) >= cornerAcross - 1e-9) {
+    if (Math.abs(across) >= cornerAcross - CORNER_EPSILON) {
         return dist >= spec.threeCornerDistance;
     }
     return dist >= spec.threeArcRadius;
@@ -33,7 +37,7 @@ export function isThreePoint(x: number, y: number, hoop: Point, spec: CourtSpec)
 
 export function shotPoints(made: boolean, x: number, y: number, hoop: Point, spec: CourtSpec): 0 | 2 | 3 {
     if (!made) return 0;
-    return isThreePoint(x, y, hoop, spec) ? 3 : 2;
+    return isThreePoint(x, y, hoop, spec) ? THREE_POINTS : TWO_POINTS;
 }
 
 export function inBounds(x: number, y: number, spec: CourtSpec): boolean {

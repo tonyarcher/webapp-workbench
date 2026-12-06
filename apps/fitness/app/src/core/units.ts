@@ -1,5 +1,10 @@
 import type { DisplayUnit, MetricId } from './types';
 
+const LB_ROUND_STEP = 5;
+const KG_ROUND_STEP = 2.5;
+const KPH_PER_MPS = 3.6;
+const SECONDS_PER_HOUR = 3600;
+
 export const LB_TO_KG = 0.45359237;
 export const IN_TO_M = 0.0254;
 export const CM_TO_M = 0.01;
@@ -37,8 +42,8 @@ export function roundTo(value: number, increment: number): number {
 
 /** Wendler: nearest 5 lb. Metric: nearest 2.5 kg. */
 export function roundLoadKg(kg: number, display: DisplayUnit): number {
-    if (display === 'lb') return lbToKg(roundTo(kgToLb(kg), 5));
-    return roundTo(kg, 2.5);
+    if (display === 'lb') return lbToKg(roundTo(kgToLb(kg), LB_ROUND_STEP));
+    return roundTo(kg, KG_ROUND_STEP);
 }
 
 const LENGTH_METRICS = new Set<MetricId>([
@@ -114,7 +119,7 @@ const OTHER_UNITS: Partial<Record<MetricId, Record<string, number>>> = {
     },
     oxygen_sat: { '%': 0.01, percent: 0.01, pct: 0.01, fraction: 1, '': 1 },
     bmr: { w: 1, watt: 1, watts: 1, '': 1 },
-    speed: { 'm/s': 1, mps: 1, '': 1, kph: 1 / 3.6, 'km/h': 1 / 3.6, mph: 0.44704 },
+    speed: { 'm/s': 1, mps: 1, '': 1, kph: 1 / KPH_PER_MPS, 'km/h': 1 / KPH_PER_MPS, mph: 0.44704 },
     floors: { '': 1, floor: 1, floors: 1, count: 1 },
     exercise: { s: 1, sec: 1, second: 1, seconds: 1, min: 60, minute: 60, minutes: 60, h: 3_600, '': 1 },
     sleep: {
@@ -166,7 +171,7 @@ const FORMAT_EXTRA: Partial<Record<MetricId, { scale: number; unit: string }>> =
     speed: { scale: 3.6, unit: 'km/h' },
     floors: { scale: 1, unit: 'floors' },
     exercise: { scale: 1 / 60, unit: 'min' },
-    sleep: { scale: 1 / 3_600, unit: 'h' },
+    sleep: { scale: 1 / SECONDS_PER_HOUR, unit: 'h' },
     hrv_rmssd: { scale: 1_000, unit: 'ms' },
     heart_rate: { scale: 1, unit: 'bpm' },
     resting_heart_rate: { scale: 1, unit: 'bpm' },

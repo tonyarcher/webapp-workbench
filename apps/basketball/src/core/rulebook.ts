@@ -5,10 +5,10 @@ const COURT_WIDTH = 50;
 const RESTRICTED = 4;
 const FT_LINE = 19;
 const BACKBOARD = 4;
-const FIBA_ARC = 22 + 1.75 / 12;
-const NBA_ARC = 23 + 9 / 12;
-const NCAA_CORNER = 21 + 8 / 12;
-const HS_ARC = 19 + 9 / 12;
+const FIBA_ARC = 22.145833333333332;
+const NBA_ARC = 23.75;
+const NCAA_CORNER = 21.666666666666668;
+const HS_ARC = 19.75;
 
 function court(
     overrides: Partial<CourtSpec> &
@@ -57,7 +57,7 @@ export const NCAA: Rulebook = {
         length: 94,
         threeArcRadius: FIBA_ARC,
         threeCornerDistance: NCAA_CORNER,
-        threeCornerSidelineOffset: 3 + 4 / 12,
+        threeCornerSidelineOffset: 3.3333333333333335,
         laneWidth: 12,
     }),
     periodLengthSeconds: 1200,

@@ -7,6 +7,9 @@ import { PAD_X, PAD_Y, SCALE, clientToCourt, courtToSvg, viewSize } from '../../
 import { restrictedSvg, threePointSvg } from '../../local-game/court-paint';
 import styles from './court.css?inline';
 
+const RIM_RADIUS_FEET = 6;
+const MARKER_OFFSET_PX = 6;
+
 @customElement('bball-court')
 export class CourtView extends LitElement {
     static override styles = unsafeCSS(styles);
@@ -98,7 +101,7 @@ function lineWork(spec: CourtSpec, lHoop: Point, rHoop: Point): TemplateResult {
         <path d=${restrictedSvg(lHoop, spec, 'left')} fill="none" stroke="#f7f4ee" stroke-width="2"/>
         <path d=${restrictedSvg(rHoop, spec, 'right')} fill="none" stroke="#f7f4ee" stroke-width="2"/>
         <line x1=${halfX} y1=${PAD_Y} x2=${halfX} y2=${PAD_Y + spec.width * SCALE} stroke="#f7f4ee" stroke-width="2"/>
-        <circle cx=${halfX} cy=${midY} r=${6 * SCALE} fill="none" stroke="#f7f4ee" stroke-width="2"/>
+        <circle cx=${halfX} cy=${midY} r=${RIM_RADIUS_FEET * SCALE} fill="none" stroke="#f7f4ee" stroke-width="2"/>
     `;
 }
 
@@ -134,7 +137,7 @@ function shotMark(shot: ShotMark): TemplateResult {
     }
     return svg`
         <path
-            d=${`M ${p.x - 6} ${p.y - 6} L ${p.x + 6} ${p.y + 6} M ${p.x + 6} ${p.y - 6} L ${p.x - 6} ${p.y + 6}`}
+            d=${`M ${p.x - MARKER_OFFSET_PX} ${p.y - MARKER_OFFSET_PX} L ${p.x + MARKER_OFFSET_PX} ${p.y + MARKER_OFFSET_PX} M ${p.x + MARKER_OFFSET_PX} ${p.y - MARKER_OFFSET_PX} L ${p.x - MARKER_OFFSET_PX} ${p.y + MARKER_OFFSET_PX}`}
             stroke=${color}
             stroke-width="2.6"
             stroke-linecap="round"

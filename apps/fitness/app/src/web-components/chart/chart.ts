@@ -5,6 +5,9 @@ import { ref } from 'lit/directives/ref.js';
 import uPlot from 'uplot';
 import styles from './chart.css?inline';
 
+const MIN_CHART_WIDTH_PX = 280;
+const FALLBACK_CHART_WIDTH_PX = 320;
+
 @customElement('ft-chart')
 export class FtChart extends LitElement {
     static override styles = unsafeCSS(styles);
@@ -65,7 +68,7 @@ export class FtChart extends LitElement {
         this.destroy();
         const host = this.hostEl;
         if (!host || this.xs.length < 2) return;
-        const width = Math.max(280, host.clientWidth || 320);
+        const width = Math.max(MIN_CHART_WIDTH_PX, host.clientWidth || FALLBACK_CHART_WIDTH_PX);
         this.plot = new uPlot(this.opts(width), [this.xs, this.ys], host);
     }
 

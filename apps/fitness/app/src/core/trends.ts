@@ -1,5 +1,8 @@
 import type { MetricId, Point } from './types';
 
+const MIN_TREND_POINTS = 4;
+const PERCENT = 100;
+
 export function linearSlope(points: Point[]): number | null {
     if (points.length < 2) return null;
     let sumT = 0;
@@ -41,7 +44,7 @@ function goalHint(metric: MetricId, slope: number): string {
 }
 
 export function trendAdvice(metric: MetricId, slope: number | null, pct: number | null, n: number): string | null {
-    if (slope == null || pct == null || n < 4) return null;
-    const pctLabel = `${pct >= 0 ? '+' : ''}${(pct * 100).toFixed(1)}%`;
+    if (slope == null || pct == null || n < MIN_TREND_POINTS) return null;
+    const pctLabel = `${pct >= 0 ? '+' : ''}${(pct * PERCENT).toFixed(1)}%`;
     return `${pctLabel} over this window${goalHint(metric, slope)}.`;
 }

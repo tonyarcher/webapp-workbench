@@ -1,6 +1,11 @@
 import { boxRows, findPlayer, formatMinutes } from '../core/index.js';
 import type { GameState, PlayerStatLine, TeamId } from '../core/index.js';
 
+const NAME_COLUMN_WIDTH = 14;
+const STAT_COLUMN_WIDTH = 4;
+const WIDE_COLUMN_WIDTH = 5;
+const FG_FGA_COLUMN_WIDTH = 6;
+
 export function boxScoreText(engine: GameState, team: TeamId, teamName: string): string {
     const rows = boxRows(engine, team);
     const lines = rows.map((row) => formatRow(engine, team, row));
@@ -13,13 +18,13 @@ function formatRow(engine: GameState, team: TeamId, row: PlayerStatLine): string
     const name = player === undefined ? row.playerId : player.name;
     const reb = row.orb + row.drb;
     return [
-        name.padEnd(14, ' ').slice(0, 14),
-        formatMinutes(row.seconds).padStart(5, ' '),
-        String(row.pts).padStart(4, ' '),
-        `${row.fgm}-${row.fga}`.padStart(6, ' '),
-        `${row.tpm}-${row.tpa}`.padStart(5, ' '),
-        `${row.ftm}-${row.fta}`.padStart(5, ' '),
-        String(row.ast).padStart(4, ' '),
-        String(reb).padStart(4, ' '),
+        name.padEnd(NAME_COLUMN_WIDTH, ' ').slice(0, NAME_COLUMN_WIDTH),
+        formatMinutes(row.seconds).padStart(WIDE_COLUMN_WIDTH, ' '),
+        String(row.pts).padStart(STAT_COLUMN_WIDTH, ' '),
+        `${row.fgm}-${row.fga}`.padStart(FG_FGA_COLUMN_WIDTH, ' '),
+        `${row.tpm}-${row.tpa}`.padStart(WIDE_COLUMN_WIDTH, ' '),
+        `${row.ftm}-${row.fta}`.padStart(WIDE_COLUMN_WIDTH, ' '),
+        String(row.ast).padStart(STAT_COLUMN_WIDTH, ' '),
+        String(reb).padStart(STAT_COLUMN_WIDTH, ' '),
     ].join(' ');
 }

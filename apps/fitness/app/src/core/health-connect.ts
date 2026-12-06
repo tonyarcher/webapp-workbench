@@ -1,6 +1,12 @@
 import type { MetricId, ParseResult, ParseSkip, Sample } from './types';
 import { asNumber, asString, isRecord, toSi } from './units';
 
+const MS_PER_SECOND = 1000;
+const PERCENT = 100;
+const SECONDS_MS_THRESHOLD = 1e12;
+const UNKNOWN_RECORD_PREVIEW_CHARS = 80;
+const HEAD_PREVIEW_CHARS = 400;
+
 interface Extractor {
     metric: MetricId;
     unit: string;
@@ -87,7 +93,7 @@ const EXTRACTORS: Array<{ match: RegExp; ext: Extractor }> = [
                 if (direct != null) return direct;
                 const start = parseTime(rec);
                 const end = parseEnd(rec);
-                if (start != null && end != null && end > start) return (end - start) / 1000;
+                if (start != null && end != null && end > start) return (end - start) / MS_PER_SECOND;
                 return null;
             },
         },
@@ -108,7 +114,7 @@ const EXTRACTORS: Array<{ match: RegExp; ext: Extractor }> = [
             pick: (rec) => {
                 const pct = nestedNumber(rec, ['percentage', 'bodyFat'], ['value']);
                 if (pct == null) return null;
-                return pct > 1 ? pct / 100 : pct;
+                return pct > 1 ? pct / PERCENT : pct;
             },
         },
     },
@@ -160,7 +166,7 @@ function parseTime(rec: Record<string, unknown>): number | null {
     }
     const n = firstNumber(rec, ['startTime', 'time', 'timestamp']);
     if (n == null) return null;
-    return n < 1e12 ? n * 1000 : n;
+    return n < SECONDS_MS_THRESHOLD ? n * MS_PER_SECOND : n;
 }
 
 function parseEnd(rec: Record<string, unknown>): number | null {
@@ -212,7 +218,11 @@ function recordToSample(item: unknown): Sample | ParseSkip {
     if (!isRecord(item)) return { line: String(item), reason: 'not an object' };
     const typeName = recordType(item);
     const ext = extractorFor(typeName);
-    if (!ext) return { line: typeName || JSON.stringify(item).slice(0, 80), reason: 'unknown record type' };
+    if (!ext)
+        return {
+            line: typeName || JSON.stringify(item).slice(0, UNKNOWN_RECORD_PREVIEW_CHARS),
+            reason: 'unknown record type',
+        };
     const t = parseTime(item);
     if (t == null) return { line: typeName, reason: 'missing time' };
     const raw = ext.pick(item);
@@ -242,7 +252,7 @@ export function parseHealthConnectJson(payload: unknown): ParseResult {
 }
 
 export function looksLikeHealthConnect(text: string): boolean {
-    const head = text.trimStart().slice(0, 400);
+    const head = text.trimStart().slice(0, HEAD_PREVIEW_CHARS);
     if (head.startsWith('{') || head.startsWith('[')) {
         return (
             /recordType|WeightRecord|HeartRate|startTime|inKilograms/i.test(head) ||

@@ -1,6 +1,8 @@
 import type { ParseResult, ParseSkip, Sample, SampleSource } from './types';
 import { asNumber, parseMetricId, toSi } from './units';
 
+const HEAD_PREVIEW_CHARS = 200;
+
 function stepQuoted(text: string, i: number, cell: string): { cell: string; next: number; inQuotes: boolean } {
     const c = text[i];
     if (c === '"') {
@@ -176,7 +178,7 @@ export function parseSampleCsv(text: string, defaultSource: SampleSource = 'csv'
 }
 
 export function looksLikeCsv(text: string): boolean {
-    const first = text.trimStart().slice(0, 200).split(/\r?\n/, 1)[0] ?? '';
+    const first = text.trimStart().slice(0, HEAD_PREVIEW_CHARS).split(/\r?\n/, 1)[0] ?? '';
     const lower = first.toLowerCase();
     return (
         lower.includes('metric') &&

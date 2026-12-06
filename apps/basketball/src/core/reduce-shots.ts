@@ -5,6 +5,9 @@ import { bonusKind, getRulebook } from './rulebook';
 import { addStat, creditStints, flipPossession, resetShotClock, setPossession, teamSide } from './reduce-helpers';
 import type { FreeThrowEvent, GameState, PendingFt, ReboundEvent, ShotEvent, ShotMark, TeamId } from './types';
 
+const THREE_POINTS = 3;
+const TWO_POINTS = 2;
+
 function legalShooter(game: GameState, team: TeamId, shooterId: string): boolean {
     return game.possession === team && isOnCourt(teamSide(game, team).onCourt, shooterId);
 }
@@ -37,13 +40,13 @@ function applyFieldGoalStats(
     assistId: string | undefined,
 ): GameState {
     let next = addStat(game, event.shooterId, 'fga', 1);
-    if (points === 3 || (!event.made && points === 0 && shotWasThree(game, event))) {
+    if (points === THREE_POINTS || (!event.made && points === 0 && shotWasThree(game, event))) {
         next = addStat(next, event.shooterId, 'tpa', 1);
     }
     if (!event.made) return next;
     next = addStat(next, event.shooterId, 'fgm', 1);
     next = addStat(next, event.shooterId, 'pts', points);
-    if (points === 3) next = addStat(next, event.shooterId, 'tpm', 1);
+    if (points === THREE_POINTS) next = addStat(next, event.shooterId, 'tpm', 1);
     if (assistId) next = addStat(next, assistId, 'ast', 1);
     return next;
 }
@@ -51,14 +54,20 @@ function applyFieldGoalStats(
 function shotWasThree(game: GameState, event: ShotEvent): boolean {
     const rb = getRulebook(game.rulebookId);
     const hoop = offensiveHoop(game.homeAttacksLeft, event.team, rb.court);
-    return shotPoints(true, event.xFeet, event.yFeet, hoop, rb.court) === 3;
+    return shotPoints(true, event.xFeet, event.yFeet, hoop, rb.court) === THREE_POINTS;
 }
 
 function shootingTrip(game: GameState, event: ShotEvent, points: 0 | 2 | 3): PendingFt {
-    const three = points === 3 || shotWasThree(game, event);
+    const three = points === THREE_POINTS || shotWasThree(game, event);
     if (event.made)
         return { team: event.team, shooterId: event.shooterId, remaining: 1, oneAndOne: false, andOne: true };
-    return { team: event.team, shooterId: event.shooterId, remaining: three ? 3 : 2, oneAndOne: false, andOne: false };
+    return {
+        team: event.team,
+        shooterId: event.shooterId,
+        remaining: three ? THREE_POINTS : TWO_POINTS,
+        oneAndOne: false,
+        andOne: false,
+    };
 }
 
 function applyBlock(game: GameState, blockerId: string | undefined, defense: TeamId): GameState {

@@ -12,6 +12,8 @@ import '../scorebug/scorebug';
 import '../court/court';
 import styles from './game-shell.css?inline';
 
+const EVENT_LOG_LIMIT = 12;
+
 /**
  * The element that really has focus. `document.activeElement` stops at the
  * shadow host, so the trigger button is unreachable from it and calling focus
@@ -318,7 +320,7 @@ export class GameShell extends LitElement {
     private renderBar(): TemplateResult {
         const game = this.game;
         if (!game) return html``;
-        const log = [...game.events].reverse().slice(0, 12);
+        const log = [...game.events].reverse().slice(0, EVENT_LOG_LIMIT);
         return html`
             <footer class="bar">
                 <button ?disabled=${!this.store?.canUndo || this.isWatch()} @click=${() => this.store?.undo()}>Undo</button>
