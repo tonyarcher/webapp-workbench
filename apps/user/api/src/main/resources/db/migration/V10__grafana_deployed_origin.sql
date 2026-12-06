@@ -11,5 +11,5 @@
 -- oauth_redirect_uris example in deploy/.env.example.
 
 INSERT INTO oauth_redirect_uris (client_id, redirect_uri) VALUES
-('grafana', 'http://10.0.0.63/logs/login/generic_oauth')
+    ('grafana', 'http://10.0.0.63/logs/login/generic_oauth')
 ON CONFLICT (client_id, redirect_uri) DO NOTHING;

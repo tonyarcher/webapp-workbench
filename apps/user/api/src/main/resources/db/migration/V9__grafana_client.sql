@@ -7,7 +7,7 @@
 -- records the id. See deploy/.env.example.
 
 INSERT INTO oauth_clients (client_id) VALUES
-('grafana')
+    ('grafana')
 ON CONFLICT (client_id) DO NOTHING;
 
 -- One row per origin the viewer is served from. The callback path is Grafana's
@@ -15,6 +15,6 @@ ON CONFLICT (client_id) DO NOTHING;
 -- Add a row for any additional host rather than changing code -- see the
 -- oauth_redirect_uris example in deploy/.env.example.
 INSERT INTO oauth_redirect_uris (client_id, redirect_uri) VALUES
-('grafana', 'http://localhost/logs/login/generic_oauth'),
-('grafana', 'http://127.0.0.1/logs/login/generic_oauth')
+    ('grafana', 'http://localhost/logs/login/generic_oauth'),
+    ('grafana', 'http://127.0.0.1/logs/login/generic_oauth')
 ON CONFLICT (client_id, redirect_uri) DO NOTHING;

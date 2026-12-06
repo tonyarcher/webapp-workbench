@@ -5,7 +5,7 @@
 -- The secret is NOT stored here: Wiki.js reads it from WIKI_OAUTH_SECRET in the
 -- untracked deploy/.env, and this row records only the client id.
 INSERT INTO oauth_clients (client_id) VALUES
-('wiki')
+    ('wiki')
 ON CONFLICT (client_id) DO NOTHING;
 
 -- The callback is Wiki.js's own, /_api/auth/{strategy-uuid}/callback, where the
@@ -21,7 +21,7 @@ ON CONFLICT (client_id) DO NOTHING;
 -- One row per origin. user-api matches redirect_uri exactly, so a missing row is
 -- a 400 at /oauth/authorize, not a warning.
 INSERT INTO oauth_redirect_uris (client_id, redirect_uri) VALUES
-('wiki', 'http://thinkpad.lan:3001/_api/auth/7696d029-3494-5d9e-a102-ba1a379e5079/callback'),
-('wiki', 'http://10.0.0.63:3001/_api/auth/7696d029-3494-5d9e-a102-ba1a379e5079/callback'),
-('wiki', 'http://localhost:3001/_api/auth/7696d029-3494-5d9e-a102-ba1a379e5079/callback')
+    ('wiki', 'http://thinkpad.lan:3001/_api/auth/7696d029-3494-5d9e-a102-ba1a379e5079/callback'),
+    ('wiki', 'http://10.0.0.63:3001/_api/auth/7696d029-3494-5d9e-a102-ba1a379e5079/callback'),
+    ('wiki', 'http://localhost:3001/_api/auth/7696d029-3494-5d9e-a102-ba1a379e5079/callback')
 ON CONFLICT (client_id, redirect_uri) DO NOTHING;

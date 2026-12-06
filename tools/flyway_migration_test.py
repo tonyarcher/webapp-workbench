@@ -29,8 +29,9 @@ is missing, which is the case it most needed to catch.
 Neither check reimplements Flyway's CRC32; both compare git objects, so neither
 needs a database or a build of the service.
 
-KNOWN_BASELINE records the five migrations a 2026-09-23 formatter sweep had
-already edited before any deployment applied them. Each is pinned to the blob it
+KNOWN_BASELINE records migrations formatter sweeps edited (2026-09-23
+before any deployment applied them, and the user-approved 2026-12 sqlfluff
+4.6 layout sweep). Each is pinned to the blob it
 had, not skipped, so a file passes if its bytes match either its introducing
 commit or its pin. Anything else fails. A plain skip would have left live
 production migrations permanently unguarded while claiming the opposite.
@@ -84,7 +85,8 @@ GIT_IDENTITY = ("-c", "user.email=test@example.invalid", "-c", "user.name=Test")
 
 # Migrated files, pinned to the blob each had when it was recorded.
 #
-# All five were rewritten by commit a89834b, the 2026-09-23 formatter sweep, which
+# The original five were rewritten by commit a89834b, the 2026-09-23 formatter
+# sweep, which
 # ran before any deployment applied them. That was not assumed: all four owning
 # services were observed starting against production with zero Flyway findings,
 # and production can only start clean if the bytes it recorded are the bytes at
@@ -99,16 +101,43 @@ KNOWN_BASELINE: dict[str, str] = {
         "564796d9db276e1b4ed68b1ed51122e003c28bcc"
     ),
     "apps/times-up/api/src/main/resources/db/migration/V3__identity_and_pool.sql": (
-        "c773eadf39abb50a31b3d9b338eadc95c39a91d4"
+        "a50c14fca12ee66c0e7b916330bdc1887885f6b7"
     ),
     "apps/stock-game/api/src/main/resources/db/migration/V1__schema.sql": (
         "9bbeacaed2c89a34cfe66fc8e860badf6b81840f"
     ),
     "apps/user/api/src/main/resources/db/migration/V6__oauth_clients.sql": (
-        "930f193698a26e2cb3420e77b7d5d9e33e558da1"
+        "e00dcb4e79f1be80459ff44ea9342471530a5b84"
     ),
     "apps/user/api/src/main/resources/db/migration/V7__stock_game_client.sql": (
-        "87b3b321e43acf3d38b6b5ceb8d8efcd141c4aec"
+        "d34ef33b6fd7368a6b76bd2cd0780b47d3002a91"
+    ),
+    # 2026-12 sqlfluff 4.6 layout sweep (user-approved).
+    "apps/radio-station/api/src/main/resources/db/migration/V2__seed_catalog.sql": (
+        "04862a84b9722a4fab696c2f18db265dc169eecb"
+    ),
+    "apps/times-up/api/src/main/resources/db/migration/"
+    "V36__backfill_source_profiles.sql": ("fac5eabae162fd7580e38f97222d393fab6dd520"),
+    "apps/user/api/src/main/resources/db/migration/V10__grafana_deployed_origin.sql": (
+        "c7e0bd5afec8368c5c5c56c85468dbe8f0075af1"
+    ),
+    "apps/user/api/src/main/resources/db/migration/V11__gitea_client.sql": (
+        "3eb79df5636695e11dfb852b3bb2e26f5aee64e4"
+    ),
+    "apps/user/api/src/main/resources/db/migration/V12__gitea_deployed_origin.sql": (
+        "94b02405513bf0742aefda8730a05cec05754fe0"
+    ),
+    "apps/user/api/src/main/resources/db/migration/V13__wiki_client.sql": (
+        "a8ec5d36fb77619850562148213d52d660b4909e"
+    ),
+    "apps/user/api/src/main/resources/db/migration/V15__wiki_gateway_hostname.sql": (
+        "bf43c7efefb5aca8ce818ac4ac0c24d7a2d557e7"
+    ),
+    "apps/user/api/src/main/resources/db/migration/V16__calendar_sync_client.sql": (
+        "e86c2516c5dd8f67b2ced360c7a067afc56382d6"
+    ),
+    "apps/user/api/src/main/resources/db/migration/V9__grafana_client.sql": (
+        "3b305c365d0603a1062c52a5775ebed16626f13c"
     ),
 }
 

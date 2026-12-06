@@ -13,5 +13,5 @@
 -- the Grafana rows in V9 and V10: the deployed origin is whatever
 -- GITEA_ROOT_URL and GRAFANA_ROOT_URL say, and the database has to know it.
 INSERT INTO oauth_redirect_uris (client_id, redirect_uri) VALUES
-('gitea', 'https://thinkpad.lan/git/user/oauth2/user-api/callback')
+    ('gitea', 'https://thinkpad.lan/git/user/oauth2/user-api/callback')
 ON CONFLICT (client_id, redirect_uri) DO NOTHING;

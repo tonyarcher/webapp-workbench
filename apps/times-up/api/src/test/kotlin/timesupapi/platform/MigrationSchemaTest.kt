@@ -26,9 +26,10 @@ class MigrationSchemaTest {
     fun sourceProfilesBackfillFromSourceInterests() {
         val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V36__backfill_source_profiles.sql"))
             .bufferedReader().use { it.readText() }
-        assertTrue(sql.contains("INSERT INTO sources"))
-        assertTrue(sql.contains("i.kind = 'SOURCE'"))
-        assertTrue(sql.contains("ON CONFLICT (user_id, key)"))
+        val normalized = sql.replace(Regex("\\s+"), " ")
+        assertTrue(normalized.contains("INSERT INTO sources ("))
+        assertTrue(normalized.contains("i.kind = 'SOURCE'"))
+        assertTrue(normalized.contains("ON CONFLICT (user_id, key)"))
     }
 
     @Test

@@ -7,7 +7,7 @@
 -- untracked deploy/.env, and this row records only the id. See
 -- deploy/.env.example.
 INSERT INTO oauth_clients (client_id) VALUES
-('gitea')
+    ('gitea')
 ON CONFLICT (client_id) DO NOTHING;
 
 -- One row per origin Gitea is served from. The callback is the path Gitea
@@ -18,7 +18,7 @@ ON CONFLICT (client_id) DO NOTHING;
 -- at /oauth/authorize. Add a row for any further host rather than changing
 -- code.
 INSERT INTO oauth_redirect_uris (client_id, redirect_uri) VALUES
-('gitea', 'http://localhost/git/user/oauth2/user-api/callback'),
-('gitea', 'http://127.0.0.1/git/user/oauth2/user-api/callback'),
-('gitea', 'http://10.0.0.63/git/user/oauth2/user-api/callback')
+    ('gitea', 'http://localhost/git/user/oauth2/user-api/callback'),
+    ('gitea', 'http://127.0.0.1/git/user/oauth2/user-api/callback'),
+    ('gitea', 'http://10.0.0.63/git/user/oauth2/user-api/callback')
 ON CONFLICT (client_id, redirect_uri) DO NOTHING;

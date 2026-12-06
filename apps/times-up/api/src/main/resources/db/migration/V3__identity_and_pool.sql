@@ -38,10 +38,11 @@ ON CONFLICT DO NOTHING;
 
 -- Copy dup-feed articles under the survivor id (sha256hex(feed_id || LF || guid)).
 -- Newest copy wins when two dupes share a guid.
-INSERT INTO articles (
-    id, feed_id, guid, title, link, norm_link, domain, author, summary,
-    content_html, comments, published_at, fetched_at, popularity, engagement, hot
-)
+INSERT INTO
+    articles (
+        id, feed_id, guid, title, link, norm_link, domain, author, summary,
+        content_html, comments, published_at, fetched_at, popularity, engagement, hot
+    )
 SELECT
     encode(digest(r.survivor_id::text || chr(10) || a.guid, 'sha256'), 'hex'),
     r.survivor_id, a.guid, a.title, a.link, a.norm_link, a.domain, a.author, a.summary,

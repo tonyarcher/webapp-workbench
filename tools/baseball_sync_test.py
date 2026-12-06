@@ -15,7 +15,6 @@ PATH = ROOT / "apps/baseball/src/local-game/scorebook-path.ts"
 GRID = ROOT / "apps/baseball/src/widgets/scorebook/baseball-scorebook-grid.ts"
 
 POINTS = re.compile(r"(\d):\s*\{\s*x:\s*(\d+),\s*y:\s*(\d+)\s*\}")
-CASE = re.compile(r"case\s+(\d):\s*return\s+(\d+);")
 
 
 def read_points() -> dict[int, tuple[int, int]]:
@@ -27,15 +26,23 @@ def read_points() -> dict[int, tuple[int, int]]:
 
 
 def read_axis(kind: str) -> dict[int, int]:
-    """Base index to coordinate from basePointX or basePointY in the grid."""
+    """Base index to coordinate from basePointX or basePointY in the grid.
+
+    The grid delegates to SCOREBOOK_BASE_POINTS, so bases 1-3 read from the
+    shared table and the fallback constant must equal the home point (base 4).
+    """
+    axis = "x" if kind.endswith("X") else "y"
     text = GRID.read_text(encoding="utf-8")
-    start = text.index(f"{kind}(base")
-    end = text.index("}", text.index("default:", start))
-    cases = {int(b): int(v) for b, v in CASE.findall(text[start:end])}
-    match = re.search(r"default:\s*return\s+(\d+);", text[start:end])
+    start = text.index(f"function {kind}(")
+    segment = text[start : text.index("\n}", start)]
+    match = re.search(rf"SCOREBOOK_BASE_POINTS\[base\]\?\.{axis} \?\? (\w+)", segment)
     assert match is not None
-    default = int(match.group(1))
-    cases[4] = default
+    const = re.search(rf"const {match.group(1)} = (\d+);", text)
+    assert const is not None
+    points = read_points()
+    index = 0 if axis == "x" else 1
+    cases = {base: points[base][index] for base in (1, 2, 3)}
+    cases[4] = int(const.group(1))
     return cases
 
 
