@@ -10,6 +10,8 @@ import {
 import { defineElement } from './define';
 import styles from './sg-portfolio-chart.css?inline';
 
+const MS_PER_SECOND = 1000;
+
 export interface PortfolioChartPoint {
     time: number;
     value: number;
@@ -61,7 +63,7 @@ export class SgPortfolioChart extends LitElement {
         if (!this.series) return;
         this.series.setData(
             this.points.map((point) => ({
-                time: Math.floor(point.time / 1000) as UTCTimestamp,
+                time: Math.floor(point.time / MS_PER_SECOND) as UTCTimestamp,
                 value: point.value,
             })),
         );
@@ -69,7 +71,7 @@ export class SgPortfolioChart extends LitElement {
         this.gainSeries.applyOptions({ color: this.gainColor() });
         this.gainSeries.setData(
             this.gainPoints.map((point) => ({
-                time: Math.floor(point.time / 1000) as UTCTimestamp,
+                time: Math.floor(point.time / MS_PER_SECOND) as UTCTimestamp,
                 value: point.value,
             })),
         );

@@ -27,6 +27,9 @@ import type {
 import { getAccessToken, refreshTokens } from './auth';
 import { appConfig, resolveApiBase } from './config';
 
+const HTTP_UNAUTHORIZED = 401;
+const REQUEST_TIMEOUT_MS = 20_000;
+
 export class AuthError extends Error {
     constructor() {
         super('Sign in required');
@@ -77,7 +80,7 @@ function withAuth(init: RequestInit | undefined, token: string): RequestInit {
 }
 
 async function throwApiError(res: Response): Promise<never> {
-    if (res.status === 401) {
+    if (res.status === HTTP_UNAUTHORIZED) {
         emitAuthRequired();
         throw new AuthError();
     }
@@ -90,10 +93,10 @@ async function apiFetch(path: string, init?: RequestInit, retried = false): Prom
         emitAuthRequired();
         throw new AuthError();
     }
-    const timeout = AbortSignal.timeout(20_000);
+    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
     const res = await fetch(apiUrl(path), withAuth({ ...init, signal }, token));
-    if (res.status === 401 && !retried) {
+    if (res.status === HTTP_UNAUTHORIZED && !retried) {
         const next = await refreshTokens();
         if (next) return apiFetch(path, init, true);
     }

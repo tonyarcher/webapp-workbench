@@ -13,12 +13,15 @@ export interface SettingsSubmitDetail {
 }
 
 const PROVIDERS = ['yahoo', 'twelvedata', 'alphaVantage'] as const;
+const MAX_SYMBOL_LENGTH = 16;
+const MAX_QUOTE_DELAY_MINUTES = 120;
+const CENTS_PER_DOLLAR = 100;
 
 function isValidProvider(value: string | undefined): boolean {
     if (!value) return false;
     if ((PROVIDERS as readonly string[]).includes(value)) return true;
     const trimmed = value.trim().toUpperCase();
-    return trimmed.length >= 1 && trimmed.length <= 16;
+    return trimmed.length >= 1 && trimmed.length <= MAX_SYMBOL_LENGTH;
 }
 
 function isValidCash(cents: number): boolean {
@@ -26,7 +29,7 @@ function isValidCash(cents: number): boolean {
 }
 
 function isValidDelay(minutes: number): boolean {
-    return Number.isInteger(minutes) && minutes >= 0 && minutes <= 120;
+    return Number.isInteger(minutes) && minutes >= 0 && minutes <= MAX_QUOTE_DELAY_MINUTES;
 }
 
 function isValidSettingsForm(
@@ -59,11 +62,11 @@ export class SgSettingsForm extends LitElement {
     private startDateDraft = '';
 
     private get cashDraft(): string {
-        return this.config !== null ? (this.config.startingCashCents / 100).toString() : '';
+        return this.config !== null ? (this.config.startingCashCents / CENTS_PER_DOLLAR).toString() : '';
     }
 
     private get commissionDraft(): string {
-        return this.config !== null ? (this.config.commissionCentsPerTrade / 100).toString() : '';
+        return this.config !== null ? (this.config.commissionCentsPerTrade / CENTS_PER_DOLLAR).toString() : '';
     }
 
     private get quoteDelayDraft(): string {
@@ -132,9 +135,9 @@ export class SgSettingsForm extends LitElement {
         this.error = undefined;
         if (!this.config) return;
         const { cashInput, provider, dateMs, quoteDelayInput, commissionInput } = this.collectFormValues();
-        const cashCents = Math.round(Number(cashInput) * 100);
+        const cashCents = Math.round(Number(cashInput) * CENTS_PER_DOLLAR);
         const quoteDelayMinutes = Math.round(Number(quoteDelayInput));
-        const commissionCentsPerTrade = Math.round(Number(commissionInput) * 100);
+        const commissionCentsPerTrade = Math.round(Number(commissionInput) * CENTS_PER_DOLLAR);
         this.validateAndEmit(cashCents, dateMs, provider, quoteDelayMinutes, commissionCentsPerTrade);
         this.requestUpdate();
     }

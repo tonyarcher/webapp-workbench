@@ -1,3 +1,6 @@
+const MAX_SYMBOL_LENGTH = 16;
+const DEFAULT_QUOTE_DELAY_MINUTES = 15;
+const MAX_QUOTE_DELAY_MINUTES = 120;
 export const SIDES = ['buy', 'sell', 'short', 'cover'] as const;
 export type Side = (typeof SIDES)[number];
 
@@ -78,7 +81,7 @@ function parseSymbol(raw: unknown): string {
     const s = asString(raw);
     if (s === undefined) throw new Error('invalid symbol');
     const trimmed = s.trim().toUpperCase();
-    if (trimmed.length < 1 || trimmed.length > 16) throw new Error('invalid symbol');
+    if (trimmed.length < 1 || trimmed.length > MAX_SYMBOL_LENGTH) throw new Error('invalid symbol');
     return trimmed;
 }
 
@@ -220,7 +223,9 @@ export function parseGameConfig(raw: unknown): GameConfig {
         startDate: requireInt(raw['startDate'], 'startDate'),
         provider: requireString(raw['provider'], 'provider'),
         quoteDelayMinutes:
-            raw['quoteDelayMinutes'] === undefined ? 15 : requireInt(raw['quoteDelayMinutes'], 'quoteDelayMinutes'),
+            raw['quoteDelayMinutes'] === undefined
+                ? DEFAULT_QUOTE_DELAY_MINUTES
+                : requireInt(raw['quoteDelayMinutes'], 'quoteDelayMinutes'),
         commissionCentsPerTrade:
             raw['commissionCentsPerTrade'] === undefined
                 ? 0
@@ -254,7 +259,10 @@ export function parseUpdateConfigRequest(raw: unknown): UpdateConfigRequest {
 
 function assertUpdateBounds(out: UpdateConfigRequest): void {
     if (out.startingCashCents < 0) throw new Error('invalid startingCashCents');
-    if (out.quoteDelayMinutes !== undefined && (out.quoteDelayMinutes < 0 || out.quoteDelayMinutes > 120))
+    if (
+        out.quoteDelayMinutes !== undefined &&
+        (out.quoteDelayMinutes < 0 || out.quoteDelayMinutes > MAX_QUOTE_DELAY_MINUTES)
+    )
         throw new Error('invalid quoteDelayMinutes');
     if (out.commissionCentsPerTrade !== undefined && out.commissionCentsPerTrade < 0)
         throw new Error('invalid commission');

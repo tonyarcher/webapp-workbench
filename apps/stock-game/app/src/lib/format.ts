@@ -1,5 +1,7 @@
+const CENTS_PER_DOLLAR = 100;
+
 export function fmtMoney(cents: number): string {
-    return (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+    return (cents / CENTS_PER_DOLLAR).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 }
 
 export function fmtMoneySigned(cents: number): string {

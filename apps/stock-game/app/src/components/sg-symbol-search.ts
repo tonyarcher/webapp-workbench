@@ -4,6 +4,8 @@ import type { SymbolSearchResult } from '@stock-game/shared';
 import { defineElement } from './define';
 import styles from './sg-symbol-search.css?inline';
 
+const SEARCH_DEBOUNCE_MS = 300;
+
 export class SgSymbolSearch extends LitElement {
     static override styles = unsafeCSS(styles);
 
@@ -82,7 +84,7 @@ export class SgSymbolSearch extends LitElement {
         if (this.debounce !== undefined) window.clearTimeout(this.debounce);
         this.debounce = window.setTimeout(() => {
             this.dispatch('sg-symbol-search-input', { query: this.value.trim() });
-        }, 300);
+        }, SEARCH_DEBOUNCE_MS);
     }
 
     private onKeydown(event: KeyboardEvent): void {
