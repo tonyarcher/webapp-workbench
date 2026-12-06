@@ -51,6 +51,8 @@ class AiServiceTest {
         return AiService(quotas, config, poster)
     }
 
+    private fun decisionConfig() = AiConfig(provider = "decision", decisionApiKey = "test-key")
+
     private fun ollamaConfig() = AiConfig(provider = "ollama", baseUrl = "http://ollama:11434", model = "qwen3:8b")
 
     @Test
@@ -207,5 +209,96 @@ class AiServiceTest {
         val err = assertFailsWith<ApiException> { AiService(quotas, ollamaConfig(), poster).summarize(uid, null, "x") }
         assertEquals(HttpStatus.TOO_MANY_REQUESTS.value(), err.status.value())
         verify(repo, never()).saveAndFlush(any<AiQuotaEntity>())
+    }
+
+    @Test
+    fun decisionSummarizeSelectsEssentialSentences() {
+        val poster = FakePoster { _, url, _ ->
+            if (url.endsWith("/v1/systemone")) {
+                okJson(
+                    """{"answers":{"sentence_0":{"noul":0.2},"sentence_1":{"noul":0.95},"sentence_2":{"noul":0.7},"sentence_3":{"noul":0.1}}}""",
+                )
+            } else {
+                throw AssertionError("unexpected $url")
+            }
+        }
+        val text =
+            "The city council voted on Tuesday to approve the new transit plan after a long debate in chambers. " +
+                "Officials said the plan will add twelve bus routes across the metro area starting next year. " +
+                "Critics warned the budget leaves little room for road repairs in the outer districts of the city. " +
+                "The mayor promised quarterly public reports on ridership and costs for every new route."
+        val summary = service(decisionConfig(), poster).summarize(uid, "Transit plan", text, SummaryLength.BRIEF)
+        val lines = summary.lines()
+        assertEquals(3, lines.size)
+        assertTrue(lines[0].startsWith("- The city council"), summary)
+        assertTrue(lines[1].startsWith("- Officials said"), summary)
+        assertTrue(lines[2].startsWith("- Critics warned"), summary)
+    }
+
+    @Test
+    fun decisionSummarizeMissingKeyIs503WithoutQuota() {
+        val repo: AiQuotaRepo = mock()
+        whenever(repo.findById(any())).thenReturn(Optional.empty())
+        val quotas = AiQuotaService(repo)
+        quotas.clock = java.time.Clock.fixed(now, java.time.ZoneOffset.UTC)
+        val poster = FakePoster { _, _, _ -> throw AssertionError("no HTTP without a key") }
+        val svc = AiService(quotas, AiConfig(provider = "decision"), poster)
+        val err = assertFailsWith<ApiException> { svc.summarize(uid, "T", "Some body text here for testing") }
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, err.status)
+        verify(repo, never()).save(any())
+    }
+
+    @Test
+    fun decisionStatusProbesModels() {
+        val poster = FakePoster { _, url, _ ->
+            if (url.endsWith("/v1/models")) okJson("{}") else throw AssertionError("unexpected $url")
+        }
+        assertTrue(service(decisionConfig(), poster).status().available)
+    }
+
+    @Test
+    fun decisionSummarizeTinyInputSkipsBackend() {
+        val poster = FakePoster { _, _, _ -> throw AssertionError("no HTTP for tiny input") }
+        val summary = service(decisionConfig(), poster).summarize(uid, null, "Short text.", SummaryLength.BRIEF)
+        assertEquals("Short text.", summary)
+    }
+
+    @Test
+    fun decisionSummarizeFallsBackToFirstSentencesWithoutScores() {
+        val poster = FakePoster { _, url, _ ->
+            if (url.endsWith("/v1/systemone")) okJson("""{"answers":{}}""") else throw AssertionError("unexpected $url")
+        }
+        val text = "Sentence one carries enough detail to pass the candidate length filter surely. " +
+            "Sentence two carries enough detail to pass the candidate length filter surely. " +
+            "Sentence three carries enough detail to pass the candidate length filter surely."
+        val summary = service(decisionConfig(), poster).summarize(uid, null, text, SummaryLength.STANDARD)
+        assertEquals(3, summary.lines().size)
+        assertTrue(summary.startsWith("- Sentence one"), summary)
+    }
+
+    @Test
+    fun decisionSummarizeDeepSelectsTopEightByScore() {
+        val answers = (0..9).associate { i -> "sentence_$i" to mapOf("noul" to i / 10.0) }
+        val poster = FakePoster { _, url, _ ->
+            if (url.endsWith("/v1/systemone")) {
+                okJson("""{"answers":${jsonBody(answers)}}""")
+            } else {
+                throw AssertionError("unexpected $url")
+            }
+        }
+        val text = (1..10).joinToString(" ") { i ->
+            "Sentence number $i carries enough detail to pass the candidate length filter."
+        }
+        val summary = service(decisionConfig(), poster).summarize(uid, "T", text, SummaryLength.DEEP)
+        val lines = summary.lines()
+        assertEquals(8, lines.size)
+        assertTrue(lines[0].contains("number 3"), summary)
+    }
+
+    @Test
+    fun decisionStatusUnavailableWithoutKey() {
+        val poster = FakePoster { _, _, _ -> throw AssertionError("no HTTP without a key") }
+        val status = AiService(AiQuotaService(quotaRepo()), AiConfig(provider = "decision"), poster).status()
+        assertFalse(status.available)
     }
 }
