@@ -66,7 +66,7 @@ export class FrontPage extends HTMLElement {
                 li.appendChild(title);
                 const meta = document.createElement('span');
                 meta.className = 'meta';
-                meta.textContent = `${domainOf(a.link)} · ${formatDate(a.published)} · ${readMinutes(a.content, a.summary)} min`;
+                meta.textContent = `${domainOf(a.link)} · ${formatDate(a.published)} · ${readMinutes(a.content, a.summary, a.bodyWords)} min`;
                 li.appendChild(meta);
                 ul.appendChild(li);
             }

@@ -47,6 +47,7 @@ export interface Article {
     author?: string | undefined;
     summary?: string | undefined;
     content?: string | undefined;
+    bodyWords?: number | undefined;
     published: number;
     fetchedAt: number;
     read: 0 | 1;

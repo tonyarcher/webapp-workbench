@@ -22,6 +22,7 @@ data class ArticleJson(
     val clusterLabel: String? = null,
     val clusterGrowth: Double? = null,
     val affinity: Double? = null,
+    val bodyWords: Int? = null,
 )
 
 data class ArticlePageJson(val items: List<ArticleJson>, val nextCursor: String? = null)

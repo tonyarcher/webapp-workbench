@@ -83,7 +83,7 @@ export class BackgrounderView extends HTMLElement {
                 li.appendChild(title);
                 const meta = document.createElement('span');
                 meta.className = 'meta';
-                meta.textContent = `${readMinutes(a.content, a.summary)} min read`;
+                meta.textContent = `${readMinutes(a.content, a.summary, a.bodyWords)} min read`;
                 li.appendChild(meta);
                 const excerpts = this.highlights[a.id];
                 if (excerpts) {

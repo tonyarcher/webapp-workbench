@@ -63,6 +63,7 @@ class ArticleListQuery(private val em: EntityManager) {
         root.get<Float>("popularity"),
         root.get<Float>("engagement"),
         root.get<Float>("hot"),
+        root.get<Int>("bodyWords"),
     )
 
     private fun orders(cb: CriteriaBuilder, root: Root<ArticleEntity>, sort: Sort): List<Order> = sort.map { o ->

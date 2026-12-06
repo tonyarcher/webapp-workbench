@@ -342,7 +342,7 @@ export class TodayView extends HTMLElement {
         const summary = cleanSummary(article.summary);
         if (summary) copy.appendChild(element('p', 'medium-summary', summary));
         const footer = element('div', 'medium-footer');
-        const minutes = readMinutes(article.content, article.summary);
+        const minutes = readMinutes(article.content, article.summary, article.bodyWords);
         if (minutes > 0) footer.appendChild(element('span', 'read-time', `${minutes} min read`));
         const link = safeHttpUrl(article.link);
         if (link) {

@@ -28,6 +28,7 @@ fun ArticleEntity.toJson(
     clusterLabel = clusterLabel,
     clusterGrowth = clusterGrowth,
     affinity = affinity,
+    bodyWords = bodyWords,
 )
 
 fun ArticleListRow.toJson(
@@ -59,6 +60,7 @@ fun ArticleListRow.toJson(
     clusterLabel = clusterLabel,
     clusterGrowth = clusterGrowth,
     affinity = affinity,
+    bodyWords = bodyWords,
 )
 
 private fun ArticleScoreEntity.toScoresJson(): ArticleScoresJson = ArticleScoresJson(

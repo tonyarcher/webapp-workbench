@@ -250,7 +250,7 @@ export function renderSlideshow(host: SlideshowRenderHost, actions: SlideshowRen
     const progressPct = total > 0 ? Math.round((pos / total) * 100) : 0;
     const link = safeHttpUrl(article.link);
     const video = articleVideo(article);
-    const minutes = readMinutes(article.content, article.summary);
+    const minutes = readMinutes(article.content, article.summary, article.bodyWords);
     const saved = host.savedArticleIds.has(article.id);
 
     const root = el('div', 'slideshow');

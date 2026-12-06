@@ -21,4 +21,5 @@ data class ArticleListRow(
     val popularity: Float,
     val engagement: Float,
     val hot: Float,
+    val bodyWords: Int? = null,
 )

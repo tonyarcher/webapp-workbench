@@ -13,7 +13,7 @@ export function articleKeywords(article: Article): ArticleKeyword[] {
 
 /** Assembled signal labels only; no generated sentence. */
 export function worthMinutesVerdict(article: Article): { verdict: string; why: string } {
-    const minutes = readMinutes(article.content, article.summary);
+    const minutes = readMinutes(article.content, article.summary, article.bodyWords);
     const interest = article.scores?.interest ?? 0;
     const worthy = article.scores?.worthy ?? 0;
     const score = interest * 0.6 + worthy * 0.4;
@@ -34,7 +34,7 @@ export function whyLineFor(result: RowHighlight, keywords: ArticleKeyword[], art
         parts.push(`Jev interest ${Math.round(result.interesting * 100)}%`);
     }
     if (result.spam != null && result.spam >= 0.5) parts.push('looks like boilerplate');
-    const minutes = readMinutes(article?.content ?? '', article?.summary);
+    const minutes = readMinutes(article?.content ?? '', article?.summary, article?.bodyWords);
     if (minutes > 0) parts.push(`${minutes} min read`);
     return parts.join(' · ') || 'selected key excerpts';
 }

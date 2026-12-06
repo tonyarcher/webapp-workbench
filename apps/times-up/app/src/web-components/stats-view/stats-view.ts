@@ -38,7 +38,7 @@ export class StatsView extends HTMLElement {
         return this.articles.filter((a) => a.read === 1);
     }
     private get totalMinutes() {
-        return this.readArticles.reduce((s, a) => s + readMinutes(a.content, a.summary), 0);
+        return this.readArticles.reduce((s, a) => s + readMinutes(a.content, a.summary, a.bodyWords), 0);
     }
     private get finishRate() {
         return this.articles.length ? this.readArticles.length / this.articles.length : 0;

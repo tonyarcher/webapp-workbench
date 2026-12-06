@@ -160,7 +160,8 @@ class FeedDedupService(
     private fun survivorCopy(dup: ArticleEntity, survivorId: UUID, newId: String): ArticleEntity = ArticleEntity(
         id = newId, feedId = survivorId, guid = dup.guid, title = dup.title, link = dup.link,
         normLink = dup.normLink, domain = dup.domain, author = dup.author, summary = dup.summary,
-        excerpt = dup.excerpt, excerptKey = dup.excerptKey, excerptBytes = dup.excerptBytes, image = dup.image,
+        excerpt = dup.excerpt, excerptKey = dup.excerptKey, excerptBytes = dup.excerptBytes,
+        bodyWords = dup.bodyWords, image = dup.image,
         sourceKind = dup.sourceKind, connectorId = dup.connectorId, connectorVersion = dup.connectorVersion,
         canonicalUrl = dup.canonicalUrl, sourceUrl = dup.sourceUrl, fetchMode = dup.fetchMode,
         comments = dup.comments, publishedAt = dup.publishedAt, fetchedAt = dup.fetchedAt,

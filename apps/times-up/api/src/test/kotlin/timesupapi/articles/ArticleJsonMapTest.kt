@@ -24,7 +24,9 @@ class ArticleJsonMapTest {
     fun toJsonMapsReadStarred() {
         val row = article("a1", 3f, 1_700_000_000_000)
         val state = ArticleStateEntity(read = true, starred = true)
+        row.bodyWords = 77
         val json = row.toJson(state)
+        assertEquals(77, json.bodyWords)
         assertEquals("a1", json.id)
         assertEquals(1, json.read)
         assertEquals(true, json.starred)
@@ -74,6 +76,7 @@ class ArticleJsonMapTest {
         assertEquals("https://img/x.png", json.image)
         assertEquals(1, json.read)
         assertNull(json.engagement)
+        assertEquals(1234, json.bodyWords)
     }
 
     private fun listRow(image: String?, engagement: Float) = ArticleListRow(
@@ -94,6 +97,7 @@ class ArticleJsonMapTest {
         popularity = 1f,
         engagement = engagement,
         hot = 2f,
+        bodyWords = 1234,
     )
 
     @Test

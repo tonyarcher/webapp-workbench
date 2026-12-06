@@ -80,7 +80,7 @@ function renderAuthor(a: Article): Node[] {
 }
 
 function renderReadTime(a: Article): Node[] {
-    const minutes = readMinutes(a.content, a.summary);
+    const minutes = readMinutes(a.content, a.summary, a.bodyWords);
     if (minutes <= 0) return [];
     return [el('span', undefined, `${minutes} min read`)];
 }

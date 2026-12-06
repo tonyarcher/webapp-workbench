@@ -313,7 +313,7 @@ function detailMeta(
     coverage?: HTMLElement | null,
 ): HTMLElement {
     const meta = el('div', 'meta');
-    const minutes = readMinutes(article.content, article.summary);
+    const minutes = readMinutes(article.content, article.summary, article.bodyWords);
     const children: Array<Node | null> = [
         showFeed ? feedLabel(feedTitle) : null,
         coverage ?? null,
@@ -368,9 +368,10 @@ export function headlineRowTemplate(
     onStar: (e: Event, article: Article) => void,
     onOpen: (e: MouseEvent, article: Article) => void,
     highlight?: RowHighlightRenderState,
+    excerpt?: string | null,
 ): DocumentFragment {
     const popular = article.popularity >= 4;
-    const minutes = readMinutes(article.content, article.summary);
+    const minutes = readMinutes(article.content, article.summary, article.bodyWords);
     const row = el('div', 'row-top');
     row.dataset['articleId'] = article.id;
     append(
@@ -390,6 +391,7 @@ export function headlineRowTemplate(
     const frag = document.createDocumentFragment();
     append(frag, headsUp(article));
     frag.appendChild(row);
+    append(frag, renderRowExcerpt(excerpt));
     if (highlight?.open) frag.appendChild(renderRowHighlights(highlight));
     return frag;
 }
@@ -440,7 +442,7 @@ export function cardRowTemplate(
     titleRow.appendChild(openButton(article, 'grid-card-title title-open', onOpen));
     body.appendChild(titleRow);
     append(body, renderRowExcerpt(excerpt));
-    const minutes = readMinutes(article.content, article.summary);
+    const minutes = readMinutes(article.content, article.summary, article.bodyWords);
     const meta = el('div', 'meta');
     append(
         meta,
@@ -481,6 +483,7 @@ export function renderHeadlineRow(host: ArticleListRenderHost, article: Article,
         (e, a) => void host.onStar(e, a),
         (e) => host.onRowClick(e, index),
         highlightArgs(host, article.id),
+        host.rowExcerpt(article.id),
     );
 }
 

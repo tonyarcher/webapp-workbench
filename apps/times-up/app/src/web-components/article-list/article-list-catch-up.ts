@@ -17,12 +17,12 @@ export function pickCatchUpKeep(unread: Article[], budget: number): Set<string> 
         const ia = a.scores?.interest ?? 0;
         const ib = b.scores?.interest ?? 0;
         if (ib !== ia) return ib - ia;
-        return readMinutes(a.content, a.summary) - readMinutes(b.content, b.summary);
+        return readMinutes(a.content, a.summary, a.bodyWords) - readMinutes(b.content, b.summary, b.bodyWords);
     });
     let used = 0;
     const keep = new Set<string>();
     for (const a of ranked) {
-        const m = readMinutes(a.content, a.summary) || 1;
+        const m = readMinutes(a.content, a.summary, a.bodyWords) || 1;
         if (used + m <= budget) {
             used += m;
             keep.add(a.id);
