@@ -1,6 +1,11 @@
 import type { MetricId, ParseResult, ParseSkip, Sample } from './types';
 import { KCAL_TO_J, asNumber } from './units';
 
+const MS_PER_SECOND = 1_000;
+const PERCENT = 100;
+const HEX_BYTE_LENGTH = 2;
+const HEX_RADIX = 16;
+
 const SQLITE_MAGIC = 'SQLite format 3';
 const HR_BUCKET_MS = 60_000;
 
@@ -15,7 +20,7 @@ export function looksLikeSqlite(bytes: Uint8Array): boolean {
 export function blobToHex(value: unknown): string {
     if (value instanceof Uint8Array) {
         let out = '';
-        for (const b of value) out += b.toString(16).padStart(2, '0');
+        for (const b of value) out += b.toString(HEX_RADIX).padStart(HEX_BYTE_LENGTH, '0');
         return out;
     }
     return typeof value === 'string' ? value : '';
@@ -39,7 +44,13 @@ interface ColSpec {
 
 /** Health Connect Room stores mass in grams and Energy in small calories. */
 const INSTANT: ColSpec[] = [
-    { table: 'weight_record_table', metric: 'body_mass', valueCol: 'weight', timeCol: 'time', toSi: (g) => g / 1_000 },
+    {
+        table: 'weight_record_table',
+        metric: 'body_mass',
+        valueCol: 'weight',
+        timeCol: 'time',
+        toSi: (g) => g / MS_PER_SECOND,
+    },
     { table: 'height_record_table', metric: 'height', valueCol: 'height', timeCol: 'time', toSi: (m) => m },
     {
         table: 'resting_heart_rate_record_table',
@@ -53,14 +64,14 @@ const INSTANT: ColSpec[] = [
         metric: 'lean_mass',
         valueCol: 'mass',
         timeCol: 'time',
-        toSi: (g) => g / 1_000,
+        toSi: (g) => g / MS_PER_SECOND,
     },
     {
         table: 'body_fat_record_table',
         metric: 'body_fat',
         valueCol: 'percentage',
         timeCol: 'time',
-        toSi: (p) => (p > 1 ? p / 100 : p),
+        toSi: (p) => (p > 1 ? p / PERCENT : p),
     },
     {
         table: 'vo2_max_record_table',
@@ -74,14 +85,14 @@ const INSTANT: ColSpec[] = [
         metric: 'hrv_rmssd',
         valueCol: 'heart_rate_variability_millis',
         timeCol: 'time',
-        toSi: (ms) => ms / 1_000,
+        toSi: (ms) => ms / MS_PER_SECOND,
     },
     {
         table: 'oxygen_saturation_record_table',
         metric: 'oxygen_sat',
         valueCol: 'percentage',
         timeCol: 'time',
-        toSi: (p) => (p > 1 ? p / 100 : p),
+        toSi: (p) => (p > 1 ? p / PERCENT : p),
     },
     {
         table: 'basal_metabolic_rate_record_table',
@@ -100,14 +111,14 @@ const INTERVAL: ColSpec[] = [
         metric: 'energy_total',
         valueCol: 'energy',
         timeCol: 'start_time',
-        toSi: (cal) => (cal / 1_000) * KCAL_TO_J,
+        toSi: (cal) => (cal / MS_PER_SECOND) * KCAL_TO_J,
     },
     {
         table: 'active_calories_burned_record_table',
         metric: 'energy_active',
         valueCol: 'energy',
         timeCol: 'start_time',
-        toSi: (cal) => (cal / 1_000) * KCAL_TO_J,
+        toSi: (cal) => (cal / MS_PER_SECOND) * KCAL_TO_J,
     },
     {
         table: 'floors_climbed_record_table',
@@ -161,7 +172,7 @@ function mapSleep(rows: Record<string, unknown>[]): { samples: Sample[]; skipped
         samples.push({
             metric: 'sleep',
             t: start,
-            valueSi: (end - start) / 1_000,
+            valueSi: (end - start) / MS_PER_SECOND,
             source: 'health-connect',
             originId: originFor(row, 'sleep_session_record_table', start),
         });
@@ -225,7 +236,7 @@ function mapExercise(rows: Record<string, unknown>[]): { samples: Sample[]; skip
         samples.push({
             metric: 'exercise',
             t: start,
-            valueSi: (end - start) / 1_000,
+            valueSi: (end - start) / MS_PER_SECOND,
             source: 'health-connect',
             originId: originFor(row, 'exercise_session_record_table', start),
         });

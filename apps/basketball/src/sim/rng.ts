@@ -1,10 +1,13 @@
+const MULBERRY_INCREMENT = 0x6d2b79f5;
+const UINT32_RANGE = 4294967296;
+const FNV_PRIME = 16777619;
 export function mulberry32(seed: number): () => number {
     let t = seed >>> 0;
     return () => {
-        t += 0x6d2b79f5;
+        t += MULBERRY_INCREMENT;
         let r = Math.imul(t ^ (t >>> 15), 1 | t);
         r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
-        return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+        return ((r ^ (r >>> 14)) >>> 0) / UINT32_RANGE;
     };
 }
 
@@ -12,7 +15,7 @@ export function mixSeed(...parts: number[]): number {
     let hash = 2166136261;
     for (const part of parts) {
         hash ^= part >>> 0;
-        hash = Math.imul(hash, 16777619);
+        hash = Math.imul(hash, FNV_PRIME);
     }
     return hash >>> 0;
 }

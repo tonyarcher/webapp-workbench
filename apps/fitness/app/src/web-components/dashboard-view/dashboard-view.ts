@@ -22,6 +22,8 @@ import type { LatestSample, Profile, RollupRow } from '../../types';
 import '../chart/chart';
 import styles from './dashboard-view.css?inline';
 
+const MS_PER_SECOND = 1_000;
+
 @customElement('ft-dashboard-view')
 export class DashboardView extends LitElement {
     static override styles = unsafeCSS(styles);
@@ -95,7 +97,7 @@ export class DashboardView extends LitElement {
         const bmiPts = bmiSeries(this.pts('body_mass'), this.pts('height'));
         if (bmiPts.length < 2) return;
         tiles.push(html`<div class="tile">
-            <ft-chart .xs=${bmiPts.map((p) => p.t / 1_000)} .ys=${bmiPts.map((p) => p.v)} title="BMI" fmt=""></ft-chart>
+            <ft-chart .xs=${bmiPts.map((p) => p.t / MS_PER_SECOND)} .ys=${bmiPts.map((p) => p.v)} title="BMI" fmt=""></ft-chart>
         </div>`);
     }
 
@@ -103,7 +105,7 @@ export class DashboardView extends LitElement {
         const whtr = whtrSeries(this.pts('waist'), this.pts('height'));
         if (whtr.length < 2) return;
         tiles.push(html`<div class="tile">
-            <ft-chart .xs=${whtr.map((p) => p.t / 1_000)} .ys=${whtr.map((p) => p.v)} title="Waist-to-height" fmt=""></ft-chart>
+            <ft-chart .xs=${whtr.map((p) => p.t / MS_PER_SECOND)} .ys=${whtr.map((p) => p.v)} title="Waist-to-height" fmt=""></ft-chart>
         </div>`);
     }
 
@@ -113,7 +115,7 @@ export class DashboardView extends LitElement {
         const navy = navyBfSeries(sex, this.pts('height'), this.pts('neck'), this.pts('waist'), this.pts('hip'));
         if (navy.length < 2) return;
         tiles.push(html`<div class="tile">
-            <ft-chart .xs=${navy.map((p) => p.t / 1_000)} .ys=${navy.map((p) => p.v)} title="Navy body fat" fmt="%"></ft-chart>
+            <ft-chart .xs=${navy.map((p) => p.t / MS_PER_SECOND)} .ys=${navy.map((p) => p.v)} title="Navy body fat" fmt="%"></ft-chart>
         </div>`);
     }
 

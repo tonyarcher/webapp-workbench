@@ -18,6 +18,8 @@ import type { SeriesOrigin, SeriesResult } from '../../types';
 import '../chart/chart';
 import styles from './chart-view.css?inline';
 
+const ISO_MINUTE_CHARS = 16;
+
 @customElement('ft-chart-view')
 export class ChartView extends LitElement {
     static override styles = unsafeCSS(styles);
@@ -95,7 +97,7 @@ export class ChartView extends LitElement {
                 ${origins.map((row) => {
                     const shown = formatSi(id, row.valueSi, this.display);
                     return html`<tr>
-                        <td>${new Date(row.t).toISOString().slice(0, 16)}</td>
+                        <td>${new Date(row.t).toISOString().slice(0, ISO_MINUTE_CHARS)}</td>
                         <td>${shown.value.toFixed(2)} ${shown.unit}</td>
                         <td>${row.source}</td>
                         <td>

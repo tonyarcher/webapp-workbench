@@ -1,6 +1,8 @@
 import type { RollupRow } from '../types';
 import { formatSi, type DisplayUnit, type MetricId, type Point } from '../core/index.js';
 
+const MS_PER_SECOND = 1_000;
+
 export function rollupPoints(rows: RollupRow[], metric: string, kind: 'avg' | 'sum'): Point[] {
     const out: Point[] = [];
     for (const row of rows) {
@@ -22,7 +24,7 @@ export function displaySeries(
     let fmt = '';
     for (const p of points) {
         const shown = formatSi(metric, p.v, display);
-        xs.push(p.t / 1_000);
+        xs.push(p.t / MS_PER_SECOND);
         ys.push(shown.value);
         fmt = shown.unit;
     }

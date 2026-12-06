@@ -1,5 +1,8 @@
 import type { Point } from './types';
 
+const NEXT_BUCKET_OFFSET = 3;
+const MIN_LTTB_POINTS = 3;
+
 function average(points: Point[]): Point {
     if (!points.length) return { t: 0, v: 0 };
     let t = 0;
@@ -30,7 +33,7 @@ function selectNext(points: Point[], a: number, i: number, bucketSize: number, l
     const rangeStart = Math.floor((i + 1) * bucketSize) + 1;
     const rangeEnd = Math.min(Math.floor((i + 2) * bucketSize) + 1, points.length);
     const avgStart = Math.floor((i + 2) * bucketSize) + 1;
-    const avgEnd = Math.min(Math.floor((i + 3) * bucketSize) + 1, points.length);
+    const avgEnd = Math.min(Math.floor((i + NEXT_BUCKET_OFFSET) * bucketSize) + 1, points.length);
     const pointA = points[a];
     if (!pointA) return null;
     const avgPts = points.slice(avgStart, avgEnd);
@@ -47,7 +50,7 @@ function selectNext(points: Point[], a: number, i: number, bucketSize: number, l
  * If `limit` >= data length, returns a copy.
  */
 export function downsampleLttb(points: Point[], limit: number): Point[] {
-    if (limit < 3 || points.length <= limit) return points.slice();
+    if (limit < MIN_LTTB_POINTS || points.length <= limit) return points.slice();
     const first = points[0];
     const last = points[points.length - 1];
     if (!first || !last) return [];

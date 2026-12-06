@@ -1,3 +1,8 @@
+const SHOT_DELAY_MS = 2200;
+const FREE_THROW_DELAY_MS = 1400;
+const PERIOD_END_DELAY_MS = 900;
+const MIN_PLAYBACK_DELAY_MS = 80;
+
 export const SPEED_OPTIONS = [
     { label: '1x', value: 1 },
     { label: '2x', value: 2 },
@@ -10,11 +15,11 @@ export const SPEED_OPTIONS = [
 export function delayForPlay(type: string, speed: number, animations: boolean): number {
     if (speed <= 0) return 0;
     let base = 1600;
-    if (type === 'shot') base = 2200;
-    else if (type === 'free_throw') base = 1400;
-    else if (type === 'period_end') base = 900;
+    if (type === 'shot') base = SHOT_DELAY_MS;
+    else if (type === 'free_throw') base = FREE_THROW_DELAY_MS;
+    else if (type === 'period_end') base = PERIOD_END_DELAY_MS;
     const ms = base / speed;
-    if (!animations) return Math.min(ms, 80);
+    if (!animations) return Math.min(ms, MIN_PLAYBACK_DELAY_MS);
     return ms;
 }
 

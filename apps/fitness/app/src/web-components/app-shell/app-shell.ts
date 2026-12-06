@@ -9,11 +9,14 @@ import '../measure-view/measure-view';
 import '../chart-view/chart-view';
 import styles from './app-shell.css?inline';
 
+const CHARTS_PREFIX = 'charts/';
+
 const NAV: View[] = ['dashboard', 'import', 'lifts', 'measure'];
 
 function parseHash(): { view: View; metric: string } {
     const raw = location.hash.replace(/^#\/?/, '');
-    if (raw.startsWith('charts/')) return { view: 'chart', metric: decodeURIComponent(raw.slice(7)) };
+    if (raw.startsWith(CHARTS_PREFIX))
+        return { view: 'chart', metric: decodeURIComponent(raw.slice(CHARTS_PREFIX.length)) };
     if (NAV.includes(raw as View)) return { view: raw as View, metric: '' };
     return { view: 'dashboard', metric: '' };
 }

@@ -14,6 +14,8 @@ import {
 import type { ClockStamp, GameState } from '../../core/index.js';
 import styles from './scorebug.css?inline';
 
+const LOW_SHOT_CLOCK_THRESHOLD = 5;
+
 @customElement('bball-scorebug')
 export class Scorebug extends LitElement {
     static override styles = unsafeCSS(styles);
@@ -133,7 +135,7 @@ export class Scorebug extends LitElement {
             <div class="mid">
                 <div class="period">${periodLabel(this.engine.clock.period, regulationPeriods)}</div>
                 <button class="clock-btn" @click=${this.toggle}>${formatClock(this.engine.clock.gameClockSeconds)}</button>
-                <div class=${shot <= 5 ? 'shot low' : 'shot'}>${formatShotClock(shot)}</div>
+                <div class=${shot <= LOW_SHOT_CLOCK_THRESHOLD ? 'shot low' : 'shot'}>${formatShotClock(shot)}</div>
                 <div class="bonus">${bonusLabel(bonusAway, bonusHome)}</div>
             </div>
         `;

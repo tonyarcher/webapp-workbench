@@ -6,6 +6,8 @@ import { postImport } from '../../services/api';
 import { parseHealthConnectSqliteFile } from '../../services/health-connect-db';
 import styles from './import-view.css?inline';
 
+const SKIPPED_PREVIEW_LIMIT = 30;
+
 const CHUNK = 500;
 
 @customElement('ft-import-view')
@@ -83,7 +85,7 @@ export class ImportView extends LitElement {
         const skipped = this.result?.skipped ?? [];
         if (!skipped.length) return html``;
         return html`<ul class="skipped">
-            ${skipped.slice(0, 30).map((s) => html`<li>${s.reason}: ${s.line}</li>`)}
+            ${skipped.slice(0, SKIPPED_PREVIEW_LIMIT).map((s) => html`<li>${s.reason}: ${s.line}</li>`)}
         </ul>`;
     }
 

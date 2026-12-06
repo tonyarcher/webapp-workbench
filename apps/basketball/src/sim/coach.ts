@@ -3,6 +3,12 @@ import type { GameState, TeamId } from '../core/index.js';
 import { chance, pickIndex } from './rng';
 import type { SimRatings } from './types';
 
+const THREE_POINT_SKILL_SCALE = 220;
+const SHOOTING_SKILL_SCALE = 180;
+const ASSIST_BASE_CHANCE = 0.25;
+const PLAYMAKING_SKILL_SCALE = 250;
+const SUBSTITUTION_CHANCE = 0.04;
+
 export type ShotZone = 'paint' | 'mid' | 'three';
 
 const DEFAULT: SimRatings = {
@@ -60,17 +66,17 @@ export function pickPasser(
 }
 
 export function pickZone(random: () => number, ratings: SimRatings): ShotZone {
-    if (chance(random, ratings.three / 220)) return 'three';
-    if (chance(random, ratings.shooting / 180)) return 'mid';
+    if (chance(random, ratings.three / THREE_POINT_SKILL_SCALE)) return 'three';
+    if (chance(random, ratings.shooting / SHOOTING_SKILL_SCALE)) return 'mid';
     return 'paint';
 }
 
 export function shouldAssist(random: () => number, passer: SimRatings): boolean {
-    return chance(random, 0.25 + passer.playmaking / 250);
+    return chance(random, ASSIST_BASE_CHANCE + passer.playmaking / PLAYMAKING_SKILL_SCALE);
 }
 
 export function shouldSub(game: GameState, team: TeamId, random: () => number): { outId: string; inId: string } | null {
-    if (!chance(random, 0.04)) return null;
+    if (!chance(random, SUBSTITUTION_CHANCE)) return null;
     const side = team === 'home' ? game.home : game.away;
     const bench = side.roster.map((p) => p.id).filter((id) => !isOnCourt(side.onCourt, id));
     if (bench.length === 0) return null;

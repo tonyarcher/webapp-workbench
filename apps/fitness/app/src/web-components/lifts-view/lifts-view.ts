@@ -18,6 +18,8 @@ import { fetchProfile, saveProfile } from '../../services/api';
 import type { Profile } from '../../types';
 import styles from './lifts-view.css?inline';
 
+const PERCENT = 100;
+
 @customElement('ft-lifts-view')
 export class LiftsView extends LitElement {
     static override styles = unsafeCSS(styles);
@@ -110,7 +112,7 @@ export class LiftsView extends LitElement {
         const load = this.display === 'lb' ? `${Math.round(kgToLb(s.weightKg))} lb` : `${s.weightKg} kg`;
         return html`<tr>
             <td>${s.slot}</td>
-            <td>${Math.round(s.pct * 100)}</td>
+            <td>${Math.round(s.pct * PERCENT)}</td>
             <td>${s.reps}${s.amrap ? '+' : ''}</td>
             <td>${load}</td>
             <td>${plates.plates.join(' + ') || 'bar'}</td>
