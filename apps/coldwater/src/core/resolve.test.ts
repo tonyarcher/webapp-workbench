@@ -3,6 +3,10 @@ import { availableActionsFor, relationshipFor, resolveEncounter } from './resolv
 import { encounterById, speciesById } from './data';
 import type { Action, EncounterId, SpeciesId } from './types';
 
+const HIGH_RANDOM = 0.99;
+const MID_RANDOM = 0.5;
+const EXPECTED_SCORE = 5;
+
 function resolve(speciesId: SpeciesId, encounterId: EncounterId, action: Action, roll = 0) {
     return resolveEncounter(speciesId, encounterId, action, roll);
 }
@@ -11,12 +15,12 @@ describe('encounter resolution', () => {
     it('lets a walleye eat a chub when the roll is good', () => {
         const result = resolve('walleye', 'chub', 'eat', 0);
         expect(result.tone).toBe('good');
-        expect(result.points).toBe(5);
+        expect(result.points).toBe(EXPECTED_SCORE);
         expect(result.survived).toBe(true);
     });
 
     it('lets a chub escape now and then', () => {
-        const result = resolve('walleye', 'chub', 'eat', 0.99);
+        const result = resolve('walleye', 'chub', 'eat', HIGH_RANDOM);
         expect(result.tone).toBe('neutral');
         expect(result.points).toBe(0);
         expect(result.title).toContain('slips away');
@@ -58,7 +62,7 @@ describe('encounter resolution', () => {
 
     it('lets a fish chase off a predator only rarely', () => {
         expect(resolve('walleye', 'otter', 'chase', 0)).toMatchObject({ tone: 'good', survived: true });
-        expect(resolve('walleye', 'otter', 'chase', 0.5)).toMatchObject({ tone: 'fatal', survived: false });
+        expect(resolve('walleye', 'otter', 'chase', MID_RANDOM)).toMatchObject({ tone: 'fatal', survived: false });
     });
 
     it('does not reward chasing prey', () => {

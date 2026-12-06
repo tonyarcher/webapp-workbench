@@ -4,6 +4,9 @@ import { chooseAction, currentSpecies, startRun } from '../../core/game';
 import type { Action, RunState } from '../../core/types';
 import { CwGameScreen } from './game-screen';
 
+const TEST_SEED = 7;
+const EXPECTED_ACTION_COUNT = 5;
+
 async function mount(run: RunState): Promise<CwGameScreen> {
     const element = new CwGameScreen();
     element.run = run;
@@ -22,17 +25,17 @@ beforeEach(() => {
 
 describe('game screen', () => {
     it('shows the current fish, encounter, and available moves', async () => {
-        const element = await mount(atEncounter(startRun('practice', 'walleye', 7), 'chub'));
+        const element = await mount(atEncounter(startRun('practice', 'walleye', TEST_SEED), 'chub'));
         expect(element.renderRoot.querySelector('h1')?.textContent).toBe('Walleye');
         expect(element.renderRoot.textContent).toContain('A chub nips at something in the shallows.');
         const actions = Array.from(element.renderRoot.querySelectorAll('.action')).map((action) => action.textContent);
-        expect(actions).toHaveLength(5);
+        expect(actions).toHaveLength(EXPECTED_ACTION_COUNT);
         expect(actions[0]).toContain('Eat');
         expect(actions[4]).toContain('Deep escape');
     });
 
     it('emits the selected action', async () => {
-        const element = await mount(atEncounter(startRun('practice', 'walleye', 7), 'chub'));
+        const element = await mount(atEncounter(startRun('practice', 'walleye', TEST_SEED), 'chub'));
         const actions: Action[] = [];
         element.addEventListener('choose-action', (event) => actions.push((event as CustomEvent<Action>).detail));
         const first = element.renderRoot.querySelector<HTMLButtonElement>('.action');
@@ -41,7 +44,7 @@ describe('game screen', () => {
     });
 
     it('shows a resolved outcome and continues', async () => {
-        const run = chooseAction(atEncounter(startRun('practice', 'walleye', 7), 'chub'), 'eat', 0);
+        const run = chooseAction(atEncounter(startRun('practice', 'walleye', TEST_SEED), 'chub'), 'eat', 0);
         const element = await mount(run);
         expect(element.renderRoot.querySelector('.outcome h2')?.textContent).toBe('Caught it');
         expect(element.renderRoot.textContent).toContain('+5 points');
@@ -54,7 +57,7 @@ describe('game screen', () => {
     });
 
     it('shows a fatal outcome and offers a restart', async () => {
-        const run = chooseAction(atEncounter(startRun('practice', 'walleye', 7), 'otter'), 'ignore', 0);
+        const run = chooseAction(atEncounter(startRun('practice', 'walleye', TEST_SEED), 'otter'), 'ignore', 0);
         const element = await mount(run);
         expect(element.renderRoot.querySelector('.outcome h2')?.textContent).toBe('It closed in');
         expect(element.renderRoot.textContent).toContain('The lake does not keep score');
@@ -67,7 +70,7 @@ describe('game screen', () => {
     });
 
     it('hides the name and shows a timer in points mode', async () => {
-        const run = startRun('points', 'walleye', 7);
+        const run = startRun('points', 'walleye', TEST_SEED);
         const element = await mount(run);
         expect(element.renderRoot.querySelector('h1')?.textContent).toBe('Unidentified fish');
         expect(element.renderRoot.querySelector('[role="progressbar"]')).not.toBeNull();
@@ -84,35 +87,35 @@ describe('game screen', () => {
     });
 
     it('shows the fish name after a points outcome', async () => {
-        const run = chooseAction(atEncounter(startRun('points', 'walleye', 7), 'chub'), 'eat', 0);
+        const run = chooseAction(atEncounter(startRun('points', 'walleye', TEST_SEED), 'chub'), 'eat', 0);
         const element = await mount(run);
         expect(element.renderRoot.querySelector('h1')).not.toBeNull();
         expect(element.renderRoot.textContent).not.toContain('Unknown');
     });
 
     it('shows negative and zero score changes', async () => {
-        const bad = chooseAction(atEncounter(startRun('practice', 'walleye', 7), 'algae'), 'eat', 0);
+        const bad = chooseAction(atEncounter(startRun('practice', 'walleye', TEST_SEED), 'algae'), 'eat', 0);
         const badElement = await mount(bad);
         expect(badElement.renderRoot.textContent).toContain('-4 points');
         badElement.remove();
 
-        const flat = chooseAction(atEncounter(startRun('practice', 'walleye', 7), 'chub'), 'chase', 0);
+        const flat = chooseAction(atEncounter(startRun('practice', 'walleye', TEST_SEED), 'chub'), 'chase', 0);
         const flatElement = await mount(flat);
         expect(flatElement.renderRoot.textContent).toContain('No score change');
     });
 
     it('shows a surface-and-deep fish and a points-mode final score', async () => {
-        const chub = await mount(startRun('practice', 'chub', 7));
+        const chub = await mount(startRun('practice', 'chub', TEST_SEED));
         expect(chub.renderRoot.textContent).toContain('Surface and deep water');
         chub.remove();
 
-        const dead = chooseAction(atEncounter(startRun('points', 'walleye', 7), 'otter'), 'ignore', 0);
+        const dead = chooseAction(atEncounter(startRun('points', 'walleye', TEST_SEED), 'otter'), 'ignore', 0);
         const element = await mount(dead);
         expect(element.renderRoot.textContent).toContain('Final score:');
     });
 
     it('sets the swimming and breathing state before a choice', async () => {
-        const element = await mount(atEncounter(startRun('practice', 'walleye', 7), 'chub'));
+        const element = await mount(atEncounter(startRun('practice', 'walleye', TEST_SEED), 'chub'));
         const player = element.renderRoot.querySelector<HTMLElement>('.player');
         const encounter = element.renderRoot.querySelector<HTMLElement>('.encounter');
         const playerArt = player?.querySelector('cw-fish-art');
@@ -127,7 +130,7 @@ describe('game screen', () => {
     });
 
     it('adds a big gulp state for the largest legal meal', async () => {
-        const run = chooseAction(atEncounter(startRun('practice', 'mackinaw', 7), 'walleye'), 'eat', 0);
+        const run = chooseAction(atEncounter(startRun('practice', 'mackinaw', TEST_SEED), 'walleye'), 'eat', 0);
         const element = await mount(run);
         const player = element.renderRoot.querySelector<HTMLElement>('.player');
         const encounter = element.renderRoot.querySelector<HTMLElement>('.encounter');
@@ -142,7 +145,7 @@ describe('game screen', () => {
     });
 
     it('shows the fatal attack state', async () => {
-        const run = chooseAction(atEncounter(startRun('practice', 'walleye', 7), 'otter'), 'ignore', 0);
+        const run = chooseAction(atEncounter(startRun('practice', 'walleye', TEST_SEED), 'otter'), 'ignore', 0);
         const element = await mount(run);
         expect(element.renderRoot.querySelector('.scene')?.classList.contains('scene-fatal')).toBe(true);
         expect(element.renderRoot.querySelector('.player')?.classList.contains('hit')).toBe(true);
@@ -151,7 +154,7 @@ describe('game screen', () => {
     });
 
     it('keeps food still while the player nibbles', async () => {
-        const run = chooseAction(atEncounter(startRun('practice', 'chub', 7), 'algae'), 'eat', 0);
+        const run = chooseAction(atEncounter(startRun('practice', 'chub', TEST_SEED), 'algae'), 'eat', 0);
         const element = await mount(run);
         expect(element.renderRoot.querySelector('.encounter cw-fish-art')?.getAttribute('motion')).toBe('still');
         expect(element.renderRoot.querySelector('.encounter cw-fish-art')?.getAttribute('mouth')).toBe('shut');

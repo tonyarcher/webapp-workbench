@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+const MOUTH_CENTER_X = 119;
+const VIEWBOX_WIDTH_PX = 160;
+const SWALLOWED_WIDTH_MAX_PX = 30;
+const MOUTH_ALIGNMENT_TOLERANCE_PX = 3;
+
 test('a practice run moves from the menu through a turn', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: /Mackinaw/ }).click();
@@ -103,7 +108,7 @@ for (const viewport of SCENE_VIEWPORTS) {
                 const box = await page.locator('.encounter').boundingBox();
                 return box?.width ?? Number.POSITIVE_INFINITY;
             })
-            .toBeLessThan(30);
+            .toBeLessThan(SWALLOWED_WIDTH_MAX_PX);
 
         const scene = await page.locator('.scene').boundingBox();
         const player = await page.locator('.player').boundingBox();
@@ -113,9 +118,9 @@ for (const viewport of SCENE_VIEWPORTS) {
         expect(encounter).not.toBeNull();
         if (!scene || !player || !encounter) return;
 
-        const mouthX = player.x + player.width * (119 / 160);
+        const mouthX = player.x + player.width * (MOUTH_CENTER_X / VIEWBOX_WIDTH_PX);
         const encounterCenterX = encounter.x + encounter.width / 2;
-        expect(Math.abs(encounterCenterX - mouthX)).toBeLessThan(3);
+        expect(Math.abs(encounterCenterX - mouthX)).toBeLessThan(MOUTH_ALIGNMENT_TOLERANCE_PX);
         expect(encounter.x).toBeGreaterThanOrEqual(scene.x);
         expect(encounter.y).toBeGreaterThanOrEqual(scene.y);
         expect(encounter.x + encounter.width).toBeLessThanOrEqual(scene.x + scene.width - 1);

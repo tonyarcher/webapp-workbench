@@ -2,6 +2,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readHighScore, writeHighScore } from './high-score';
 
+const FIRST_SCORE = 120;
+const BEST_SCORE = 240;
+const LOWER_SCORE = 80;
+
 beforeEach(() => {
     window.localStorage.clear();
     vi.restoreAllMocks();
@@ -13,11 +17,11 @@ describe('high score', () => {
     });
 
     it('keeps the best score only', () => {
-        writeHighScore(120);
-        writeHighScore(80);
-        expect(readHighScore()).toBe(120);
-        writeHighScore(240);
-        expect(readHighScore()).toBe(240);
+        writeHighScore(FIRST_SCORE);
+        writeHighScore(LOWER_SCORE);
+        expect(readHighScore()).toBe(FIRST_SCORE);
+        writeHighScore(BEST_SCORE);
+        expect(readHighScore()).toBe(BEST_SCORE);
     });
 
     it('ignores bad stored values', () => {

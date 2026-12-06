@@ -5,6 +5,11 @@ import { startRun } from '../../core/game';
 import type { Mode, RunState, SpeciesId } from '../../core/types';
 import { CwAppShell } from './app-shell';
 
+const MAX_RENDER_ATTEMPTS = 20;
+const TEST_SEED = 7;
+const DEAD_RUN_SCORE = 42;
+const TIMER_JUMP_MS = 11_000;
+
 async function settle(element: CwAppShell): Promise<void> {
     await element.updateComplete;
     for (let pass = 0; pass < 2; pass += 1) {
@@ -16,7 +21,7 @@ async function settle(element: CwAppShell): Promise<void> {
 
 /** Poll on real timers, for assertions that depend on a child's first paint. */
 async function until<T>(get: () => T | null, message: string): Promise<T> {
-    for (let attempt = 0; attempt < 20; attempt += 1) {
+    for (let attempt = 0; attempt < MAX_RENDER_ATTEMPTS; attempt += 1) {
         const value = get();
         if (value !== null) return value;
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -209,7 +214,7 @@ describe('app shell', () => {
         start(element, 'practice');
         await settle(element);
         const internals = element as unknown as { run: RunState };
-        internals.run = { ...startRun('practice', 'walleye', 7), phase: 'dead', score: 42 };
+        internals.run = { ...startRun('practice', 'walleye', TEST_SEED), phase: 'dead', score: DEAD_RUN_SCORE };
         element.renderRoot
             .querySelector('cw-game-screen')
             ?.dispatchEvent(new CustomEvent('continue-run', { bubbles: true, composed: true }));
@@ -232,7 +237,7 @@ describe('app shell', () => {
             const element = await mount();
             start(element, 'points');
             await settle(element);
-            vi.advanceTimersByTime(11_000);
+            vi.advanceTimersByTime(TIMER_JUMP_MS);
             await settle(element);
             expect(game(element)?.querySelector('.outcome')).not.toBeNull();
             element.remove();

@@ -14,18 +14,29 @@ import { SPECIES_LIST, speciesById } from './data';
 import { randomAt } from './rng';
 import type { EncounterId, RunState } from './types';
 
+const TEST_SEED = 7;
+const ALT_TEST_SEED = 123;
+const NEIGHBOR_TEST_SEED = 124;
+const CHUB_POINTS_SEED = 99;
+const WALLEYE_POINTS_SEED = 42;
+const RNG_TEST_INDEX = 4;
+const EXPECTED_RESOLVED_SCORE = 5;
+const SEED_SEARCH_LIMIT = 100;
+const PARTIAL_TICK_MS = 250;
+const EXPECTED_ALGAE_POINTS = -4;
+
 function atEncounter(state: RunState, encounterId: EncounterId): RunState {
     return { ...state, encounterId };
 }
 
 function resolvedAt(encounterId: EncounterId, mode: 'practice' | 'points' = 'practice'): RunState {
-    const base = startRun(mode, 'walleye', 7);
+    const base = startRun(mode, 'walleye', TEST_SEED);
     return chooseAction(atEncounter(base, encounterId), 'ignore', 0);
 }
 
 describe('run state', () => {
     it('starts a practice run with the chosen fish', () => {
-        const run = startRun('practice', 'walleye', 123);
+        const run = startRun('practice', 'walleye', ALT_TEST_SEED);
         expect(run.mode).toBe('practice');
         expect(run.speciesId).toBe('walleye');
         expect(run.phase).toBe('choosing');
@@ -37,16 +48,16 @@ describe('run state', () => {
     });
 
     it('picks a real fish for a points run', () => {
-        const run = startRun('points', 'chub', 99);
+        const run = startRun('points', 'chub', CHUB_POINTS_SEED);
         expect(SPECIES_LIST.map((species) => species.id)).toContain(run.speciesId);
         expect(run.mode).toBe('points');
     });
 
     it('resolves an action and scores it', () => {
-        const run = atEncounter(startRun('practice', 'walleye', 7), 'chub');
+        const run = atEncounter(startRun('practice', 'walleye', TEST_SEED), 'chub');
         const resolved = chooseAction(run, 'eat', 0);
         expect(resolved.phase).toBe('resolved');
-        expect(resolved.score).toBe(5);
+        expect(resolved.score).toBe(EXPECTED_RESOLVED_SCORE);
         expect(resolved.timeLeftMs).toBe(0);
         expect(resolved.outcome?.tone).toBe('good');
         expect(resolved.outcome?.action).toBe('eat');
@@ -54,7 +65,7 @@ describe('run state', () => {
     });
 
     it('ends the run when a predator wins', () => {
-        const run = atEncounter(startRun('practice', 'walleye', 7), 'otter');
+        const run = atEncounter(startRun('practice', 'walleye', TEST_SEED), 'otter');
         const dead = chooseAction(run, 'ignore', 0);
         expect(dead.phase).toBe('dead');
         expect(dead.outcome?.survived).toBe(false);
@@ -62,7 +73,7 @@ describe('run state', () => {
     });
 
     it('does not allow a mackinaw to choose a shallow escape', () => {
-        const run = atEncounter(startRun('practice', 'mackinaw', 7), 'chub');
+        const run = atEncounter(startRun('practice', 'mackinaw', TEST_SEED), 'chub');
         expect(availableActions(run)).toEqual(['eat', 'chase', 'ignore', 'deep']);
         expect(chooseAction(run, 'shallow', 0)).toBe(run);
     });
@@ -82,7 +93,7 @@ describe('run state', () => {
     });
 
     it('keeps the same fish in practice mode', () => {
-        let run = atEncounter(startRun('practice', 'walleye', 7), 'chub');
+        let run = atEncounter(startRun('practice', 'walleye', TEST_SEED), 'chub');
         for (let index = 0; index < ENCOUNTERS_PER_FISH; index += 1) {
             run = continueRun(chooseAction(atEncounter(run, 'chub'), 'eat', 0));
         }
@@ -91,7 +102,7 @@ describe('run state', () => {
     });
 
     it('rotates to a different fish after five encounters in points mode', () => {
-        let run = atEncounter(startRun('points', 'walleye', 42), 'chub');
+        let run = atEncounter(startRun('points', 'walleye', WALLEYE_POINTS_SEED), 'chub');
         const firstSpecies = run.speciesId;
         for (let index = 0; index < ENCOUNTERS_PER_FISH; index += 1) {
             run = continueRun(chooseAction(atEncounter(run, 'chub'), 'eat', 0));
@@ -108,7 +119,7 @@ describe('run state', () => {
         // outgoing fish, so a reused bag is distinguishable from a rebuilt one.
         const base = startRun('points', 'walleye', 0);
         let next: RunState | null = null;
-        for (let seed = 0; seed < 100 && next === null; seed += 1) {
+        for (let seed = 0; seed < SEED_SEARCH_LIMIT && next === null; seed += 1) {
             const readyToRotate: RunState = {
                 ...base,
                 seed,
@@ -132,9 +143,9 @@ describe('run state', () => {
     });
 
     it('ticks a points clock down and resolves at zero', () => {
-        const run = startRun('points', 'walleye', 7);
-        const partially = tick(run, 250);
-        expect(partially.timeLeftMs).toBe(POINTS_TIME_MS - 250);
+        const run = startRun('points', 'walleye', TEST_SEED);
+        const partially = tick(run, PARTIAL_TICK_MS);
+        expect(partially.timeLeftMs).toBe(POINTS_TIME_MS - PARTIAL_TICK_MS);
         const expired = tick(partially, POINTS_TIME_MS);
         expect(expired.phase === 'resolved' || expired.phase === 'dead').toBe(true);
         expect(expired.timeLeftMs).toBe(0);
@@ -142,24 +153,24 @@ describe('run state', () => {
     });
 
     it('does not tick practice mode or a resolved run', () => {
-        const practice = startRun('practice', 'walleye', 7);
-        expect(tick(practice, 250)).toBe(practice);
+        const practice = startRun('practice', 'walleye', TEST_SEED);
+        expect(tick(practice, PARTIAL_TICK_MS)).toBe(practice);
         const resolved = resolvedAt('chub');
-        expect(tick(resolved, 250)).toBe(resolved);
+        expect(tick(resolved, PARTIAL_TICK_MS)).toBe(resolved);
         expect(tick(practice, 0)).toBe(practice);
     });
 
     it('keeps scores non-negative', () => {
-        const run = atEncounter(startRun('practice', 'walleye', 7), 'algae');
+        const run = atEncounter(startRun('practice', 'walleye', TEST_SEED), 'algae');
         const resolved = chooseAction(run, 'eat', 0);
         expect(resolved.score).toBe(0);
-        expect(resolved.outcome?.points).toBe(-4);
+        expect(resolved.outcome?.points).toBe(EXPECTED_ALGAE_POINTS);
     });
 
     it('uses a stable seeded roll', () => {
-        expect(randomAt(123, 4)).toBe(randomAt(123, 4));
-        expect(randomAt(123, 4)).toBeGreaterThanOrEqual(0);
-        expect(randomAt(123, 4)).toBeLessThan(1);
-        expect(randomAt(123, 4)).not.toBe(randomAt(124, 4));
+        expect(randomAt(ALT_TEST_SEED, RNG_TEST_INDEX)).toBe(randomAt(ALT_TEST_SEED, RNG_TEST_INDEX));
+        expect(randomAt(ALT_TEST_SEED, RNG_TEST_INDEX)).toBeGreaterThanOrEqual(0);
+        expect(randomAt(ALT_TEST_SEED, RNG_TEST_INDEX)).toBeLessThan(1);
+        expect(randomAt(ALT_TEST_SEED, RNG_TEST_INDEX)).not.toBe(randomAt(NEIGHBOR_TEST_SEED, RNG_TEST_INDEX));
     });
 });
