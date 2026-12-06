@@ -22,7 +22,7 @@ import {
     useServerNote,
 } from './article-view-notes';
 import { fetchArticleCluster } from '../../services/api-clusters';
-import type { Article, Board, RowHighlight } from '../../types';
+import type { Article, AskResult, Board, RowHighlight } from '../../types';
 import { stripTags } from '../../util';
 import { articleKeywords } from './article-view-helpers';
 import { recordUsage } from '../../services/usage';
@@ -45,6 +45,7 @@ import {
     buildContentNodes,
 } from './article-view-content';
 import { buildProvenance as buildProvenanceNodes } from './article-view-provenance';
+import { buildCompanion as buildCompanionNodes } from './article-view-companion';
 import { buildTermsSection } from './article-view-terms';
 import { ArticleClusterState, buildClusterLine } from './article-view-cluster';
 import {
@@ -63,6 +64,7 @@ import {
     refreshKeyLines as refreshKeyLinesAction,
     ensureRichContent as ensureRichContentAction,
     refreshProvenanceAction,
+    toggleCompanionAction,
     toggleEvidencePicker as toggleEvidencePickerAction,
     pinEvidenceToBoard as pinEvidenceToBoardAction,
     resetArticleTransientState as resetArticleTransientStateAction,
@@ -117,6 +119,10 @@ export class ArticleView extends HTMLElement {
     /** Extractive evidence for the open article; loaded on article change. */
     provenance: ArticleProvenance | null = null;
     provenanceLoading = false;
+    companionOpen = false;
+    companionLoading = false;
+    companionResults: AskResult[] | null = null;
+    companionError: string | null = null;
     explainedTerm: string | null = null;
     termHits: GlossaryHit[] = [];
     termLoading = false;
@@ -304,9 +310,7 @@ export class ArticleView extends HTMLElement {
         applyArticleReaderMode(this.article);
     }
 
-    private refreshArticleNote(): Promise<void> {
-        return refreshArticleNoteAction(this as never);
-    }
+    private refreshArticleNote = (): Promise<void> => refreshArticleNoteAction(this as never);
 
     onArticleNoteInput = (value: string): void => {
         this.articleNoteBody = value;
@@ -324,9 +328,7 @@ export class ArticleView extends HTMLElement {
         void saveArticleNoteNow(this as never, this.articleNoteConflictUpdatedAt);
     };
 
-    private refreshProvenance(): Promise<void> {
-        return refreshProvenanceAction(this as never);
-    }
+    private refreshProvenance = (): Promise<void> => refreshProvenanceAction(this as never);
 
     private async refreshCluster(): Promise<void> {
         const id = this.article?.id;
@@ -364,6 +366,10 @@ export class ArticleView extends HTMLElement {
     private onSelectionChange = (): void => onSelectionChangeAction(this as never);
 
     onCopyProvenance = (): void => copyProvenanceAction(this as never);
+
+    onToggleCompanion = (): void => toggleCompanionAction(this as never);
+
+    onOpenCompanionResult = (result: AskResult): void => this.openClusterMember(result.articleId);
 
     /** Rebuild the whole view from current state. */
     private paint(): void {
@@ -405,6 +411,7 @@ export class ArticleView extends HTMLElement {
         appendAll(bodyDiv, this.buildKeyLines());
         appendAll(bodyDiv, buildContentNodes(a, body, video, this.bodyLoading));
         appendAll(bodyDiv, buildProvenanceNodes(this));
+        appendAll(bodyDiv, buildCompanionNodes(this));
         appendAll(bodyDiv, buildNoteSection(this as never, a));
         nodes.push(bodyDiv);
 
@@ -464,29 +471,17 @@ export class ArticleView extends HTMLElement {
 
     // ---- Thin delegators to the extracted renderer/action modules. ----
 
-    private buildToolbar(a: Article, link: string | undefined): Node[] {
-        return buildToolbarNodes(this as never, a, link);
-    }
+    private buildToolbar = (a: Article, link: string | undefined): Node[] => buildToolbarNodes(this as never, a, link);
 
-    private buildTitle(a: Article, link: string | undefined): Node[] {
-        return buildTitleNodes(a, link);
-    }
+    private buildTitle = (a: Article, link: string | undefined): Node[] => buildTitleNodes(a, link);
 
-    private buildMeta(a: Article): Node[] {
-        return buildMetaNodes(this as never, a);
-    }
+    private buildMeta = (a: Article): Node[] => buildMetaNodes(this as never, a);
 
-    private buildKeyLines(): Node[] {
-        return buildKeyLinesNodes(this as never);
-    }
+    private buildKeyLines = (): Node[] => buildKeyLinesNodes(this as never);
 
-    private onStar(): Promise<void> {
-        return onStarAction(this as never);
-    }
+    private onStar = (): Promise<void> => onStarAction(this as never);
 
-    private onDerank(): void {
-        onDerankAction(this as never);
-    }
+    private onDerank = (): void => onDerankAction(this as never);
 
     onToggleRead = (): Promise<void> => onToggleReadAction(this as never);
 

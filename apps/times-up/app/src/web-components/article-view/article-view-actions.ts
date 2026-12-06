@@ -13,9 +13,9 @@ import {
 } from '../../mutations';
 import { isSnapshotArticle } from '../../services/saved-queue';
 import { fetchSavedArticlesList } from '../../query';
-import { fetchBoards, fetchBoardEntries } from '../../services/api';
+import { fetchAsk, fetchBoards, fetchBoardEntries } from '../../services/api';
 import type { ArticleKeyword } from '../../services/keywords';
-import type { Article, Board, RowHighlight } from '../../types';
+import type { Article, AskResult, Board, RowHighlight } from '../../types';
 import { stripTags } from '../../util';
 import { recordUsage } from '../../services/usage';
 import { enqueue } from '../../services/listen-queue';
@@ -53,6 +53,10 @@ export interface ArticleViewActionsHost {
     highlightsOn: boolean;
     provenance: ArticleProvenance | null;
     provenanceLoading: boolean;
+    companionOpen: boolean;
+    companionLoading: boolean;
+    companionResults: AskResult[] | null;
+    companionError: string | null;
     clusterState: ArticleClusterState;
     evidencePickerFor: string | null;
     evidenceBoards: Board[];
@@ -441,6 +445,10 @@ export function resetArticleTransientState(host: ArticleViewActionsHost): void {
     host.keyLines = null;
     host.keyLinesLoading = false;
     host.provenance = null;
+    host.companionOpen = false;
+    host.companionLoading = false;
+    host.companionResults = null;
+    host.companionError = null;
     resetTermState(host as never);
     host.provenanceLoading = false;
     host.evidencePickerFor = null;
@@ -459,4 +467,42 @@ export function copyProvenance(host: ArticleViewActionsHost): void {
         if (copied) toastInfo('Evidence copied as markdown');
         else toastError('Could not copy evidence');
     });
+}
+
+/** Toggle the reading companion; first open loads related coverage. */
+export function toggleCompanionAction(host: ArticleViewActionsHost): void {
+    host.companionOpen = !host.companionOpen;
+    host.paint();
+    if (host.companionOpen && host.companionResults === null && !host.companionLoading) {
+        void refreshCompanionAction(host);
+    }
+}
+
+/** Related rows for the open article via the ask pipeline; the open row itself is excluded. */
+export async function refreshCompanionAction(host: ArticleViewActionsHost): Promise<void> {
+    const article = host.article;
+    if (!article) return;
+    const id = article.id;
+    const question = article.title?.trim() ?? '';
+    if (!question) {
+        host.companionError = 'This article has no title to search with.';
+        host.paint();
+        return;
+    }
+    host.companionLoading = true;
+    host.companionError = null;
+    host.paint();
+    try {
+        const results = await fetchAsk({ question, limit: 8 });
+        if (!host.isConnected || host.article?.id !== id) return;
+        host.companionResults = results.filter((result) => result.articleId !== id);
+    } catch {
+        if (!host.isConnected || host.article?.id !== id) return;
+        host.companionError = 'Related coverage failed to load.';
+    } finally {
+        if (host.isConnected && host.article?.id === id) {
+            host.companionLoading = false;
+            host.paint();
+        }
+    }
 }
