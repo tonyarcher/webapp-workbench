@@ -35,6 +35,7 @@ class TopicClusterController(
     private val service: TopicClusterService,
     private val memberService: TopicClusterMemberService,
     private val storylineService: StorylineService,
+    private val primerService: PrimerService,
 ) {
     @GetMapping("/clusters", headers = ["X-Api-Version=1"])
     fun clusters(@RequestParam(defaultValue = "20") limit: Int): TopicClusterListJson = TopicClusterListJson(
@@ -53,6 +54,9 @@ class TopicClusterController(
 
     @GetMapping("/clusters/{clusterId}/storyline", headers = ["X-Api-Version=1"])
     fun storyline(@PathVariable clusterId: String): StorylineJson = storylineService.storyline(clusterId, user.id)
+
+    @GetMapping("/clusters/{clusterId}/primer", headers = ["X-Api-Version=1"])
+    fun primer(@PathVariable clusterId: String): PrimerJson = primerService.primer(clusterId, user.id)
 
     @GetMapping("/articles/{articleId}/cluster", headers = ["X-Api-Version=1"])
     fun cluster(@PathVariable articleId: String): ArticleClusterJson? {

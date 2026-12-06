@@ -154,3 +154,65 @@ export function parseStoryline(value: unknown): Storyline | null {
 export async function fetchStoryline(clusterId: string): Promise<Storyline | null> {
     return parseStoryline(await apiFetch(`/clusters/${encodeURIComponent(clusterId)}/storyline`));
 }
+
+export interface PrimerRow {
+    articleId: string;
+    title: string;
+    link?: string | undefined;
+    feedTitle?: string | undefined;
+    publishedAt: number;
+    role: string;
+    excerpt?: string | undefined;
+}
+
+export interface Primer {
+    clusterId: string;
+    label: string;
+    memberCount: number;
+    sourceCount: number;
+    generatedAt: number;
+    cached: boolean;
+    essential: PrimerRow[];
+}
+
+function parsePrimerRow(value: unknown): PrimerRow | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const row = value as Record<string, unknown>;
+    if (typeof row['articleId'] !== 'string' || typeof row['title'] !== 'string' || typeof row['role'] !== 'string')
+        return null;
+    return {
+        articleId: row['articleId'],
+        title: row['title'],
+        link: typeof row['link'] === 'string' ? row['link'] : undefined,
+        feedTitle: typeof row['feedTitle'] === 'string' ? row['feedTitle'] : undefined,
+        publishedAt: typeof row['publishedAt'] === 'number' ? row['publishedAt'] : 0,
+        role: row['role'],
+        excerpt: typeof row['excerpt'] === 'string' ? row['excerpt'] : undefined,
+    };
+}
+
+export function parsePrimer(value: unknown): Primer | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const raw = value as Record<string, unknown>;
+    if (typeof raw['clusterId'] !== 'string' || typeof raw['label'] !== 'string') return null;
+    const essential = Array.isArray(raw['essential'])
+        ? raw['essential'].flatMap((item) => {
+              const parsed = parsePrimerRow(item);
+              return parsed ? [parsed] : [];
+          })
+        : [];
+    return {
+        clusterId: raw['clusterId'],
+        label: raw['label'],
+        memberCount: typeof raw['memberCount'] === 'number' ? raw['memberCount'] : 0,
+        sourceCount: typeof raw['sourceCount'] === 'number' ? raw['sourceCount'] : 0,
+        generatedAt: typeof raw['generatedAt'] === 'number' ? raw['generatedAt'] : 0,
+        cached: raw['cached'] === true,
+        essential,
+    };
+}
+
+/** Cached catch-me-up primer for one cluster (M3), rebuilt as it grows. */
+export async function fetchPrimer(clusterId: string): Promise<Primer | null> {
+    return parsePrimer(await apiFetch(`/clusters/${encodeURIComponent(clusterId)}/primer`));
+}

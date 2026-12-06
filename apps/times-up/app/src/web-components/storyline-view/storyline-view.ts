@@ -1,5 +1,11 @@
 import { fetchArticleById } from '../../services/api';
-import { fetchStoryline, type Storyline, type StorylineEntry } from '../../services/api-clusters';
+import {
+    fetchPrimer,
+    fetchStoryline,
+    type Primer,
+    type Storyline,
+    type StorylineEntry,
+} from '../../services/api-clusters';
 import { navigate } from '../../router';
 import { formatDate } from '../../util';
 import styles from './storyline-view.css?inline';
@@ -25,6 +31,7 @@ export function groupEntriesByDay(entries: StorylineEntry[]): StorylineDay[] {
 export class StorylineView extends HTMLElement {
     private clusterId = '';
     private storyline: Storyline | null = null;
+    private primer: Primer | null = null;
     private loading = true;
     private root: HTMLDivElement | null = null;
 
@@ -42,7 +49,12 @@ export class StorylineView extends HTMLElement {
 
     private async load() {
         try {
-            this.storyline = await fetchStoryline(this.clusterId);
+            const [storyline, primer] = await Promise.all([
+                fetchStoryline(this.clusterId),
+                fetchPrimer(this.clusterId).catch(() => null),
+            ]);
+            this.storyline = storyline;
+            this.primer = primer;
         } catch {
             this.storyline = null;
         }
@@ -89,6 +101,8 @@ export class StorylineView extends HTMLElement {
             return;
         }
         this.root.appendChild(this.metaLine());
+        const primerCard = this.primer ? buildPrimerCard(this.primer, (id) => void this.open(id)) : null;
+        if (primerCard) this.root.appendChild(primerCard);
         const stands = this.standsNowCard();
         if (stands) this.root.appendChild(stands);
         this.root.appendChild(this.timeline());
@@ -199,6 +213,59 @@ function entryBadges(entry: StorylineEntry): string[] {
     if (entry.newSource) badges.push('New source');
     if (entry.key && !entry.origin) badges.push('Key update');
     return badges;
+}
+
+/** Catch-me-up primer card: five essential cited rows, oldest first. */
+export function buildPrimerCard(primer: Primer, onOpen: (articleId: string) => void): HTMLElement {
+    const card = document.createElement('section');
+    card.className = 'primer-card';
+    const heading = document.createElement('h3');
+    heading.textContent = 'Catch-me-up primer';
+    card.appendChild(heading);
+    const meta = document.createElement('p');
+    meta.className = 'primer-meta';
+    meta.textContent = `${primer.cached ? 'Cached' : 'Generated'} ${formatDate(primer.generatedAt)} · ${primer.sourceCount} source${primer.sourceCount === 1 ? '' : 's'}`;
+    card.appendChild(meta);
+    if (primer.essential.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'primer-empty';
+        empty.textContent = 'No essential rows in your library for this story yet.';
+        card.appendChild(empty);
+        return card;
+    }
+    const list = document.createElement('ol');
+    list.className = 'primer-list';
+    for (const row of primer.essential) list.appendChild(buildPrimerRow(row, onOpen));
+    card.appendChild(list);
+    return card;
+}
+
+function buildPrimerRow(row: Primer['essential'][number], onOpen: (articleId: string) => void): HTMLLIElement {
+    const li = document.createElement('li');
+    li.className = 'primer-row';
+    const head = document.createElement('div');
+    head.className = 'primer-row-head';
+    const badge = document.createElement('span');
+    badge.className = 'primer-role';
+    badge.textContent = row.role;
+    const source = document.createElement('span');
+    source.className = 'primer-source';
+    source.textContent = row.feedTitle ?? '';
+    head.append(badge, source);
+    li.appendChild(head);
+    const open = document.createElement('button');
+    open.className = 'primer-title';
+    open.type = 'button';
+    open.textContent = row.title;
+    open.addEventListener('click', () => onOpen(row.articleId));
+    li.appendChild(open);
+    if (row.excerpt) {
+        const excerpt = document.createElement('p');
+        excerpt.className = 'primer-excerpt';
+        excerpt.textContent = row.excerpt;
+        li.appendChild(excerpt);
+    }
+    return li;
 }
 
 customElements.define('storyline-view', StorylineView);
