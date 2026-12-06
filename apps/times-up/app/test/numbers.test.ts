@@ -4,17 +4,21 @@ import { formatNumberValue, parseNumbers } from '../src/services/numbers';
 import { parseNumbersResponse } from '../src/services/api-numbers';
 import { buildDisagreementsCard } from '../src/web-components/storyline-view/storyline-view';
 
+const EXPECTED_DISAGREEMENT_VALUE = 340000000000;
+const EXPECTED_PERCENT_VALUE = 42;
+const EXPECTED_LARGE_NUMBER = 365_000_000_000;
+
 describe('parseNumbers (client mirror)', () => {
     it('normalizes currency scales like the server', () => {
         const hits = parseNumbers('A $365 billion investment was announced.');
         expect(hits.length).to.equal(1);
-        expect(hits[0]?.value).to.equal(365_000_000_000);
+        expect(hits[0]?.value).to.equal(EXPECTED_LARGE_NUMBER);
         expect(hits[0]?.unit).to.equal('USD');
         expect(formatNumberValue(hits[0]!)).to.equal('365B USD');
     });
 
     it('parses percents and ignores bare numbers', () => {
-        expect(parseNumbers('Rates rose 42% today')[0]?.value).to.equal(42);
+        expect(parseNumbers('Rates rose 42% today')[0]?.value).to.equal(EXPECTED_PERCENT_VALUE);
         expect(formatNumberValue(parseNumbers('Rates rose 42% today')[0]!)).to.equal('42%');
         expect(parseNumbers('In 2026 the council met 12 times')).to.deep.equal([]);
     });
@@ -50,7 +54,7 @@ describe('parseNumbersResponse', () => {
             ],
         });
         expect(parsed?.numbers.length).to.equal(1);
-        expect(parsed?.disagreements[0]?.values[0]?.value).to.equal(340000000000);
+        expect(parsed?.disagreements[0]?.values[0]?.value).to.equal(EXPECTED_DISAGREEMENT_VALUE);
     });
 });
 

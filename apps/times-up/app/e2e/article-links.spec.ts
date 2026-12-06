@@ -1,9 +1,13 @@
 import { test, expect } from '@playwright/test';
 
+const AUTH_TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+const MINUTE_IN_MS = 60_000;
+
 test('an article deep link opens the target and closing it removes the query', async ({ page }) => {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
     });
@@ -38,7 +42,7 @@ test('an article deep link opens the target and closing it removes the query', a
                     title: index === 0 ? 'First story' : 'Second story',
                     link: `https://example.com/${id}`,
                     summary: 'Summary',
-                    published: now - index * 60_000,
+                    published: now - index * MINUTE_IN_MS,
                     fetchedAt: now,
                     read: 0,
                     starred: false,
@@ -63,7 +67,7 @@ test('an article deep link opens the target and closing it removes the query', a
 test('a deep link opens an article outside the loaded list window', async ({ page }) => {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
     });

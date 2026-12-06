@@ -56,68 +56,11 @@
         "rules": {
             "preset": "none",
             "style": {
-                "noMagicNumbers": "warn"
+                "noMagicNumbers": "error"
             }
         }
     },
     "overrides": [
-        {
-            "includes": [
-                "apps/coldwater/src/**",
-                "apps/coldwater/e2e/**",
-                "!apps/coldwater/src/web-components/fish-art/**"
-            ],
-            "linter": {
-                "rules": {
-                    "style": {
-                        "noMagicNumbers": "error"
-                    }
-                }
-            }
-        },
-        {
-            "includes": [
-                "apps/lemmy-vertical-scroll/src/**",
-                "apps/calendar-sync/src/**",
-                "apps/vertical-scroll-component/src/**",
-                "apps/vertical-scroll-component/scripts/**",
-                "apps/vertical-scroll-component/test/**",
-                "apps/user/app/src/**",
-                "apps/stock-game/app/src/**",
-                "apps/stock-game/shared/src/**",
-                "apps/fitness/app/src/**",
-                "apps/fitness/app/scripts/**",
-                "apps/basketball/src/**",
-                "apps/football/src/**",
-                "apps/baseball/src/**",
-                "!apps/baseball/src/**/*.test.ts",
-                "apps/times-up/app/src/**",
-                "!apps/times-up/app/src/**/*.test.ts",
-                "apps/user/client/src/**",
-                "apps/user/app/scripts/**",
-                "apps/user/client/scripts/**",
-                "apps/calendar-sync/scripts/**",
-                "apps/lemmy-vertical-scroll/scripts/**",
-                "apps/lemmy-vertical-scroll/test/**"
-            ],
-            "linter": {
-                "rules": {
-                    "style": {
-                        "noMagicNumbers": "error"
-                    }
-                }
-            }
-        },
-        {
-            "includes": ["apps/radio-station/**", "apps/clipstack/**"],
-            "linter": {
-                "rules": {
-                    "style": {
-                        "noMagicNumbers": "error"
-                    }
-                }
-            }
-        },
         {
             "includes": ["apps/user/client/src/sha256.ts", "apps/coldwater/src/web-components/fish-art/**"],
             "linter": {

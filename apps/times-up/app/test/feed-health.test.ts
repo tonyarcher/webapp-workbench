@@ -10,7 +10,14 @@ import {
 } from '../src/services/feed-health';
 import type { Feed } from '../src/types';
 
-const DAY = 24 * 60 * 60 * 1000;
+const EXPECTED_REMOVAL_UNDO_MS = 8_000;
+const EXPECTED_DUPE_COUNT = 3;
+const EXPECTED_AGE_DAYS = 9;
+const STALE_FEED_AGE_DAYS = 9;
+const FEED_AGE_DAYS = 30;
+const MILLISECONDS_PER_SECOND = 1000;
+
+const DAY = 24 * 60 * 60 * MILLISECONDS_PER_SECOND;
 const now = 1_800_000_000_000;
 
 function feed(over: Partial<Feed> = {}): Feed {
@@ -20,7 +27,7 @@ function feed(over: Partial<Feed> = {}): Feed {
         url: 'https://example.com/feed',
         folderIds: [],
         unread: 0,
-        addedAt: now - 30 * DAY,
+        addedAt: now - FEED_AGE_DAYS * DAY,
         ...over,
     };
 }
@@ -41,10 +48,14 @@ describe('feed health derivation', () => {
     });
 
     it('uses lastFetchedAt for age and suggests refresh on a failed fetch', () => {
-        const rows = deriveHealth([feed({ lastFetchedAt: now - 9 * DAY, lastError: 'timeout' })], {}, now);
+        const rows = deriveHealth(
+            [feed({ lastFetchedAt: now - STALE_FEED_AGE_DAYS * DAY, lastError: 'timeout' })],
+            {},
+            now,
+        );
 
         expect(rows[0]?.kind).to.equal('stale');
-        expect(rows[0]?.ageDays).to.equal(9);
+        expect(rows[0]?.ageDays).to.equal(EXPECTED_AGE_DAYS);
         expect(rows[0]?.suggestion).to.contain('Refresh');
     });
 
@@ -92,7 +103,7 @@ describe('feed health derivation', () => {
 
     it('reports duplicate counts from recent window', () => {
         const rows = deriveHealth([feed({ id: 'a' })], { a: 10 }, now, { a: 3 });
-        expect(rows[0]?.dupes).to.equal(3);
+        expect(rows[0]?.dupes).to.equal(EXPECTED_DUPE_COUNT);
     });
 
     it('suggests replacing a permanently moved feed', () => {
@@ -106,7 +117,7 @@ describe('feed health derivation', () => {
         expect(message).to.contain('Remove 4 feeds');
         expect(message).to.contain('Alpha, Beta, Gamma and 1 more');
         expect(message).to.contain('undo window');
-        expect(REMOVAL_UNDO_MS).to.equal(8_000);
+        expect(REMOVAL_UNDO_MS).to.equal(EXPECTED_REMOVAL_UNDO_MS);
     });
 
     it('never proposes removal', () => {

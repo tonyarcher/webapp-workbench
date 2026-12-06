@@ -3,6 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const MAX_HISTORY_ENTRIES = 12;
+const SUMMARY_ITEM_COUNT = 3;
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const appDir = resolve(__dirname, '..');
 const repoRoot = resolve(appDir, '..', '..', '..');
@@ -63,9 +66,9 @@ function squashHistory() {
     for (const entry of byDate.values()) {
         if (entry.items.length === 0) continue;
         // Squash heavily: keep up to 3 highlights per date as one summary.
-        const summary = entry.items.slice(0, 3).join(' · ');
+        const summary = entry.items.slice(0, SUMMARY_ITEM_COUNT).join(' · ');
         history.push({ id: entry.id, date: entry.date, summary });
-        if (history.length >= 12) break;
+        if (history.length >= MAX_HISTORY_ENTRIES) break;
     }
     return history;
 }

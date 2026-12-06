@@ -2,6 +2,11 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { buildAskRequest, syncedScopeId } from '../src/services/ask';
 
+const ONE_DAY_MS = 86_400_000;
+const TO_DAY = 3;
+const TO_YEAR = 2026;
+const FROM_YEAR = 2026;
+
 describe('ask request builder', () => {
     it('builds an everything request without scope', () => {
         const build = buildAskRequest('  grid storage this week  ', 'all', '', '', '');
@@ -30,8 +35,8 @@ describe('ask request builder', () => {
         expect(build).to.deep.equal({
             request: {
                 question: 'q',
-                fromMs: Date.UTC(2026, 0, 2),
-                toMs: Date.UTC(2026, 0, 3) + 86_400_000 - 1,
+                fromMs: Date.UTC(FROM_YEAR, 0, 2),
+                toMs: Date.UTC(TO_YEAR, 0, TO_DAY) + ONE_DAY_MS - 1,
                 limit: 8,
             },
         });

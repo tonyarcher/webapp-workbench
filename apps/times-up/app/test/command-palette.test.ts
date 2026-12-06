@@ -5,6 +5,8 @@ import '../src/web-components/command-palette/command-palette';
 import type { CommandPalette } from '../src/web-components/command-palette/command-palette';
 import type { Command } from '../src/services/commands';
 
+const EXPECTED_OPTION_COUNT = 3;
+
 const makeCommands = (runs: string[]): Command[] => [
     { id: 'all', title: 'All articles', group: 'go', hint: 'Go', run: () => runs.push('all') },
     { id: 'star', title: 'Star current article', group: 'act', hint: 'Act', run: () => runs.push('star') },
@@ -46,7 +48,7 @@ describe('command-palette', () => {
         expect(dialog.open).to.equal(true);
         expect(dialog.getAttribute('aria-label')).to.equal('Command palette');
         expect(el.shadowRoot!.activeElement).to.equal(input(el));
-        expect(options(el).length).to.equal(3);
+        expect(options(el).length).to.equal(EXPECTED_OPTION_COUNT);
     });
 
     it('filters by fuzzy query and runs the active option', async () => {

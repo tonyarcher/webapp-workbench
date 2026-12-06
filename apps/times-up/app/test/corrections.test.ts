@@ -2,6 +2,9 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { detectCorrection } from '../src/services/corrections';
 
+const MAX_CORRECTION_MATCH_LENGTH = 80;
+const LONG_TITLE_LENGTH = 120;
+
 describe('detectCorrection goldens', () => {
     it('retraction beats a correction word in the same title', () => {
         expect(detectCorrection({ title: 'Correction: city retracts marathon claim' })?.kind).to.equal('retraction');
@@ -76,7 +79,7 @@ describe('detectCorrection goldens', () => {
     });
 
     it('returns the matched phrase capped at 80 chars', () => {
-        const hit = detectCorrection({ title: 'Correction: ' + 'x'.repeat(120) });
-        expect(hit?.matched.length ?? 0).to.be.lessThanOrEqual(80);
+        const hit = detectCorrection({ title: 'Correction: ' + 'x'.repeat(LONG_TITLE_LENGTH) });
+        expect(hit?.matched.length ?? 0).to.be.lessThanOrEqual(MAX_CORRECTION_MATCH_LENGTH);
     });
 });

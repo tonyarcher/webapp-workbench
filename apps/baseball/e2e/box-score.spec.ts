@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test';
 
+const AT_BATS_FOUR = 4;
+const BATTING_ORDER_THIRD = 3;
+const AT_BATS_THREE = 3;
+
 const DB_NAME = 'baseball-db';
 const STORE = 'games';
 const RECORD_KEY = 'current';
@@ -25,17 +29,17 @@ const completedGame = {
         awayLineup: {
             name: 'St. Louis Cardinals',
             rows: [
-                row(1, 'Brendan Donovan', '2B', 4, 1, 1, 0, 1),
-                row(2, 'Paul Goldschmidt', '1B', 4, 0, 2, 1, 0),
-                row(3, 'Nolan Arenado', '3B', 3, 1, 0, 0, 1),
+                row(1, 'Brendan Donovan', '2B', AT_BATS_FOUR, 1, 1, 0, 1),
+                row(2, 'Paul Goldschmidt', '1B', AT_BATS_FOUR, 0, 2, 1, 0),
+                row(BATTING_ORDER_THIRD, 'Nolan Arenado', '3B', AT_BATS_THREE, 1, 0, 0, 1),
             ],
         },
         homeLineup: {
             name: 'Chicago Cubs',
             rows: [
-                row(1, 'Nico Hoerner', '2B', 4, 1, 1, 0, 0),
-                row(2, 'Dansby Swanson', 'SS', 4, 0, 1, 1, 1),
-                row(3, 'Ian Happ', 'LF', 4, 2, 2, 2, 0),
+                row(1, 'Nico Hoerner', '2B', AT_BATS_FOUR, 1, 1, 0, 0),
+                row(2, 'Dansby Swanson', 'SS', AT_BATS_FOUR, 0, 1, 1, 1),
+                row(BATTING_ORDER_THIRD, 'Ian Happ', 'LF', AT_BATS_FOUR, 2, 2, 2, 0),
             ],
         },
         inning: 10,

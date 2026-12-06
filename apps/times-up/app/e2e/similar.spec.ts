@@ -1,9 +1,16 @@
 import { test, expect } from '@playwright/test';
 
+const SCROLL_POSITION_PX = 600;
+const OLDER_ARTICLE_AGE_MS = 2_000;
+const RECENT_ARTICLE_AGE_MS = 1_000;
+const LONG_TEXT_REPEAT_COUNT = 2_000;
+const AUTH_TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+
 test('more like this ranks local related stories and opens one', async ({ page }) => {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
     });
@@ -47,7 +54,7 @@ test('more like this ranks local related stories and opens one', async ({ page }
                         title: 'Battery grid storage',
                         link: 'https://energy.example/battery',
                         summary: 'Grid batteries',
-                        content: `<p>${'Long article text '.repeat(2_000)}</p>`,
+                        content: `<p>${'Long article text '.repeat(LONG_TEXT_REPEAT_COUNT)}</p>`,
                         published: now,
                         fetchedAt: now,
                         read: 0,
@@ -62,7 +69,7 @@ test('more like this ranks local related stories and opens one', async ({ page }
                         title: 'Battery grid policy',
                         link: 'https://policy.example/battery',
                         summary: 'Storage policy',
-                        published: now - 1_000,
+                        published: now - RECENT_ARTICLE_AGE_MS,
                         fetchedAt: now,
                         read: 0,
                         starred: false,
@@ -76,7 +83,7 @@ test('more like this ranks local related stories and opens one', async ({ page }
                         title: 'Gardening notes',
                         link: 'https://policy.example/garden',
                         summary: 'Plants',
-                        published: now - 2_000,
+                        published: now - OLDER_ARTICLE_AGE_MS,
                         fetchedAt: now,
                         read: 0,
                         starred: false,
@@ -92,7 +99,7 @@ test('more like this ranks local related stories and opens one', async ({ page }
     await page.goto('/#/all');
     await page.getByRole('button', { name: 'Battery grid storage', exact: true }).click();
     await page.locator('article-view').evaluate((node) => {
-        node.scrollTop = 600;
+        node.scrollTop = SCROLL_POSITION_PX;
     });
     const scrollBefore = await page.locator('article-view').evaluate((node) => node.scrollTop);
     expect(scrollBefore).toBeGreaterThan(0);

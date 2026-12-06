@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { assert } from './smoke-assert';
 
+const EXPIRED_TOKEN_OFFSET_SECONDS = 3600;
+const MS_PER_SECOND = 1000;
+const TOKEN_LIFETIME_SECONDS = 3600;
+
 interface SwRequest {
     method: string;
     url: string;
@@ -201,7 +205,7 @@ const makeJwt = (exp: number): string =>
     [b64url('{"alg":"RS256"}'), b64url(JSON.stringify({ sub: 'u1', exp })), 'sig'].join('.');
 const authCache = memoryCache('times-up-bg-auth');
 const stashUrl = `${origin}/times-up/bg-token.json`;
-const futureExp = Math.floor(Date.now() / 1000) + 3600;
+const futureExp = Math.floor(Date.now() / MS_PER_SECOND) + TOKEN_LIFETIME_SECONDS;
 await authCache.put(
     stashUrl,
     new Response(JSON.stringify({ access: makeJwt(futureExp), apiBase: `${origin}/times-up/api` })),
@@ -237,7 +241,10 @@ assert((await imageCache.keys()).length >= 2, 'background sync caches article im
 await authCache.put(
     stashUrl,
     new Response(
-        JSON.stringify({ access: makeJwt(Math.floor(Date.now() / 1000) - 3600), apiBase: `${origin}/times-up/api` }),
+        JSON.stringify({
+            access: makeJwt(Math.floor(Date.now() / MS_PER_SECOND) - EXPIRED_TOKEN_OFFSET_SECONDS),
+            apiBase: `${origin}/times-up/api`,
+        }),
     ),
 );
 fetchCalls.length = 0;

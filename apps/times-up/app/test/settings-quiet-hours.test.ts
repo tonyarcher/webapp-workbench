@@ -7,6 +7,12 @@ import type { SettingsGeneral } from '../src/web-components/settings-general/set
 import { QUIET_HOURS_KEY, loadQuietHours } from '../src/services/quiet-hours';
 import { NOTIFICATIONS_ENABLED_KEY, loadNotificationsEnabled } from '../src/services/notifications';
 
+const LATE_QUIET_START_HOUR = 22;
+const QUIET_END_MINUTE = 15;
+const QUIET_END_HOUR = 6;
+const QUIET_START_MINUTE = 30;
+const QUIET_START_HOUR = 21;
+
 function notificationsSection(el: SettingsGeneral): HTMLElement {
     const section = el.shadowRoot?.querySelector<HTMLElement>('[data-setting="notifications"]');
     if (!section) throw new Error('Notifications section missing');
@@ -82,7 +88,7 @@ describe('settings quiet hours', () => {
         from.value = '21:30';
         await change(from);
         await el.updateComplete;
-        expect(loadQuietHours().startMinute).to.equal(21 * 60 + 30);
+        expect(loadQuietHours().startMinute).to.equal(QUIET_START_HOUR * 60 + QUIET_START_MINUTE);
     });
 
     it('a changed end time is saved', async () => {
@@ -93,7 +99,7 @@ describe('settings quiet hours', () => {
         to.value = '06:15';
         await change(to);
         await el.updateComplete;
-        expect(loadQuietHours().endMinute).to.equal(6 * 60 + 15);
+        expect(loadQuietHours().endMinute).to.equal(QUIET_END_HOUR * 60 + QUIET_END_MINUTE);
     });
 
     it('an empty time input leaves the saved window alone', async () => {
@@ -104,7 +110,7 @@ describe('settings quiet hours', () => {
         from.value = '';
         await change(from);
         await el.updateComplete;
-        expect(loadQuietHours().startMinute).to.equal(22 * 60);
+        expect(loadQuietHours().startMinute).to.equal(LATE_QUIET_START_HOUR * 60);
     });
 
     it('disabling keeps the times but stops the window applying', async () => {
@@ -115,7 +121,7 @@ describe('settings quiet hours', () => {
         await el.updateComplete;
         expect(timeInputs(el).length).to.equal(0);
         expect(loadQuietHours().enabled).to.equal(false);
-        expect(loadQuietHours().startMinute).to.equal(22 * 60);
+        expect(loadQuietHours().startMinute).to.equal(LATE_QUIET_START_HOUR * 60);
     });
     it('master notifications toggle defaults on and persists off', async () => {
         el = await mount();

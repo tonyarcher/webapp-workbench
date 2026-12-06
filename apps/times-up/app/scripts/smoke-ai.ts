@@ -9,6 +9,9 @@ import {
 } from '../src/ai';
 import { assert } from './smoke-assert';
 
+const LM_PROMPT_TEXT_LIMIT = 20;
+const SUMMARY_PROMPT_TEXT_LIMIT = 59;
+
 // ---- AI module (mock Chrome's built-in model) ----
 const g = globalThis as unknown as Record<string, unknown>;
 const encoder = new TextEncoder();
@@ -22,7 +25,7 @@ g['model'] = {
     create: async ({ systemPrompt }: { systemPrompt?: string }) => {
         capturedSystem = systemPrompt;
         return {
-            prompt: async (text: string) => `SUMMARY[${text.slice(0, 59)}]`,
+            prompt: async (text: string) => `SUMMARY[${text.slice(0, SUMMARY_PROMPT_TEXT_LIMIT)}]`,
             destroy: () => {},
         };
     },
@@ -109,7 +112,7 @@ g['LanguageModel'] = {
     create: async ({ initialPrompts }: { initialPrompts?: Array<{ role: string; content: string }> } = {}) => {
         capturedSystem = initialPrompts?.[0]?.content;
         return {
-            prompt: async (text: string) => `LM[${text.slice(0, 20)}]`,
+            prompt: async (text: string) => `LM[${text.slice(0, LM_PROMPT_TEXT_LIMIT)}]`,
             destroy: () => {},
         };
     },

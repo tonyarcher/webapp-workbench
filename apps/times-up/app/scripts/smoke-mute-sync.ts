@@ -10,6 +10,12 @@ import {
 import type { MuteRule } from '../src/services/mute-rules';
 import { assert } from './smoke-assert';
 
+const CONFLICT_SERVER_VERSION = 6;
+const SYNCED_MUTE_VERSION = 5;
+const LOCAL_MUTE_VERSION = 4;
+const TOKEN_TTL_SECONDS = 3600;
+const MS_PER_SECOND = 1000;
+
 if (typeof localStorage === 'undefined') {
     const store = new Map<string, string>();
     (globalThis as Record<string, unknown>)['localStorage'] = {
@@ -21,7 +27,7 @@ if (typeof localStorage === 'undefined') {
 }
 localStorage.setItem(
     'times-up.auth.tokens',
-    JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 3600 }),
+    JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / MS_PER_SECOND) + TOKEN_TTL_SECONDS }),
 );
 const local: MuteRule[] = [
     { id: 'r1', terms: ['local'], match: 'title', mode: 'plain', enabled: true, scope: { kind: 'all' } },
@@ -52,8 +58,8 @@ assert(
     !resolveMuteRules(sameShape, { version: 2, rules: serverAllWithFolderIds }).conflict,
     'all-scope folderIds shape does not conflict',
 );
-saveMuteVersion(4);
-assert(loadMuteVersion() === 4, 'sync version persists locally');
+saveMuteVersion(LOCAL_MUTE_VERSION);
+assert(loadMuteVersion() === LOCAL_MUTE_VERSION, 'sync version persists locally');
 
 const originalFetch = globalThis.fetch;
 const calls: Array<{ method: string; version: string | null; body: string | null }> = [];
@@ -69,8 +75,8 @@ globalThis.fetch = async (_input: RequestInfo | URL, init?: RequestInit) => {
     });
 };
 try {
-    const response = await syncMuteRules(local, 4);
-    assert(response.version === 5 && calls[0]?.method === 'PUT', 'sync writes the expected version');
+    const response = await syncMuteRules(local, LOCAL_MUTE_VERSION);
+    assert(response.version === SYNCED_MUTE_VERSION && calls[0]?.method === 'PUT', 'sync writes the expected version');
     assert(calls[0]?.version === '1', 'mute sync sends the API version');
     assert(
         calls[0]?.body === JSON.stringify({ expectedVersion: 4, rules: local }),
@@ -83,11 +89,14 @@ try {
         });
     let conflict: MuteSyncConflict | null = null;
     try {
-        await syncMuteRules(local, 5);
+        await syncMuteRules(local, SYNCED_MUTE_VERSION);
     } catch (err) {
         if (err instanceof MuteSyncConflict) conflict = err;
     }
-    assert(conflict?.version === 6 && conflict.rules[0]?.id === remote[0]?.id, 'conflicts carry current server rules');
+    assert(
+        conflict?.version === CONFLICT_SERVER_VERSION && conflict.rules[0]?.id === remote[0]?.id,
+        'conflicts carry current server rules',
+    );
 } finally {
     globalThis.fetch = originalFetch;
     localStorage.removeItem('times-up.auth.tokens');

@@ -7,6 +7,8 @@ import { expect } from '@esm-bundle/chai';
 import '../src/web-components/settings-general/settings-general';
 import type { SettingsGeneral } from '../src/web-components/settings-general/settings-general';
 
+const DEADLINE_OFFSET_MS = 100_000;
+
 class FakeNotification {
     static permission: NotificationPermission = 'default';
     static next: NotificationPermission = 'granted';
@@ -49,7 +51,7 @@ async function settle(el: SettingsGeneral): Promise<void> {
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + 100_000;
+    const deadline = Date.now() + DEADLINE_OFFSET_MS;
     while (!done() && Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 10));
     }

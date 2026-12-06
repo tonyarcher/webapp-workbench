@@ -16,6 +16,8 @@ import {
 } from '../src/services/mute-rules';
 import type { Article } from '../src/types';
 
+const PREVIEW_TOTAL_COUNT = 3;
+
 if (typeof localStorage === 'undefined') {
     const store = new Map<string, string>();
     (globalThis as Record<string, unknown>)['localStorage'] = {
@@ -105,7 +107,7 @@ function article(id: string, feedId: string, title: string, summary = '', conten
         article('p3', 'f1', 'Power grid update'),
     ];
     const preview = previewMutedArticles(batch, draft);
-    assert(preview.total === 3 && preview.hidden === 2, 'preview counts hidden articles in batch');
+    assert(preview.total === PREVIEW_TOTAL_COUNT && preview.hidden === 2, 'preview counts hidden articles in batch');
     assert(preview.samples.length === 2 && preview.samples[0] === 'Grid outage', 'preview returns sample titles');
     assert(loadMuteRules().length === 0, 'preview does not persist rules');
 }

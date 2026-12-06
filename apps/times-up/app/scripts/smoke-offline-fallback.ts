@@ -10,6 +10,18 @@ import type { LoadingHost } from '../src/web-components/article-list/article-lis
 import type { Feed, ParsedFeed } from '../src/types';
 import { assert, resetDb } from './db-smoke-helpers';
 
+const MARKED_READ_COUNT = 84;
+const READ_MARK_STEP = 3;
+const CORPUS_ARTICLE_COUNT = 250;
+const THREE_PAGE_ITEM_COUNT = 300;
+const TWO_PAGE_ITEM_COUNT = 200;
+const FIRST_PAGE_ITEM_COUNT = 100;
+const FEED_B_TIME_OFFSET_MS = 500_000;
+const FEED_B_ITEM_COUNT = 50;
+const FEED_A_ITEM_COUNT = 250;
+const ITEM_PUBLISH_SPACING_MS = 1000;
+const BUDGETTERM_INTERVAL = 5;
+
 function makeFeed(id: string, title: string, folderIds: string[]): Feed {
     return { id, title, url: `https://${id}.example/rss`, folderIds, unread: 0, addedAt: Date.now() };
 }
@@ -19,9 +31,9 @@ function parsedItems(prefix: string, count: number, publishedBase: number): Pars
         title: prefix,
         items: Array.from({ length: count }, (_, i) => ({
             guid: `${prefix}-${i}`,
-            title: i % 5 === 0 ? `Budgetterm story ${i}` : `Plain story ${i}`,
+            title: i % BUDGETTERM_INTERVAL === 0 ? `Budgetterm story ${i}` : `Plain story ${i}`,
             link: `https://example.com/${prefix}/${i}`,
-            published: publishedBase - i * 1000,
+            published: publishedBase - i * ITEM_PUBLISH_SPACING_MS,
         })),
     };
 }
@@ -69,8 +81,8 @@ try {
     await putFeed(feedA);
     await putFeed(feedB);
     const base = Date.now();
-    await ingestFeed(feedA, parsedItems('a', 250, base), feedA, false);
-    await ingestFeed(feedB, parsedItems('b', 50, base - 500_000), feedB, false);
+    await ingestFeed(feedA, parsedItems('a', FEED_A_ITEM_COUNT, base), feedA, false);
+    await ingestFeed(feedB, parsedItems('b', FEED_B_ITEM_COUNT, base - FEED_B_TIME_OFFSET_MS), feedB, false);
 
     const hits = await searchLocalCorpus('budgetterm');
     assert(hits.length === 60, 'offline search finds corpus matches without network');
@@ -81,12 +93,12 @@ try {
 
     const allHost = fakeHost({});
     assert(await loadLocalFallback(allHost), 'all-view fallback loads a first page');
-    assert(allHost.items.length === 100, 'all-view fallback page size honored');
+    assert(allHost.items.length === FIRST_PAGE_ITEM_COUNT, 'all-view fallback page size honored');
     assert(allHost.hasMoreSingle, 'all-view fallback reports more pages');
     assert(await loadLocalFallback(allHost), 'all-view fallback loads a second page');
-    assert(allHost.items.length === 200, 'all-view fallback pages append by offset');
+    assert(allHost.items.length === TWO_PAGE_ITEM_COUNT, 'all-view fallback pages append by offset');
     assert(await loadLocalFallback(allHost), 'all-view fallback loads the final page');
-    assert(allHost.items.length === 300, 'all-view fallback covers the whole corpus');
+    assert(allHost.items.length === THREE_PAGE_ITEM_COUNT, 'all-view fallback covers the whole corpus');
     assert(!allHost.hasMoreSingle, 'all-view fallback ends at corpus end');
 
     const folderHost = fakeHost({ view: { kind: 'folder', id: 'folder-1' } });
@@ -96,7 +108,7 @@ try {
         'folder fallback only includes folder feeds',
     );
 
-    for (let i = 0; i < 250; i += 3) {
+    for (let i = 0; i < CORPUS_ARTICLE_COUNT; i += READ_MARK_STEP) {
         await setArticleRead(`feed-off-a:a-${i}`, 1);
     }
     const unreadHost = fakeHost({ unreadOnly: true, pageSize: 1000 });
@@ -107,7 +119,7 @@ try {
     );
     assert(unreadHost.items.length > 0, 'unread-only fallback returns unread items');
     const markedRead = (await getAllArticles()).filter((a) => a.read !== 0).length;
-    assert(markedRead === 84, 'smoke setup actually marked corpus articles read');
+    assert(markedRead === MARKED_READ_COUNT, 'smoke setup actually marked corpus articles read');
 
     const searchHost = fakeHost({ view: { kind: 'search', q: 'budgetterm' }, pageSize: 100 });
     assert(await loadLocalFallback(searchHost), 'search fallback loads');

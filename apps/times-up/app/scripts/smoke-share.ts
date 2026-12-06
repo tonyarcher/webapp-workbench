@@ -21,6 +21,9 @@ import { formatMarkdownCitation, renderQuoteCard } from '../src/services/citatio
 import type { Article } from '../src/types';
 import { assert } from './smoke-assert';
 
+const PUBLISHED_DAY = 16;
+const PUBLISHED_YEAR = 2026;
+
 const url = 'https://example.com/articles/hello-world';
 const title = 'Hello, World & Friends';
 
@@ -117,7 +120,7 @@ const citeArticle: Article = {
     guid: 'g1',
     title: 'Hello [World]',
     link: 'https://example.com/articles/hello-world',
-    published: Date.UTC(2026, 10, 16),
+    published: Date.UTC(PUBLISHED_YEAR, 10, PUBLISHED_DAY),
     fetchedAt: 0,
     read: 0,
     starred: false,

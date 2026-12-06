@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test';
 
+const FOURTH_BATTER_DIAMOND_INDEX = 27;
+const FOUR_INNINGS = 4;
+const NINTH_DIAMOND_INDEX = 9;
+
 async function startGame(page: import('@playwright/test').Page) {
     await page.goto('/');
     const startButton = page.getByTestId('start-game-button');
@@ -43,20 +47,22 @@ test('draws advancement arcs when a runner advances on a double', async ({ page 
     const awayScorebook = page.locator('baseball-scorebook-grid').first();
     await expect(awayScorebook.locator('.advancement-line')).toHaveCount(1);
     await expect(awayScorebook.locator('.diamond').nth(0).locator('.advancement-line')).toHaveCount(1);
-    await expect(awayScorebook.locator('.diamond').nth(9).locator('.advancement-line')).toHaveCount(0);
+    await expect(awayScorebook.locator('.diamond').nth(NINTH_DIAMOND_INDEX).locator('.advancement-line')).toHaveCount(
+        0,
+    );
 });
 
 test("marks the runner who scores in his own cell, not the batter's", async ({ page }) => {
     await startGame(page);
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < FOUR_INNINGS; i++) {
         await page.getByRole('button', { name: 'SINGLE (1B)' }).click();
         await page.getByRole('button', { name: 'Right Field' }).click();
     }
 
     const awayScorebook = page.locator('baseball-scorebook-grid').first();
     const firstBatterCell = awayScorebook.locator('.diamond').nth(0);
-    const fourthBatterCell = awayScorebook.locator('.diamond').nth(27);
+    const fourthBatterCell = awayScorebook.locator('.diamond').nth(FOURTH_BATTER_DIAMOND_INDEX);
     await expect(firstBatterCell.locator('.advancement-line.scored')).toHaveCount(1);
     await expect(firstBatterCell).toHaveClass(/scored/);
     await expect(fourthBatterCell.locator('.advancement-line')).toHaveCount(0);

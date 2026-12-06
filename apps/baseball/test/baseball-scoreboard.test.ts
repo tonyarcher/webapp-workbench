@@ -2,6 +2,25 @@ import { expect } from '@esm-bundle/chai';
 import '../src/widgets/scoreboard/baseball-scoreboard.ts';
 import { BaseballScoreboard } from '../src/widgets/scoreboard/baseball-scoreboard.ts';
 
+const EXPECTED_ZONE_4 = 4;
+const CLICK_Y_18 = 18;
+const CLICK_X_6 = 6;
+const CLICK_Y_9 = 9;
+const CLICK_X_12 = 12;
+const ZONE_4 = 4;
+const ZONE_7 = 7;
+const ARMED_ZONE_4 = 4;
+const CELL_INDEX_5 = 5;
+const CELL_INDEX_6 = 6;
+const CELL_INDEX_9 = 9;
+const ZONE_INDEX_5 = 5;
+const ZONE_CELL_COUNT = 9;
+const PITCHER_ARM_COUNT = 4;
+const BALLS = 3;
+const INNING = 7;
+const HOME_SCORE = 3;
+const AWAY_SCORE = 5;
+
 function clickZonePadding(zoneEl: HTMLElement, padX: number, padY: number) {
     const rect = zoneEl.getBoundingClientRect();
     const style = getComputedStyle(zoneEl);
@@ -43,11 +62,11 @@ describe('BaseballScoreboard', () => {
     it('updates when properties change', async () => {
         element.awayName = 'Cubs';
         element.homeName = 'Cardinals';
-        element.awayScore = 5;
-        element.homeScore = 3;
-        element.inning = 7;
+        element.awayScore = AWAY_SCORE;
+        element.homeScore = HOME_SCORE;
+        element.inning = INNING;
         element.half = 'BOT';
-        element.balls = 3;
+        element.balls = BALLS;
         element.strikes = 2;
         element.outs = 2;
         element.runnerFirst = true;
@@ -163,7 +182,7 @@ describe('BaseballScoreboard', () => {
         expect(element.shadowRoot!.querySelector('.mound')).to.not.equal(null);
         expect(element.shadowRoot!.querySelector('.box-left')).to.not.equal(null);
         expect(element.shadowRoot!.querySelector('[data-testid="pitch-ball"]')).to.not.equal(null);
-        expect(element.shadowRoot!.querySelectorAll('.pitcher .arm').length).to.equal(4);
+        expect(element.shadowRoot!.querySelectorAll('.pitcher .arm').length).to.equal(PITCHER_ARM_COUNT);
         expect(element.shadowRoot!.querySelector('[data-testid="plate-result"]')!.textContent).to.equal('STRIKE');
         expect(scene.textContent).to.include('LHP Grove');
         expect(scene.textContent).to.include('LHB Ruth');
@@ -270,7 +289,7 @@ describe('BaseballScoreboard', () => {
         });
         const zoneEl = element.shadowRoot!.querySelector('.zone') as HTMLElement;
         clickZonePadding(zoneEl, zoneEl.clientWidth / 2, zoneEl.clientHeight / 2);
-        expect(zone).to.equal(5);
+        expect(zone).to.equal(ZONE_INDEX_5);
     });
 
     it('exposes the nine cells as a keyboard-reachable grid', async () => {
@@ -280,7 +299,7 @@ describe('BaseballScoreboard', () => {
         expect(group).to.not.equal(null);
         expect(group!.getAttribute('role')).to.equal('group');
         const cells = element.shadowRoot!.querySelectorAll('.zone-cell');
-        expect(cells.length).to.equal(9);
+        expect(cells.length).to.equal(ZONE_CELL_COUNT);
         // Roving tabindex: the grid is one tab stop, not nine.
         const tabbable = Array.from(cells).filter((c) => c.getAttribute('tabindex') === '0');
         expect(tabbable.length).to.equal(1);
@@ -307,21 +326,21 @@ describe('BaseballScoreboard', () => {
 
         start.focus();
         start.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-        expect(zone).to.equal(5);
+        expect(zone).to.equal(ZONE_INDEX_5);
 
         // Arrows move the roving cell and focus follows, so a key repeat walks
         // the grid instead of re-picking the same cell.
         await keydown(element, start, 'ArrowRight');
-        expect(element.shadowRoot!.activeElement).to.equal(cell(6));
-        await keydown(element, cell(6), 'ArrowDown');
-        expect(element.shadowRoot!.activeElement).to.equal(cell(9));
+        expect(element.shadowRoot!.activeElement).to.equal(cell(CELL_INDEX_6));
+        await keydown(element, cell(CELL_INDEX_6), 'ArrowDown');
+        expect(element.shadowRoot!.activeElement).to.equal(cell(CELL_INDEX_9));
 
         // Clamped at the edge rather than wrapping.
-        await keydown(element, cell(9), 'ArrowDown');
-        expect(element.shadowRoot!.activeElement).to.equal(cell(9));
-        await keydown(element, cell(6), 'ArrowLeft');
-        expect(element.shadowRoot!.activeElement).to.equal(cell(5));
-        await keydown(element, cell(5), 'ArrowUp');
+        await keydown(element, cell(CELL_INDEX_9), 'ArrowDown');
+        expect(element.shadowRoot!.activeElement).to.equal(cell(CELL_INDEX_9));
+        await keydown(element, cell(CELL_INDEX_6), 'ArrowLeft');
+        expect(element.shadowRoot!.activeElement).to.equal(cell(CELL_INDEX_5));
+        await keydown(element, cell(CELL_INDEX_5), 'ArrowUp');
         expect(element.shadowRoot!.activeElement).to.equal(cell(2));
     });
 
@@ -347,20 +366,20 @@ describe('BaseballScoreboard', () => {
         const pressed = (z: number) =>
             element.shadowRoot!.querySelector(`.zone-cell[data-zone="${z}"]`)!.getAttribute('aria-pressed');
 
-        element.armedLocation = 4;
+        element.armedLocation = ARMED_ZONE_4;
         await element.updateComplete;
-        expect(pressed(4)).to.equal('true');
+        expect(pressed(ZONE_4)).to.equal('true');
 
         // Enter on the already-armed cell clears it, and aria-pressed follows.
-        await press(4);
+        await press(ZONE_4);
         expect(zones).to.deep.equal([null]);
-        expect(pressed(4)).to.equal('false');
+        expect(pressed(ZONE_4)).to.equal('false');
 
         // A different cell arms rather than clears.
-        await press(7);
-        expect(zones).to.deep.equal([null, 7]);
-        expect(pressed(7)).to.equal('true');
-        expect(pressed(4)).to.equal('false');
+        await press(ZONE_7);
+        expect(zones).to.deep.equal([null, ZONE_7]);
+        expect(pressed(ZONE_7)).to.equal('true');
+        expect(pressed(ZONE_4)).to.equal('false');
     });
 
     it('arms the visual cell for clicks near a grid line', async () => {
@@ -371,10 +390,10 @@ describe('BaseballScoreboard', () => {
             zone = (event as CustomEvent).detail.zone;
         });
         const zoneEl = element.shadowRoot!.querySelector('.zone') as HTMLElement;
-        clickZonePadding(zoneEl, 12, 9);
+        clickZonePadding(zoneEl, CLICK_X_12, CLICK_Y_9);
         expect(zone).to.equal(2);
-        clickZonePadding(zoneEl, 6, 18);
-        expect(zone).to.equal(4);
+        clickZonePadding(zoneEl, CLICK_X_6, CLICK_Y_18);
+        expect(zone).to.equal(EXPECTED_ZONE_4);
     });
 
     it('sits the plate and boxes on a ground plane', async () => {

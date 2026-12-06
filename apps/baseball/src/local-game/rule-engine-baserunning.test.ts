@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { reduceGame } from './rule-engine';
 import { apply, createDefaultGame, event } from './rule-engine-fixtures';
 
+const EXPECTED_JERSEY_NUMBER = 19;
+
 describe('rule engine: lineups and baserunning', () => {
     it('renames batters and the pitcher from a SET_LINEUP event', () => {
         const game = reduceGame(createDefaultGame(), {
@@ -11,7 +13,7 @@ describe('rule engine: lineups and baserunning', () => {
         });
         expect(game.awayLineup.rows[0]!.batterName).toBe('Tony Gwynn');
         expect(game.awayLineup.rows[0]!.position).toBe('RF');
-        expect(game.awayLineup.rows[0]!.jerseyNumber).toBe(19);
+        expect(game.awayLineup.rows[0]!.jerseyNumber).toBe(EXPECTED_JERSEY_NUMBER);
         expect(game.awayLineup.pitcherName).toBe('Trevor Hoffman');
         expect(game.awayLineup.rows[1]!.batterName).toBe('Paul Goldschmidt');
     });

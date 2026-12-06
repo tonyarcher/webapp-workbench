@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { isBattingHalfTop, reduceGame } from './rule-engine';
 import { apply, createDefaultGame, event } from './rule-engine-fixtures';
 
+const EXPECTED_BATTER_INDEX_THREE = 3;
+const THREE_BALLS = 3;
+
 describe('rule engine: count and plate appearances', () => {
     it('starts at top of first inning with empty count', () => {
         const game = createDefaultGame();
@@ -20,7 +23,7 @@ describe('rule engine: count and plate appearances', () => {
     it('tracks ball count and converts the fourth ball into a walk', () => {
         let game = createDefaultGame();
         game = apply(game, event('BALL'), event('BALL'), event('BALL'));
-        expect(game.balls).toBe(3);
+        expect(game.balls).toBe(THREE_BALLS);
         game = reduceGame(game, event('BALL'));
         expect(game.balls).toBe(0);
         expect(game.runners[0]).toBe(true);
@@ -96,7 +99,7 @@ describe('rule engine: outs and inning flips', () => {
         expect(game.inning).toBe(1);
         expect(game.outs).toBe(0);
         expect(game.homeBatterIdx).toBe(0);
-        expect(game.awayBatterIdx).toBe(3);
+        expect(game.awayBatterIdx).toBe(EXPECTED_BATTER_INDEX_THREE);
     });
 
     it('continues the batting order from the next slot in the following inning', () => {
@@ -105,8 +108,8 @@ describe('rule engine: outs and inning flips', () => {
         game = apply(game, event('STRIKEOUT'), event('STRIKEOUT'), event('STRIKEOUT'));
         expect(game.half).toBe('TOP');
         expect(game.inning).toBe(2);
-        expect(game.awayBatterIdx).toBe(3);
-        expect(game.homeBatterIdx).toBe(3);
+        expect(game.awayBatterIdx).toBe(EXPECTED_BATTER_INDEX_THREE);
+        expect(game.homeBatterIdx).toBe(EXPECTED_BATTER_INDEX_THREE);
     });
 
     it('keeps the runner on base when the half inning flips', () => {

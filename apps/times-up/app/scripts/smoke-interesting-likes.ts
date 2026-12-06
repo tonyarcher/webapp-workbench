@@ -3,6 +3,12 @@
 // Split from smoke-interesting.ts to stay under the repo's 500-line file cap.
 import { assert } from './smoke-assert';
 
+const DEDUPED_LIKE_WEIGHT = 4;
+const SEEDED_STAR_WEIGHT = 4;
+const CLOCK_START = 100;
+const CLOCK_ADVANCE = 101;
+const EXPECTED_LIKE_COUNT = 3;
+
 // ---- likes outside the recent batch still seed the model ----
 {
     const { createStarredLoader } = await import('../src/services/interesting-starred');
@@ -19,7 +25,7 @@ import { assert } from './smoke-assert';
             calls += 1;
             return [{ title: `Liked ${calls}` }];
         },
-        100,
+        CLOCK_START,
         () => clock,
     );
     assert((await loader.load())[0]?.title === 'Liked 1' && callCount() === 1, 'the likes loader fetches once');
@@ -27,13 +33,16 @@ import { assert } from './smoke-assert';
         (await loader.load())[0]?.title === 'Liked 1' && callCount() === 1,
         'the likes loader serves its cache inside the TTL',
     );
-    clock += 101;
+    clock += CLOCK_ADVANCE;
     assert(
         (await loader.load())[0]?.title === 'Liked 2' && callCount() === 2,
         'the likes loader refetches after the TTL',
     );
     loader.invalidate();
-    assert((await loader.load())[0]?.title === 'Liked 3' && callCount() === 3, 'invalidate forces the next load');
+    assert(
+        (await loader.load())[0]?.title === 'Liked 3' && callCount() === EXPECTED_LIKE_COUNT,
+        'invalidate forces the next load',
+    );
     const offline = createStarredLoader(
         async () => {
             throw new Error('offline');
@@ -50,13 +59,13 @@ import { assert } from './smoke-assert';
             if (flakyFail) throw new Error('offline');
             return [{ title: 'Known' }];
         },
-        100,
+        CLOCK_START,
         () => flakyClock,
     );
     assert((await flaky.load())[0]?.title === 'Known', 'a flaky likes loader serves its first success');
     flaky.invalidate();
     flakyFail = true;
-    flakyClock += 101;
+    flakyClock += CLOCK_ADVANCE;
     assert(
         (await flaky.load()).length === 0,
         'invalidate drops the cached likes so a failed refresh cannot serve them',
@@ -68,7 +77,7 @@ import { assert } from './smoke-assert';
             new Promise<Array<{ title: string }>>((resolve) => {
                 release = resolve;
             }),
-        100,
+        CLOCK_START,
         () => 1,
     );
     const pending = gated.load();
@@ -97,8 +106,8 @@ import { assert } from './smoke-assert';
         hot: 0,
     });
     const seeded = interestingWordMapOf([article(1)], [{ title: 'Older Rust Post' }]);
-    assert(seeded['rust'] === 4, 'a like outside the batch seeds the model');
+    assert(seeded['rust'] === SEEDED_STAR_WEIGHT, 'a like outside the batch seeds the model');
     assert(seeded['guide'] === undefined, 'an unliked batch title stays unknown');
     const seenTwice = interestingWordMapOf([{ ...article(2), starred: true }], [{ title: 'Rust Guide 2' }]);
-    assert(seenTwice['rust'] === 4, 'a like seen in both the batch and the seed list counts once');
+    assert(seenTwice['rust'] === DEDUPED_LIKE_WEIGHT, 'a like seen in both the batch and the seed list counts once');
 }

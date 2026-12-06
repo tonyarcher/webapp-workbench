@@ -12,6 +12,15 @@ import { viewKeyOf } from '../src/web-components/article-list/article-list-helpe
 import type { Article } from '../src/types';
 import { assert } from './smoke-assert';
 
+const MAX_CARD_COLS = 6;
+const FALLBACK_PAGE_SIZE = 50;
+const OVERRIDDEN_PAGE_SIZE = 100;
+const TODAY_SECTION_LIMIT = 5;
+const NINE_UNREAD_ARTICLES = 9;
+const SEVEN_UNREAD_ARTICLES = 7;
+const FIVE_UNREAD_ARTICLES = 5;
+const TODAY_PER_FOLDER_AMOUNT = 3;
+
 // ---- sync keys ----
 assert(allSyncKey() === 'all', 'allSyncKey() keys the whole-library sync');
 assert(allSyncKey(undefined) === 'all', 'allSyncKey(undefined) keys the whole-library sync');
@@ -44,7 +53,7 @@ assert(mem.get('times-up:today-medium-migrated') === '1', 'fresh install complet
 saveTodaySettings({ excludedFolderIds: ['a', 'b'], perFolder: 3, unreadOnly: true, listView: 'cards' });
 const roundTrip = loadTodaySettings();
 assert(roundTrip.excludedFolderIds.join(',') === 'a,b', 'today settings save/load round trip');
-assert(roundTrip.perFolder === 3, 'today settings round trip keeps the amount');
+assert(roundTrip.perFolder === TODAY_PER_FOLDER_AMOUNT, 'today settings round trip keeps the amount');
 assert(roundTrip.unreadOnly === true, 'today settings stay unread-only');
 assert(roundTrip.listView === 'cards', 'today settings round trip keeps list view');
 
@@ -101,10 +110,10 @@ const tFeedB = { id: 'fb', title: 'B', url: 'https://b.example/rss', folderIds: 
 const tFeedC = { id: 'fc', title: 'C', url: 'https://c.example/rss', folderIds: ['f1', 'f2'], unread: 0, addedAt: 0 };
 const dayArticles = [
     mkArticle('a1', 'fa', 10),
-    mkArticle('a2', 'fa', 5),
+    mkArticle('a2', 'fa', FIVE_UNREAD_ARTICLES),
     mkArticle('a3', 'fa', 1),
-    mkArticle('b1', 'fb', 7),
-    mkArticle('c1', 'fc', 9),
+    mkArticle('b1', 'fb', SEVEN_UNREAD_ARTICLES),
+    mkArticle('c1', 'fc', NINE_UNREAD_ARTICLES),
 ];
 
 const allSections = buildTodaySections(dayArticles, [tFeedA, tFeedB, tFeedC], [folder1, folder2], [], 2);
@@ -129,10 +138,10 @@ const oneEach = buildTodaySections(dayArticles, [tFeedA, tFeedB, tFeedC], [folde
 assert(oneEach[0]!.articles.length === 1 && oneEach[0]!.articles[0]!.id === 'a1', 'today per-folder amount is honored');
 assert(oneEach[1]!.articles[0]!.id === 'c1', 'today per-folder amount applies to every folder');
 
-const emptySections = buildTodaySections([], [tFeedA, tFeedB, tFeedC], [folder1, folder2], [], 5);
+const emptySections = buildTodaySections([], [tFeedA, tFeedB, tFeedC], [folder1, folder2], [], TODAY_SECTION_LIMIT);
 assert(emptySections.length === 0, 'today sections omit folders with no articles today');
 assert(
-    buildTodaySections(dayArticles, [tFeedA], [folder1], [], 5).length === 1,
+    buildTodaySections(dayArticles, [tFeedA], [folder1], [], TODAY_SECTION_LIMIT).length === 1,
     'today sections drop articles of unknown feeds',
 );
 
@@ -320,7 +329,7 @@ assert(
     overridden.view = { kind: 'feed', id: 'own' };
     loadViewSettingsFor(overridden as never);
     assert(overridden.listView === 'headline', 'a view with its own settings keeps them');
-    assert(overridden.pageSize === 100, 'a view with its own settings keeps its page size');
+    assert(overridden.pageSize === OVERRIDDEN_PAGE_SIZE, 'a view with its own settings keeps its page size');
     assert(overridden.priorityOnly === true, 'a view with its own settings keeps its must-read filter');
 
     applyDefaultToAllViews({
@@ -351,6 +360,9 @@ assert(
         maxCardCols: 99,
         sort: 'bad' as never,
     });
-    assert(clamped.listView === 'detailed' && clamped.pageSize === 50, 'invalid list view and page size fall back');
-    assert(clamped.maxCardCols === 6 && clamped.sort === 'hot', 'invalid card columns and sort fall back');
+    assert(
+        clamped.listView === 'detailed' && clamped.pageSize === FALLBACK_PAGE_SIZE,
+        'invalid list view and page size fall back',
+    );
+    assert(clamped.maxCardCols === MAX_CARD_COLS && clamped.sort === 'hot', 'invalid card columns and sort fall back');
 }

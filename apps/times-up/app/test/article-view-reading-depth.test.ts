@@ -13,6 +13,10 @@ import {
 import { readingDepthFor } from '../src/services/reading-depth';
 import type { Article, RowHighlight } from '../src/types';
 
+const TOKEN_TTL_SECONDS = 3600;
+const MS_PER_SECOND = 1000;
+const BLOCKQUOTE_COUNT = 3;
+
 const article = {
     id: 'a1',
     title: 'A story',
@@ -77,12 +81,12 @@ describe('article-view reading depth rendering', () => {
         expect(wrap.querySelector('.content')?.textContent).to.contain('Full body text.');
         expect(wrap.querySelector('.skim-more')).to.equal(null);
         const keyWrap = mount(buildKeyLines(host('standard')));
-        expect(keyWrap.querySelectorAll('blockquote').length).to.equal(3);
+        expect(keyWrap.querySelectorAll('blockquote').length).to.equal(BLOCKQUOTE_COUNT);
     });
     it('deep folder default auto-opens the companion once feed folders load', async () => {
         const realFetch = window.fetch;
         const b64url = (value: string) => btoa(value).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MS_PER_SECOND) + TOKEN_TTL_SECONDS;
         const token = [b64url('{"alg":"RS256"}'), b64url(JSON.stringify({ sub: 'u1', exp })), 'sig'].join('.');
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
         window.fetch = (async () =>

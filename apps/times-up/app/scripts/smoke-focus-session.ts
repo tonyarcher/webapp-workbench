@@ -16,6 +16,20 @@ import {
     takeFocusSeed,
 } from '../src/services/focus-session.js';
 
+const TEST_MORNING_HOUR = 9;
+const TEST_DAY_SIXTEEN = 16;
+const TEST_YEAR = 2026;
+const TEST_EVENING_HOUR = 18;
+const TEST_DAY_FIFTEEN = 15;
+const SESSION_QUEUE_LIMIT = 3;
+const MINUTE_MS = 60_000;
+const SESSION_START_MS = 1_000_000;
+const ARTICLE_D_PRIMARY = 7;
+const ARTICLE_B_SECONDARY = 9;
+const ARTICLE_B_PRIMARY = 9;
+const ARTICLE_A_SECONDARY = 3;
+const ARTICLE_A_PRIMARY = 5;
+
 function makeStore(): Storage {
     const data = new Map<string, string>();
     return {
@@ -69,7 +83,12 @@ clearFocusSession();
 assert(loadFocusSession() === null, 'no focus session initially');
 assert(loadFocusStreak().kept === 0, 'streak starts at zero');
 
-const articles = [art('a', 0, 5, 3), art('b', 1, 9, 9), art('c', 0, 1, 1), art('d', 0, 7, 2)];
+const articles = [
+    art('a', 0, ARTICLE_A_PRIMARY, ARTICLE_A_SECONDARY),
+    art('b', 1, ARTICLE_B_PRIMARY, ARTICLE_B_SECONDARY),
+    art('c', 0, 1, 1),
+    art('d', 0, ARTICLE_D_PRIMARY, 2),
+];
 stageFocusSeed([art('alert', 0, 0, 0)]);
 assert(takeFocusSeed()?.[0]?.id === 'alert', 'alert rows stage a focus seed');
 assert(takeFocusSeed() === null, 'a focus seed is consumed once');
@@ -80,11 +99,11 @@ assert(
     'focus queue excludes read articles',
 );
 
-const started = startFocusSession(articles, 10 * 60_000, 1_000_000, 3);
+const started = startFocusSession(articles, 10 * MINUTE_MS, SESSION_START_MS, SESSION_QUEUE_LIMIT);
 assert(started.status === 'running', 'started focus session is running');
-assert(started.queueIds.length === 3, 'started focus session queues unread articles');
-assert(started.endsAt === 1_000_000 + 10 * 60_000, 'focus session endsAt set from duration');
-const prioritized = startFocusSession(articles, 60_000, 0, 3, ['d', 'a', 'b']);
+assert(started.queueIds.length === SESSION_QUEUE_LIMIT, 'started focus session queues unread articles');
+assert(started.endsAt === SESSION_START_MS + 10 * MINUTE_MS, 'focus session endsAt set from duration');
+const prioritized = startFocusSession(articles, MINUTE_MS, 0, SESSION_QUEUE_LIMIT, ['d', 'a', 'b']);
 assert(prioritized.queueIds.join(',') === 'd,a,c', 'saved or alert priority rows lead the focus queue');
 const saved = savedSnapshotToArticle({
     id: 'shared:example.com/story',
@@ -110,15 +129,15 @@ assert(loadFocusSession()?.status === 'done', 'focus session persists');
 clearFocusSession();
 assert(loadFocusSession() === null, 'clearFocusSession removes session');
 
-const day = localDateKey(new Date(2026, 10, 15, 9, 0, 0).getTime());
+const day = localDateKey(new Date(TEST_YEAR, 10, TEST_DAY_FIFTEEN, TEST_MORNING_HOUR, 0, 0).getTime());
 assert(day === '2026-11-15', 'localDateKey formats local date');
 
 (globalThis as Record<string, unknown>)['localStorage'] = makeStore();
-const s1 = recordKeptSession(new Date(2026, 10, 15, 9, 0, 0).getTime());
+const s1 = recordKeptSession(new Date(TEST_YEAR, 10, TEST_DAY_FIFTEEN, TEST_MORNING_HOUR, 0, 0).getTime());
 assert(s1.kept === 1, 'recordKeptSession increments kept');
-const s2 = recordKeptSession(new Date(2026, 10, 15, 18, 0, 0).getTime());
+const s2 = recordKeptSession(new Date(TEST_YEAR, 10, TEST_DAY_FIFTEEN, TEST_EVENING_HOUR, 0, 0).getTime());
 assert(s2.kept === 1, 'recordKeptSession counts once per day');
-const s3 = recordKeptSession(new Date(2026, 10, 16, 9, 0, 0).getTime());
+const s3 = recordKeptSession(new Date(TEST_YEAR, 10, TEST_DAY_SIXTEEN, TEST_MORNING_HOUR, 0, 0).getTime());
 assert(s3.kept === 2, 'recordKeptSession increments on new day');
 
 console.log('smoke-focus-session: ok');

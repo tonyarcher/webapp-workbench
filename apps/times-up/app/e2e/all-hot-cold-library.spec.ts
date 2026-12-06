@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+const HOT_SCORE_BASE = 100;
+const MINUTE_IN_MS = 60_000;
+const AUTH_TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+
 /**
  * `fetchLibrary()` paints in stages: folders, then feeds, then unread counts.
  * The All / Hot view loads through the feed set, so the folder stage paints an
@@ -9,7 +14,7 @@ import { test, expect } from '@playwright/test';
 test('the all/hot view paints after the staged library arrives', async ({ page }) => {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
     });
@@ -51,9 +56,9 @@ test('the all/hot view paints after the staged library arrives', async ({ page }
             title: `Zebra Story ${i}`,
             link: `https://example.com/${i}`,
             summary: 'body',
-            published: now - i * 60_000,
+            published: now - i * MINUTE_IN_MS,
             fetchedAt: now,
-            hot: 100 - i,
+            hot: HOT_SCORE_BASE - i,
             popularity: 1,
             engagement: 1,
             read: 0,

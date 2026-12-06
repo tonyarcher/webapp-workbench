@@ -13,16 +13,25 @@ import {
 import { pickCatchUpKeep } from '../src/web-components/article-list/article-list-catch-up';
 import type { Article, View } from '../src/types';
 
+const HIGH_ARTICLE_SCORE = 0.9;
+const LOW_ARTICLE_SCORE = 0.1;
+const CATCH_UP_KEEP_COUNT = 5;
+const ARTICLE_WORDS = 400;
+const MID_ARTICLE_SCORE = 0.5;
+const UNDO_SNAPSHOT_ID_OFFSET = 100;
+const CATCH_UP_BUDGET = 15;
+const UNSUPPORTED_CATCH_UP_BUDGET = 7;
+
 const folder: View = { kind: 'folder', id: 'folder-a' };
 const other: View = { kind: 'folder', id: 'folder-b' };
 const store = memoryStorage();
 
 assert(loadCatchUpBudget(folder, store) === DEFAULT_CATCH_UP_BUDGET, 'a folder starts with the default budget');
-saveCatchUpBudget(folder, 15, store);
-assert(loadCatchUpBudget(folder, store) === 15, 'the budget persists per folder');
+saveCatchUpBudget(folder, CATCH_UP_BUDGET, store);
+assert(loadCatchUpBudget(folder, store) === CATCH_UP_BUDGET, 'the budget persists per folder');
 assert(loadCatchUpBudget(other, store) === DEFAULT_CATCH_UP_BUDGET, 'another folder keeps its own default');
-saveCatchUpBudget(folder, 7, store);
-assert(loadCatchUpBudget(folder, store) === 15, 'an unsupported budget is ignored');
+saveCatchUpBudget(folder, UNSUPPORTED_CATCH_UP_BUDGET, store);
+assert(loadCatchUpBudget(folder, store) === CATCH_UP_BUDGET, 'an unsupported budget is ignored');
 
 clearCatchUpUndo();
 rememberCatchUpUndo(folder, ['a', 'b']);
@@ -34,7 +43,7 @@ assert(consumeCatchUpUndo(folder, snapshot?.id ?? 0) === false, 'a second undo h
 rememberCatchUpUndo(folder, ['c']);
 const newer = peekCatchUpUndo(folder);
 assert(
-    newer !== null && !consumeCatchUpUndo(folder, (snapshot?.id ?? 0) + 100),
+    newer !== null && !consumeCatchUpUndo(folder, (snapshot?.id ?? 0) + UNDO_SNAPSHOT_ID_OFFSET),
     'a stale token cannot consume a newer batch',
 );
 assert(peekCatchUpUndo(folder)?.ids[0] === 'c', 'the newer batch stays available');
@@ -51,16 +60,20 @@ function article(id: string, interest: number, words: number): Article {
     } as Article;
 }
 
-const unread = [article('low', 0.1, 400), article('high', 0.9, 400), article('middle', 0.5, 400)];
-const keep = pickCatchUpKeep(unread, 5);
+const unread = [
+    article('low', LOW_ARTICLE_SCORE, ARTICLE_WORDS),
+    article('high', HIGH_ARTICLE_SCORE, ARTICLE_WORDS),
+    article('middle', MID_ARTICLE_SCORE, ARTICLE_WORDS),
+];
+const keep = pickCatchUpKeep(unread, CATCH_UP_KEEP_COUNT);
 assert(keep.has('high'), 'the highest-interest article is kept first');
 assert(keep.has('middle'), 'the next article fits the remaining budget');
 assert(!keep.has('low'), 'the article outside the minute budget is marked read');
 assert(pickCatchUpKeep(unread, 1).size === 0, 'a budget shorter than one article keeps none');
 
 const listed = [
-    { ...article('listed-low', 0.1, 0), bodyWords: 2400 },
-    { ...article('listed-high', 0.9, 0), bodyWords: 2400 },
+    { ...article('listed-low', LOW_ARTICLE_SCORE, 0), bodyWords: 2400 },
+    { ...article('listed-high', HIGH_ARTICLE_SCORE, 0), bodyWords: 2400 },
 ];
 const listedKeep = pickCatchUpKeep(listed, 10);
 assert(listedKeep.has('listed-high'), 'bodyWords minutes budget the keep set when no body is loaded');

@@ -5,6 +5,17 @@ import { ingestFeed } from '../src/services/sync';
 import type { Feed, ParsedFeed } from '../src/types';
 import { assert, resetDb } from './db-smoke-helpers';
 
+const EIGHT_SECONDS_MS = 8_000;
+const NINE_SECONDS_MS = 9_000;
+const TEN_SECONDS_MS = 10_000;
+const EXPECTED_STABLE_FEED_COPY_POPULARITY = 4;
+const EXPECTED_BASE_PLUS_FIVE_COMMENTS_POPULARITY = 6;
+const EXPECTED_UNCHANGED_REINGEST_POPULARITY = 9;
+const EXPECTED_BUMPED_POPULARITY = 9;
+const EXPECTED_SYNDICATED_POPULARITY = 4;
+const TWENTY_SECONDS_MS = 20_000;
+const THIRTY_SECONDS_MS = 30_000;
+
 export async function runSyndicationPhase(feedA: Feed, feedB: Feed, now: number) {
     // ---- syndication / popularity via real ingest path ----
     await resetDb();
@@ -21,7 +32,7 @@ export async function runSyndicationPhase(feedA: Feed, feedB: Feed, now: number)
                 guid: 'c1',
                 title: 'Breaking story',
                 link: `https://news.example.com/breaking-story?utm_source=rss`,
-                published: now - 30_000,
+                published: now - THIRTY_SECONDS_MS,
                 comments: 5,
             },
         ],
@@ -29,7 +40,7 @@ export async function runSyndicationPhase(feedA: Feed, feedB: Feed, now: number)
     const r1 = await ingestFeed(feedC, parsedC, feedC, false);
     assert(r1.inserted === 1, 'ingest inserts article (no syndication yet)');
     let stored = await (await getDb()).get('articles', 'feed-c:c1');
-    assert(stored!.popularity === 6, 'popularity = 1 base + 5 comments');
+    assert(stored!.popularity === EXPECTED_BASE_PLUS_FIVE_COMMENTS_POPULARITY, 'popularity = 1 base + 5 comments');
     assert(stored!.normLink === storyLink, 'normLink canonicalized (tracking params stripped)');
     const feedCAfter = await (await getDb()).get('feeds', 'feed-c');
     assert(feedCAfter!.unread === 1, 'ingest folds new articles into feed.unread atomically');
@@ -41,16 +52,16 @@ export async function runSyndicationPhase(feedA: Feed, feedB: Feed, now: number)
                 guid: 'd1',
                 title: 'Breaking story (dup)',
                 link: 'https://news.example.com/breaking-story',
-                published: now - 20_000,
+                published: now - TWENTY_SECONDS_MS,
             },
         ],
     };
     const r2 = await ingestFeed(feedD, parsedD, feedD, false);
     assert(r2.inserted === 1, 'ingest inserts syndicated copy');
     stored = await (await getDb()).get('articles', 'feed-d:d1');
-    assert(stored!.popularity === 4, 'syndicated copy: 1 + 3*(2 feeds - 1)');
+    assert(stored!.popularity === EXPECTED_SYNDICATED_POPULARITY, 'syndicated copy: 1 + 3*(2 feeds - 1)');
     const bumped = await (await getDb()).get('articles', 'feed-c:c1');
-    assert(bumped!.popularity === 9, 'existing article bumped +3 for new syndication');
+    assert(bumped!.popularity === EXPECTED_BUMPED_POPULARITY, 'existing article bumped +3 for new syndication');
     const hotA = bumped!.hot;
     const hotD = stored!.hot;
     assert(hotA !== hotD, 'hot recomputed differs after popularity bump');
@@ -59,9 +70,12 @@ export async function runSyndicationPhase(feedA: Feed, feedB: Feed, now: number)
     const r3 = await ingestFeed(feedD, parsedD, feedD, false);
     assert(r3.inserted === 0, 're-ingest of the same feed inserts nothing new');
     const cAfterRepeat = await (await getDb()).get('articles', 'feed-c:c1');
-    assert(cAfterRepeat!.popularity === 9, 're-ingest does not bump existing copies again');
+    assert(
+        cAfterRepeat!.popularity === EXPECTED_UNCHANGED_REINGEST_POPULARITY,
+        're-ingest does not bump existing copies again',
+    );
     const dAfterRepeat = await (await getDb()).get('articles', 'feed-d:d1');
-    assert(dAfterRepeat!.popularity === 4, 're-ingest keeps the feed copy stable');
+    assert(dAfterRepeat!.popularity === EXPECTED_STABLE_FEED_COPY_POPULARITY, 're-ingest keeps the feed copy stable');
 }
 
 export async function runDuplicateLinkPhase(feedA: Feed, feedB: Feed, now: number) {
@@ -74,7 +88,10 @@ export async function runDuplicateLinkPhase(feedA: Feed, feedB: Feed, now: numbe
     const dupLink = 'dup.example.com/story';
     await ingestFeed(
         feedE1,
-        { title: 'E1', items: [{ guid: 'e1-1', title: 'Story', link: `https://${dupLink}`, published: now - 10_000 }] },
+        {
+            title: 'E1',
+            items: [{ guid: 'e1-1', title: 'Story', link: `https://${dupLink}`, published: now - TEN_SECONDS_MS }],
+        },
         feedE1,
         false,
     );
@@ -83,15 +100,18 @@ export async function runDuplicateLinkPhase(feedA: Feed, feedB: Feed, now: numbe
         {
             title: 'E2',
             items: [
-                { guid: 'e2-1', title: 'Story', link: `https://${dupLink}`, published: now - 9_000 },
-                { guid: 'e2-2', title: 'Story (dup)', link: `https://${dupLink}`, published: now - 8_000 },
+                { guid: 'e2-1', title: 'Story', link: `https://${dupLink}`, published: now - NINE_SECONDS_MS },
+                { guid: 'e2-2', title: 'Story (dup)', link: `https://${dupLink}`, published: now - EIGHT_SECONDS_MS },
             ],
         },
         feedE2,
         false,
     );
     const e1Copy = await (await getDb()).get('articles', 'feed-e1:e1-1');
-    assert(e1Copy!.popularity === 4, 'duplicate links in one feed bump the syndicated copy exactly once');
+    assert(
+        e1Copy!.popularity === EXPECTED_SYNDICATED_POPULARITY,
+        'duplicate links in one feed bump the syndicated copy exactly once',
+    );
 }
 
 export async function runDeletedFeedRacePhase(feedA: Feed, now: number) {

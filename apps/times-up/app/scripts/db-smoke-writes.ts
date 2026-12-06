@@ -16,14 +16,21 @@ import {
 import type { Feed, Folder } from '../src/types';
 import { assert, makeArticle, resetDb } from './db-smoke-helpers';
 
+const DRIFTED_UNREAD_COUNT = 999;
+const MARK_READ_BEFORE_MS = 1_500;
+const FOUR_SECONDS_MS = 4_000;
+const THREE_SECONDS_MS = 3_000;
+const TWO_SECONDS_MS = 2_000;
+const ONE_SECOND_MS = 1_000;
+
 export async function runAtomicMarkReadPhase(feedA: Feed) {
     // ---- atomic mark-read: concurrent calls decrement unread once ----
     await resetDb();
     const feedR: Feed = { ...feedA, id: 'feed-r', title: 'Feed R', unread: 2 };
     await putFeed(feedR);
     await upsertArticles([
-        makeArticle('feed-r', 'r1', Date.now() - 1_000, 0),
-        makeArticle('feed-r', 'r2', Date.now() - 2_000, 0),
+        makeArticle('feed-r', 'r1', Date.now() - ONE_SECOND_MS, 0),
+        makeArticle('feed-r', 'r2', Date.now() - TWO_SECONDS_MS, 0),
     ]);
     const [first, second] = await Promise.all([markArticleReadTx('feed-r:r1'), markArticleReadTx('feed-r:r1')]);
     assert(first !== second, 'concurrent mark-read: only one caller flips the article');
@@ -87,10 +94,10 @@ export async function runMarkReadReconcilePhase(feedA: Feed) {
     await putFeed(feedG);
     const mNow = Date.now();
     await upsertArticles([
-        makeArticle('feed-g', 'g1', mNow - 1_000, 0),
-        makeArticle('feed-g', 'g2', mNow - 2_000, 0),
-        makeArticle('feed-g', 'g3', mNow - 3_000, 1),
-        makeArticle('feed-g', 'g4', mNow - 4_000, 0),
+        makeArticle('feed-g', 'g1', mNow - ONE_SECOND_MS, 0),
+        makeArticle('feed-g', 'g2', mNow - TWO_SECONDS_MS, 0),
+        makeArticle('feed-g', 'g3', mNow - THREE_SECONDS_MS, 1),
+        makeArticle('feed-g', 'g4', mNow - FOUR_SECONDS_MS, 0),
     ]);
     await markArticlesRead(['feed-g:g1', 'feed-g:g4', 'feed-g:g3']);
     const gAfter = await queryArticles({ feedId: 'feed-g', limit: 100 });
@@ -104,7 +111,7 @@ export async function runMarkReadReconcilePhase(feedA: Feed) {
         'markArticlesRead keeps other articles unread',
     );
 
-    await markReadBefore('feed-g', mNow - 1_500);
+    await markReadBefore('feed-g', mNow - MARK_READ_BEFORE_MS);
     const gRemaining = await queryArticles({ feedId: 'feed-g', unreadOnly: true, limit: 100 });
     assert(gRemaining.items.length === 0, 'markReadBefore marks older-than-cutoff read for a feed');
 
@@ -118,7 +125,7 @@ export async function runMarkReadReconcilePhase(feedA: Feed) {
     await setArticleRead('feed-g:g1', 0);
     await setArticleRead('feed-g:g2', 0);
     const drifted = await dbg.get('feeds', 'feed-g');
-    drifted!.unread = 999;
+    drifted!.unread = DRIFTED_UNREAD_COUNT;
     await dbg.put('feeds', drifted!);
     await reconcileUnreadCounts();
     const fixed = await dbg.get('feeds', 'feed-g');

@@ -9,12 +9,22 @@ import {
     runnerAdvancementsForWalk,
 } from './notation';
 
+const HOME_PLATE_INDEX = 4;
+const THIRD_BASE_INDEX = 3;
+const THREE_BASES = 3;
+const RIGHT_FIELD_POSITION = 9;
+const SHORTSTOP_POSITION = 6;
+const CENTER_FIELD_POSITION = 8;
+const FIRST_BASE_POSITION = 3;
+const HOME_RUN_BASE_COUNT = 4;
+const TRIPLE_BASE_COUNT = 3;
+
 describe('hitBaseCount', () => {
     it('maps each hit type to its base count', () => {
         expect(hitBaseCount('SINGLE')).toBe(1);
         expect(hitBaseCount('DOUBLE')).toBe(2);
-        expect(hitBaseCount('TRIPLE')).toBe(3);
-        expect(hitBaseCount('HOME_RUN')).toBe(4);
+        expect(hitBaseCount('TRIPLE')).toBe(TRIPLE_BASE_COUNT);
+        expect(hitBaseCount('HOME_RUN')).toBe(HOME_RUN_BASE_COUNT);
         expect(hitBaseCount('BALL')).toBe(0);
     });
 });
@@ -31,17 +41,17 @@ describe('hitNotation', () => {
 
 describe('inPlayOutNotation', () => {
     it('uses position-based notation when a fielding position is given', () => {
-        expect(inPlayOutNotation('GROUNDOUT', 6)).toBe('6-3');
-        expect(inPlayOutNotation('GROUNDOUT', 3)).toBe('3');
-        expect(inPlayOutNotation('FLYOUT', 8)).toBe('8');
-        expect(inPlayOutNotation('LINE_OUT', 9)).toBe('L9');
-        expect(inPlayOutNotation('POP_OUT', 6)).toBe('P6');
-        expect(inPlayOutNotation('SACRIFICE_FLY', 8)).toBe('SF8');
+        expect(inPlayOutNotation('GROUNDOUT', SHORTSTOP_POSITION)).toBe('6-3');
+        expect(inPlayOutNotation('GROUNDOUT', FIRST_BASE_POSITION)).toBe('3');
+        expect(inPlayOutNotation('FLYOUT', CENTER_FIELD_POSITION)).toBe('8');
+        expect(inPlayOutNotation('LINE_OUT', RIGHT_FIELD_POSITION)).toBe('L9');
+        expect(inPlayOutNotation('POP_OUT', SHORTSTOP_POSITION)).toBe('P6');
+        expect(inPlayOutNotation('SACRIFICE_FLY', CENTER_FIELD_POSITION)).toBe('SF8');
     });
 
     it('uses the double-play sequence when a double play is flagged', () => {
-        expect(inPlayOutNotation('GROUNDOUT', 6, true)).toBe('6-4-3');
-        expect(inPlayOutNotation('LINE_OUT', 9, true)).toBe('L9-4-3');
+        expect(inPlayOutNotation('GROUNDOUT', SHORTSTOP_POSITION, true)).toBe('6-4-3');
+        expect(inPlayOutNotation('LINE_OUT', RIGHT_FIELD_POSITION, true)).toBe('L9-4-3');
         expect(inPlayOutNotation('GROUNDOUT', undefined, true)).toBe('GO-DP');
         expect(inPlayOutNotation('LINE_OUT', undefined, true)).toBe('LO-DP');
     });
@@ -65,7 +75,7 @@ describe('runnerAdvancementsForHit', () => {
     });
 
     it('scores runners whose destination passes home plate', () => {
-        expect(runnerAdvancementsForHit([true, true, false], 3)).toEqual([
+        expect(runnerAdvancementsForHit([true, true, false], THREE_BASES)).toEqual([
             { from: 1, to: 4, scored: true },
             { from: 2, to: 4, scored: true },
         ]);
@@ -98,7 +108,9 @@ describe('runnerAdvancementsForSteal', () => {
     });
 
     it('marks a steal of home as scored', () => {
-        expect(runnerAdvancementsForSteal(3, 4)).toEqual([{ from: 3, to: 4, scored: true }]);
+        expect(runnerAdvancementsForSteal(THIRD_BASE_INDEX, HOME_PLATE_INDEX)).toEqual([
+            { from: 3, to: 4, scored: true },
+        ]);
     });
 });
 

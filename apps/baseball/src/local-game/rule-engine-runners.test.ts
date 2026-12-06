@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { reduceGame } from './rule-engine';
 import { apply, createDefaultGame, event } from './rule-engine-fixtures';
 
+const RUNNER_SLOT_FOUR = 4;
+const EXPECTED_BATTER_INDEX_FOUR = 4;
+const RUNNER_SLOT_THREE = 3;
+const RUNNER_ON_THIRD = 3;
+const EXPECTED_RBI_FOUR = 4;
+const EXPECTED_AWAY_RUNS_FOUR = 4;
+
 describe('rule engine: runners and runs', () => {
     it('walks home a runner with the bases loaded', () => {
         const game = apply(createDefaultGame(), event('WALK'), event('WALK'), event('WALK'), event('WALK'));
@@ -46,10 +53,10 @@ describe('rule engine: runners and runs', () => {
         let game = createDefaultGame();
         game = apply(game, event('WALK'), event('WALK'), event('WALK'));
         game = reduceGame(game, event('HOME_RUN'));
-        expect(game.awayScore).toBe(4);
+        expect(game.awayScore).toBe(EXPECTED_AWAY_RUNS_FOUR);
         expect(game.runners).toEqual([false, false, false]);
         expect(game.awayLineup.rows[3]!.hits).toBe(1);
-        expect(game.awayLineup.rows[3]!.rbi).toBe(4);
+        expect(game.awayLineup.rows[3]!.rbi).toBe(EXPECTED_RBI_FOUR);
     });
 
     it('a home run with the bases empty scores one run', () => {
@@ -181,7 +188,7 @@ describe('rule engine: runner identity', () => {
         let game = createDefaultGame();
         game = apply(game, event('WALK'), event('SINGLE'), event('SINGLE'));
         game = reduceGame(game, { type: 'SACRIFICE_FLY', fieldPos: 8 });
-        expect(game.runnerSlots).toEqual([3, 2, null]);
+        expect(game.runnerSlots).toEqual([RUNNER_ON_THIRD, 2, null]);
         expect(game.awayScore).toBe(1);
     });
 
@@ -202,7 +209,7 @@ describe('rule engine: runner identity', () => {
     it('tracks the inning where each runner reached base', () => {
         let game = createDefaultGame();
         game = apply(game, event('SINGLE'), event('SINGLE'), event('SINGLE'), event('SINGLE'));
-        expect(game.runnerSlots).toEqual([4, 3, 2]);
+        expect(game.runnerSlots).toEqual([RUNNER_SLOT_FOUR, RUNNER_SLOT_THREE, 2]);
         expect(game.runnerInnings).toEqual([1, 1, 1]);
     });
 
@@ -212,8 +219,8 @@ describe('rule engine: runner identity', () => {
         game = apply(game, event('STRIKEOUT'), event('STRIKEOUT'), event('STRIKEOUT'));
         game = reduceGame(game, event('SINGLE'));
         expect(game.inning).toBe(2);
-        expect(game.awayBatterIdx).toBe(4);
-        expect(game.runnerSlots).toEqual([4, null, null]);
+        expect(game.awayBatterIdx).toBe(EXPECTED_BATTER_INDEX_FOUR);
+        expect(game.runnerSlots).toEqual([RUNNER_SLOT_FOUR, null, null]);
         expect(game.runnerInnings).toEqual([2, null, null]);
     });
 

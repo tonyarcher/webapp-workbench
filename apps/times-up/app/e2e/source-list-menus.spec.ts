@@ -1,5 +1,10 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 
+const AUTH_TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+const MENU_Y_OFFSET_PX = 80;
+const MENU_X_TOLERANCE_PX = 8;
+
 /**
  * The square-with-chevron buttons on sidebar rows are context menus. They
  * must open as anchored popouts in the top layer, not as more rows in the
@@ -17,15 +22,15 @@ async function anchorCheck(page: Page, tag: string, trigger: Locator) {
     const button = await trigger.boundingBox();
     const menu = await popover(page, tag);
     expect(menu?.open, `${tag} open`).toBe(true);
-    expect(menu!.x, `${tag} x vs button`).toBeGreaterThanOrEqual(button!.x - 8);
+    expect(menu!.x, `${tag} x vs button`).toBeGreaterThanOrEqual(button!.x - MENU_X_TOLERANCE_PX);
     expect(menu!.y).toBeGreaterThanOrEqual(button!.y);
-    expect(menu!.y).toBeLessThan(button!.y + 80);
+    expect(menu!.y).toBeLessThan(button!.y + MENU_Y_OFFSET_PX);
 }
 
 test('sidebar context menus open as anchored popouts', async ({ page }) => {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
     });

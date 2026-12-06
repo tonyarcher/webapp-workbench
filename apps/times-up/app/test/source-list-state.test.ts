@@ -5,6 +5,8 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { reloadSyncedSettings } from '../src/web-components/source-list/source-list-state';
 
+const EXPECTED_PER_FOLDER = 3;
+
 function syncedHost(): Record<string, unknown> & { updated: boolean } {
     return {
         feedSort: 'alpha',
@@ -46,7 +48,7 @@ describe('reloadSyncedSettings', () => {
         expect(host['interestingShadow']).to.deep.equal({ f1: true });
         expect(host['interestingOrder']).to.deep.equal(['f1']);
         expect((host['viewsOrder'] as string[]).slice(0, 2)).to.deep.equal(['today', 'all']);
-        expect((host['todaySettings'] as { perFolder: number }).perFolder).to.equal(3);
+        expect((host['todaySettings'] as { perFolder: number }).perFolder).to.equal(EXPECTED_PER_FOLDER);
         expect(host.updated).to.equal(true);
     });
 });

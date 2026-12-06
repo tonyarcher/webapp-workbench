@@ -1,9 +1,14 @@
 import { test, expect } from '@playwright/test';
 
+const ARTICLE_AGE_STEP_MS = 1_000;
+const AUTH_TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+const ARTICLE_AGE_MS = 1_000;
+
 test('the card image saves the article and active stars are gold', async ({ page }) => {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
         localStorage.setItem('times-up:default-view-settings', JSON.stringify({ listView: 'cards' }));
@@ -54,7 +59,7 @@ test('the card image saves the article and active stars are gold', async ({ page
                         title: 'Second story',
                         link: 'https://example.com/second',
                         summary: 'Summary',
-                        published: now - 1_000,
+                        published: now - ARTICLE_AGE_MS,
                         fetchedAt: now,
                         read: 0,
                         starred: false,
@@ -133,7 +138,7 @@ test('the card image saves the article and active stars are gold', async ({ page
 test('the slideshow saves the visible article', async ({ page }) => {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
     });
@@ -145,7 +150,7 @@ test('the slideshow saves the visible article', async ({ page }) => {
         title: `Slide ${index + 1}`,
         link: `https://example.com/${id}`,
         summary: 'Summary',
-        published: now - index * 1_000,
+        published: now - index * ARTICLE_AGE_STEP_MS,
         fetchedAt: now,
         read: 0,
         starred: false,

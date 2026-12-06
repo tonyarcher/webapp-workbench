@@ -13,6 +13,33 @@ import {
 import { firstImageUrl, imageCandidates } from '../src/services/image';
 import { assert } from './smoke-assert';
 
+const WORDS_FOR_TWO_MINUTES = 266;
+const WORDS_FOR_ONE_MINUTE = 265;
+const EMPTY_INPUT_PAGE_LIMIT = 5;
+const SMALL_PAGE_LIMIT = 3;
+const TOTAL_FEED_ARTICLES = 6;
+const PAGE_LIMIT = 4;
+const HOT_C1_SCORE = 15;
+const HOT_B2_SCORE = 8;
+const HOT_B1_SCORE = 20;
+const HOT_A1_SCORE = 30;
+const HOUR_MS = 3_600_000;
+const DECAY_HOURS = 30;
+const SYNDICATED_FEED_COUNT = 3;
+const ONE_SECOND_MS = 1_000;
+const HIGH_AFFINITY_SCORE = 99;
+const EXPECTED_LONG_ARTICLE_MINUTES = 8;
+const LONG_ARTICLE_WORD_COUNT = 1200;
+const NINETY_SECOND_OFFSET_MS = 90_000;
+const FORTY_FIVE_SECOND_OFFSET_MS = 45_000;
+const EXPECTED_POPULARITY_CAPPED = 54;
+const POPULARITY_COMMENT_INPUT = 200;
+const EXPECTED_POPULARITY_THREE_FEEDS = 17;
+const POPULARITY_FEED_COUNT_THREE = 3;
+const EXPECTED_POPULARITY_TWO_FEEDS = 4;
+const ATOM_COMMENT_COUNT = 7;
+const PARSED_COMMENT_COUNT = 42;
+
 const rss = `<?xml version="1.0"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:slash="http://purl.org/rss/1.0/modules/slash/" xmlns:thr="http://purl.org/syndication/thread/1.0">
 <channel>
@@ -39,7 +66,7 @@ assert(parsed.siteUrl === 'https://example.com', 'rss site url parsed');
 assert(parsed.items.length === 1, 'rss item count');
 assert(parsed.items[0]!.title === 'Hello World', 'item title');
 assert(parsed.items[0]!.author === 'Jane Doe', 'item dc:creator author');
-assert(parsed.items[0]!.comments === 42, 'item slash:comments parsed');
+assert(parsed.items[0]!.comments === PARSED_COMMENT_COUNT, 'item slash:comments parsed');
 assert(parsed.items[0]!.published === Date.parse('Wed, 30 Jul 2025 10:00:00 GMT'), 'item pubDate parsed');
 assert(parsed.items[0]!.summary === 'A short summary', 'item summary stripped to text');
 assert(parsed.items[0]!.content?.includes('<b>content</b>') ?? false, 'item content:encoded kept');
@@ -131,7 +158,7 @@ const atomParsed = parseFeedXml(atom, Date.now());
 assert(atomParsed.title === 'Atom Blog', 'atom title parsed');
 assert(atomParsed.items[0]!.guid === 'tag:atom.example,2025:1', 'atom entry id');
 assert(atomParsed.items[0]!.author === 'Bob', 'atom author');
-assert(atomParsed.items[0]!.comments === 7, 'atom thr:total parsed');
+assert(atomParsed.items[0]!.comments === ATOM_COMMENT_COUNT, 'atom thr:total parsed');
 assert(atomParsed.items[0]!.content?.includes('Atom content') ?? false, 'atom content');
 assert(atomParsed.items[0]!.published === Date.parse('2025-07-31T08:30:00Z'), 'atom updated parsed');
 
@@ -148,30 +175,36 @@ assert(
 assert(normalizeLink('https://example.com') === 'example.com', 'normalizeLink keeps bare host');
 
 assert(popularityScore(1, 0) === 1, 'popularity base 1');
-assert(popularityScore(2, 0) === 4, 'popularity adds 3 per extra feed');
-assert(popularityScore(3, 10) === 17, 'popularity combines syndication + comments');
-assert(popularityScore(2, 200) === 54, 'popularity caps comments at 50');
+assert(popularityScore(2, 0) === EXPECTED_POPULARITY_TWO_FEEDS, 'popularity adds 3 per extra feed');
+assert(
+    popularityScore(POPULARITY_FEED_COUNT_THREE, 10) === EXPECTED_POPULARITY_THREE_FEEDS,
+    'popularity combines syndication + comments',
+);
+assert(popularityScore(2, POPULARITY_COMMENT_INPUT) === EXPECTED_POPULARITY_CAPPED, 'popularity caps comments at 50');
 
 const t = Date.parse('2025-07-31T08:30:00Z');
-assert(hotScore(1, 0, t) < hotScore(1, 0, t + 45_000), 'newer article ranks hotter');
+assert(hotScore(1, 0, t) < hotScore(1, 0, t + FORTY_FIVE_SECOND_OFFSET_MS), 'newer article ranks hotter');
 assert(hotScore(1, 0, t) < hotScore(10, 0, t), 'higher popularity ranks hotter at same age');
-assert(hotScore(1, 0, t + 90_000) < hotScore(10, 0, t), '10x popularity offsets ~1 day age (hot gravity)');
-assert(hotScore(1, 10, t) > hotScore(1, 0, t + 90_000), 'engagement offsets ~1 day of age');
+assert(
+    hotScore(1, 0, t + NINETY_SECOND_OFFSET_MS) < hotScore(10, 0, t),
+    '10x popularity offsets ~1 day age (hot gravity)',
+);
+assert(hotScore(1, 10, t) > hotScore(1, 0, t + NINETY_SECOND_OFFSET_MS), 'engagement offsets ~1 day of age');
 assert(Number.isFinite(hotScore(1, 0, 0)), 'hotScore finite for very old article');
 
 assert(
     contentEngagement({
         title: 'BREAKING: Top 5 Live!',
-        content: '<p>' + 'word '.repeat(1200) + '</p>',
-    }) >= 8,
+        content: '<p>' + 'word '.repeat(LONG_ARTICLE_WORD_COUNT) + '</p>',
+    }) >= EXPECTED_LONG_ARTICLE_MINUTES,
     'contentEngagement rewards media-less rich story',
 );
 assert(contentEngagement({ title: 'Quiet title' }) === 0, 'contentEngagement floor is 0');
 assert(affinityBoostScore(0) === 0, 'affinityBoostScore 0 for no affinity');
-assert(affinityBoostScore(99) > affinityBoostScore(0), 'affinityBoostScore grows with affinity');
-assert(velocityBonus(0, 1_000) === 0, 'velocityBonus 0 when not syndicated');
-assert(velocityBonus(3, 3_600_000) > 0, 'velocityBonus rewards fresh spread');
-assert(velocityBonus(3, 30 * 3_600_000) === 0, 'velocityBonus decays after a day');
+assert(affinityBoostScore(HIGH_AFFINITY_SCORE) > affinityBoostScore(0), 'affinityBoostScore grows with affinity');
+assert(velocityBonus(0, ONE_SECOND_MS) === 0, 'velocityBonus 0 when not syndicated');
+assert(velocityBonus(SYNDICATED_FEED_COUNT, HOUR_MS) > 0, 'velocityBonus rewards fresh spread');
+assert(velocityBonus(SYNDICATED_FEED_COUNT, DECAY_HOURS * HOUR_MS) === 0, 'velocityBonus decays after a day');
 
 const opml = `<?xml version="1.0"?>
 <opml version="2.0">
@@ -345,26 +378,32 @@ const hotArticle = (id: string, hot: number): Article => ({
     popularity: 1,
     hot,
 });
-const feedA = [hotArticle('a1', 30), hotArticle('a2', 10), hotArticle('a3', 2)];
-const feedB = [hotArticle('b1', 20), hotArticle('b2', 8)];
-const feedC = [hotArticle('c1', 15)];
-const mixed = interleaveArticles([feedA, feedB, feedC], 4);
-assert(mixed.length === 4, 'interleave fills the page');
+const feedA = [hotArticle('a1', HOT_A1_SCORE), hotArticle('a2', 10), hotArticle('a3', 2)];
+const feedB = [hotArticle('b1', HOT_B1_SCORE), hotArticle('b2', HOT_B2_SCORE)];
+const feedC = [hotArticle('c1', HOT_C1_SCORE)];
+const mixed = interleaveArticles([feedA, feedB, feedC], PAGE_LIMIT);
+assert(mixed.length === PAGE_LIMIT, 'interleave fills the page');
 assert(mixed[0]!.id === 'a1', 'interleave starts with the hottest story');
 assert(mixed.map((a) => a.id).join(',') === 'a1,b1,c1,a2', 'interleave alternates feeds (a1,b1,c1,a2)');
-assert(interleaveArticles([feedA, feedB, feedC], 10).length === 6, 'interleave returns everything when limit is large');
 assert(
-    interleaveArticles([[], feedB], 3)
+    interleaveArticles([feedA, feedB, feedC], 10).length === TOTAL_FEED_ARTICLES,
+    'interleave returns everything when limit is large',
+);
+assert(
+    interleaveArticles([[], feedB], SMALL_PAGE_LIMIT)
         .map((a) => a.id)
         .join(',') === 'b1,b2',
     'interleave skips empty feeds',
 );
 assert(interleaveArticles([feedA], 1)[0]!.id === 'a1', 'interleave with one feed returns its top');
-assert(interleaveArticles([], 5).length === 0, 'interleave empty input returns empty');
+assert(interleaveArticles([], EMPTY_INPUT_PAGE_LIMIT).length === 0, 'interleave empty input returns empty');
 
 // ---- read time estimates at 265wpm, rounded up ----
-assert(readMinutes('<p>' + 'word '.repeat(265) + '</p>') === 1, 'a 265-word article reads as one minute');
-assert(readMinutes('<p>' + 'word '.repeat(266) + '</p>') === 2, 'read time rounds up');
+assert(
+    readMinutes('<p>' + 'word '.repeat(WORDS_FOR_ONE_MINUTE) + '</p>') === 1,
+    'a 265-word article reads as one minute',
+);
+assert(readMinutes('<p>' + 'word '.repeat(WORDS_FOR_TWO_MINUTES) + '</p>') === 2, 'read time rounds up');
 assert(readMinutes('<p>hi</p>') === 1, 'a short article still takes a minute');
 assert(readMinutes(undefined, 'short summary') === 1, 'read time falls back to the summary');
 assert(readMinutes() === 0, 'nothing to read estimates zero minutes');

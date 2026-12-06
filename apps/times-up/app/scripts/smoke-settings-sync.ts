@@ -28,6 +28,10 @@ import {
 import type { ActionHost } from '../src/web-components/source-list/source-list-actions';
 import { assert } from './smoke-assert';
 
+const QUIET_START_MINUTE_LATE = 1380;
+const TODAY_PER_FOLDER_SETTING = 3;
+const VALID_SETTING_KEY_COUNT = 7;
+
 const mem = new Map<string, string>();
 const priorStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 Object.defineProperty(globalThis, 'localStorage', {
@@ -58,7 +62,7 @@ const applied = applySyncedSettings({
     'ignored-folders': { f9: false },
     'today-settings': { excludedFolderIds: ['f1'], perFolder: 3, listView: 'cards' },
 });
-assert(applied.length === 7, 'every valid key applies');
+assert(applied.length === VALID_SETTING_KEY_COUNT, 'every valid key applies');
 assert(loadInterestingShadow()['f1'] === true, 'shadow applies');
 assert(!('f2' in loadInterestingShadow()), 'non-true shadow entries are dropped');
 assert(loadInterestingOrder().join(',') === 'f1', 'interesting order applies');
@@ -66,13 +70,13 @@ assert(loadFeedSort() === 'unread', 'feed sort applies');
 assert(loadViewsOrder()[0] === 'today', 'views order applies');
 assert(loadHideReadByFolder()['f1'] === true, 'hide-read applies');
 assert(loadIgnoredFolders()['f9'] === false, 'ignored folders applies');
-assert(loadTodaySettings().perFolder === 3, 'today settings apply');
+assert(loadTodaySettings().perFolder === TODAY_PER_FOLDER_SETTING, 'today settings apply');
 assert(loadQuietHours().enabled === false, 'quiet hours absent from map stays default');
 const quietApplied = applySyncedSettings({
     'quiet-hours': { enabled: true, startMinute: 1380, endMinute: 420, timeZone: 'America/Denver' },
 });
 assert(quietApplied.includes('quiet-hours'), 'quiet hours apply as a synced key');
-assert(loadQuietHours().startMinute === 1380, 'quiet start minute applies');
+assert(loadQuietHours().startMinute === QUIET_START_MINUTE_LATE, 'quiet start minute applies');
 assert(loadQuietHours().timeZone === 'America/Denver', 'quiet time zone applies');
 assert(
     (collectSyncedSettings()['quiet-hours'] as Record<string, unknown>)['timeZone'] === 'America/Denver',

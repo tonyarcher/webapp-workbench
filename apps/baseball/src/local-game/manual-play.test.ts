@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { ManualPlayTracker } from './manual-play';
 
+const ZONE_NINE = 9;
+const ZONE_TWELVE = 12;
+const ZONE_SEVEN = 7;
+
 describe('ManualPlayTracker', () => {
     it('arms, applies, and clears a pitch location', () => {
         const tracker = new ManualPlayTracker();
-        tracker.arm(7);
-        expect(tracker.zone).toBe(7);
+        tracker.arm(ZONE_SEVEN);
+        expect(tracker.zone).toBe(ZONE_SEVEN);
         expect(tracker.apply({ eventType: 'STRIKE' })).toEqual({
             eventType: 'STRIKE',
             pitchLocation: { zone: 7 },
@@ -16,12 +20,12 @@ describe('ManualPlayTracker', () => {
 
     it('rejects out-of-range or malformed zones', () => {
         const tracker = new ManualPlayTracker();
-        tracker.arm(12);
+        tracker.arm(ZONE_TWELVE);
         expect(tracker.zone).toBe(0);
         tracker.arm('nope');
         expect(tracker.zone).toBe(0);
-        tracker.arm(9);
-        expect(tracker.zone).toBe(9);
+        tracker.arm(ZONE_NINE);
+        expect(tracker.zone).toBe(ZONE_NINE);
     });
 
     it('remembers events and syncs to the visible history', () => {

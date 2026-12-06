@@ -7,6 +7,8 @@ import type { Feed, Folder, SavedSearch } from '../src/types';
 import type { InterestImportReport } from '../src/services/api-interests';
 import type { MuteRule } from '../src/services/mute-rules';
 
+const EXPECTED_MALFORMED_SKIPPED_COUNT = 3;
+
 const folders: Folder[] = [
     { id: 'f1', title: 'World', createdAt: 1 },
     { id: 'f2', title: 'Tech', createdAt: 2 },
@@ -186,7 +188,10 @@ const malformed = {
     interestReport: { ...interestReport, version: 2 },
 } as unknown as typeof archive;
 const malformedResult = await importArchive(malformed, deps);
-assert(malformedResult.skipped === 3, 'malformed search, mute, and report entries are skipped');
+assert(
+    malformedResult.skipped === EXPECTED_MALFORMED_SKIPPED_COUNT,
+    'malformed search, mute, and report entries are skipped',
+);
 assert(
     malformedResult.searches === 1 && malformedResult.rules === 1,
     'valid entries still import after malformed ones',

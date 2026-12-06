@@ -3,6 +3,9 @@
 import { assert } from './smoke-assert';
 import { startBackgroundSync, stopBackgroundSync } from '../src/services/background-sync';
 
+const MILLIS_PER_SECOND = 1000;
+const PERIODIC_SYNC_HOURS = 12;
+
 type Listener = (event: MessageEvent) => void;
 
 const registrations: string[] = [];
@@ -65,7 +68,10 @@ await startBackgroundSync(() => {
 });
 assert(registrations.includes('times-up-sync'), 'one-off sync is registered');
 assert(registrations.includes('times-up-periodic'), 'periodic sync is registered');
-assert(periodicInterval === 12 * 60 * 60 * 1000, 'periodic sync uses the documented interval');
+assert(
+    periodicInterval === PERIODIC_SYNC_HOURS * 60 * 60 * MILLIS_PER_SECOND,
+    'periodic sync uses the documented interval',
+);
 const dispatch: Listener | null = listener as Listener | null;
 if (!dispatch) throw new Error('worker wake listener missing');
 console.log('ok: the tab listens for worker wakes');

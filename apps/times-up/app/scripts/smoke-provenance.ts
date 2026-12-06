@@ -3,6 +3,9 @@ import { fetchArticleProvenance, type ArticleProvenance } from '../src/services/
 import { provenanceToMarkdown } from '../src/services/provenance-export';
 import { assert } from './smoke-assert';
 
+const TOKEN_TTL_SECONDS = 900;
+const MILLISECONDS_PER_SECOND = 1000;
+
 const shims = globalThis as Record<string, unknown>;
 const realFetch = shims['fetch'];
 const realWindow = shims['window'];
@@ -11,7 +14,11 @@ shims['window'] = { dispatchEvent: () => false };
 const store = shims['localStorage'] as { setItem: (k: string, v: string) => void } | undefined;
 store?.setItem(
     'times-up.auth.tokens',
-    JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
+    JSON.stringify({
+        access: 'test-access',
+        refresh: 'r',
+        exp: Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + TOKEN_TTL_SECONDS,
+    }),
 );
 
 const sample: ArticleProvenance = {

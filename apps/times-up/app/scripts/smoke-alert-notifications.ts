@@ -18,6 +18,17 @@ import {
 } from '../src/services/alert-notifications';
 import type { QuietHours } from '../src/services/quiet-hours';
 
+const LATE_MINUTE = 30;
+const LATE_HOUR = 23;
+const TEST_YEAR = 2026;
+const NOON_HOUR = 12;
+const QUIET_HOURS_END_HOUR = 7;
+const QUIET_HOURS_START_HOUR = 22;
+const ROUND_TRIPPED_ALERT_COUNT = 4;
+const STORED_ALERT_COUNT = 3;
+const MANY_ALERTS_COUNT = 3;
+const EXPECTED_ALERT_HIT_INCREASE = 3;
+
 assert(
     alertNotificationGate({ permission: 'unsupported', hidden: true, quiet: false }) === 'unsupported',
     'no API is unsupported',
@@ -55,7 +66,7 @@ assert(counts['a'] === 2 && counts['b'] === 0, 'hit counts are per alert id');
 
 assert(newAlertHits({}, { a: 2 }) === 2, 'a first sighting counts every hit');
 assert(newAlertHits({ a: 2 }, { a: 2 }) === 0, 'an unchanged alert adds nothing');
-assert(newAlertHits({ a: 2 }, { a: 5 }) === 3, 'only the increase counts');
+assert(newAlertHits({ a: 2 }, { a: 5 }) === EXPECTED_ALERT_HIT_INCREASE, 'only the increase counts');
 assert(newAlertHits({ a: 5 }, { a: 1 }) === 0, 'a drop never offsets another alert');
 assert(newAlertHits({ a: 1, b: 4 }, { a: 2, b: 0 }) === 1, 'a drop and a rise in the same check count only the rise');
 assert(newAlertHits({ gone: 9 }, {}) === 0, 'a removed alert adds nothing');
@@ -65,7 +76,7 @@ assert(one.title === 'Times Up alerts', 'the title names the app and the channel
 assert(one.body === '1 new story matches your alerts.', 'one hit reads singular');
 assert(one.tag === ALERT_NOTIFICATION_TAG, 'every alert shares one tag so hits collapse');
 assert(one.data.route === ALERTS_ROUTE, 'the deep link is the app alerts route');
-const many = buildAlertNotification(3);
+const many = buildAlertNotification(MANY_ALERTS_COUNT);
 assert(many.body === '3 new stories match your alerts.', 'many hits read plural');
 const payload = JSON.stringify(many).toLowerCase();
 for (const forbidden of ['http', 'article', 'token', 'user', '@']) {
@@ -75,25 +86,33 @@ for (const forbidden of ['http', 'article', 'token', 'user', '@']) {
 assert(JSON.stringify(parseAlertSnapshot(null)) === '{}', 'no snapshot parses as empty');
 assert(JSON.stringify(parseAlertSnapshot('{')) === '{}', 'malformed snapshot parses as empty');
 assert(JSON.stringify(parseAlertSnapshot('null')) === '{}', 'a null snapshot parses as empty');
-assert(parseAlertSnapshot('{"a":3}')['a'] === 3, 'a stored count parses');
+assert(parseAlertSnapshot('{"a":3}')['a'] === STORED_ALERT_COUNT, 'a stored count parses');
 assert(parseAlertSnapshot('{"a":0}')['a'] === undefined, 'zero counts are dropped');
 assert(parseAlertSnapshot('{"a":-2}')['a'] === undefined, 'negative counts are dropped');
 assert(parseAlertSnapshot('{"a":1.5}')['a'] === undefined, 'fractional counts are dropped');
 
 const store = memoryStorage();
 saveAlertSnapshot({ a: 4 }, store);
-assert(loadAlertSnapshot(store)['a'] === 4, 'the snapshot round-trips through storage');
+assert(loadAlertSnapshot(store)['a'] === ROUND_TRIPPED_ALERT_COUNT, 'the snapshot round-trips through storage');
 clearAlertSnapshot(store);
 assert(loadAlertSnapshot(store)['a'] === undefined, 'clearing drops the snapshot');
 
-const quietOff: QuietHours = { enabled: false, startMinute: 22 * 60, endMinute: 7 * 60 };
-const quietOn: QuietHours = { enabled: true, startMinute: 22 * 60, endMinute: 7 * 60 };
+const quietOff: QuietHours = {
+    enabled: false,
+    startMinute: QUIET_HOURS_START_HOUR * 60,
+    endMinute: QUIET_HOURS_END_HOUR * 60,
+};
+const quietOn: QuietHours = {
+    enabled: true,
+    startMinute: QUIET_HOURS_START_HOUR * 60,
+    endMinute: QUIET_HOURS_END_HOUR * 60,
+};
 const groups = [
     { id: 'a', hits: [1, 2] },
     { id: 'b', hits: [] },
 ];
-const noon = new Date(2026, 0, 1, 12, 0);
-const late = new Date(2026, 0, 1, 23, 30);
+const noon = new Date(TEST_YEAR, 0, 1, NOON_HOUR, 0);
+const late = new Date(TEST_YEAR, 0, 1, LATE_HOUR, LATE_MINUTE);
 
 let shown: AlertNotificationPayload[] = [];
 /** Read through a call: an `assert` on the property would narrow its type. */

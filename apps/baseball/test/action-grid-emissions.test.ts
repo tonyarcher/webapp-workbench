@@ -2,6 +2,8 @@ import { expect } from '@esm-bundle/chai';
 import '../src/widgets/scoring/baseball-action-grid.ts';
 import { type BaseballActionGrid } from '../src/widgets/scoring/baseball-action-grid.ts';
 
+const EXPECTED_BUTTON_COUNT = 28;
+
 /**
  * Every button the action grid renders, and the single event each must emit.
  *
@@ -104,7 +106,7 @@ describe('BaseballActionGrid per-button emissions', () => {
             element.shadowRoot!.querySelectorAll<HTMLElement>('button[data-action]:not([data-pitch-type])'),
         );
         // 4 pitch results + 4 hits + 3 walks + 8 outs + 9 baserunning.
-        expect(buttons.length).to.equal(28);
+        expect(buttons.length).to.equal(EXPECTED_BUTTON_COUNT);
 
         for (const button of buttons) {
             const key = keyFor(button);

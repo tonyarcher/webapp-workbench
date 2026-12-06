@@ -2,17 +2,22 @@
 import { isTokenFresh, tokenExp } from '../src/services/auth';
 import { assert } from './smoke-assert';
 
+const ACCESS_TOKEN_TTL_SECONDS = 900;
+const MILLIS_PER_SECOND = 1000;
+const TOKEN_EXPIRY_SOON_SECONDS = 30;
+const FRESH_TOKEN_TTL_SECONDS = 600;
+
 // ---- auth token helpers (login state without browser storage) ----
 function fakeJwt(payload: Record<string, unknown>): string {
     const b64 = (obj: unknown) => Buffer.from(JSON.stringify(obj)).toString('base64url');
     return `${b64({ alg: 'RS256' })}.${b64(payload)}.sig`;
 }
-const freshExp = Math.floor(Date.now() / 1000) + 600;
+const freshExp = Math.floor(Date.now() / MILLIS_PER_SECOND) + FRESH_TOKEN_TTL_SECONDS;
 assert(tokenExp(fakeJwt({ exp: freshExp })) === freshExp, 'tokenExp reads exp from the JWT payload');
 assert(tokenExp('not-a-jwt') === null, 'tokenExp is null for malformed tokens');
 assert(isTokenFresh(freshExp) === true, 'isTokenFresh accepts a token with margin');
 assert(
-    isTokenFresh(Math.floor(Date.now() / 1000) + 30) === false,
+    isTokenFresh(Math.floor(Date.now() / MILLIS_PER_SECOND) + TOKEN_EXPIRY_SOON_SECONDS) === false,
     'isTokenFresh rejects tokens inside the refresh margin',
 );
 
@@ -34,7 +39,7 @@ assert(
         calls += 1;
         return new Response(
             JSON.stringify({
-                access_token: fakeJwt({ exp: Math.floor(Date.now() / 1000) + 900 }),
+                access_token: fakeJwt({ exp: Math.floor(Date.now() / MILLIS_PER_SECOND) + ACCESS_TOKEN_TTL_SECONDS }),
                 refresh_token: 'r-new',
                 expires_in: 900,
             }),

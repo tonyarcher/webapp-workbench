@@ -6,25 +6,37 @@ import type { Advancement } from './notation';
 import { DEFAULT_AWAY_LINEUP, DEFAULT_HOME_LINEUP } from './default-lineups';
 import { SCOREBOOK_BASE_POINTS, advancementArcPoints, basePathEdges } from './scorebook-path';
 import type { DiamondEdge } from './scorebook-path';
+import { AT_BAT_EVENT_TYPES } from './rulebook.fixtures';
 
-const AT_BAT_EVENT_TYPES: ScoringEventType[] = [
-    'STRIKEOUT',
-    'WALK',
-    'HIT_BY_PITCH',
-    'SINGLE',
-    'DOUBLE',
-    'TRIPLE',
-    'HOME_RUN',
-    'GROUNDOUT',
-    'FLYOUT',
-    'LINE_OUT',
-    'POP_OUT',
-    'SACRIFICE_FLY',
-    'ERROR',
-    'FIELDER_CHOICE',
-];
+const THIRD_INNING = 3;
+const CELLS_PER_GAME = 30;
+const SEED_MULTIPLIER = 7919;
+const OUTS_PER_INNING = 3;
+const THIRD_BASE = 3;
+const HOME_BASE = 4;
+const UINT32_MODULUS = 4294967296;
+const MULBERRY32_ADDEND = 0x6d2b79f5;
+const DOUBLE_PLAY_PROBABILITY = 0.3;
+const THREE_BASES = 3;
+const RIGHT_FIELD_POSITION = 9;
+const CENTER_FIELD_POSITION = 8;
+const LEFT_FIELD_POSITION = 7;
+const SHORTSTOP_POSITION = 6;
+const THIRD_BASE_POSITION = 5;
+const SECOND_BASE_POSITION = 4;
+const FIRST_BASE_POSITION = 3;
 
-const FIELD_POS_RANGE = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+const FIELD_POS_RANGE = [
+    1,
+    2,
+    FIRST_BASE_POSITION,
+    SECOND_BASE_POSITION,
+    THIRD_BASE_POSITION,
+    SHORTSTOP_POSITION,
+    LEFT_FIELD_POSITION,
+    CENTER_FIELD_POSITION,
+    RIGHT_FIELD_POSITION,
+] as const;
 
 function createDefaultGame(totalInnings = 9): EngineGameState {
     return createGame({
@@ -45,7 +57,10 @@ function event(type: ScoringEventType): ScoringEvent {
 }
 
 function countRunsScored(runners: RunnersOnBase, bases: number): number {
-    return runners.reduce((total, occupied, index) => (occupied && index + 1 + bases > 3 ? total + 1 : total), 0);
+    return runners.reduce(
+        (total, occupied, index) => (occupied && index + 1 + bases > THREE_BASES ? total + 1 : total),
+        0,
+    );
 }
 
 function randomEvent(random: () => number): ScoringEvent {
@@ -53,7 +68,7 @@ function randomEvent(random: () => number): ScoringEvent {
     const event: ScoringEvent = { type };
     if (type === 'GROUNDOUT' || type === 'LINE_OUT') {
         event.fieldPos = FIELD_POS_RANGE[Math.floor(random() * FIELD_POS_RANGE.length)]!;
-        event.doublePlay = random() < 0.3;
+        event.doublePlay = random() < DOUBLE_PLAY_PROBABILITY;
     } else if (
         type === 'FLYOUT' ||
         type === 'POP_OUT' ||
@@ -105,11 +120,11 @@ function expectedCell(pre: EngineGameState, event: ScoringEvent): EngineAtBatCel
             return {
                 count,
                 notation: hitNotation(event.type),
-                base: bases === 4 ? 0 : bases,
+                base: bases === HOME_BASE ? 0 : bases,
                 outNum: null,
                 hasEndedInningLine: false,
-                run: bases === 4,
-                rbiCount: runsScored + (bases === 4 ? 1 : 0),
+                run: bases === HOME_BASE,
+                rbiCount: runsScored + (bases === HOME_BASE ? 1 : 0),
             };
         }
         case 'GROUNDOUT':
@@ -125,7 +140,7 @@ function expectedCell(pre: EngineGameState, event: ScoringEvent): EngineAtBatCel
                 notation: inPlayOutNotation(event.type, event.fieldPos, forceDoublePlay),
                 base: 0,
                 outNum: pre.outs + 1,
-                hasEndedInningLine: pre.outs + outsAdded >= 3,
+                hasEndedInningLine: pre.outs + outsAdded >= OUTS_PER_INNING,
                 run: false,
                 rbiCount: sacFly && runners[2] ? 1 : 0,
             };
@@ -221,11 +236,11 @@ function expectedEdgesForEvent(event: ScoringEvent): DiamondEdge[] {
 function mulberry32(seed: number): () => number {
     let state = seed >>> 0;
     return () => {
-        state = (state + 0x6d2b79f5) >>> 0;
+        state = (state + MULBERRY32_ADDEND) >>> 0;
         let t = state;
         t = Math.imul(t ^ (t >>> 15), t | 1);
         t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        return ((t ^ (t >>> 14)) >>> 0) / UINT32_MODULUS;
     };
 }
 
@@ -285,9 +300,9 @@ function baseCountFor(type: ScoringEventType): number {
         case 'DOUBLE':
             return 2;
         case 'TRIPLE':
-            return 3;
+            return THIRD_BASE;
         case 'HOME_RUN':
-            return 4;
+            return HOME_BASE;
         case 'WALK':
         case 'HIT_BY_PITCH':
         case 'ERROR':
@@ -340,7 +355,7 @@ function applyModelEvent(
         const moved: ModelRunner[] = [];
         for (const runner of model.runners) {
             const destination = runner.base + bases;
-            if (destination > 3) {
+            if (destination > THIRD_BASE) {
                 appendArc(runner, { from: runner.base, to: 4, scored: true });
             } else {
                 appendArc(runner, { from: runner.base, to: destination, scored: false });
@@ -351,10 +366,10 @@ function applyModelEvent(
     }
 
     if (sacFly) {
-        const runnerOnThird = model.runners.find((runner) => runner.base === 3);
+        const runnerOnThird = model.runners.find((runner) => runner.base === THIRD_BASE);
         if (runnerOnThird) {
             appendArc(runnerOnThird, { from: 3, to: 4, scored: true });
-            model.runners = model.runners.filter((runner) => runner.base !== 3);
+            model.runners = model.runners.filter((runner) => runner.base !== THIRD_BASE);
         }
     }
 
@@ -362,7 +377,7 @@ function applyModelEvent(
         model.runners = model.runners.filter((runner) => runner.base !== 1);
     }
 
-    if (bases >= 1 && bases <= 3) {
+    if (bases >= 1 && bases <= THIRD_BASE) {
         model.runners.push({ slot: batterSlot, base: bases, originInning: model.inning });
     } else if (event.type === 'FIELDER_CHOICE') {
         model.runners.push({ slot: batterSlot, base: 1, originInning: model.inning });
@@ -372,7 +387,7 @@ function applyModelEvent(
 
     advanceModelBatter(model, rowCount);
     model.outs += isOutType(event.type) ? (forceDoublePlay ? 2 : 1) : 0;
-    if (model.outs >= 3) {
+    if (model.outs >= OUTS_PER_INNING) {
         model.outs = 0;
         model.runners = [];
         model.half = model.half === 'TOP' ? 'BOTTOM' : 'TOP';
@@ -434,7 +449,7 @@ describe('rulebook: base-path line rendering over many games', () => {
         let gamesPlayed = 0;
 
         for (let gameSeed = 1; gameSeed <= GAMES; gameSeed++) {
-            const random = mulberry32(gameSeed * 7919);
+            const random = mulberry32(gameSeed * SEED_MULTIPLIER);
             let game = createDefaultGame();
             const model = createScorebookModel();
             let eventsApplied = 0;
@@ -477,7 +492,7 @@ describe('rulebook: base-path line rendering over many games', () => {
         }
 
         expect(gamesPlayed).toBe(GAMES);
-        expect(cellsChecked).toBeGreaterThan(GAMES * 30);
+        expect(cellsChecked).toBeGreaterThan(GAMES * CELLS_PER_GAME);
     });
 });
 
@@ -518,7 +533,7 @@ describe('rulebook: known advancement scenarios', () => {
             { from: 2, to: 3, scored: false },
         ]);
         expect(cellForBatter(game, 'TOP', 2, 1).advancements).toEqual([{ from: 1, to: 2, scored: false }]);
-        expect(cellForBatter(game, 'TOP', 3, 1).advancements).toBeUndefined();
+        expect(cellForBatter(game, 'TOP', THIRD_INNING, 1).advancements).toBeUndefined();
         const scoring = advancementArcPoints({ from: 3, to: 4, scored: true });
         expect(scoring).toEqual({ x1: 6, y1: 26, x2: 26, y2: 46 });
         expect(game.awayScore).toBe(1);

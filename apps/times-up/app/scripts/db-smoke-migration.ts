@@ -7,6 +7,10 @@ import { ingestFeed } from '../src/services/sync';
 import type { Article, Feed, ParsedFeed } from '../src/types';
 import { assert, resetDb } from './db-smoke-helpers';
 
+const EXPECTED_HOT_VERSION = 5;
+const ONE_SECOND_MS = 1000;
+const READER_DB_VERSION = 5;
+
 export async function runRenameMigrationPhase() {
     await closeDb();
     await deleteDB(accountDbName('smoke-test'));
@@ -43,7 +47,7 @@ export async function runRenameMigrationPhase() {
     await legacy.put('saved', { id: 'saved-legacy', title: 'Saved legacy', savedAt: 1 });
     await legacy.put('meta', { key: 'legacy-setting', value: 'kept' });
     legacy.close();
-    const current = await openDB<ReaderDB>(accountDbName('smoke-test'), 5, {
+    const current = await openDB<ReaderDB>(accountDbName('smoke-test'), READER_DB_VERSION, {
         upgrade(db, _oldVersion, _newVersion, tx) {
             ensureSchema(db, tx);
         },
@@ -178,7 +182,7 @@ export async function runImageDerivationPhase(feedA: Feed) {
                 link: 'https://example.com/img-2',
                 content: '<p>No image in body</p>',
                 media: 'https://media.example/enclosure.jpg',
-                published: Date.now() - 1000,
+                published: Date.now() - ONE_SECOND_MS,
             },
         ],
     };
@@ -220,5 +224,5 @@ export async function runImageDerivationPhase(feedA: Feed) {
         'recomputeHotIfNeeded removes legacy image field',
     );
     const hv = await (await getDb()).get('meta', 'hot-version');
-    assert((hv?.value as number) === 5, 'HOT_VERSION bumped to 5 after image column removal');
+    assert((hv?.value as number) === EXPECTED_HOT_VERSION, 'HOT_VERSION bumped to 5 after image column removal');
 }

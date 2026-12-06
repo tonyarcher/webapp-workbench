@@ -4,6 +4,12 @@ import { parseDossier, parseEntitiesIndex, type EntityIndexEntry } from '../src/
 import { entitySections } from '../src/web-components/entities-view/entities-view';
 import { monthBarPercents } from '../src/web-components/dossier-view/dossier-view';
 
+const EXPECTED_PERCENT_100 = 100;
+const EXPECTED_PERCENT_50 = 50;
+const EXPECTED_PERCENT_25 = 25;
+const MAX_MONTH_COUNT = 4;
+const OPEN_QUESTION_ID_42 = 42;
+
 function entry(key: string, kind: string, muted = false): EntityIndexEntry {
     return {
         key,
@@ -58,7 +64,7 @@ describe('parseDossier', () => {
             recentMentions: [],
             mentionsByMonth: [{ month: '2026-11', count: 1 }, { nope: true }],
             related: [{ key: 'topic:batteries', kind: 'topic', label: 'batteries', count: 4 }],
-            openQuestions: ['What happens next with x?', 42],
+            openQuestions: ['What happens next with x?', OPEN_QUESTION_ID_42],
         });
         expect(parsed?.mentionsByMonth.length).to.equal(1);
         expect(parsed?.related[0]?.key).to.equal('topic:batteries');
@@ -84,7 +90,11 @@ describe('entitySections', () => {
 
 describe('monthBarPercents', () => {
     it('scales to the max month and handles empty input', () => {
-        expect(monthBarPercents([1, 2, 4])).to.deep.equal([25, 50, 100]);
+        expect(monthBarPercents([1, 2, MAX_MONTH_COUNT])).to.deep.equal([
+            EXPECTED_PERCENT_25,
+            EXPECTED_PERCENT_50,
+            EXPECTED_PERCENT_100,
+        ]);
         expect(monthBarPercents([])).to.deep.equal([]);
     });
 });

@@ -1,5 +1,7 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
+
+const EXPECTED_CHECKBOX_COUNT = 8;
 import '../src/web-components/privacy-view/privacy-view';
 
 /** The component renders into a shadow root; tests read through it like the app. */
@@ -40,7 +42,7 @@ describe('privacy dashboard (H3)', () => {
         expect(root.textContent).to.include('crypto');
         expect(root.textContent).to.include('-6');
         expect(root.textContent).to.include('a9');
-        expect(root.querySelectorAll('input[type="checkbox"]').length).to.equal(8);
+        expect(root.querySelectorAll('input[type="checkbox"]').length).to.equal(EXPECTED_CHECKBOX_COUNT);
     });
 
     it('switches one signal off without touching the learned profile', () => {

@@ -2,6 +2,8 @@
 import { getDb, setActiveAccount } from '../src/db/db';
 import type { Article } from '../src/types';
 
+const MILLISECONDS_PER_HOT_SCORE_UNIT = 1000;
+
 export function assert(cond: boolean, msg: string) {
     if (!cond) {
         console.error(`FAIL: ${msg}`);
@@ -37,6 +39,6 @@ export function makeArticle(feedId: string, guid: string, published: number, rea
         normLink: `example.com/${guid}`,
         comments: 0,
         popularity: 1,
-        hot: published / 1000,
+        hot: published / MILLISECONDS_PER_HOT_SCORE_UNIT,
     };
 }

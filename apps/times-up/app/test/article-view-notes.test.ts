@@ -3,6 +3,11 @@ import { expect } from '@esm-bundle/chai';
 import { refreshArticleNote, type ArticleNoteActionHost } from '../src/web-components/article-view/article-view-notes';
 import type { Article } from '../src/types';
 
+const NEXT_NOTE_UPDATED_AT = 500;
+const NOTE_UPDATED_AT = 42;
+const TOKEN_TTL_SECONDS = 3600;
+const MS_PER_SECOND = 1000;
+
 function fakeHost(overrides: Partial<ArticleNoteActionHost> = {}): ArticleNoteActionHost & { paints: number } {
     const host = {
         article: { id: 'a1' } as Article,
@@ -31,7 +36,7 @@ describe('article note load race', () => {
 
     beforeEach(() => {
         const b64url = (value: string) => btoa(value).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MS_PER_SECOND) + TOKEN_TTL_SECONDS;
         const token = [b64url('{"alg":"RS256"}'), b64url(JSON.stringify({ sub: 'u1', exp })), 'sig'].join('.');
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
     });
@@ -69,7 +74,7 @@ describe('article note load race', () => {
         deferred.resolve();
         await pending;
         expect(host.articleNoteBody).to.equal('server text');
-        expect(host.articleNoteUpdatedAt).to.equal(42);
+        expect(host.articleNoteUpdatedAt).to.equal(NOTE_UPDATED_AT);
         expect(host.paints).to.equal(1);
     });
 
@@ -105,7 +110,7 @@ describe('article note load race', () => {
         deferred.resolve();
         await pending;
         expect(host.articleNoteBody).to.equal('hello');
-        expect(host.articleNoteUpdatedAt).to.equal(500);
+        expect(host.articleNoteUpdatedAt).to.equal(NEXT_NOTE_UPDATED_AT);
         expect(host.paints).to.equal(0);
     });
 });

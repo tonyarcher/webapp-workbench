@@ -12,6 +12,9 @@ import {
 } from '../src/web-components/app-shell/article-panel-settings';
 import { assert } from './smoke-assert';
 
+const SUBPIXEL_WIDTH_OFFSET = 0.4;
+const OVERSIZED_PANEL_WIDTH = 99999;
+
 const mid = Math.round((MIN_ARTICLE_PANEL_WIDTH + MAX_ARTICLE_PANEL_WIDTH) / 2);
 
 // ---- arrows step, Shift steps coarse; the panel docks right so left grows ----
@@ -57,9 +60,9 @@ for (const key of ['Enter', ' ', 'Escape', 'a', 'PageDown', 'Tab', 'ArrowUp', 'A
 
 // ---- the drag path shares the same clamp, so the two cannot disagree ----
 assert(clampArticlePanelWidth(0) === MIN_ARTICLE_PANEL_WIDTH, 'clamp below min');
-assert(clampArticlePanelWidth(99999) === MAX_ARTICLE_PANEL_WIDTH, 'clamp above max');
+assert(clampArticlePanelWidth(OVERSIZED_PANEL_WIDTH) === MAX_ARTICLE_PANEL_WIDTH, 'clamp above max');
 assert(clampArticlePanelWidth(mid) === mid, 'clamp passes a mid value through');
-assert(clampArticlePanelWidth(mid + 0.4) === mid, 'clamp rounds to a whole pixel');
+assert(clampArticlePanelWidth(mid + SUBPIXEL_WIDTH_OFFSET) === mid, 'clamp rounds to a whole pixel');
 assert(
     nextArticlePanelWidth(mid, 'ArrowLeft', false) === clampArticlePanelWidth(mid + ARTICLE_PANEL_KEY_STEP),
     'the key path and the drag clamp agree',

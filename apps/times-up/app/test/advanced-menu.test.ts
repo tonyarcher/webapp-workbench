@@ -1,5 +1,8 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
+
+const LARGE_PAGE_SIZE = 500;
+const PAGE_SIZE = 100;
 import '../src/web-components/advanced-menu/advanced-menu';
 
 type AdvancedMenuElement = HTMLElement & {
@@ -24,7 +27,7 @@ describe('advanced-menu display section', () => {
 
     it('renders only the page-size select with its current value', () => {
         const el = fixture();
-        el.pageSize = 100;
+        el.pageSize = PAGE_SIZE;
         const selects = el.shadowRoot?.querySelectorAll('select');
         expect(selects?.length).to.equal(1);
         expect(selects?.[0]?.value).to.equal('100');
@@ -40,6 +43,6 @@ describe('advanced-menu display section', () => {
         const select = el.shadowRoot?.querySelectorAll('select')[0] as HTMLSelectElement;
         select.value = '500';
         select.dispatchEvent(new Event('change'));
-        expect(seen).to.deep.equal([500]);
+        expect(seen).to.deep.equal([LARGE_PAGE_SIZE]);
     });
 });

@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
 
+const MAX_BADGE_COUNT = 3;
+const READ_ITEM_THRESHOLD = 3;
+const MINUTE_IN_MS = 60_000;
+const AUTH_TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+
 /**
  * Interesting is a subset of All: its badge must never be larger than the
  * unread total beside All, even when the ranking batch contains read rows.
@@ -7,7 +13,7 @@ import { test, expect } from '@playwright/test';
 test('the Interesting badge never exceeds the All unread badge', async ({ page }) => {
     await page.addInitScript(() => {
         const b64 = (obj: unknown) => btoa(JSON.stringify(obj));
-        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const exp = Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + AUTH_TOKEN_TTL_SECONDS;
         const token = `${b64({ alg: 'RS256' })}.${b64({ exp, preferred_username: 'tester' })}.sig`;
         localStorage.setItem('times-up.auth.tokens', JSON.stringify({ access: token, refresh: 'r', exp }));
         localStorage.setItem('times-up:interesting-shadow', JSON.stringify({ f1: true }));
@@ -51,12 +57,12 @@ test('the Interesting badge never exceeds the All unread badge', async ({ page }
         title: `Rust Story ${i}`,
         link: `https://example.com/${i}`,
         summary: 'body',
-        published: now - i * 60_000,
+        published: now - i * MINUTE_IN_MS,
         fetchedAt: now,
         hot: 10 - i,
         popularity: 1,
         engagement: 1,
-        read: i < 3 ? 0 : 1,
+        read: i < READ_ITEM_THRESHOLD ? 0 : 1,
         starred: false,
     }));
     await page.route('**/api/articles?**', (route) => {
@@ -74,5 +80,5 @@ test('the Interesting badge never exceeds the All unread badge', async ({ page }
     await expect(interestingBadge).toBeVisible({ timeout: 8000 });
     const interesting = Number(await interestingBadge.textContent());
     expect(interesting).toBeGreaterThan(0);
-    expect(interesting).toBeLessThanOrEqual(3);
+    expect(interesting).toBeLessThanOrEqual(MAX_BADGE_COUNT);
 });

@@ -3,13 +3,18 @@ import { expect } from '@esm-bundle/chai';
 import '../src/web-components/shared-board-view/shared-board-view';
 import type { SharedBoardView } from '../src/web-components/shared-board-view/shared-board-view';
 
+const HTTP_NOT_FOUND = 404;
+const TEST_TIMEOUT_MS = 5000;
+const POLL_INTERVAL_MS = 20;
+const DEADLINE_OFFSET_MS = 3000;
+
 function json(body: unknown, status = 200): Response {
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + 3000;
-    while (!done() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
+    const deadline = Date.now() + DEADLINE_OFFSET_MS;
+    while (!done() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
     expect(done()).to.equal(true);
 }
 
@@ -30,7 +35,7 @@ const shared = {
 };
 
 describe('shared board view', function () {
-    this.timeout(5000);
+    this.timeout(TEST_TIMEOUT_MS);
     const originalFetch = globalThis.fetch;
     let view: SharedBoardView;
 
@@ -59,7 +64,7 @@ describe('shared board view', function () {
     });
 
     it('shows an error for revoked links', async () => {
-        globalThis.fetch = async () => json({ error: 'shared board not found' }, 404);
+        globalThis.fetch = async () => json({ error: 'shared board not found' }, HTTP_NOT_FOUND);
         view = document.createElement('shared-board-view') as SharedBoardView;
         document.body.appendChild(view);
         view.shareToken = 'revoked';

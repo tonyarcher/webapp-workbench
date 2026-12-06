@@ -4,6 +4,9 @@ import { parsePrimer, parseSpectrum, parseStoryline, type StorylineEntry } from 
 import { buildPrimerCard, buildSpectrumCard } from '../src/web-components/storyline-view/storyline-view';
 import { groupEntriesByDay } from '../src/web-components/storyline-view/storyline-view';
 
+const ONE_DAY_MS = 86_400_000;
+const ONE_HOUR_MS = 3600_000;
+
 function entry(articleId: string, publishedAt: number): StorylineEntry {
     return { articleId, title: `Title ${articleId}`, feedId: 'feed-1', publishedAt, origin: articleId === 'a1' };
 }
@@ -47,8 +50,8 @@ describe('groupEntriesByDay', () => {
         const day1 = Date.parse('2026-12-01T10:00:00Z');
         const days = groupEntriesByDay([
             entry('a1', day1),
-            entry('a2', day1 + 3600_000),
-            entry('a3', day1 + 86_400_000),
+            entry('a2', day1 + ONE_HOUR_MS),
+            entry('a3', day1 + ONE_DAY_MS),
         ]);
         expect(days.length).to.equal(2);
         expect(days[0]?.entries.map((e) => e.articleId)).to.deep.equal(['a1', 'a2']);

@@ -5,13 +5,18 @@ import type { MuteFiltersView } from '../src/web-components/mute-filters-view/mu
 import type { MuteRule } from '../src/services/mute-rules';
 import { removeScopedItem } from '../src/services/account-scope';
 
+const TOKEN_TTL_SECONDS = 3600;
+const MILLISECONDS_PER_SECOND = 1000;
+const POLL_INTERVAL_MS = 20;
+const TEST_DEADLINE_MS = 300000;
+
 function json(body: unknown, status = 200): Response {
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + 300000;
-    while (!done() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
+    const deadline = Date.now() + TEST_DEADLINE_MS;
+    while (!done() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
     expect(done()).to.equal(true);
 }
 
@@ -40,7 +45,11 @@ describe('mute filter sync', function () {
     beforeEach(() => {
         localStorage.setItem(
             'times-up.auth.tokens',
-            JSON.stringify({ access: 't', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 3600 }),
+            JSON.stringify({
+                access: 't',
+                refresh: 'r',
+                exp: Math.floor(Date.now() / MILLISECONDS_PER_SECOND) + TOKEN_TTL_SECONDS,
+            }),
         );
         clearMuteStorage();
     });

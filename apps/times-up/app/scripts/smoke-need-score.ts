@@ -2,6 +2,10 @@
 import { assert } from './smoke-assert';
 import { needScore } from '../src/services/ranking';
 
+const ONE_HOUR_MS = 3_600_000;
+const ONE_MINUTE_MS = 60_000;
+const SIX_DAYS = 6;
+
 const now = 1_700_000_000_000;
 const strong = needScore({
     unread: true,
@@ -9,7 +13,7 @@ const strong = needScore({
     clusterGrowth: 3,
     worthy: 0.9,
     interest: 0.9,
-    publishedMs: now - 60_000,
+    publishedMs: now - ONE_MINUTE_MS,
     nowMs: now,
 });
 const weak = needScore({
@@ -18,7 +22,7 @@ const weak = needScore({
     clusterGrowth: 0,
     worthy: 0.1,
     interest: 0.1,
-    publishedMs: now - 6 * 24 * 3_600_000,
+    publishedMs: now - SIX_DAYS * 24 * ONE_HOUR_MS,
     nowMs: now,
 });
 assert(strong > weak, 'fresh unread high-signal article scores above stale weak read article');
@@ -31,7 +35,7 @@ assert(
             clusterGrowth: 3,
             worthy: 0.9,
             interest: 0.9,
-            publishedMs: now - 60_000,
+            publishedMs: now - ONE_MINUTE_MS,
             nowMs: now,
         }),
     'need score is deterministic',
@@ -42,7 +46,7 @@ const base = needScore({
     clusterGrowth: 0,
     worthy: 0.5,
     interest: 0.5,
-    publishedMs: now - 3_600_000,
+    publishedMs: now - ONE_HOUR_MS,
     nowMs: now,
 });
 assert(
@@ -52,7 +56,7 @@ assert(
         clusterGrowth: 0,
         worthy: 0.5,
         interest: 0.5,
-        publishedMs: now - 3_600_000,
+        publishedMs: now - ONE_HOUR_MS,
         nowMs: now,
     }) < base,
     'unread signal increases need score',

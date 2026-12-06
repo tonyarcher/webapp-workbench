@@ -3,9 +3,13 @@ import { generateMatchup } from './generate-roster';
 import { mulberry32 } from './rng';
 import { simulateGame } from './simulate-game';
 
+const SEED_STRIDE = 17;
+const SEED_SWEEP_LIMIT = 40;
+const MATCHUP_SEED = 21;
+
 describe('simulateGame', () => {
     it('reaches a final state and is deterministic for a seed', () => {
-        const matchup = generateMatchup(mulberry32(21));
+        const matchup = generateMatchup(mulberry32(MATCHUP_SEED));
         const first = simulateGame({ home: matchup.home, away: matchup.away, seed: 21 });
         const second = simulateGame({ home: matchup.home, away: matchup.away, seed: 21 });
         expect(first.engine.over).toBe(true);
@@ -18,8 +22,8 @@ describe('simulateGame', () => {
 
     it('produces stolen bases and sacrifices across a handful of seeds', () => {
         const types = new Set<string>();
-        for (let seed = 1; seed <= 40; seed++) {
-            const matchup = generateMatchup(mulberry32(seed * 17));
+        for (let seed = 1; seed <= SEED_SWEEP_LIMIT; seed++) {
+            const matchup = generateMatchup(mulberry32(seed * SEED_STRIDE));
             const result = simulateGame({ home: matchup.home, away: matchup.away, seed, innings: 9 });
             expect(result.engine.over, `seed ${seed}`).toBe(true);
             for (const play of result.plays) types.add(play.type);

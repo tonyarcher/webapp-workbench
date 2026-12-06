@@ -2,6 +2,11 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { ArticleFind, findRanges, stepFindIndex } from '../src/web-components/article-view/article-view-find';
 
+const SELECTION_END = 3;
+const MATCH_COUNT = 3;
+const VIEWPORT_HEIGHT = 600;
+const VIEWPORT_WIDTH = 800;
+
 function fixture(): { host: HTMLDivElement; content: HTMLDivElement; find: ArticleFind; scrolls: number[] } {
     const host = document.createElement('div');
     host.tabIndex = -1;
@@ -14,7 +19,7 @@ function fixture(): { host: HTMLDivElement; content: HTMLDivElement; find: Artic
         scrollTop: { value: 0, writable: true },
         clientHeight: { value: 200 },
     });
-    host.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+    host.getBoundingClientRect = () => new DOMRect(0, 0, VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
     host.scrollTo = (options) => {
         if (typeof options === 'object' && options.top !== undefined) scrolls.push(options.top);
     };
@@ -40,8 +45,8 @@ describe('article find (A5)', () => {
     });
 
     it('wraps keyboard stepping and handles an empty result', () => {
-        expect(stepFindIndex(0, 3, -1)).to.equal(2);
-        expect(stepFindIndex(2, 3, 1)).to.equal(0);
+        expect(stepFindIndex(0, MATCH_COUNT, -1)).to.equal(2);
+        expect(stepFindIndex(2, MATCH_COUNT, 1)).to.equal(0);
         expect(stepFindIndex(0, 0, 1)).to.equal(0);
     });
 
@@ -82,10 +87,10 @@ describe('article find (A5)', () => {
         state.find.toggle();
         const input = state.find.bar.querySelector<HTMLInputElement>('.find-input')!;
         input.value = 'alpha';
-        input.setSelectionRange(2, 3);
+        input.setSelectionRange(2, SELECTION_END);
         state.find.focusInput(false);
         expect(input.selectionStart).to.equal(2);
-        expect(input.selectionEnd).to.equal(3);
+        expect(input.selectionEnd).to.equal(SELECTION_END);
     });
 
     it('opens with Ctrl+F without invoking the browser find', () => {

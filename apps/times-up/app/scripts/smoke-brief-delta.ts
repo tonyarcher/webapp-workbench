@@ -10,15 +10,25 @@ import {
 } from '../src/services/brief-delta';
 import { parseTopicClusters, type TopicCluster } from '../src/services/api-clusters';
 
+const GROWING_CLUSTER_COUNT = 5;
+const SNAPSHOT_VISITED_AT = 123;
+const NEW_CLUSTER_COUNT = 4;
+const SAME_CLUSTER_COUNT = 3;
+
 function cluster(id: string, memberCount: number): TopicCluster {
     return { id, label: id, memberCount, growthRate: 0, firstSeen: 0, lastSeen: 0 };
 }
 
 const store = memoryStorage();
-const current = [cluster('new', 2), cluster('growing', 5), cluster('same', 3), cluster('shrunk', 1)];
+const current = [
+    cluster('new', 2),
+    cluster('growing', GROWING_CLUSTER_COUNT),
+    cluster('same', SAME_CLUSTER_COUNT),
+    cluster('shrunk', 1),
+];
 const first = diffBriefClusters(current, null);
 assert(
-    first.newClusters.length === 4 && first.growingClusters.length === 0,
+    first.newClusters.length === NEW_CLUSTER_COUNT && first.growingClusters.length === 0,
     'the first visit treats every topic as new',
 );
 
@@ -27,9 +37,12 @@ const delta = diffBriefClusters(current, previous);
 assert(delta.newClusters.map((c) => c.id).join(',') === 'new', 'only unseen topics are new');
 assert(delta.growingClusters.map((c) => c.id).join(',') === 'growing', 'only topics with more members are growing');
 
-saveBriefClusterSnapshot(current, store, 123);
+saveBriefClusterSnapshot(current, store, SNAPSHOT_VISITED_AT);
 const loaded = loadBriefClusterSnapshot(store);
-assert(loaded?.visitedAt === 123 && loaded.clusters['growing'] === 5, 'the snapshot round-trips');
+assert(
+    loaded?.visitedAt === SNAPSHOT_VISITED_AT && loaded.clusters['growing'] === GROWING_CLUSTER_COUNT,
+    'the snapshot round-trips',
+);
 assert(parseBriefClusterSnapshot('{') === null, 'malformed snapshot JSON is rejected');
 assert(parseBriefClusterSnapshot('null') === null, 'null snapshots are rejected');
 assert(

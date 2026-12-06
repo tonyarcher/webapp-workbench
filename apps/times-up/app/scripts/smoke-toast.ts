@@ -11,6 +11,9 @@ import {
 } from '../src/services/toast';
 import { assert } from './smoke-assert';
 
+const MAX_VISIBLE_TOASTS = 3;
+const TOAST_ID = 424242;
+
 // Earlier phases exercise failing mutations, which now emit notices into the
 // shared store. Start clean so this phase asserts its own emissions only;
 // the suite must stay order-independent.
@@ -37,7 +40,7 @@ toastError('second');
 assert(lastCount(seen) === 2, 'notices accumulate');
 if (firstId !== undefined) dismissToast(firstId);
 assert(lastCount(seen) === 1 && lastText(seen) === 'second', 'dismiss removes one notice by id');
-dismissToast(424242);
+dismissToast(TOAST_ID);
 assert(lastCount(seen) === 1, 'dismissing an unknown id notifies nobody');
 unsubscribe();
 toastError('third');
@@ -52,7 +55,10 @@ toastError('a');
 toastError('b');
 toastError('c');
 toastError('d');
-assert(lastCount(capped) === 3 && lastText(capped) === 'd', 'the notice list caps at three, newest kept');
+assert(
+    lastCount(capped) === MAX_VISIBLE_TOASTS && lastText(capped) === 'd',
+    'the notice list caps at three, newest kept',
+);
 stopCapped();
 
 clearToasts();

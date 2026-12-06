@@ -9,6 +9,9 @@ import {
 } from '../src/services/search';
 import type { Article, Feed, Folder } from '../src/types';
 
+const ENERGY_FOLDER_ARTICLE_COUNT = 3;
+const LONG_TEXT_WORD_COUNT = 800;
+
 if (typeof localStorage === 'undefined') {
     const store = new Map<string, string>();
     (globalThis as Record<string, unknown>)['localStorage'] = {
@@ -62,7 +65,7 @@ function article(
 
 const jan10 = Date.parse('2026-01-10T12:00:00Z');
 const mar10 = Date.parse('2026-03-10T12:00:00Z');
-const longText = Array(800).fill('word').join(' '); // ~3-4 min
+const longText = Array(LONG_TEXT_WORD_COUNT).fill('word').join(' '); // ~3-4 min
 
 const articles: Article[] = [
     article('a1', 'f1', 'Grid storage batteries surge in March', {
@@ -122,7 +125,10 @@ const articles: Article[] = [
         'is:unread filters read articles',
     );
     assert(searchArticles('feed:cooking', { articles, feeds, folders }).length === 1, 'feed name operator filters');
-    assert(searchArticles('folder:energy', { articles, feeds, folders }).length === 3, 'folder name operator filters');
+    assert(
+        searchArticles('folder:energy', { articles, feeds, folders }).length === ENERGY_FOLDER_ARTICLE_COUNT,
+        'folder name operator filters',
+    );
     assert(
         searchArticles('after:2026-02-01', { articles, feeds, folders }).every(
             (r) => r.article.published >= Date.parse('2026-02-01T00:00:00Z'),
