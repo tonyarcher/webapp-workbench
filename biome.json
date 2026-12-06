@@ -59,5 +59,17 @@
                 "noMagicNumbers": "warn"
             }
         }
-    }
+    },
+    "overrides": [
+        {
+            "includes": ["apps/radio-station/**", "apps/clipstack/**"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noMagicNumbers": "error"
+                    }
+                }
+            }
+        }
+    ]
 }

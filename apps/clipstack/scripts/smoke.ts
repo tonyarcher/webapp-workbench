@@ -21,6 +21,14 @@ const { watchedOEmbedIndex, playerInfoFromPayload, resolveTiktokOEmbed } = await
     '../src/services/resolve-oembed'
 );
 
+const EXPECTED_SKIPPED = 3;
+const EXPECTED_INSTAGRAM_PLAYABLE = 3;
+const SCROLL_TOTAL = 3;
+const WATCHED_TOTAL = 10;
+const MID_WATCHED_INDEX = 4;
+const LAST_WATCHED_INDEX = 9;
+const EXPECTED_SESSION_INDEX = 12;
+
 function assert(cond: unknown, msg: string): void {
     if (!cond) throw new Error(`FAIL: ${msg}`);
 }
@@ -96,7 +104,7 @@ function assert(cond: unknown, msg: string): void {
         'https://vm.tiktok.com/ZMxxxx/\nhttps://vt.tiktok.com/ZSxxxx/\nhttps://www.tiktok.com/t/ZTxxxx/',
     );
     assert(r.items.length === 0, 'short links not playable');
-    assert(r.skipped.length === 3, 'three short links skipped');
+    assert(r.skipped.length === EXPECTED_SKIPPED, 'three short links skipped');
     assert(
         r.skipped.every((s) => s.reason === 'short-link'),
         'short-link reasons',
@@ -195,7 +203,7 @@ function assert(cond: unknown, msg: string): void {
     const r = parseLinkList(
         'https://www.instagram.com/reel/CxYz123AbCd/\nhttps://www.instagram.com/p/AbCdEfGhIjK/\nhttps://www.instagram.com/someone/reel/LmNoPqRsTuV/',
     );
-    assert(r.items.length === 3, 'three instagram playable');
+    assert(r.items.length === EXPECTED_INSTAGRAM_PLAYABLE, 'three instagram playable');
     assert(r.items[0]!.provider === 'instagram' && r.items[0]!.id === 'CxYz123AbCd', 'reel id');
     assert(r.items[1]!.provider === 'instagram' && r.items[1]!.id === 'AbCdEfGhIjK', 'p id');
     assert(r.items[2]!.author === 'someone' && r.items[2]!.id === 'LmNoPqRsTuV', 'user/reel author');
@@ -232,7 +240,11 @@ function assert(cond: unknown, msg: string): void {
 
 // toScrollItem mapping + classification
 {
-    const item = toScrollItem({ id: '171717', url: 'https://www.tiktok.com/@u/video/171717', author: 'u' }, 0, 3);
+    const item = toScrollItem(
+        { id: '171717', url: 'https://www.tiktok.com/@u/video/171717', author: 'u' },
+        0,
+        SCROLL_TOTAL,
+    );
     assert(item.videoUrl === 'https://www.tiktok.com/@u/video/171717', 'videoUrl set');
     assert(item.mediaType === 'Video', 'mediaType Video');
     assert(item.metaLine === '1 of 3', 'metaLine');
@@ -315,8 +327,8 @@ function assert(cond: unknown, msg: string): void {
 // oEmbed only the watched clip — no lookahead window
 {
     assert(watchedOEmbedIndex(0, 10) === 0, 'first watched');
-    assert(watchedOEmbedIndex(4, 10) === 4, 'mid watched only, not 5..7');
-    assert(watchedOEmbedIndex(9, 10) === 9, 'last watched');
+    assert(watchedOEmbedIndex(MID_WATCHED_INDEX, WATCHED_TOTAL) === MID_WATCHED_INDEX, 'mid watched only, not 5..7');
+    assert(watchedOEmbedIndex(LAST_WATCHED_INDEX, WATCHED_TOTAL) === LAST_WATCHED_INDEX, 'last watched');
     assert(watchedOEmbedIndex(10, 10) === null, 'past end');
     assert(watchedOEmbedIndex(-1, 10) === null, 'negative');
     assert(watchedOEmbedIndex(0, 0) === null, 'empty list');
@@ -399,7 +411,7 @@ function assert(cond: unknown, msg: string): void {
     assert(roundTrip?.items[0]!.id === '1', 'session item id');
     assert(roundTrip?.items[0]!.date === '2026-01-01', 'session date kept');
     assert(roundTrip?.items[0]!.thumbnailUrl === 'https://example.com/t.jpg', 'thumbnail kept');
-    assert(roundTrip?.activeIndex === 12, 'session index');
+    assert(roundTrip?.activeIndex === EXPECTED_SESSION_INDEX, 'session index');
     assert(roundTrip?.skipped[0]!.reason === 'short-link', 'session skipped');
     assert(parseSession(null) === null, 'empty session');
     assert(parseSession('{') === null, 'corrupt session');

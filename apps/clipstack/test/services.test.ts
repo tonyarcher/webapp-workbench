@@ -184,6 +184,7 @@ describe('clipstack services', () => {
     });
 
     it('maps clip links to scroll items', () => {
+        const SCROLL_TOTAL = 3;
         const item = toScrollItem(
             link('1234567890', {
                 author: 'alice',
@@ -193,7 +194,7 @@ describe('clipstack services', () => {
                 thumbnailUrl: 'https://example.com/poster.jpg',
             }),
             0,
-            3,
+            SCROLL_TOTAL,
         );
         expect(item.id).to.equal('1234567890');
         expect(item.title).to.equal('A clip');
@@ -206,10 +207,11 @@ describe('clipstack services', () => {
     });
 
     it('probes only the watched clip', () => {
-        expect(watchedOEmbedIndex(0, 3)).to.equal(0);
-        expect(watchedOEmbedIndex(2, 3)).to.equal(2);
-        expect(watchedOEmbedIndex(3, 3)).to.equal(null);
-        expect(watchedOEmbedIndex(-1, 3)).to.equal(null);
+        const WATCHED_TOTAL = 3;
+        expect(watchedOEmbedIndex(0, WATCHED_TOTAL)).to.equal(0);
+        expect(watchedOEmbedIndex(2, WATCHED_TOTAL)).to.equal(2);
+        expect(watchedOEmbedIndex(WATCHED_TOTAL, WATCHED_TOTAL)).to.equal(null);
+        expect(watchedOEmbedIndex(-1, WATCHED_TOTAL)).to.equal(null);
     });
 
     it('extracts oEmbed fields from the player payload', () => {

@@ -1,3 +1,6 @@
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_HOUR = 3600;
+
 export function localMidnightMs(now = Date.now()): number {
     const d = new Date(now);
     d.setHours(0, 0, 0, 0);
@@ -15,10 +18,10 @@ export function formatClock(ms: number): string {
 }
 
 export function formatHms(ms: number): string {
-    const total = Math.max(0, Math.floor(ms / 1000));
+    const total = Math.max(0, Math.floor(ms / MS_PER_SECOND));
     const s = total % 60;
     const m = Math.floor(total / 60) % 60;
-    const h = Math.floor(total / 3600);
+    const h = Math.floor(total / SECONDS_PER_HOUR);
     const pad = (n: number) => String(n).padStart(2, '0');
     if (h > 0) return `${h}:${pad(m)}:${pad(s)}`;
     return `${m}:${pad(s)}`;

@@ -8,6 +8,13 @@ export interface TxtInput {
     timeZone: string;
 }
 
+const DAYS_PER_WEEK = 7;
+const HOURS_PER_DAY = 24;
+const MINUTES_PER_HOUR = 60;
+const SECONDS_PER_MINUTE = 60;
+const MS_PER_SECOND = 1_000;
+const WEEK_MS = DAYS_PER_WEEK * HOURS_PER_DAY * MINUTES_PER_HOUR * SECONDS_PER_MINUTE * MS_PER_SECOND;
+
 function ymd(ms: number, timeZone: string): string {
     return new Intl.DateTimeFormat('en-CA', {
         timeZone,
@@ -29,7 +36,7 @@ function hm(ms: number, timeZone: string): string {
 function weekEndDate(entries: PlaylistEntry[], timeZone: string): string {
     const first = entries[0];
     if (!first) return '';
-    return ymd(first.startsAt + 7 * 24 * 60 * 60 * 1_000, timeZone);
+    return ymd(first.startsAt + WEEK_MS, timeZone);
 }
 
 function header(input: TxtInput): string {

@@ -157,7 +157,8 @@ export class ProgressSidebar extends ClipElement {
 
     private sync(): void {
         const total = this._items.length;
-        const progress = total > 0 ? ((this._activeIndex + 1) / total) * 100 : 0;
+        const PERCENT = 100;
+        const progress = total > 0 ? ((this._activeIndex + 1) / total) * PERCENT : 0;
         const skipped = this._skippedCount > 0 ? ` · ${this._skippedCount} skipped` : '';
         this.count.textContent = `${this._activeIndex + 1} / ${total}${skipped}`;
         this.progressFill.style.width = `${progress}%`;

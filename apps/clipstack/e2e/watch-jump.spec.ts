@@ -46,7 +46,8 @@ test('picking a clip in the sidebar keeps that clip on screen', async ({ page })
 
     // Give the debounced progress save and any in-flight oEmbed probe time to
     // finish: the bug was a delayed snap back to slide zero, not an immediate one.
-    await page.waitForTimeout(700);
+    const SETTLE_MS = 700;
+    await page.waitForTimeout(SETTLE_MS);
     const result = await state();
     expect(result.active, 'viewport stays on the clicked clip').toBe(2);
     expect(result.scrollTop, 'the scroller did not snap back').toBeGreaterThan(0);
