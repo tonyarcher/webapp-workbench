@@ -1,3 +1,7 @@
+const COLOR_PARTS_RGB = 3;
+const COLOR_PARTS_RGBA = 4;
+const FIELD_POS_MAX = 9;
+const PITCH_ZONE_MAX = 17;
 export type Handedness = 'L' | 'R';
 
 export type PlateResult = 'BALL' | 'STRIKE' | 'FOUL' | 'IN PLAY' | 'OUT';
@@ -74,7 +78,7 @@ export function safeColor(value: unknown): string {
         .trim()
         .split(/[\s,/]+/)
         .filter(Boolean);
-    if (parts.length !== 3 && parts.length !== 4) return DEFAULT_TEAM_COLOR;
+    if (parts.length !== COLOR_PARTS_RGB && parts.length !== COLOR_PARTS_RGBA) return DEFAULT_TEAM_COLOR;
     return parts.every((part) => COLOR_TOKEN.test(part)) ? value : DEFAULT_TEAM_COLOR;
 }
 
@@ -107,8 +111,8 @@ function playFromRecord(
         throws: asHand(record['throws'], fallbackThrows),
         result: plateResultLabel(eventType),
         swinging,
-        fieldPos: boundedInt(record['fieldPos'], 1, 9),
-        zone: boundedInt(zoneValue(record['pitchLocation']), 1, 17),
+        fieldPos: boundedInt(record['fieldPos'], 1, FIELD_POS_MAX),
+        zone: boundedInt(zoneValue(record['pitchLocation']), 1, PITCH_ZONE_MAX),
     };
 }
 

@@ -4,6 +4,8 @@ import type { LiveLocalGameState } from './game-state';
 import type { EngineGameState } from './rule-engine';
 import type { LocalGameEventRecord, LocalGameSetup } from './game-types';
 
+const MAX_RUNNERS_ON_BASES = 3;
+
 export const SAVE_DB_NAME = 'baseball-db';
 export const SAVE_STORE_NAME = 'games';
 export const SAVE_RECORD_KEY = 'current';
@@ -68,7 +70,7 @@ function hasScoreShape(value: Record<string, unknown>): boolean {
 
 function hasMetaShape(value: Record<string, unknown>): boolean {
     const halfOk = value['half'] === 'TOP' || value['half'] === 'BOTTOM';
-    const runnersOk = Array.isArray(value['runners']) && value['runners'].length === 3;
+    const runnersOk = Array.isArray(value['runners']) && value['runners'].length === MAX_RUNNERS_ON_BASES;
     const idxOk = typeof value['awayBatterIdx'] === 'number' && typeof value['homeBatterIdx'] === 'number';
     return (
         halfOk && runnersOk && idxOk && typeof value['totalInnings'] === 'number' && typeof value['over'] === 'boolean'

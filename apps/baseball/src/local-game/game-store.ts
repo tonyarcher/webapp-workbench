@@ -13,6 +13,9 @@ import {
     toLineupPlayers,
 } from './default-lineups';
 
+const FIELD_POS_MAX = 9;
+const BASE_MAX = 4;
+
 export const GAME_QUERY_KEY = ['game'] as const;
 
 export type GameQueryResult = LiveLocalGameState | null | undefined;
@@ -152,11 +155,12 @@ export class GameStore {
 
     private schedulePersist(): void {
         if (this.persistTimer != null) return;
+        const PERSIST_DEBOUNCE_MS = 400;
         this.persistTimer = setTimeout(() => {
             this.persistTimer = null;
             const current = this.current();
             if (current) void saveGameState(current);
-        }, 400);
+        }, PERSIST_DEBOUNCE_MS);
     }
 
     private clearPersistTimer(): void {
@@ -203,8 +207,8 @@ function toScoringEvent(record: LocalGameEventRecord): ScoringEvent | null {
     const eventType = record.eventType as ScoringEventType;
     if (!ALL_ENGINE_EVENT_TYPES.includes(eventType)) return null;
     const event: ScoringEvent = { type: eventType };
-    const fieldPos = boundedInt(record.detail?.['fieldPos'], 1, 9);
-    const base = boundedInt(record.detail?.['base'], 1, 4);
+    const fieldPos = boundedInt(record.detail?.['fieldPos'], 1, FIELD_POS_MAX);
+    const base = boundedInt(record.detail?.['base'], 1, BASE_MAX);
     if (fieldPos !== undefined) event.fieldPos = fieldPos;
     if (base !== undefined) event.base = base;
     if (record.detail?.['doublePlay'] === true) event.doublePlay = true;

@@ -1,5 +1,9 @@
 import type { RunnersOnBase, ScoringEventType } from './rule-engine';
 
+const MAX_BASE_BEFORE_HOME = 3;
+const HOME_BASE = 4;
+const THIRD_BASE_POSITION = 3;
+
 export interface Advancement {
     from: number;
     to: number;
@@ -19,16 +23,16 @@ export function runnerAdvancementsForSacrifice(runners: RunnersOnBase): Advancem
 }
 
 export function runnerAdvancementsForSteal(from: number, to: number): Advancement[] {
-    if (from < 1 || from > 3) return [];
-    const destination = to > 3 ? 4 : to;
-    return [{ from, to: destination, scored: destination === 4 }];
+    if (from < 1 || from > MAX_BASE_BEFORE_HOME) return [];
+    const destination = to > MAX_BASE_BEFORE_HOME ? HOME_BASE : to;
+    return [{ from, to: destination, scored: destination === HOME_BASE }];
 }
 
 function advanceOccupiedRunners(runners: RunnersOnBase, bases: number): Advancement[] {
     const advancements: Advancement[] = [];
     for (const base of occupiedBases(runners)) {
         const destination = base + bases;
-        if (destination > 3) {
+        if (destination > MAX_BASE_BEFORE_HOME) {
             advancements.push({ from: base, to: 4, scored: true });
         } else {
             advancements.push({ from: base, to: destination, scored: false });
@@ -73,7 +77,7 @@ function withPos(prefix: string, fieldPos: number | undefined, fallback: string)
 function groundoutNotation(fieldPos?: number, doublePlay = false): string {
     if (doublePlay) return fieldPos ? `${fieldPos}-4-3` : 'GO-DP';
     if (!fieldPos) return 'GO';
-    return fieldPos === 3 ? '3' : `${fieldPos}-3`;
+    return fieldPos === THIRD_BASE_POSITION ? '3' : `${fieldPos}-3`;
 }
 
 function lineoutNotation(fieldPos?: number, doublePlay = false): string {

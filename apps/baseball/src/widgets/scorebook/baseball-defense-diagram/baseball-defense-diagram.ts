@@ -5,6 +5,8 @@ import { isBattedBall, parsePlatePlay } from '../../scoreboard/plate-play';
 import { HOME_POINT, hitEndpoint } from './hit-line';
 import defenseCssText from './baseball-defense-diagram.css?inline';
 
+const MIN_ANIMATION_DURATION_MS = 40;
+
 const defenseSheet = new CSSStyleSheet();
 defenseSheet.replaceSync(defenseCssText);
 
@@ -92,7 +94,7 @@ export class BaseballDefenseDiagram extends LitElement {
         if (!play || play.fieldPos == null || !isBattedBall(play.eventType)) return nothing;
         const end = hitEndpoint(play.fieldPos, play.eventType);
         if (!end) return nothing;
-        const animated = this.animations && this.playDurationMs > 40;
+        const animated = this.animations && this.playDurationMs > MIN_ANIMATION_DURATION_MS;
         return html`
           <svg class="hit-line-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <line

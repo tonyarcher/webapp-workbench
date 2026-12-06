@@ -1,6 +1,8 @@
 import type { LiveLocalGameState } from './game-state';
 import { matchupHands } from './game-shell-helpers';
 
+const ZONE_MAX = 9;
+
 /**
  * Tracks the optional pitch location and the last manual play so the
  * scoreboard can show a plate result without the watch runner.
@@ -25,7 +27,7 @@ export class ManualPlayTracker {
     /** Arm (1-9) or clear (anything else) the location for the next pitch. */
     arm(value: unknown): void {
         const zone = Math.round(Number(value));
-        this.armedZone = Number.isFinite(zone) && zone >= 1 && zone <= 9 ? zone : 0;
+        this.armedZone = Number.isFinite(zone) && zone >= 1 && zone <= ZONE_MAX ? zone : 0;
     }
 
     /** Adds the armed pitch location to the event detail and clears the arm. */

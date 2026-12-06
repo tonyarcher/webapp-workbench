@@ -1,6 +1,8 @@
 import type { EngineGameState } from '../local-game/rule-engine';
 import type { SimMatchup, SimPlayer, SimRoster } from './types';
 
+const DEFAULT_SPEED_RATING = 50;
+
 export function matchupFromGame(engine: EngineGameState, home: SimRoster, away: SimRoster): SimMatchup {
     const offense = engine.half === 'TOP' ? away : home;
     const defense = engine.half === 'TOP' ? home : away;
@@ -17,5 +19,5 @@ export function playerBySlot(roster: SimRoster, slot: number | null): SimPlayer 
 
 export function runnerSpeed(engine: EngineGameState, offense: SimRoster, baseIndex: number): number {
     const slot = engine.runnerSlots[baseIndex] ?? null;
-    return playerBySlot(offense, slot)?.ratings.speed ?? 50;
+    return playerBySlot(offense, slot)?.ratings.speed ?? DEFAULT_SPEED_RATING;
 }
