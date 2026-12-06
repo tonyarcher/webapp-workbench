@@ -671,6 +671,19 @@ h1 a:hover {
 .topic-cluster-toggle {
     font-weight: 600;
 }
+.topic-cluster-storyline {
+    font: inherit;
+    color: var(--accent);
+    background: transparent;
+    border: 0;
+    padding: 0;
+    margin-left: 10px;
+    cursor: pointer;
+}
+.topic-cluster-storyline:hover,
+.topic-cluster-storyline:focus-visible {
+    text-decoration: underline;
+}
 .topic-cluster-toggle:hover,
 .cluster-member:hover {
     text-decoration: underline;

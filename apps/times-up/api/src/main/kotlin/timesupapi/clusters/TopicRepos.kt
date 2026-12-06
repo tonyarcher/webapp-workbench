@@ -87,6 +87,32 @@ interface TopicClusterMemberRepo : JpaRepository<TopicClusterMemberEntity, Clust
         page: Pageable,
     ): List<MemberRow>
 
+    interface StorylineRow {
+        val id: String
+        val title: String
+        val feedId: UUID
+        val link: String?
+        val summary: String?
+        val excerpt: String?
+        val hot: Float
+        val publishedAt: Instant
+    }
+
+    @Query(
+        """
+        select a.id as id, a.title as title, a.feedId as feedId, a.link as link,
+               a.summary as summary, a.excerpt as excerpt, a.hot as hot, a.publishedAt as publishedAt
+          from TopicClusterMemberEntity m join ArticleEntity a on a.id = m.articleId
+         where m.clusterId = :clusterId and a.feedId in :feedIds
+         order by a.publishedAt asc
+        """,
+    )
+    fun findStorylineRows(
+        @Param("clusterId") clusterId: String,
+        @Param("feedIds") feedIds: Collection<UUID>,
+        page: Pageable,
+    ): List<StorylineRow>
+
     @Query(
         """
         select m from TopicClusterMemberEntity m join TopicClusterEntity c on c.id = m.clusterId

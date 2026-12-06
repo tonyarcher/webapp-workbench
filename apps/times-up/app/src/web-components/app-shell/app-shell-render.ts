@@ -95,6 +95,7 @@ const VIEW_TAGS: Record<View['kind'], string> = {
     health: 'health-view',
     boards: 'boards-view',
     board: 'board-view',
+    storyline: 'storyline-view',
     'shared-board': 'shared-board-view',
     search: 'article-list',
 };
@@ -255,6 +256,10 @@ function attachSharedToken(node: HTMLElement, route: View): void {
     (node as SharedBoardViewElement).shareToken = token;
 }
 
+function attachClusterId(node: HTMLElement, route: View): void {
+    node.setAttribute('cluster-id', route.kind === 'storyline' ? route.id : '');
+}
+
 /**
  * Builds the shell's DOM once and then updates it in place. The active main
  * view, the overlay, and the dialogs keep their element instances across
@@ -370,7 +375,14 @@ export class ShellDom {
 
     /** Reuse the mounted view unless the route needs a different element. */
     private ensureView(route: View, tag: string): void {
-        const boardKey = route.kind === 'board' ? route.id : route.kind === 'shared-board' ? route.token : '';
+        const boardKey =
+            route.kind === 'board'
+                ? route.id
+                : route.kind === 'shared-board'
+                  ? route.token
+                  : route.kind === 'storyline'
+                    ? route.id
+                    : '';
         const key = boardKey ? tag + '|' + boardKey : tag;
         if (this.view && this.viewKey === key) return;
         const next = document.createElement(tag);
@@ -378,6 +390,7 @@ export class ShellDom {
         next.addEventListener('open-cluster-member', this.host.onOpenClusterMember);
         if (tag === 'board-view') attachBoardId(next, route);
         if (tag === 'shared-board-view') attachSharedToken(next, route);
+        if (tag === 'storyline-view') attachClusterId(next, route);
         if (this.view) this.main.replaceChild(next, this.view);
         else this.main.insertBefore(next, this.overlay);
         this.view = next;

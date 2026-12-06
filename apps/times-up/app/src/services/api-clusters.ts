@@ -63,3 +63,94 @@ export function parseClusterMembers(value: unknown): ClusterMember[] {
 export async function fetchClusterMembers(clusterId: string): Promise<ClusterMember[]> {
     return parseClusterMembers(await apiFetch(`/clusters/${encodeURIComponent(clusterId)}/members`));
 }
+
+export interface StorylineEntry {
+    articleId: string;
+    title: string;
+    link?: string | undefined;
+    feedId: string;
+    feedTitle?: string | undefined;
+    publishedAt: number;
+    summary?: string | undefined;
+    origin?: boolean | undefined;
+    newSource?: boolean | undefined;
+    key?: boolean | undefined;
+}
+
+export interface StorylineRecent {
+    articleId: string;
+    title: string;
+    link?: string | undefined;
+    publishedAt: number;
+}
+
+export interface Storyline {
+    cluster: TopicCluster;
+    totalMembers: number;
+    timeline: StorylineEntry[];
+    standsNow: { latestAt: number; sourceCount: number; recent: StorylineRecent[] } | null;
+}
+
+function parseStorylineEntry(value: unknown): StorylineEntry | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const entry = value as Record<string, unknown>;
+    if (typeof entry['articleId'] !== 'string' || typeof entry['title'] !== 'string') return null;
+    return {
+        articleId: entry['articleId'],
+        title: entry['title'],
+        link: typeof entry['link'] === 'string' ? entry['link'] : undefined,
+        feedId: typeof entry['feedId'] === 'string' ? entry['feedId'] : '',
+        feedTitle: typeof entry['feedTitle'] === 'string' ? entry['feedTitle'] : undefined,
+        publishedAt: typeof entry['publishedAt'] === 'number' ? entry['publishedAt'] : 0,
+        summary: typeof entry['summary'] === 'string' ? entry['summary'] : undefined,
+        origin: entry['origin'] === true,
+        newSource: entry['newSource'] === true,
+        key: entry['key'] === true,
+    };
+}
+
+export function parseStoryline(value: unknown): Storyline | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const raw = value as Record<string, unknown>;
+    const clusters = parseTopicClusters({ clusters: [raw['cluster']] });
+    const cluster = clusters[0];
+    if (!cluster) return null;
+    const timeline = Array.isArray(raw['timeline'])
+        ? raw['timeline'].flatMap((item) => {
+              const parsed = parseStorylineEntry(item);
+              return parsed ? [parsed] : [];
+          })
+        : [];
+    const standsRaw = raw['standsNow'] as Record<string, unknown> | null;
+    const recentRaw = Array.isArray(standsRaw?.['recent']) ? standsRaw['recent'] : [];
+    const recent: StorylineRecent[] = recentRaw.flatMap((item) => {
+        if (typeof item !== 'object' || item === null) return [];
+        const row = item as Record<string, unknown>;
+        if (typeof row['articleId'] !== 'string' || typeof row['title'] !== 'string') return [];
+        return [
+            {
+                articleId: row['articleId'],
+                title: row['title'],
+                link: typeof row['link'] === 'string' ? row['link'] : undefined,
+                publishedAt: typeof row['publishedAt'] === 'number' ? row['publishedAt'] : 0,
+            },
+        ];
+    });
+    return {
+        cluster,
+        totalMembers: typeof raw['totalMembers'] === 'number' ? raw['totalMembers'] : cluster.memberCount,
+        timeline,
+        standsNow: standsRaw
+            ? {
+                  latestAt: typeof standsRaw['latestAt'] === 'number' ? standsRaw['latestAt'] : cluster.lastSeen,
+                  sourceCount: typeof standsRaw['sourceCount'] === 'number' ? standsRaw['sourceCount'] : 0,
+                  recent,
+              }
+            : null,
+    };
+}
+
+/** Full storyline for one learned topic cluster, owned by the current reader. */
+export async function fetchStoryline(clusterId: string): Promise<Storyline | null> {
+    return parseStoryline(await apiFetch(`/clusters/${encodeURIComponent(clusterId)}/storyline`));
+}

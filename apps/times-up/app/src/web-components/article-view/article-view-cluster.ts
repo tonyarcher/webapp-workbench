@@ -1,4 +1,5 @@
 import { fetchClusterMembers, type ArticleCluster, type ClusterMember } from '../../services/api-clusters';
+import { navigate } from '../../router';
 import { el } from './article-view-dom';
 
 interface ClusterHost {
@@ -66,6 +67,9 @@ export function buildClusterLine(state: ArticleClusterState): Node[] {
     button.setAttribute('aria-expanded', String(state.open));
     button.addEventListener('click', () => void state.toggle());
     section.appendChild(button);
+    const storyline = el('button', 'topic-cluster-storyline', 'View storyline');
+    storyline.addEventListener('click', () => navigate({ kind: 'storyline', id: cluster.id }));
+    section.appendChild(storyline);
     if (state.loading) section.appendChild(el('p', 'cluster-status', 'Loading sources…'));
     if (state.open && !state.loading) {
         if (!state.members.length) section.appendChild(el('p', 'cluster-status', 'No other sources in your library.'));

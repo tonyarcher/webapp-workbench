@@ -202,6 +202,7 @@ export type View =
     | { kind: 'boards' }
     | { kind: 'board'; id: string }
     | { kind: 'shared-board'; token: string }
+    | { kind: 'storyline'; id: string }
     | {
           kind: 'search';
           scope?: SearchScopeKind | undefined;
