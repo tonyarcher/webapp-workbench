@@ -43,7 +43,7 @@ class ExcerptOffloadService(
 
     private fun offloadOne(row: ArticleRepo.ExcerptRow): Boolean {
         val text = row.excerpt.takeIf { it.isNotBlank() } ?: return false
-        val bytes = ObjectText.encode(text)
+        val bytes = GzipTextCodec.encode(text)
         val key = objectKey(text.toByteArray(Charsets.UTF_8))
         if (!runCatching { objectClient.put(key, bytes) }.isSuccess) return false
         return articles.markExcerptOffloaded(row.id, key, bytes.size.toLong(), head(text), text) > 0

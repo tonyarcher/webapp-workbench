@@ -3,7 +3,7 @@ import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
 import timesupapi.storage.BodyObjectClient
 import timesupapi.storage.BodyObjectStoreConfig
-import timesupapi.storage.ObjectText
+import timesupapi.storage.GzipTextCodec
 
 /**
  * Shared, bounded excerpt reads. Feed id is safe to cache; access is checked by
@@ -28,7 +28,7 @@ class ArticleExcerptService(
     fun fullText(article: ArticleEntity): String? {
         val key = article.excerptKey
         if (!key.isNullOrBlank() && objectConfig.enabled()) {
-            val stored = runCatching { objectClient.get(key) }.getOrNull()?.let(ObjectText::decode)
+            val stored = runCatching { objectClient.get(key) }.getOrNull()?.let(GzipTextCodec::decode)
             if (!stored.isNullOrBlank()) return stored
         }
         return article.excerpt

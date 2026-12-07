@@ -18,7 +18,7 @@ import timesupapi.fetch.PageFetcher
 import timesupapi.platform.MAX_ARTICLES_PER_FEED
 import timesupapi.scrape.SemanticListExtractor
 import timesupapi.storage.BodyStore
-import timesupapi.storage.ObjectText
+import timesupapi.storage.GzipTextCodec
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -118,7 +118,7 @@ class IngestServiceTest {
         val offloaded = stored.firstValue
         val fullExcerpt = offloaded.excerpt ?: ""
         offloaded.excerpt = ""
-        offloaded.excerptKey = "rss/excerpts/${ObjectText.digestHex(fullExcerpt)}.txt.gz"
+        offloaded.excerptKey = "rss/excerpts/${GzipTextCodec.digestHex(fullExcerpt)}.txt.gz"
         whenever(articles.findByFeedIdAndGuid(feed.id!!, guid)).thenReturn(offloaded)
         whenever(bodyStore.get(offloaded.id)).thenReturn("hi")
 
@@ -139,7 +139,7 @@ class IngestServiceTest {
         clearInvocations(articles, maintenance, bodyStore)
         val offloaded = stored.firstValue
         offloaded.excerpt = ""
-        offloaded.excerptKey = "rss/excerpts/${ObjectText.digestHex("older text")}.txt.gz"
+        offloaded.excerptKey = "rss/excerpts/${GzipTextCodec.digestHex("older text")}.txt.gz"
         whenever(articles.findByFeedIdAndGuid(feed.id!!, guid)).thenReturn(offloaded)
         whenever(bodyStore.get(offloaded.id)).thenReturn("hi")
 

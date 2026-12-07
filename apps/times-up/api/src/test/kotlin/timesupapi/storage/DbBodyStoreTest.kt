@@ -65,7 +65,7 @@ class DbBodyStoreTest {
     @Test
     fun getInflatesAnOffloadedBody() {
         val key = "rss/bodies/x.html.gz"
-        client.objects[key] = ObjectText.encode("<p>hi</p>")
+        client.objects[key] = GzipTextCodec.encode("<p>hi</p>")
         whenever(bodies.findById("a1")).thenReturn(
             Optional.of(ArticleBodyEntity(articleId = "a1", contentHtml = null, storageKey = key)),
         )
@@ -96,7 +96,7 @@ class DbBodyStoreTest {
     @Test
     fun getRawPassesCompressedBytesThrough() {
         val key = "rss/bodies/x.html.gz"
-        val gz = ObjectText.encode("<p>hi</p>")
+        val gz = GzipTextCodec.encode("<p>hi</p>")
         client.objects[key] = gz
         whenever(bodies.findById("a1")).thenReturn(Optional.of(ArticleBodyEntity(articleId = "a1", storageKey = key)))
 
@@ -115,7 +115,7 @@ class DbBodyStoreTest {
         val raw = store.getRaw("a1")
 
         assertTrue(raw?.gzip == true)
-        assertEquals("<p>hi</p>", ObjectText.decode(raw!!.bytes))
+        assertEquals("<p>hi</p>", GzipTextCodec.decode(raw!!.bytes))
     }
 
     @Test
@@ -162,7 +162,7 @@ class DbBodyStoreTest {
 
         val raw = store.getRaw("a1")
 
-        assertEquals("<p>row</p>", ObjectText.decode(raw!!.bytes))
+        assertEquals("<p>row</p>", GzipTextCodec.decode(raw!!.bytes))
     }
 
     @Test
@@ -211,7 +211,7 @@ class DbBodyStoreTest {
         )
 
         assertEquals("<p>row</p>", store.get("a1"))
-        assertEquals("<p>row</p>", ObjectText.decode(store.getRaw("a1")!!.bytes))
+        assertEquals("<p>row</p>", GzipTextCodec.decode(store.getRaw("a1")!!.bytes))
     }
 
     @Test
@@ -224,7 +224,7 @@ class DbBodyStoreTest {
         )
 
         assertEquals("<p>row</p>", local.get("a1"))
-        assertEquals("<p>row</p>", ObjectText.decode(local.getRaw("a1")!!.bytes))
+        assertEquals("<p>row</p>", GzipTextCodec.decode(local.getRaw("a1")!!.bytes))
     }
 
     @Test
@@ -242,7 +242,7 @@ class DbBodyStoreTest {
         )
 
         assertEquals("<p>row</p>", local.get("a1"))
-        assertEquals("<p>row</p>", ObjectText.decode(local.getRaw("a1")!!.bytes))
+        assertEquals("<p>row</p>", GzipTextCodec.decode(local.getRaw("a1")!!.bytes))
     }
 
     @Test

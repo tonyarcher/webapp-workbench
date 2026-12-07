@@ -7,7 +7,7 @@ import java.security.MessageDigest
 
 /**
  * Bodies live in `article_bodies`; cold bodies are offloaded to the object
- * store. Objects are gzip and are read back through [ObjectText], so rows
+ * store. Objects are gzip and are read back through [GzipTextCodec], so rows
  * written before compression existed still decode.
  */
 class DbBodyStore(
@@ -15,12 +15,13 @@ class DbBodyStore(
     private val bodies: ArticleBodyRepo,
     private val objectClient: BodyObjectClient = NoopBodyObjectClient(),
     private val objectConfig: BodyObjectStoreConfig = BodyObjectStoreConfig(),
+    private val codec: TextCodec = GzipTextCodec,
 ) : BodyStore {
     override fun get(articleId: String): String? {
         val row = bodies.findById(articleId).orElse(null) ?: return null
         val key = row.storageKey
         if (!key.isNullOrBlank() && objectConfig.enabled()) {
-            val text = runCatching { objectClient.get(key) }.getOrNull()?.let(ObjectText::decode)
+            val text = runCatching { objectClient.get(key) }.getOrNull()?.let(codec::decode)
             if (!text.isNullOrBlank()) return text
         }
         return row.contentHtml?.takeIf { it.isNotBlank() }
@@ -31,10 +32,10 @@ class DbBodyStore(
         val key = row.storageKey
         if (!key.isNullOrBlank() && objectConfig.enabled()) {
             val bytes = runCatching { objectClient.get(key) }.getOrNull()
-            if (bytes != null && bytes.isNotEmpty()) return StoredText(bytes, ObjectText.isGzip(bytes))
+            if (bytes != null && bytes.isNotEmpty()) return StoredText(bytes, codec.isGzip(bytes))
         }
         val html = row.contentHtml?.takeIf { it.isNotBlank() } ?: return null
-        return StoredText(ObjectText.encode(html), true)
+        return StoredText(codec.encode(html), true)
     }
 
     override fun put(articleId: String, html: String) {

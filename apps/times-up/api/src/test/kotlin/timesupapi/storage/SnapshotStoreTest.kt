@@ -48,7 +48,7 @@ class SnapshotStoreTest {
     @Test
     fun loadPrefersObjectStoreThenLegacyHtml() {
         val store = SnapshotStore(client, BodyObjectStoreConfig(bucket = "b"))
-        whenever(client.get("key")).thenReturn(ObjectText.encode("<p>stored</p>"))
+        whenever(client.get("key")).thenReturn(GzipTextCodec.encode("<p>stored</p>"))
         assertEquals("<p>stored</p>", store.load("key", "<p>legacy</p>"))
         whenever(client.get("missing")).thenReturn(null)
         assertEquals("<p>legacy</p>", store.load("missing", "<p>legacy</p>"))

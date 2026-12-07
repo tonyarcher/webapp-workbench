@@ -54,7 +54,7 @@ class BodyOffloadService(
 
     private fun offloadOne(articleId: String, html: String?): Boolean {
         val body = html?.takeIf { it.isNotBlank() } ?: return false
-        val bytes = ObjectText.encode(body)
+        val bytes = GzipTextCodec.encode(body)
         val key = objectKey(body.toByteArray(Charsets.UTF_8))
         var moved = false
         transactions.executeWithoutResult {

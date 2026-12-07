@@ -8,14 +8,16 @@ private const val GZIP_MAGIC_0 = 0x1f.toByte()
 private const val GZIP_MAGIC_1 = 0x8b.toByte()
 
 /**
- * gzip helpers for object payloads.
+ * gzip and digest mechanics for object payloads.
  *
  * Objects are stored compressed and served compressed. The browser inflates
  * streamed text itself, so the API only inflates where it must hand JSON to a
  * caller. Encoding is detected from the payload rather than from a column or a
  * key suffix, so objects written before compression existed keep working.
+ *
+ * Every member has a default: a fake codec overrides only what a test needs.
  */
-object ObjectText {
+interface TextCodec {
     fun isGzip(bytes: ByteArray): Boolean = bytes.size >= 2 && bytes[0] == GZIP_MAGIC_0 && bytes[1] == GZIP_MAGIC_1
 
     fun gzip(bytes: ByteArray): ByteArray {
@@ -40,3 +42,6 @@ object ObjectText {
         .digest(text.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
 }
+
+/** The real codec; inject [TextCodec] where a test needs a fake. */
+object GzipTextCodec : TextCodec
