@@ -16,6 +16,7 @@ import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
 import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.core.OAuth2TokenValidator
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator
@@ -95,7 +96,7 @@ class SecurityConfig(private val env: Environment) {
         val jwksUri = env.getRequiredProperty("OAUTH_JWKS_URI")
         val issuer = env.getRequiredProperty("OAUTH_ISSUER")
         val audience = audienceFromEnv(env)
-        val decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri).build()
+        val decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri).jwsAlgorithm(SignatureAlgorithm.ES256).build()
         decoder.setJwtValidator(
             DelegatingOAuth2TokenValidator(
                 JwtTimestampValidator(),
