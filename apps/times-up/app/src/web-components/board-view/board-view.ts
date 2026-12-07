@@ -17,7 +17,8 @@ import {
 } from '../../mutations';
 import { domainOf, formatDate } from '../../util';
 import type { Article, BoardEntry, BoardEvidencePin } from '../../types';
-import { buildEvidenceSection, evidenceExportLines } from './board-view-evidence';
+import { buildEvidenceSection } from './board-view-evidence';
+import { caseFileToHtml, caseFileToMarkdown } from '../../services/case-file';
 import styles from './board-view.css?inline';
 
 function toArticle(e: BoardEntry, boardId: string): Article {
@@ -126,35 +127,23 @@ export class BoardView extends HTMLElement {
         URL.revokeObjectURL(url);
     }
 
-    private async exportCaseFile() {
-        const items = this.entries;
-        const lines: string[] = [];
-        lines.push('# Board case file');
-        lines.push('');
-        lines.push(`Exported ${items.length} pinned article${items.length === 1 ? '' : 's'}.`);
-        lines.push('');
-        for (const e of items) {
-            lines.push(`## ${e.title}`);
-            lines.push('');
-            if (e.feedTitle) lines.push(`*Source: ${e.feedTitle}*`);
-            if (e.link) lines.push(`*Link: ${e.link}*`);
-            lines.push('');
-            if (e.note) {
-                lines.push('**Note:**');
-                lines.push(e.note);
-                lines.push('');
-            }
-            if (e.summary) lines.push(e.summary);
-            lines.push('');
-            lines.push('---');
-            lines.push('');
-        }
-        lines.push(...evidenceExportLines(this.pins));
-        const blob = new Blob([lines.join('\n')], { type: 'text/markdown' });
-        const url = URL.createObjectURL(blob);
+    private caseFile() {
+        return { title: 'Board', entries: this.entries, pins: this.pins };
+    }
+
+    private exportCaseFile() {
+        this.download('case-file.md', 'text/markdown', caseFileToMarkdown(this.caseFile()));
+    }
+
+    private exportCaseDocument() {
+        this.download('case-file.html', 'text/html', caseFileToHtml(this.caseFile()));
+    }
+
+    private download(name: string, type: string, text: string) {
+        const url = URL.createObjectURL(new Blob([text], { type }));
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'case-file.md';
+        a.download = name;
         a.click();
         URL.revokeObjectURL(url);
     }
@@ -187,7 +176,11 @@ export class BoardView extends HTMLElement {
         const exportCaseBtn = document.createElement('button');
         exportCaseBtn.className = 'btn';
         exportCaseBtn.textContent = 'Export case file';
-        exportCaseBtn.addEventListener('click', () => void this.exportCaseFile());
+        exportCaseBtn.addEventListener('click', () => this.exportCaseFile());
+        const exportDocBtn = document.createElement('button');
+        exportDocBtn.className = 'btn';
+        exportDocBtn.textContent = 'Export document';
+        exportDocBtn.addEventListener('click', () => this.exportCaseDocument());
         const shareBtn = document.createElement('button');
         shareBtn.className = 'btn';
         shareBtn.textContent = 'Share';
@@ -200,6 +193,7 @@ export class BoardView extends HTMLElement {
         toolbar.appendChild(search);
         toolbar.appendChild(exportOpmlBtn);
         toolbar.appendChild(exportCaseBtn);
+        toolbar.appendChild(exportDocBtn);
         toolbar.appendChild(shareBtn);
         this.root.appendChild(toolbar);
         this.root.appendChild(this.shareSection());
