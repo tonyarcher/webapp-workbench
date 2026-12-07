@@ -7,7 +7,7 @@ import {
     INPUT_IDLE_MS,
     dwellWeight,
 } from '../../services/engagement';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 
 const MS_PER_SECOND = 1000;
 

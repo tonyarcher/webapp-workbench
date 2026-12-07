@@ -69,7 +69,7 @@ export async function drainBackgroundUnread(): Promise<number> {
             if (typeof item['id'] !== 'string' || !item['id'] || typeof item['title'] !== 'string') continue;
             if (await store.get(item['id'])) continue;
             await store.put({
-                ...(item as unknown as import('../types').Article),
+                ...(item as unknown as import('../packages/core/types').Article),
                 content:
                     typeof item['content'] === 'string'
                         ? item['content']

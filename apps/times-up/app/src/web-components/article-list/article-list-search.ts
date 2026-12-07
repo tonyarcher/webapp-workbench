@@ -1,4 +1,4 @@
-import type { View } from '../../types';
+import type { View } from '../../packages/core/types';
 
 /**
  * Search view helpers. The query lives on the route so back/forward and saved

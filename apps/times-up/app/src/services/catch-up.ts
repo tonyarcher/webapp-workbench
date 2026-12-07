@@ -3,7 +3,7 @@
 // never be restored from an unrelated reading context.
 
 import { getScopedItem, setScopedItem } from './account-scope';
-import type { View } from '../types';
+import type { View } from '../packages/core/types';
 
 const CATCH_UP_BUDGET_5_MINUTES = 5;
 const CATCH_UP_BUDGET_10_MINUTES = 10;

@@ -1,4 +1,4 @@
-import type { Article, Feed } from '../types';
+import type { Article, Feed } from '../packages/core/types';
 import { articleKeywordsOf } from './keywords';
 import { normalizeLink } from './ranking';
 

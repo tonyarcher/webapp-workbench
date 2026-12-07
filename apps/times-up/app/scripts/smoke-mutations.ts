@@ -2,13 +2,13 @@
 // bulk selection actions, mark-on-scroll claiming, and card thumbnail
 // derivation from content.
 import { firstImageUrl } from '../src/services/image';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 import { assert } from './smoke-assert';
 
 // ---- mark-before posts the cutoff and resets the view ----
 {
     const { markBeforeAction } = await import('../src/web-components/article-list/article-list-actions');
-    const { queryClient: markQueryClient } = await import('../src/query');
+    const { queryClient: markQueryClient } = await import('../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -52,8 +52,8 @@ import { assert } from './smoke-assert';
 
 // ---- bulk star writes once and teaches every selected title ----
 {
-    const { bulkStar } = await import('../src/mutations');
-    const { queryClient: bulkQueryClient } = await import('../src/query');
+    const { bulkStar } = await import('../src/packages/data/mutations');
+    const { queryClient: bulkQueryClient } = await import('../src/packages/data/query');
     const { loadWordMap } = await import('../src/services/interesting-settings');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
@@ -121,7 +121,7 @@ import { assert } from './smoke-assert';
 {
     const { markAboveAction, unreadIdsBefore } =
         await import('../src/web-components/article-list/article-list-selection');
-    const { queryClient: aboveQueryClient } = await import('../src/query');
+    const { queryClient: aboveQueryClient } = await import('../src/packages/data/query');
     const items = [
         { id: 'a', read: 0 },
         { id: 'b', read: 1 },
@@ -202,8 +202,8 @@ import { assert } from './smoke-assert';
 
 // ---- markArticleRead reports success so opens can revert ----
 {
-    const { markArticleRead } = await import('../src/mutations');
-    const { queryClient: readQueryClient } = await import('../src/query');
+    const { markArticleRead } = await import('../src/packages/data/mutations');
+    const { queryClient: readQueryClient } = await import('../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -287,7 +287,7 @@ import { assert } from './smoke-assert';
 {
     const { refreshViewAction } = await import('../src/web-components/article-list/article-list-refresh');
     const { clearToasts, onToast } = await import('../src/services/toast');
-    const { queryClient: refreshQueryClient } = await import('../src/query');
+    const { queryClient: refreshQueryClient } = await import('../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -355,7 +355,7 @@ import { assert } from './smoke-assert';
 {
     const { ingestDone, refreshViewAction, waitForIngest } =
         await import('../src/web-components/article-list/article-list-refresh');
-    const { queryClient: elevatorQueryClient } = await import('../src/query');
+    const { queryClient: elevatorQueryClient } = await import('../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -387,7 +387,7 @@ import { assert } from './smoke-assert';
         });
     };
     try {
-        const { queryClient: seedClient } = await import('../src/query');
+        const { queryClient: seedClient } = await import('../src/packages/data/query');
         seedClient.setQueryData(['library'], {
             folders: [{ id: 'f1', title: 'Folder', createdAt: 0 }],
             feeds: [{ id: 'a', title: 'A', url: 'https://a.example', folderIds: ['f1'], unread: 0, addedAt: 0 }],

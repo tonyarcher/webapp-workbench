@@ -1,9 +1,9 @@
 import { getDb } from '../db/db';
 import { AuthError, HttpStatusError } from './api-client';
-import { bustCounts, invalidateArticles, invalidateFrontPage, invalidateLibrary } from '../query';
+import { bustCounts, invalidateArticles, invalidateFrontPage, invalidateLibrary } from '../packages/data/query';
 import { toastApiError, toastError, toastInfo } from './toast';
 import { articlesApi } from './api';
-import type { OutboxOp } from '../types';
+import type { OutboxOp } from '../packages/core/types';
 import { boardsApi } from './api-boards';
 
 /**

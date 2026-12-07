@@ -4,10 +4,11 @@ import {
     reorderBoardEvidencePins,
     saveBoardEvidenceNote,
     saveBoardNote,
-} from '../../mutations';
-import { domainOf, formatDate } from '../../util';
+} from '../../packages/data/mutations';
+import { domainOf } from '../../services/url';
+import { formatDate } from '../../packages/util/dates';
 import { buildEvidenceSection } from './board-view-evidence';
-import type { Article, BoardEntry, BoardEvidencePin } from '../../types';
+import type { Article, BoardEntry, BoardEvidencePin } from '../../packages/core/types';
 import { caseFileToHtml, caseFileToMarkdown } from '../../services/case-file';
 import styles from './board-view.css?inline';
 import { boardsApi } from '../../services/api';

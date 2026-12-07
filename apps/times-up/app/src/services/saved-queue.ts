@@ -1,5 +1,5 @@
-import { fetchSavedArticlesList } from '../query';
-import type { Article, SavedArticleSnapshot } from '../types';
+import { fetchSavedArticlesList } from '../packages/data/query';
+import type { Article, SavedArticleSnapshot } from '../packages/core/types';
 
 /** Adapt a saved row, including a local-only shared link, for reading views. */
 export function savedSnapshotToArticle(snapshot: SavedArticleSnapshot): Article {

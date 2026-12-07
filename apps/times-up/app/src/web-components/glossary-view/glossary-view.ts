@@ -6,7 +6,7 @@ import {
     loadGlossaryEntries,
     type GlossaryEntry,
 } from '../../services/glossary-store';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 import styles from './glossary-view.css?inline';
 
 /**

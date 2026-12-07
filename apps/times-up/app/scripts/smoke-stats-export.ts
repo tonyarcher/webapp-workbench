@@ -1,7 +1,7 @@
 // O4 smoke: aggregate-only stats export and CSV escaping.
 import { assert } from './smoke-assert';
 import { statsCsv, statsJson, summarizeStats } from '../src/services/stats-export';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 
 const FOCUS_STREAK = 3;
 const TOTAL_ARTICLES = 3;

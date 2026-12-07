@@ -6,7 +6,7 @@ const MILLISECONDS_PER_SECOND = 1000;
 
 // ---- server AI summarize: use when available, local fallback ----
 {
-    const { resetServerAi, summarizeBest, summarizeWithServer } = await import('../src/ai');
+    const { resetServerAi, summarizeBest, summarizeWithServer } = await import('../src/packages/ai/ai');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];

@@ -1,6 +1,6 @@
 import { getScopedItem, setScopedItem, removeScopedItem } from './account-scope';
 import { savedApi } from './api-saved';
-import type { SavedArticleSnapshot } from '../types';
+import type { SavedArticleSnapshot } from '../packages/core/types';
 
 /** Offline pack for the saved-for-later queue: bodies plus images, cached on
  *  device so the queue reads fully in plane mode. Playback stays live

@@ -6,11 +6,11 @@ import {
     setFeedFolderMembership,
     setSavedSearchAlert,
     syncAllFeeds,
-} from '../../mutations';
+} from '../../packages/data/mutations';
 import { describeInterestImport, parseInterestReport } from '../../services/interest-report';
 import { normalizeMastodonHost, type ShareTarget } from '../../services/share';
-import { fetchLibrary, invalidateArticles, invalidateLibrary } from '../../query';
-import { navigate } from '../../router';
+import { fetchLibrary, invalidateArticles, invalidateLibrary } from '../../packages/data/query';
+import { navigate } from '../../packages/core/router';
 import { ALL_SHARE_TARGETS, loadShareTargets, saveMastodonHost, saveShareTargets } from '../../services/share-settings';
 import { buildMigratePayload, readIdbForMigration } from '../../services/migrate-export';
 import { applySyncedSettings, collectSyncedSettings } from '../../services/settings-sync';

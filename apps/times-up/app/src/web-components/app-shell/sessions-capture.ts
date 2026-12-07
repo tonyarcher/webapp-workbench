@@ -1,8 +1,8 @@
-import { parseArticleId, parsePath } from '../../router';
+import { parseArticleId, parsePath } from '../../packages/core/router';
 import { apiFetch } from '../../services/api-client';
 import { saveSession, touchSession, type ResearchSession } from '../../services/sessions';
 import { toastInfo } from '../../services/toast';
-import type { View } from '../../types';
+import type { View } from '../../packages/core/types';
 
 const MAX_SEARCH_QUERY_CHARS = 40;
 const CAPTURE_POLL_DELAY_MS = 100;

@@ -1,5 +1,6 @@
-import type { Article } from '../types';
-import { domainOf, stripTags } from '../util';
+import type { Article } from '../packages/core/types';
+import { domainOf } from './url';
+import { stripTags } from '../packages/util/text';
 
 const MAX_EXPORT_CONTENT_CHARS = 500;
 

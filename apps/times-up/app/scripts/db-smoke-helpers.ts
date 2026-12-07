@@ -1,6 +1,6 @@
 // Shared fixtures for db-smoke.ts: assertion, reset, article factory.
 import { getDb, setActiveAccount } from '../src/db/db';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 
 const MILLISECONDS_PER_HOT_SCORE_UNIT = 1000;
 

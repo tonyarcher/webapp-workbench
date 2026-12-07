@@ -14,7 +14,7 @@ import {
     saveMuteRules,
     type MuteRule,
 } from '../src/services/mute-rules';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 
 const PREVIEW_TOTAL_COUNT = 3;
 

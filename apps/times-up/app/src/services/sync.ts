@@ -9,8 +9,8 @@ import {
     popularityScore,
     velocityBonus,
 } from './ranking';
-import { domainOf } from '../util';
-import type { Article, Feed, ParsedFeed, ParsedItem } from '../types';
+import { domainOf } from './url';
+import type { Article, Feed, ParsedFeed, ParsedItem } from '../packages/core/types';
 
 function withMedia(
     content: string | undefined,

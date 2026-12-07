@@ -7,7 +7,7 @@ import { ingestFeed } from '../src/services/sync';
 import { searchLocalCorpus } from '../src/services/offline-search';
 import { loadLocalFallback } from '../src/web-components/article-list/article-list-offline';
 import type { LoadingHost } from '../src/web-components/article-list/article-list-loading';
-import type { Feed, ParsedFeed } from '../src/types';
+import type { Feed, ParsedFeed } from '../src/packages/core/types';
 import { assert, resetDb } from './db-smoke-helpers';
 
 const MARKED_READ_COUNT = 84;

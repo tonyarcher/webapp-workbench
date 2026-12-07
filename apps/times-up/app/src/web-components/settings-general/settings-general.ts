@@ -1,4 +1,4 @@
-import { applyTheme, getTheme, type Theme } from '../../theme';
+import { applyTheme, getTheme, type Theme } from '../../packages/core/theme';
 import { applyReaderMode, loadReaderMode, saveReaderMode, type ReaderMode } from '../../services/reader-mode';
 import { discoverSite as discoverSiteHost, subscribeToFeed as subscribeToFeedHost } from './settings-general-discovery';
 import { loadMastodonHost, loadShareTargets } from '../../services/share-settings';

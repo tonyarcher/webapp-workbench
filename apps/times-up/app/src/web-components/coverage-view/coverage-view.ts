@@ -1,4 +1,4 @@
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 import styles from './coverage-view.css?inline';
 
 const MIN_OUTLETS = 3;

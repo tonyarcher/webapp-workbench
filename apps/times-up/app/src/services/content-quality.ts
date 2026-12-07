@@ -2,8 +2,8 @@
 // about the publisher: they tell the reader a row may not be finishable before
 // spending time on it. Server fetch classification can refine these later.
 
-import type { Article } from '../types';
-import { stripTags } from '../util';
+import type { Article } from '../packages/core/types';
+import { stripTags } from '../packages/util/text';
 
 export type ContentQualityKind = 'paywall' | 'truncated' | 'error';
 

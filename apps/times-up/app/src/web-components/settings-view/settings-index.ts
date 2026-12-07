@@ -1,4 +1,4 @@
-import type { SettingsSection } from '../../types';
+import type { SettingsSection } from '../../packages/core/types';
 
 const PREFIX_MATCH_SCORE = 3;
 

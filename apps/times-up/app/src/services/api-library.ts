@@ -1,4 +1,4 @@
-import type { Feed, Folder, SavedSearch } from '../types';
+import type { Feed, Folder, SavedSearch } from '../packages/core/types';
 import { ApiDomain } from './api-domain';
 
 /** Library reads, folders and saved searches: the sidebar's own data. */

@@ -1,4 +1,4 @@
-import { navigate } from '../../router';
+import { navigate } from '../../packages/core/router';
 import { buildAddFeedButton, buildSaveSessionButton, buildSearchButton } from './header-buttons';
 import { attachBoardId, attachClusterId, attachEntityKey, attachSharedToken } from './app-shell-attach';
 import type { AccountMenuHost } from '../account-menu/account-menu';
@@ -6,7 +6,7 @@ import type { MenuAnchor } from '../menu-popover';
 import type { SharedLink } from '../../services/shared-links';
 import { dismissToast, type ToastNotice } from '../../services/toast';
 import { MAX_ARTICLE_PANEL_WIDTH, MIN_ARTICLE_PANEL_WIDTH } from './article-panel-settings';
-import type { Article, SettingsSection, View } from '../../types';
+import type { Article, SettingsSection, View } from '../../packages/core/types';
 
 /**
  * State and handlers the shell DOM reads. The element passes itself, so every

@@ -1,5 +1,5 @@
 // Prompt smoke: summary length option threads into the article prompt.
-import { summarizeArticle } from '../src/ai';
+import { summarizeArticle } from '../src/packages/ai/ai';
 import { assert } from './smoke-assert';
 
 // ---- summary length threads into the prompt ----

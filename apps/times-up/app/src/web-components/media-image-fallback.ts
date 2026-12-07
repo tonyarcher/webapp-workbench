@@ -1,5 +1,5 @@
 import { cardPlaceholderStyle, isFallbackImageUrl } from '../services/image';
-import type { Article } from '../types';
+import type { Article } from '../packages/core/types';
 
 /**
  * Build a lazy media element. A feed icon or missing image is marked so

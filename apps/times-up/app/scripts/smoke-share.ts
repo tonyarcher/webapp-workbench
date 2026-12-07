@@ -18,7 +18,7 @@ import {
     saveShareTargets,
 } from '../src/services/share-settings';
 import { formatMarkdownCitation, renderQuoteCard } from '../src/services/citation';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 import { assert } from './smoke-assert';
 
 const PUBLISHED_DAY = 16;

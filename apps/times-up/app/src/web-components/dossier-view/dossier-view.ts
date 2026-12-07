@@ -1,7 +1,7 @@
 import { type Dossier, type DossierArticle } from '../../services/api-entities';
-import { navigate } from '../../router';
+import { navigate } from '../../packages/core/router';
 import { toastError, toastInfo } from '../../services/toast';
-import { formatDate } from '../../util';
+import { formatDate } from '../../packages/util/dates';
 import { articleDetailApi } from '../../services/api';
 import styles from './dossier-view.css?inline';
 import { entitiesApi } from '../../services/api-entities';

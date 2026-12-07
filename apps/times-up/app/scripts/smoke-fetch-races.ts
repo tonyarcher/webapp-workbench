@@ -13,7 +13,7 @@ const EXPECTED_CALLS_AFTER_BUST = 3;
 
 // ---- superseded counts fetch cannot overwrite post-mark badges ----
 {
-    const { queryClient, fetchLibrary, bustCounts } = await import('../src/query');
+    const { queryClient, fetchLibrary, bustCounts } = await import('../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -88,7 +88,7 @@ const EXPECTED_CALLS_AFTER_BUST = 3;
 
 // ---- superseded feeds fetch cannot overwrite post-mark badges ----
 {
-    const { queryClient, fetchLibrary, bustCounts } = await import('../src/query');
+    const { queryClient, fetchLibrary, bustCounts } = await import('../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -160,7 +160,7 @@ const EXPECTED_CALLS_AFTER_BUST = 3;
 // ---- busted cold fetch restarts instead of stranding ----
 {
     const { queryClient, libraryKey, fetchLibrary, bustCounts, invalidateLibrary, QueryController } = await import(
-        '../src/query'
+        '../src/packages/data/query'
     );
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
@@ -238,7 +238,7 @@ const EXPECTED_CALLS_AFTER_BUST = 3;
 
 // ---- overlapping fetches resolve last-starter-wins ----
 {
-    const { queryClient, fetchLibrary, bustCounts } = await import('../src/query');
+    const { queryClient, fetchLibrary, bustCounts } = await import('../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];

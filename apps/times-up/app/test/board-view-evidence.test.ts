@@ -2,7 +2,7 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { buildEvidenceSection, type EvidenceTrayHost } from '../src/web-components/board-view/board-view-evidence';
 import { caseFileToMarkdown } from '../src/services/case-file';
-import type { BoardEvidencePin } from '../src/types';
+import type { BoardEvidencePin } from '../src/packages/core/types';
 
 const pin: BoardEvidencePin = {
     id: 'p1',

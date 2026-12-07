@@ -6,7 +6,7 @@ import {
     setFeedFolderMembership,
     setSavedSearchAlert,
     syncAllFeeds,
-} from '../../mutations';
+} from '../../packages/data/mutations';
 import {
     type BundleJson,
     type DiscoveredFeed,
@@ -16,7 +16,7 @@ import {
 import { archiveToText, buildArchive, parseArchive } from '../../services/portable-export';
 import { importArchive, isArchiveFile } from '../../services/archive-import';
 import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
-import { fetchLibrary } from '../../query';
+import { fetchLibrary } from '../../packages/data/query';
 import { applySyncedSettings, collectSyncedSettings } from '../../services/settings-sync';
 import { renderFeedPreview, element } from './organize-view-dom';
 import { libraryApi } from '../../services/api';

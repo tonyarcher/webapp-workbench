@@ -3,7 +3,7 @@
  * request it; the General settings panel opens its form when it mounts or when
  * it is already on screen. This keeps one form and one mutation path.
  */
-import { navigate } from '../router';
+import { navigate } from '../packages/core/router';
 
 const ADD_FEED_EVENT = 'times-up-add-feed-requested';
 let pending = false;

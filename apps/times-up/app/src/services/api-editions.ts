@@ -6,7 +6,7 @@ import type {
     EditionStatus,
     EditionTierSection,
     EditionTiers,
-} from '../types';
+} from '../packages/core/types';
 import { AuthError, authedFetch, errorMessage } from './api-client';
 
 const NOT_FOUND_STATUS = 404;

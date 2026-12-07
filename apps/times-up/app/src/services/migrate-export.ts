@@ -1,6 +1,6 @@
 import { getDb } from '../db/db';
 import type { MigratePayload } from './api';
-import type { Article, Feed, Folder } from '../types';
+import type { Article, Feed, Folder } from '../packages/core/types';
 
 // ---- pure payload builder (testable) ----
 

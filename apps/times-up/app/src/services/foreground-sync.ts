@@ -5,10 +5,10 @@
  * images flicker. The manual Refresh buttons (and a background-sync wake via
  * triggerForegroundSync) own freshness now.
  */
-import { libraryKey, queryClient, type LibraryData } from '../query';
+import { libraryKey, queryClient, type LibraryData } from '../packages/data/query';
 import { stashBackgroundToken } from './background-sync';
-import { syncAllFeeds } from '../mutations';
-import type { Feed } from '../types';
+import { syncAllFeeds } from '../packages/data/mutations';
+import type { Feed } from '../packages/core/types';
 import { libraryApi } from './api';
 
 const FIVE_MINUTES_MS = 300_000;

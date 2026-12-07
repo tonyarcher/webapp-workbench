@@ -9,7 +9,7 @@ import {
 import { cleanSummary } from '../src/web-components/today-view/today-view-dom';
 import { buildTodaySections } from '../src/services/today';
 import { viewKeyOf } from '../src/web-components/article-list/article-list-view-scope';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 import { assert } from './smoke-assert';
 
 const MAX_CARD_COLS = 6;

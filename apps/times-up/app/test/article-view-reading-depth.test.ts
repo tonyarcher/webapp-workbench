@@ -11,7 +11,7 @@ import {
     type ReadingDepthHost,
 } from '../src/web-components/article-view/article-view-reading-depth';
 import { readingDepthFor } from '../src/services/reading-depth';
-import type { Article, RowHighlight } from '../src/types';
+import type { Article, RowHighlight } from '../src/packages/core/types';
 
 const TOKEN_TTL_SECONDS = 3600;
 const MS_PER_SECOND = 1000;

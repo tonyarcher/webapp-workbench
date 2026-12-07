@@ -1,12 +1,12 @@
-import type { ReactiveController, ReactiveControllerHost } from '../../query';
-import { fetchLibrary, libraryKey, QueryController, queryClient } from '../../query';
-import { navigate } from '../../router';
+import type { ReactiveController, ReactiveControllerHost } from '../../packages/data/query';
+import { fetchLibrary, libraryKey, QueryController, queryClient } from '../../packages/data/query';
+import { navigate } from '../../packages/core/router';
 import { requestAddFeed } from '../../services/add-feed-intent';
 import { loadInterestingCount } from '../../services/interesting-counts';
 import { orderedInterestingFolderIds, saveInterestingOrder } from '../../services/interesting-settings';
 import type { TodaySettings } from '../../services/today-settings';
 import { loadViewsOrder, moveViewKey, saveViewsOrder } from '../../services/views-order';
-import type { Feed, FeedSort, Folder, SavedSearch, View } from '../../types';
+import type { Feed, FeedSort, Folder, SavedSearch, View } from '../../packages/core/types';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
 import '../feed-list-menu/feed-list-menu';
 import '../folder-menu/folder-menu';

@@ -1,4 +1,4 @@
-import type { Feed, Folder, View } from '../../types';
+import type { Feed, Folder, View } from '../../packages/core/types';
 
 const MINUTE_MS = 60_000;
 export function viewKeyOf(view: View): string {

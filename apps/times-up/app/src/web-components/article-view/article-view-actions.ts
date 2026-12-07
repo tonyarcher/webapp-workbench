@@ -9,16 +9,16 @@ import {
     saveForLater,
     toggleStar,
     unsaveForLater,
-} from '../../mutations';
+} from '../../packages/data/mutations';
 import { isSnapshotArticle } from '../../services/saved-queue';
-import { fetchSavedArticlesList } from '../../query';
-import { stripTags } from '../../util';
+import { fetchSavedArticlesList } from '../../packages/data/query';
+import { stripTags } from '../../packages/util/text';
 import type { ArticleKeyword } from '../../services/keywords';
-import type { Article, AskResult, Board, RowHighlight } from '../../types';
+import type { Article, AskResult, Board, RowHighlight } from '../../packages/core/types';
 import { recordUsage } from '../../services/usage';
 import { enqueue } from '../../services/listen-queue';
 import { toastError, toastInfo } from '../../services/toast';
-import { navigate } from '../../router';
+import { navigate } from '../../packages/core/router';
 import { loadRowHighlights, setHighlightsEnabled } from '../../services/highlights';
 import { type ArticleProvenance, type EvidenceItem } from '../../services/api-provenance';
 import { articleKeywords } from './article-view-signals';

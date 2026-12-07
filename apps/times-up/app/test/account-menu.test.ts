@@ -1,6 +1,6 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { applyTheme } from '../src/theme';
+import { applyTheme } from '../src/packages/core/theme';
 import type { AccountMenu } from '../src/web-components/account-menu/account-menu';
 import '../src/web-components/account-menu/account-menu';
 

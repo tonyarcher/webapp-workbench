@@ -1,5 +1,5 @@
 import { closeDb, deleteAccountDb, getActiveAccount, setActiveAccount } from '../../db/db';
-import { bustCounts, queryClient } from '../../query';
+import { bustCounts, queryClient } from '../../packages/data/query';
 import { removeAccountScopedStorage } from '../../services/account-scope';
 import { resetSettingsPushState } from '../../services/settings-push';
 import {

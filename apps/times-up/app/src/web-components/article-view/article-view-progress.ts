@@ -1,5 +1,5 @@
 import { loadReadingProgress, saveReadingProgress } from '../../services/reading-progress';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 
 const PROGRESS_SAVE_DEBOUNCE_MS = 400;
 const RESTORE_FIRST_DELAY_MS = 250;

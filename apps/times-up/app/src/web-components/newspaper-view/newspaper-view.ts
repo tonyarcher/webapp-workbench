@@ -1,8 +1,10 @@
 import { fetchEdition, fetchEditions, fetchLatestEdition, type FrontPageJson } from '../../services/api';
 import { correctionsApi, type CorrectionRow } from '../../services/api-corrections';
 import { buildCorrectionsCard } from '../brief-view/brief-corrections';
-import { domainOf, formatDate, readMinutes } from '../../util';
-import type { Article, Edition, EditionExcerpt, EditionMeta, EditionSection } from '../../types';
+import { domainOf } from '../../services/url';
+import { formatDate } from '../../packages/util/dates';
+import { readMinutes } from '../../packages/util/reading-time';
+import type { Article, Edition, EditionExcerpt, EditionMeta, EditionSection } from '../../packages/core/types';
 import { partitionLead } from './partition-lead';
 import styles from './newspaper-view.css?inline';
 import { frontPageApi } from '../../services/api';

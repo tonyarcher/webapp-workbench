@@ -1,4 +1,4 @@
-import type { EditionSection } from '../types';
+import type { EditionSection } from '../packages/core/types';
 import { getScopedItem, setScopedItem } from './account-scope';
 
 const DAY_WINDOW_HOURS = 24;

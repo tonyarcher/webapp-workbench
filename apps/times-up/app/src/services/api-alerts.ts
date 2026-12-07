@@ -1,4 +1,4 @@
-import type { Article } from '../types';
+import type { Article } from '../packages/core/types';
 import { ApiDomain } from './api-domain';
 
 /** One keyword alert and the unread articles it currently matches. */

@@ -8,7 +8,7 @@ import {
 } from '../../services/reader-mode';
 import { isSnapshotArticle } from '../../services/saved-queue';
 import { toastInfo } from '../../services/toast';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 
 export function applyArticleReaderMode(article: Article | null): void {
     const feedId = article?.feedId;

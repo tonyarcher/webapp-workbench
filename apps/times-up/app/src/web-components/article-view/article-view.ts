@@ -7,7 +7,7 @@ import {
     persistReadingProgress as persistArticleReadingProgress,
     restoreReadingProgress as restoreArticleReadingProgress,
 } from './article-view-progress';
-import { noteOriginal } from '../../mutations';
+import { noteOriginal } from '../../packages/data/mutations';
 import { isDeranked } from '../../services/interesting-settings';
 import { isSnapshotArticle } from '../../services/saved-queue';
 import { areHighlightsEnabled } from '../../services/highlights';
@@ -21,8 +21,8 @@ import {
 } from './article-view-notes';
 import type { ArticleProvenance, EvidenceItem } from '../../services/api-provenance';
 import type { GlossaryHit } from '../../services/glossary';
-import { stripTags } from '../../util';
-import type { Article, AskResult, Board, RowHighlight } from '../../types';
+import { stripTags } from '../../packages/util/text';
+import type { Article, AskResult, Board, RowHighlight } from '../../packages/core/types';
 import { PERCENT, articleKeywords } from './article-view-signals';
 import { nativeShare as nativeShareAction } from './article-view-share';
 import { recordUsage } from '../../services/usage';

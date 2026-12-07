@@ -1,4 +1,4 @@
-import type { Board, BoardEntry, BoardEvidencePin, SharedBoard } from '../types';
+import type { Board, BoardEntry, BoardEvidencePin, SharedBoard } from '../packages/core/types';
 import { API_VERSION, API_VERSION_HEADER, apiUrl, authedFetch, errorMessage } from './api-client';
 import { ApiDomain } from './api-domain';
 

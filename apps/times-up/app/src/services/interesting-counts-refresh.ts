@@ -1,4 +1,4 @@
-import { libraryKey, queryClient, type LibraryData } from '../query';
+import { libraryKey, queryClient, type LibraryData } from '../packages/data/query';
 import { saveInterestingCount, loadInterestingCount } from './interesting-counts';
 import {
     loadInterestingOrder,
@@ -10,7 +10,7 @@ import { interestingWordMapOf } from '../web-components/article-list/article-lis
 import { invalidateStarredTitles, loadStarredTitles, type StarredSeed } from './interesting-starred';
 import { selectInteresting } from './interesting-words';
 import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from './mute-rules';
-import type { Article, Feed } from '../types';
+import type { Article, Feed } from '../packages/core/types';
 import { articlesApi } from './api';
 
 const MODEL_CHANGE_DELAY_MS = 800;

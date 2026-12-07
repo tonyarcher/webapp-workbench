@@ -3,7 +3,7 @@
 // in the order below; every assertion prints `ok: ...` and a failure exits 1.
 import 'fake-indexeddb/auto';
 import { putFeed } from '../src/db/db';
-import type { Feed } from '../src/types';
+import type { Feed } from '../src/packages/core/types';
 import { runCrudPhase, runSortPhase } from './db-smoke-core';
 import {
     runDeletedFeedRacePhase,

@@ -4,8 +4,8 @@
  * (A2): author, feed, folder, after, before, has:video, is:starred/unread,
  * min:readtime. Parse on the client, enforce on the server where possible.
  */
-import type { Article, Feed, Folder } from '../types';
-import { readMinutes } from '../util';
+import type { Article, Feed, Folder } from '../packages/core/types';
+import { readMinutes } from '../packages/util/reading-time';
 import { getScopedItem, removeScopedItem, setScopedItem } from './account-scope';
 import { filterMutedArticles, loadMuteRules } from './mute-rules';
 import { parseVideo } from './video';

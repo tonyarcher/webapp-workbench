@@ -5,7 +5,7 @@ import { putFeed } from '../src/db/db';
 import { ingestFeed } from '../src/services/sync';
 import { flushOutbox, listOutbox } from '../src/services/outbox';
 import { assert, resetDb } from './db-smoke-helpers';
-import type { Feed } from '../src/types';
+import type { Feed } from '../src/packages/core/types';
 
 const OP_BATCH_SIZE = 3;
 const ITEM_PUBLISH_SPACING_MS = 1000;
@@ -75,8 +75,8 @@ try {
         false,
     );
 
-    const { markArticleRead, markArticleUnread, toggleStar } = await import('../src/mutations');
-    const { saveBoardNote } = await import('../src/mutations-boards');
+    const { markArticleRead, markArticleUnread, toggleStar } = await import('../src/packages/data/mutations');
+    const { saveBoardNote } = await import('../src/packages/data/mutations-boards');
     assert((await markArticleRead('feed-outbox:g0')) === true, 'offline mark-read queues instead of reverting');
     let ops = await listOutbox();
     assert(ops.length === 1 && ops[0]?.kind === 'article-read' && ops[0]?.read === true, 'read op persisted in outbox');

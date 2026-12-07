@@ -1,5 +1,5 @@
 import { type ArticleCluster, type ClusterMember } from '../../services/api-clusters';
-import { navigate } from '../../router';
+import { navigate } from '../../packages/core/router';
 import { el } from './article-view-dom';
 import { clustersApi } from '../../services/api-clusters';
 

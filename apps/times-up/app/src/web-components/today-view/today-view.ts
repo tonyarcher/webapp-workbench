@@ -1,9 +1,11 @@
-import { fetchLibrary, fetchSavedArticlesList } from '../../query';
+import { fetchLibrary, fetchSavedArticlesList } from '../../packages/data/query';
 import { safeHttpUrl } from '../../services/parser';
 import { articleImage } from '../../services/image';
 import { articleVideo, watchUrlFor } from '../../services/video';
-import { markShownRead } from '../../mutations';
-import { domainOf, formatDate, readMinutes } from '../../util';
+import { markShownRead } from '../../packages/data/mutations';
+import { domainOf } from '../../services/url';
+import { formatDate } from '../../packages/util/dates';
+import { readMinutes } from '../../packages/util/reading-time';
 import {
     loadTodaySettings,
     pruneTodaySettings,
@@ -18,7 +20,7 @@ import { buildCoverageBar } from './today-view-coverage';
 import '../lazy-img/lazy-img';
 import { createLazyMedia } from '../media-image-fallback';
 import '../video-header/video-header';
-import type { Article, Feed, Folder } from '../../types';
+import type { Article, Feed, Folder } from '../../packages/core/types';
 import {
     bookmarkButton as buildBookmarkButton,
     onArticleStarred as applyArticleStarred,

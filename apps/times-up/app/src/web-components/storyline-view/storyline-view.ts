@@ -7,8 +7,8 @@ import {
 } from '../../services/api-clusters';
 import { type Disagreement } from '../../services/api-numbers';
 import { formatNumberValue } from '../../services/numbers';
-import { navigate } from '../../router';
-import { formatDate } from '../../util';
+import { navigate } from '../../packages/core/router';
+import { formatDate } from '../../packages/util/dates';
 import { articleDetailApi } from '../../services/api';
 import styles from './storyline-view.css?inline';
 import { numbersApi } from '../../services/api-numbers';

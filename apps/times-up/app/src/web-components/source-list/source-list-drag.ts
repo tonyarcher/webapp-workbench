@@ -1,5 +1,5 @@
-import { moveFeed, reorderFolders, reorderSavedSearches } from '../../mutations';
-import type { Feed } from '../../types';
+import { moveFeed, reorderFolders, reorderSavedSearches } from '../../packages/data/mutations';
+import type { Feed } from '../../packages/core/types';
 
 interface DragHost {
     /** Element lifetime: a route change mid-drag must not leave the scroll loop running. */

@@ -27,7 +27,7 @@ import {
     unmergeNormLink,
     updateGroupMember,
 } from '../src/services/article-dedup';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 
 function art(overrides: Partial<Article> & { id: string; feedId: string }): Article {
     return {

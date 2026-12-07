@@ -3,7 +3,7 @@ import { saveGlossaryEntry } from '../../services/glossary-store';
 import { searchLocalCorpus } from '../../services/offline-search';
 import { getFeeds, getFolders } from '../../db/db';
 import { toastInfo } from '../../services/toast';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 
 const MAX_SELECTION_CHARS = 120;
 const MAX_SELECTION_WORDS = 12;

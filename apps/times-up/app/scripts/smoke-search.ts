@@ -7,7 +7,7 @@ import {
     saveRecentSearch,
     searchArticles,
 } from '../src/services/search';
-import type { Article, Feed, Folder } from '../src/types';
+import type { Article, Feed, Folder } from '../src/packages/core/types';
 
 const ENERGY_FOLDER_ARTICLE_COUNT = 3;
 const LONG_TEXT_WORD_COUNT = 800;

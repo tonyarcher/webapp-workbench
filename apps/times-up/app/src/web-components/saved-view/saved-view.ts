@@ -1,10 +1,11 @@
-import { fetchSavedArticlesList } from '../../query';
+import { fetchSavedArticlesList } from '../../packages/data/query';
 import { loadPackManifest, packProgress, packStatusLine, type PackManifest } from '../../services/offline-pack';
 import { clearOfflinePack, runOfflinePack } from '../../services/offline-pack-run';
-import { removeSavedSnapshot, unsaveForLater } from '../../mutations-saved';
-import { domainOf, formatDate } from '../../util';
+import { removeSavedSnapshot, unsaveForLater } from '../../packages/data/mutations-saved';
+import { domainOf } from '../../services/url';
+import { formatDate } from '../../packages/util/dates';
 import { savedSnapshotToArticle } from '../../services/saved-queue';
-import type { Article, SavedArticleSnapshot } from '../../types';
+import type { Article, SavedArticleSnapshot } from '../../packages/core/types';
 import styles from './saved-view.css?inline';
 import { savedApi } from '../../services/api';
 

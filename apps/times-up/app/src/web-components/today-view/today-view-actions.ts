@@ -1,6 +1,6 @@
-import type { Article, SavedArticleSnapshot } from '../../types';
-import { toggleStar } from '../../mutations';
-import { saveForLater, unsaveForLater } from '../../mutations-saved';
+import type { Article, SavedArticleSnapshot } from '../../packages/core/types';
+import { toggleStar } from '../../packages/data/mutations';
+import { saveForLater, unsaveForLater } from '../../packages/data/mutations-saved';
 import { element, setBookmarkVisual, setStarVisual } from './today-view-dom';
 
 export interface TodayActionsHost {

@@ -8,7 +8,7 @@ import {
     toggleSelection,
     viewHealth,
 } from '../src/services/feed-health';
-import type { Feed } from '../src/types';
+import type { Feed } from '../src/packages/core/types';
 
 const EXPECTED_REMOVAL_UNDO_MS = 8_000;
 const EXPECTED_DUPE_COUNT = 3;

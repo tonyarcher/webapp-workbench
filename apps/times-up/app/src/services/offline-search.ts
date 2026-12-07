@@ -1,7 +1,7 @@
 import { getAllArticles } from '../db/db-query';
 import { getFeeds, getFolders } from '../db/db';
 import { searchArticles } from './search';
-import type { Article, Feed, Folder } from '../types';
+import type { Article, Feed, Folder } from '../packages/core/types';
 
 /**
  * Offline search over the cached IndexedDB corpus (H1). Used when the

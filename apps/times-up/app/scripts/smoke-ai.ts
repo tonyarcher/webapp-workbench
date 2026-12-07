@@ -6,7 +6,7 @@ import {
     resetAiAvailability,
     runAiPrompt,
     summarizeArticle,
-} from '../src/ai';
+} from '../src/packages/ai/ai';
 import { assert } from './smoke-assert';
 
 const LM_PROMPT_TEXT_LIMIT = 20;

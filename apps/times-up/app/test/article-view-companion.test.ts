@@ -9,7 +9,7 @@ import {
     toggleCompanionAction,
     type ArticleViewActionsHost,
 } from '../src/web-components/article-view/article-view-actions';
-import type { Article, AskResult } from '../src/types';
+import type { Article, AskResult } from '../src/packages/core/types';
 
 const related: AskResult = {
     articleId: 'a2',

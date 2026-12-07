@@ -13,7 +13,7 @@ import {
     setArticleRead,
     upsertArticles,
 } from '../src/db/db';
-import type { Feed, Folder } from '../src/types';
+import type { Feed, Folder } from '../src/packages/core/types';
 import { assert, makeArticle, resetDb } from './db-smoke-helpers';
 
 const DRIFTED_UNREAD_COUNT = 999;

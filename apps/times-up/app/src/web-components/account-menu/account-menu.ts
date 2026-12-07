@@ -1,5 +1,5 @@
-import { navigate } from '../../router';
-import { applyTheme, getTheme, type Theme } from '../../theme';
+import { navigate } from '../../packages/core/router';
+import { applyTheme, getTheme, type Theme } from '../../packages/core/theme';
 import { anchorFromEvent, syncMenuPopover, type MenuAnchor } from '../menu-popover';
 import styles from './account-menu.css?inline';
 

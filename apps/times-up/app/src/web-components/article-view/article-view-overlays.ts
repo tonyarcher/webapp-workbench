@@ -1,4 +1,4 @@
-import type { Article, Board } from '../../types';
+import type { Article, Board } from '../../packages/core/types';
 
 export interface BoardPickerHost {
     boardPickerOpen: boolean;

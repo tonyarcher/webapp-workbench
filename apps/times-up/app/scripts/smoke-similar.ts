@@ -1,5 +1,5 @@
 import { similarArticles } from '../src/services/similar';
-import type { Article, Feed } from '../src/types';
+import type { Article, Feed } from '../src/packages/core/types';
 import { assert } from './smoke-assert';
 
 const feed = (id: string, title: string): Feed => ({

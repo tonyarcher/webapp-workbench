@@ -1,6 +1,6 @@
 import { buildAskRequest, syncedScopeId, type AskScopeKind } from '../../services/ask';
 import { libraryApi } from '../../services/api';
-import type { AskResult, Board, Feed, Folder } from '../../types';
+import type { AskResult, Board, Feed, Folder } from '../../packages/core/types';
 import styles from './ask-view.css?inline';
 import { askApi } from '../../services/api';
 import { articleDetailApi } from '../../services/api';

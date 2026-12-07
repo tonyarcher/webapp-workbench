@@ -1,6 +1,6 @@
 // Pagination smoke: list caps, rotating feed windows, per-feed share limits.
 import { capItems, feedWindow, MAX_LIST_ITEMS, perFeedLimit } from '../src/services/pagination';
-import type { Feed } from '../src/types';
+import type { Feed } from '../src/packages/core/types';
 import { assert } from './smoke-assert';
 
 const THREE_FEEDS = 3;

@@ -2,9 +2,9 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/newspaper-view/newspaper-view';
 import { partitionLead } from '../src/web-components/newspaper-view/partition-lead';
-import { formatDate } from '../src/util';
+import { formatDate } from '../src/packages/util/dates';
 import { setActiveAccount } from '../src/db/db';
-import type { EditionSection } from '../src/types';
+import type { EditionSection } from '../src/packages/core/types';
 
 const EXPECTED_GRID_CARDS = 2;
 const EXPECTED_LEAD_EXCERPTS = 2;

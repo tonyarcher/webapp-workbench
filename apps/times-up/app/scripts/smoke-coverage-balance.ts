@@ -1,7 +1,7 @@
 // N4 smoke: local outlet-breadth meter and broadening suggestions.
 import { assert } from './smoke-assert';
 import { coverageBalance } from '../src/services/coverage-balance';
-import type { Article, Feed } from '../src/types';
+import type { Article, Feed } from '../src/packages/core/types';
 
 const BALANCED_OUTLET_COUNT = 3;
 const FEED_C_OUTLET_COUNT = 3;

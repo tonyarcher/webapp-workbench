@@ -17,7 +17,7 @@ import {
     syncMuteRules,
     type MuteRulesResponse,
 } from '../../services/mute-sync';
-import type { Article, Feed, Folder } from '../../types';
+import type { Article, Feed, Folder } from '../../packages/core/types';
 import styles from './mute-filters-view.css?inline';
 import { libraryApi } from '../../services/api';
 import { articlesApi } from '../../services/api';

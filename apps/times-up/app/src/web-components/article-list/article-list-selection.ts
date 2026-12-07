@@ -1,6 +1,6 @@
-import { bulkStar, markShownRead, noteDerank, saveForLater, unsaveForLater } from '../../mutations';
+import { bulkStar, markShownRead, noteDerank, saveForLater, unsaveForLater } from '../../packages/data/mutations';
 import { toastInfo } from '../../services/toast';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 
 /** Selection, bulk actions, and mark-on-scroll. The element keeps the
  * reactive `selectedIds`; everything here mutates an explicit host. */

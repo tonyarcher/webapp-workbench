@@ -1,5 +1,5 @@
-import type { Article } from '../types';
-import { stripTags } from '../util';
+import type { Article } from '../packages/core/types';
+import { stripTags } from '../packages/util/text';
 
 const MIN_SENTENCE_CHARS = 30;
 const MAX_SENTENCE_CHARS = 320;

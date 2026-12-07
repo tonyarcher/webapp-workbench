@@ -15,7 +15,7 @@ import './web-components/settings-view/settings-view';
 import './web-components/feed-menu/feed-menu';
 import './web-components/folder-menu/folder-menu';
 import './styles/global.css';
-import { initTheme } from './theme';
+import { initTheme } from './packages/core/theme';
 import { applyReaderMode, loadReaderMode } from './services/reader-mode';
 import { currentAccountId, finishLoginFromCallback } from './services/auth';
 import { parseAppConfig, setAppConfig } from './services/config';

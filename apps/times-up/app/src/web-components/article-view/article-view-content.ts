@@ -1,10 +1,12 @@
-import { noteOriginal } from '../../mutations';
-import { navigate } from '../../router';
+import { noteOriginal } from '../../packages/data/mutations';
+import { navigate } from '../../packages/core/router';
 import { detectLanguage, LANGUAGE_NAMES } from '../../services/language';
 import type { ReadingDepth } from '../../services/reading-depth';
 import type { ArticleKeyword } from '../../services/keywords';
-import { domainOf, formatDate, readMinutes } from '../../util';
-import type { Article, RowHighlight } from '../../types';
+import { domainOf } from '../../services/url';
+import { formatDate } from '../../packages/util/dates';
+import { readMinutes } from '../../packages/util/reading-time';
+import type { Article, RowHighlight } from '../../packages/core/types';
 import { whyLineFor, worthMinutesVerdict } from './article-view-signals';
 import { el, appendAll } from './article-view-dom';
 import { bodyLoadStatus } from '../../services/body-load';

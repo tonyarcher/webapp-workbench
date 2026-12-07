@@ -1,12 +1,12 @@
 import { Virtualizer } from '@tanstack/virtual-core';
-import type { Article, ArticleSort, Feed, Folder, ListViewType, View } from '../../types';
+import type { Article, ArticleSort, Feed, Folder, ListViewType, View } from '../../packages/core/types';
 import { beginReset, loadSettled, pageRequested, type LoadState, type LoadStep } from './article-list-load-state';
 import { loadFolderPageAction, loadSearchPageAction, loadSinglePageAction } from './article-list-paging';
 import { interestingActiveFor, loadInterestingBatchAction } from './article-list-interesting';
 import { applyResumeAction, insertArticleForReveal } from './article-list-targets';
 import { folderFeedsOf } from './article-list-view-scope';
 import { virtualizerOptionsFor } from './article-list-virtualizer';
-import { fetchLibrary, libraryKey, queryClient } from '../../query';
+import { fetchLibrary, libraryKey, queryClient } from '../../packages/data/query';
 import { clearSelectionAction } from './article-list-selection';
 import { dedupArticles } from '../../services/article-dedup';
 import { partitionPriorityArticles } from '../../services/priority-inbox';

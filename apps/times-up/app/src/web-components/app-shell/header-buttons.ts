@@ -1,4 +1,4 @@
-import { navigate } from '../../router';
+import { navigate } from '../../packages/core/router';
 import { requestAddFeed } from '../../services/add-feed-intent';
 import { saveCurrentSessionWithPrompt } from './sessions-capture';
 

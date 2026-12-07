@@ -8,7 +8,7 @@ import {
     saveGlossaryEntry,
 } from '../src/services/glossary-store';
 import { buildTermsSection, type TermsHost } from '../src/web-components/article-view/article-view-terms';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 
 function article(id: string, title: string, content: string, published = 1000): Article {
     return {

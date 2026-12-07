@@ -1,6 +1,6 @@
 import { CORRECTION_LABELS, type CorrectionKind } from '../../services/corrections';
 import type { CorrectionRow } from '../../services/api-corrections';
-import { formatDate } from '../../util';
+import { formatDate } from '../../packages/util/dates';
 
 /** Brief-view callbacks for the corrections card (L5). */
 export interface CorrectionsHost {

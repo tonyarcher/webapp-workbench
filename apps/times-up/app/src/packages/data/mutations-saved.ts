@@ -1,8 +1,8 @@
-import { deleteSavedArticle, putSavedArticle } from './db/db';
-import { sharedSnapshot, type SharedLink } from './services/shared-links';
+import { deleteSavedArticle, putSavedArticle } from '../../db/db';
+import { sharedSnapshot, type SharedLink } from '../../services/shared-links';
 import { invalidateSavedArticles } from './query';
-import { toastApiError, toastError, toastInfo } from './services/toast';
-import { savedApi } from './services/api';
+import { toastApiError, toastError, toastInfo } from '../../services/toast';
+import { savedApi } from '../../services/api';
 
 export async function saveForLater(articleId: string): Promise<boolean> {
     try {

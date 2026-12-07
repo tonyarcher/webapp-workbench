@@ -1,8 +1,8 @@
-import { fetchLibrary } from '../../query';
+import { fetchLibrary } from '../../packages/data/query';
 import { requestAddFeed, onAddFeedRequested, takeAddFeedRequest, takeAddFeedUrl } from '../../services/add-feed-intent';
 
-import { deleteFolder, renameFolder, reorderFolders, setFeedFolderMembership } from '../../mutations';
-import type { Feed, Folder } from '../../types';
+import { deleteFolder, renameFolder, reorderFolders, setFeedFolderMembership } from '../../packages/data/mutations';
+import type { Feed, Folder } from '../../packages/core/types';
 import { anchorFromEvent, syncMenuPopover, type MenuAnchor } from '../menu-popover';
 import { OrganizeViewBase } from './organize-view-base';
 import { renderFeedTools, clearFeedTools } from './organize-feeds';

@@ -23,7 +23,7 @@ import {
 } from '../../services/brief-tiers';
 import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import { articleDetailApi } from '../../services/api';
-import type { Edition, EditionExcerpt, EditionMeta, EditionSection } from '../../types';
+import type { Edition, EditionExcerpt, EditionMeta, EditionSection } from '../../packages/core/types';
 import styles from './brief-view.css?inline';
 import { clustersApi } from '../../services/api-clusters';
 

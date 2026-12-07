@@ -5,7 +5,7 @@ import { isSignalEnabled } from '../../services/learning-signals';
 import { saveInterestingCount } from '../../services/interesting-counts';
 import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../../services/mute-rules';
 import { needScore } from '../../services/ranking';
-import type { Article, ArticleSort, Feed, View } from '../../types';
+import type { Article, ArticleSort, Feed, View } from '../../packages/core/types';
 import { articlesApi } from '../../services/api';
 
 /** Bounded newest batch the ✨ Interesting folder view ranks at once. */

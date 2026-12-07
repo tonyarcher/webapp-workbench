@@ -1,4 +1,4 @@
-import type { Article } from '../types';
+import type { Article } from '../packages/core/types';
 import { getScopedItem, removeScopedItem, setScopedItem } from './account-scope';
 import { loadWordMap } from './interesting-settings';
 import { selectInteresting } from './interesting-words';

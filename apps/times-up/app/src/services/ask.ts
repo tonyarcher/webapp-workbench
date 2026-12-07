@@ -1,4 +1,4 @@
-import type { AskRequestBody } from '../types';
+import type { AskRequestBody } from '../packages/core/types';
 
 const EXPECTED_ID_PARTS = 3;
 

@@ -1,4 +1,4 @@
-import type { EditionSection } from '../../types';
+import type { EditionSection } from '../../packages/core/types';
 
 /** Split edition sections (payload order) into a lead story and grid cards. */
 export interface LeadPartition {

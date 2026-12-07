@@ -1,9 +1,9 @@
-import { navigate } from '../../router';
-import { libraryKey, queryClient, type LibraryData } from '../../query';
+import { navigate } from '../../packages/core/router';
+import { libraryKey, queryClient, type LibraryData } from '../../packages/data/query';
 import { buildCommands, type Command, type CommandContext } from '../../services/commands';
 import { isModalOpen } from '../../services/modal-guard';
 import { overlayShortcut } from '../../services/shortcuts';
-import type { Article, View } from '../../types';
+import type { Article, View } from '../../packages/core/types';
 import type { ArticleView } from '../article-view/article-view';
 import type { ArticleList } from '../article-list/article-list';
 

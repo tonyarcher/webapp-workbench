@@ -1,4 +1,4 @@
-import type { Feed, Folder, SavedSearch } from '../types';
+import type { Feed, Folder, SavedSearch } from '../packages/core/types';
 import type { InterestImportReport } from './api-interests';
 import { loadMuteRules, type MuteRule } from './mute-rules';
 import { parseInterestReport } from './interest-report';

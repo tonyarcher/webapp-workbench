@@ -7,7 +7,7 @@ import {
     textToArchive,
 } from '../src/services/portable-export';
 import type { InterestImportReport } from '../src/services/api-interests';
-import type { Feed, Folder, SavedSearch } from '../src/types';
+import type { Feed, Folder, SavedSearch } from '../src/packages/core/types';
 import { assert } from './smoke-assert';
 
 const folders: Folder[] = [

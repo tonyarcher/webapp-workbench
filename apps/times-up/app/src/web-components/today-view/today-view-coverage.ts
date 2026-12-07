@@ -1,6 +1,6 @@
 import { coverageBalance } from '../../services/coverage-balance';
-import { navigate } from '../../router';
-import type { Article, Feed } from '../../types';
+import { navigate } from '../../packages/core/router';
+import type { Article, Feed } from '../../packages/core/types';
 import { element } from './today-view-dom';
 
 /** Local coverage meter for one Today section; empty when no topic is known. */

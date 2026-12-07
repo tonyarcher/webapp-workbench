@@ -1,4 +1,4 @@
-import type { Feed } from '../types';
+import type { Feed } from '../packages/core/types';
 import { ApiDomain } from './api-domain';
 
 export interface ScrapeCandidate {

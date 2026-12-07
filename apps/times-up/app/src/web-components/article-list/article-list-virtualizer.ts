@@ -1,5 +1,5 @@
 import { elementScroll, observeElementOffset, observeElementRect, type Virtualizer } from '@tanstack/virtual-core';
-import type { ListViewType } from '../../types';
+import type { ListViewType } from '../../packages/core/types';
 
 const HEADLINE_ROW_HEIGHT = 46;
 const STANDARD_ROW_HEIGHT = 82;

@@ -1,8 +1,8 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { clearSavedArticles, getSavedArticles, putSavedArticle, setActiveAccount } from '../src/db/db';
-import { fetchSavedArticlesList } from '../src/query';
-import type { SavedArticleSnapshot } from '../src/types';
+import { fetchSavedArticlesList } from '../src/packages/data/query';
+import type { SavedArticleSnapshot } from '../src/packages/core/types';
 
 const TOKEN_TTL_SECONDS = 3600;
 const MILLISECONDS_PER_SECOND = 1000;

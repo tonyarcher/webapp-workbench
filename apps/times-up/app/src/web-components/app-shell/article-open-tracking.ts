@@ -1,7 +1,7 @@
 import { accrueEngagement } from '../../services/interesting-settings';
 import { OPEN_READ_CAP, expandedReadWeight } from '../../services/engagement';
-import { markArticleReadOnOpen } from '../../mutations';
-import type { Article } from '../../types';
+import { markArticleReadOnOpen } from '../../packages/data/mutations';
+import type { Article } from '../../packages/core/types';
 
 const MS_PER_SECOND = 1000;
 

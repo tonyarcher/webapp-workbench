@@ -1,5 +1,5 @@
 import { coverageCount, dedupKey, isUnmergedKey, remergeNormLink, unmergeNormLink } from '../../services/article-dedup';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 import { el } from './article-list-dom';
 
 export function coverageBadge(article: Article): HTMLElement | null {

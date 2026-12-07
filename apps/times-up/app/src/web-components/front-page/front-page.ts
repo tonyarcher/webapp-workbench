@@ -1,5 +1,7 @@
-import { domainOf, formatDate, readMinutes } from '../../util';
-import type { Article } from '../../types';
+import { domainOf } from '../../services/url';
+import { formatDate } from '../../packages/util/dates';
+import { readMinutes } from '../../packages/util/reading-time';
+import type { Article } from '../../packages/core/types';
 import styles from './front-page.css?inline';
 import { frontPageApi } from '../../services/api';
 

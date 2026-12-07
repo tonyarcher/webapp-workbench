@@ -1,4 +1,4 @@
-import type { Feed, FeedSort } from '../../types';
+import type { Feed, FeedSort } from '../../packages/core/types';
 
 /** Unread rows a folder can contribute to All, skipping ignored folders. */
 export function interestingBadgeCap(

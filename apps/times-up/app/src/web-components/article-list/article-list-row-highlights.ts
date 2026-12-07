@@ -1,5 +1,5 @@
 import { areHighlightsEnabled, loadRowHighlights } from '../../services/highlights';
-import type { RowHighlight } from '../../types';
+import type { RowHighlight } from '../../packages/core/types';
 
 interface RowState {
     open: Record<string, boolean>;

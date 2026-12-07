@@ -1,4 +1,4 @@
-import type { Article } from '../types';
+import type { Article } from '../packages/core/types';
 import { getScopedItem, setScopedItem } from './account-scope';
 
 const BASE36_RADIX = 36;

@@ -1,4 +1,4 @@
-import { articleLink, history, navigate, parseArticleId, parsePath, viewToPath } from '../../router';
+import { articleLink, history, navigate, parseArticleId, parsePath, viewToPath } from '../../packages/core/router';
 import type { Command, CommandContext } from '../../services/commands';
 import { dismissToast, onToast, type ToastNotice } from '../../services/toast';
 import { startInterestingCountsRefresh, stopInterestingCountsRefresh } from '../../services/interesting-counts-refresh';
@@ -47,7 +47,7 @@ import {
     openPalette as openPaletteAction,
 } from './app-shell-keyboard';
 import { ShellDom } from './app-shell-render';
-import type { Article, View } from '../../types';
+import type { Article, View } from '../../packages/core/types';
 import '../settings-view/settings-view';
 import '../saved-view/saved-view';
 import '../backgrounder-view/backgrounder-view';

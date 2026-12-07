@@ -2,7 +2,7 @@
 // duplicate links, deleted-feed races, sync error surfacing.
 import { deleteFeed, getDb, putFeed, updateFeedErrorIfExists } from '../src/db/db';
 import { ingestFeed } from '../src/services/sync';
-import type { Feed, ParsedFeed } from '../src/types';
+import type { Feed, ParsedFeed } from '../src/packages/core/types';
 import { assert, resetDb } from './db-smoke-helpers';
 
 const EIGHT_SECONDS_MS = 8_000;

@@ -1,5 +1,5 @@
 import { needScore } from '../../services/ranking';
-import type { Article, ArticleSort, ListViewType } from '../../types';
+import type { Article, ArticleSort, ListViewType } from '../../packages/core/types';
 
 export interface ResumeHost {
     items: Article[];

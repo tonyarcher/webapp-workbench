@@ -1,4 +1,4 @@
-import type { AskRequestBody, AskResult } from '../types';
+import type { AskRequestBody, AskResult } from '../packages/core/types';
 import { ApiDomain } from './api-domain';
 
 /** Ask-your-feeds: one request returns ranked, cited rows. */

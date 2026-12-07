@@ -1,5 +1,5 @@
 import { getScopedItem, removeScopedItem, setScopedItem } from '../../services/account-scope';
-import type { ArticleSort, ListViewType, View } from '../../types';
+import type { ArticleSort, ListViewType, View } from '../../packages/core/types';
 import { viewKeyOf } from './article-list-view-scope';
 
 const FIVE_PER_PAGE = 5;

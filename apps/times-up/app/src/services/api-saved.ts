@@ -1,4 +1,4 @@
-import type { SavedArticleSnapshot } from '../types';
+import type { SavedArticleSnapshot } from '../packages/core/types';
 import { ApiDomain } from './api-domain';
 
 /** Saved-for-later snapshots: the list is narrow, bodies load per article. */

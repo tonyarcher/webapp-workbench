@@ -1,6 +1,6 @@
 import { loadRowHighlights } from '../../services/highlights';
-import { readMinutes } from '../../util';
-import type { Article } from '../../types';
+import { readMinutes } from '../../packages/util/reading-time';
+import type { Article } from '../../packages/core/types';
 import styles from './backgrounder-view.css?inline';
 import { articlesApi } from '../../services/api';
 

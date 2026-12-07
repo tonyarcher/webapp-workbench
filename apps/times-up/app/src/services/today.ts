@@ -1,4 +1,4 @@
-import type { Article, Feed, Folder } from '../types';
+import type { Article, Feed, Folder } from '../packages/core/types';
 
 export interface TodaySection {
     folder: Folder;

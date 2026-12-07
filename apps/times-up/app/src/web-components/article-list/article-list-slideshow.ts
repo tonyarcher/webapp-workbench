@@ -5,14 +5,14 @@ import {
     saveForLater,
     toggleStar,
     unsaveForLater,
-} from '../../mutations';
+} from '../../packages/data/mutations';
 import { groupIsStarred } from '../../services/article-dedup';
-import { fetchSavedArticlesList } from '../../query';
+import { fetchSavedArticlesList } from '../../packages/data/query';
 import { authEpoch } from '../../services/auth';
 import { toastApiError } from '../../services/toast';
 import { safeHttpUrl } from '../../services/parser';
 import { isModalOpen } from '../../services/modal-guard';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 import { canLoadMore, loadNextPageAction } from './article-list-loading';
 
 const SLIDESHOW_AUTO_ADVANCE_MS = 12_000;

@@ -7,3 +7,12 @@ export function safeHttpUrl(url: string | undefined | null): string | undefined 
         return undefined;
     }
 }
+
+export function domainOf(url: string | undefined): string {
+    if (!url) return '';
+    try {
+        return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+        return '';
+    }
+}

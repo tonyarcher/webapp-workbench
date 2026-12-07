@@ -1,4 +1,4 @@
-import type { Article } from '../types';
+import type { Article } from '../packages/core/types';
 import { authedFetch, errorMessage } from './api-client';
 import { ApiDomain } from './api-domain';
 

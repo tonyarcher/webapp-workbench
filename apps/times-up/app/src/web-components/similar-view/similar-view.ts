@@ -1,7 +1,7 @@
 import { getAllArticles, getFeeds } from '../../db/db';
 import { loadWordMap } from '../../services/interesting-settings';
 import { similarArticles, type SimilarResult } from '../../services/similar';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 import styles from './similar-view.css?inline';
 
 export class SimilarView extends HTMLElement {

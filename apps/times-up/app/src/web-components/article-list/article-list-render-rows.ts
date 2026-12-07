@@ -2,12 +2,14 @@ import { anchorFromEvent } from '../menu-popover';
 import { safeHttpUrl } from '../../services/parser';
 import { articleImage } from '../../services/image';
 import { articleVideo, watchUrlFor } from '../../services/video';
-import { readMinutes, domainOf, formatDate } from '../../util';
+import { readMinutes } from '../../packages/util/reading-time';
+import { domainOf } from '../../services/url';
+import { formatDate } from '../../packages/util/dates';
 import { isDeranked } from '../../services/interesting-settings';
 import { contentQuality } from '../../services/content-quality';
 import { detectCorrection } from '../../services/corrections';
 import { headsUpLine } from '../../services/heads-up';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 import { append, el, svgIcon } from './article-list-dom';
 import {
     highlightArgs,

@@ -1,5 +1,7 @@
-import { domainOf, formatDate, stripTags } from '../util';
-import type { Article } from '../types';
+import { domainOf } from './url';
+import { formatDate } from '../packages/util/dates';
+import { stripTags } from '../packages/util/text';
+import type { Article } from '../packages/core/types';
 
 const EXCERPT_WORD_BOUNDARY_MIN = 80;
 const TITLE_TOP_OFFSET = 52;

@@ -1,5 +1,5 @@
-import { fetchLibrary } from '../../query';
-import { deleteFeeds, refreshFeed } from '../../mutations';
+import { fetchLibrary } from '../../packages/data/query';
+import { deleteFeeds, refreshFeed } from '../../packages/data/mutations';
 import {
     REMOVAL_UNDO_MS,
     deriveHealth,

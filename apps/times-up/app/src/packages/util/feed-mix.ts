@@ -1,0 +1,36 @@
+import type { Article } from '../core/types';
+
+/**
+ * Build a diverse page from per-feed sorted lists: round-robin through the
+ * feeds (ordered by their hottest item first) so no single source dominates
+ * the page, while the top story is still the hottest overall.
+ */
+export function interleaveArticles(pages: Article[][], limit: number): Article[] {
+    const nonEmpty = pages.filter((p) => p.length > 0);
+    if (!nonEmpty.length || limit <= 0) return [];
+    const head = (page: Article[] | undefined): number => page?.[0]?.hot ?? -Infinity;
+    const order = [...nonEmpty.keys()].sort((a, b) => head(nonEmpty[b]) - head(nonEmpty[a]));
+    const pointers = new Array(nonEmpty.length).fill(0);
+    const out: Article[] = [];
+    let added = true;
+    while (out.length < limit && added) {
+        added = takeRound(order, nonEmpty, pointers, out, limit);
+    }
+    return out;
+}
+
+function takeRound(order: number[], pages: Article[][], pointers: number[], out: Article[], limit: number): boolean {
+    let added = false;
+    for (const i of order) {
+        if (out.length >= limit) break;
+        const page = pages[i];
+        const idx = pointers[i] ?? 0;
+        if (page === undefined || idx >= page.length) continue;
+        const article = page[idx];
+        if (article === undefined) continue;
+        out.push(article);
+        pointers[i] = idx + 1;
+        added = true;
+    }
+    return added;
+}

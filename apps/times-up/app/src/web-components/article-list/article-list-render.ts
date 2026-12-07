@@ -1,5 +1,5 @@
 import type { Virtualizer } from '@tanstack/virtual-core';
-import type { Article, ArticleSort, ListViewType, View } from '../../types';
+import type { Article, ArticleSort, ListViewType, View } from '../../packages/core/types';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
 import type { HighlightHost } from './article-list-render-highlights';
 

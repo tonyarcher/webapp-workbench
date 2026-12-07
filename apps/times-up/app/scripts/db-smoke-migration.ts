@@ -4,7 +4,7 @@ import { clearClientDb, closeDb, getDb, getFeeds, putFeed } from '../src/db/db';
 import { accountDbName, type ReaderDB, ensureSchema, migrateLegacyDatabase } from '../src/db/db-base';
 import { deleteDB, openDB } from 'idb';
 import { ingestFeed } from '../src/services/sync';
-import type { Article, Feed, ParsedFeed } from '../src/types';
+import type { Article, Feed, ParsedFeed } from '../src/packages/core/types';
 import { assert, resetDb } from './db-smoke-helpers';
 
 const EXPECTED_HOT_VERSION = 5;
