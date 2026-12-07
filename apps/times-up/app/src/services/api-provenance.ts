@@ -1,4 +1,4 @@
-import { apiFetch } from './api-client';
+import { ApiDomain } from './api-domain';
 
 /** One verbatim evidence slice; the id is stable across re-extractions. */
 export interface EvidenceItem {
@@ -38,7 +38,11 @@ export interface ArticleProvenance {
 }
 
 /** Narrow provenance read for the open article. Never fetches a body. */
-export async function fetchArticleProvenance(articleId: string): Promise<ArticleProvenance | null> {
-    const res = (await apiFetch(`/articles/${encodeURIComponent(articleId)}/provenance`)) as ArticleProvenance;
-    return typeof res?.articleId === 'string' ? res : null;
+export class ProvenanceApi extends ApiDomain {
+    async article(articleId: string): Promise<ArticleProvenance | null> {
+        const res = await this.get<ArticleProvenance>(`/articles/${encodeURIComponent(articleId)}/provenance`);
+        return typeof res?.articleId === 'string' ? res : null;
+    }
 }
+
+export const provenanceApi = new ProvenanceApi();

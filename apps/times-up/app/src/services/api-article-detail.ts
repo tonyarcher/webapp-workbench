@@ -1,6 +1,11 @@
 import type { Article } from '../types';
-import { apiFetch } from './api-client';
+import { ApiDomain } from './api-domain';
 
-export async function fetchArticleById(id: string): Promise<Article> {
-    return apiFetch(`/articles/${encodeURIComponent(id)}`) as Promise<Article>;
+/** One article row by id, for deep links and snapshot reloads. */
+export class ArticleDetailApi extends ApiDomain {
+    byId(id: string): Promise<Article> {
+        return this.get(`/articles/${encodeURIComponent(id)}`);
+    }
 }
+
+export const articleDetailApi = new ArticleDetailApi();

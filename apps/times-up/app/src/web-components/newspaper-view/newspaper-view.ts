@@ -1,17 +1,12 @@
-import {
-    fetchArticleById,
-    fetchEdition,
-    fetchEditions,
-    fetchLatestEdition,
-    type FrontPageJson,
-} from '../../services/api';
-import { fetchCorrections, type CorrectionRow } from '../../services/api-corrections';
+import { fetchEdition, fetchEditions, fetchLatestEdition, type FrontPageJson } from '../../services/api';
+import { correctionsApi, type CorrectionRow } from '../../services/api-corrections';
 import { buildCorrectionsCard } from '../brief-view/brief-corrections';
 import { domainOf, formatDate, readMinutes } from '../../util';
 import type { Article, Edition, EditionExcerpt, EditionMeta, EditionSection } from '../../types';
 import { partitionLead } from './partition-lead';
 import styles from './newspaper-view.css?inline';
 import { frontPageApi } from '../../services/api';
+import { articleDetailApi } from '../../services/api';
 
 const EDITION_LIMIT = 10;
 const RANKED_LIMIT = 10;
@@ -43,7 +38,7 @@ export class NewspaperView extends HTMLElement {
         try {
             const [nextEditions, corrections, front] = await Promise.all([
                 fetchEditions(EDITION_LIMIT).catch(() => [] as EditionMeta[]),
-                fetchCorrections().catch(() => [] as CorrectionRow[]),
+                correctionsApi.list().catch(() => [] as CorrectionRow[]),
                 frontPageApi
                     .fetch({ limit: RANKED_LIMIT })
                     .catch(() => ({ generatedAt: 0, articles: [] }) as FrontPageJson),
@@ -243,7 +238,7 @@ export class NewspaperView extends HTMLElement {
 
     private async open(articleId: string): Promise<void> {
         try {
-            const article = await fetchArticleById(articleId);
+            const article = await articleDetailApi.byId(articleId);
             if (!this.isConnected) return;
             this.dispatchEvent(
                 new CustomEvent('open-article', {

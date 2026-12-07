@@ -1,7 +1,7 @@
-import { fetchArticleById } from '../../services/api';
 import { fetchLane, type LaneRow } from '../../services/api-interests';
 import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import { element } from './today-view-dom';
+import { articleDetailApi } from '../../services/api';
 
 export class TodayPromotedController {
     private rows: LaneRow[] = [];
@@ -46,7 +46,7 @@ export class TodayPromotedController {
 
 export async function openPromotedArticle(host: HTMLElement, row: LaneRow): Promise<void> {
     try {
-        const article = await fetchArticleById(row.articleId);
+        const article = await articleDetailApi.byId(row.articleId);
         if (!host.isConnected) return;
         host.dispatchEvent(
             new CustomEvent('open-article', {

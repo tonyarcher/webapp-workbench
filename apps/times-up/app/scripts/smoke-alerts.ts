@@ -1,7 +1,7 @@
 // F1 alerts: narrow fetch, full article rows, and deep-linkable hits.
-import { fetchAlerts } from '../src/services/api-alerts';
 import type { Article } from '../src/types';
 import { assert } from './smoke-assert';
+import { alertsApi } from '../src/services/api-alerts';
 
 const ACCESS_TOKEN_TTL_SECONDS = 900;
 const MILLISECONDS_PER_SECOND = 1000;
@@ -44,7 +44,7 @@ shims['fetch'] = async (url: unknown) => {
 };
 
 try {
-    const alerts = await fetchAlerts();
+    const alerts = await alertsApi.alerts();
     assert(alerts.length === 1, 'alerts load from the narrow route');
     assert(alerts[0]!.hits[0]!.id === 'a1', 'an alert carries a full article the shell can open');
     assert(calls.length === 1 && calls[0]!.endsWith('/api/alerts'), 'alerts use the alerts route');

@@ -21,7 +21,7 @@ import { enqueue } from '../../services/listen-queue';
 import { toastError, toastInfo } from '../../services/toast';
 import { navigate } from '../../router';
 import { loadRowHighlights, setHighlightsEnabled } from '../../services/highlights';
-import { fetchArticleProvenance, type ArticleProvenance, type EvidenceItem } from '../../services/api-provenance';
+import { type ArticleProvenance, type EvidenceItem } from '../../services/api-provenance';
 import type { GlossaryHit } from '../../services/glossary';
 import { articleKeywords } from './article-view-signals';
 import { copyText } from './article-view-copy';
@@ -33,6 +33,7 @@ import { resetTermState } from './article-view-explain';
 import type { ArticleClusterState } from './article-view-cluster';
 import { persistReadingProgress } from './article-view-progress';
 import { askApi } from '../../services/api';
+import { provenanceApi } from '../../services/api-provenance';
 
 const MAX_EXTRACT_TEXT_CHARS = 1200;
 
@@ -390,7 +391,7 @@ export async function refreshProvenanceAction(host: ArticleViewActionsHost): Pro
     host.provenanceLoading = true;
     host.paint();
     try {
-        const result = await fetchArticleProvenance(id);
+        const result = await provenanceApi.article(id);
         if (!host.isConnected || host.article?.id !== id) return;
         host.provenance = result;
     } catch {

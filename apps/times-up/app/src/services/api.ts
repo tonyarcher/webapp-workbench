@@ -1,5 +1,5 @@
 export { API_VERSION, API_VERSION_HEADER, AuthError, apiFetch, apiUrl } from './api-client';
-export { fetchArticleExcerpt } from './api-excerpts';
+export { excerptsApi } from './api-excerpts';
 export {
     issueMcpClient,
     listMcpClients,
@@ -41,6 +41,10 @@ export {
     normalizeEditionMeta,
 } from './api-editions';
 
-export { fetchArticleById } from './api-article-detail';
-export { fetchArticleImage } from './api-article-image';
+export { articleDetailApi } from './api-article-detail';
+export { articleImageApi } from './api-article-image';
 export * from './api-interests';
+
+export { alertsApi } from './api-alerts';
+export { provenanceApi } from './api-provenance';
+export { correctionsApi } from './api-corrections';

@@ -1,4 +1,4 @@
-import { fetchAlerts, type AlertGroup } from '../../services/api-alerts';
+import { type AlertGroup } from '../../services/api-alerts';
 import {
     fetchClusterMembers,
     fetchTopClusters,
@@ -12,6 +12,7 @@ import type { Article } from '../../types';
 import { formatDate } from '../../util';
 import { el } from './alerts-view-dom';
 import styles from './alerts-view.css?inline';
+import { alertsApi } from '../../services/api-alerts';
 
 /** A small in-app alerts inbox. Each hit deep-links to the source row. */
 export class AlertsView extends HTMLElement {
@@ -45,7 +46,7 @@ export class AlertsView extends HTMLElement {
         this.loadError = false;
         this.paint();
         try {
-            const groups = await fetchAlerts();
+            const groups = await alertsApi.alerts();
             if (gen !== this.generation || !this.isConnected) return;
             this.groups = groups;
         } catch {

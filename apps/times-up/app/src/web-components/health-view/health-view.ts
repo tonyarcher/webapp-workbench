@@ -1,5 +1,4 @@
 import { fetchLibrary } from '../../query';
-import { fetchRecentCounts } from '../../services/api-alerts';
 import { deleteFeeds, refreshFeed } from '../../mutations';
 import {
     REMOVAL_UNDO_MS,
@@ -14,6 +13,7 @@ import {
 } from '../../services/feed-health';
 import { el } from './health-view-dom';
 import styles from './health-view.css?inline';
+import { alertsApi } from '../../services/api-alerts';
 
 /** Feed health dashboard. Every change is explicit; no automatic removal. */
 export class HealthView extends HTMLElement {
@@ -56,7 +56,7 @@ export class HealthView extends HTMLElement {
         this.loading = true;
         this.paint();
         try {
-            const [lib, recent] = await Promise.all([fetchLibrary(), fetchRecentCounts(this.days)]);
+            const [lib, recent] = await Promise.all([fetchLibrary(), alertsApi.recentCounts(this.days)]);
             if (gen !== this.generation || !this.isConnected) return;
             this.rows = deriveHealth(lib.feeds, recent.feeds, Date.now(), recent.dupes);
             this.selected = pruneSelection(this.selected, lib.feeds);

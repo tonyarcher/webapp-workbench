@@ -1,5 +1,4 @@
 import { fetchLibrary, fetchSavedArticlesList } from '../../query';
-import { fetchArticleExcerpt } from '../../services/api-excerpts';
 import { safeHttpUrl } from '../../services/parser';
 import { articleImage } from '../../services/image';
 import { articleVideo, watchUrlFor } from '../../services/video';
@@ -29,6 +28,7 @@ import {
 import { chevronIcon, cleanSummary, element, updateExpandHandle } from './today-view-dom';
 import styles from './today-view.css?inline';
 import { articlesApi } from '../../services/api';
+import { excerptsApi } from '../../services/api-excerpts';
 
 /** Today's Feedly-shaped view: one capped section per folder, newest first. */
 export class TodayView extends HTMLElement {
@@ -480,7 +480,7 @@ export class TodayView extends HTMLElement {
     ): Promise<void> {
         const gen = this.generation;
         try {
-            const text = await fetchArticleExcerpt(article.id);
+            const text = await excerptsApi.article(article.id);
             if (gen !== this.generation || !this.isConnected || !text) return;
             const node = element('div', className, text);
             host.appendChild(node);

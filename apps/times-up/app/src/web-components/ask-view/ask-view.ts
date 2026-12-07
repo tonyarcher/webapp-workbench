@@ -1,9 +1,10 @@
-import { fetchArticleById, fetchBoards } from '../../services/api';
+import { fetchBoards } from '../../services/api';
 import { buildAskRequest, syncedScopeId, type AskScopeKind } from '../../services/ask';
 import type { AskResult, Board, Feed, Folder } from '../../types';
 import styles from './ask-view.css?inline';
 import { libraryApi } from '../../services/api';
 import { askApi } from '../../services/api';
+import { articleDetailApi } from '../../services/api';
 
 const PERCENT = 100;
 
@@ -107,7 +108,7 @@ export class AskView extends HTMLElement {
     private async openResult(result: AskResult) {
         const generation = ++this.openGeneration;
         try {
-            const article = await fetchArticleById(result.articleId);
+            const article = await articleDetailApi.byId(result.articleId);
             if (!this.isConnected || generation !== this.openGeneration) return;
             this.dispatchEvent(
                 new CustomEvent('open-article', {
