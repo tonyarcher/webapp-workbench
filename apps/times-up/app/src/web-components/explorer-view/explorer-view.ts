@@ -1,4 +1,4 @@
-import { fetchFacets, type FacetResponse } from '../../services/api-facets';
+import { type FacetResponse } from '../../services/api-facets';
 import {
     composeFacetQuery,
     toggleFacetChoice,
@@ -13,6 +13,7 @@ import styles from './explorer-view.css?inline';
 import { libraryApi } from '../../services/api';
 import { articlesApi } from '../../services/api';
 import { articleDetailApi } from '../../services/api';
+import { facetsApi } from '../../services/api-facets';
 
 export class ExplorerView extends HTMLElement {
     private qText = '';
@@ -45,7 +46,7 @@ export class ExplorerView extends HTMLElement {
         this.error = '';
         this.paint();
         try {
-            const facets = await fetchFacets(this.qText);
+            const facets = await facetsApi.facets(this.qText);
             if (gen !== this.searchGen) return;
             this.facets = facets;
             await this.loadResults(gen);

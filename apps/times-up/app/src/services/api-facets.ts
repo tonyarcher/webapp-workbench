@@ -1,4 +1,4 @@
-import { apiFetch } from './api-client';
+import { ApiDomain } from './api-domain';
 
 export interface FacetValue {
     value: string;
@@ -53,6 +53,11 @@ export function parseFacetResponse(value: unknown): FacetResponse | null {
 }
 
 /** Facet counts for a free-text query over the reader's whole corpus. */
-export async function fetchFacets(query: string): Promise<FacetResponse | null> {
-    return parseFacetResponse(await apiFetch(`/articles/facets?q=${encodeURIComponent(query)}`));
+export class FacetsApi extends ApiDomain {
+    async facets(query: string): Promise<FacetResponse | null> {
+        const res = await this.get(`/articles/facets?q=${encodeURIComponent(query)}`);
+        return parseFacetResponse(res);
+    }
 }
+
+export const facetsApi = new FacetsApi();

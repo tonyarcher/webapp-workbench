@@ -8,12 +8,13 @@ import {
     type Storyline,
     type StorylineEntry,
 } from '../../services/api-clusters';
-import { fetchNumbers, type Disagreement } from '../../services/api-numbers';
+import { type Disagreement } from '../../services/api-numbers';
 import { formatNumberValue } from '../../services/numbers';
 import { navigate } from '../../router';
 import { formatDate } from '../../util';
 import styles from './storyline-view.css?inline';
 import { articleDetailApi } from '../../services/api';
+import { numbersApi } from '../../services/api-numbers';
 
 const TREND_WINDOW_HOURS = 168;
 const TREND_MAX_POINTS = 200;
@@ -64,7 +65,7 @@ export class StorylineView extends HTMLElement {
                 fetchStoryline(this.clusterId),
                 fetchPrimer(this.clusterId).catch(() => null),
                 fetchSpectrum(this.clusterId).catch(() => null),
-                fetchNumbers(TREND_WINDOW_HOURS, TREND_MAX_POINTS).catch(() => null),
+                numbersApi.recent(TREND_WINDOW_HOURS, TREND_MAX_POINTS).catch(() => null),
             ]);
             this.storyline = storyline;
             this.primer = primer;
