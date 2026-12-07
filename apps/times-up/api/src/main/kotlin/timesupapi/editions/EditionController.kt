@@ -1,6 +1,4 @@
 package timesupapi.editions
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
@@ -17,7 +15,6 @@ import timesupapi.editions.EDITION_READY as READY_STATUS
 /** Edition window bounds, in hours (168 is one week). */
 private const val MIN_WINDOW_HOURS = 1
 private const val MAX_WINDOW_HOURS = 168
-private const val MS_PER_HOUR = 3_600_000L
 
 @RestController
 class EditionController(
@@ -77,68 +74,3 @@ private fun parseSectionCount(raw: String?): Int {
     if (count < 1 || count > EDITION_MAX_SECTIONS) throw ApiException(HttpStatus.BAD_REQUEST, "invalid sectionCount")
     return count
 }
-
-private val detailMapper = ObjectMapper()
-
-private fun windowHoursOf(row: EditionEntity): Long =
-    (row.windowEnd.toEpochMilli() - row.windowStart.toEpochMilli()) / MS_PER_HOUR
-
-private fun EditionEntity.toDetail(): EditionDetailJson {
-    val body = try {
-        body?.let { detailMapper.readTree(it) }
-    } catch (_: Exception) {
-        null
-    }
-    val sections = body?.path("sections")?.takeIf { it.isArray }?.map(::detailSection) ?: emptyList()
-    return EditionDetailJson(
-        id = id,
-        status = status,
-        windowHours = windowHoursOf(this),
-        generatedAt = createdAt.toEpochMilli(),
-        model = model,
-        opinion = body?.path("opinion")?.path("text")?.takeIf { it.isTextual }?.asText(),
-        sections = sections,
-        tiers = detailTiers(body?.path("tiers"), sections),
-    )
-}
-
-private fun detailSection(node: JsonNode): EditionSectionJson = EditionSectionJson(
-    id = node.path("id").asText(""),
-    topic = node.path("topic").takeIf { it.isTextual }?.asText(),
-    title = node.path("title").asText("(untitled)"),
-    summary = node.path("summary").takeIf { it.isTextual }?.asText(),
-    articleIds = node.path("articleIds").takeIf { it.isArray }?.map { it.asText() } ?: emptyList(),
-    excerpts = node.path("excerpts").takeIf { it.isArray }?.map(::detailExcerpt) ?: emptyList(),
-    scores = detailScores(node.path("scores")),
-    delta = node.path("delta").takeIf { it.isTextual }?.asText(),
-)
-
-private fun detailExcerpt(node: JsonNode): EditionExcerptJson = EditionExcerptJson(
-    articleId = node.path("articleId").asText(""),
-    title = node.path("title").asText("(untitled)"),
-    text = node.path("text").asText(""),
-    score = node.path("score").takeIf { it.isNumber }?.asDouble()?.takeIf { it.isFinite() },
-)
-
-private fun detailScores(node: JsonNode): EditionSectionScoresJson? {
-    if (!node.path("worthy").isNumber || !node.path("interest").isNumber) return null
-    return EditionSectionScoresJson(
-        node.path("worthy").asDouble(),
-        node.path("interest").asDouble(),
-        node.path("newness").takeIf { it.isNumber }?.asDouble(),
-        node.path("popularity").takeIf { it.isNumber }?.asDouble(),
-    )
-}
-
-/** Stored K1 tiers when present, recomputed from sections for legacy bodies. */
-private fun detailTiers(node: JsonNode?, sections: List<EditionSectionJson>): EditionTiersJson =
-    if (node != null && node.isObject) parseTiersJson(node) else EditionTiering.tiersFor(sections)
-
-private fun EditionEntity.toMeta(): EditionMetaJson = EditionMetaJson(
-    id = id,
-    status = status,
-    windowHours = windowHoursOf(this),
-    generatedAt = createdAt.toEpochMilli(),
-    createdAt = createdAt.toEpochMilli(),
-    model = model,
-)
