@@ -44,4 +44,4 @@ The JSON API and poller are `apps/times-up/api` — see its `AGENTS.md`.
 
 - API or schema changes need assertions in the `apps/times-up/api` tests.
 - Changes under `src/services/` or `src/db/` need assertions in the matching
-  `scripts/smoke.ts` or `scripts/db-smoke.ts`.
+  `scripts/smoke.ts` or `scripts/db/db-smoke.ts`.
