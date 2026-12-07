@@ -8,7 +8,7 @@ import timesupapi.articles.ArticleListQuery
 import timesupapi.articles.ArticleScope
 import timesupapi.articles.ArticleSort
 import timesupapi.articles.ArticleStateRepo
-import timesupapi.articles.articleSpec
+import timesupapi.articles.DefaultArticleFilter
 import timesupapi.articles.parseSearchQueryText
 import timesupapi.articles.toJson
 import timesupapi.boards.SavedSearchEntity
@@ -43,7 +43,7 @@ class AlertService(
     private fun groupFor(userId: UUID, row: SavedSearchEntity): AlertGroup? {
         val parsed = parseSearchQueryText(row.query)
         if (parsed.tokens.isEmpty() && !parsed.hasEnforceableOperator()) return null
-        val spec = articleSpec(userId, scopeOf(row), true, ArticleSort.NEWEST, null, null, parsed)
+        val spec = DefaultArticleFilter.spec(userId, scopeOf(row), true, ArticleSort.NEWEST, null, null, parsed)
         val rows = listQuery.findAll(spec, PageRequest.of(0, PER_ALERT, Sort.by("publishedAt").descending()))
         val stateMap = states.findByUserIdAndArticleIdIn(userId, rows.map { it.id }).associateBy { it.articleId }
         val hits = rows.map { it.toJson(stateMap[it.id]) }

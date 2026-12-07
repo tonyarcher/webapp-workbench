@@ -15,7 +15,7 @@ import timesupapi.articles.ArticleScoreRepo
 import timesupapi.articles.ArticleSort
 import timesupapi.articles.ArticleStateEntity
 import timesupapi.articles.ArticleStateRepo
-import timesupapi.articles.articleSpec
+import timesupapi.articles.DefaultArticleFilter
 import timesupapi.editions.affinityKeys
 import timesupapi.feeds.AffinityId
 import timesupapi.feeds.AffinityRepo
@@ -68,8 +68,14 @@ class FrontPageService(
      * final [persistScores] write is transactional.
      */
     fun frontPage(userId: UUID, sinceMs: Long?, unreadOnly: Boolean, limit: Int): List<ScoredArticle> {
-        val windowStart = sinceMs ?: Instant.now().minus(Duration.ofDays(DEFAULT_WINDOW_DAYS)).toEpochMilli()
-        val spec = articleSpec(userId, ArticleScope.All, unreadOnly, ArticleSort.NEWEST, null, windowStart)
+        val spec = DefaultArticleFilter.spec(
+            userId,
+            ArticleScope.All,
+            unreadOnly,
+            ArticleSort.NEWEST,
+            null,
+            sinceMs ?: Instant.now().minus(Duration.ofDays(DEFAULT_WINDOW_DAYS)).toEpochMilli(),
+        )
         val sort = Sort.by("publishedAt").descending().and(Sort.by("id").descending())
         val candidates = articles.findAll(spec, PageRequest.of(0, FRONT_PAGE_MAX_ROWS, sort))
         if (candidates.isEmpty()) return emptyList()
