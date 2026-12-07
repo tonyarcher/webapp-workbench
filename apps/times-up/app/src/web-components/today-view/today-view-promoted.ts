@@ -1,7 +1,8 @@
-import { fetchLane, type LaneRow } from '../../services/api-interests';
+import { type LaneRow } from '../../services/api-interests';
 import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import { element } from './today-view-dom';
 import { articleDetailApi } from '../../services/api';
+import { interestsApi } from '../../services/api-interests';
 
 export class TodayPromotedController {
     private rows: LaneRow[] = [];
@@ -20,7 +21,8 @@ export class TodayPromotedController {
     }
 
     async load(): Promise<LaneRow[]> {
-        this.rows = await fetchLane()
+        this.rows = await interestsApi
+            .lane()
             .then((lane) => lane.rows)
             .catch(() => []);
         return this.rows;

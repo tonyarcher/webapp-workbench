@@ -1,6 +1,4 @@
-import { API_VERSION, API_VERSION_HEADER, AuthError, authedFetch, errorMessage } from './api-client';
-
-const UNAUTHORIZED_STATUS = 401;
+import { ApiDomain } from './api-domain';
 
 export interface InterestJson {
     id: string;
@@ -139,13 +137,6 @@ export interface LaneResult {
     rows: LaneRow[];
 }
 
-export async function fetchInterests(): Promise<InterestJson[]> {
-    const res = await authedFetch('/interests');
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as InterestJson[];
-}
-
 export interface InterestReportRow {
     kind: string;
     label: string;
@@ -195,220 +186,121 @@ export interface InterestEdit {
     kind?: string | undefined;
 }
 
-export async function editInterest(id: string, changes: InterestEdit): Promise<boolean> {
-    const res = await authedFetch('/interests/edit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
-        body: JSON.stringify({ id, ...changes }),
-    });
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return ((await res.json()) as { ok?: boolean }).ok === true;
+const DEFAULT_ACTIONS_LIMIT = 20;
+
+/** Interests, their sources, and the import batches that learn them. */
+export class InterestsApi extends ApiDomain {
+    list(): Promise<InterestJson[]> {
+        return this.get('/interests');
+    }
+
+    async edit(id: string, changes: InterestEdit): Promise<boolean> {
+        const res = await this.post<{ ok?: boolean }>('/interests/edit', { id, ...changes });
+        return res.ok === true;
+    }
+
+    async add(kind: string, label: string): Promise<string | null> {
+        const res = await this.post<{ id?: string | null }>('/interests/add', { kind, label });
+        return typeof res.id === 'string' ? res.id : null;
+    }
+
+    async forget(id: string, reason: string): Promise<boolean> {
+        const res = await this.post<{ ok?: boolean }>('/interests/forget', { id, reason });
+        return res.ok === true;
+    }
+
+    async merge(id: string, targetId: string): Promise<boolean> {
+        const res = await this.post<{ ok?: boolean }>('/interests/merge', { id, targetId });
+        return res.ok === true;
+    }
+
+    report(): Promise<InterestImportReport> {
+        return this.get('/interests/report');
+    }
+
+    reportText(): Promise<string> {
+        return this.text('/interests/report.txt');
+    }
+
+    importReport(report: InterestImportReport, overwrite = false): Promise<InterestReportImportResult> {
+        const query = overwrite ? '?overwrite=true' : '';
+        return this.post(`/interests/import/report${query}`, report);
+    }
+
+    actions(limit = DEFAULT_ACTIONS_LIMIT): Promise<InterestAction[]> {
+        return this.get(`/interests/actions?limit=${limit}`);
+    }
+
+    sources(): Promise<InterestSourceJson[]> {
+        return this.get('/interests/sources');
+    }
+
+    private postImport(path: string, topics: string, sources: string, signal?: AbortSignal): Promise<ImportResult> {
+        return this.post(path, { topics, sources }, signal ? { signal } : undefined);
+    }
+
+    /** Parse and review only; the API writes nothing. */
+    previewImport(topics: string, sources: string): Promise<ImportResult> {
+        return this.postImport('/interests/import/preview', topics, sources);
+    }
+
+    /** Apply the reviewed lists; exact re-imports return applied=false. */
+    import(topics: string, sources: string, signal?: AbortSignal): Promise<ImportResult> {
+        return this.postImport('/interests/import', topics, sources, signal);
+    }
+
+    batch(batchId: string): Promise<ImportBatchStatus> {
+        return this.get(`/interests/import/${encodeURIComponent(batchId)}`);
+    }
+
+    batchResults(batchId: string): Promise<ImportCandidateJson[]> {
+        return this.get(`/interests/import/${encodeURIComponent(batchId)}/results`);
+    }
+
+    async cancelBatch(batchId: string): Promise<boolean> {
+        const res = await this.post<{ ok?: boolean }>(`/interests/import/${encodeURIComponent(batchId)}/cancel`);
+        return res.ok === true;
+    }
+
+    sourceCandidates(sourceId: string): Promise<SourceCandidateResponse> {
+        return this.post(`/interests/sources/${encodeURIComponent(sourceId)}/candidates`);
+    }
+
+    approvalPreview(sourceId: string, feedUrl: string, title: string): Promise<SourceApprovalPreview> {
+        return this.post(`/interests/sources/${encodeURIComponent(sourceId)}/approval-preview`, { feedUrl, title });
+    }
+
+    approveSource(sourceId: string, feedUrl: string, title: string): Promise<SourceApprovalResult> {
+        return this.post(`/interests/sources/${encodeURIComponent(sourceId)}/approve`, {
+            feedUrl,
+            title,
+            confirm: 'approve',
+        });
+    }
+
+    async undoApproval(approvalId: string): Promise<boolean> {
+        const res = await this.post<{ undone?: boolean }>(
+            `/interests/sources/approvals/${encodeURIComponent(approvalId)}/undo`,
+        );
+        return res.undone === true;
+    }
+
+    sourcePicks(): Promise<SourcePick[]> {
+        return this.get('/interests/source-picks');
+    }
+
+    wirePicks(): Promise<WirePick[]> {
+        return this.get('/interests/wire-picks');
+    }
+
+    lane(): Promise<LaneResult> {
+        return this.get('/interests/lane');
+    }
+
+    async feedback(interestKey: string, action: string): Promise<number> {
+        const res = await this.post<{ newWeight: number }>('/interests/feedback', { interestKey, action });
+        return res.newWeight;
+    }
 }
 
-export async function addInterest(kind: string, label: string): Promise<string | null> {
-    const res = await authedFetch('/interests/add', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
-        body: JSON.stringify({ kind, label }),
-    });
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    const id = ((await res.json()) as { id?: string | null }).id;
-    return typeof id === 'string' ? id : null;
-}
-
-export async function forgetInterest(id: string, reason: string): Promise<boolean> {
-    const res = await authedFetch('/interests/forget', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
-        body: JSON.stringify({ id, reason }),
-    });
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return ((await res.json()) as { ok?: boolean }).ok === true;
-}
-
-export async function mergeInterests(id: string, targetId: string): Promise<boolean> {
-    const res = await authedFetch('/interests/merge', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
-        body: JSON.stringify({ id, targetId }),
-    });
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return ((await res.json()) as { ok?: boolean }).ok === true;
-}
-
-export async function fetchInterestReport(): Promise<InterestImportReport> {
-    const res = await authedFetch('/interests/report');
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as InterestImportReport;
-}
-
-export async function fetchInterestReportText(): Promise<string> {
-    const res = await authedFetch('/interests/report.txt');
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return res.text();
-}
-
-export async function importInterestReport(
-    report: InterestImportReport,
-    overwrite = false,
-): Promise<InterestReportImportResult> {
-    const query = overwrite ? '?overwrite=true' : '';
-    const res = await authedFetch(`/interests/import/report${query}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
-        body: JSON.stringify(report),
-    });
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as InterestReportImportResult;
-}
-
-export async function fetchInterestActions(limit = 20): Promise<InterestAction[]> {
-    const res = await authedFetch(`/interests/actions?limit=${limit}`);
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as InterestAction[];
-}
-
-export async function fetchInterestSources(): Promise<InterestSourceJson[]> {
-    const res = await authedFetch('/interests/sources');
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as InterestSourceJson[];
-}
-
-async function postImport(path: string, topics: string, sources: string, signal?: AbortSignal): Promise<ImportResult> {
-    const res = await authedFetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
-        body: JSON.stringify({ topics, sources }),
-        ...(signal ? { signal } : {}),
-    });
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as ImportResult;
-}
-
-/** Parse and review only; the API writes nothing. */
-export function previewInterests(topics: string, sources: string): Promise<ImportResult> {
-    return postImport('/interests/import/preview', topics, sources);
-}
-
-/** Apply the reviewed lists; exact re-imports return applied=false. */
-export function importInterests(topics: string, sources: string, signal?: AbortSignal): Promise<ImportResult> {
-    return postImport('/interests/import', topics, sources, signal);
-}
-
-export async function fetchImportBatch(batchId: string): Promise<ImportBatchStatus> {
-    const res = await authedFetch(`/interests/import/${encodeURIComponent(batchId)}`);
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as ImportBatchStatus;
-}
-
-export async function fetchImportBatchResults(batchId: string): Promise<ImportCandidateJson[]> {
-    const res = await authedFetch(`/interests/import/${encodeURIComponent(batchId)}/results`);
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as ImportCandidateJson[];
-}
-
-export async function cancelImportBatch(batchId: string): Promise<boolean> {
-    const res = await authedFetch(`/interests/import/${encodeURIComponent(batchId)}/cancel`, {
-        method: 'POST',
-        headers: { [API_VERSION_HEADER]: API_VERSION },
-    });
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return ((await res.json()) as { ok?: boolean }).ok === true;
-}
-
-export async function fetchSourceCandidates(sourceId: string): Promise<SourceCandidateResponse> {
-    const res = await authedFetch(`/interests/sources/${encodeURIComponent(sourceId)}/candidates`, {
-        method: 'POST',
-        headers: { [API_VERSION_HEADER]: API_VERSION },
-    });
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as SourceCandidateResponse;
-}
-
-export async function previewSourceApproval(
-    sourceId: string,
-    feedUrl: string,
-    title: string,
-): Promise<SourceApprovalPreview> {
-    const res = await authedFetch(`/interests/sources/${encodeURIComponent(sourceId)}/approval-preview`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
-        body: JSON.stringify({ feedUrl, title }),
-    });
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as SourceApprovalPreview;
-}
-
-export async function approveSourceFeed(
-    sourceId: string,
-    feedUrl: string,
-    title: string,
-): Promise<SourceApprovalResult> {
-    const res = await authedFetch(`/interests/sources/${encodeURIComponent(sourceId)}/approve`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
-        body: JSON.stringify({ feedUrl, title, confirm: 'approve' }),
-    });
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as SourceApprovalResult;
-}
-
-export async function undoSourceApproval(approvalId: string): Promise<boolean> {
-    const res = await authedFetch(`/interests/sources/approvals/${encodeURIComponent(approvalId)}/undo`, {
-        method: 'POST',
-        headers: { [API_VERSION_HEADER]: API_VERSION },
-    });
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    const json = (await res.json()) as { undone?: boolean };
-    return json.undone === true;
-}
-
-export async function fetchSourcePicks(): Promise<SourcePick[]> {
-    const res = await authedFetch('/interests/source-picks');
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as SourcePick[];
-}
-
-export async function fetchWirePicks(): Promise<WirePick[]> {
-    const res = await authedFetch('/interests/wire-picks');
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as WirePick[];
-}
-
-export async function fetchLane(): Promise<LaneResult> {
-    const res = await authedFetch('/interests/lane');
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    return (await res.json()) as LaneResult;
-}
-
-export async function postFeedback(interestKey: string, action: string): Promise<number> {
-    const res = await authedFetch('/interests/feedback', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', [API_VERSION_HEADER]: API_VERSION },
-        body: JSON.stringify({ interestKey, action }),
-    });
-    if (res.status === UNAUTHORIZED_STATUS) throw new AuthError();
-    if (!res.ok) throw new Error(await errorMessage(res));
-    const json = (await res.json()) as { newWeight: number };
-    return json.newWeight;
-}
+export const interestsApi = new InterestsApi();

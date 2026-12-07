@@ -1,12 +1,4 @@
-import {
-    addInterest,
-    cancelImportBatch,
-    fetchImportBatch,
-    fetchImportBatchResults,
-    importInterests,
-    type ImportBatchStatus,
-    type ImportCandidateJson,
-} from '../../services/api-interests';
+import { type ImportBatchStatus, type ImportCandidateJson } from '../../services/api-interests';
 import {
     buildInterestImportPayload,
     hasAcceptedInterestRows,
@@ -20,6 +12,7 @@ import {
 import { renderInterestReview } from './organize-interest-review';
 import { importBatchStatusText, renderImportBatchResults, renderImportBatchStatus } from './organize-import-status';
 import { element } from './organize-view-dom';
+import { interestsApi } from '../../services/api-interests';
 
 const INITIAL_POLL_DELAY_MS = 1_000;
 const MAX_POLL_DELAY_MS = 10_000;
@@ -249,7 +242,7 @@ async function applyReview(
     let queued = false;
     try {
         if (payload.topics || payload.sources) {
-            const result = await importInterests(payload.topics, payload.sources, controller.signal);
+            const result = await interestsApi.import(payload.topics, payload.sources, controller.signal);
             if (controller.signal.aborted || host.connected?.() === false) return;
             state.batchStatus = null;
             state.batchResults = null;
@@ -298,7 +291,7 @@ async function applyOverrides(
         if (signal.aborted) break;
         const kind = row.kind === 'topics' ? 'TOPIC' : 'SOURCE';
         try {
-            const id = await addInterest(kind, row.label);
+            const id = await interestsApi.add(kind, row.label);
             if (id) result.added += 1;
             else result.failed += 1;
         } catch {
@@ -346,7 +339,7 @@ function stopPolling(state: InterestImportState): void {
 async function pollOnce(host: InterestImportHost, state: InterestImportState, batchId: string): Promise<void> {
     state.pollTimer = null;
     try {
-        const [status, results] = await Promise.all([fetchImportBatch(batchId), fetchImportBatchResults(batchId)]);
+        const [status, results] = await Promise.all([interestsApi.batch(batchId), interestsApi.batchResults(batchId)]);
         if (host.connected?.() === false || state.queuedBatchId !== batchId) return;
         state.batchStatus = status;
         state.batchResults = results;
@@ -375,7 +368,7 @@ async function cancelBatch(
     status: ImportBatchStatus,
 ): Promise<void> {
     try {
-        const ok = await cancelImportBatch(status.id);
+        const ok = await interestsApi.cancelBatch(status.id);
         if (!ok || host.connected?.() === false) return;
         state.batchStatus = { ...status, state: 'stopped' };
         state.queuedBatchId = null;
@@ -388,7 +381,7 @@ async function cancelBatch(
 
 async function cancelQueuedBatch(host: InterestImportHost, state: InterestImportState, batchId: string): Promise<void> {
     try {
-        const ok = await cancelImportBatch(batchId);
+        const ok = await interestsApi.cancelBatch(batchId);
         if (!ok || host.connected?.() === false) return;
         state.queuedBatchId = null;
         stopPolling(state);

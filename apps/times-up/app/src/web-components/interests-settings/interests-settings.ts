@@ -1,11 +1,4 @@
 import {
-    fetchInterestActions,
-    fetchInterestReport,
-    fetchInterestReportText,
-    fetchLane,
-    importInterestReport,
-    fetchSourcePicks,
-    fetchWirePicks,
     type InterestAction,
     type InterestImportReport,
     type LaneResult,
@@ -14,10 +7,11 @@ import {
 } from '../../services/api-interests';
 import { safeHttpUrl } from '../../services/url';
 import { describeInterestImport, parseInterestReport } from '../../services/interest-report';
-import styles from './interests-settings.css?inline';
 import { renderInterestReport } from './interest-report-view';
-import './interest-editor';
+import styles from './interests-settings.css?inline';
 import { articleDetailApi } from '../../services/api';
+import './interest-editor';
+import { interestsApi } from '../../services/api-interests';
 
 function node<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -61,7 +55,7 @@ export class InterestsSettings extends HTMLElement {
 
     private async load(): Promise<void> {
         try {
-            this.sourcePicks = await fetchSourcePicks();
+            this.sourcePicks = await interestsApi.sourcePicks();
             void this.loadWirePicks();
         } catch {
             if (!this.isConnected) return;
@@ -72,7 +66,7 @@ export class InterestsSettings extends HTMLElement {
 
     private async loadWirePicks(): Promise<void> {
         try {
-            this.wirePicks = await fetchWirePicks();
+            this.wirePicks = await interestsApi.wirePicks();
         } catch {
             this.wirePicks = [];
         }
@@ -81,7 +75,7 @@ export class InterestsSettings extends HTMLElement {
 
     private async loadLane(): Promise<void> {
         try {
-            this.lane = await fetchLane();
+            this.lane = await interestsApi.lane();
         } catch {
             if (!this.isConnected) return;
             this.status = 'Failed to load promoted lane.';
@@ -109,7 +103,7 @@ export class InterestsSettings extends HTMLElement {
 
     private async loadActions(): Promise<void> {
         try {
-            const actions = await fetchInterestActions();
+            const actions = await interestsApi.actions();
             if (!this.isConnected) return;
             this.actions = actions;
         } catch {
@@ -120,7 +114,7 @@ export class InterestsSettings extends HTMLElement {
 
     private async loadReport(): Promise<void> {
         try {
-            const report = await fetchInterestReport();
+            const report = await interestsApi.report();
             if (!this.isConnected) return;
             this.report = report;
         } catch {
@@ -137,8 +131,8 @@ export class InterestsSettings extends HTMLElement {
         try {
             const body =
                 format === 'json'
-                    ? JSON.stringify(await fetchInterestReport(), null, 2)
-                    : await fetchInterestReportText();
+                    ? JSON.stringify(await interestsApi.report(), null, 2)
+                    : await interestsApi.reportText();
             if (!this.isConnected) return;
             const blob = new Blob([body], { type: format === 'json' ? 'application/json' : 'text/plain' });
             const url = URL.createObjectURL(blob);
@@ -170,7 +164,7 @@ export class InterestsSettings extends HTMLElement {
         try {
             const report = parseInterestReport(await file.text());
             if (!report) throw new Error('Invalid interest report');
-            const imported = await importInterestReport(report);
+            const imported = await interestsApi.importReport(report);
             if (!this.isConnected) return;
             this.status = describeInterestImport(imported);
             await this.loadReport();

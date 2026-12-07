@@ -1,14 +1,6 @@
-import {
-    addInterest,
-    editInterest,
-    fetchInterests,
-    fetchInterestSources,
-    forgetInterest,
-    mergeInterests,
-    type InterestJson,
-    type InterestSourceJson,
-} from '../../services/api-interests';
+import { type InterestJson, type InterestSourceJson } from '../../services/api-interests';
 import styles from './interest-editor.css?inline';
+import { interestsApi } from '../../services/api-interests';
 
 const KINDS = ['TOPIC', 'ENTITY', 'PLACE', 'SOURCE'] as const;
 
@@ -54,7 +46,10 @@ export class InterestEditor extends HTMLElement {
 
     private async load(): Promise<void> {
         try {
-            const [interests, sources] = await Promise.all([fetchInterests(), fetchInterestSources().catch(() => [])]);
+            const [interests, sources] = await Promise.all([
+                interestsApi.list(),
+                interestsApi.sources().catch(() => []),
+            ]);
             if (!this.isConnected) return;
             this.interests = interests;
             this.sources = new Map(sources.map((source) => [source.key, source]));
@@ -92,7 +87,7 @@ export class InterestEditor extends HTMLElement {
             return;
         }
         await this.run(async () => {
-            await editInterest(draft.id, {
+            await interestsApi.edit(draft.id, {
                 label: draft.label.trim(),
                 weight,
                 kind: draft.kind,
@@ -106,7 +101,7 @@ export class InterestEditor extends HTMLElement {
 
     private async toggle(interest: InterestJson, enabled: boolean): Promise<void> {
         await this.run(async () => {
-            await editInterest(interest.id, { enabled });
+            await interestsApi.edit(interest.id, { enabled });
             await this.load();
         });
     }
@@ -114,7 +109,7 @@ export class InterestEditor extends HTMLElement {
     private async add(): Promise<void> {
         if (!this.newLabel.trim()) return;
         await this.run(async () => {
-            await addInterest(this.newKind, this.newLabel.trim());
+            await interestsApi.add(this.newKind, this.newLabel.trim());
             this.newLabel = '';
             this.status = 'Interest added.';
             await this.load();
@@ -125,7 +120,7 @@ export class InterestEditor extends HTMLElement {
         const reason = window.prompt('Why are you forgetting this interest?');
         if (!reason?.trim()) return;
         await this.run(async () => {
-            await forgetInterest(interest.id, reason.trim());
+            await interestsApi.forget(interest.id, reason.trim());
             this.draft = null;
             this.status = 'Interest forgotten.';
             await this.load();
@@ -136,7 +131,7 @@ export class InterestEditor extends HTMLElement {
         const draft = this.draft;
         if (!draft?.targetId) return;
         await this.run(async () => {
-            await mergeInterests(draft.id, draft.targetId);
+            await interestsApi.merge(draft.id, draft.targetId);
             this.draft = null;
             this.status = 'Interests merged.';
             await this.load();

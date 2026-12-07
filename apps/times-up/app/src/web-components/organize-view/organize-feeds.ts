@@ -13,7 +13,6 @@ import {
     type FeedDuplicateGroupJson,
     type FeedPreviewJson,
 } from '../../services/api';
-import { fetchInterestReport, importInterestReport } from '../../services/api-interests';
 import { archiveToText, buildArchive, parseArchive } from '../../services/portable-export';
 import { importArchive, isArchiveFile } from '../../services/archive-import';
 import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
@@ -24,6 +23,7 @@ import { libraryApi } from '../../services/api';
 import { sourcesApi, articlesApi, feedsApi } from '../../services/api';
 import { bundlesApi } from '../../services/api';
 import { boardsApi } from '../../services/api';
+import { interestsApi } from '../../services/api-interests';
 
 const MAX_STARRED_PAGES = 20;
 const MAX_BUNDLE_FEEDS_SHOWN = 8;
@@ -261,7 +261,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
                     createSavedSearch,
                     setSavedSearchAlert,
                     saveMuteRules,
-                    importInterestReport,
+                    importInterestReport: (report) => interestsApi.importReport(report),
                     starArticles: async (ids) => {
                         await articlesApi.updateState(ids.map((id) => ({ id, starred: true })));
                     },
@@ -322,7 +322,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
             } else {
                 const [lib, interestReport, boards, starred] = await Promise.all([
                     fetchLibrary(),
-                    fetchInterestReport(),
+                    interestsApi.report(),
                     boardsApi.list(),
                     fetchAllStarredArticles(),
                 ]);
