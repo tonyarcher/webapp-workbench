@@ -22,6 +22,7 @@ import {
     handleEndDrag,
     handleFeedMove,
     handleFolderReorder,
+    stopAutoScroll,
 } from './source-list-drag';
 import {
     dropFolderId,
@@ -426,7 +427,10 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
     onDragLeave(e: DragEvent) {
         const nav = this.shadowRoot?.querySelector('.nav');
         const related = e.relatedTarget as Node | null;
-        if (!nav || !nav.contains(related)) this.clearDragOver();
+        if (!nav || !nav.contains(related)) {
+            stopAutoScroll();
+            this.clearDragOver();
+        }
     }
 
     private clearDragOver() {

@@ -2,6 +2,8 @@ import { moveFeed, reorderFolders, reorderSavedSearches } from '../../mutations'
 import type { Feed } from '../../types';
 
 interface DragHost {
+    /** Element lifetime: a route change mid-drag must not leave the scroll loop running. */
+    isConnected?: boolean;
     dragging: { kind: 'folder' | 'feed' | 'savedSearch' | 'interesting' | 'view'; id: string } | null;
     dragPosition: 'before' | 'after' | null;
     dragTargetEl: HTMLElement | null;
@@ -14,6 +16,76 @@ interface DragHost {
 }
 
 export type DragKind = NonNullable<DragHost['dragging']>['kind'];
+
+const AUTO_SCROLL_EDGE_PX = 56;
+const AUTO_SCROLL_MAX_STEP_PX = 18;
+const AUTO_SCROLL_MIN_STEP_PX = 3;
+
+/**
+ * Pixels to scroll this frame from how deep the pointer is in an edge zone.
+ * Negative scrolls up, positive down, zero in the middle. Speed ramps with
+ * depth so a small pull near the edge moves slowly and a pull past it moves
+ * fast, which is what makes a long drag controllable.
+ */
+export function autoScrollStep(pointerY: number, top: number, bottom: number): number {
+    if (pointerY < top + AUTO_SCROLL_EDGE_PX) return -stepFor(top + AUTO_SCROLL_EDGE_PX - pointerY);
+    if (pointerY > bottom - AUTO_SCROLL_EDGE_PX) return stepFor(pointerY - (bottom - AUTO_SCROLL_EDGE_PX));
+    return 0;
+}
+
+function stepFor(depth: number): number {
+    const ratio = Math.min(Math.max(depth, 0), AUTO_SCROLL_EDGE_PX) / AUTO_SCROLL_EDGE_PX;
+    return Math.round(AUTO_SCROLL_MIN_STEP_PX + ratio * (AUTO_SCROLL_MAX_STEP_PX - AUTO_SCROLL_MIN_STEP_PX));
+}
+
+interface AutoScrollState {
+    frame: number | null;
+    x: number;
+    y: number;
+}
+
+const autoScroll: AutoScrollState = { frame: null, x: 0, y: 0 };
+
+function navOf(host: DragHost): HTMLElement | null {
+    return (host.shadowRoot?.querySelector('.nav') as HTMLElement | null) ?? null;
+}
+
+/** The nearest ancestor that actually scrolls; the nav itself may not. */
+function scrollContainerOf(host: DragHost): HTMLElement | null {
+    for (let node = navOf(host); node; node = node.parentElement) {
+        if (node.scrollHeight > node.clientHeight + 1) return node;
+    }
+    return navOf(host);
+}
+
+function startAutoScroll(host: DragHost): void {
+    if (autoScroll.frame !== null || typeof requestAnimationFrame === 'undefined') return;
+    const tick = (): void => {
+        const container = host.dragging && host.isConnected !== false ? scrollContainerOf(host) : null;
+        if (!container) {
+            stopAutoScroll();
+            return;
+        }
+        const rect = container.getBoundingClientRect();
+        const step = autoScrollStep(autoScroll.y, rect.top, rect.bottom);
+        const before = container.scrollTop;
+        container.scrollTop += step;
+        if (container.scrollTop !== before) retarget(host);
+        autoScroll.frame = requestAnimationFrame(tick);
+    };
+    autoScroll.frame = requestAnimationFrame(tick);
+}
+
+export function stopAutoScroll(): void {
+    if (autoScroll.frame === null) return;
+    if (typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(autoScroll.frame);
+    autoScroll.frame = null;
+}
+
+function retarget(host: DragHost): void {
+    const under = (host.shadowRoot?.elementFromPoint(autoScroll.x, autoScroll.y) as HTMLElement | null) ?? null;
+    applyTarget(host, under, autoScroll.y);
+}
 
 export function lineSide(row: HTMLElement, clientY: number): 'before' | 'after' | null {
     const rect = row.getBoundingClientRect();
@@ -35,48 +107,63 @@ function clearLine(target: HTMLElement | null): void {
     target?.classList.remove('drop-before', 'drop-after');
 }
 
-export function handleDragOver(host: DragHost & { shadowRoot: ShadowRoot | null }, e: DragEvent) {
-    if (!host.dragging) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    const kind = host.dragging.kind;
-    const selector =
-        kind === 'feed'
-            ? '[data-folder-id], [data-feed-id], [data-no-folder]'
-            : kind === 'folder'
-              ? '[data-folder-id]'
-              : kind === 'savedSearch'
-                ? '[data-saved-search-id]'
-                : kind === 'view'
-                  ? '[data-view-id]'
-                  : '[data-interesting-id]';
-    const target =
-        (e.target as HTMLElement).closest<HTMLElement>(selector) ??
-        (host.shadowRoot?.querySelector('.nav') as HTMLElement | null);
+function selectorFor(kind: DragKind): string {
+    if (kind === 'feed') return '[data-folder-id], [data-feed-id], [data-no-folder]';
+    if (kind === 'folder') return '[data-folder-id]';
+    if (kind === 'savedSearch') return '[data-saved-search-id]';
+    if (kind === 'view') return '[data-view-id]';
+    return '[data-interesting-id]';
+}
+
+/** First or last row when the pointer is in the nav's padding, so an edge drop still lands. */
+function edgeRow(nav: HTMLElement, selector: string, clientY: number): HTMLElement | null {
+    const rows = [...nav.querySelectorAll<HTMLElement>(selector)];
+    if (rows.length === 0) return null;
+    const rect = nav.getBoundingClientRect();
+    return clientY < rect.top + rect.height / 2 ? rows[0]! : rows[rows.length - 1]!;
+}
+
+function applyTarget(host: DragHost, raw: HTMLElement | null, clientY: number): void {
+    const kind = host.dragging?.kind;
+    if (!kind) return;
+    const nav = navOf(host);
+    const selector = selectorFor(kind);
+    let target = raw?.closest<HTMLElement>(selector) ?? nav;
+    if (target === nav && nav) target = edgeRow(nav, selector, clientY) ?? nav;
     const ordered = kind === 'view' || kind === 'interesting' || kind === 'savedSearch';
-    const side = ordered && target?.hasAttribute('data-view-id') === true ? lineSide(target, e.clientY) : null;
+    const side = ordered && target?.hasAttribute('data-view-id') === true ? lineSide(target, clientY) : null;
     const interestingSide =
-        ordered && target?.hasAttribute('data-interesting-id') === true ? lineSide(target, e.clientY) : null;
+        ordered && target?.hasAttribute('data-interesting-id') === true ? lineSide(target, clientY) : null;
     const savedSide =
-        ordered && target?.hasAttribute('data-saved-search-id') === true ? lineSide(target, e.clientY) : null;
+        ordered && target?.hasAttribute('data-saved-search-id') === true ? lineSide(target, clientY) : null;
     const position = side ?? interestingSide ?? savedSide;
     if (host.dragTargetEl !== target) {
         host.dragTargetEl?.classList.remove('drag-over');
         clearLine(host.dragTargetEl);
         host.dragTargetEl = target;
         host.dragPosition = position;
-        if (position && target && target !== host.shadowRoot?.querySelector('.nav')) {
+        if (position && target && target !== nav) {
             target.classList.add(position === 'before' ? 'drop-before' : 'drop-after');
         } else {
             host.dragTargetEl?.classList.add('drag-over');
         }
-    } else if (ordered && target && target !== host.shadowRoot?.querySelector('.nav')) {
+    } else if (ordered && target && target !== nav) {
         if (host.dragPosition !== position) {
             clearLine(target);
             host.dragPosition = position;
             if (position) target.classList.add(position === 'before' ? 'drop-before' : 'drop-after');
         }
     }
+}
+
+export function handleDragOver(host: DragHost & { shadowRoot: ShadowRoot | null }, e: DragEvent) {
+    if (!host.dragging) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    autoScroll.x = e.clientX;
+    autoScroll.y = e.clientY;
+    startAutoScroll(host);
+    applyTarget(host, e.target as HTMLElement, e.clientY);
 }
 
 export function handleDragLeave(
@@ -90,10 +177,12 @@ export function handleDragLeave(
         clearLine(host.dragTargetEl);
         host.dragTargetEl = null;
         host.dragPosition = null;
+        stopAutoScroll();
     }
 }
 
 export function handleClearDragOver(host: DragHost) {
+    stopAutoScroll();
     host.dragTargetEl?.classList.remove('drag-over');
     clearLine(host.dragTargetEl);
     host.dragTargetEl = null;
