@@ -1,3 +1,4 @@
+import { articlesApi } from './api';
 /**
  * Explicit likes as the seed for the Interesting model.
  *
@@ -10,7 +11,6 @@
  * One cached search request (`is:starred`) covers every folder. A failed fetch
  * keeps the previous list, so ranking still runs offline and on a cold start.
  */
-import { fetchArticlesPage } from './api';
 
 const FIVE_MINUTES_MS = 300_000;
 
@@ -80,7 +80,7 @@ export function createStarredLoader(
 }
 
 async function fetchStarredSeeds(): Promise<StarredSeed[]> {
-    const page = await fetchArticlesPage({ q: 'is:starred', limit: STARRED_LIMIT });
+    const page = await articlesApi.page({ q: 'is:starred', limit: STARRED_LIMIT });
     return page.items.map((article) => ({ title: article.title }));
 }
 

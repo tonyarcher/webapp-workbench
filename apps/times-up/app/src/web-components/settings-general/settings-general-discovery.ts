@@ -1,5 +1,6 @@
-import { addFeed, discoverFeeds, type DiscoveredFeed } from '../../services/api';
+import { type DiscoveredFeed } from '../../services/api';
 import { invalidateLibrary } from '../../query';
+import { feedsApi, sourcesApi } from '../../services/api';
 
 /** State and setters the discovery handlers need from the settings panel. */
 export interface DiscoveryHost {
@@ -31,7 +32,7 @@ export async function discoverSite(host: DiscoveryHost): Promise<void> {
     }
     host.discoverBusy = true;
     try {
-        const result = await discoverFeeds(url);
+        const result = await sourcesApi.discover(url);
         host.discovered = result.feeds;
         host.discoverStatus = result.feeds.length
             ? `${result.feeds.length} feeds found on ${result.siteTitle ?? url}.`
@@ -49,7 +50,7 @@ export async function discoverSite(host: DiscoveryHost): Promise<void> {
 export async function subscribeToFeed(host: DiscoveryHost, feed: DiscoveredFeed): Promise<void> {
     host.discoverBusy = true;
     try {
-        await addFeed(feed.url);
+        await feedsApi.add(feed.url);
         await invalidateLibrary();
         host.status = `Following ${feed.title}.`;
         host.statusError = false;

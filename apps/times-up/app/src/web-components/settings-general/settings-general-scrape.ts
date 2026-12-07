@@ -1,5 +1,6 @@
-import { addScrapeSource, previewScrape, type ScrapePreview } from '../../services/api';
+import { type ScrapePreview } from '../../services/api';
 import { invalidateLibrary } from '../../query';
+import { sourcesApi } from '../../services/api';
 
 /** State and setters the scrape picker needs from the settings panel. */
 export interface ScrapeHost {
@@ -43,7 +44,7 @@ export async function previewPage(host: ScrapeHost): Promise<void> {
     }
     host.scrapeBusy = true;
     try {
-        const result = await previewScrape(url, selector);
+        const result = await sourcesApi.preview(url, selector);
         host.scrapePreview = result;
         const first = result.strategies[0];
         host.scrapeStrategyId = first?.id ?? '';
@@ -85,7 +86,7 @@ export async function followPage(host: ScrapeHost): Promise<void> {
     host.scrapeBusy = true;
     try {
         const strategy = host.scrapePreview?.strategies.find((entry) => entry.id === host.scrapeStrategyId);
-        await addScrapeSource(url, strategy?.selector ?? selector, host.scrapeSelected);
+        await sourcesApi.add(url, strategy?.selector ?? selector, host.scrapeSelected);
         await invalidateLibrary();
         host.cancelScrape();
         host.status = `Following ${url}.`;

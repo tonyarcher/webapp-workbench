@@ -10,12 +10,10 @@ import {
 import {
     addToBoard,
     createBoard,
-    fetchArticlesPage,
     fetchBoardEntries,
     fetchBoards,
     migrateLibrary,
     setBoardNote,
-    updateArticleState,
 } from '../../services/api';
 import { fetchInterestReport, importInterestReport } from '../../services/api-interests';
 import { describeInterestImport, parseInterestReport } from '../../services/interest-report';
@@ -29,6 +27,7 @@ import { archiveToText, buildArchive, parseArchive } from '../../services/portab
 import { importArchive, isArchiveFile } from '../../services/archive-import';
 import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
 import { libraryApi } from '../../services/api';
+import { articlesApi } from '../../services/api';
 
 const MAX_STARRED_PAGES = 20;
 const KB_BYTES = 1024;
@@ -50,7 +49,7 @@ async function fetchAllStarredArticles() {
     }> = [];
     let cursor: string | undefined;
     for (let i = 0; i < MAX_STARRED_PAGES; i++) {
-        const page = await fetchArticlesPage({ q: 'is:starred', limit: 200, ...(cursor ? { cursor } : {}) });
+        const page = await articlesApi.page({ q: 'is:starred', limit: 200, ...(cursor ? { cursor } : {}) });
         for (const a of page.items)
             out.push({
                 articleId: a.id,
@@ -179,7 +178,7 @@ export async function importFile(host: FeedsHost, event: Event): Promise<void> {
                 saveMuteRules,
                 importInterestReport,
                 starArticles: async (ids) => {
-                    await updateArticleState(ids.map((id) => ({ id, starred: true })));
+                    await articlesApi.updateState(ids.map((id) => ({ id, starred: true })));
                 },
                 createBoard,
                 addToBoard: async (boardId, articleId) => {

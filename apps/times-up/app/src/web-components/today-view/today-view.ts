@@ -1,4 +1,3 @@
-import { fetchArticlesPage } from '../../services/api';
 import { fetchLibrary, fetchSavedArticlesList } from '../../query';
 import { fetchArticleExcerpt } from '../../services/api-excerpts';
 import { safeHttpUrl } from '../../services/parser';
@@ -29,6 +28,7 @@ import {
 } from './today-view-actions';
 import { chevronIcon, cleanSummary, element, updateExpandHandle } from './today-view-dom';
 import styles from './today-view.css?inline';
+import { articlesApi } from '../../services/api';
 
 /** Today's Feedly-shaped view: one capped section per folder, newest first. */
 export class TodayView extends HTMLElement {
@@ -105,7 +105,7 @@ export class TodayView extends HTMLElement {
         try {
             const [library, page, saved] = await Promise.all([
                 fetchLibrary(),
-                fetchArticlesPage({ since: this.clock.today.getTime(), sort: 'newest', limit: 10_000 }),
+                articlesApi.page({ since: this.clock.today.getTime(), sort: 'newest', limit: 10_000 }),
                 fetchSavedArticlesList().catch(() => []),
                 this.promoted.load(),
             ]);

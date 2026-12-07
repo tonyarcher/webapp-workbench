@@ -1,4 +1,3 @@
-import { fetchArticlesPage } from '../../services/api';
 import { mergeStarredWordMap, selectInteresting } from '../../services/interesting-words';
 import { loadInterestingStrictness, loadWordMap, loadWordMapIds } from '../../services/interesting-settings';
 import { loadStarredTitles, type StarredSeed } from '../../services/interesting-starred';
@@ -7,6 +6,7 @@ import { saveInterestingCount } from '../../services/interesting-counts';
 import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../../services/mute-rules';
 import { needScore } from '../../services/ranking';
 import type { Article, ArticleSort, Feed, View } from '../../types';
+import { articlesApi } from '../../services/api';
 
 /** Bounded newest batch the ✨ Interesting folder view ranks at once. */
 export const INTERESTING_BATCH = 200;
@@ -109,7 +109,7 @@ export async function loadInterestingBatchAction(host: InterestingHost, gen: num
     // Likes come from the cached global search in parallel: the model must see
     // older likes even when they fall outside this folder's recent batch.
     const [res, starred] = await Promise.all([
-        fetchArticlesPage({
+        articlesApi.page({
             scope: `folder:${host.view.id}`,
             sort: 'newest',
             limit: INTERESTING_BATCH,
