@@ -4,9 +4,9 @@
  * interesting-settings: validated loads, silent saves, defaults on anything
  * unexpected. No API changes — the order never leaves the browser.
  *
- * All and Today render in a pinned group above Interesting; every other view
- * renders below the feed tree. Dragging reorders within a group only, so a
- * drop can never strand a view in the other group.
+ * All and Today render in a pinned group above Interesting by default; every
+ * other view renders below the feed tree. A drag may cross that block, so the
+ * groups are a starting layout rather than a fence.
  */
 
 import { scheduleSettingsPush } from './settings-push';
@@ -108,20 +108,9 @@ export function moveViewKey(
     targetId: string | null,
     position: 'before' | 'after' | null = null,
 ): string[] {
-    if (targetId === draggedId) return [...current];
-    const draggedTop = TOP_VIEW_KEYS.includes(draggedId);
-    const inDraggedGroup = (key: string): boolean => TOP_VIEW_KEYS.includes(key) === draggedTop;
-    const group = current.filter(inDraggedGroup);
-    const from = group.indexOf(draggedId);
-    if (from < 0) return [...current];
-    group.splice(from, 1);
-    if (targetId && group.includes(targetId)) {
-        const at = group.indexOf(targetId) + (position === 'after' ? 1 : 0);
-        group.splice(at, 0, draggedId);
-    } else {
-        group.push(draggedId);
-    }
-    const top = draggedTop ? group : current.filter((key) => TOP_VIEW_KEYS.includes(key));
-    const rest = draggedTop ? current.filter((key) => !TOP_VIEW_KEYS.includes(key)) : group;
-    return [...top, ...rest];
+    if (targetId === draggedId || !current.includes(draggedId)) return [...current];
+    const ids = current.filter((id) => id !== draggedId);
+    const at = targetId ? ids.indexOf(targetId) : -1;
+    ids.splice(at < 0 ? ids.length : at + (position === 'after' ? 1 : 0), 0, draggedId);
+    return ids;
 }

@@ -5,7 +5,7 @@ import { deleteFolder, renameFolder, reorderFolders, setFeedFolderMembership } f
 import { addFolder } from '../../services/api';
 import type { Feed, Folder } from '../../types';
 import { anchorFromEvent, syncMenuPopover, type MenuAnchor } from '../menu-popover';
-import { movedFolderOrder } from './organize-view-helpers';
+import { OrganizeViewBase } from './organize-view-base';
 import { renderFeedTools, clearFeedTools } from './organize-feeds';
 import {
     clearInterestImportState,
@@ -16,7 +16,7 @@ import {
 import styles from './organize-view.css?inline';
 import interestImportStyles from './organize-interest-import.css?inline';
 
-export class OrganizeView extends HTMLElement {
+export class OrganizeView extends OrganizeViewBase {
     private folders: Folder[] = [];
     private feeds: Feed[] = [];
     private root: HTMLDivElement | null = null;
@@ -147,7 +147,7 @@ export class OrganizeView extends HTMLElement {
 
     private async onReorder(index: number, delta: -1 | 1) {
         const ids = this.folders.map((f) => f.id);
-        const next = movedFolderOrder(ids, index, delta);
+        const next = this.movedFolderOrder(ids, index, delta);
         if (next.join('\0') === ids.join('\0')) return;
         try {
             await reorderFolders(next);

@@ -1,4 +1,3 @@
-import { restViewKeys, topViewKeys } from '../../services/views-order';
 import type { View } from '../../types';
 import { append, el } from './source-list-dom';
 import { openTodayMenuAction } from './source-list-menus';
@@ -76,16 +75,9 @@ function viewRow(host: SourceListRenderHost, key: string): HTMLElement {
     return row;
 }
 
-/** All and Today in stored order, pinned above Interesting. */
-export function renderTopViews(host: SourceListRenderHost, order: string[]): DocumentFragment {
+/** Every static view in stored order, above the Interesting block. */
+export function renderViews(host: SourceListRenderHost, order: string[]): DocumentFragment {
     const fragment = document.createDocumentFragment();
-    for (const key of topViewKeys(order)) fragment.appendChild(viewRow(host, key));
-    return fragment;
-}
-
-/** Every other static view in stored order, below the feed tree. */
-export function renderRestViews(host: SourceListRenderHost, order: string[]): DocumentFragment {
-    const fragment = document.createDocumentFragment();
-    for (const key of restViewKeys(order)) fragment.appendChild(viewRow(host, key));
+    for (const key of order) fragment.appendChild(viewRow(host, key));
     return fragment;
 }

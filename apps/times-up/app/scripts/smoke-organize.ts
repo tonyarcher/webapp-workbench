@@ -1,6 +1,6 @@
 // Folder order smoke: moving a folder in Organize must swap with its neighbour
 // and never invent a row or drift out of range.
-import { movedFolderOrder } from '../src/web-components/organize-view/organize-view-helpers';
+import { movedFolderOrder } from '../src/web-components/organize-view/organize-folder-order';
 import { assert } from './smoke-assert';
 
 const OUT_OF_RANGE_INDEX = 9;

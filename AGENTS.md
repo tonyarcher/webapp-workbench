@@ -183,6 +183,14 @@ as a hard ceiling, not a target. When an element grows, move handlers and DOM
 builders into sibling modules that take the element as a narrow host interface;
 do not split one cohesive template into unrelated files.
 
+Never solve the ceiling by compacting lines, and never create a `*-helpers.ts`
+grab bag. TypeScript interfaces cannot carry implementations, so the shared-host
+alternative is an abstract class with default methods (or a mixin):
+`class OrganizeView extends OrganizeViewBase`. Otherwise fold the function into
+the module that owns it, under a domain name (`source-list-drop.ts`,
+`organize-view-dom.ts`). Existing `*helper*` files are migration debt, not
+precedent.
+
 ### TypeScript
 
 - Strict on the set in `apps/stock-game/tsconfig.base.json`. Keep every workspace tsconfig on that set.

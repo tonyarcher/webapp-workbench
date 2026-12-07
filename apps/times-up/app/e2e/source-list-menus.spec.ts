@@ -3,6 +3,7 @@ import { test, expect, type Page, type Locator } from '@playwright/test';
 const AUTH_TOKEN_TTL_SECONDS = 3600;
 const MILLISECONDS_PER_SECOND = 1000;
 const MENU_Y_OFFSET_PX = 80;
+const MENU_Y_TOLERANCE_PX = 8;
 const MENU_X_TOLERANCE_PX = 8;
 
 /**
@@ -23,8 +24,15 @@ async function anchorCheck(page: Page, tag: string, trigger: Locator) {
     const menu = await popover(page, tag);
     expect(menu?.open, `${tag} open`).toBe(true);
     expect(menu!.x, `${tag} x vs button`).toBeGreaterThanOrEqual(button!.x - MENU_X_TOLERANCE_PX);
-    expect(menu!.y).toBeGreaterThanOrEqual(button!.y);
-    expect(menu!.y).toBeLessThan(button!.y + MENU_Y_OFFSET_PX);
+    // Anchored popouts open below, flip above, or clamp to the viewport when
+    // the trigger is near its bottom. Any of those keeps the menu beside the
+    // button; what must never happen is a menu far away or off screen.
+    const anchored =
+        menu!.y <= button!.y + MENU_Y_OFFSET_PX && menu!.y + menu!.height >= button!.y - MENU_Y_TOLERANCE_PX;
+    expect(anchored, `${tag} anchored to button`).toBe(true);
+    const viewportHeight = page.viewportSize()?.height ?? 0;
+    expect(menu!.y, `${tag} inside viewport`).toBeGreaterThanOrEqual(0);
+    expect(menu!.y + menu!.height, `${tag} fits viewport`).toBeLessThanOrEqual(viewportHeight);
 }
 
 test('sidebar context menus open as anchored popouts', async ({ page }) => {

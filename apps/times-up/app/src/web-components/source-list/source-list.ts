@@ -22,15 +22,10 @@ import {
     handleEndDrag,
     handleFeedMove,
     handleFolderReorder,
+    resolveDropTarget,
     stopAutoScroll,
 } from './source-list-drag';
-import {
-    dropFolderId,
-    folderFeedsFor,
-    folderUnreadFor,
-    interestingBadgeCap,
-    uncategorizedFor,
-} from './source-list-helpers';
+import { folderFeedsFor, folderUnreadFor, interestingBadgeCap, uncategorizedFor } from './source-list-helpers';
 import { filterIcon, type IconKind, icon, menuIcon, pinIcon } from './source-list-icons';
 import {
     createMenus,
@@ -439,38 +434,10 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
         this.dragPosition = null;
     }
 
-    private dropTarget(e: DragEvent): {
-        folderId: string | null;
-        savedSearchId: string | null;
-        interestingId: string | null;
-        viewId: string | null;
-    } {
-        const savedSearchId =
-            this.dragging?.kind === 'savedSearch'
-                ? ((e.target as HTMLElement).closest<HTMLElement>('[data-saved-search-id]')?.dataset['savedSearchId'] ??
-                  null)
-                : null;
-        const interestingId =
-            this.dragging?.kind === 'interesting'
-                ? ((e.target as HTMLElement).closest<HTMLElement>('[data-interesting-id]')?.dataset['interestingId'] ??
-                  null)
-                : null;
-        const viewId =
-            this.dragging?.kind === 'view'
-                ? ((e.target as HTMLElement).closest<HTMLElement>('[data-view-id]')?.dataset['viewId'] ?? null)
-                : null;
-        return {
-            folderId: dropFolderId(this.dragging?.kind ?? null, e.target as HTMLElement, this.libraryData.feeds),
-            savedSearchId,
-            interestingId,
-            viewId,
-        };
-    }
-
     async onDrop(e: DragEvent) {
         e.preventDefault();
         if (!this.dragging) return;
-        const target = this.dropTarget(e);
+        const target = resolveDropTarget(this as never, e);
         const position = this.dragPosition;
         if (this.dragging.kind === 'folder') await this.applyFolderReorder(this.dragging.id, target);
         else if (this.dragging.kind === 'feed') await this.applyFeedMove(this.dragging.id, target);

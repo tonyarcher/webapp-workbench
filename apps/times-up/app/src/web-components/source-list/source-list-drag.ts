@@ -1,4 +1,5 @@
 import { moveFeed, reorderFolders, reorderSavedSearches } from '../../mutations';
+import { dropFolderId } from './source-list-helpers';
 import type { Feed } from '../../types';
 
 interface DragHost {
@@ -275,4 +276,41 @@ export async function handleFeedMove(
     if (same) return;
     await moveFeed(feedId, target.folderId);
     if (target.folderId && host.collapsed[target.folderId]) host.toggleFolder(target.folderId);
+}
+
+/** What a drop lands on, resolved once so the indicator and the drop agree. */
+export interface ResolvedDropTarget {
+    folderId: string | null;
+    savedSearchId: string | null;
+    interestingId: string | null;
+    viewId: string | null;
+}
+
+interface DropTargetHost {
+    dragging: DragHost['dragging'];
+    dragTargetEl: HTMLElement | null;
+    libraryData: { feeds: Feed[] };
+}
+
+/**
+ * Resolve the drop target from the row the indicator is on, not the raw event
+ * target: auto-scroll can move the list under a stationary pointer, and an
+ * edge drop resolves to the first or last row.
+ */
+export function resolveDropTarget(host: DropTargetHost, e: DragEvent): ResolvedDropTarget {
+    const under = host.dragTargetEl ?? (e.target as HTMLElement);
+    const savedSearchId =
+        host.dragging?.kind === 'savedSearch'
+            ? (under.closest<HTMLElement>('[data-saved-search-id]')?.dataset['savedSearchId'] ?? null)
+            : null;
+    const interestingId =
+        host.dragging?.kind === 'interesting'
+            ? (under.closest<HTMLElement>('[data-interesting-id]')?.dataset['interestingId'] ?? null)
+            : null;
+    const viewId =
+        host.dragging?.kind === 'view'
+            ? (under.closest<HTMLElement>('[data-view-id]')?.dataset['viewId'] ?? null)
+            : null;
+    const folderId = dropFolderId(host.dragging?.kind ?? null, under, host.libraryData.feeds);
+    return { folderId, savedSearchId, interestingId, viewId };
 }

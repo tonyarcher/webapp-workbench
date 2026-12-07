@@ -35,7 +35,7 @@ import {
     openSavedSearchMenuAction,
 } from './source-list-menus';
 import { renderInterestingSection } from './source-list-interesting-section';
-import { renderRestViews, renderTopViews } from './source-list-nav';
+import { renderViews } from './source-list-nav';
 import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from './source-list-settings';
 
 /**
@@ -122,7 +122,7 @@ export function renderNav(host: SourceListRenderHost, folders: Folder[], uncateg
     append(
         fragment,
         renderNavError(host),
-        renderTopViews(host, order),
+        renderViews(host, order),
         renderInterestingSection(
             {
                 interestingShadow: host.interestingShadow,
@@ -142,7 +142,6 @@ export function renderNav(host: SourceListRenderHost, folders: Folder[], uncateg
         renderUncategorized(host, uncategorized),
         dropZone(),
         renderSavedSearches(host, host.libraryData.savedSearches),
-        renderRestViews(host, order),
     );
     return fragment;
 }
