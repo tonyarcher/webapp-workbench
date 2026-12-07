@@ -1,8 +1,8 @@
-// MCP credentials are issued by identity: CSRF on POST, version header, no token echoed in lists.
 import { API_VERSION_HEADER, CSRF_HEADER } from 'user-client';
+// MCP credentials are issued by identity: CSRF on POST, version header, no token echoed in lists.
 import { setAppConfig } from '../src/services/config';
-import { issueMcpClient, listMcpClients, revokeMcpClient, setMcpConsent } from '../src/services/api';
 import { assert } from './smoke-assert';
+import { mcpApi } from '../src/services/api';
 
 const shims = globalThis as Record<string, unknown>;
 const realFetch = shims['fetch'];
@@ -33,18 +33,18 @@ shims['fetch'] = async (url: unknown, init?: { method?: string; headers?: Record
 };
 
 try {
-    const issued = await issueMcpClient('desk');
+    const issued = await mcpApi.issue('desk');
     assert(issued.token === 'raw-token-once', 'identity issues the one-time token');
     assert(
         calls[1]!.url.startsWith('https://id.test/user-api/oauth/mcp/clients'),
         'issue calls identity, not the reader API',
     );
     assert(calls[1]!.csrf === 'csrf-token', 'issue echoes the CSRF token');
-    const clients = await listMcpClients();
+    const clients = await mcpApi.clients();
     assert(clients.length === 1 && clients[0]!.id === 'c1', 'list returns client metadata only');
-    await setMcpConsent('c1', true);
+    await mcpApi.setConsent('c1', true);
     assert(calls[3]?.method === 'PATCH' && calls[3]?.body === '{"enabled":true}', 'consent is an explicit patch');
-    await revokeMcpClient('c1');
+    await mcpApi.revoke('c1');
     assert(calls[4]?.method === 'DELETE', 'revoke deletes the identity-side client');
     assert(
         calls.every((c) => c.version === '1'),

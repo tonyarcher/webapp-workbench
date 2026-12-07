@@ -1,16 +1,10 @@
-import {
-    fetchDossier,
-    forgetEntity,
-    muteEntity,
-    unmuteEntity,
-    type Dossier,
-    type DossierArticle,
-} from '../../services/api-entities';
+import { type Dossier, type DossierArticle } from '../../services/api-entities';
 import { navigate } from '../../router';
 import { toastError, toastInfo } from '../../services/toast';
 import { formatDate } from '../../util';
-import styles from './dossier-view.css?inline';
 import { articleDetailApi } from '../../services/api';
+import styles from './dossier-view.css?inline';
+import { entitiesApi } from '../../services/api-entities';
 
 const PERCENT = 100;
 
@@ -40,7 +34,7 @@ export class DossierView extends HTMLElement {
 
     private async load() {
         try {
-            this.dossier = await fetchDossier(this.entityKey);
+            this.dossier = await entitiesApi.dossier(this.entityKey);
         } catch {
             this.dossier = null;
         }
@@ -68,8 +62,8 @@ export class DossierView extends HTMLElement {
         const data = this.dossier;
         if (!data) return;
         try {
-            if (data.muted) await unmuteEntity(data.key);
-            else await muteEntity(data.key);
+            if (data.muted) await entitiesApi.unmute(data.key);
+            else await entitiesApi.mute(data.key);
         } catch {
             toastError('Could not update this entity.');
             return;
@@ -82,7 +76,7 @@ export class DossierView extends HTMLElement {
         if (!data) return;
         if (!window.confirm(`Forget ${data.label}? Its dossier will no longer be available.`)) return;
         try {
-            await forgetEntity(data.key);
+            await entitiesApi.forget(data.key);
         } catch {
             toastError('Could not forget this entity.');
             return;

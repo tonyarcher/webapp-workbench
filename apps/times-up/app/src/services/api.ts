@@ -1,13 +1,7 @@
 export { API_VERSION, API_VERSION_HEADER, AuthError, apiFetch, apiUrl } from './api-client';
 export { excerptsApi } from './api-excerpts';
-export {
-    issueMcpClient,
-    listMcpClients,
-    revokeMcpClient,
-    setMcpConsent,
-    type McpClientInfo,
-    type McpIssuedClient,
-} from './api-mcp';
+export { mcpApi } from './api-mcp';
+export type { McpClientInfo, McpIssuedClient } from './api-mcp';
 export { libraryApi } from './api-library';
 export { feedsApi } from './api-feeds';
 export { sourcesApi } from './api-sources';
@@ -52,3 +46,5 @@ export { correctionsApi } from './api-corrections';
 export { facetsApi } from './api-facets';
 
 export { numbersApi } from './api-numbers';
+
+export { entitiesApi } from './api-entities';
