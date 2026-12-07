@@ -79,7 +79,7 @@ const VIEW_TAGS: Record<View['kind'], string> = {
     brief: 'brief-view',
     today: 'today-view',
     alerts: 'alerts-view',
-    frontpage: 'front-page',
+    frontpage: 'newspaper-view',
     focus: 'focus-view',
     settings: 'settings-view',
     saved: 'saved-view',
