@@ -410,6 +410,9 @@ private fun validatePublished(sections: List<PublishedSection>, opinion: String?
 
 private fun validatePublishedSection(section: PublishedSection) {
     validatePublishedText(section)
+    if ((section.topic?.length ?: 0) > MAX_PUBLISHED_TITLE_CHARS) {
+        throw ApiException(HttpStatus.BAD_REQUEST, "invalid topic")
+    }
     if (section.cited.isEmpty() || section.cited.size > MAX_PUBLISHED_CITED) {
         throw ApiException(HttpStatus.BAD_REQUEST, "invalid cited")
     }
@@ -418,9 +421,6 @@ private fun validatePublishedSection(section: PublishedSection) {
 private fun validatePublishedText(section: PublishedSection) {
     if (section.title.isBlank() || section.title.length > MAX_PUBLISHED_TITLE_CHARS) {
         throw ApiException(HttpStatus.BAD_REQUEST, "invalid title")
-    }
-    if ((section.topic?.length ?: 0) > MAX_PUBLISHED_TITLE_CHARS) {
-        throw ApiException(HttpStatus.BAD_REQUEST, "invalid topic")
     }
     if ((section.summary?.length ?: 0) > MAX_PUBLISHED_TEXT_CHARS) {
         throw ApiException(HttpStatus.BAD_REQUEST, "invalid summary")
