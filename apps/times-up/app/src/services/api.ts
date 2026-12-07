@@ -48,3 +48,7 @@ export * from './api-interests';
 export { alertsApi } from './api-alerts';
 export { provenanceApi } from './api-provenance';
 export { correctionsApi } from './api-corrections';
+
+export { facetsApi } from './api-facets';
+
+export { numbersApi } from './api-numbers';

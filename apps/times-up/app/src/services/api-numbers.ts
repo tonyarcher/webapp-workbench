@@ -1,4 +1,4 @@
-import { apiFetch } from './api-client';
+import { ApiDomain } from './api-domain';
 
 export interface NumberHit {
     evidenceId: string;
@@ -95,7 +95,15 @@ export function parseNumbersResponse(value: unknown): NumbersResponse | null {
     };
 }
 
+const DEFAULT_WINDOW_HOURS = 72;
+const DEFAULT_LIMIT = 50;
+
 /** Recent parsed figures + per-cluster value disagreements (M5). */
-export async function fetchNumbers(hours = 72, limit = 50): Promise<NumbersResponse | null> {
-    return parseNumbersResponse(await apiFetch(`/numbers?hours=${hours}&limit=${limit}`));
+export class NumbersApi extends ApiDomain {
+    async recent(hours = DEFAULT_WINDOW_HOURS, limit = DEFAULT_LIMIT): Promise<NumbersResponse | null> {
+        const res = await this.get(`/numbers?hours=${hours}&limit=${limit}`);
+        return parseNumbersResponse(res);
+    }
 }
+
+export const numbersApi = new NumbersApi();
