@@ -54,7 +54,7 @@ describe('source-list nav order', () => {
         document.body.replaceChildren();
     });
 
-    it('pins All and Today above Interesting and the feed tree', () => {
+    it('renders every view above Interesting and the feed tree', () => {
         const root = render(
             host({
                 interestingShadow: { f1: true },
@@ -66,8 +66,9 @@ describe('source-list nav order', () => {
         expect(at('All')).to.be.greaterThan(-1);
         expect(at('All')).to.be.lessThan(at('Today'));
         expect(at('Today')).to.be.lessThan(at('Interesting'));
+        expect(at('Front Page')).to.be.lessThan(at('Interesting'));
         expect(at('Interesting')).to.be.lessThan(at('Tech'));
-        expect(at('Ars Technica')).to.be.lessThan(at('Front Page'));
+        expect(at('Ars Technica')).to.be.greaterThan(at('Interesting'));
         expect(rowLabels(root)).not.to.include('Settings');
     });
 

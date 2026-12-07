@@ -35,8 +35,7 @@ import { importArchive, isArchiveFile } from '../../services/archive-import';
 import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
 import { fetchLibrary } from '../../query';
 import { applySyncedSettings, collectSyncedSettings } from '../../services/settings-sync';
-import { element } from './organize-view-dom';
-import { renderFeedPreview } from './organize-view-helpers';
+import { renderFeedPreview, element } from './organize-view-dom';
 
 const MAX_STARRED_PAGES = 20;
 const MAX_BUNDLE_FEEDS_SHOWN = 8;
