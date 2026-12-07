@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-class BodyReadThroughTest {
+class BodyStoreReadThroughTest {
     private class FakeStore : BodyStore {
         var body: String? = null
         var failRead = false
@@ -33,7 +33,7 @@ class BodyReadThroughTest {
         val store = FakeStore().apply { body = "cached" }
         var fetches = 0
 
-        val result = BodyReadThrough(store).load("a") {
+        val result = store.getOrFetch("a") {
             fetches++
             "fetched"
         }
@@ -48,7 +48,7 @@ class BodyReadThroughTest {
     fun missFetchesAndCaches() {
         val store = FakeStore()
 
-        val result = BodyReadThrough(store).load("a") { "fetched" }
+        val result = store.getOrFetch("a") { "fetched" }
 
         assertEquals("fetched", result.html)
         assertFalse(result.fromStore)
@@ -60,7 +60,7 @@ class BodyReadThroughTest {
     fun blankCacheIsAMiss() {
         val store = FakeStore().apply { body = "  " }
 
-        val result = BodyReadThrough(store).load("a") { "fetched" }
+        val result = store.getOrFetch("a") { "fetched" }
 
         assertEquals("fetched", result.html)
         assertFalse(result.fromStore)
@@ -70,7 +70,7 @@ class BodyReadThroughTest {
     fun storeReadFailureBecomesMiss() {
         val store = FakeStore().apply { failRead = true }
 
-        val result = BodyReadThrough(store).load("a") { "fetched" }
+        val result = store.getOrFetch("a") { "fetched" }
 
         assertEquals("fetched", result.html)
         assertFalse(result.fromStore)
@@ -80,7 +80,7 @@ class BodyReadThroughTest {
     fun storeWriteFailureStillReturnsBody() {
         val store = FakeStore().apply { failWrite = true }
 
-        val result = BodyReadThrough(store).load("a") { "fetched" }
+        val result = store.getOrFetch("a") { "fetched" }
 
         assertEquals("fetched", result.html)
         assertFalse(result.fromStore)
@@ -90,7 +90,7 @@ class BodyReadThroughTest {
     fun fetchFailureReturnsNoBody() {
         val store = FakeStore()
 
-        val result = BodyReadThrough(store).load("a") { throw IllegalStateException("fetch failed") }
+        val result = store.getOrFetch("a") { throw IllegalStateException("fetch failed") }
 
         assertNull(result.html)
         assertFalse(result.fromStore)
@@ -101,7 +101,7 @@ class BodyReadThroughTest {
     fun blankFetchIsNotCached() {
         val store = FakeStore()
 
-        val result = BodyReadThrough(store).load("a") { "" }
+        val result = store.getOrFetch("a") { "" }
 
         assertNull(result.html)
         assertEquals(0, store.writes)

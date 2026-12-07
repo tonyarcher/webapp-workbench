@@ -13,7 +13,6 @@ class BodyStoreConfigTest {
         assertNotNull(client)
         val store = cfg.bodyStore(mock<ArticleRepo>(), mock<ArticleBodyRepo>(), client, config)
         assertNotNull(store)
-        assertNotNull(cfg.bodyReadThrough(store))
         cfg.close()
     }
 
