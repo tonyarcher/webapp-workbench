@@ -17,6 +17,7 @@ import { fetchAlerts } from './api-alerts';
 import { safeLocalStorage } from './local-storage';
 import { loadNotificationsEnabled, notificationState, showNotification, type NotificationState } from './notifications';
 import { isQuietAt, loadQuietHours, minutesOfDay, type QuietHours } from './quiet-hours';
+import { PollingNotifier } from './polling-notifier';
 
 const FIVE_MINUTES_MS = 300_000;
 
@@ -201,37 +202,20 @@ export async function showAlertNotification(payload: AlertNotificationPayload): 
     return showNotification(payload.title, options);
 }
 
-let started = false;
-let timer: number | null = null;
-let checking = false;
+class AlertNotifier extends PollingNotifier {
+    protected readonly intervalMs = ALERT_CHECK_MS;
 
-function checkAlerts(): void {
-    if (checking) return;
-    checking = true;
-    void runAlertCheck({ fetchGroups: fetchAlerts, show: showAlertNotification }).finally(() => {
-        checking = false;
-    });
+    protected check(): Promise<unknown> {
+        return runAlertCheck({ fetchGroups: fetchAlerts, show: showAlertNotification });
+    }
 }
 
-/** Leaving the tab is the moment a hit found while reading is worth announcing. */
-function onVisibilityChange(): void {
-    if (typeof document !== 'undefined' && document.hidden) checkAlerts();
-}
+const alertNotifier = new AlertNotifier();
 
 export function startAlertNotifications(): void {
-    if (started || typeof window === 'undefined') return;
-    started = true;
-    timer = window.setInterval(checkAlerts, ALERT_CHECK_MS);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    checkAlerts();
+    alertNotifier.start();
 }
 
 export function stopAlertNotifications(): void {
-    if (!started) return;
-    started = false;
-    if (timer !== null) {
-        window.clearInterval(timer);
-        timer = null;
-    }
-    document.removeEventListener('visibilitychange', onVisibilityChange);
+    alertNotifier.stop();
 }
