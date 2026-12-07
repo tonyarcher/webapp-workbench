@@ -13,5 +13,5 @@ fun parseFeedXml(xml: String, fallbackPublished: Long): ParsedFeed {
     if (base !in FEED_ROOTS) {
         throw IllegalArgumentException("Not a valid RSS, Atom or JSON feed (HTML or other document)")
     }
-    return if (base == "feed") parseAtom(doc, fallbackPublished) else parseRss(doc, fallbackPublished)
+    return if (base == "feed") AtomParser.parse(doc, fallbackPublished) else RssParser.parse(doc, fallbackPublished)
 }
