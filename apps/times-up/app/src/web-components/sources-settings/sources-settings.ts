@@ -1,15 +1,11 @@
 import {
-    approveSourceFeed,
-    fetchInterestSources,
-    fetchSourceCandidates,
-    previewSourceApproval,
-    undoSourceApproval,
     type CandidateFeedJson,
     type InterestSourceJson,
     type SourceApprovalPreview,
 } from '../../services/api-interests';
 import { loadSourceApprovals, saveSourceApprovals } from '../../services/source-approvals';
 import styles from './sources-settings.css?inline';
+import { interestsApi } from '../../services/api-interests';
 
 function node<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -49,7 +45,7 @@ export class SourcesSettings extends HTMLElement {
         this.error = '';
         this.paint();
         try {
-            this.sources = await fetchInterestSources();
+            this.sources = await interestsApi.sources();
         } catch {
             if (!this.isConnected) return;
             this.error = 'Failed to load sources';
@@ -77,7 +73,7 @@ export class SourcesSettings extends HTMLElement {
         this.notice = '';
         this.paint();
         try {
-            const result = await fetchSourceCandidates(source.id);
+            const result = await interestsApi.sourceCandidates(source.id);
             if (!this.isConnected) return;
             this.candidates = new Map(this.candidates).set(source.id, result.feeds);
             this.selected = new Map([...this.selected].filter(([id]) => id !== source.id));
@@ -101,7 +97,7 @@ export class SourcesSettings extends HTMLElement {
         this.notice = '';
         this.paint();
         try {
-            const preview = await previewSourceApproval(source.id, candidate.url, candidate.title);
+            const preview = await interestsApi.approvalPreview(source.id, candidate.url, candidate.title);
             if (!this.isConnected) return;
             this.previews = new Map(this.previews).set(source.id, preview);
         } catch (err) {
@@ -123,7 +119,7 @@ export class SourcesSettings extends HTMLElement {
         this.notice = '';
         this.paint();
         try {
-            const result = await approveSourceFeed(source.id, candidate.url, candidate.title);
+            const result = await interestsApi.approveSource(source.id, candidate.url, candidate.title);
             if (!this.isConnected) return;
             this.approvals = new Map(this.approvals).set(source.id, { ...result, sourceId: source.id });
             saveSourceApprovals(this.approvals);
@@ -148,7 +144,7 @@ export class SourcesSettings extends HTMLElement {
         this.notice = '';
         this.paint();
         try {
-            await undoSourceApproval(approval.approvalId);
+            await interestsApi.undoApproval(approval.approvalId);
             if (!this.isConnected) return;
             this.approvals = new Map([...this.approvals].filter(([id]) => id !== source.id));
             saveSourceApprovals(this.approvals);

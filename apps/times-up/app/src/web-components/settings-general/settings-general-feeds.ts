@@ -7,7 +7,6 @@ import {
     setSavedSearchAlert,
     syncAllFeeds,
 } from '../../mutations';
-import { fetchInterestReport, importInterestReport } from '../../services/api-interests';
 import { describeInterestImport, parseInterestReport } from '../../services/interest-report';
 import { normalizeMastodonHost, type ShareTarget } from '../../services/share';
 import { fetchLibrary, invalidateArticles, invalidateLibrary } from '../../query';
@@ -22,6 +21,7 @@ import { libraryApi } from '../../services/api';
 import { articlesApi } from '../../services/api';
 import { migrateApi } from '../../services/api';
 import { boardsApi } from '../../services/api';
+import { interestsApi } from '../../services/api-interests';
 
 const MAX_STARRED_PAGES = 20;
 const KB_BYTES = 1024;
@@ -154,7 +154,7 @@ export async function importFile(host: FeedsHost, event: Event): Promise<void> {
         const text = await file.text();
         const report = parseInterestReport(text);
         if (report) {
-            const imported = await importInterestReport(report);
+            const imported = await interestsApi.importReport(report);
             host.status = describeInterestImport(imported);
             host.statusError = false;
             return;
@@ -170,7 +170,7 @@ export async function importFile(host: FeedsHost, event: Event): Promise<void> {
                 createSavedSearch,
                 setSavedSearchAlert,
                 saveMuteRules,
-                importInterestReport,
+                importInterestReport: (report) => interestsApi.importReport(report),
                 starArticles: async (ids) => {
                     await articlesApi.updateState(ids.map((id) => ({ id, starred: true })));
                 },
@@ -227,7 +227,7 @@ export async function exportFile(host: FeedsHost, format: ExportFormat = 'opml')
         } else {
             const [lib, interestReport, boards, starred] = await Promise.all([
                 fetchLibrary(),
-                fetchInterestReport(),
+                interestsApi.report(),
                 boardsApi.list(),
                 fetchAllStarredArticles(),
             ]);

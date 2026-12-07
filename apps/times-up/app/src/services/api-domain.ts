@@ -12,8 +12,9 @@ export abstract class ApiDomain {
         return apiFetch(path) as Promise<T>;
     }
 
-    protected post<T>(path: string, body?: unknown): Promise<T> {
+    protected post<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
         return apiFetch(path, {
+            ...init,
             method: 'POST',
             ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         }) as Promise<T>;
