@@ -2,7 +2,6 @@ import { fetchLibrary } from '../../query';
 import { requestAddFeed, onAddFeedRequested, takeAddFeedRequest, takeAddFeedUrl } from '../../services/add-feed-intent';
 
 import { deleteFolder, renameFolder, reorderFolders, setFeedFolderMembership } from '../../mutations';
-import { addFolder } from '../../services/api';
 import type { Feed, Folder } from '../../types';
 import { anchorFromEvent, syncMenuPopover, type MenuAnchor } from '../menu-popover';
 import { OrganizeViewBase } from './organize-view-base';
@@ -15,6 +14,7 @@ import {
 } from './organize-interests';
 import styles from './organize-view.css?inline';
 import interestImportStyles from './organize-interest-import.css?inline';
+import { libraryApi } from '../../services/api';
 
 export class OrganizeView extends OrganizeViewBase {
     private folders: Folder[] = [];
@@ -96,7 +96,7 @@ export class OrganizeView extends OrganizeViewBase {
         const title = window.prompt('New folder name');
         if (!title?.trim()) return;
         try {
-            await addFolder(title.trim());
+            await libraryApi.addFolder(title.trim());
             this.status = `Created ${title.trim()}.`;
             this.statusError = false;
             await this.load();

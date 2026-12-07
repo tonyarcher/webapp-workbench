@@ -6,10 +6,10 @@
  * triggerForegroundSync) own freshness now.
  */
 import { libraryKey, queryClient, type LibraryData } from '../query';
-import { getLibraryFeeds } from './api';
 import { stashBackgroundToken } from './background-sync';
 import { syncAllFeeds } from '../mutations';
 import type { Feed } from '../types';
+import { libraryApi } from './api';
 
 const FIVE_MINUTES_MS = 300_000;
 
@@ -124,7 +124,7 @@ async function waitForFeeds(feedIds: string[], startedAt: number, gen: number): 
         // observe it, and re-rendering them every poll makes scrolling drag.
         let feeds: Feed[] = [];
         try {
-            feeds = (await getLibraryFeeds()).feeds;
+            feeds = (await libraryApi.feeds()).feeds;
         } catch {
             return;
         }

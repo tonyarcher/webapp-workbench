@@ -1,7 +1,8 @@
-import { fetchArticleById, fetchAsk, fetchBoards, getLibraryFeeds, getLibraryFolders } from '../../services/api';
+import { fetchArticleById, fetchAsk, fetchBoards } from '../../services/api';
 import { buildAskRequest, syncedScopeId, type AskScopeKind } from '../../services/ask';
 import type { AskResult, Board, Feed, Folder } from '../../types';
 import styles from './ask-view.css?inline';
+import { libraryApi } from '../../services/api';
 
 const PERCENT = 100;
 
@@ -61,8 +62,8 @@ export class AskView extends HTMLElement {
         this.paint();
         try {
             const [library, feedData, boards] = await Promise.all([
-                getLibraryFolders().catch(() => ({ folders: [] as Folder[] })),
-                getLibraryFeeds().catch(() => ({ feeds: [] as Feed[] })),
+                libraryApi.folders().catch(() => ({ folders: [] as Folder[] })),
+                libraryApi.feeds().catch(() => ({ feeds: [] as Feed[] })),
                 fetchBoards().catch(() => [] as Board[]),
             ]);
             if (!this.isConnected || generation !== this.optionsGeneration) return;

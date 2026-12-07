@@ -8,7 +8,6 @@ import {
     syncAllFeeds,
 } from '../../mutations';
 import {
-    addFolder,
     addToBoard,
     createBoard,
     discoverFeeds,
@@ -36,6 +35,7 @@ import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
 import { fetchLibrary } from '../../query';
 import { applySyncedSettings, collectSyncedSettings } from '../../services/settings-sync';
 import { renderFeedPreview, element } from './organize-view-dom';
+import { libraryApi } from '../../services/api';
 
 const MAX_STARRED_PAGES = 20;
 const MAX_BUNDLE_FEEDS_SHOWN = 8;
@@ -267,7 +267,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
             if (archiveFile && !archive) throw new Error('Invalid Times Up archive or unsupported version.');
             if (archive) {
                 const result = await importArchive(archive, {
-                    addFolder,
+                    addFolder: (title: string) => libraryApi.addFolder(title),
                     addFeed,
                     setFeedFolders: setFeedFolderMembership,
                     createSavedSearch,
