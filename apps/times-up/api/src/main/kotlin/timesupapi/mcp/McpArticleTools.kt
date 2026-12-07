@@ -9,7 +9,7 @@ import timesupapi.articles.ArticleListQuery
 import timesupapi.articles.ArticleRepo
 import timesupapi.articles.ArticleScope
 import timesupapi.articles.ArticleSort
-import timesupapi.articles.articleSpec
+import timesupapi.articles.DefaultArticleFilter
 import timesupapi.articles.parseSearchQueryText
 import timesupapi.feeds.SubscriptionRepo
 import timesupapi.frontpage.wordCountOf
@@ -28,7 +28,15 @@ class McpArticleTools(
     private val highlights: AiHighlightService,
 ) {
     fun search(userId: UUID, q: String): Any {
-        val spec = articleSpec(userId, ArticleScope.All, false, ArticleSort.NEWEST, null, null, parseSearchQueryText(q))
+        val spec = DefaultArticleFilter.spec(
+            userId,
+            ArticleScope.All,
+            false,
+            ArticleSort.NEWEST,
+            null,
+            null,
+            parseSearchQueryText(q),
+        )
         val sort = Sort.by("publishedAt").descending().and(Sort.by("id").descending())
         val rows = listQuery.findAll(spec, PageRequest.of(0, SEARCH_LIMIT, sort))
         return mapOf(

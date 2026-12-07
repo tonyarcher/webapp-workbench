@@ -10,31 +10,40 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class ArticleListSearchSupportTest {
+class SearchRankerTest {
     @Test
     fun parseSinceHandlesNullValidAndInvalid() {
-        assertNull(parseSince(null))
-        assertEquals(1234L, parseSince("1234"))
-        val err = assertFailsWith<ApiException> { parseSince("nope") }
+        assertNull(DefaultSearchRanker.parseSince(null))
+        assertEquals(1234L, DefaultSearchRanker.parseSince("1234"))
+        val err = assertFailsWith<ApiException> { DefaultSearchRanker.parseSince("nope") }
         assertEquals(HttpStatus.BAD_REQUEST, err.status)
     }
 
     @Test
     fun parseQueryAndEmptyQuery() {
-        assertNull(parseQuery(null))
-        assertNull(parseQuery("  "))
-        val parsed = parseQuery("hello")!!
-        assertFalse(isEmptyQuery(parsed))
-        assertFalse(isEmptyQuery(parseQuery("is:read")!!))
-        assertFalse(isEmptyQuery(null))
+        assertNull(DefaultSearchRanker.parseQuery(null))
+        assertNull(DefaultSearchRanker.parseQuery("  "))
+        val parsed = DefaultSearchRanker.parseQuery("hello")!!
+        assertFalse(DefaultSearchRanker.isEmptyQuery(parsed))
+        assertFalse(DefaultSearchRanker.isEmptyQuery(DefaultSearchRanker.parseQuery("is:read")!!))
+        assertFalse(DefaultSearchRanker.isEmptyQuery(null))
     }
 
     @Test
     fun sortForBranches() {
-        assertEquals(Sort.Direction.ASC, sortFor(ArticleSort.OLDEST).getOrderFor("publishedAt")?.direction)
-        assertEquals(Sort.Direction.DESC, sortFor(ArticleSort.HOT).getOrderFor("hot")?.direction)
-        assertEquals(Sort.Direction.DESC, sortFor(ArticleSort.NEWEST).getOrderFor("publishedAt")?.direction)
-        assertEquals(Sort.Direction.DESC, sortFor(ArticleSort.NEED).getOrderFor("publishedAt")?.direction)
+        assertEquals(
+            Sort.Direction.ASC,
+            DefaultSearchRanker.sortFor(ArticleSort.OLDEST).getOrderFor("publishedAt")?.direction,
+        )
+        assertEquals(Sort.Direction.DESC, DefaultSearchRanker.sortFor(ArticleSort.HOT).getOrderFor("hot")?.direction)
+        assertEquals(
+            Sort.Direction.DESC,
+            DefaultSearchRanker.sortFor(ArticleSort.NEWEST).getOrderFor("publishedAt")?.direction,
+        )
+        assertEquals(
+            Sort.Direction.DESC,
+            DefaultSearchRanker.sortFor(ArticleSort.NEED).getOrderFor("publishedAt")?.direction,
+        )
     }
 
     @Test
@@ -43,9 +52,9 @@ class ArticleListSearchSupportTest {
             row("1", title = "other", summary = "match"),
             row("2", title = "match title", summary = "other"),
         )
-        val ranked = rankSearchResults(rows, parseQuery("match")!!)
+        val ranked = DefaultSearchRanker.rank(rows, DefaultSearchRanker.parseQuery("match")!!)
         assertEquals("2", ranked.first().id)
-        val noTokens = rankSearchResults(rows.reversed(), parseQuery("from:all")!!)
+        val noTokens = DefaultSearchRanker.rank(rows.reversed(), DefaultSearchRanker.parseQuery("from:all")!!)
         assertEquals(listOf("1", "2"), noTokens.map { it.id })
     }
 

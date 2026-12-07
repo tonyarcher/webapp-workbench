@@ -3,7 +3,7 @@ import org.springframework.stereotype.Service
 import timesupapi.articles.ArticleRepo
 import timesupapi.articles.ArticleScope
 import timesupapi.articles.ArticleSort
-import timesupapi.articles.articleSpec
+import timesupapi.articles.DefaultArticleFilter
 import timesupapi.articles.parseSearchQueryText
 import java.util.UUID
 
@@ -22,7 +22,7 @@ class SavedSearchService(private val savedSearches: SavedSearchRepo, private val
         // A saved search with no text and no enforceable ops matches nothing useful server-side
         // (non-enforceable-only handled like client); count as 0 to avoid full scans.
         if (parsed.tokens.isEmpty() && !parsed.hasEnforceableOperator()) return 0
-        val spec = articleSpec(uid, scope, true, ArticleSort.NEWEST, null, null, parsed)
+        val spec = DefaultArticleFilter.spec(uid, scope, true, ArticleSort.NEWEST, null, null, parsed)
         return articles.count(spec).toInt().coerceAtLeast(0)
     }
 

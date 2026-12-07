@@ -15,31 +15,37 @@ import java.util.UUID
 
 private const val SEARCH_FUNCTION = "rss_search_text"
 
-fun articleSpec(
-    userId: UUID,
-    scope: ArticleScope,
-    unreadOnly: Boolean,
-    sort: ArticleSort,
-    cursor: CursorPayload?,
-    sinceMs: Long?,
-    search: ParsedSearchQuery? = null,
-    untilMs: Long? = null,
-): Specification<ArticleEntity> = Specification { root, query, cb ->
-    val parts = mutableListOf(
-        scopePredicate(userId, scope, root, query, cb),
-    )
-    if (unreadOnly) parts.add(unreadPredicate(userId, root, query, cb))
-    if (sinceMs != null) {
-        parts.add(cb.greaterThanOrEqualTo(root.get("publishedAt"), Instant.ofEpochMilli(sinceMs)))
+/** Builds the specification for one article list request: scope, flags, operators and cursor. */
+interface ArticleFilter {
+    fun spec(
+        userId: UUID,
+        scope: ArticleScope,
+        unreadOnly: Boolean,
+        sort: ArticleSort,
+        cursor: CursorPayload?,
+        sinceMs: Long?,
+        search: ParsedSearchQuery? = null,
+        untilMs: Long? = null,
+    ): Specification<ArticleEntity> = Specification { root, query, cb ->
+        val parts = mutableListOf(
+            scopePredicate(userId, scope, root, query, cb),
+        )
+        if (unreadOnly) parts.add(unreadPredicate(userId, root, query, cb))
+        if (sinceMs != null) {
+            parts.add(cb.greaterThanOrEqualTo(root.get("publishedAt"), Instant.ofEpochMilli(sinceMs)))
+        }
+        if (untilMs != null) {
+            parts.add(cb.lessThanOrEqualTo(root.get("publishedAt"), Instant.ofEpochMilli(untilMs)))
+        }
+        searchPredicate(search, root, query, cb)?.let { parts.add(it) }
+        operatorPredicates(search?.operators, userId, root, query, cb).forEach { parts.add(it) }
+        cursorPredicate(sort, cursor, root, cb)?.let { parts.add(it) }
+        cb.and(*parts.toTypedArray())
     }
-    if (untilMs != null) {
-        parts.add(cb.lessThanOrEqualTo(root.get("publishedAt"), Instant.ofEpochMilli(untilMs)))
-    }
-    searchPredicate(search, root, query, cb)?.let { parts.add(it) }
-    operatorPredicates(search?.operators, userId, root, query, cb).forEach { parts.add(it) }
-    cursorPredicate(sort, cursor, root, cb)?.let { parts.add(it) }
-    cb.and(*parts.toTypedArray())
 }
+
+/** The real filter; inject [ArticleFilter] where a fake is useful. */
+object DefaultArticleFilter : ArticleFilter
 
 private fun scopePredicate(
     userId: UUID,

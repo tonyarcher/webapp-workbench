@@ -39,16 +39,16 @@ class ArticleListController(
         val parsedScope = parseScope(scope)
         val articleSort = parseArticleSort(sort)
         val pageLimit = clampPageLimit(limit?.toDoubleOrNull())
-        val parsedSearch = parseQuery(q)
-        if (isEmptyQuery(parsedSearch)) return ArticlePageJson(emptyList(), null)
+        val parsedSearch = DefaultSearchRanker.parseQuery(q)
+        if (DefaultSearchRanker.isEmptyQuery(parsedSearch)) return ArticlePageJson(emptyList(), null)
         val parsedCursor = if (parsedSearch == null) cursor?.let { decodeCursor(it) } else null
-        val spec = articleSpec(
+        val spec = DefaultArticleFilter.spec(
             user.id,
             parsedScope,
             unreadOnly == "1",
             articleSort,
             if (articleSort == ArticleSort.NEED) null else parsedCursor,
-            parseSince(since),
+            DefaultSearchRanker.parseSince(since),
             parsedSearch,
         )
         return when {
@@ -70,14 +70,17 @@ class ArticleListController(
         pageLimit: Int,
     ): ArticlePageJson {
         val windowSize = minOf(pageLimit * SEARCH_WINDOW_FACTOR, SEARCH_WINDOW_MAX)
-        val window = listQuery.findAll(spec, PageRequest.of(0, windowSize, sortFor(ArticleSort.NEWEST)))
-        val ranked = rankSearchResults(window, search).take(pageLimit)
+        val window = listQuery.findAll(
+            spec,
+            PageRequest.of(0, windowSize, DefaultSearchRanker.sortFor(ArticleSort.NEWEST)),
+        )
+        val ranked = DefaultSearchRanker.rank(window, search).take(pageLimit)
         val ctx = enrichContext(user.id, states, scores, affinity, clusterMembers, clusters, ranked)
         return ArticlePageJson(ranked.map { enrichedJson(it, ctx) }, null)
     }
 
     private fun cursorPage(spec: Specification<ArticleEntity>, sort: ArticleSort, pageLimit: Int): ArticlePageJson {
-        val rows = listQuery.findAll(spec, PageRequest.of(0, pageLimit + 1, sortFor(sort)))
+        val rows = listQuery.findAll(spec, PageRequest.of(0, pageLimit + 1, DefaultSearchRanker.sortFor(sort)))
         val hasMore = rows.size > pageLimit
         val page = rows.take(pageLimit)
         val ctx = enrichContext(user.id, states, scores, affinity, clusterMembers, clusters, page)
@@ -92,7 +95,10 @@ class ArticleListController(
         // newest NEED_WINDOW_MAX rows in scope. Pagination is offset-based within
         // that window only; articles older than the window are not considered.
         val windowSize = minOf(pageLimit * NEED_WINDOW_FACTOR, NEED_WINDOW_MAX)
-        val window = listQuery.findAll(spec, PageRequest.of(0, windowSize, sortFor(ArticleSort.NEWEST)))
+        val window = listQuery.findAll(
+            spec,
+            PageRequest.of(0, windowSize, DefaultSearchRanker.sortFor(ArticleSort.NEWEST)),
+        )
         if (window.isEmpty()) return ArticlePageJson(emptyList(), null)
         val ctx = enrichContext(user.id, states, scores, affinity, clusterMembers, clusters, window)
         val ranked = needRanked(window, ctx)

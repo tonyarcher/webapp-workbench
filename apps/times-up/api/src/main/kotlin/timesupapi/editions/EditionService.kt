@@ -12,7 +12,7 @@ import timesupapi.ai.SummaryLength
 import timesupapi.articles.ArticleListQuery
 import timesupapi.articles.ArticleScope
 import timesupapi.articles.ArticleSort
-import timesupapi.articles.articleSpec
+import timesupapi.articles.DefaultArticleFilter
 import timesupapi.feeds.AffinityId
 import timesupapi.feeds.AffinityRepo
 import timesupapi.feeds.FolderFeedRepo
@@ -125,7 +125,14 @@ class EditionService(
     }
 
     private fun loadRanked(userId: UUID, start: Instant, now: Instant, windowHours: Long): List<Ranked> {
-        val spec = articleSpec(userId, ArticleScope.All, false, ArticleSort.NEWEST, null, start.toEpochMilli())
+        val spec = DefaultArticleFilter.spec(
+            userId,
+            ArticleScope.All,
+            false,
+            ArticleSort.NEWEST,
+            null,
+            start.toEpochMilli(),
+        )
         val sort = Sort.by("publishedAt").descending().and(Sort.by("id").descending())
         val found = articles.findAll(spec, PageRequest.of(0, EDITION_MAX_ARTICLES, sort))
         val inputs = found.map { article ->

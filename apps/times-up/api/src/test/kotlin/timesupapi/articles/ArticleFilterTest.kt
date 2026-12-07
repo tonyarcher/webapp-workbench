@@ -12,7 +12,7 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 
-class ArticleSpecsTest {
+class ArticleFilterTest {
     private val cb: CriteriaBuilder = mock(defaultAnswer = Answers.RETURNS_DEEP_STUBS)
     private val query: CriteriaQuery<*> = mock(defaultAnswer = Answers.RETURNS_DEEP_STUBS)
     private val root: Root<ArticleEntity> = mock(defaultAnswer = Answers.RETURNS_DEEP_STUBS)
@@ -21,19 +21,19 @@ class ArticleSpecsTest {
 
     @Test
     fun allScopeBuilds() {
-        val spec = articleSpec(userId, ArticleScope.All, false, ArticleSort.NEWEST, null, null)
+        val spec = DefaultArticleFilter.spec(userId, ArticleScope.All, false, ArticleSort.NEWEST, null, null)
         assertNotNull(spec.toPredicate(root, query, cb))
     }
 
     @Test
     fun feedScopeUnreadSince() {
-        val spec = articleSpec(userId, ArticleScope.Feed(feedId), true, ArticleSort.OLDEST, null, 1_000L)
+        val spec = DefaultArticleFilter.spec(userId, ArticleScope.Feed(feedId), true, ArticleSort.OLDEST, null, 1_000L)
         assertNotNull(spec.toPredicate(root, query, cb))
     }
 
     @Test
     fun folderScopeHotCursor() {
-        val spec = articleSpec(
+        val spec = DefaultArticleFilter.spec(
             userId,
             ArticleScope.Folder(feedId),
             false,
@@ -46,7 +46,7 @@ class ArticleSpecsTest {
 
     @Test
     fun newestCursor() {
-        val spec = articleSpec(
+        val spec = DefaultArticleFilter.spec(
             userId,
             ArticleScope.All,
             false,
@@ -59,7 +59,7 @@ class ArticleSpecsTest {
 
     @Test
     fun oldestCursor() {
-        val spec = articleSpec(
+        val spec = DefaultArticleFilter.spec(
             userId,
             ArticleScope.All,
             false,
@@ -72,7 +72,7 @@ class ArticleSpecsTest {
 
     @Test
     fun searchQueryBuilds() {
-        val spec = articleSpec(
+        val spec = DefaultArticleFilter.spec(
             userId,
             ArticleScope.All,
             false,
@@ -86,7 +86,7 @@ class ArticleSpecsTest {
 
     @Test
     fun searchUsesTheIndexedFunction() {
-        val spec = articleSpec(
+        val spec = DefaultArticleFilter.spec(
             userId,
             ArticleScope.All,
             false,
@@ -112,7 +112,7 @@ class ArticleSpecsTest {
 
     @Test
     fun searchOperatorQueryBuilds() {
-        val spec = articleSpec(
+        val spec = DefaultArticleFilter.spec(
             userId,
             ArticleScope.All,
             false,
@@ -128,7 +128,7 @@ class ArticleSpecsTest {
 
     @Test
     fun facetOperatorsBuild() {
-        val spec = articleSpec(
+        val spec = DefaultArticleFilter.spec(
             userId,
             ArticleScope.All,
             false,
@@ -143,7 +143,7 @@ class ArticleSpecsTest {
     @Test
     fun lengthBucketsBuild() {
         for (bucket in listOf("short", "medium", "long")) {
-            val spec = articleSpec(
+            val spec = DefaultArticleFilter.spec(
                 userId,
                 ArticleScope.All,
                 false,
@@ -158,13 +158,22 @@ class ArticleSpecsTest {
 
     @Test
     fun boardScopeBuilds() {
-        val spec = articleSpec(userId, ArticleScope.Board(feedId), false, ArticleSort.NEWEST, null, null)
+        val spec = DefaultArticleFilter.spec(userId, ArticleScope.Board(feedId), false, ArticleSort.NEWEST, null, null)
         assertNotNull(spec.toPredicate(root, query, cb))
     }
 
     @Test
     fun untilBoundBuilds() {
-        val spec = articleSpec(userId, ArticleScope.All, false, ArticleSort.NEWEST, null, 1_000L, null, 2_000L)
+        val spec = DefaultArticleFilter.spec(
+            userId,
+            ArticleScope.All,
+            false,
+            ArticleSort.NEWEST,
+            null,
+            1_000L,
+            null,
+            2_000L,
+        )
         assertNotNull(spec.toPredicate(root, query, cb))
     }
 }

@@ -12,7 +12,7 @@ import timesupapi.articles.ArticleListQuery
 import timesupapi.articles.ArticleListRow
 import timesupapi.articles.ArticleScope
 import timesupapi.articles.ArticleSort
-import timesupapi.articles.articleSpec
+import timesupapi.articles.DefaultArticleFilter
 import timesupapi.articles.parseSearchQueryText
 import timesupapi.feeds.FeedRepo
 import timesupapi.platform.ApiException
@@ -56,7 +56,7 @@ class AskService(
         }
         val parsed = parseSearchQueryText(question)
         val tokens = tokensOf(question, parsed.tokens)
-        val spec = articleSpec(userId, scope, false, ArticleSort.NEWEST, null, fromMs, parsed, toMs)
+        val spec = DefaultArticleFilter.spec(userId, scope, false, ArticleSort.NEWEST, null, fromMs, parsed, toMs)
         val rows = listQuery.findAll(spec, PageRequest.of(0, MAX_CANDIDATES, Sort.by("publishedAt").descending()))
         val candidates = candidatesOf(rows, listQuery.findExcerpts(rows.map { it.id }), tokens)
         if (candidates.isEmpty()) return emptyList()

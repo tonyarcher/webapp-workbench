@@ -7,8 +7,8 @@ import timesupapi.articles.ArticleRepo
 import timesupapi.articles.ArticleScope
 import timesupapi.articles.ArticleSort
 import timesupapi.articles.ArticleStateRepo
+import timesupapi.articles.DefaultArticleFilter
 import timesupapi.articles.SearchOperators
-import timesupapi.articles.articleSpec
 import timesupapi.articles.parseSearchQueryText
 import timesupapi.clusters.ArticleTopicRepo
 import timesupapi.feeds.FeedRepo
@@ -70,7 +70,7 @@ class FacetService(
     private fun scanPage(userId: UUID, query: String?): Page<ArticleEntity> {
         val parsed = parseSearchQueryText(query ?: "")
         val base = parsed.copy(operators = SearchOperators(headlineOnly = parsed.operators.headlineOnly))
-        val spec = articleSpec(userId, ArticleScope.All, false, ArticleSort.NEWEST, null, null, base)
+        val spec = DefaultArticleFilter.spec(userId, ArticleScope.All, false, ArticleSort.NEWEST, null, null, base)
         return articles.findAll(spec, PageRequest.of(0, SCAN_MAX))
     }
 
