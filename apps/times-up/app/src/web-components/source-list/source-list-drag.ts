@@ -1,5 +1,4 @@
 import { moveFeed, reorderFolders, reorderSavedSearches } from '../../mutations';
-import { dropFolderId } from './source-list-helpers';
 import type { Feed } from '../../types';
 
 interface DragHost {
@@ -313,4 +312,20 @@ export function resolveDropTarget(host: DropTargetHost, e: DragEvent): ResolvedD
             : null;
     const folderId = dropFolderId(host.dragging?.kind ?? null, under, host.libraryData.feeds);
     return { folderId, savedSearchId, interestingId, viewId };
+}
+
+export function dropFolderId(
+    draggingKind: 'folder' | 'feed' | 'savedSearch' | 'interesting' | 'view' | null,
+    target: HTMLElement | null,
+    libraryFeeds: Feed[],
+): string | null {
+    if (draggingKind === 'savedSearch' || draggingKind === 'interesting' || draggingKind === 'view') return null;
+    const selector = draggingKind === 'feed' ? '[data-folder-id], [data-feed-id]' : '[data-folder-id]';
+    const el = target?.closest<HTMLElement>(selector) ?? null;
+    if (el?.dataset['folderId']) return el.dataset['folderId'];
+    if (el?.dataset['feedId']) {
+        const feed = libraryFeeds.find((f) => f.id === el.dataset['feedId']);
+        return feed?.folderIds[0] ?? null;
+    }
+    return null;
 }

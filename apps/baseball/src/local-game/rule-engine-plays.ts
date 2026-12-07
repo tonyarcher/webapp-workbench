@@ -28,7 +28,7 @@ import {
     stealFromBase,
     updateBatterStats,
     updateRunnerState,
-} from './rule-engine-helpers';
+} from './rule-engine-state';
 
 const MAX_BALLS = 3;
 const OUTS_PER_INNING = 3;

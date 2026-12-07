@@ -2,7 +2,7 @@ import { stampFromClock } from './clock';
 import { defaultOnCourt, generateRoster } from './default-roster';
 import { isValidOnCourt } from './lineup';
 import { getRulebook } from './rulebook';
-import { emptyStat, startStint } from './reduce-helpers';
+import { emptyStat, startStint } from './reduce-state';
 import { applyPeriodEnd, applyFoul, applySetClock, applyTimeout, applyTurnover } from './reduce-clock';
 import { applySetLineup, applySubstitution } from './reduce-lineup';
 import { applyFreeThrow, applyRebound, applyShot } from './reduce-shots';

@@ -2,7 +2,7 @@ import { updateMercy } from './clock';
 import { generateRoster, isValidPersonnel, personnelFromRosters } from './default-roster';
 import { goalToGoDistance } from './down-distance';
 import { getRulebook, oppositeTeam } from './rulebook';
-import { closeDrive, personnelForPossession } from './reduce-helpers';
+import { closeDrive, personnelForPossession } from './reduce-state';
 import { applyFieldGoal, applyKickoff, applyPunt, applyScrimmage, applyTry } from './reduce-plays';
 import type { GameSetup, GameState, PlayInput, Player, ScoringEvent, TeamId } from './types';
 

@@ -1,7 +1,7 @@
 import { formatClock } from './clock';
 import { findPlayer } from './lineup';
 import { periodLabel, getRulebook } from './rulebook';
-import { teamSide } from './reduce-helpers';
+import { teamSide } from './reduce-state';
 import type { GameState, ScoringEvent } from './types';
 
 function playerName(game: GameState, playerId: string): string {

@@ -44,18 +44,9 @@ import {
     toggleAdvancedAction,
 } from './article-list-advanced';
 import { onStarAction, onToggleDerankAction } from './article-list-star-derank';
-import {
-    DEFAULT_CARD_COLS,
-    DEFAULT_PAGE_SIZE,
-    DEFAULT_VIEW_SETTINGS,
-    defineReactive,
-    feedTitleOf,
-    readViewSettings,
-    viewKeyOf,
-    viewRefreshKeyOf,
-    viewTitleOf,
-    virtualizerOptionsFor,
-} from './article-list-helpers';
+import { DEFAULT_PAGE_SIZE, DEFAULT_VIEW_SETTINGS, readViewSettings } from './article-list-settings';
+import { feedTitleOf, viewKeyOf, viewRefreshKeyOf, viewTitleOf } from './article-list-view-scope';
+import { DEFAULT_CARD_COLS, virtualizerOptionsFor } from './article-list-virtualizer';
 import { DEFAULT_CATCH_UP_BUDGET } from '../../services/catch-up';
 import { anchor, paint as paintRegions, type Regions } from './article-list-paint';
 import { handleSlideshowUpdated, handleSlideshowWillUpdate, refreshSavedArticles } from './article-list-slideshow';
@@ -544,3 +535,25 @@ declare global {
 }
 
 customElements.define('article-list', ArticleList);
+
+/** Define a reactive accessor on a Lit host without a class field. */
+export function defineReactive<T>(
+    host: { requestUpdate(name: string, previous: T): void },
+    name: string,
+    initial: T,
+): void {
+    let current = initial;
+    Object.defineProperty(host, name, {
+        configurable: true,
+        enumerable: true,
+        get(): T {
+            return current;
+        },
+        set(next: T): void {
+            if (Object.is(current, next)) return;
+            const previous = current;
+            current = next;
+            host.requestUpdate(name, previous);
+        },
+    });
+}

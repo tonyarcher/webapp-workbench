@@ -236,7 +236,7 @@ assert(
 // ---- freshness label reads the view's own feeds ----
 {
     const { describeFreshness, freshestFetchAt, scopeFeedsFor } = await import(
-        '../src/web-components/article-list/article-list-helpers'
+        '../src/web-components/article-list/article-list-view-scope'
     );
     const library = {
         feeds: [

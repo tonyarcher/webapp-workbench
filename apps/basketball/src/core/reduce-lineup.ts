@@ -1,5 +1,5 @@
 import { applySub, isValidOnCourt, rosterIds } from './lineup';
-import { creditStints, startStint, stopStint, teamSide, withTeam } from './reduce-helpers';
+import { creditStints, startStint, stopStint, teamSide, withTeam } from './reduce-state';
 import { stampFromClock } from './clock';
 import type { GameState, SetLineupEvent, SubstitutionEvent } from './types';
 

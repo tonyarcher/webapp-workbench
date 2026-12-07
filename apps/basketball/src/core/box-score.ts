@@ -1,5 +1,5 @@
-import { teamSide } from './reduce-helpers';
-import { emptyStat } from './reduce-helpers';
+import { teamSide } from './reduce-state';
+import { emptyStat } from './reduce-state';
 import type { GameState, PlayerStatLine, TeamId } from './types';
 
 export function boxRows(game: GameState, team: TeamId): PlayerStatLine[] {

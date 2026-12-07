@@ -13,14 +13,11 @@ import { markBeforeAction } from './article-list-actions';
 import { markAboveViewport } from './article-list-selection';
 import {
     applyDefaultToAllViews,
-    describeFreshness,
-    folderFeedsOf,
-    freshestFetchAt,
     loadViewSettingsFor,
     normalizeViewSettings,
     saveViewSettingsFor,
-    scopeLabelOf,
-} from './article-list-helpers';
+} from './article-list-settings';
+import { describeFreshness, folderFeedsOf, freshestFetchAt, scopeLabelOf } from './article-list-view-scope';
 import type { Article, ArticleSort, Feed, ListViewType, View } from '../../types';
 
 const NEAR_BOTTOM_PX = 300;

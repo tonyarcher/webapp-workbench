@@ -7,8 +7,8 @@ import {
     finishPlay,
     openDrive,
     personnelForPossession,
-} from './reduce-helpers';
-import type { ClockFactsInput } from './reduce-helpers';
+} from './reduce-state';
+import type { ClockFactsInput } from './reduce-state';
 import { playResult } from './reduce-plays-shared';
 import { applySafety, applyTouchdown, applyTurnover } from './reduce-plays-scoring';
 import type { GameState, Play, PlayInput, Situation } from './types';

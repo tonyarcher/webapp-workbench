@@ -25,7 +25,7 @@ import {
     resolveDropTarget,
     stopAutoScroll,
 } from './source-list-drag';
-import { folderFeedsFor, folderUnreadFor, interestingBadgeCap, uncategorizedFor } from './source-list-helpers';
+import { folderFeedsFor, folderUnreadFor, interestingBadgeCap, uncategorizedFor } from './source-list-feeds';
 import { filterIcon, type IconKind, icon, menuIcon, pinIcon } from './source-list-icons';
 import {
     createMenus,

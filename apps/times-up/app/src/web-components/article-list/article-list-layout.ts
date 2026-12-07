@@ -1,4 +1,4 @@
-import { CARD_MIN_WIDTH } from './article-list-helpers';
+import { CARD_MIN_WIDTH } from './article-list-virtualizer';
 import type { DwellTracker } from './article-list-dwell';
 import type { Article } from '../../types';
 

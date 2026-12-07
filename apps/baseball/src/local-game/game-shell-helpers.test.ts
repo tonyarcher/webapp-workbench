@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_AWAY_LINEUP, DEFAULT_HOME_LINEUP } from './default-lineups';
 import { createGame, reduceGame } from './rule-engine';
-import { defendingTeamName, defenseFielders, matchupHands } from './game-shell-helpers';
+import { defendingTeamName, defenseFielders, matchupHands } from './game-shell-derive';
 
 function createDefaultGame() {
     return createGame({
