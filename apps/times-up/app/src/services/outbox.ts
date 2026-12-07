@@ -1,10 +1,10 @@
 import { getDb } from '../db/db';
-import { setBoardNote } from './api-boards';
 import { AuthError, HttpStatusError } from './api-client';
 import { bustCounts, invalidateArticles, invalidateFrontPage, invalidateLibrary } from '../query';
 import { toastApiError, toastError, toastInfo } from './toast';
-import type { OutboxOp } from '../types';
 import { articlesApi } from './api';
+import type { OutboxOp } from '../types';
+import { boardsApi } from './api-boards';
 
 /**
  * Offline action queue (H1). Mutations apply optimistically and, when the
@@ -47,7 +47,7 @@ export async function listOutbox(): Promise<OutboxOp[]> {
 
 async function sendOp(op: OutboxOp): Promise<void> {
     if (op.kind === 'board-note') {
-        await setBoardNote(op.boardId ?? '', op.articleId, op.note ?? '');
+        await boardsApi.setEntryNote(op.boardId ?? '', op.articleId, op.note ?? '');
     } else if (op.kind === 'article-read') {
         await articlesApi.updateState([{ id: op.articleId, read: op.read === true }]);
     } else {

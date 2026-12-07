@@ -1,13 +1,3 @@
-import {
-    fetchBoardEntries,
-    fetchBoardEvidence,
-    searchBoard,
-    reorderBoardEntries,
-    removeFromBoard,
-    exportBoardOpml,
-    revokeBoardShare,
-    shareBoard,
-} from '../../services/api';
 import { recordUsage } from '../../services/usage';
 import {
     removeBoardEvidencePin,
@@ -16,10 +6,11 @@ import {
     saveBoardNote,
 } from '../../mutations';
 import { domainOf, formatDate } from '../../util';
-import type { Article, BoardEntry, BoardEvidencePin } from '../../types';
 import { buildEvidenceSection } from './board-view-evidence';
+import type { Article, BoardEntry, BoardEvidencePin } from '../../types';
 import { caseFileToHtml, caseFileToMarkdown } from '../../services/case-file';
 import styles from './board-view.css?inline';
+import { boardsApi } from '../../services/api';
 
 function toArticle(e: BoardEntry, boardId: string): Article {
     return {
@@ -68,12 +59,12 @@ export class BoardView extends HTMLElement {
 
     private async load() {
         try {
-            this.entries = await fetchBoardEntries(this.boardId);
+            this.entries = await boardsApi.entries(this.boardId);
         } catch {
             this.entries = [];
         }
         try {
-            this.pins = await fetchBoardEvidence(this.boardId);
+            this.pins = await boardsApi.evidence(this.boardId);
         } catch {
             this.pins = [];
         }
@@ -87,7 +78,7 @@ export class BoardView extends HTMLElement {
             return;
         }
         try {
-            this.entries = await searchBoard(this.boardId, q);
+            this.entries = await boardsApi.search(this.boardId, q);
         } catch {
             // keep
         }
@@ -104,7 +95,7 @@ export class BoardView extends HTMLElement {
         const [moved] = list.splice(from, 1);
         if (moved) list.splice(targetIndex, 0, moved);
         this.draggingIndex = -1;
-        await reorderBoardEntries(
+        await boardsApi.reorderEntries(
             this.boardId,
             list.map((x) => x.articleId),
         );
@@ -112,12 +103,12 @@ export class BoardView extends HTMLElement {
     }
 
     private async removeEntry(articleId: string) {
-        await removeFromBoard(this.boardId, articleId);
+        await boardsApi.removeEntry(this.boardId, articleId);
         await this.load();
     }
 
     private async exportOpml() {
-        const xml = await exportBoardOpml(this.boardId);
+        const xml = await boardsApi.opml(this.boardId);
         const blob = new Blob([xml], { type: 'text/xml' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -312,7 +303,7 @@ export class BoardView extends HTMLElement {
     private async createShareLink() {
         this.shareMessage = '';
         try {
-            const shared = await shareBoard(this.boardId);
+            const shared = await boardsApi.share(this.boardId);
             this.shareToken = shared.token;
         } catch {
             this.shareMessage = 'Could not create a share link.';
@@ -333,7 +324,7 @@ export class BoardView extends HTMLElement {
 
     private async revokeShare() {
         try {
-            await revokeBoardShare(this.boardId);
+            await boardsApi.revokeShare(this.boardId);
         } catch {
             this.shareMessage = 'Could not revoke the share link.';
             this.paint();

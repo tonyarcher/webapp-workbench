@@ -1,10 +1,10 @@
-import { fetchBoards } from '../../services/api';
 import { buildAskRequest, syncedScopeId, type AskScopeKind } from '../../services/ask';
+import { libraryApi } from '../../services/api';
 import type { AskResult, Board, Feed, Folder } from '../../types';
 import styles from './ask-view.css?inline';
-import { libraryApi } from '../../services/api';
 import { askApi } from '../../services/api';
 import { articleDetailApi } from '../../services/api';
+import { boardsApi } from '../../services/api';
 
 const PERCENT = 100;
 
@@ -66,7 +66,7 @@ export class AskView extends HTMLElement {
             const [library, feedData, boards] = await Promise.all([
                 libraryApi.folders().catch(() => ({ folders: [] as Folder[] })),
                 libraryApi.feeds().catch(() => ({ feeds: [] as Feed[] })),
-                fetchBoards().catch(() => [] as Board[]),
+                boardsApi.list().catch(() => [] as Board[]),
             ]);
             if (!this.isConnected || generation !== this.optionsGeneration) return;
             this.folders = library.folders ?? [];

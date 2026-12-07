@@ -8,11 +8,6 @@ import {
     syncAllFeeds,
 } from '../../mutations';
 import {
-    addToBoard,
-    createBoard,
-    fetchBoardEntries,
-    fetchBoards,
-    setBoardNote,
     type BundleJson,
     type DiscoveredFeed,
     type FeedDuplicateGroupJson,
@@ -28,6 +23,7 @@ import { renderFeedPreview, element } from './organize-view-dom';
 import { libraryApi } from '../../services/api';
 import { sourcesApi, articlesApi, feedsApi } from '../../services/api';
 import { bundlesApi } from '../../services/api';
+import { boardsApi } from '../../services/api';
 
 const MAX_STARRED_PAGES = 20;
 const MAX_BUNDLE_FEEDS_SHOWN = 8;
@@ -269,12 +265,12 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
                     starArticles: async (ids) => {
                         await articlesApi.updateState(ids.map((id) => ({ id, starred: true })));
                     },
-                    createBoard,
+                    createBoard: (title: string) => boardsApi.create(title),
                     addToBoard: async (boardId, articleId) => {
-                        await addToBoard(boardId, articleId);
+                        await boardsApi.addEntry(boardId, articleId);
                     },
                     setBoardNote: async (boardId, articleId, note) => {
-                        await setBoardNote(boardId, articleId, note);
+                        await boardsApi.setEntryNote(boardId, articleId, note);
                     },
                     applySettings: (settings) => {
                         applySyncedSettings(settings);
@@ -327,12 +323,12 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
                 const [lib, interestReport, boards, starred] = await Promise.all([
                     fetchLibrary(),
                     fetchInterestReport(),
-                    fetchBoards(),
+                    boardsApi.list(),
                     fetchAllStarredArticles(),
                 ]);
                 const boardArchives = await Promise.all(
                     boards.map(async (b) => {
-                        const entries = await fetchBoardEntries(b.id);
+                        const entries = await boardsApi.entries(b.id);
                         return {
                             id: b.id,
                             title: b.title,

@@ -7,7 +7,6 @@ import {
     setSavedSearchAlert,
     syncAllFeeds,
 } from '../../mutations';
-import { addToBoard, createBoard, fetchBoardEntries, fetchBoards, setBoardNote } from '../../services/api';
 import { fetchInterestReport, importInterestReport } from '../../services/api-interests';
 import { describeInterestImport, parseInterestReport } from '../../services/interest-report';
 import { normalizeMastodonHost, type ShareTarget } from '../../services/share';
@@ -22,6 +21,7 @@ import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
 import { libraryApi } from '../../services/api';
 import { articlesApi } from '../../services/api';
 import { migrateApi } from '../../services/api';
+import { boardsApi } from '../../services/api';
 
 const MAX_STARRED_PAGES = 20;
 const KB_BYTES = 1024;
@@ -174,12 +174,12 @@ export async function importFile(host: FeedsHost, event: Event): Promise<void> {
                 starArticles: async (ids) => {
                     await articlesApi.updateState(ids.map((id) => ({ id, starred: true })));
                 },
-                createBoard,
+                createBoard: (title: string) => boardsApi.create(title),
                 addToBoard: async (boardId, articleId) => {
-                    await addToBoard(boardId, articleId);
+                    await boardsApi.addEntry(boardId, articleId);
                 },
                 setBoardNote: async (boardId, articleId, note) => {
-                    await setBoardNote(boardId, articleId, note);
+                    await boardsApi.setEntryNote(boardId, articleId, note);
                 },
                 applySettings: (settings) => {
                     applySyncedSettings(settings);
@@ -228,12 +228,12 @@ export async function exportFile(host: FeedsHost, format: ExportFormat = 'opml')
             const [lib, interestReport, boards, starred] = await Promise.all([
                 fetchLibrary(),
                 fetchInterestReport(),
-                fetchBoards(),
+                boardsApi.list(),
                 fetchAllStarredArticles(),
             ]);
             const boardArchives = await Promise.all(
                 boards.map(async (b) => {
-                    const entries = await fetchBoardEntries(b.id);
+                    const entries = await boardsApi.entries(b.id);
                     return {
                         id: b.id,
                         title: b.title,

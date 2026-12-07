@@ -1,24 +1,11 @@
-import {
-    addToBoard as apiAddToBoard,
-    createBoard as apiCreateBoard,
-    deleteBoard as apiDeleteBoard,
-    pinBoardEvidence as apiPinBoardEvidence,
-    removeBoardEvidencePin as apiRemoveBoardEvidencePin,
-    removeFromBoard as apiRemoveFromBoard,
-    renameBoard as apiRenameBoard,
-    reorderBoardEntries as apiReorderBoardEntries,
-    reorderBoardEvidencePins as apiReorderBoardEvidencePins,
-    reorderBoards as apiReorderBoards,
-    setBoardEvidenceNote as apiSetBoardEvidenceNote,
-    setBoardNote as apiSetBoardNote,
-} from './services/api';
 import { invalidateBoard, invalidateBoards } from './query';
 import { toastApiError, toastInfo } from './services/toast';
 import { enqueueOutbox } from './services/outbox';
+import { boardsApi } from './services/api';
 
 export async function createBoard(title: string): Promise<import('./types').Board | null> {
     try {
-        const board = await apiCreateBoard(title);
+        const board = await boardsApi.create(title);
         await invalidateBoards();
         return board;
     } catch (err) {
@@ -29,7 +16,7 @@ export async function createBoard(title: string): Promise<import('./types').Boar
 
 export async function renameBoard(id: string, title: string): Promise<boolean> {
     try {
-        await apiRenameBoard(id, title);
+        await boardsApi.rename(id, title);
         await invalidateBoards();
         return true;
     } catch (err) {
@@ -40,7 +27,7 @@ export async function renameBoard(id: string, title: string): Promise<boolean> {
 
 export async function removeBoard(id: string): Promise<boolean> {
     try {
-        await apiDeleteBoard(id);
+        await boardsApi.delete(id);
         await invalidateBoards();
         await invalidateBoard(id);
         return true;
@@ -52,7 +39,7 @@ export async function removeBoard(id: string): Promise<boolean> {
 
 export async function reorderBoards(ids: string[]): Promise<boolean> {
     try {
-        await apiReorderBoards(ids);
+        await boardsApi.reorder(ids);
         await invalidateBoards();
         return true;
     } catch (err) {
@@ -63,7 +50,7 @@ export async function reorderBoards(ids: string[]): Promise<boolean> {
 
 export async function addToBoard(boardId: string, articleId: string): Promise<boolean> {
     try {
-        await apiAddToBoard(boardId, articleId);
+        await boardsApi.addEntry(boardId, articleId);
         await invalidateBoard(boardId);
         window.dispatchEvent(new CustomEvent('boards-changed'));
         return true;
@@ -75,7 +62,7 @@ export async function addToBoard(boardId: string, articleId: string): Promise<bo
 
 export async function removeFromBoard(boardId: string, articleId: string): Promise<boolean> {
     try {
-        await apiRemoveFromBoard(boardId, articleId);
+        await boardsApi.removeEntry(boardId, articleId);
         await invalidateBoard(boardId);
         window.dispatchEvent(new CustomEvent('boards-changed'));
         return true;
@@ -87,7 +74,7 @@ export async function removeFromBoard(boardId: string, articleId: string): Promi
 
 export async function saveBoardNote(boardId: string, articleId: string, note: string): Promise<boolean> {
     try {
-        await apiSetBoardNote(boardId, articleId, note);
+        await boardsApi.setEntryNote(boardId, articleId, note);
         await invalidateBoard(boardId);
         return true;
     } catch (err) {
@@ -104,7 +91,7 @@ export async function saveBoardNote(boardId: string, articleId: string, note: st
 
 export async function reorderBoardEntries(boardId: string, articleIds: string[]): Promise<boolean> {
     try {
-        await apiReorderBoardEntries(boardId, articleIds);
+        await boardsApi.reorderEntries(boardId, articleIds);
         await invalidateBoard(boardId);
         return true;
     } catch (err) {
@@ -115,7 +102,7 @@ export async function reorderBoardEntries(boardId: string, articleIds: string[])
 
 export async function pinBoardEvidence(boardId: string, articleId: string, evidenceId: string): Promise<boolean> {
     try {
-        await apiPinBoardEvidence(boardId, articleId, evidenceId);
+        await boardsApi.pinEvidence(boardId, articleId, evidenceId);
         await invalidateBoard(boardId);
         window.dispatchEvent(new CustomEvent('boards-changed'));
         return true;
@@ -127,7 +114,7 @@ export async function pinBoardEvidence(boardId: string, articleId: string, evide
 
 export async function removeBoardEvidencePin(boardId: string, pinId: string): Promise<boolean> {
     try {
-        await apiRemoveBoardEvidencePin(boardId, pinId);
+        await boardsApi.removeEvidence(boardId, pinId);
         await invalidateBoard(boardId);
         window.dispatchEvent(new CustomEvent('boards-changed'));
         return true;
@@ -139,7 +126,7 @@ export async function removeBoardEvidencePin(boardId: string, pinId: string): Pr
 
 export async function saveBoardEvidenceNote(boardId: string, pinId: string, note: string): Promise<boolean> {
     try {
-        await apiSetBoardEvidenceNote(boardId, pinId, note);
+        await boardsApi.setEvidenceNote(boardId, pinId, note);
         await invalidateBoard(boardId);
         return true;
     } catch (err) {
@@ -150,7 +137,7 @@ export async function saveBoardEvidenceNote(boardId: string, pinId: string, note
 
 export async function reorderBoardEvidencePins(boardId: string, pinIds: string[]): Promise<boolean> {
     try {
-        await apiReorderBoardEvidencePins(boardId, pinIds);
+        await boardsApi.reorderEvidence(boardId, pinIds);
         await invalidateBoard(boardId);
         return true;
     } catch (err) {

@@ -1,7 +1,7 @@
-import { fetchSharedBoard } from '../../services/api';
 import { safeHttpUrl } from '../../services/parser';
 import type { BoardEntry } from '../../types';
 import styles from './shared-board-view.css?inline';
+import { boardsApi } from '../../services/api';
 
 /** Public board rendering: anyone holding the link can read; no auth needed. */
 export class SharedBoardView extends HTMLElement {
@@ -42,7 +42,7 @@ export class SharedBoardView extends HTMLElement {
             return;
         }
         try {
-            const shared = await fetchSharedBoard(this.token);
+            const shared = await boardsApi.shared(this.token);
             if (!this.isConnected) return;
             this.boardTitle = shared.title;
             this.entries = shared.entries;

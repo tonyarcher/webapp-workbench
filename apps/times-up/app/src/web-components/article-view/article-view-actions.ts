@@ -12,28 +12,28 @@ import {
 } from '../../mutations';
 import { isSnapshotArticle } from '../../services/saved-queue';
 import { fetchSavedArticlesList } from '../../query';
-import { fetchBoards, fetchBoardEntries } from '../../services/api';
+import { stripTags } from '../../util';
 import type { ArticleKeyword } from '../../services/keywords';
 import type { Article, AskResult, Board, RowHighlight } from '../../types';
-import { stripTags } from '../../util';
 import { recordUsage } from '../../services/usage';
 import { enqueue } from '../../services/listen-queue';
 import { toastError, toastInfo } from '../../services/toast';
 import { navigate } from '../../router';
 import { loadRowHighlights, setHighlightsEnabled } from '../../services/highlights';
 import { type ArticleProvenance, type EvidenceItem } from '../../services/api-provenance';
-import type { GlossaryHit } from '../../services/glossary';
 import { articleKeywords } from './article-view-signals';
+import type { GlossaryHit } from '../../services/glossary';
 import { copyText } from './article-view-copy';
 import { provenanceToMarkdown } from '../../services/provenance-export';
 import { companionSeedQuestion } from './article-view-companion';
-import type { ReadingDepth, ReadingDepthSettings } from '../../services/reading-depth';
 import { resetArticleNoteState } from './article-view-notes';
+import type { ReadingDepth, ReadingDepthSettings } from '../../services/reading-depth';
 import { resetTermState } from './article-view-explain';
-import type { ArticleClusterState } from './article-view-cluster';
 import { persistReadingProgress } from './article-view-progress';
+import type { ArticleClusterState } from './article-view-cluster';
 import { askApi } from '../../services/api';
 import { provenanceApi } from '../../services/api-provenance';
+import { boardsApi } from '../../services/api';
 
 const MAX_EXTRACT_TEXT_CHARS = 1200;
 
@@ -165,13 +165,13 @@ export async function openBoardPicker(host: ArticleViewActionsHost): Promise<voi
     host.newBoardTitle = '';
     host.paint();
     try {
-        const boards = await fetchBoards();
+        const boards = await boardsApi.list();
         host.boards = boards;
         const membership = new Set<string>();
         await Promise.all(
             boards.map(async (b) => {
                 try {
-                    const entries = await fetchBoardEntries(b.id);
+                    const entries = await boardsApi.entries(b.id);
                     if (entries.some((e) => e.articleId === a.id)) membership.add(b.id);
                 } catch {
                     /* ignore */
@@ -303,11 +303,11 @@ export async function ensureRichContent(host: ArticleViewActionsHost, a: Article
     try {
         const snapshot = a.snapshotSource;
         if (snapshot) {
-            const { fetchBoardEntryContent, savedApi } = await import('../../services/api');
+            const { boardsApi, savedApi } = await import('../../services/api');
             const html =
                 snapshot.kind === 'saved'
                     ? await savedApi.content(snapshot.articleId)
-                    : await fetchBoardEntryContent(snapshot.boardId, snapshot.articleId);
+                    : await boardsApi.entryContent(snapshot.boardId, snapshot.articleId);
             const still = open();
             if (!still || !html) return;
             const next = { ...still, content: html };
@@ -419,7 +419,8 @@ export function toggleEvidencePicker(host: ArticleViewActionsHost, item: Evidenc
     host.evidencePickerFor = item.id;
     host.evidenceBoards = [];
     host.paint();
-    void fetchBoards()
+    void boardsApi
+        .list()
         .then((boards) => {
             if (host.evidencePickerFor !== item.id) return;
             host.evidenceBoards = boards;
