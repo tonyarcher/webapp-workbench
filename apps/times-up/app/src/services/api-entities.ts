@@ -1,4 +1,4 @@
-import { apiFetch } from './api-client';
+import { ApiDomain } from './api-domain';
 
 export interface EntityIndexEntry {
     key: string;
@@ -133,12 +133,29 @@ export function parseDossier(value: unknown): Dossier | null {
     };
 }
 
-export async function fetchEntities(limit = 50): Promise<EntityIndexEntry[]> {
-    return parseEntitiesIndex(await apiFetch(`/entities?limit=${limit}`));
-}
+/** Entity index and dossiers compiled from the reader's own corpus. */
+export class EntitiesApi extends ApiDomain {
+    async index(limit = 50): Promise<EntityIndexEntry[]> {
+        const res = await this.get(`/entities?limit=${limit}`);
+        return parseEntitiesIndex(res);
+    }
 
-export async function fetchDossier(key: string): Promise<Dossier | null> {
-    return parseDossier(await apiFetch(`/entities/${encodeURIComponent(key)}`));
+    async dossier(key: string): Promise<Dossier | null> {
+        const res = await this.get(`/entities/${encodeURIComponent(key)}`);
+        return parseDossier(res);
+    }
+
+    mute(key: string): Promise<EntityMuteResult> {
+        return this.post(`/entities/${encodeURIComponent(key)}/mute`);
+    }
+
+    forget(key: string): Promise<EntityMuteResult> {
+        return this.post(`/entities/${encodeURIComponent(key)}/forget`);
+    }
+
+    async unmute(key: string): Promise<void> {
+        await this.del(`/entities/${encodeURIComponent(key)}/mute`);
+    }
 }
 
 export interface EntityMuteResult {
@@ -147,14 +164,4 @@ export interface EntityMuteResult {
     forgotten: boolean;
 }
 
-export async function muteEntity(key: string): Promise<EntityMuteResult> {
-    return (await apiFetch(`/entities/${encodeURIComponent(key)}/mute`, { method: 'POST' })) as EntityMuteResult;
-}
-
-export async function forgetEntity(key: string): Promise<EntityMuteResult> {
-    return (await apiFetch(`/entities/${encodeURIComponent(key)}/forget`, { method: 'POST' })) as EntityMuteResult;
-}
-
-export async function unmuteEntity(key: string): Promise<void> {
-    await apiFetch(`/entities/${encodeURIComponent(key)}/mute`, { method: 'DELETE' });
-}
+export const entitiesApi = new EntitiesApi();

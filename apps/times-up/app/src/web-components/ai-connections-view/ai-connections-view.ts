@@ -1,12 +1,6 @@
-import {
-    issueMcpClient,
-    listMcpClients,
-    revokeMcpClient,
-    setMcpConsent,
-    type McpClientInfo,
-    type McpIssuedClient,
-} from '../../services/api';
+import { type McpClientInfo, type McpIssuedClient } from '../../services/api';
 import styles from './ai-connections-view.css?inline';
+import { mcpApi } from '../../services/api';
 
 const MAX_CLIENT_NAME_LENGTH = 80;
 
@@ -34,7 +28,7 @@ export class AiConnectionsView extends HTMLElement {
         this.loading = true;
         this.paint();
         try {
-            this.clients = await listMcpClients();
+            this.clients = await mcpApi.clients();
             this.error = null;
         } catch {
             this.error = 'Could not load AI connections.';
@@ -45,7 +39,7 @@ export class AiConnectionsView extends HTMLElement {
 
     private async issue(label: string): Promise<void> {
         try {
-            this.issued = await issueMcpClient(label);
+            this.issued = await mcpApi.issue(label);
             this.error = null;
             await this.load();
         } catch {
@@ -56,7 +50,7 @@ export class AiConnectionsView extends HTMLElement {
 
     private async revoke(id: string): Promise<void> {
         try {
-            await revokeMcpClient(id);
+            await mcpApi.revoke(id);
             this.error = null;
             await this.load();
         } catch {
@@ -67,7 +61,7 @@ export class AiConnectionsView extends HTMLElement {
 
     private async consent(client: McpClientInfo, enabled: boolean): Promise<void> {
         try {
-            await setMcpConsent(client.id, enabled);
+            await mcpApi.setConsent(client.id, enabled);
             this.error = null;
             await this.load();
         } catch {

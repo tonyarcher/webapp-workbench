@@ -1,7 +1,8 @@
-import { fetchEntities, unmuteEntity, type EntityIndexEntry } from '../../services/api-entities';
+import { type EntityIndexEntry } from '../../services/api-entities';
 import { navigate } from '../../router';
 import { formatDate } from '../../util';
 import styles from './entities-view.css?inline';
+import { entitiesApi } from '../../services/api-entities';
 
 const MAX_ENTITIES_TO_FETCH = 100;
 
@@ -35,7 +36,7 @@ export class EntitiesView extends HTMLElement {
 
     private async load() {
         try {
-            this.entries = await fetchEntities(MAX_ENTITIES_TO_FETCH);
+            this.entries = await entitiesApi.index(MAX_ENTITIES_TO_FETCH);
         } catch {
             this.entries = [];
         }
@@ -45,7 +46,7 @@ export class EntitiesView extends HTMLElement {
 
     private async unmute(key: string) {
         try {
-            await unmuteEntity(key);
+            await entitiesApi.unmute(key);
         } catch {
             // keep the row; a refresh will resync
         }

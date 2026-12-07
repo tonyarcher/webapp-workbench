@@ -34,25 +34,27 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     return (await res.json()) as T;
 }
 
-export async function listMcpClients(): Promise<McpClientInfo[]> {
-    const res = await call<{ clients: McpClientInfo[] }>('/oauth/mcp/clients');
-    return res.clients;
+/** MCP client credentials, issued through the identity service. */
+export class McpApi {
+    async clients(): Promise<McpClientInfo[]> {
+        const res = await call<{ clients: McpClientInfo[] }>('/oauth/mcp/clients');
+        return res.clients;
+    }
+
+    issue(label: string): Promise<McpIssuedClient> {
+        return call<McpIssuedClient>('/oauth/mcp/clients', { method: 'POST', body: JSON.stringify({ label }) });
+    }
+
+    async revoke(id: string): Promise<void> {
+        await call('/oauth/mcp/clients/' + encodeURIComponent(id), { method: 'DELETE' });
+    }
+
+    async setConsent(id: string, enabled: boolean): Promise<void> {
+        await call('/oauth/mcp/clients/' + encodeURIComponent(id) + '/consent', {
+            method: 'PATCH',
+            body: JSON.stringify({ enabled }),
+        });
+    }
 }
 
-export async function issueMcpClient(label: string): Promise<McpIssuedClient> {
-    return call<McpIssuedClient>('/oauth/mcp/clients', {
-        method: 'POST',
-        body: JSON.stringify({ label }),
-    });
-}
-
-export async function revokeMcpClient(id: string): Promise<void> {
-    await call('/oauth/mcp/clients/' + encodeURIComponent(id), { method: 'DELETE' });
-}
-
-export async function setMcpConsent(id: string, enabled: boolean): Promise<void> {
-    await call('/oauth/mcp/clients/' + encodeURIComponent(id) + '/consent', {
-        method: 'PATCH',
-        body: JSON.stringify({ enabled }),
-    });
-}
+export const mcpApi = new McpApi();
