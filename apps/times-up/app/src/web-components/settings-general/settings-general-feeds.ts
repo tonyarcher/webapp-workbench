@@ -7,21 +7,26 @@ import {
     setSavedSearchAlert,
     syncAllFeeds,
 } from '../../packages/data/mutations';
-import { describeInterestImport, parseInterestReport } from '../../services/interest-report';
-import { normalizeMastodonHost, type ShareTarget } from '../../services/share';
+import { describeInterestImport, parseInterestReport } from '../../services/interests/interest-report';
+import { normalizeMastodonHost, type ShareTarget } from '../../services/export/share';
 import { fetchLibrary, invalidateArticles, invalidateLibrary } from '../../packages/data/query';
 import { navigate } from '../../packages/core/router';
-import { ALL_SHARE_TARGETS, loadShareTargets, saveMastodonHost, saveShareTargets } from '../../services/share-settings';
-import { buildMigratePayload, readIdbForMigration } from '../../services/migrate-export';
-import { applySyncedSettings, collectSyncedSettings } from '../../services/settings-sync';
-import { archiveToText, buildArchive, parseArchive } from '../../services/portable-export';
-import { importArchive, isArchiveFile } from '../../services/archive-import';
-import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
+import {
+    ALL_SHARE_TARGETS,
+    loadShareTargets,
+    saveMastodonHost,
+    saveShareTargets,
+} from '../../services/export/share-settings';
+import { buildMigratePayload, readIdbForMigration } from '../../services/export/migrate-export';
+import { applySyncedSettings, collectSyncedSettings } from '../../services/syncing/settings-sync';
+import { archiveToText, buildArchive, parseArchive } from '../../services/export/portable-export';
+import { importArchive, isArchiveFile } from '../../services/export/archive-import';
+import { loadMuteRules, saveMuteRules } from '../../services/filters/mute-rules';
 import { libraryApi } from '../../services/api';
 import { articlesApi } from '../../services/api';
 import { migrateApi } from '../../services/api';
 import { boardsApi } from '../../services/api';
-import { interestsApi } from '../../services/api-interests';
+import { interestsApi } from '../../services/api/system/api-interests';
 
 const MAX_STARRED_PAGES = 20;
 const KB_BYTES = 1024;

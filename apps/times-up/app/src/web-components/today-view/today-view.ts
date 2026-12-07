@@ -1,7 +1,7 @@
 import { fetchLibrary, fetchSavedArticlesList } from '../../packages/data/query';
-import { safeHttpUrl } from '../../services/parser';
-import { articleImage } from '../../services/image';
-import { articleVideo, watchUrlFor } from '../../services/video';
+import { safeHttpUrl } from '../../services/feeds/parser';
+import { articleImage } from '../../services/content/image';
+import { articleVideo, watchUrlFor } from '../../services/content/video';
 import { markShownRead } from '../../packages/data/mutations';
 import { domainOf } from '../../services/url';
 import { formatDate } from '../../packages/util/dates';
@@ -12,8 +12,8 @@ import {
     saveTodaySettings,
     type TodayListView,
     type TodaySettings,
-} from '../../services/today-settings';
-import { buildTodaySections, visibleTodayArticles, type TodaySection } from '../../services/today';
+} from '../../services/brief/today-settings';
+import { buildTodaySections, visibleTodayArticles, type TodaySection } from '../../services/brief/today';
 import { openPromotedArticle, TodayPromotedController } from './today-view-promoted';
 import { TodayClock } from './today-view-clock';
 import { buildCoverageBar } from './today-view-coverage';
@@ -30,7 +30,7 @@ import {
 import { chevronIcon, cleanSummary, element, updateExpandHandle } from './today-view-dom';
 import styles from './today-view.css?inline';
 import { articlesApi } from '../../services/api';
-import { excerptsApi } from '../../services/api-excerpts';
+import { excerptsApi } from '../../services/api/articles/api-excerpts';
 
 /** Today's Feedly-shaped view: one capped section per folder, newest first. */
 export class TodayView extends HTMLElement {

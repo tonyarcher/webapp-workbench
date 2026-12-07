@@ -4,14 +4,14 @@ import {
     type LaneResult,
     type SourcePick,
     type WirePick,
-} from '../../services/api-interests';
+} from '../../services/api/system/api-interests';
 import { safeHttpUrl } from '../../services/url';
-import { describeInterestImport, parseInterestReport } from '../../services/interest-report';
+import { describeInterestImport, parseInterestReport } from '../../services/interests/interest-report';
 import { renderInterestReport } from './interest-report-view';
 import styles from './interests-settings.css?inline';
 import { articleDetailApi } from '../../services/api';
 import './interest-editor';
-import { interestsApi } from '../../services/api-interests';
+import { interestsApi } from '../../services/api/system/api-interests';
 
 function node<K extends keyof HTMLElementTagNameMap>(
     tag: K,

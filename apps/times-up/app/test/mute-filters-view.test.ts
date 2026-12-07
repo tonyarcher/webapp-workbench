@@ -2,7 +2,7 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/mute-filters-view/mute-filters-view';
 import type { MuteFiltersView } from '../src/web-components/mute-filters-view/mute-filters-view';
-import type { MuteRule } from '../src/services/mute-rules';
+import type { MuteRule } from '../src/services/filters/mute-rules';
 import { removeScopedItem } from '../src/services/account-scope';
 
 const TOKEN_TTL_SECONDS = 3600;

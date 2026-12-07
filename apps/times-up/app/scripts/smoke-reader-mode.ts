@@ -10,7 +10,7 @@ import {
     saveFeedReaderMode,
     saveReaderMode,
     type ReaderMode,
-} from '../src/services/reader-mode';
+} from '../src/services/reading/reader-mode';
 
 const store = memoryStorage();
 const global: ReaderMode = { font: 'serif', size: 'large', line: 'relaxed', width: 'narrow' };

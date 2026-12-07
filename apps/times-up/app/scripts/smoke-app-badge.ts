@@ -9,7 +9,7 @@ import {
     badgeValue,
     saveBadgeEnabled,
     totalUnreadFromLibrary,
-} from '../src/services/app-badge';
+} from '../src/services/alerts/app-badge';
 
 const BADGE_PLUS_THRESHOLD = 100;
 const MAX_TWO_DIGIT_BADGE_COUNT = 99;

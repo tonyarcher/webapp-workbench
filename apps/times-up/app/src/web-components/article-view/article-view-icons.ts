@@ -1,4 +1,4 @@
-import type { ShareTarget } from '../../services/share';
+import type { ShareTarget } from '../../services/export/share';
 
 type SvgAttrs = Record<string, string>;
 

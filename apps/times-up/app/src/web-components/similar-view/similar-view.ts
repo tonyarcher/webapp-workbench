@@ -1,6 +1,6 @@
 import { getAllArticles, getFeeds } from '../../db/db';
-import { loadWordMap } from '../../services/interesting-settings';
-import { similarArticles, type SimilarResult } from '../../services/similar';
+import { loadWordMap } from '../../services/interests/interesting-settings';
+import { similarArticles, type SimilarResult } from '../../services/discover/similar';
 import type { Article } from '../../packages/core/types';
 import styles from './similar-view.css?inline';
 

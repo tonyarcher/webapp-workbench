@@ -1,5 +1,5 @@
-import { articleKeywordsOf, type ArticleKeyword } from '../../services/keywords';
-import { loadWordMap } from '../../services/interesting-settings';
+import { articleKeywordsOf, type ArticleKeyword } from '../../services/discover/keywords';
+import { loadWordMap } from '../../services/interests/interesting-settings';
 import { readMinutes } from '../../packages/util/reading-time';
 import type { Article, RowHighlight } from '../../packages/core/types';
 

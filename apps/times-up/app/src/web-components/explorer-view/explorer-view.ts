@@ -1,12 +1,12 @@
-import { type FacetResponse } from '../../services/api-facets';
+import { type FacetResponse } from '../../services/api/discover/api-facets';
 import {
     composeFacetQuery,
     toggleFacetChoice,
     type FacetChoice,
     type FacetSelection,
-} from '../../services/facet-query';
+} from '../../services/discover/facet-query';
 import { navigate } from '../../packages/core/router';
-import { toastError, toastInfo } from '../../services/toast';
+import { toastError, toastInfo } from '../../services/platform/toast';
 import type { Article } from '../../packages/core/types';
 import { domainOf } from '../../services/url';
 import { formatDate } from '../../packages/util/dates';
@@ -14,7 +14,7 @@ import styles from './explorer-view.css?inline';
 import { libraryApi } from '../../services/api';
 import { articlesApi } from '../../services/api';
 import { articleDetailApi } from '../../services/api';
-import { facetsApi } from '../../services/api-facets';
+import { facetsApi } from '../../services/api/discover/api-facets';
 
 export class ExplorerView extends HTMLElement {
     private qText = '';

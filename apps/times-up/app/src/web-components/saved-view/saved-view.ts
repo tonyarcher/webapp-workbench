@@ -1,10 +1,10 @@
 import { fetchSavedArticlesList } from '../../packages/data/query';
-import { loadPackManifest, packProgress, packStatusLine, type PackManifest } from '../../services/offline-pack';
-import { clearOfflinePack, runOfflinePack } from '../../services/offline-pack-run';
+import { loadPackManifest, packProgress, packStatusLine, type PackManifest } from '../../services/storage/offline-pack';
+import { clearOfflinePack, runOfflinePack } from '../../services/storage/offline-pack-run';
 import { removeSavedSnapshot, unsaveForLater } from '../../packages/data/mutations-saved';
 import { domainOf } from '../../services/url';
 import { formatDate } from '../../packages/util/dates';
-import { savedSnapshotToArticle } from '../../services/saved-queue';
+import { savedSnapshotToArticle } from '../../services/syncing/saved-queue';
 import type { Article, SavedArticleSnapshot } from '../../packages/core/types';
 import styles from './saved-view.css?inline';
 import { savedApi } from '../../services/api';
@@ -287,7 +287,7 @@ export class SavedView extends HTMLElement {
             articles.push(...batch);
         }
         // dynamic import to avoid circular dep
-        const m = await import('../../services/notes-export');
+        const m = await import('../../services/export/notes-export');
         m.downloadNotesExport(articles, 'obsidian');
     }
 }

@@ -1,6 +1,11 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { parsePrimer, parseSpectrum, parseStoryline, type StorylineEntry } from '../src/services/api-clusters';
+import {
+    parsePrimer,
+    parseSpectrum,
+    parseStoryline,
+    type StorylineEntry,
+} from '../src/services/api/discover/api-clusters';
 import { buildPrimerCard, buildSpectrumCard } from '../src/web-components/storyline-view/storyline-view';
 import { groupEntriesByDay } from '../src/web-components/storyline-view/storyline-view';
 

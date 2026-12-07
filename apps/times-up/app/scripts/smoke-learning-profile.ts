@@ -44,9 +44,9 @@ const WELL_FORMED_RECORD_COUNT = 3;
             parseEngagementKey,
             profileFileName,
             serializeLearningProfile,
-        } = await import('../src/services/learning-profile');
+        } = await import('../src/services/interests/learning-profile');
         const { LEARNING_SIGNALS, isSignalEnabled, loadSignalToggles, setSignalEnabled } = await import(
-            '../src/services/learning-signals'
+            '../src/services/interests/learning-signals'
         );
         const {
             accrueEngagement,
@@ -56,7 +56,7 @@ const WELL_FORMED_RECORD_COUNT = 3;
             loadEngagementTotals,
             loadWordMap,
             saveWordMap,
-        } = await import('../src/services/interesting-settings');
+        } = await import('../src/services/interests/interesting-settings');
 
         // ---- switches default on and round-trip ----
         const defaults = loadSignalToggles();

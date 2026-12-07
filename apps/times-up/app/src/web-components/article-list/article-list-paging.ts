@@ -1,6 +1,6 @@
 import { capItems, feedWindow, perFeedLimit } from '../../services/pagination';
-import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../../services/mute-rules';
-import { needScore } from '../../services/ranking';
+import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../../services/filters/mute-rules';
+import { needScore } from '../../services/discover/ranking';
 import { interleaveArticles } from '../../packages/util/feed-mix';
 import { searchQuery } from './article-list-search';
 import type { Article, ArticleSort, Feed, View } from '../../packages/core/types';

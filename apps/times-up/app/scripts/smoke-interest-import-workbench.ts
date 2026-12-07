@@ -4,7 +4,7 @@ import {
     filterReviewRows,
     parseInterestImport,
     setReviewDisposition,
-} from '../src/services/interest-import-workbench';
+} from '../src/services/interests/interest-import-workbench';
 import { assert } from './smoke-assert';
 
 const REVIEW_BATCH_LIMIT = 5_000;

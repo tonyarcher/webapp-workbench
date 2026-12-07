@@ -1,4 +1,11 @@
-import { loadQueue, dequeue, clearQueue, speak, stopSpeaking, type ListenItem } from '../../services/listen-queue';
+import {
+    loadQueue,
+    dequeue,
+    clearQueue,
+    speak,
+    stopSpeaking,
+    type ListenItem,
+} from '../../services/content/listen-queue';
 import styles from './listen-view.css?inline';
 
 const AUTOPLAY_DELAY_MS = 100;

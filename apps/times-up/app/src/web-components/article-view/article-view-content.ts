@@ -1,17 +1,17 @@
 import { noteOriginal } from '../../packages/data/mutations';
 import { navigate } from '../../packages/core/router';
-import { detectLanguage, LANGUAGE_NAMES } from '../../services/language';
-import type { ReadingDepth } from '../../services/reading-depth';
-import type { ArticleKeyword } from '../../services/keywords';
+import { detectLanguage, LANGUAGE_NAMES } from '../../services/discover/language';
+import type { ReadingDepth } from '../../services/content/reading-depth';
+import type { ArticleKeyword } from '../../services/discover/keywords';
 import { domainOf } from '../../services/url';
 import { formatDate } from '../../packages/util/dates';
 import { readMinutes } from '../../packages/util/reading-time';
 import type { Article, RowHighlight } from '../../packages/core/types';
 import { whyLineFor, worthMinutesVerdict } from './article-view-signals';
 import { el, appendAll } from './article-view-dom';
-import { bodyLoadStatus } from '../../services/body-load';
+import { bodyLoadStatus } from '../../services/content/body-load';
 import { VideoHeader } from '../video-header/video-header';
-import type { ArticleVideo } from '../../services/video';
+import type { ArticleVideo } from '../../services/content/video';
 
 /**
  * State and handlers the content builders read. The component passes itself

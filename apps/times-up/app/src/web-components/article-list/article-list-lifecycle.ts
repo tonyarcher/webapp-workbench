@@ -1,4 +1,4 @@
-import { setInterestingHideRead } from '../../services/interesting-counts';
+import { setInterestingHideRead } from '../../services/interests/interesting-counts';
 import { detachScrollBindings, type LayoutHost } from './article-list-layout';
 import { clearSlideshowAuto } from './article-list-slideshow';
 

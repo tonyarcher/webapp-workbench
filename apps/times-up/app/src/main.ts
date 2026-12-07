@@ -1,4 +1,4 @@
-import './services/storage-migration';
+import './services/storage/storage-migration';
 import './web-components/shared-view/shared-view';
 import './web-components/app-shell/app-shell';
 import './web-components/source-list/source-list';
@@ -16,13 +16,13 @@ import './web-components/feed-menu/feed-menu';
 import './web-components/folder-menu/folder-menu';
 import './styles/global.css';
 import { initTheme } from './packages/core/theme';
-import { applyReaderMode, loadReaderMode } from './services/reader-mode';
+import { applyReaderMode, loadReaderMode } from './services/reading/reader-mode';
 import { currentAccountId, finishLoginFromCallback } from './services/auth';
 import { parseAppConfig, setAppConfig } from './services/config';
 import { setActiveAccount } from './db/db';
 import { recomputeHotIfNeeded } from './db/db-query';
-import { captureInstallPrompt } from './services/pwa-install';
-import { startSwUpdateChecks } from './services/sw-updates';
+import { captureInstallPrompt } from './services/platform/pwa-install';
+import { startSwUpdateChecks } from './services/platform/sw-updates';
 
 // The runtime config must be in place before anything resolves an API or
 // identity URL — including the OAuth callback below. The entry point owns this

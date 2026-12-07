@@ -1,13 +1,13 @@
 // Settings smoke: sync keys, Today-view settings persistence, Today sections.
-import { allSyncKey, isSetSyncKey, setKeyIncludesFeed } from '../src/services/sync-keys';
+import { allSyncKey, isSetSyncKey, setKeyIncludesFeed } from '../src/services/syncing/sync-keys';
 import {
     DEFAULT_PER_FOLDER,
     loadTodaySettings,
     pruneTodaySettings,
     saveTodaySettings,
-} from '../src/services/today-settings';
+} from '../src/services/brief/today-settings';
 import { cleanSummary } from '../src/web-components/today-view/today-view-dom';
-import { buildTodaySections } from '../src/services/today';
+import { buildTodaySections } from '../src/services/brief/today';
 import { viewKeyOf } from '../src/web-components/article-list/article-list-view-scope';
 import type { Article } from '../src/packages/core/types';
 import { assert } from './smoke-assert';

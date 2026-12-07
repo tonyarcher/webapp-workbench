@@ -8,7 +8,7 @@ import {
     badgeLabel,
     badgeValue,
     totalUnreadFromLibrary,
-} from '../src/services/app-badge';
+} from '../src/services/alerts/app-badge';
 
 const SETTLE_DELAY_MS = 20;
 const DEADLINE_MS = 200000;

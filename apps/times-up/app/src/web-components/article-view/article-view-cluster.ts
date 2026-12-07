@@ -1,7 +1,7 @@
-import { type ArticleCluster, type ClusterMember } from '../../services/api-clusters';
+import { type ArticleCluster, type ClusterMember } from '../../services/api/discover/api-clusters';
 import { navigate } from '../../packages/core/router';
 import { el } from './article-view-dom';
-import { clustersApi } from '../../services/api-clusters';
+import { clustersApi } from '../../services/api/discover/api-clusters';
 
 interface ClusterHost {
     articleId(): string | null;

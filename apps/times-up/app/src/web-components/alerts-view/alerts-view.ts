@@ -1,14 +1,14 @@
-import { type AlertGroup } from '../../services/api-alerts';
-import { type ClusterMember, type TopicCluster } from '../../services/api-clusters';
-import { breakingClusters, CLUSTER_FETCH_LIMIT } from '../../services/cluster-alerts';
-import { clearFocusSession, loadFocusSession, stageFocusSeed } from '../../services/focus-session';
+import { type AlertGroup } from '../../services/api/system/api-alerts';
+import { type ClusterMember, type TopicCluster } from '../../services/api/discover/api-clusters';
+import { breakingClusters, CLUSTER_FETCH_LIMIT } from '../../services/alerts/cluster-alerts';
+import { clearFocusSession, loadFocusSession, stageFocusSeed } from '../../services/reading/focus-session';
 import { navigate } from '../../packages/core/router';
 import { formatDate } from '../../packages/util/dates';
 import type { Article } from '../../packages/core/types';
 import { el } from './alerts-view-dom';
-import { alertsApi } from '../../services/api-alerts';
+import { alertsApi } from '../../services/api/system/api-alerts';
 import styles from './alerts-view.css?inline';
-import { clustersApi } from '../../services/api-clusters';
+import { clustersApi } from '../../services/api/discover/api-clusters';
 
 /** A small in-app alerts inbox. Each hit deep-links to the source row. */
 export class AlertsView extends HTMLElement {

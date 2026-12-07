@@ -1,5 +1,5 @@
 import { refreshFeed, refreshFolder, syncAllFeeds } from '../../packages/data/mutations';
-import { toastApiError } from '../../services/toast';
+import { toastApiError } from '../../services/platform/toast';
 import { feedsForView, viewRefreshKeyOf } from './article-list-view-scope';
 import { resetList } from './article-list-loading';
 import type { Feed, View } from '../../packages/core/types';

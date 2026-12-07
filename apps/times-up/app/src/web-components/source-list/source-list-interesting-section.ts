@@ -1,4 +1,4 @@
-import { orderedInterestingFolderIds } from '../../services/interesting-settings';
+import { orderedInterestingFolderIds } from '../../services/interests/interesting-settings';
 import type { Folder, View } from '../../packages/core/types';
 import { append, el } from './source-list-dom';
 

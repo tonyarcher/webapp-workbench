@@ -1,14 +1,14 @@
 import { anchorFromEvent } from '../menu-popover';
-import { safeHttpUrl } from '../../services/parser';
-import { articleImage } from '../../services/image';
-import { articleVideo, watchUrlFor } from '../../services/video';
+import { safeHttpUrl } from '../../services/feeds/parser';
+import { articleImage } from '../../services/content/image';
+import { articleVideo, watchUrlFor } from '../../services/content/video';
 import { readMinutes } from '../../packages/util/reading-time';
 import { domainOf } from '../../services/url';
 import { formatDate } from '../../packages/util/dates';
-import { isDeranked } from '../../services/interesting-settings';
-import { contentQuality } from '../../services/content-quality';
-import { detectCorrection } from '../../services/corrections';
-import { headsUpLine } from '../../services/heads-up';
+import { isDeranked } from '../../services/interests/interesting-settings';
+import { contentQuality } from '../../services/content/content-quality';
+import { detectCorrection } from '../../services/filters/corrections';
+import { headsUpLine } from '../../services/alerts/heads-up';
 import type { Article } from '../../packages/core/types';
 import { append, el, svgIcon } from './article-list-dom';
 import {
@@ -17,7 +17,7 @@ import {
     renderRowHighlights,
     type RowHighlightRenderState,
 } from './article-list-render-highlights';
-import { groupIsStarred, groupIsUnread } from '../../services/article-dedup';
+import { groupIsStarred, groupIsUnread } from '../../services/feeds/article-dedup';
 import { coverageBadge, duplicateMembers } from './article-list-render-dedup';
 import { renderRowExcerpt } from './article-list-render-excerpts';
 import type { ArticleListRenderHost } from './article-list-render';

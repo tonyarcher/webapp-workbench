@@ -8,10 +8,10 @@ import {
     startFocusSession,
     takeFocusSeed,
     type FocusSessionState,
-} from '../../services/focus-session';
-import { fetchSavedQueue } from '../../services/saved-queue';
+} from '../../services/reading/focus-session';
+import { fetchSavedQueue } from '../../services/syncing/saved-queue';
 import { markShownRead } from '../../packages/data/mutations';
-import { isSharedSnapshotId } from '../../services/shared-links';
+import { isSharedSnapshotId } from '../../services/export/shared-links';
 import type { Article } from '../../packages/core/types';
 import styles from './focus-view.css?inline';
 import { articlesApi } from '../../services/api';

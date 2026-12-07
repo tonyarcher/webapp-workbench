@@ -1,4 +1,4 @@
-import { chunkWords, nextDelay } from '../../services/speed-read';
+import { chunkWords, nextDelay } from '../../services/content/speed-read';
 import styles from './speed-read-view.css?inline';
 
 const PERCENT = 100;

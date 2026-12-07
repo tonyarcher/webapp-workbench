@@ -1,5 +1,5 @@
-import { sanitizeHtml, safeHttpUrl } from '../../services/parser';
-import { articleVideo } from '../../services/video';
+import { sanitizeHtml, safeHttpUrl } from '../../services/feeds/parser';
+import { articleVideo } from '../../services/content/video';
 import {
     beginArticleProgress,
     flushProgressOnSwitch,
@@ -8,10 +8,10 @@ import {
     restoreReadingProgress as restoreArticleReadingProgress,
 } from './article-view-progress';
 import { noteOriginal } from '../../packages/data/mutations';
-import { isDeranked } from '../../services/interesting-settings';
-import { isSnapshotArticle } from '../../services/saved-queue';
-import { areHighlightsEnabled } from '../../services/highlights';
-import type { ArticleKeyword } from '../../services/keywords';
+import { isDeranked } from '../../services/interests/interesting-settings';
+import { isSnapshotArticle } from '../../services/syncing/saved-queue';
+import { areHighlightsEnabled } from '../../services/content/highlights';
+import type { ArticleKeyword } from '../../services/discover/keywords';
 import { applyArticleReaderMode, toggleArticleReaderMode } from './article-view-reader-mode';
 import {
     buildNoteSection,
@@ -19,14 +19,14 @@ import {
     saveArticleNoteNow,
     useServerNote,
 } from './article-view-notes';
-import type { ArticleProvenance, EvidenceItem } from '../../services/api-provenance';
-import type { GlossaryHit } from '../../services/glossary';
+import type { ArticleProvenance, EvidenceItem } from '../../services/api/articles/api-provenance';
+import type { GlossaryHit } from '../../services/discover/glossary';
 import { stripTags } from '../../packages/util/text';
 import type { Article, AskResult, Board, RowHighlight } from '../../packages/core/types';
 import { PERCENT, articleKeywords } from './article-view-signals';
 import { nativeShare as nativeShareAction } from './article-view-share';
-import { recordUsage } from '../../services/usage';
-import { snoozeArticle, snoozeUntil, type SnoozeWindow } from '../../services/snooze';
+import { recordUsage } from '../../services/storage/usage';
+import { snoozeArticle, snoozeUntil, type SnoozeWindow } from '../../services/reading/snooze';
 import { renderBoardPicker, renderSpeedReadOverlay } from './article-view-overlays';
 import { FeedFoldersMenu } from '../feed-folders-menu/feed-folders-menu';
 import { SimilarView } from '../similar-view/similar-view';
@@ -52,10 +52,10 @@ import {
     readingDepthFor,
     type ReadingDepth,
     type ReadingDepthSettings,
-} from '../../services/reading-depth';
+} from '../../services/content/reading-depth';
 import { buildTermsSection } from './article-view-terms';
 import { ArticleClusterState, buildClusterLine } from './article-view-cluster';
-import { clustersApi } from '../../services/api-clusters';
+import { clustersApi } from '../../services/api/discover/api-clusters';
 import {
     onStar as onStarAction,
     onDerank as onDerankAction,

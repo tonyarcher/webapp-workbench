@@ -1,4 +1,4 @@
-import { stalenessLabel, type ResearchSession } from '../../services/sessions';
+import { stalenessLabel, type ResearchSession } from '../../services/storage/sessions';
 import { formatDate } from '../../packages/util/dates';
 
 /** Boards-view callbacks for the research sessions panel (L4). */

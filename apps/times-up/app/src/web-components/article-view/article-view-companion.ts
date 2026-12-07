@@ -1,4 +1,4 @@
-import { detectCorrection } from '../../services/corrections';
+import { detectCorrection } from '../../services/filters/corrections';
 import type { AskResult } from '../../packages/core/types';
 import { el } from './article-view-dom';
 

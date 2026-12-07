@@ -1,4 +1,4 @@
-import { loadRowHighlights } from '../../services/highlights';
+import { loadRowHighlights } from '../../services/content/highlights';
 import { readMinutes } from '../../packages/util/reading-time';
 import type { Article } from '../../packages/core/types';
 import styles from './backgrounder-view.css?inline';

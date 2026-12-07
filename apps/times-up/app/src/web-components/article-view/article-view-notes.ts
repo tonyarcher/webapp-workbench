@@ -1,5 +1,5 @@
-import { isSnapshotArticle } from '../../services/saved-queue';
-import { fetchArticleNote, saveArticleNote, NoteConflictError } from '../../services/notes-sync';
+import { isSnapshotArticle } from '../../services/syncing/saved-queue';
+import { fetchArticleNote, saveArticleNote, NoteConflictError } from '../../services/syncing/notes-sync';
 import { el } from './article-view-dom';
 import type { Article } from '../../packages/core/types';
 

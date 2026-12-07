@@ -5,12 +5,12 @@ import {
     buildKeyLines,
     type ArticleViewContentHost,
 } from '../src/web-components/article-view/article-view-content';
-import type { ReadingDepth } from '../src/services/reading-depth';
+import type { ReadingDepth } from '../src/services/content/reading-depth';
 import {
     loadFeedFoldersAction,
     type ReadingDepthHost,
 } from '../src/web-components/article-view/article-view-reading-depth';
-import { readingDepthFor } from '../src/services/reading-depth';
+import { readingDepthFor } from '../src/services/content/reading-depth';
 import type { Article, RowHighlight } from '../src/packages/core/types';
 
 const TOKEN_TTL_SECONDS = 3600;

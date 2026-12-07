@@ -7,7 +7,7 @@ import {
     readingDepthFor,
     saveReadingDepthSettings,
     withReadingDepth,
-} from '../src/services/reading-depth';
+} from '../src/services/content/reading-depth';
 
 describe('reading depth settings', () => {
     it('defaults to standard with no folder overrides', () => {

@@ -9,7 +9,7 @@
  * groups are a starting layout rather than a fence.
  */
 
-import { scheduleSettingsPush } from './settings-push';
+import { scheduleSettingsPush } from './alerts/settings-push';
 
 /** Every static view key, in the shipped order. */
 export const DEFAULT_VIEWS_ORDER: string[] = [

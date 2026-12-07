@@ -3,8 +3,8 @@
 import 'fake-indexeddb/auto';
 import { putFeed, putFolder, setArticleRead } from '../src/db/db';
 import { getAllArticles } from '../src/db/db-query';
-import { ingestFeed } from '../src/services/sync';
-import { searchLocalCorpus } from '../src/services/offline-search';
+import { ingestFeed } from '../src/services/syncing/sync';
+import { searchLocalCorpus } from '../src/services/storage/offline-search';
 import { loadLocalFallback } from '../src/web-components/article-list/article-list-offline';
 import type { LoadingHost } from '../src/web-components/article-list/article-list-loading';
 import type { Feed, ParsedFeed } from '../src/packages/core/types';
@@ -126,7 +126,7 @@ try {
     assert(searchHost.items.length === 60, 'search fallback returns corpus matches');
     assert(!searchHost.hasMoreSingle, 'search fallback ends at match end');
     // Worker background payload drain: only new articles are stored.
-    const { drainBackgroundUnread } = await import('../src/services/background-sync');
+    const { drainBackgroundUnread } = await import('../src/services/syncing/background-sync');
     const bgStores = new Map<string, Map<string, Response>>();
     const bgCache = {
         put: async (req: RequestInfo | URL, res: Response) => {

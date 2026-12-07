@@ -1,7 +1,7 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { formatNumberValue, parseNumbers } from '../src/services/numbers';
-import { parseNumbersResponse } from '../src/services/api-numbers';
+import { formatNumberValue, parseNumbers } from '../src/services/filters/numbers';
+import { parseNumbersResponse } from '../src/services/api/discover/api-numbers';
 import { buildDisagreementsCard } from '../src/web-components/storyline-view/storyline-view';
 
 const EXPECTED_DISAGREEMENT_VALUE = 340000000000;

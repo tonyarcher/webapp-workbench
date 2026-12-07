@@ -13,7 +13,7 @@ import * as f from './smoke-interesting-fixtures';
         titleHasLearnedWord,
         topWords,
         toDecisionState,
-    } = await import('../src/services/interesting-words');
+    } = await import('../src/services/interests/interesting-words');
     const {
         adjustWordMap,
         adjustWordWeight,
@@ -23,7 +23,7 @@ import * as f from './smoke-interesting-fixtures';
         loadWordMapIds,
         saveInterestingShadow,
         saveWordMap,
-    } = await import('../src/services/interesting-settings');
+    } = await import('../src/services/interests/interesting-settings');
 
     assert(
         extractWords('The Quick, Brown Fox!').join(',') === 'quick,brown,fox',
@@ -135,7 +135,7 @@ import * as f from './smoke-interesting-fixtures';
     adjustWordMap('Rust Performance', -f.STAR_WEIGHT_STEP, 'a5');
     assert(loadWordMap()['rust'] === -f.UNSTAR_DERANK_DEPTH, 'an unstar never deepens an existing derank');
 
-    const { articleKeywordsOf } = await import('../src/services/keywords');
+    const { articleKeywordsOf } = await import('../src/services/discover/keywords');
     const plain = articleKeywordsOf('Battery storage grid', undefined, undefined, {});
     assert(
         plain.length === f.PLAIN_KEYWORD_COUNT && plain.some((k) => k.word === 'battery'),
@@ -244,7 +244,7 @@ import * as f from './smoke-interesting-fixtures';
         SUMMARY_WORD_CAP,
         dwellWeight,
         expandedReadWeight,
-    } = await import('../src/services/engagement');
+    } = await import('../src/services/interests/engagement');
     assert(expandedReadWeight(2, true) === BOUNCE_WEIGHT, 'a sub-three-second dismissed open counts as a bounce');
     assert(expandedReadWeight(2, false) === 0, 'moving on is never a bounce, no matter how fast');
     assert(
@@ -268,7 +268,7 @@ import * as f from './smoke-interesting-fixtures';
         removeItem: (k: string) => void mem.delete(k),
     };
     const { accrueEngagement, loadEngagementTotals, loadWordMap } = await import(
-        '../src/services/interesting-settings'
+        '../src/services/interests/interesting-settings'
     );
     accrueEngagement('Rust Performance', f.OPEN_READ_ACCRUAL, 'a1', OPEN_READ_CAP, 'open');
     assert(loadWordMap()['rust'] === f.ACCRUED_WORD_WEIGHT, 'accrual teaches the word map');
@@ -332,7 +332,7 @@ import * as f from './smoke-interesting-fixtures';
             loadEngagementTotals()['s1:share'] === SHARE_WORD_CAP - f.SHARE_LEDGER_REMAINDER,
             'a share ledgers under its own cap',
         );
-        const { isDeranked, loadDerankedIds } = await import('../src/services/interesting-settings');
+        const { isDeranked, loadDerankedIds } = await import('../src/services/interests/interesting-settings');
         noteDerank('d1', 'Deranked Rust Story', true);
         assert(isDeranked('d1') === true, 'derank records the preference');
         assert(loadWordMap()['deranked'] === -f.DERANK_WORD_WEIGHT, 'derank counts the anti-star against the words');
@@ -344,8 +344,8 @@ import * as f from './smoke-interesting-fixtures';
         assert(loadWordMap()['deranked'] === undefined, 'untoggling pays the weight back');
         mem.set('times-up:deranked-ids', 'oops');
         assert(loadDerankedIds().length === 0, 'deranked ids fall back to [] on invalid JSON');
-        const { decayLearnedIfDue } = await import('../src/services/interesting-settings');
-        const { meetsInterestingBar } = await import('../src/services/interesting-words');
+        const { decayLearnedIfDue } = await import('../src/services/interests/interesting-settings');
+        const { meetsInterestingBar } = await import('../src/services/interests/interesting-words');
         assert(
             meetsInterestingBar(f.INTERESTING_BAR_SCORE) === true,
             'positively scored articles make the Interesting view',
@@ -393,9 +393,9 @@ import * as f from './smoke-interesting-fixtures';
         selectInteresting,
         strictnessKeepFraction,
         strictnessMinScore,
-    } = await import('../src/services/interesting-words');
+    } = await import('../src/services/interests/interesting-words');
     const { loadInterestingStrictness, saveInterestingStrictness } = await import(
-        '../src/services/interesting-settings'
+        '../src/services/interests/interesting-settings'
     );
     const { emptyTextFor } = await import('../src/web-components/article-list/article-list-render');
 

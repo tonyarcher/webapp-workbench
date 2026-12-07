@@ -15,8 +15,8 @@ import {
     runAlertCheck,
     saveAlertSnapshot,
     type AlertNotificationPayload,
-} from '../src/services/alert-notifications';
-import type { QuietHours } from '../src/services/quiet-hours';
+} from '../src/services/alerts/alert-notifications';
+import type { QuietHours } from '../src/services/alerts/quiet-hours';
 
 const LATE_MINUTE = 30;
 const LATE_HOUR = 23;

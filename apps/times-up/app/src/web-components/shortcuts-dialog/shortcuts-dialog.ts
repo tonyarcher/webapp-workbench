@@ -1,4 +1,4 @@
-import { LIST_SHORTCUTS_HELP, OVERLAY_SHORTCUTS_HELP, type ShortcutHelp } from '../../services/shortcuts';
+import { LIST_SHORTCUTS_HELP, OVERLAY_SHORTCUTS_HELP, type ShortcutHelp } from '../../services/reading/shortcuts';
 import styles from './shortcuts-dialog.css?inline';
 
 /** Short views guide plus the shortcut tables shared with handlers and tests. */

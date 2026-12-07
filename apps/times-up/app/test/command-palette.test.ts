@@ -3,7 +3,7 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/command-palette/command-palette';
 import type { CommandPalette } from '../src/web-components/command-palette/command-palette';
-import type { Command } from '../src/services/commands';
+import type { Command } from '../src/services/reading/commands';
 
 const EXPECTED_OPTION_COUNT = 3;
 

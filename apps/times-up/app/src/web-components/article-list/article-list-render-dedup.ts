@@ -1,4 +1,10 @@
-import { coverageCount, dedupKey, isUnmergedKey, remergeNormLink, unmergeNormLink } from '../../services/article-dedup';
+import {
+    coverageCount,
+    dedupKey,
+    isUnmergedKey,
+    remergeNormLink,
+    unmergeNormLink,
+} from '../../services/feeds/article-dedup';
 import type { Article } from '../../packages/core/types';
 import { el } from './article-list-dom';
 

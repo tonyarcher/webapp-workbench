@@ -6,12 +6,12 @@ import {
     toggleStar,
     unsaveForLater,
 } from '../../packages/data/mutations';
-import { groupIsStarred } from '../../services/article-dedup';
+import { groupIsStarred } from '../../services/feeds/article-dedup';
 import { fetchSavedArticlesList } from '../../packages/data/query';
 import { authEpoch } from '../../services/auth';
-import { toastApiError } from '../../services/toast';
-import { safeHttpUrl } from '../../services/parser';
-import { isModalOpen } from '../../services/modal-guard';
+import { toastApiError } from '../../services/platform/toast';
+import { safeHttpUrl } from '../../services/feeds/parser';
+import { isModalOpen } from '../../services/reading/modal-guard';
 import type { Article } from '../../packages/core/types';
 import { canLoadMore, loadNextPageAction } from './article-list-loading';
 

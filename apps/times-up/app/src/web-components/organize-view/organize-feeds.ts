@@ -13,17 +13,17 @@ import {
     type FeedDuplicateGroupJson,
     type FeedPreviewJson,
 } from '../../services/api';
-import { archiveToText, buildArchive, parseArchive } from '../../services/portable-export';
-import { importArchive, isArchiveFile } from '../../services/archive-import';
-import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
+import { archiveToText, buildArchive, parseArchive } from '../../services/export/portable-export';
+import { importArchive, isArchiveFile } from '../../services/export/archive-import';
+import { loadMuteRules, saveMuteRules } from '../../services/filters/mute-rules';
 import { fetchLibrary } from '../../packages/data/query';
-import { applySyncedSettings, collectSyncedSettings } from '../../services/settings-sync';
+import { applySyncedSettings, collectSyncedSettings } from '../../services/syncing/settings-sync';
 import { renderFeedPreview, element } from './organize-view-dom';
 import { libraryApi } from '../../services/api';
 import { sourcesApi, articlesApi, feedsApi } from '../../services/api';
 import { bundlesApi } from '../../services/api';
 import { boardsApi } from '../../services/api';
-import { interestsApi } from '../../services/api-interests';
+import { interestsApi } from '../../services/api/system/api-interests';
 
 const MAX_STARRED_PAGES = 20;
 const MAX_BUNDLE_FEEDS_SHOWN = 8;

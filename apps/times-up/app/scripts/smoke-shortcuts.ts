@@ -1,6 +1,11 @@
 // Shortcuts smoke: the single-key tables the list, the overlay, and the
 // cheatsheet all read from, so a key cannot work without being documented.
-import { LIST_SHORTCUTS_HELP, OVERLAY_SHORTCUTS_HELP, listShortcut, overlayShortcut } from '../src/services/shortcuts';
+import {
+    LIST_SHORTCUTS_HELP,
+    OVERLAY_SHORTCUTS_HELP,
+    listShortcut,
+    overlayShortcut,
+} from '../src/services/reading/shortcuts';
 import { assert } from './smoke-assert';
 
 // ---- the list table ----
@@ -30,7 +35,7 @@ assert(overlayShortcut('r') === null, 'refresh is list-only');
 
 // ---- modal dialogs silence every shortcut ----
 {
-    const { isModalOpen, modalClosed, modalOpened } = await import('../src/services/modal-guard');
+    const { isModalOpen, modalClosed, modalOpened } = await import('../src/services/reading/modal-guard');
     assert(isModalOpen() === false, 'no modal is open by default');
     modalOpened();
     assert(isModalOpen() === true, 'an open dialog suppresses shortcuts');

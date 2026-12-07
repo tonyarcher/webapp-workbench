@@ -3,7 +3,7 @@ import {
     withReadingDepth,
     type ReadingDepth,
     type ReadingDepthSettings,
-} from '../../services/reading-depth';
+} from '../../services/content/reading-depth';
 import { refreshCompanionAction } from './article-view-actions';
 import type { Article, AskResult } from '../../packages/core/types';
 import { libraryApi } from '../../services/api';

@@ -5,8 +5,8 @@ import {
     buildArchive,
     parseArchive,
     textToArchive,
-} from '../src/services/portable-export';
-import type { InterestImportReport } from '../src/services/api-interests';
+} from '../src/services/export/portable-export';
+import type { InterestImportReport } from '../src/services/api/system/api-interests';
 import type { Feed, Folder, SavedSearch } from '../src/packages/core/types';
 import { assert } from './smoke-assert';
 

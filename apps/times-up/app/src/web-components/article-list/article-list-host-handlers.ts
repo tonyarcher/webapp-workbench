@@ -1,11 +1,11 @@
 import { queryClient, libraryKey } from '../../packages/data/query';
-import { toastApiError, toastInfo } from '../../services/toast';
-import { peekMuteUndo, restoreMuteUndo } from '../../services/mute-rules';
-import { setInterestingHideRead } from '../../services/interesting-counts';
-import { invalidateInterestingBatch } from '../../services/interesting-counts-refresh';
-import { clampInterestingStrictness } from '../../services/interesting-words';
-import { loadInterestingStrictness, saveInterestingStrictness } from '../../services/interesting-settings';
-import { loadCatchUpBudget } from '../../services/catch-up';
+import { toastApiError, toastInfo } from '../../services/platform/toast';
+import { peekMuteUndo, restoreMuteUndo } from '../../services/filters/mute-rules';
+import { setInterestingHideRead } from '../../services/interests/interesting-counts';
+import { invalidateInterestingBatch } from '../../services/interests/interesting-counts-refresh';
+import { clampInterestingStrictness } from '../../services/interests/interesting-words';
+import { loadInterestingStrictness, saveInterestingStrictness } from '../../services/interests/interesting-settings';
+import { loadCatchUpBudget } from '../../services/reading/catch-up';
 import { isIdle } from './article-list-load-state';
 import { applyStep, canLoadMore, loadNextPageAction, needsLibrary, refreshFeedSetKey } from './article-list-loading';
 import { libraryArrived, viewChanged } from './article-list-load-state';

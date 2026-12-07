@@ -1,6 +1,6 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { detectCorrection } from '../src/services/corrections';
+import { detectCorrection } from '../src/services/filters/corrections';
 
 const MAX_CORRECTION_MATCH_LENGTH = 80;
 const LONG_TITLE_LENGTH = 120;

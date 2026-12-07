@@ -1,5 +1,5 @@
-import { CORRECTION_LABELS, type CorrectionKind } from '../../services/corrections';
-import type { CorrectionRow } from '../../services/api-corrections';
+import { CORRECTION_LABELS, type CorrectionKind } from '../../services/filters/corrections';
+import type { CorrectionRow } from '../../services/api/articles/api-corrections';
 import { formatDate } from '../../packages/util/dates';
 
 /** Brief-view callbacks for the corrections card (L5). */

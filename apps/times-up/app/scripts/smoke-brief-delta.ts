@@ -7,8 +7,8 @@ import {
     loadBriefClusterSnapshot,
     parseBriefClusterSnapshot,
     saveBriefClusterSnapshot,
-} from '../src/services/brief-delta';
-import { parseTopicClusters, type TopicCluster } from '../src/services/api-clusters';
+} from '../src/services/brief/brief-delta';
+import { parseTopicClusters, type TopicCluster } from '../src/services/api/discover/api-clusters';
 
 const GROWING_CLUSTER_COUNT = 5;
 const SNAPSHOT_VISITED_AT = 123;

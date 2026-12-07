@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { mergeSavedArticles } from '../src/packages/data/query';
-import { isSharedSnapshotId, sharedLinkFromParams, sharedSnapshot } from '../src/services/shared-links';
+import { isSharedSnapshotId, sharedLinkFromParams, sharedSnapshot } from '../src/services/export/shared-links';
 import type { SavedArticleSnapshot } from '../src/packages/core/types';
 import { assert } from './smoke-assert';
 

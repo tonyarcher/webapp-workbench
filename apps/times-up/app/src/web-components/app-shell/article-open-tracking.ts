@@ -1,5 +1,5 @@
-import { accrueEngagement } from '../../services/interesting-settings';
-import { OPEN_READ_CAP, expandedReadWeight } from '../../services/engagement';
+import { accrueEngagement } from '../../services/interests/interesting-settings';
+import { OPEN_READ_CAP, expandedReadWeight } from '../../services/interests/engagement';
 import { markArticleReadOnOpen } from '../../packages/data/mutations';
 import type { Article } from '../../packages/core/types';
 

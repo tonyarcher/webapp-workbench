@@ -2,8 +2,8 @@
 // flush in order on reconnect, drop permanent rejections visibly.
 import 'fake-indexeddb/auto';
 import { putFeed } from '../src/db/db';
-import { ingestFeed } from '../src/services/sync';
-import { flushOutbox, listOutbox } from '../src/services/outbox';
+import { ingestFeed } from '../src/services/syncing/sync';
+import { flushOutbox, listOutbox } from '../src/services/syncing/outbox';
 import { assert, resetDb } from './db-smoke-helpers';
 import type { Feed } from '../src/packages/core/types';
 

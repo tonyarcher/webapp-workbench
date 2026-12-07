@@ -8,7 +8,7 @@ import {
     normalizeMastodonHost,
     shareUrl,
     xShareUrl,
-} from '../src/services/share';
+} from '../src/services/export/share';
 import {
     ALL_SHARE_TARGETS,
     DEFAULT_MASTODON_HOST,
@@ -16,8 +16,8 @@ import {
     loadShareTargets,
     saveMastodonHost,
     saveShareTargets,
-} from '../src/services/share-settings';
-import { formatMarkdownCitation, renderQuoteCard } from '../src/services/citation';
+} from '../src/services/export/share-settings';
+import { formatMarkdownCitation, renderQuoteCard } from '../src/services/discover/citation';
 import type { Article } from '../src/packages/core/types';
 import { assert } from './smoke-assert';
 

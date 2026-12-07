@@ -1,11 +1,11 @@
 import type { Virtualizer } from '@tanstack/virtual-core';
-import { DEFAULT_INTERESTING_STRICTNESS, topWords } from '../../services/interesting-words';
+import { DEFAULT_INTERESTING_STRICTNESS, topWords } from '../../services/interests/interesting-words';
 import { canUndoCatchUp, runCatchUpAction, setCatchUpBudget, undoCatchUpAction } from './article-list-catch-up';
-import { CATCH_UP_BUDGETS } from '../../services/catch-up';
+import { CATCH_UP_BUDGETS } from '../../services/reading/catch-up';
 import { interestingWordMapOf } from './article-list-interesting';
 import type { ArticleSort, ListViewType } from '../../packages/core/types';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
-import { groupIsUnread } from '../../services/article-dedup';
+import { groupIsUnread } from '../../services/feeds/article-dedup';
 import { append, el } from './article-list-dom';
 import type { ArticleListRenderHost } from './article-list-render';
 import { renderCardRow, renderHeadlineRow, renderRow } from './article-list-render-rows';

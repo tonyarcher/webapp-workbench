@@ -1,11 +1,11 @@
 import { getAllArticles } from '../../db/db-query';
-import { extractTerms, findDefinitions, termContext, type GlossaryHit } from '../../services/glossary';
+import { extractTerms, findDefinitions, termContext, type GlossaryHit } from '../../services/discover/glossary';
 import {
     deleteGlossaryEntry,
     groupGlossaryByFolder,
     loadGlossaryEntries,
     type GlossaryEntry,
-} from '../../services/glossary-store';
+} from '../../services/discover/glossary-store';
 import type { Article } from '../../packages/core/types';
 import styles from './glossary-view.css?inline';
 

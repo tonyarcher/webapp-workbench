@@ -1,7 +1,7 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { composeFacetQuery, toggleFacetChoice } from '../src/services/facet-query';
-import { parseFacetResponse } from '../src/services/api-facets';
+import { composeFacetQuery, toggleFacetChoice } from '../src/services/discover/facet-query';
+import { parseFacetResponse } from '../src/services/api/discover/api-facets';
 
 const EXPECTED_TOTAL_SCANNED = 42;
 

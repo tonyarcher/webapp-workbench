@@ -1,6 +1,6 @@
 // B7: the article panel reads a learned cluster, never article text.
 import { assert } from './smoke-assert';
-import { clustersApi } from '../src/services/api-clusters';
+import { clustersApi } from '../src/services/api/discover/api-clusters';
 
 const CLUSTER_MEMBER_COUNT = 4;
 const ACCESS_TOKEN_TTL_SECONDS = 900;

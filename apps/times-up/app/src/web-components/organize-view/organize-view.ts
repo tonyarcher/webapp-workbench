@@ -1,5 +1,10 @@
 import { fetchLibrary } from '../../packages/data/query';
-import { requestAddFeed, onAddFeedRequested, takeAddFeedRequest, takeAddFeedUrl } from '../../services/add-feed-intent';
+import {
+    requestAddFeed,
+    onAddFeedRequested,
+    takeAddFeedRequest,
+    takeAddFeedUrl,
+} from '../../services/feeds/add-feed-intent';
 
 import { deleteFolder, renameFolder, reorderFolders, setFeedFolderMembership } from '../../packages/data/mutations';
 import type { Feed, Folder } from '../../packages/core/types';

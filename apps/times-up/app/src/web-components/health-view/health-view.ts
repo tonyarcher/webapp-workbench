@@ -10,10 +10,10 @@ import {
     type FeedHealthRow,
     type HealthKind,
     type HealthSort,
-} from '../../services/feed-health';
+} from '../../services/feeds/feed-health';
 import { el } from './health-view-dom';
 import styles from './health-view.css?inline';
-import { alertsApi } from '../../services/api-alerts';
+import { alertsApi } from '../../services/api/system/api-alerts';
 
 /** Feed health dashboard. Every change is explicit; no automatic removal. */
 export class HealthView extends HTMLElement {

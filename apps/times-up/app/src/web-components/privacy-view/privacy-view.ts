@@ -1,7 +1,7 @@
 import { type StorageStatus } from '../../services/api';
-import { purgeAvailable, purgeResultLine, storageSizeLine } from '../../services/storage-status';
-import { forgetLearning } from '../../services/interesting-settings';
-import { invalidateStarredTitles } from '../../services/interesting-starred';
+import { purgeAvailable, purgeResultLine, storageSizeLine } from '../../services/storage/storage-status';
+import { forgetLearning } from '../../services/interests/interesting-settings';
+import { invalidateStarredTitles } from '../../services/interests/interesting-starred';
 import {
     ENGAGEMENT_KINDS,
     engagementLabel,
@@ -10,8 +10,8 @@ import {
     profileFileName,
     serializeLearningProfile,
     type LearningProfile,
-} from '../../services/learning-profile';
-import { LEARNING_SIGNALS, setSignalEnabled, type LearningSignal } from '../../services/learning-signals';
+} from '../../services/interests/learning-profile';
+import { LEARNING_SIGNALS, setSignalEnabled, type LearningSignal } from '../../services/interests/learning-signals';
 import styles from './privacy-view.css?inline';
 import { storageApi } from '../../services/api';
 

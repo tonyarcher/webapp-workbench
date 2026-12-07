@@ -1,8 +1,8 @@
 import { navigate } from '../../packages/core/router';
-import { requestAddFeed } from '../../services/add-feed-intent';
+import { requestAddFeed } from '../../services/feeds/add-feed-intent';
 import { saveSharedSnapshot } from '../../packages/data/mutations-saved';
-import { type SharedLink } from '../../services/shared-links';
-import { safeHttpUrl } from '../../services/parser';
+import { type SharedLink } from '../../services/export/shared-links';
+import { safeHttpUrl } from '../../services/feeds/parser';
 import styles from './shared-view.css?inline';
 
 export class SharedView extends HTMLElement {

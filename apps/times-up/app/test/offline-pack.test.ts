@@ -12,8 +12,8 @@ import {
     planPack,
     savePackManifest,
     selectEvictions,
-} from '../src/services/offline-pack';
-import { clearOfflinePack, packRequestUrl, runOfflinePack } from '../src/services/offline-pack-run';
+} from '../src/services/storage/offline-pack';
+import { clearOfflinePack, packRequestUrl, runOfflinePack } from '../src/services/storage/offline-pack-run';
 import type { SavedArticleSnapshot } from '../src/packages/core/types';
 
 const EXPECTED_IMAGE_BYTES = 6;
@@ -193,7 +193,7 @@ describe('offline pack storage', () => {
         });
         const capped = loadPackManifest();
         capped.capBytes = TEST_CAP_BYTES;
-        const { savePackManifest: save } = await import('../src/services/offline-pack');
+        const { savePackManifest: save } = await import('../src/services/storage/offline-pack');
         save(capped);
         const cache = await caches.open(PACK_CACHE);
         const before = (await cache.keys()).length;

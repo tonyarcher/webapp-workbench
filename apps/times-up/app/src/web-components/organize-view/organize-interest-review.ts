@@ -7,7 +7,7 @@ import {
     type InterestImportReview,
     type InterestImportRow,
     type ReviewDisposition,
-} from '../../services/interest-import-workbench';
+} from '../../services/interests/interest-import-workbench';
 import { element } from './organize-view-dom';
 
 export interface InterestReviewHandlers {

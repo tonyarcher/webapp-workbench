@@ -9,7 +9,7 @@ import {
     removeSnoozed,
     snoozeArticle,
     snoozeUntil,
-} from '../src/services/snooze';
+} from '../src/services/reading/snooze';
 import type { Article } from '../src/packages/core/types';
 
 const SNOOZE_DURATION_MS = 60_000;

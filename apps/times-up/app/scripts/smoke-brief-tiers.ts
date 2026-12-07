@@ -1,8 +1,8 @@
 // Three-tier briefing smoke: depth selection, link parity, and validation.
 import { assert } from './smoke-assert';
-import { BRIEF_TIERS, briefLinkParity, buildBriefTiers, isBriefTier } from '../src/services/brief-tiers';
+import { BRIEF_TIERS, briefLinkParity, buildBriefTiers, isBriefTier } from '../src/services/brief/brief-tiers';
 import { normalizeEditionJson } from '../src/services/api';
-import { normalizeEditionTiers } from '../src/services/api-editions';
+import { normalizeEditionTiers } from '../src/services/api/discover/api-editions';
 import type { EditionSection } from '../src/packages/core/types';
 
 const JEV_EXCERPT_SCORE = 0.9;

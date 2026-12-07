@@ -1,5 +1,5 @@
-import { loadInterestingOrder, loadInterestingShadow } from '../../services/interesting-settings';
-import { loadTodaySettings } from '../../services/today-settings';
+import { loadInterestingOrder, loadInterestingShadow } from '../../services/interests/interesting-settings';
+import { loadTodaySettings } from '../../services/brief/today-settings';
 import { loadViewsOrder } from '../../services/views-order';
 import type { View } from '../../packages/core/types';
 import type { MenuAnchor } from '../feed-menu/feed-menu';

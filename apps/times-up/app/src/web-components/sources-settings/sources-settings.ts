@@ -2,10 +2,10 @@ import {
     type CandidateFeedJson,
     type InterestSourceJson,
     type SourceApprovalPreview,
-} from '../../services/api-interests';
-import { loadSourceApprovals, saveSourceApprovals } from '../../services/source-approvals';
+} from '../../services/api/system/api-interests';
+import { loadSourceApprovals, saveSourceApprovals } from '../../services/feeds/source-approvals';
 import styles from './sources-settings.css?inline';
-import { interestsApi } from '../../services/api-interests';
+import { interestsApi } from '../../services/api/system/api-interests';
 
 function node<K extends keyof HTMLElementTagNameMap>(
     tag: K,

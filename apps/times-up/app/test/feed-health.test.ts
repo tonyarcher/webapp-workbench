@@ -7,7 +7,7 @@ import {
     removalMessage,
     toggleSelection,
     viewHealth,
-} from '../src/services/feed-health';
+} from '../src/services/feeds/feed-health';
 import type { Feed } from '../src/packages/core/types';
 
 const EXPECTED_REMOVAL_UNDO_MS = 8_000;

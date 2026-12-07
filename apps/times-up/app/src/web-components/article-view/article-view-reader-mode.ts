@@ -5,9 +5,9 @@ import {
     loadReaderMode,
     readerModeForFeed,
     saveFeedReaderMode,
-} from '../../services/reader-mode';
-import { isSnapshotArticle } from '../../services/saved-queue';
-import { toastInfo } from '../../services/toast';
+} from '../../services/reading/reader-mode';
+import { isSnapshotArticle } from '../../services/syncing/saved-queue';
+import { toastInfo } from '../../services/platform/toast';
 import type { Article } from '../../packages/core/types';
 
 export function applyArticleReaderMode(article: Article | null): void {

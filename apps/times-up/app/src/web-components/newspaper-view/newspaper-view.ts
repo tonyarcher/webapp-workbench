@@ -1,5 +1,5 @@
 import { fetchEdition, fetchEditions, fetchLatestEdition, type FrontPageJson } from '../../services/api';
-import { correctionsApi, type CorrectionRow } from '../../services/api-corrections';
+import { correctionsApi, type CorrectionRow } from '../../services/api/articles/api-corrections';
 import { buildCorrectionsCard } from '../brief-view/brief-corrections';
 import { domainOf } from '../../services/url';
 import { formatDate } from '../../packages/util/dates';

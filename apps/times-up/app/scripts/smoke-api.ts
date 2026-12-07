@@ -1,6 +1,6 @@
 // API client smoke: apiUrl joining, migrate payload shape, OPML import/export route.
 import { apiUrl } from '../src/services/api';
-import { buildMigratePayload } from '../src/services/migrate-export';
+import { buildMigratePayload } from '../src/services/export/migrate-export';
 import { assert } from './smoke-assert';
 
 const ACCESS_TOKEN_TTL_SECONDS = 900;

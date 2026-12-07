@@ -1,13 +1,16 @@
 import { articleLink, history, navigate, parseArticleId, parsePath, viewToPath } from '../../packages/core/router';
-import type { Command, CommandContext } from '../../services/commands';
-import { dismissToast, onToast, type ToastNotice } from '../../services/toast';
-import { startInterestingCountsRefresh, stopInterestingCountsRefresh } from '../../services/interesting-counts-refresh';
-import { startAppBadge, stopAppBadge } from '../../services/app-badge';
-import { startAlertNotifications, stopAlertNotifications } from '../../services/alert-notifications';
-import { startClusterAlerts, stopClusterAlerts } from '../../services/cluster-alerts';
-import { startBackgroundSync, stopBackgroundSync } from '../../services/background-sync';
-import { startForegroundSync, stopForegroundSync, triggerForegroundSync } from '../../services/foreground-sync';
-import { startOutboxSync, stopOutboxSync } from '../../services/outbox';
+import type { Command, CommandContext } from '../../services/reading/commands';
+import { dismissToast, onToast, type ToastNotice } from '../../services/platform/toast';
+import {
+    startInterestingCountsRefresh,
+    stopInterestingCountsRefresh,
+} from '../../services/interests/interesting-counts-refresh';
+import { startAppBadge, stopAppBadge } from '../../services/alerts/app-badge';
+import { startAlertNotifications, stopAlertNotifications } from '../../services/alerts/alert-notifications';
+import { startClusterAlerts, stopClusterAlerts } from '../../services/alerts/cluster-alerts';
+import { startBackgroundSync, stopBackgroundSync } from '../../services/syncing/background-sync';
+import { startForegroundSync, stopForegroundSync, triggerForegroundSync } from '../../services/syncing/foreground-sync';
+import { startOutboxSync, stopOutboxSync } from '../../services/syncing/outbox';
 import {
     currentAccountId,
     currentUsername,
@@ -15,7 +18,7 @@ import {
     listSavedAccounts,
     type SavedAccount,
 } from '../../services/auth';
-import { sharedLinkFromParams } from '../../services/shared-links';
+import { sharedLinkFromParams } from '../../services/export/shared-links';
 import type { ArticleList } from '../article-list/article-list';
 import { endOpen, initialOpenTiming, markOpenedRead, trackOpen, type OpenTiming } from './article-open-tracking';
 import {
@@ -38,8 +41,8 @@ import {
     switchToAccount,
     syncToastTimers as syncToastTimersAuth,
 } from './app-shell-auth';
-import { flushSettingsPush } from '../../services/settings-push';
-import { pullSettings } from '../../services/settings-sync';
+import { flushSettingsPush } from '../../services/alerts/settings-push';
+import { pullSettings } from '../../services/syncing/settings-sync';
 import {
     autoSyncFeedIds as autoSyncFeedIdsFor,
     deepActiveElement,

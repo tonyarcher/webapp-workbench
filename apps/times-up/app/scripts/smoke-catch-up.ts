@@ -9,7 +9,7 @@ import {
     peekCatchUpUndo,
     rememberCatchUpUndo,
     saveCatchUpBudget,
-} from '../src/services/catch-up';
+} from '../src/services/reading/catch-up';
 import { pickCatchUpKeep } from '../src/web-components/article-list/article-list-catch-up';
 import type { Article, View } from '../src/packages/core/types';
 

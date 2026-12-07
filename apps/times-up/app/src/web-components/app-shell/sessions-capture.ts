@@ -1,7 +1,7 @@
 import { parseArticleId, parsePath } from '../../packages/core/router';
-import { apiFetch } from '../../services/api-client';
-import { saveSession, touchSession, type ResearchSession } from '../../services/sessions';
-import { toastInfo } from '../../services/toast';
+import { apiFetch } from '../../services/api/api-client';
+import { saveSession, touchSession, type ResearchSession } from '../../services/storage/sessions';
+import { toastInfo } from '../../services/platform/toast';
 import type { View } from '../../packages/core/types';
 
 const MAX_SEARCH_QUERY_CHARS = 40;

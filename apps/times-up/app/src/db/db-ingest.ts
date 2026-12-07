@@ -1,4 +1,4 @@
-import { contentEngagement, hotScore } from '../services/ranking';
+import { contentEngagement, hotScore } from '../services/discover/ranking';
 import type { Article, Feed } from '../packages/core/types';
 import { getDb, type ReaderDB } from './db-base';
 import type { IDBPObjectStore } from 'idb';

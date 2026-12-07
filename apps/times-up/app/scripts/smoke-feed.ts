@@ -1,5 +1,5 @@
 // Feed pipeline smoke: RSS/Atom parsing, sanitizer, URL schemes, OPML, ranking, interleave.
-import { isFolder, parseFeedXml, parseOpml, safeHttpUrl, sanitizeHtml, stripHtml } from '../src/services/parser';
+import { isFolder, parseFeedXml, parseOpml, safeHttpUrl, sanitizeHtml, stripHtml } from '../src/services/feeds/parser';
 import { interleaveArticles } from '../src/packages/util/feed-mix';
 import { readMinutes } from '../src/packages/util/reading-time';
 import type { Article } from '../src/packages/core/types';
@@ -10,8 +10,8 @@ import {
     normalizeLink,
     popularityScore,
     velocityBonus,
-} from '../src/services/ranking';
-import { firstImageUrl, imageCandidates } from '../src/services/image';
+} from '../src/services/discover/ranking';
+import { firstImageUrl, imageCandidates } from '../src/services/content/image';
 import { assert } from './smoke-assert';
 
 const WORDS_FOR_TWO_MINUTES = 266;
@@ -273,7 +273,7 @@ const {
     youtubeWatchUrl,
     watchUrlFor,
     resolveEmbedUrl,
-} = await import('../src/services/video.js');
+} = await import('../src/services/content/video.js');
 assert(
     parseYouTubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ') === 'dQw4w9WgXcQ',
     'parseYouTubeId reads watch urls',

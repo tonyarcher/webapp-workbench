@@ -1,5 +1,5 @@
 import { navigate } from '../../packages/core/router';
-import { requestAddFeed } from '../../services/add-feed-intent';
+import { requestAddFeed } from '../../services/feeds/add-feed-intent';
 import { saveCurrentSessionWithPrompt } from './sessions-capture';
 
 /** Header icon buttons for the app shell. */

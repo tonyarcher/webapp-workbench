@@ -7,7 +7,7 @@ import {
     type MuteMatch,
     type MuteMode,
     type MuteRule,
-} from '../../services/mute-rules';
+} from '../../services/filters/mute-rules';
 import {
     fetchMuteRules,
     loadMuteVersion,
@@ -16,7 +16,7 @@ import {
     saveMuteVersion,
     syncMuteRules,
     type MuteRulesResponse,
-} from '../../services/mute-sync';
+} from '../../services/syncing/mute-sync';
 import type { Article, Feed, Folder } from '../../packages/core/types';
 import styles from './mute-filters-view.css?inline';
 import { libraryApi } from '../../services/api';

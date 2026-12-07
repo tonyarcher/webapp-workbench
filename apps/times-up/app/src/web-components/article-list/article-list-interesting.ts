@@ -1,10 +1,10 @@
-import { mergeStarredWordMap, selectInteresting } from '../../services/interesting-words';
-import { loadInterestingStrictness, loadWordMap, loadWordMapIds } from '../../services/interesting-settings';
-import { loadStarredTitles, type StarredSeed } from '../../services/interesting-starred';
-import { isSignalEnabled } from '../../services/learning-signals';
-import { saveInterestingCount } from '../../services/interesting-counts';
-import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../../services/mute-rules';
-import { needScore } from '../../services/ranking';
+import { mergeStarredWordMap, selectInteresting } from '../../services/interests/interesting-words';
+import { loadInterestingStrictness, loadWordMap, loadWordMapIds } from '../../services/interests/interesting-settings';
+import { loadStarredTitles, type StarredSeed } from '../../services/interests/interesting-starred';
+import { isSignalEnabled } from '../../services/interests/learning-signals';
+import { saveInterestingCount } from '../../services/interests/interesting-counts';
+import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../../services/filters/mute-rules';
+import { needScore } from '../../services/discover/ranking';
 import type { Article, ArticleSort, Feed, View } from '../../packages/core/types';
 import { articlesApi } from '../../services/api';
 

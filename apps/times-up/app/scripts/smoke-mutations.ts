@@ -1,7 +1,7 @@
 // Mutation smoke: mark-before cutoff posting, open/star queue-on-failure,
 // bulk selection actions, mark-on-scroll claiming, and card thumbnail
 // derivation from content.
-import { firstImageUrl } from '../src/services/image';
+import { firstImageUrl } from '../src/services/content/image';
 import type { Article } from '../src/packages/core/types';
 import { assert } from './smoke-assert';
 
@@ -54,7 +54,7 @@ import { assert } from './smoke-assert';
 {
     const { bulkStar } = await import('../src/packages/data/mutations');
     const { queryClient: bulkQueryClient } = await import('../src/packages/data/query');
-    const { loadWordMap } = await import('../src/services/interesting-settings');
+    const { loadWordMap } = await import('../src/services/interests/interesting-settings');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -286,7 +286,7 @@ import { assert } from './smoke-assert';
 // ---- a failed refresh toasts instead of stranding "Refreshing…" ----
 {
     const { refreshViewAction } = await import('../src/web-components/article-list/article-list-refresh');
-    const { clearToasts, onToast } = await import('../src/services/toast');
+    const { clearToasts, onToast } = await import('../src/services/platform/toast');
     const { queryClient: refreshQueryClient } = await import('../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
