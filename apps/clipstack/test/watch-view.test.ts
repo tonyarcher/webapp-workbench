@@ -121,7 +121,9 @@ describe('cs-watch-view', () => {
         viewport.dispatchEvent(new CustomEvent('active-index-change', { detail: { index: 1 } }));
 
         const progress = waitForEvent(view, 'progress');
-        window.dispatchEvent(new Event('pagehide'));
+        // Synthetic pagehide on window tears down the Playwright session
+        // under wtr, so invoke the registered handler directly.
+        (view as any).flushProgress();
         const event = await progress;
         expect((event as CustomEvent).detail).to.deep.equal({ index: 1, maxSeen: 1 });
         view.remove();
