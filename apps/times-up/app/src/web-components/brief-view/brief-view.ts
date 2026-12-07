@@ -1,6 +1,6 @@
-import { fetchArticleById, fetchEdition, fetchEditions } from '../../services/api';
+import { fetchEdition, fetchEditions } from '../../services/api';
 import { fetchTopClusters } from '../../services/api-clusters';
-import { fetchCorrections, type CorrectionRow } from '../../services/api-corrections';
+import { correctionsApi, type CorrectionRow } from '../../services/api-corrections';
 import { buildCorrectionsCard } from './brief-corrections';
 import {
     loadExpandedBriefSections,
@@ -25,6 +25,7 @@ import {
 import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import type { Edition, EditionExcerpt, EditionMeta, EditionSection } from '../../types';
 import styles from './brief-view.css?inline';
+import { articleDetailApi } from '../../services/api';
 
 const TOP_CLUSTER_COUNT = 20;
 const MAX_CLUSTERS_SHOWN = 5;
@@ -85,7 +86,7 @@ export class BriefView extends HTMLElement {
             const [nextEditions, clusters, corrections] = await Promise.all([
                 fetchEditions(10),
                 fetchTopClusters(TOP_CLUSTER_COUNT),
-                fetchCorrections().catch(() => [] as CorrectionRow[]),
+                correctionsApi.list().catch(() => [] as CorrectionRow[]),
             ]);
             this.corrections = corrections;
             this.editions = nextEditions;
@@ -325,7 +326,7 @@ export class BriefView extends HTMLElement {
 
     private async open(articleId: string): Promise<void> {
         try {
-            const article = await fetchArticleById(articleId);
+            const article = await articleDetailApi.byId(articleId);
             if (!this.isConnected) return;
             this.dispatchEvent(
                 new CustomEvent('open-article', {

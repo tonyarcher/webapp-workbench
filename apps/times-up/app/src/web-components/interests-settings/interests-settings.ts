@@ -12,12 +12,12 @@ import {
     type SourcePick,
     type WirePick,
 } from '../../services/api-interests';
-import { fetchArticleById } from '../../services/api';
 import { safeHttpUrl } from '../../services/url';
 import { describeInterestImport, parseInterestReport } from '../../services/interest-report';
 import styles from './interests-settings.css?inline';
 import { renderInterestReport } from './interest-report-view';
 import './interest-editor';
+import { articleDetailApi } from '../../services/api';
 
 function node<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -91,7 +91,7 @@ export class InterestsSettings extends HTMLElement {
 
     private async openArticle(articleId: string, failure: string): Promise<void> {
         try {
-            const article = await fetchArticleById(articleId);
+            const article = await articleDetailApi.byId(articleId);
             if (!this.isConnected) return;
             this.dispatchEvent(
                 new CustomEvent('open-article', {

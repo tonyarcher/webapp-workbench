@@ -1,4 +1,3 @@
-import { fetchArticleById } from '../../services/api';
 import {
     fetchDossier,
     forgetEntity,
@@ -11,6 +10,7 @@ import { navigate } from '../../router';
 import { toastError, toastInfo } from '../../services/toast';
 import { formatDate } from '../../util';
 import styles from './dossier-view.css?inline';
+import { articleDetailApi } from '../../services/api';
 
 const PERCENT = 100;
 
@@ -50,7 +50,7 @@ export class DossierView extends HTMLElement {
 
     private async open(articleId: string) {
         try {
-            const article = await fetchArticleById(articleId);
+            const article = await articleDetailApi.byId(articleId);
             if (!this.isConnected) return;
             this.dispatchEvent(
                 new CustomEvent('open-article', {

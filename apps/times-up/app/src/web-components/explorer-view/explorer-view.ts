@@ -1,4 +1,3 @@
-import { fetchArticleById } from '../../services/api';
 import { fetchFacets, type FacetResponse } from '../../services/api-facets';
 import {
     composeFacetQuery,
@@ -13,6 +12,7 @@ import { domainOf, formatDate } from '../../util';
 import styles from './explorer-view.css?inline';
 import { libraryApi } from '../../services/api';
 import { articlesApi } from '../../services/api';
+import { articleDetailApi } from '../../services/api';
 
 export class ExplorerView extends HTMLElement {
     private qText = '';
@@ -104,7 +104,7 @@ export class ExplorerView extends HTMLElement {
 
     private async open(articleId: string) {
         try {
-            const article = await fetchArticleById(articleId);
+            const article = await articleDetailApi.byId(articleId);
             if (!this.isConnected) return;
             this.dispatchEvent(
                 new CustomEvent('open-article', {

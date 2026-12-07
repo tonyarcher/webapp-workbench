@@ -134,7 +134,7 @@ assert(
 
 // ---- source-page image lookup ----
 {
-    const { fetchArticleImage } = await import('../src/services/api');
+    const { articleImageApi } = await import('../src/services/api');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -156,7 +156,7 @@ assert(
         });
     };
     try {
-        const image = await fetchArticleImage('a1');
+        const image = await articleImageApi.article('a1');
         assert(image === 'https://cdn.example.com/hero.jpg', 'fetchArticleImage returns the discovered URL');
         assert(calls[0]?.includes('POST ') ?? false, 'image lookup uses POST');
         assert(calls[0]?.endsWith('/articles/a1/image') ?? false, 'image lookup targets the article route');

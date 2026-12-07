@@ -1,5 +1,5 @@
-import { apiFetch } from './api-client';
 import type { CorrectionKind } from './corrections';
+import { ApiDomain } from './api-domain';
 
 /** One row from GET /corrections (L5 radar over subscribed feeds). */
 export interface CorrectionRow {
@@ -30,11 +30,16 @@ function parseCorrection(value: unknown): CorrectionRow | null {
     };
 }
 
-export async function fetchCorrections(hours = 72, limit = 50): Promise<CorrectionRow[]> {
-    const data = (await apiFetch(`/corrections?hours=${hours}&limit=${limit}`)) as { items?: unknown };
-    if (!Array.isArray(data.items)) return [];
-    return data.items.flatMap((item) => {
-        const parsed = parseCorrection(item);
-        return parsed ? [parsed] : [];
-    });
+/** Corrections the reader's feeds have issued recently. */
+export class CorrectionsApi extends ApiDomain {
+    async list(hours = 72, limit = 50): Promise<CorrectionRow[]> {
+        const data = await this.get<{ items?: unknown }>(`/corrections?hours=${hours}&limit=${limit}`);
+        if (!Array.isArray(data.items)) return [];
+        return data.items.flatMap((item) => {
+            const parsed = parseCorrection(item);
+            return parsed ? [parsed] : [];
+        });
+    }
 }
+
+export const correctionsApi = new CorrectionsApi();

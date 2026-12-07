@@ -1,8 +1,8 @@
 import { safeHttpUrl } from '../../services/parser';
 import { imageCandidates } from '../../services/image';
-import { fetchArticleImage } from '../../services/api';
 import { authEpoch } from '../../services/auth';
 import styles from './lazy-img.css?inline';
+import { articleImageApi } from '../../services/api';
 
 const UPGRADE_WIDTH_RATIO = 0.7;
 /** Start loading this far ahead of the viewport so scroll-ahead cards are ready. */
@@ -100,7 +100,8 @@ export class LazyImg extends HTMLElement {
         const key = this.enrichKey(id);
         if (imageLookedUp.has(key)) return;
         imageLookedUp.add(key);
-        void fetchArticleImage(id)
+        void articleImageApi
+            .article(id)
             .then((url) => {
                 if (!url) return;
                 enrichedImages.set(key, url);

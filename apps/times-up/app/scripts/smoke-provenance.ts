@@ -1,7 +1,8 @@
 // N6 provenance: one narrow read, stable evidence ids, and a safe markdown copy.
-import { fetchArticleProvenance, type ArticleProvenance } from '../src/services/api-provenance';
+import { type ArticleProvenance } from '../src/services/api-provenance';
 import { provenanceToMarkdown } from '../src/services/provenance-export';
 import { assert } from './smoke-assert';
+import { provenanceApi } from '../src/services/api-provenance';
 
 const TOKEN_TTL_SECONDS = 900;
 const MILLISECONDS_PER_SECOND = 1000;
@@ -69,7 +70,7 @@ shims['fetch'] = async (url: unknown) => {
 };
 
 try {
-    const result = await fetchArticleProvenance('a:1');
+    const result = await provenanceApi.article('a:1');
     assert(result?.articleId === 'a1', 'provenance loads for the open article');
     assert(calls.length === 1, 'provenance is requested once');
     assert(calls[0]!.endsWith('/api/articles/a%3A1/provenance'), 'provenance uses the narrow route');

@@ -13,11 +13,11 @@
 // Server Web Push (F3, services/web-push.ts) covers closed tabs on subscribed
 // devices; this module covers the open-tab foreground.
 
-import { fetchAlerts } from './api-alerts';
 import { safeLocalStorage } from './local-storage';
 import { loadNotificationsEnabled, notificationState, showNotification, type NotificationState } from './notifications';
 import { isQuietAt, loadQuietHours, minutesOfDay, type QuietHours } from './quiet-hours';
 import { PollingNotifier } from './polling-notifier';
+import { alertsApi } from './api-alerts';
 
 const FIVE_MINUTES_MS = 300_000;
 
@@ -206,7 +206,7 @@ class AlertNotifier extends PollingNotifier {
     protected readonly intervalMs = ALERT_CHECK_MS;
 
     protected check(): Promise<unknown> {
-        return runAlertCheck({ fetchGroups: fetchAlerts, show: showAlertNotification });
+        return runAlertCheck({ fetchGroups: () => alertsApi.alerts(), show: showAlertNotification });
     }
 }
 

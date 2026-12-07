@@ -1,4 +1,3 @@
-import { fetchArticleById } from '../../services/api';
 import {
     fetchPrimer,
     fetchSpectrum,
@@ -14,6 +13,7 @@ import { formatNumberValue } from '../../services/numbers';
 import { navigate } from '../../router';
 import { formatDate } from '../../util';
 import styles from './storyline-view.css?inline';
+import { articleDetailApi } from '../../services/api';
 
 const TREND_WINDOW_HOURS = 168;
 const TREND_MAX_POINTS = 200;
@@ -79,7 +79,7 @@ export class StorylineView extends HTMLElement {
 
     private async open(articleId: string) {
         try {
-            const article = await fetchArticleById(articleId);
+            const article = await articleDetailApi.byId(articleId);
             if (!this.isConnected) return;
             this.dispatchEvent(
                 new CustomEvent('open-article', {

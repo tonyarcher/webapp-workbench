@@ -15,7 +15,6 @@ import {
     listSavedAccounts,
     type SavedAccount,
 } from '../../services/auth';
-import { fetchArticleById } from '../../services/api';
 import { sharedLinkFromParams } from '../../services/shared-links';
 import type { ArticleList } from '../article-list/article-list';
 import { endOpen, initialOpenTiming, markOpenedRead, trackOpen, type OpenTiming } from './article-open-tracking';
@@ -69,6 +68,7 @@ import '../focus-view/focus-view';
 import '../shortcuts-dialog/shortcuts-dialog';
 import '../command-palette/command-palette';
 import styles from './app-shell.css?inline';
+import { articleDetailApi } from '../../services/api';
 
 /** Install a reactive accessor. Assignments request the same batched paint Lit used to. */
 function defineReactive<T>(host: AppShell, name: string, initial: T): void {
@@ -323,7 +323,7 @@ export class AppShell extends HTMLElement {
         const id = this.deepLinkArticleId;
         if (!id || !this.authed || this.article) return;
         try {
-            const article = await fetchArticleById(id);
+            const article = await articleDetailApi.byId(id);
             if (!this.isConnected || !this.authed || this.deepLinkArticleId !== id || this.article) return;
             await this.updateComplete;
             if (!this.isConnected || !this.authed || this.deepLinkArticleId !== id || this.article) return;
@@ -355,7 +355,7 @@ export class AppShell extends HTMLElement {
         const id = (e as CustomEvent<{ id: string }>).detail.id;
         if (!id) return;
         try {
-            const article = await fetchArticleById(id);
+            const article = await articleDetailApi.byId(id);
             if (!this.isConnected || !this.authed) return;
             this.showArticle(article, [article], 0);
         } catch {
