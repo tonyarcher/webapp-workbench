@@ -1,6 +1,6 @@
 import type { MenuAnchor } from '../feed-menu/feed-menu';
 import { anchorFromEvent } from '../menu-popover';
-import type { Feed, Folder, SavedSearch } from '../../types';
+import type { Feed, Folder, SavedSearch } from '../../packages/core/types';
 
 /** Menu open/close/anchor state the menu actions read and update. */
 export interface MenuHost {

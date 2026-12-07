@@ -1,4 +1,4 @@
-import type { OpmlFolder, OpmlNode, OpmlSource, ParsedFeed } from '../types';
+import type { OpmlFolder, OpmlNode, OpmlSource, ParsedFeed } from '../packages/core/types';
 
 /**
  * Returns the URL if it is absolute http(s), else undefined. Blocks

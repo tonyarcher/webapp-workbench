@@ -1,4 +1,4 @@
-import type { Feed, Folder, SavedArticleSnapshot } from '../types';
+import type { Feed, Folder, SavedArticleSnapshot } from '../packages/core/types';
 import { getDb } from './db-base';
 
 export {

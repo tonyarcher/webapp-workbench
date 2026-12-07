@@ -1,5 +1,5 @@
-import { navigate, viewToPath } from '../../router';
-import type { SettingsSection } from '../../types';
+import { navigate, viewToPath } from '../../packages/core/router';
+import type { SettingsSection } from '../../packages/core/types';
 import { searchSettings, type SettingEntry } from './settings-index';
 import '../settings-general/settings-general';
 import '../organize-view/organize-view';

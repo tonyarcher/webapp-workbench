@@ -5,7 +5,7 @@ import { searchLocalCorpus } from '../../services/offline-search';
 import { folderFeedsOf } from './article-list-view-scope';
 import { searchQuery } from './article-list-search';
 import type { LoadingHost } from './article-list-loading';
-import type { Article, Feed, Folder } from '../../types';
+import type { Article, Feed, Folder } from '../../packages/core/types';
 
 /** Corpus offset per host, so paging slices stay aligned after mute filters. */
 const fallbackOffsets = new WeakMap<object, number>();

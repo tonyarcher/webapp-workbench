@@ -3,12 +3,12 @@ import {
     renameBoard as renameBoardMutation,
     removeBoard,
     reorderBoards as reorderBoardsMutation,
-} from '../../mutations';
-import { navigate } from '../../router';
+} from '../../packages/data/mutations';
+import { navigate } from '../../packages/core/router';
 import { deleteSession, loadSessions, type ResearchSession } from '../../services/sessions';
 import { fetchNewRowCount, resumeSession } from '../app-shell/sessions-capture';
 import { buildSessionsSection } from './boards-view-sessions';
-import type { Board } from '../../types';
+import type { Board } from '../../packages/core/types';
 import styles from './boards-view.css?inline';
 import { boardsApi } from '../../services/api';
 

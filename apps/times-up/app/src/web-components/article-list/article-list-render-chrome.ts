@@ -3,7 +3,7 @@ import { DEFAULT_INTERESTING_STRICTNESS, topWords } from '../../services/interes
 import { canUndoCatchUp, runCatchUpAction, setCatchUpBudget, undoCatchUpAction } from './article-list-catch-up';
 import { CATCH_UP_BUDGETS } from '../../services/catch-up';
 import { interestingWordMapOf } from './article-list-interesting';
-import type { ArticleSort, ListViewType } from '../../types';
+import type { ArticleSort, ListViewType } from '../../packages/core/types';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
 import { groupIsUnread } from '../../services/article-dedup';
 import { append, el } from './article-list-dom';

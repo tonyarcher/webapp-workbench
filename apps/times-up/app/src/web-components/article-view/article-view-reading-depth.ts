@@ -5,7 +5,7 @@ import {
     type ReadingDepthSettings,
 } from '../../services/reading-depth';
 import { refreshCompanionAction } from './article-view-actions';
-import type { Article, AskResult } from '../../types';
+import type { Article, AskResult } from '../../packages/core/types';
 import { libraryApi } from '../../services/api';
 
 /** Host state the reading-depth actions read and update on the component. */

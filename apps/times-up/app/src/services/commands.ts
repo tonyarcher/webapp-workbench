@@ -4,7 +4,7 @@
  * ships go, filter, and act verbs; ask waits for N3 and brief triggers for
  * K1/K4.
  */
-import type { ArticleSort, ListViewType, View } from '../types';
+import type { ArticleSort, ListViewType, View } from '../packages/core/types';
 import { loadInterestingOrder, loadInterestingShadow, orderedInterestingFolderIds } from './interesting-settings';
 
 export interface CommandContext {

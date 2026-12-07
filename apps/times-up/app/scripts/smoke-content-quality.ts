@@ -1,7 +1,7 @@
 // B3 smoke: conservative unreadable-content markers and clean rows.
 import { assert } from './smoke-assert';
 import { contentQuality } from '../src/services/content-quality';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 
 function article(content: string, summary = ''): Article {
     return { id: 'a', title: 'Example', content, summary } as Article;

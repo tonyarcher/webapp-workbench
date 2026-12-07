@@ -1,4 +1,4 @@
-import type { Article } from '../types';
+import type { Article } from '../packages/core/types';
 import { ApiDomain } from './api-domain';
 
 /** One article row by id, for deep links and snapshot reloads. */

@@ -1,4 +1,4 @@
-import { noteOriginal, noteShare } from '../../mutations';
+import { noteOriginal, noteShare } from '../../packages/data/mutations';
 import { canNativeShare, mailtoShareUrl, shareUrl, type ShareTarget } from '../../services/share';
 import { loadMastodonHost, loadShareTargets } from '../../services/share-settings';
 import { loadFeedReaderMode } from '../../services/reader-mode';
@@ -7,7 +7,7 @@ import { isSnapshotArticle } from '../../services/saved-queue';
 import type { SnoozeWindow } from '../../services/snooze';
 import type { ArticleFocus } from './article-view-focus';
 import { anchorFromEvent, type MenuAnchor } from '../menu-popover';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 import { actionIcon, shareIcon } from './article-view-icons';
 import { copyLinkForInstagram, copyMarkdownCitation, copyQuoteCard, copyTitleLink } from './article-view-copy';
 import { el, appendAll, iconButton } from './article-view-dom';

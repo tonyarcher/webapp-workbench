@@ -1,6 +1,6 @@
 import { extractTerms, type GlossaryHit } from '../../services/glossary';
-import type { Article } from '../../types';
-import { stripTags } from '../../util';
+import type { Article } from '../../packages/core/types';
+import { stripTags } from '../../packages/util/text';
 import { el } from './article-view-dom';
 
 /** State and handlers the terms section reads. The component passes itself. */

@@ -1,6 +1,6 @@
 import styles from './interesting-menu.css?inline';
 import { syncMenuPopover, type MenuAnchor } from '../menu-popover';
-import type { Folder } from '../../types';
+import type { Folder } from '../../packages/core/types';
 
 /** Which folders feed the Interesting rows, managed from the section header. */
 export class InterestingMenu extends HTMLElement {

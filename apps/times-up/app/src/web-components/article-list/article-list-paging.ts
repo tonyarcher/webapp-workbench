@@ -1,9 +1,9 @@
 import { capItems, feedWindow, perFeedLimit } from '../../services/pagination';
 import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../../services/mute-rules';
 import { needScore } from '../../services/ranking';
-import { interleaveArticles } from '../../util';
+import { interleaveArticles } from '../../packages/util/feed-mix';
 import { searchQuery } from './article-list-search';
-import type { Article, ArticleSort, Feed, View } from '../../types';
+import type { Article, ArticleSort, Feed, View } from '../../packages/core/types';
 import { articlesApi } from '../../services/api';
 
 const FEEDS_PER_BATCH = 12;

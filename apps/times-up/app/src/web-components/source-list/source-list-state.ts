@@ -1,7 +1,7 @@
 import { loadInterestingOrder, loadInterestingShadow } from '../../services/interesting-settings';
 import { loadTodaySettings } from '../../services/today-settings';
 import { loadViewsOrder } from '../../services/views-order';
-import type { View } from '../../types';
+import type { View } from '../../packages/core/types';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
 import type { SourceList } from './source-list';
 import {

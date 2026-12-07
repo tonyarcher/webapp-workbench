@@ -14,7 +14,7 @@ import {
     selectEvictions,
 } from '../src/services/offline-pack';
 import { clearOfflinePack, packRequestUrl, runOfflinePack } from '../src/services/offline-pack-run';
-import type { SavedArticleSnapshot } from '../src/types';
+import type { SavedArticleSnapshot } from '../src/packages/core/types';
 
 const EXPECTED_IMAGE_BYTES = 6;
 const TEST_CAP_BYTES = 150;

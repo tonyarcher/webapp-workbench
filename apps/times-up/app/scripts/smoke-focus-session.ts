@@ -1,5 +1,5 @@
 import { assert } from './smoke-assert.js';
-import type { Article } from '../src/types.js';
+import type { Article } from '../src/packages/core/types.js';
 import { savedSnapshotToArticle } from '../src/services/saved-queue.js';
 import {
     clearFocusSession,

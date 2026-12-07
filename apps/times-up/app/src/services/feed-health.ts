@@ -1,4 +1,4 @@
-import type { Feed } from '../types';
+import type { Feed } from '../packages/core/types';
 
 const MS_PER_SECOND = 1000;
 const TITLES_TO_SHOW = 3;

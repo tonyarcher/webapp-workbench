@@ -5,7 +5,7 @@
  * summary within a kind. Mirrors timesupapi/corrections/CorrectionPatterns.kt;
  * keep the two in step.
  */
-import type { Article } from '../types';
+import type { Article } from '../packages/core/types';
 
 const MAX_MATCHED_LABEL_CHARS = 80;
 

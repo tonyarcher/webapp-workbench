@@ -1,4 +1,4 @@
-import { libraryKey, queryClient } from '../query';
+import { libraryKey, queryClient } from '../packages/data/query';
 import { safeLocalStorage } from './local-storage';
 
 const BADGE_ENABLED_KEY = 'times-up:badge-enabled';

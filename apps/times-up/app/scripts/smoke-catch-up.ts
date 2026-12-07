@@ -11,7 +11,7 @@ import {
     saveCatchUpBudget,
 } from '../src/services/catch-up';
 import { pickCatchUpKeep } from '../src/web-components/article-list/article-list-catch-up';
-import type { Article, View } from '../src/types';
+import type { Article, View } from '../src/packages/core/types';
 
 const HIGH_ARTICLE_SCORE = 0.9;
 const LOW_ARTICLE_SCORE = 0.1;

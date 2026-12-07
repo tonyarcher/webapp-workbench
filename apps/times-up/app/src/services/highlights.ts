@@ -4,7 +4,7 @@
  * a scroll past a row does not re-query it.
  */
 import { getScopedItem, setScopedItem } from './account-scope';
-import type { RowHighlight } from '../types';
+import type { RowHighlight } from '../packages/core/types';
 import { aiApi } from './api';
 
 const MINUTE_MS = 60_000;

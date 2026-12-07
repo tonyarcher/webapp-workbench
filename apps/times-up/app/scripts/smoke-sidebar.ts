@@ -12,7 +12,7 @@ import {
 } from '../src/web-components/source-list/source-list-settings';
 import { assert } from './smoke-assert';
 import { interestingBadgeCap } from '../src/web-components/source-list/source-list-feeds';
-import type { Feed } from '../src/types';
+import type { Feed } from '../src/packages/core/types';
 
 const SUBPIXEL_OFFSET = 0.4;
 const OVERSIZED_SIDEBAR_WIDTH = 99999;

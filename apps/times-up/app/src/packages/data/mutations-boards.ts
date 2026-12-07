@@ -1,9 +1,9 @@
 import { invalidateBoard, invalidateBoards } from './query';
-import { toastApiError, toastInfo } from './services/toast';
-import { enqueueOutbox } from './services/outbox';
-import { boardsApi } from './services/api';
+import { toastApiError, toastInfo } from '../../services/toast';
+import { enqueueOutbox } from '../../services/outbox';
+import { boardsApi } from '../../services/api';
 
-export async function createBoard(title: string): Promise<import('./types').Board | null> {
+export async function createBoard(title: string): Promise<import('../core/types').Board | null> {
     try {
         const board = await boardsApi.create(title);
         await invalidateBoards();

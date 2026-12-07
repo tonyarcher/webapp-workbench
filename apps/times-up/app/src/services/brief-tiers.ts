@@ -1,4 +1,4 @@
-import type { EditionExcerpt, EditionSection, EditionTierSection, EditionTiers } from '../types';
+import type { EditionExcerpt, EditionSection, EditionTierSection, EditionTiers } from '../packages/core/types';
 
 export type BriefTier = 'minute' | 'five' | 'deep';
 

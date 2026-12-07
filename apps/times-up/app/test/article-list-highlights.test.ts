@@ -5,7 +5,7 @@ import {
     detailRowTemplate,
     headlineRowTemplate,
 } from '../src/web-components/article-list/article-list-render';
-import type { Article, RowHighlight } from '../src/types';
+import type { Article, RowHighlight } from '../src/packages/core/types';
 
 const CONTENT_REPEAT_COUNT = 1200;
 const SUMMARY_REPEAT_COUNT = 200;

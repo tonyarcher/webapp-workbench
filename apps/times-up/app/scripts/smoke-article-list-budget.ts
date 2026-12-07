@@ -4,7 +4,7 @@
 import { CARD_ROW_HEIGHT, virtualizerOptionsFor } from '../src/web-components/article-list/article-list-virtualizer';
 import { capItems, perFeedLimit, MAX_LIST_ITEMS } from '../src/services/pagination';
 import { buildItemsAndBumps, INGEST_YIELD_EVERY } from '../src/services/sync';
-import type { Feed, ParsedFeed } from '../src/types';
+import type { Feed, ParsedFeed } from '../src/packages/core/types';
 import { assert } from './smoke-assert';
 
 const CHUNKED_BUILD_ITEM_COUNT = 250;

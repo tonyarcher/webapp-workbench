@@ -1,5 +1,5 @@
 import { append, el } from './article-list-dom';
-import type { RowHighlight } from '../../types';
+import type { RowHighlight } from '../../packages/core/types';
 
 const PERCENT = 100;
 const SPAM_THRESHOLD = 0.5;

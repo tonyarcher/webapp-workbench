@@ -5,7 +5,7 @@ import {
     detailRowTemplate,
     headlineRowTemplate,
 } from '../src/web-components/article-list/article-list-render';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 
 const ONE_HOUR_MS = 3_600_000;
 const CONTENT_REPEAT_COUNT = 1200;

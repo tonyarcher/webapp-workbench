@@ -1,9 +1,9 @@
 import { QueryClient, QueryObserver, type QueryObserverResult } from '@tanstack/query-core';
-import { getDb, getSavedArticles } from './db/db';
-import { authEpoch } from './services/auth';
-import type { Article, Feed, Folder, SavedArticleSnapshot, SavedSearch } from './types';
-import { libraryApi } from './services/api';
-import { savedApi } from './services/api';
+import { getDb, getSavedArticles } from '../../db/db';
+import { authEpoch } from '../../services/auth';
+import type { Article, Feed, Folder, SavedArticleSnapshot, SavedSearch } from '../core/types';
+import { libraryApi } from '../../services/api';
+import { savedApi } from '../../services/api';
 
 const FIVE_MINUTES_MS = 300_000;
 

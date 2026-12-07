@@ -209,7 +209,7 @@ const DEFAULT_SECTION_COUNT = 12;
     );
     assert(normalizeEditionMeta({}).status === 'failed', 'edition meta guard maps unknown status to failed');
 
-    const { editionKey, editionsKey } = await import('../src/query');
+    const { editionKey, editionsKey } = await import('../src/packages/data/query');
     assert(JSON.stringify(editionKey({ id: 'e1' })).includes('e1'), 'editionKey includes every param');
     assert(JSON.stringify(editionsKey({ limit: 10 })).includes('10'), 'editionsKey includes every param');
 }

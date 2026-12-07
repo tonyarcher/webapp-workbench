@@ -1,5 +1,5 @@
 import { orderedInterestingFolderIds } from '../../services/interesting-settings';
-import type { Folder, View } from '../../types';
+import type { Folder, View } from '../../packages/core/types';
 import { append, el } from './source-list-dom';
 
 /** Narrow host surface the Interesting section needs. */

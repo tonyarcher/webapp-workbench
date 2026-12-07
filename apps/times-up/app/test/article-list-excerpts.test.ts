@@ -1,7 +1,7 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { cardRowTemplate, detailRowTemplate } from '../src/web-components/article-list/article-list-render';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 
 const article: Article = {
     id: 'a1',

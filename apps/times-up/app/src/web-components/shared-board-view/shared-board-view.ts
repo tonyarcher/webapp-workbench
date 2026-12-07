@@ -1,5 +1,5 @@
 import { safeHttpUrl } from '../../services/parser';
-import type { BoardEntry } from '../../types';
+import type { BoardEntry } from '../../packages/core/types';
 import styles from './shared-board-view.css?inline';
 import { boardsApi } from '../../services/api';
 

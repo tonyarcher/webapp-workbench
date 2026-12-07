@@ -1,6 +1,6 @@
 import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import { scheduleSettingsPush } from '../../services/settings-push';
-import type { FeedSort } from '../../types';
+import type { FeedSort } from '../../packages/core/types';
 
 const DEFAULT_SIDEBAR_WIDTH = 280;
 

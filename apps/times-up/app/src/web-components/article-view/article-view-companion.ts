@@ -1,5 +1,5 @@
 import { detectCorrection } from '../../services/corrections';
-import type { AskResult } from '../../types';
+import type { AskResult } from '../../packages/core/types';
 import { el } from './article-view-dom';
 
 const COMPANION_SEED_WORDS = 3;

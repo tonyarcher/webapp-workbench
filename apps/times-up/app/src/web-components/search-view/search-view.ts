@@ -1,5 +1,5 @@
 import { searchLocalCorpus } from '../../services/offline-search';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 import styles from './search-view.css?inline';
 import { articlesApi } from '../../services/api';
 

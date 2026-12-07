@@ -1,4 +1,4 @@
-import { queryClient, libraryKey } from '../../query';
+import { queryClient, libraryKey } from '../../packages/data/query';
 import { toastApiError, toastInfo } from '../../services/toast';
 import { peekMuteUndo, restoreMuteUndo } from '../../services/mute-rules';
 import { setInterestingHideRead } from '../../services/interesting-counts';
@@ -18,7 +18,7 @@ import {
     saveViewSettingsFor,
 } from './article-list-settings';
 import { describeFreshness, folderFeedsOf, freshestFetchAt, scopeLabelOf } from './article-list-view-scope';
-import type { Article, ArticleSort, Feed, ListViewType, View } from '../../types';
+import type { Article, ArticleSort, Feed, ListViewType, View } from '../../packages/core/types';
 
 const NEAR_BOTTOM_PX = 300;
 

@@ -1,7 +1,7 @@
 import { articleKeywordsOf, type ArticleKeyword } from '../../services/keywords';
 import { loadWordMap } from '../../services/interesting-settings';
-import { readMinutes } from '../../util';
-import type { Article, RowHighlight } from '../../types';
+import { readMinutes } from '../../packages/util/reading-time';
+import type { Article, RowHighlight } from '../../packages/core/types';
 
 const INTEREST_WEIGHT = 0.6;
 const WORTHY_WEIGHT = 0.4;

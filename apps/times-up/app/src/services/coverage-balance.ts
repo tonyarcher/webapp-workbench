@@ -1,8 +1,8 @@
 // N4 coverage-balance meter. Outlet breadth is computed from the rows already
 // loaded for a Today section; nothing is uploaded and no article text is read.
 
-import { domainOf } from '../util';
-import type { Article, Feed } from '../types';
+import { domainOf } from './url';
+import type { Article, Feed } from '../packages/core/types';
 
 const MIN_OUTLETS = 3;
 const DOMINANT_SHARE_THRESHOLD = 0.75;

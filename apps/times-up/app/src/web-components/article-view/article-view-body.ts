@@ -1,8 +1,10 @@
-import { noteOriginal } from '../../mutations';
+import { noteOriginal } from '../../packages/data/mutations';
 import { detectLanguage, LANGUAGE_NAMES } from '../../services/language';
 import type { ArticleKeyword } from '../../services/keywords';
-import { domainOf, formatDate, readMinutes } from '../../util';
-import type { Article, Board, HighlightExcerpt, RowHighlight } from '../../types';
+import { domainOf } from '../../services/url';
+import { formatDate } from '../../packages/util/dates';
+import { readMinutes } from '../../packages/util/reading-time';
+import type { Article, Board, HighlightExcerpt, RowHighlight } from '../../packages/core/types';
 import { whyLineFor, worthMinutesVerdict } from './article-view-signals';
 import { renderBoardPicker as renderBoardPickerOverlay } from './article-view-overlays';
 

@@ -13,7 +13,7 @@ import {
     selectEvictions,
     type PackManifest,
 } from './offline-pack';
-import type { SavedArticleSnapshot } from '../types';
+import type { SavedArticleSnapshot } from '../packages/core/types';
 
 /** Cache keys are synthetic same-origin URLs: they are only ever read back
  *  through the cache itself, never navigated to or fetched by the app. */

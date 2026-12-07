@@ -1,5 +1,5 @@
 import { type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames, openDB } from 'idb';
-import type { Article, Feed, Folder, OutboxOp, SavedArticleSnapshot } from '../types';
+import type { Article, Feed, Folder, OutboxOp, SavedArticleSnapshot } from '../packages/core/types';
 
 const READER_DB_VERSION = 6;
 const BASE36_RADIX = 36;

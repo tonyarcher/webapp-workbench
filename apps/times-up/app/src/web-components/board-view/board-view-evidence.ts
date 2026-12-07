@@ -1,4 +1,4 @@
-import type { BoardEvidencePin } from '../../types';
+import type { BoardEvidencePin } from '../../packages/core/types';
 
 /** Board-view callbacks for the evidence tray (L2). The view owns state. */
 export interface EvidenceTrayHost {

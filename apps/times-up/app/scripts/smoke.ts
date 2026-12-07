@@ -10,7 +10,7 @@ const SLOW_DELAY_MS = 1000;
 (globalThis as Record<string, unknown>)['DOMParser'] = DOMParser;
 (globalThis as Record<string, unknown>)['XMLSerializer'] = XMLSerializer;
 
-// src/query.ts gives cached queries a 5-minute gcTime. Disconnecting a
+// src/packages/data/query.ts gives cached queries a 5-minute gcTime. Disconnecting a
 // QueryController unsubscribes its observer, which arms that timer, and a module
 // that then clears the cache leaves the timer with no query to cancel it -- so
 // the timer outlives the process's real work and holds the event loop open for
@@ -23,7 +23,7 @@ const SLOW_DELAY_MS = 1000;
 // The timer itself cannot be observed from here, so the guard below asserts the
 // mechanism instead: a long-lived timer that is never cancelled is what hangs the
 // process, and the phases must not arm one.
-const { queryClient } = await import('../src/query.js');
+const { queryClient } = await import('../src/packages/data/query.js');
 // setDefaultOptions replaces the whole defaults object rather than merging, so
 // spread the existing query defaults and change only gcTime. Passing a bare
 // { gcTime } would drop staleTime, refetchOnWindowFocus and retry, and the retry

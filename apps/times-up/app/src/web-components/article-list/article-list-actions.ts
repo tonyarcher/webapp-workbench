@@ -1,6 +1,6 @@
 // (no query imports needed)
-import { markAllRead, markReadBefore, markShownRead, toggleStar } from '../../mutations';
-import type { Article, Feed, ListViewType, View } from '../../types';
+import { markAllRead, markReadBefore, markShownRead, toggleStar } from '../../packages/data/mutations';
+import type { Article, Feed, ListViewType, View } from '../../packages/core/types';
 import { listShortcut } from '../../services/shortcuts';
 import { isModalOpen } from '../../services/modal-guard';
 

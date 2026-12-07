@@ -10,7 +10,7 @@ import {
     snoozeArticle,
     snoozeUntil,
 } from '../src/services/snooze';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 
 const SNOOZE_DURATION_MS = 60_000;
 const SATURDAY = 6;

@@ -1,4 +1,4 @@
-import type { Article } from '../types';
+import type { Article } from '../packages/core/types';
 
 const STRONG_SCORE = 0.7;
 const GROWING_CLUSTER = 1.2;

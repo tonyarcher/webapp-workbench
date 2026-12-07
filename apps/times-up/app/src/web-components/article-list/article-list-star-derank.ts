@@ -1,8 +1,8 @@
-import { noteDerank } from '../../mutations';
+import { noteDerank } from '../../packages/data/mutations';
 import { groupIsStarred } from '../../services/article-dedup';
 import { isDeranked } from '../../services/interesting-settings';
 import { toggleStarAction } from './article-list-actions';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 
 /** The star ⇄ "not interesting" exclusivity, applied on both write paths. */
 export interface StarDerankHost {

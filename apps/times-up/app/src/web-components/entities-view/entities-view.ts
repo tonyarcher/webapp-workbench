@@ -1,6 +1,6 @@
 import { type EntityIndexEntry } from '../../services/api-entities';
-import { navigate } from '../../router';
-import { formatDate } from '../../util';
+import { navigate } from '../../packages/core/router';
+import { formatDate } from '../../packages/util/dates';
 import styles from './entities-view.css?inline';
 import { entitiesApi } from '../../services/api-entities';
 

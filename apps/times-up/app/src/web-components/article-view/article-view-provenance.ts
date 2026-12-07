@@ -1,6 +1,6 @@
 import type { ArticleProvenance, EvidenceItem, LinkedEntity, ProvenanceSource } from '../../services/api-provenance';
 import { formatNumberValue, parseNumbers } from '../../services/numbers';
-import type { Board } from '../../types';
+import type { Board } from '../../packages/core/types';
 import { el } from './article-view-dom';
 
 export interface ProvenanceHost {

@@ -10,7 +10,7 @@ import {
     setSavedSearchAlert,
     setSavedSearchAlertPush,
     syncAllFeeds,
-} from '../../mutations';
+} from '../../packages/data/mutations';
 import {
     orderedInterestingFolderIds,
     saveInterestingOrder,
@@ -18,7 +18,7 @@ import {
 } from '../../services/interesting-settings';
 import { pruneTodaySettings, saveTodaySettings, type TodaySettings } from '../../services/today-settings';
 import { DEFAULT_VIEWS_ORDER, saveViewsOrder } from '../../services/views-order';
-import type { Feed, FeedSort, Folder, SavedSearch } from '../../types';
+import type { Feed, FeedSort, Folder, SavedSearch } from '../../packages/core/types';
 import type { MenuHost } from './source-list-menus';
 import {
     closeFeedListMenuAction,

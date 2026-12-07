@@ -23,7 +23,7 @@ import { assert } from './smoke-assert';
     };
     shims['document'] = {};
     try {
-        const { parsePath, viewToPath } = await import('../src/router');
+        const { parsePath, viewToPath } = await import('../src/packages/core/router');
         assert(viewToPath({ kind: 'frontpage' }) === '/frontpage', 'frontpage still serializes to #/frontpage');
         assert(parsePath('/frontpage').kind === 'frontpage', 'frontpage still parses back to a View');
     } finally {

@@ -221,7 +221,7 @@ import * as f from './smoke-interesting-fixtures';
     rankInteresting(rankSrc, rankMap);
     assert(rankSrc[0]!.id === 'b', 'rankInteresting does not mutate the input');
 
-    const { parsePath, viewToPath } = await import('../src/router');
+    const { parsePath, viewToPath } = await import('../src/packages/core/router');
     const parsed = parsePath('/interesting/f1');
     assert(
         parsed.kind === 'interesting' && parsed.id === 'f1',
@@ -296,7 +296,7 @@ import * as f from './smoke-interesting-fixtures';
         'each signal ledgers under its own cap',
     );
 
-    const { noteDerank, noteOriginal, noteShare, noteSummary } = await import('../src/mutations');
+    const { noteDerank, noteOriginal, noteShare, noteSummary } = await import('../src/packages/data/mutations');
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
     shims['window'] = { dispatchEvent: () => false };

@@ -1,6 +1,6 @@
-import { articlesApi, feedsApi, syncApi } from './services/api';
-import { createCoalescer } from './services/coalesce';
-import { allSyncKey } from './services/sync-keys';
+import { articlesApi, feedsApi, syncApi } from '../../services/api';
+import { createCoalescer } from '../../services/coalesce';
+import { allSyncKey } from '../../services/sync-keys';
 import {
     invalidateArticles,
     invalidateFrontPage,
@@ -12,10 +12,10 @@ import {
     markCountsChanging,
     type LibraryData,
 } from './query';
-import type { Article, Feed } from './types';
-import { accrueEngagement, adjustWordMap, isDeranked, setDeranked } from './services/interesting-settings';
-import { isSignalEnabled } from './services/learning-signals';
-import { invalidateStarredTitles } from './services/interesting-starred';
+import type { Article, Feed } from '../core/types';
+import { accrueEngagement, adjustWordMap, isDeranked, setDeranked } from '../../services/interesting-settings';
+import { isSignalEnabled } from '../../services/learning-signals';
+import { invalidateStarredTitles } from '../../services/interesting-starred';
 import {
     DERANK_WORD_CAP,
     DERANK_WORD_WEIGHT,
@@ -27,12 +27,12 @@ import {
     SUMMARY_AFFINITY,
     SUMMARY_WORD_CAP,
     SUMMARY_WORD_WEIGHT,
-} from './services/engagement';
-import { STAR_WORD_WEIGHT } from './services/interesting-words';
-import { queueOrReport } from './services/outbox';
-import { isSharedSnapshotId } from './services/shared-links';
-import { libraryApi } from './services/api';
-import { opmlApi } from './services/api';
+} from '../../services/engagement';
+import { STAR_WORD_WEIGHT } from '../../services/interesting-words';
+import { queueOrReport } from '../../services/outbox';
+import { isSharedSnapshotId } from '../../services/shared-links';
+import { libraryApi } from '../../services/api';
+import { opmlApi } from '../../services/api';
 
 const STARRED_AFFINITY_SCORE = 4;
 

@@ -1,6 +1,6 @@
-import { navigate } from '../../router';
+import { navigate } from '../../packages/core/router';
 import { requestAddFeed } from '../../services/add-feed-intent';
-import { saveSharedSnapshot } from '../../mutations-saved';
+import { saveSharedSnapshot } from '../../packages/data/mutations-saved';
 import { type SharedLink } from '../../services/shared-links';
 import { safeHttpUrl } from '../../services/parser';
 import styles from './shared-view.css?inline';

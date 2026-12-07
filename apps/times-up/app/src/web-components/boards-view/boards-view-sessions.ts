@@ -1,5 +1,5 @@
 import { stalenessLabel, type ResearchSession } from '../../services/sessions';
-import { formatDate } from '../../util';
+import { formatDate } from '../../packages/util/dates';
 
 /** Boards-view callbacks for the research sessions panel (L4). */
 export interface SessionsPanelHost {

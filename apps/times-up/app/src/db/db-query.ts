@@ -1,6 +1,6 @@
 import type { IDBPCursorWithValue } from 'idb';
 import { contentEngagement, hotScore } from '../services/ranking';
-import type { Article } from '../types';
+import type { Article } from '../packages/core/types';
 import { getDb } from './db-base';
 import type { ReaderDB } from './db-base';
 

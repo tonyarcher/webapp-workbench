@@ -1,6 +1,6 @@
 import { CARD_MIN_WIDTH } from './article-list-virtualizer';
 import type { DwellTracker } from './article-list-dwell';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 
 /**
  * Scroll-container layout: the column count for cards and the pointer/resize

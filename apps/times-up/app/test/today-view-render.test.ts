@@ -3,7 +3,7 @@ import { expect } from '@esm-bundle/chai';
 import '../src/web-components/today-view/today-view';
 import { getScopedItem, removeScopedItem, setScopedItem } from '../src/services/account-scope';
 import { setActiveAccount } from '../src/db/db';
-import type { Article, Feed, Folder, SavedArticleSnapshot } from '../src/types';
+import type { Article, Feed, Folder, SavedArticleSnapshot } from '../src/packages/core/types';
 
 const EXPECTED_SECTION_ARTICLE_COUNT = 3;
 const SECONDS_PER_HOUR = 3600;

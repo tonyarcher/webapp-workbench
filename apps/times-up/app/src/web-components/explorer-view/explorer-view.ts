@@ -5,10 +5,11 @@ import {
     type FacetChoice,
     type FacetSelection,
 } from '../../services/facet-query';
-import { navigate } from '../../router';
+import { navigate } from '../../packages/core/router';
 import { toastError, toastInfo } from '../../services/toast';
-import type { Article } from '../../types';
-import { domainOf, formatDate } from '../../util';
+import type { Article } from '../../packages/core/types';
+import { domainOf } from '../../services/url';
+import { formatDate } from '../../packages/util/dates';
 import styles from './explorer-view.css?inline';
 import { libraryApi } from '../../services/api';
 import { articlesApi } from '../../services/api';

@@ -1,7 +1,7 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { caseFileToHtml, caseFileToMarkdown, escapeHtml } from '../src/services/case-file';
-import type { BoardEntry, BoardEvidencePin } from '../src/types';
+import type { BoardEntry, BoardEvidencePin } from '../src/packages/core/types';
 
 const ADDED_AT = 1_700_000_000_000;
 

@@ -2,7 +2,7 @@
 // worthiness, and recency. It reads stored metadata only; no article body is
 // fetched or uploaded.
 
-import type { Article } from '../types';
+import type { Article } from '../packages/core/types';
 
 const MS_PER_SECOND = 1000;
 const DEFAULT_AGE_DAYS = 30;

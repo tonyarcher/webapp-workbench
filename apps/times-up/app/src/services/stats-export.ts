@@ -1,8 +1,8 @@
 // O4 stats export. Aggregate-only output: no article titles, URLs, ids, or
 // reading timestamps leave the browser in the downloadable report.
 
-import { readMinutes } from '../util';
-import type { Article } from '../types';
+import { readMinutes } from '../packages/util/reading-time';
+import type { Article } from '../packages/core/types';
 
 export interface StatsSummary {
     exportedAt: string;

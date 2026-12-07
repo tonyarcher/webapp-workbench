@@ -1,5 +1,5 @@
-import type { SummaryLength } from '../ai';
-import type { Article, RowHighlight } from '../types';
+import type { SummaryLength } from '../packages/ai/ai';
+import type { Article, RowHighlight } from '../packages/core/types';
 import { ApiDomain } from './api-domain';
 
 export interface ServerAiStatus {

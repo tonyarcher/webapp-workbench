@@ -1,5 +1,5 @@
 import type { Virtualizer } from '@tanstack/virtual-core';
-import type { ListViewType, View } from '../../types';
+import type { ListViewType, View } from '../../packages/core/types';
 import {
     renderAdvancedMenu,
     renderInterestingHint,

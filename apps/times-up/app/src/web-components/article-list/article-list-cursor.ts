@@ -1,6 +1,6 @@
 import { toggleStarAction } from './article-list-actions';
 import { rowClickAction, setAnchor, toggleSelectAction } from './article-list-selection';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 
 /**
  * Cursor-facing actions the component delegates to: row-click routing and the

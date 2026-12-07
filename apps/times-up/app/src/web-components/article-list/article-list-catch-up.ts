@@ -1,8 +1,8 @@
-import { markShownRead, markShownUnread } from '../../mutations';
+import { markShownRead, markShownUnread } from '../../packages/data/mutations';
 import { consumeCatchUpUndo, peekCatchUpUndo, rememberCatchUpUndo, saveCatchUpBudget } from '../../services/catch-up';
 import { toastInfo } from '../../services/toast';
-import { readMinutes } from '../../util';
-import type { Article, View } from '../../types';
+import { readMinutes } from '../../packages/util/reading-time';
+import type { Article, View } from '../../packages/core/types';
 
 export interface CatchUpHost {
     items: Article[];

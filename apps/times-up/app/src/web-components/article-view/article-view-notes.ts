@@ -1,7 +1,7 @@
 import { isSnapshotArticle } from '../../services/saved-queue';
 import { fetchArticleNote, saveArticleNote, NoteConflictError } from '../../services/notes-sync';
 import { el } from './article-view-dom';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 
 const NOTE_FIELD_ROWS = 4;
 

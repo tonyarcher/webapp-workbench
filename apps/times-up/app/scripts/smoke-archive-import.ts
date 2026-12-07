@@ -3,7 +3,7 @@
 import { assert } from './smoke-assert';
 import { importArchive, isArchiveFile, type ArchiveImportDeps } from '../src/services/archive-import';
 import { archiveToText, buildArchive, parseArchive } from '../src/services/portable-export';
-import type { Feed, Folder, SavedSearch } from '../src/types';
+import type { Feed, Folder, SavedSearch } from '../src/packages/core/types';
 import type { InterestImportReport } from '../src/services/api-interests';
 import type { MuteRule } from '../src/services/mute-rules';
 

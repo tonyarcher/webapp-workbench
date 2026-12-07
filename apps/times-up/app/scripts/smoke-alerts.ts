@@ -1,5 +1,5 @@
 // F1 alerts: narrow fetch, full article rows, and deep-linkable hits.
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 import { assert } from './smoke-assert';
 import { alertsApi } from '../src/services/api-alerts';
 

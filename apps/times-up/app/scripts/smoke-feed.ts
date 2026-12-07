@@ -1,7 +1,8 @@
 // Feed pipeline smoke: RSS/Atom parsing, sanitizer, URL schemes, OPML, ranking, interleave.
 import { isFolder, parseFeedXml, parseOpml, safeHttpUrl, sanitizeHtml, stripHtml } from '../src/services/parser';
-import { interleaveArticles, readMinutes } from '../src/util';
-import type { Article } from '../src/types';
+import { interleaveArticles } from '../src/packages/util/feed-mix';
+import { readMinutes } from '../src/packages/util/reading-time';
+import type { Article } from '../src/packages/core/types';
 import {
     affinityBoostScore,
     contentEngagement,

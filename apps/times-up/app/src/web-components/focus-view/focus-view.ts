@@ -10,9 +10,9 @@ import {
     type FocusSessionState,
 } from '../../services/focus-session';
 import { fetchSavedQueue } from '../../services/saved-queue';
-import { markShownRead } from '../../mutations';
+import { markShownRead } from '../../packages/data/mutations';
 import { isSharedSnapshotId } from '../../services/shared-links';
-import type { Article } from '../../types';
+import type { Article } from '../../packages/core/types';
 import styles from './focus-view.css?inline';
 import { articlesApi } from '../../services/api';
 

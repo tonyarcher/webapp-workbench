@@ -1,4 +1,4 @@
-import type { SavedArticleSnapshot } from '../types';
+import type { SavedArticleSnapshot } from '../packages/core/types';
 import { normalizeLink } from './ranking';
 import { safeHttpUrl } from './parser';
 

@@ -1,7 +1,7 @@
 // Privacy dashboard smoke: learned-profile reader, signal switches, decay,
 // star-seeding gate, export shape, and one-tap forget.
 import { assert } from './smoke-assert';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 
 const RUST_BASE_WEIGHT = 4;
 const STAR_SEED_WEIGHT = 4;

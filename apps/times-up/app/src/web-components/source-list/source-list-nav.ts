@@ -1,4 +1,4 @@
-import type { View } from '../../types';
+import type { View } from '../../packages/core/types';
 import { append, el } from './source-list-dom';
 import { openTodayMenuAction } from './source-list-menus';
 import type { SourceListRenderHost } from './source-list-render';

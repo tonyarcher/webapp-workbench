@@ -1,5 +1,5 @@
-import { getScopedItem, setScopedItem } from './services/account-scope';
-import { aiApi } from './services/api';
+import { getScopedItem, setScopedItem } from '../../services/account-scope';
+import { aiApi } from '../../services/api';
 
 export type AiAvailability = 'readily' | 'after-download' | 'no' | 'unsupported';
 

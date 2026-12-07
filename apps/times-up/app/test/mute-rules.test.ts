@@ -1,7 +1,7 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { isMutedArticle, previewMutedArticles, type MuteRule } from '../src/services/mute-rules';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 
 function article(overrides: Partial<Article> = {}): Article {
     return {

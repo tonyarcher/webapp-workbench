@@ -1,6 +1,6 @@
 import { bustCounts, invalidateArticles, invalidateFrontPage, invalidateLibrary, updateArticlesInCache } from './query';
-import { queueOrReport } from './services/outbox';
-import { articlesApi } from './services/api';
+import { queueOrReport } from '../../services/outbox';
+import { articlesApi } from '../../services/api';
 
 /**
  * Bulk read-state writes for the shown list. Awaited: callers refetch

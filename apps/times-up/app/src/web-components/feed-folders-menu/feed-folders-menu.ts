@@ -1,5 +1,5 @@
-import { libraryKey, queryClient, type LibraryData } from '../../query';
-import { setFeedFolderMembership } from '../../mutations';
+import { libraryKey, queryClient, type LibraryData } from '../../packages/data/query';
+import { setFeedFolderMembership } from '../../packages/data/mutations';
 import { syncMenuPopover, type MenuAnchor } from '../menu-popover';
 import styles from './feed-folders-menu.css?inline';
 

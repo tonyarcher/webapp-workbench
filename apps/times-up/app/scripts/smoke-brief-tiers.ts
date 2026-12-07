@@ -3,7 +3,7 @@ import { assert } from './smoke-assert';
 import { BRIEF_TIERS, briefLinkParity, buildBriefTiers, isBriefTier } from '../src/services/brief-tiers';
 import { normalizeEditionJson } from '../src/services/api';
 import { normalizeEditionTiers } from '../src/services/api-editions';
-import type { EditionSection } from '../src/types';
+import type { EditionSection } from '../src/packages/core/types';
 
 const JEV_EXCERPT_SCORE = 0.9;
 const MINUTE_TIER_CAP = 3;

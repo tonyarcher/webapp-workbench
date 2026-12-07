@@ -1,4 +1,4 @@
-import type { View } from '../../types';
+import type { View } from '../../packages/core/types';
 
 interface BoardViewElement extends HTMLElement {
     boardId: string;

@@ -1,5 +1,5 @@
 import { loadViewsOrder } from '../../services/views-order';
-import type { Feed, Folder, SavedSearch, View } from '../../types';
+import type { Feed, Folder, SavedSearch, View } from '../../packages/core/types';
 import type { ActionHost } from './source-list-actions';
 import {
     feedSortChangeAction,

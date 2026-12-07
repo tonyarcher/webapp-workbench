@@ -5,7 +5,7 @@ import {
     libraryKey,
     type ReactiveController,
     type ReactiveControllerHost,
-} from '../../query';
+} from '../../packages/data/query';
 import { markShownReadAction, openArticleAction } from './article-list-actions';
 import { applyResumeAction, prepareArticleTarget, revealArticleAction } from './article-list-targets';
 import {
@@ -50,7 +50,7 @@ import { DEFAULT_CARD_COLS, virtualizerOptionsFor } from './article-list-virtual
 import { DEFAULT_CATCH_UP_BUDGET } from '../../services/catch-up';
 import { anchor, paint as paintRegions, type Regions } from './article-list-paint';
 import { handleSlideshowUpdated, handleSlideshowWillUpdate, refreshSavedArticles } from './article-list-slideshow';
-import type { Article, ArticleSort, Feed, Folder, ListViewType, View } from '../../types';
+import type { Article, ArticleSort, Feed, Folder, ListViewType, View } from '../../packages/core/types';
 import { areHighlightsEnabled } from '../../services/highlights';
 import { syncHighlightsEnabled, toggleRowHighlight, type RowHighlightsHost } from './article-list-row-highlights';
 
@@ -78,7 +78,7 @@ import {
     toggleUnread as toggleUnreadHost,
 } from './article-list-host-handlers';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
-import type { RowHighlight } from '../../types';
+import type { RowHighlight } from '../../packages/core/types';
 import '../advanced-menu/advanced-menu';
 import { mountFeedFoldersMenu } from './article-list-feed-folders';
 import '../lazy-img/lazy-img';

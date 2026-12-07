@@ -1,8 +1,8 @@
-import { refreshFeed, refreshFolder, syncAllFeeds } from '../../mutations';
+import { refreshFeed, refreshFolder, syncAllFeeds } from '../../packages/data/mutations';
 import { toastApiError } from '../../services/toast';
 import { feedsForView, viewRefreshKeyOf } from './article-list-view-scope';
 import { resetList } from './article-list-loading';
-import type { Feed, View } from '../../types';
+import type { Feed, View } from '../../packages/core/types';
 
 const MINUTE_MS = 60_000;
 

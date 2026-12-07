@@ -3,7 +3,7 @@
 // in the account menu, not the sidebar.
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import type { Feed, Folder } from '../src/types';
+import type { Feed, Folder } from '../src/packages/core/types';
 import { renderNav, type SourceListRenderHost } from '../src/web-components/source-list/source-list-render';
 
 const folder: Folder = { id: 'f1', title: 'Tech', createdAt: 1 };

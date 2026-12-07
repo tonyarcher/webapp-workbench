@@ -1,5 +1,5 @@
 import { type DiscoveredFeed } from '../../services/api';
-import { invalidateLibrary } from '../../query';
+import { invalidateLibrary } from '../../packages/data/query';
 import { feedsApi, sourcesApi } from '../../services/api';
 
 /** State and setters the discovery handlers need from the settings panel. */

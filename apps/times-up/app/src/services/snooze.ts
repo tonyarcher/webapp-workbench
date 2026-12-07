@@ -2,7 +2,7 @@
 // time, then reappears on the next refresh. Only an id and timestamp are stored.
 
 import { safeLocalStorage } from './local-storage';
-import type { Article } from '../types';
+import type { Article } from '../packages/core/types';
 
 const TONIGHT_HOUR = 20;
 const MORNING_HOUR = 9;

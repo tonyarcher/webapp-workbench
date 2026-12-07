@@ -1,7 +1,7 @@
 // B4 smoke: the must-read lane combines interest, worthiness, and recency.
 import { assert } from './smoke-assert';
 import { isPriorityArticle, partitionPriorityArticles, priorityScore } from '../src/services/priority-inbox';
-import type { Article } from '../src/types';
+import type { Article } from '../src/packages/core/types';
 
 const HIGH_ARTICLE_RECENCY = 0.8;
 const HIGH_ARTICLE_SCORE = 0.8;

@@ -13,7 +13,7 @@ const LIBRARY_STAGE_COUNT = 3;
 
 // ---- library fetch paints folders, then names, then badges ----
 {
-    const { queryClient, libraryKey, fetchLibrary, bustCounts } = await import('../src/query');
+    const { queryClient, libraryKey, fetchLibrary, bustCounts } = await import('../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -176,8 +176,8 @@ const LIBRARY_STAGE_COUNT = 3;
 
 // ---- folder reorder paints optimistically ----
 {
-    const { queryClient, libraryKey } = await import('../src/query');
-    const { moveFeed, reorderFolders } = await import('../src/mutations');
+    const { queryClient, libraryKey } = await import('../src/packages/data/query');
+    const { moveFeed, reorderFolders } = await import('../src/packages/data/mutations');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -226,7 +226,7 @@ const LIBRARY_STAGE_COUNT = 3;
 
 // ---- badge counts throttle to one aggregate per window ----
 {
-    const { queryClient, fetchLibrary, bustCounts } = await import('../src/query');
+    const { queryClient, fetchLibrary, bustCounts } = await import('../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -284,8 +284,8 @@ const LIBRARY_STAGE_COUNT = 3;
 
 // ---- explicit refresh keeps reading counts while the poller ingests ----
 {
-    const { queryClient, fetchLibrary, bustCounts } = await import('../src/query');
-    const { syncAllFeeds } = await import('../src/mutations');
+    const { queryClient, fetchLibrary, bustCounts } = await import('../src/packages/data/query');
+    const { syncAllFeeds } = await import('../src/packages/data/mutations');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -356,7 +356,7 @@ const LIBRARY_STAGE_COUNT = 3;
 
 // ---- the tab title carries the unread count ----
 {
-    const { unreadTitle } = await import('../src/query');
+    const { unreadTitle } = await import('../src/packages/data/query');
     assert(unreadTitle(0) === 'Times Up', 'an empty inbox leaves the title alone');
     assert(unreadTitle(TITLE_UNREAD_COUNT) === '(176) Times Up', 'unread articles count in the tab title');
 }

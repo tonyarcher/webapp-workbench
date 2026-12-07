@@ -1,4 +1,4 @@
-import type { BoardEntry, BoardEvidencePin } from '../types';
+import type { BoardEntry, BoardEvidencePin } from '../packages/core/types';
 import { safeHttpUrl } from './url';
 
 /** Everything a case file exports: the board's rows and its pinned evidence. */

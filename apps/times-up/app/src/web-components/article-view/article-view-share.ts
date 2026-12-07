@@ -1,5 +1,5 @@
-import { noteShare } from '../../mutations';
-import type { Article } from '../../types';
+import { noteShare } from '../../packages/data/mutations';
+import type { Article } from '../../packages/core/types';
 
 /** OS share sheet for one article; a dismissal or unsupported browser is silent. */
 export async function nativeShare(a: Article, link: string): Promise<void> {

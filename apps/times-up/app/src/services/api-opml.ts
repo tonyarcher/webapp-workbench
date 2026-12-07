@@ -1,4 +1,4 @@
-import type { Feed, Folder } from '../types';
+import type { Feed, Folder } from '../packages/core/types';
 import { ApiDomain } from './api-domain';
 
 export interface OpmlImportResult {

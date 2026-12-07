@@ -8,7 +8,7 @@ import {
     queryTodayArticles,
     upsertArticles,
 } from '../src/db/db';
-import type { Article, Feed } from '../src/types';
+import type { Article, Feed } from '../src/packages/core/types';
 import { assert, makeArticle, resetDb } from './db-smoke-helpers';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
