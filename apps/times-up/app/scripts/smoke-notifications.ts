@@ -28,7 +28,7 @@ const requestCount = (): number => FakeNotification.requests;
 const prior = Object.getOwnPropertyDescriptor(globalThis, 'Notification');
 Object.defineProperty(globalThis, 'Notification', { value: undefined, configurable: true, writable: true });
 
-const notifications = await import('../src/services/notifications.js');
+const notifications = await import('../src/services/alerts/notifications.js');
 
 // ---- no API: degrade instead of throwing ----
 assert(notifications.notificationsSupported() === false, 'notifications are unsupported without the API');

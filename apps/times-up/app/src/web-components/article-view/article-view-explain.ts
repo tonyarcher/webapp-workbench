@@ -1,8 +1,8 @@
-import { findDefinitions, type GlossaryHit } from '../../services/glossary';
-import { saveGlossaryEntry } from '../../services/glossary-store';
-import { searchLocalCorpus } from '../../services/offline-search';
+import { findDefinitions, type GlossaryHit } from '../../services/discover/glossary';
+import { saveGlossaryEntry } from '../../services/discover/glossary-store';
+import { searchLocalCorpus } from '../../services/storage/offline-search';
 import { getFeeds, getFolders } from '../../db/db';
-import { toastInfo } from '../../services/toast';
+import { toastInfo } from '../../services/platform/toast';
 import type { Article } from '../../packages/core/types';
 
 const MAX_SELECTION_CHARS = 120;

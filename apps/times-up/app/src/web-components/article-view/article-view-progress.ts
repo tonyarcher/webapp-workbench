@@ -1,4 +1,4 @@
-import { loadReadingProgress, saveReadingProgress } from '../../services/reading-progress';
+import { loadReadingProgress, saveReadingProgress } from '../../services/content/reading-progress';
 import type { Article } from '../../packages/core/types';
 
 const PROGRESS_SAVE_DEBOUNCE_MS = 400;

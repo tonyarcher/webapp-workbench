@@ -3,8 +3,8 @@ import { buildAddFeedButton, buildSaveSessionButton, buildSearchButton } from '.
 import { attachBoardId, attachClusterId, attachEntityKey, attachSharedToken } from './app-shell-attach';
 import type { AccountMenuHost } from '../account-menu/account-menu';
 import type { MenuAnchor } from '../menu-popover';
-import type { SharedLink } from '../../services/shared-links';
-import { dismissToast, type ToastNotice } from '../../services/toast';
+import type { SharedLink } from '../../services/export/shared-links';
+import { dismissToast, type ToastNotice } from '../../services/platform/toast';
 import { MAX_ARTICLE_PANEL_WIDTH, MIN_ARTICLE_PANEL_WIDTH } from './article-panel-settings';
 import type { Article, SettingsSection, View } from '../../packages/core/types';
 

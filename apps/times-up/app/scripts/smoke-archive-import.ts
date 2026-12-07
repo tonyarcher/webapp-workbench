@@ -1,11 +1,11 @@
 // D3 smoke: JSON/text archive parsing and import remap old folder/feed ids to
 // the ids created in the destination account.
 import { assert } from './smoke-assert';
-import { importArchive, isArchiveFile, type ArchiveImportDeps } from '../src/services/archive-import';
-import { archiveToText, buildArchive, parseArchive } from '../src/services/portable-export';
+import { importArchive, isArchiveFile, type ArchiveImportDeps } from '../src/services/export/archive-import';
+import { archiveToText, buildArchive, parseArchive } from '../src/services/export/portable-export';
 import type { Feed, Folder, SavedSearch } from '../src/packages/core/types';
-import type { InterestImportReport } from '../src/services/api-interests';
-import type { MuteRule } from '../src/services/mute-rules';
+import type { InterestImportReport } from '../src/services/api/system/api-interests';
+import type { MuteRule } from '../src/services/filters/mute-rules';
 
 const EXPECTED_MALFORMED_SKIPPED_COUNT = 3;
 

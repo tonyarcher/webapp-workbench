@@ -4,8 +4,8 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/settings-general/settings-general';
 import type { SettingsGeneral } from '../src/web-components/settings-general/settings-general';
-import { badgeEnabled, saveBadgeEnabled } from '../src/services/app-badge';
-import { captureInstallPrompt } from '../src/services/pwa-install';
+import { badgeEnabled, saveBadgeEnabled } from '../src/services/alerts/app-badge';
+import { captureInstallPrompt } from '../src/services/platform/pwa-install';
 
 captureInstallPrompt();
 

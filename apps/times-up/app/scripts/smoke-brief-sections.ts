@@ -5,7 +5,7 @@ import {
     loadExpandedBriefSections,
     saveExpandedBriefSections,
     toggleBriefSection,
-} from '../src/services/brief-section-state';
+} from '../src/services/brief/brief-section-state';
 
 const store = memoryStorage();
 assert(loadExpandedBriefSections(store).size === 0, 'sections start collapsed');

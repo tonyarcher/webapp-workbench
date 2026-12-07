@@ -1,6 +1,6 @@
 import { noteOriginal } from '../../packages/data/mutations';
-import { detectLanguage, LANGUAGE_NAMES } from '../../services/language';
-import type { ArticleKeyword } from '../../services/keywords';
+import { detectLanguage, LANGUAGE_NAMES } from '../../services/discover/language';
+import type { ArticleKeyword } from '../../services/discover/keywords';
 import { domainOf } from '../../services/url';
 import { formatDate } from '../../packages/util/dates';
 import { readMinutes } from '../../packages/util/reading-time';

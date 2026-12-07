@@ -1,4 +1,4 @@
-import { migrateLegacyLocalStorage } from '../src/services/storage-migration';
+import { migrateLegacyLocalStorage } from '../src/services/storage/storage-migration';
 import { assert } from './smoke-assert';
 
 function memoryStorage(): Storage {

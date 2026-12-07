@@ -1,7 +1,7 @@
 import { getAllArticles } from '../../db/db-query';
 import { getFeeds, getFolders } from '../../db/db';
-import { filterMutedArticles, loadMuteRules } from '../../services/mute-rules';
-import { searchLocalCorpus } from '../../services/offline-search';
+import { filterMutedArticles, loadMuteRules } from '../../services/filters/mute-rules';
+import { searchLocalCorpus } from '../../services/storage/offline-search';
 import { folderFeedsOf } from './article-list-view-scope';
 import { searchQuery } from './article-list-search';
 import type { LoadingHost } from './article-list-loading';

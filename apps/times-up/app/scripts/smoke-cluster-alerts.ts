@@ -15,9 +15,9 @@ import {
     parseClusterSnapshot,
     runClusterAlertCheck,
     saveClusterSnapshot,
-} from '../src/services/cluster-alerts';
-import type { AlertNotificationPayload } from '../src/services/alert-notifications';
-import type { QuietHours } from '../src/services/quiet-hours';
+} from '../src/services/alerts/cluster-alerts';
+import type { AlertNotificationPayload } from '../src/services/alerts/alert-notifications';
+import type { QuietHours } from '../src/services/alerts/quiet-hours';
 
 const CLUSTER_A_MEMBERS = 6;
 const HIDDEN_CLUSTER_GROWTH = 0.01;

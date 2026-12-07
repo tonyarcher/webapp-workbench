@@ -1,5 +1,5 @@
 import { bulkStar, markShownRead, noteDerank, saveForLater, unsaveForLater } from '../../packages/data/mutations';
-import { toastInfo } from '../../services/toast';
+import { toastInfo } from '../../services/platform/toast';
 import type { Article } from '../../packages/core/types';
 
 /** Selection, bulk actions, and mark-on-scroll. The element keeps the

@@ -1,8 +1,8 @@
-import { type EntityIndexEntry } from '../../services/api-entities';
+import { type EntityIndexEntry } from '../../services/api/discover/api-entities';
 import { navigate } from '../../packages/core/router';
 import { formatDate } from '../../packages/util/dates';
 import styles from './entities-view.css?inline';
-import { entitiesApi } from '../../services/api-entities';
+import { entitiesApi } from '../../services/api/discover/api-entities';
 
 const MAX_ENTITIES_TO_FETCH = 100;
 

@@ -1,5 +1,5 @@
 import { bustCounts, invalidateArticles, invalidateFrontPage, invalidateLibrary, updateArticlesInCache } from './query';
-import { queueOrReport } from '../../services/outbox';
+import { queueOrReport } from '../../services/syncing/outbox';
 import { articlesApi } from '../../services/api';
 
 /**

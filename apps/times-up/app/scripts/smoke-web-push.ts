@@ -1,5 +1,5 @@
 // Web Push helpers (F3): VAPID key decoding and unsupported-environment guards.
-import { hasWebPushSubscription, urlBase64ToUint8Array } from '../src/services/web-push';
+import { hasWebPushSubscription, urlBase64ToUint8Array } from '../src/services/alerts/web-push';
 import { assert } from './smoke-assert';
 
 assert(urlBase64ToUint8Array('').length === 0, 'empty VAPID key decodes empty');

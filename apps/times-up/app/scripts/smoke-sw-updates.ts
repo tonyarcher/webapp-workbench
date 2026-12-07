@@ -2,7 +2,7 @@
 // navigates, so without an explicit check an open tab would never discover
 // a new build. The service only asks; failures keep the current build.
 import { assert } from './smoke-assert';
-import { checkForSwUpdate, startSwUpdateChecks } from '../src/services/sw-updates';
+import { checkForSwUpdate, startSwUpdateChecks } from '../src/services/platform/sw-updates';
 
 const globals = globalThis as Record<string, unknown>;
 const priorNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');

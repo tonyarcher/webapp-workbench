@@ -1,6 +1,6 @@
 // VIEW4 smoke: deterministic NEED ranking score from learned metadata only.
 import { assert } from './smoke-assert';
-import { needScore } from '../src/services/ranking';
+import { needScore } from '../src/services/discover/ranking';
 
 const ONE_HOUR_MS = 3_600_000;
 const ONE_MINUTE_MS = 60_000;

@@ -1,6 +1,6 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { flushUsageNow, loadUsageCounts, saveUsageEnabled } from '../src/services/usage';
+import { flushUsageNow, loadUsageCounts, saveUsageEnabled } from '../src/services/storage/usage';
 
 const SECONDS_PER_HOUR = 3600;
 const MILLIS_PER_SECOND = 1000;

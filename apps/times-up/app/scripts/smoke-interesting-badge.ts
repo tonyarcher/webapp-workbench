@@ -5,9 +5,9 @@ import * as f from './smoke-interesting-fixtures';
 
 // ---- the badge counts interesting unread, never read rows ----
 {
-    const { computeCount } = await import('../src/services/interesting-counts-refresh');
-    const { setInterestingHideRead } = await import('../src/services/interesting-counts');
-    const { saveWordMap, saveInterestingStrictness } = await import('../src/services/interesting-settings');
+    const { computeCount } = await import('../src/services/interests/interesting-counts-refresh');
+    const { setInterestingHideRead } = await import('../src/services/interests/interesting-counts');
+    const { saveWordMap, saveInterestingStrictness } = await import('../src/services/interests/interesting-settings');
 
     const shims = globalThis as Record<string, unknown>;
     const mem = new Map<string, string>();

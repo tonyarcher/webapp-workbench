@@ -1,4 +1,4 @@
-import type { InterestImportReport, InterestReportRow } from '../../services/api-interests';
+import type { InterestImportReport, InterestReportRow } from '../../services/api/system/api-interests';
 
 /** Render report values only as text. Feed URLs are deliberately not links. */
 export function renderInterestReport(document: Document, report: InterestImportReport): HTMLTableElement {

@@ -4,7 +4,7 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/video-header/video-header';
 import type { VideoHeader } from '../src/web-components/video-header/video-header';
-import type { ArticleVideo } from '../src/services/video';
+import type { ArticleVideo } from '../src/services/content/video';
 
 const video: ArticleVideo = {
     provider: 'youtube',

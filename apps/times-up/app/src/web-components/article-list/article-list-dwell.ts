@@ -1,4 +1,4 @@
-import { accrueEngagement } from '../../services/interesting-settings';
+import { accrueEngagement } from '../../services/interests/interesting-settings';
 import {
     DWELL_CAP,
     DWELL_SECONDS_PER_STEP,
@@ -6,7 +6,7 @@ import {
     DWELL_TICK_MS,
     INPUT_IDLE_MS,
     dwellWeight,
-} from '../../services/engagement';
+} from '../../services/interests/engagement';
 import type { Article } from '../../packages/core/types';
 
 const MS_PER_SECOND = 1000;

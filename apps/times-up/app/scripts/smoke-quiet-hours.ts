@@ -11,7 +11,7 @@ import {
     parseQuietHours,
     parseTimeValue,
     saveQuietHours,
-} from '../src/services/quiet-hours';
+} from '../src/services/alerts/quiet-hours';
 
 const DEFAULT_QUIET_END_HOUR = 7;
 const DEFAULT_QUIET_START_HOUR = 22;

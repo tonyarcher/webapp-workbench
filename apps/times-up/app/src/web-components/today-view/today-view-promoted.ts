@@ -1,8 +1,8 @@
-import { type LaneRow } from '../../services/api-interests';
+import { type LaneRow } from '../../services/api/system/api-interests';
 import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import { element } from './today-view-dom';
 import { articleDetailApi } from '../../services/api';
-import { interestsApi } from '../../services/api-interests';
+import { interestsApi } from '../../services/api/system/api-interests';
 
 export class TodayPromotedController {
     private rows: LaneRow[] = [];

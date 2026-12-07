@@ -1,4 +1,4 @@
-import { similarArticles } from '../src/services/similar';
+import { similarArticles } from '../src/services/discover/similar';
 import type { Article, Feed } from '../src/packages/core/types';
 import { assert } from './smoke-assert';
 

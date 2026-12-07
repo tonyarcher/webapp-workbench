@@ -1,6 +1,6 @@
 import { assert } from './smoke-assert.js';
 import type { Article } from '../src/packages/core/types.js';
-import { savedSnapshotToArticle } from '../src/services/saved-queue.js';
+import { savedSnapshotToArticle } from '../src/services/syncing/saved-queue.js';
 import {
     clearFocusSession,
     finishFocusSession,
@@ -14,7 +14,7 @@ import {
     stageFocusSeed,
     startFocusSession,
     takeFocusSeed,
-} from '../src/services/focus-session.js';
+} from '../src/services/reading/focus-session.js';
 
 const TEST_MORNING_HOUR = 9;
 const TEST_DAY_SIXTEEN = 16;

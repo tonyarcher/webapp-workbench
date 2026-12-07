@@ -1,5 +1,5 @@
-import { safeHttpUrl } from '../../services/parser';
-import { imageCandidates } from '../../services/image';
+import { safeHttpUrl } from '../../services/feeds/parser';
+import { imageCandidates } from '../../services/content/image';
 import { authEpoch } from '../../services/auth';
 import styles from './lazy-img.css?inline';
 import { articleImageApi } from '../../services/api';

@@ -1,17 +1,17 @@
 import { fetchEdition, fetchEditions } from '../../services/api';
-import { correctionsApi, type CorrectionRow } from '../../services/api-corrections';
+import { correctionsApi, type CorrectionRow } from '../../services/api/articles/api-corrections';
 import { buildCorrectionsCard } from './brief-corrections';
 import {
     loadExpandedBriefSections,
     saveExpandedBriefSections,
     toggleBriefSection,
-} from '../../services/brief-section-state';
+} from '../../services/brief/brief-section-state';
 import {
     diffBriefClusters,
     loadBriefClusterSnapshot,
     saveBriefClusterSnapshot,
     type BriefClusterDelta,
-} from '../../services/brief-delta';
+} from '../../services/brief/brief-delta';
 import {
     BRIEF_TIERS,
     BRIEF_TIER_LABELS,
@@ -20,12 +20,12 @@ import {
     type BriefTier,
     type BriefTierSection,
     type BriefTiers,
-} from '../../services/brief-tiers';
+} from '../../services/brief/brief-tiers';
 import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import { articleDetailApi } from '../../services/api';
 import type { Edition, EditionExcerpt, EditionMeta, EditionSection } from '../../packages/core/types';
 import styles from './brief-view.css?inline';
-import { clustersApi } from '../../services/api-clusters';
+import { clustersApi } from '../../services/api/discover/api-clusters';
 
 const TOP_CLUSTER_COUNT = 20;
 const MAX_CLUSTERS_SHOWN = 5;

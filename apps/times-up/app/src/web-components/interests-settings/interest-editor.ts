@@ -1,6 +1,6 @@
-import { type InterestJson, type InterestSourceJson } from '../../services/api-interests';
+import { type InterestJson, type InterestSourceJson } from '../../services/api/system/api-interests';
 import styles from './interest-editor.css?inline';
-import { interestsApi } from '../../services/api-interests';
+import { interestsApi } from '../../services/api/system/api-interests';
 
 const KINDS = ['TOPIC', 'ENTITY', 'PLACE', 'SOURCE'] as const;
 

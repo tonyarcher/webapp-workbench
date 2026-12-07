@@ -10,29 +10,29 @@ import {
     toggleStar,
     unsaveForLater,
 } from '../../packages/data/mutations';
-import { isSnapshotArticle } from '../../services/saved-queue';
+import { isSnapshotArticle } from '../../services/syncing/saved-queue';
 import { fetchSavedArticlesList } from '../../packages/data/query';
 import { stripTags } from '../../packages/util/text';
-import type { ArticleKeyword } from '../../services/keywords';
+import type { ArticleKeyword } from '../../services/discover/keywords';
 import type { Article, AskResult, Board, RowHighlight } from '../../packages/core/types';
-import { recordUsage } from '../../services/usage';
-import { enqueue } from '../../services/listen-queue';
-import { toastError, toastInfo } from '../../services/toast';
+import { recordUsage } from '../../services/storage/usage';
+import { enqueue } from '../../services/content/listen-queue';
+import { toastError, toastInfo } from '../../services/platform/toast';
 import { navigate } from '../../packages/core/router';
-import { loadRowHighlights, setHighlightsEnabled } from '../../services/highlights';
-import { type ArticleProvenance, type EvidenceItem } from '../../services/api-provenance';
+import { loadRowHighlights, setHighlightsEnabled } from '../../services/content/highlights';
+import { type ArticleProvenance, type EvidenceItem } from '../../services/api/articles/api-provenance';
 import { articleKeywords } from './article-view-signals';
-import type { GlossaryHit } from '../../services/glossary';
+import type { GlossaryHit } from '../../services/discover/glossary';
 import { copyText } from './article-view-copy';
-import { provenanceToMarkdown } from '../../services/provenance-export';
+import { provenanceToMarkdown } from '../../services/export/provenance-export';
 import { companionSeedQuestion } from './article-view-companion';
 import { resetArticleNoteState } from './article-view-notes';
-import type { ReadingDepth, ReadingDepthSettings } from '../../services/reading-depth';
+import type { ReadingDepth, ReadingDepthSettings } from '../../services/content/reading-depth';
 import { resetTermState } from './article-view-explain';
 import { persistReadingProgress } from './article-view-progress';
 import type { ArticleClusterState } from './article-view-cluster';
 import { askApi } from '../../services/api';
-import { provenanceApi } from '../../services/api-provenance';
+import { provenanceApi } from '../../services/api/articles/api-provenance';
 import { boardsApi } from '../../services/api';
 
 const MAX_EXTRACT_TEXT_CHARS = 1200;

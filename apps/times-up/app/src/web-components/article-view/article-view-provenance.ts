@@ -1,5 +1,10 @@
-import type { ArticleProvenance, EvidenceItem, LinkedEntity, ProvenanceSource } from '../../services/api-provenance';
-import { formatNumberValue, parseNumbers } from '../../services/numbers';
+import type {
+    ArticleProvenance,
+    EvidenceItem,
+    LinkedEntity,
+    ProvenanceSource,
+} from '../../services/api/articles/api-provenance';
+import { formatNumberValue, parseNumbers } from '../../services/filters/numbers';
 import type { Board } from '../../packages/core/types';
 import { el } from './article-view-dom';
 

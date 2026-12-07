@@ -1,7 +1,7 @@
 // db-smoke ingest phases: syndication/popularity, re-ingest stability,
 // duplicate links, deleted-feed races, sync error surfacing.
 import { deleteFeed, getDb, putFeed, updateFeedErrorIfExists } from '../src/db/db';
-import { ingestFeed } from '../src/services/sync';
+import { ingestFeed } from '../src/services/syncing/sync';
 import type { Feed, ParsedFeed } from '../src/packages/core/types';
 import { assert, resetDb } from './db-smoke-helpers';
 

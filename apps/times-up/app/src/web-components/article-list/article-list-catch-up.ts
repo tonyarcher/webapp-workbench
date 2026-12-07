@@ -1,6 +1,11 @@
 import { markShownRead, markShownUnread } from '../../packages/data/mutations';
-import { consumeCatchUpUndo, peekCatchUpUndo, rememberCatchUpUndo, saveCatchUpBudget } from '../../services/catch-up';
-import { toastInfo } from '../../services/toast';
+import {
+    consumeCatchUpUndo,
+    peekCatchUpUndo,
+    rememberCatchUpUndo,
+    saveCatchUpBudget,
+} from '../../services/reading/catch-up';
+import { toastInfo } from '../../services/platform/toast';
 import { readMinutes } from '../../packages/util/reading-time';
 import type { Article, View } from '../../packages/core/types';
 

@@ -1,10 +1,10 @@
 import { noteOriginal, noteShare } from '../../packages/data/mutations';
-import { canNativeShare, mailtoShareUrl, shareUrl, type ShareTarget } from '../../services/share';
-import { loadMastodonHost, loadShareTargets } from '../../services/share-settings';
-import { loadFeedReaderMode } from '../../services/reader-mode';
-import { READING_DEPTHS, type ReadingDepth } from '../../services/reading-depth';
-import { isSnapshotArticle } from '../../services/saved-queue';
-import type { SnoozeWindow } from '../../services/snooze';
+import { canNativeShare, mailtoShareUrl, shareUrl, type ShareTarget } from '../../services/export/share';
+import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
+import { loadFeedReaderMode } from '../../services/reading/reader-mode';
+import { READING_DEPTHS, type ReadingDepth } from '../../services/content/reading-depth';
+import { isSnapshotArticle } from '../../services/syncing/saved-queue';
+import type { SnoozeWindow } from '../../services/reading/snooze';
 import type { ArticleFocus } from './article-view-focus';
 import { anchorFromEvent, type MenuAnchor } from '../menu-popover';
 import type { Article } from '../../packages/core/types';

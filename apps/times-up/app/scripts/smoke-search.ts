@@ -6,7 +6,7 @@ import {
     parseSearchQuery,
     saveRecentSearch,
     searchArticles,
-} from '../src/services/search';
+} from '../src/services/discover/search';
 import type { Article, Feed, Folder } from '../src/packages/core/types';
 
 const ENERGY_FOLDER_ARTICLE_COUNT = 3;

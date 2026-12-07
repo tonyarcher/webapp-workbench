@@ -5,7 +5,7 @@ import {
     reorderBoards as reorderBoardsMutation,
 } from '../../packages/data/mutations';
 import { navigate } from '../../packages/core/router';
-import { deleteSession, loadSessions, type ResearchSession } from '../../services/sessions';
+import { deleteSession, loadSessions, type ResearchSession } from '../../services/storage/sessions';
 import { fetchNewRowCount, resumeSession } from '../app-shell/sessions-capture';
 import { buildSessionsSection } from './boards-view-sessions';
 import type { Board } from '../../packages/core/types';

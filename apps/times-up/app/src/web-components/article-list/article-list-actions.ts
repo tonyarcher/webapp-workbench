@@ -1,8 +1,8 @@
 // (no query imports needed)
 import { markAllRead, markReadBefore, markShownRead, toggleStar } from '../../packages/data/mutations';
 import type { Article, Feed, ListViewType, View } from '../../packages/core/types';
-import { listShortcut } from '../../services/shortcuts';
-import { isModalOpen } from '../../services/modal-guard';
+import { listShortcut } from '../../services/reading/shortcuts';
+import { isModalOpen } from '../../services/reading/modal-guard';
 
 interface OpenHost {
     items: Article[];

@@ -1,4 +1,4 @@
-import { searchLocalCorpus } from '../../services/offline-search';
+import { searchLocalCorpus } from '../../services/storage/offline-search';
 import type { Article } from '../../packages/core/types';
 import styles from './search-view.css?inline';
 import { articlesApi } from '../../services/api';

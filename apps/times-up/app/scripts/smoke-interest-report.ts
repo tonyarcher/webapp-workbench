@@ -1,7 +1,11 @@
 // R16/R26: report goldens, strict import parsing, and text-only rendering.
 import { parseHTML } from 'linkedom';
-import type { InterestImportReport } from '../src/services/api-interests';
-import { describeInterestImport, interestReportToText, parseInterestReport } from '../src/services/interest-report';
+import type { InterestImportReport } from '../src/services/api/system/api-interests';
+import {
+    describeInterestImport,
+    interestReportToText,
+    parseInterestReport,
+} from '../src/services/interests/interest-report';
 import { renderInterestReport } from '../src/web-components/interests-settings/interest-report-view';
 import { assert } from './smoke-assert';
 

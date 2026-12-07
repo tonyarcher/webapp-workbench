@@ -1,5 +1,5 @@
 // Snapshot smoke: list rows stay metadata-only and open lazily through markers.
-import { isSnapshotArticle, savedSnapshotToArticle } from '../src/services/saved-queue';
+import { isSnapshotArticle, savedSnapshotToArticle } from '../src/services/syncing/saved-queue';
 import { assert } from './smoke-assert';
 
 const snapshot = savedSnapshotToArticle({

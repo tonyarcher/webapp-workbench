@@ -1,6 +1,6 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { buildTodaySections } from '../src/services/today';
+import { buildTodaySections } from '../src/services/brief/today';
 import type { Article, Feed, Folder } from '../src/packages/core/types';
 
 const MAX_ARTICLES_PER_SECTION = 5;

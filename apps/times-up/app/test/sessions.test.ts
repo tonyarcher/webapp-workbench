@@ -7,7 +7,7 @@ import {
     stalenessLabel,
     touchSession,
     type ResearchSession,
-} from '../src/services/sessions';
+} from '../src/services/storage/sessions';
 
 const LARGE_NEW_ROW_COUNT = 20_000;
 const MILLIS_PER_DAY = 86_400_000;

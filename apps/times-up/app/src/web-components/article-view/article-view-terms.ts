@@ -1,4 +1,4 @@
-import { extractTerms, type GlossaryHit } from '../../services/glossary';
+import { extractTerms, type GlossaryHit } from '../../services/discover/glossary';
 import type { Article } from '../../packages/core/types';
 import { stripTags } from '../../packages/util/text';
 import { el } from './article-view-dom';

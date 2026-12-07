@@ -5,7 +5,7 @@ import {
     loadReadingProgress,
     READING_COMPLETE_FRACTION,
     saveReadingProgress,
-} from '../src/services/reading-progress';
+} from '../src/services/content/reading-progress';
 
 const INVALID_PROGRESS_TIMESTAMP = 6000;
 const OVERSIZED_READING_PROGRESS = 1.5;

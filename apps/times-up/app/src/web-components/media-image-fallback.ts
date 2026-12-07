@@ -1,4 +1,4 @@
-import { cardPlaceholderStyle, isFallbackImageUrl } from '../services/image';
+import { cardPlaceholderStyle, isFallbackImageUrl } from '../services/content/image';
 import type { Article } from '../packages/core/types';
 
 /**

@@ -1,7 +1,7 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { buildCorrectionsCard } from '../src/web-components/brief-view/brief-corrections';
-import type { CorrectionRow } from '../src/services/api-corrections';
+import type { CorrectionRow } from '../src/services/api/articles/api-corrections';
 
 const row: CorrectionRow = {
     articleId: 'a1',

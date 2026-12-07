@@ -25,7 +25,7 @@ const DEFAULT_SECTION_COUNT = 12;
         saveEditionOptions,
         pruneEditionOptions,
         applyWeights,
-    } = await import('../src/services/edition-options');
+    } = await import('../src/services/brief/edition-options');
 
     assert(
         DEFAULT_EDITION_OPTIONS.windowHours === 24 &&

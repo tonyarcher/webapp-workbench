@@ -1,6 +1,6 @@
 import { noteDerank } from '../../packages/data/mutations';
-import { groupIsStarred } from '../../services/article-dedup';
-import { isDeranked } from '../../services/interesting-settings';
+import { groupIsStarred } from '../../services/feeds/article-dedup';
+import { isDeranked } from '../../services/interests/interesting-settings';
 import { toggleStarAction } from './article-list-actions';
 import type { Article } from '../../packages/core/types';
 

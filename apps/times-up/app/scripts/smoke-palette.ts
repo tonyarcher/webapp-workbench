@@ -11,7 +11,7 @@ shims['localStorage'] = {
 
 // ---- fuzzy matcher ----
 {
-    const { fuzzyScore } = await import('../src/services/palette-match');
+    const { fuzzyScore } = await import('../src/services/reading/palette-match');
     assert(fuzzyScore('', 'anything')?.score === 0, 'an empty query matches everything');
     assert(fuzzyScore('cards', 'Cards view') !== null, 'matching is case-insensitive');
     assert(fuzzyScore('crdsvw', 'Cards view') !== null, 'a subsequence matches');
@@ -27,7 +27,7 @@ shims['localStorage'] = {
 
 // ---- registry ----
 {
-    const { buildCommands } = await import('../src/services/commands');
+    const { buildCommands } = await import('../src/services/reading/commands');
     const calls: string[] = [];
     const ctx = {
         navigate: (view: {

@@ -1,14 +1,14 @@
 import { applyTheme, getTheme, type Theme } from '../../packages/core/theme';
-import { applyReaderMode, loadReaderMode, saveReaderMode, type ReaderMode } from '../../services/reader-mode';
+import { applyReaderMode, loadReaderMode, saveReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
 import { discoverSite as discoverSiteHost, subscribeToFeed as subscribeToFeedHost } from './settings-general-discovery';
-import { loadMastodonHost, loadShareTargets } from '../../services/share-settings';
-import { flushUsageNow, loadUsageEnabled, recordUsage, saveUsageEnabled } from '../../services/usage';
+import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
+import { flushUsageNow, loadUsageEnabled, recordUsage, saveUsageEnabled } from '../../services/storage/usage';
 import {
     notificationState as readNotificationState,
     requestNotificationPermission,
     showTestNotification,
     type NotificationState,
-} from '../../services/notifications';
+} from '../../services/alerts/notifications';
 import {
     buildAboutSection,
     buildAppearanceSection,
@@ -17,18 +17,18 @@ import {
     buildUsageSection,
 } from './settings-general-sections';
 import { buildNotificationsSection } from './settings-general-notifications';
-import { loadQuietHours, saveQuietHours, type QuietHours } from '../../services/quiet-hours';
+import { loadQuietHours, saveQuietHours, type QuietHours } from '../../services/alerts/quiet-hours';
 import {
     disableWebPush as disablePushSubscription,
     enableWebPush as enablePushSubscription,
     hasWebPushSubscription,
     sendServerTestPush,
-} from '../../services/web-push';
-import { badgeEnabled, refreshAppBadge, saveBadgeEnabled } from '../../services/app-badge';
-import { loadNotificationsEnabled, saveNotificationsEnabled } from '../../services/notifications';
-import { promptInstall } from '../../services/pwa-install';
+} from '../../services/alerts/web-push';
+import { badgeEnabled, refreshAppBadge, saveBadgeEnabled } from '../../services/alerts/app-badge';
+import { loadNotificationsEnabled, saveNotificationsEnabled } from '../../services/alerts/notifications';
+import { promptInstall } from '../../services/platform/pwa-install';
 import type { DiscoveredFeed, ScrapeCandidate, ScrapePreview } from '../../services/api';
-import type { ShareTarget } from '../../services/share';
+import type { ShareTarget } from '../../services/export/share';
 import { chooseStrategy, followPage, previewPage, toggleCandidate } from './settings-general-scrape';
 import {
     cancelAdd,

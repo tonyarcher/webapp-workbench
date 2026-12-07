@@ -1,4 +1,4 @@
-import { areHighlightsEnabled, loadRowHighlights } from '../../services/highlights';
+import { areHighlightsEnabled, loadRowHighlights } from '../../services/content/highlights';
 import type { RowHighlight } from '../../packages/core/types';
 
 interface RowState {

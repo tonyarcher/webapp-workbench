@@ -4,8 +4,8 @@ import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/settings-general/settings-general';
 import type { SettingsGeneral } from '../src/web-components/settings-general/settings-general';
-import { QUIET_HOURS_KEY, loadQuietHours } from '../src/services/quiet-hours';
-import { NOTIFICATIONS_ENABLED_KEY, loadNotificationsEnabled } from '../src/services/notifications';
+import { QUIET_HOURS_KEY, loadQuietHours } from '../src/services/alerts/quiet-hours';
+import { NOTIFICATIONS_ENABLED_KEY, loadNotificationsEnabled } from '../src/services/alerts/notifications';
 
 const LATE_QUIET_START_HOUR = 22;
 const QUIET_END_MINUTE = 15;

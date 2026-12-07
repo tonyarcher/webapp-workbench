@@ -1,4 +1,4 @@
-import { loadArticleExcerpt } from '../../services/excerpts';
+import { loadArticleExcerpt } from '../../services/filters/excerpts';
 
 /** Completed excerpts paint in one flush: fast scrolling resolves many at
  * once, and repainting the whole virtual list per row flickered images. */

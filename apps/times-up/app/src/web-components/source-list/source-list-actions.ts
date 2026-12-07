@@ -15,8 +15,8 @@ import {
     orderedInterestingFolderIds,
     saveInterestingOrder,
     saveInterestingShadow,
-} from '../../services/interesting-settings';
-import { pruneTodaySettings, saveTodaySettings, type TodaySettings } from '../../services/today-settings';
+} from '../../services/interests/interesting-settings';
+import { pruneTodaySettings, saveTodaySettings, type TodaySettings } from '../../services/brief/today-settings';
 import { DEFAULT_VIEWS_ORDER, saveViewsOrder } from '../../services/views-order';
 import type { Feed, FeedSort, Folder, SavedSearch } from '../../packages/core/types';
 import type { MenuHost } from './source-list-menus';

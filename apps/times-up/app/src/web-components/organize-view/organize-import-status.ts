@@ -1,4 +1,4 @@
-import type { ImportBatchStatus, ImportCandidateJson } from '../../services/api-interests';
+import type { ImportBatchStatus, ImportCandidateJson } from '../../services/api/system/api-interests';
 import { element } from './organize-view-dom';
 
 export function importBatchStatusText(status: ImportBatchStatus): string {

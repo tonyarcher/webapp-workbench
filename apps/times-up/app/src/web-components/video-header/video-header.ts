@@ -1,4 +1,4 @@
-import type { ArticleVideo } from '../../services/video';
+import type { ArticleVideo } from '../../services/content/video';
 import styles from './video-header.css?inline';
 
 const MIN_POSTER_WIDTH_PX = 200;

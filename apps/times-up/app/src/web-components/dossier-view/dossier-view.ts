@@ -1,10 +1,10 @@
-import { type Dossier, type DossierArticle } from '../../services/api-entities';
+import { type Dossier, type DossierArticle } from '../../services/api/discover/api-entities';
 import { navigate } from '../../packages/core/router';
-import { toastError, toastInfo } from '../../services/toast';
+import { toastError, toastInfo } from '../../services/platform/toast';
 import { formatDate } from '../../packages/util/dates';
 import { articleDetailApi } from '../../services/api';
 import styles from './dossier-view.css?inline';
-import { entitiesApi } from '../../services/api-entities';
+import { entitiesApi } from '../../services/api/discover/api-entities';
 
 const PERCENT = 100;
 

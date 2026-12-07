@@ -6,7 +6,7 @@ import {
     saveUsageEnabled,
     USAGE_FEATURES,
     usageFeatureLabel,
-} from '../src/services/usage';
+} from '../src/services/storage/usage';
 
 const mem = new Map<string, string>();
 const g = globalThis as Record<string, unknown>;

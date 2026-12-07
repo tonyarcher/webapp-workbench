@@ -8,9 +8,9 @@ import { folderFeedsOf } from './article-list-view-scope';
 import { virtualizerOptionsFor } from './article-list-virtualizer';
 import { fetchLibrary, libraryKey, queryClient } from '../../packages/data/query';
 import { clearSelectionAction } from './article-list-selection';
-import { dedupArticles } from '../../services/article-dedup';
-import { partitionPriorityArticles } from '../../services/priority-inbox';
-import { activeSnoozedIds, loadSnoozed } from '../../services/snooze';
+import { dedupArticles } from '../../services/feeds/article-dedup';
+import { partitionPriorityArticles } from '../../services/reading/priority-inbox';
+import { activeSnoozedIds, loadSnoozed } from '../../services/reading/snooze';
 import { loadLocalFallback } from './article-list-offline';
 
 /** Everything the list loader reads and writes on the component. */

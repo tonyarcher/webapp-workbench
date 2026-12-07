@@ -1,7 +1,7 @@
 // S6 smoke: register both background-sync APIs when available, wake the tab's
 // foreground loop from a worker message, and unregister on sign-out.
 import { assert } from './smoke-assert';
-import { startBackgroundSync, stopBackgroundSync } from '../src/services/background-sync';
+import { startBackgroundSync, stopBackgroundSync } from '../src/services/syncing/background-sync';
 
 const MILLIS_PER_SECOND = 1000;
 const PERIODIC_SYNC_HOURS = 12;

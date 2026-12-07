@@ -1,13 +1,13 @@
 import { noteOriginal, noteShare } from '../../packages/data/mutations';
-import { groupIsStarred } from '../../services/article-dedup';
-import { sanitizeHtml, safeHttpUrl } from '../../services/parser';
-import { articleVideo } from '../../services/video';
+import { groupIsStarred } from '../../services/feeds/article-dedup';
+import { sanitizeHtml, safeHttpUrl } from '../../services/feeds/parser';
+import { articleVideo } from '../../services/content/video';
 import { domainOf } from '../../services/url';
 import { formatDate } from '../../packages/util/dates';
 import { readMinutes } from '../../packages/util/reading-time';
 import { copyMarkdownCitation, copyQuoteCard, copyTitleLink } from '../article-view/article-view-copy';
-import { canNativeShare, mailtoShareUrl, shareUrl } from '../../services/share';
-import { loadMastodonHost, loadShareTargets } from '../../services/share-settings';
+import { canNativeShare, mailtoShareUrl, shareUrl } from '../../services/export/share';
+import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
 import type { Article } from '../../packages/core/types';
 import { append, appendSanitized, el, svgIcon } from './article-list-dom';
 import '../video-header/video-header';

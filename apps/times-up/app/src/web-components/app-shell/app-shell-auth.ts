@@ -1,7 +1,7 @@
 import { closeDb, deleteAccountDb, getActiveAccount, setActiveAccount } from '../../db/db';
 import { bustCounts, queryClient } from '../../packages/data/query';
 import { removeAccountScopedStorage } from '../../services/account-scope';
-import { resetSettingsPushState } from '../../services/settings-push';
+import { resetSettingsPushState } from '../../services/alerts/settings-push';
 import {
     addAccount,
     currentAccountId,
@@ -14,21 +14,24 @@ import {
     switchAccount,
     type SavedAccount,
 } from '../../services/auth';
-import { clearToasts, type ToastNotice } from '../../services/toast';
-import { startForegroundSync, stopForegroundSync, triggerForegroundSync } from '../../services/foreground-sync';
-import { startOutboxSync, stopOutboxSync } from '../../services/outbox';
-import { startInterestingCountsRefresh, stopInterestingCountsRefresh } from '../../services/interesting-counts-refresh';
-import { startAppBadge, stopAppBadge, clearAppBadge } from '../../services/app-badge';
+import { clearToasts, type ToastNotice } from '../../services/platform/toast';
+import { startForegroundSync, stopForegroundSync, triggerForegroundSync } from '../../services/syncing/foreground-sync';
+import { startOutboxSync, stopOutboxSync } from '../../services/syncing/outbox';
+import {
+    startInterestingCountsRefresh,
+    stopInterestingCountsRefresh,
+} from '../../services/interests/interesting-counts-refresh';
+import { startAppBadge, stopAppBadge, clearAppBadge } from '../../services/alerts/app-badge';
 import {
     startAlertNotifications,
     stopAlertNotifications,
     clearAlertSnapshot,
-} from '../../services/alert-notifications';
-import { clearClusterSnapshot, startClusterAlerts, stopClusterAlerts } from '../../services/cluster-alerts';
-import { startBackgroundSync, stopBackgroundSync } from '../../services/background-sync';
-import { clearCatchUpUndo } from '../../services/catch-up';
-import { invalidateStarredTitles } from '../../services/interesting-starred';
-import { forgetLearning } from '../../services/interesting-settings';
+} from '../../services/alerts/alert-notifications';
+import { clearClusterSnapshot, startClusterAlerts, stopClusterAlerts } from '../../services/alerts/cluster-alerts';
+import { startBackgroundSync, stopBackgroundSync } from '../../services/syncing/background-sync';
+import { clearCatchUpUndo } from '../../services/reading/catch-up';
+import { invalidateStarredTitles } from '../../services/interests/interesting-starred';
+import { forgetLearning } from '../../services/interests/interesting-settings';
 
 const TOAST_DURATION_MS = 6000;
 

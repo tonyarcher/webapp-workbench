@@ -1,7 +1,7 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { ShortcutsDialog } from '../src/web-components/shortcuts-dialog/shortcuts-dialog';
-import { LIST_SHORTCUTS_HELP } from '../src/services/shortcuts';
+import { LIST_SHORTCUTS_HELP } from '../src/services/reading/shortcuts';
 
 describe('help dialog', () => {
     let dialog: ShortcutsDialog | undefined;

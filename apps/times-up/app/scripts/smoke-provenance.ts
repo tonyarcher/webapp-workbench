@@ -1,8 +1,8 @@
 // N6 provenance: one narrow read, stable evidence ids, and a safe markdown copy.
-import { type ArticleProvenance } from '../src/services/api-provenance';
-import { provenanceToMarkdown } from '../src/services/provenance-export';
+import { type ArticleProvenance } from '../src/services/api/articles/api-provenance';
+import { provenanceToMarkdown } from '../src/services/export/provenance-export';
 import { assert } from './smoke-assert';
-import { provenanceApi } from '../src/services/api-provenance';
+import { provenanceApi } from '../src/services/api/articles/api-provenance';
 
 const TOKEN_TTL_SECONDS = 900;
 const MILLISECONDS_PER_SECOND = 1000;

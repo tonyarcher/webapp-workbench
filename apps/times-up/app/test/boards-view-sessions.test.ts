@@ -1,7 +1,7 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
 import { buildSessionsSection, type SessionsPanelHost } from '../src/web-components/boards-view/boards-view-sessions';
-import type { ResearchSession } from '../src/services/sessions';
+import type { ResearchSession } from '../src/services/storage/sessions';
 
 const SESSION_ROW_COUNT = 12;
 

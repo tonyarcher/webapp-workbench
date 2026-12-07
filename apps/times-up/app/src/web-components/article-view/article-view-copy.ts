@@ -1,7 +1,7 @@
 import { noteShare } from '../../packages/data/mutations';
-import { toastError, toastInfo } from '../../services/toast';
+import { toastError, toastInfo } from '../../services/platform/toast';
 import type { Article } from '../../packages/core/types';
-import { copyImageBlob, downloadBlob, formatMarkdownCitation, renderQuoteCard } from '../../services/citation';
+import { copyImageBlob, downloadBlob, formatMarkdownCitation, renderQuoteCard } from '../../services/discover/citation';
 
 const MAX_QUOTE_FILENAME_CHARS = 40;
 

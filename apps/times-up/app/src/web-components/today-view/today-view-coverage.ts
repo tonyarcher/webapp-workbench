@@ -1,4 +1,4 @@
-import { coverageBalance } from '../../services/coverage-balance';
+import { coverageBalance } from '../../services/content/coverage-balance';
 import { navigate } from '../../packages/core/router';
 import type { Article, Feed } from '../../packages/core/types';
 import { element } from './today-view-dom';

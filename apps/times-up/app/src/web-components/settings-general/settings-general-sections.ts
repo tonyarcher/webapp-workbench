@@ -1,12 +1,12 @@
-import { ALL_SHARE_TARGETS } from '../../services/share-settings';
+import { ALL_SHARE_TARGETS } from '../../services/export/share-settings';
 import type { DiscoveredFeed, ScrapeCandidate, ScrapePreview } from '../../services/api';
 import type { ExportFormat } from './settings-general-feeds';
 import '../scrape-preview/scrape-preview';
-import type { ReaderFont, ReaderLine, ReaderMode, ReaderSize, ReaderWidth } from '../../services/reader-mode';
-import type { ShareTarget } from '../../services/share';
+import type { ReaderFont, ReaderLine, ReaderMode, ReaderSize, ReaderWidth } from '../../services/reading/reader-mode';
+import type { ShareTarget } from '../../services/export/share';
 import type { Theme } from '../../packages/core/theme';
 import { APP_COMMIT, APP_VERSION, BUILD_TIME, VERSION_HISTORY } from '../../generated/version-history';
-import { loadUsageCounts, usageFeatureLabel, USAGE_FEATURES, type UsageFeature } from '../../services/usage';
+import { loadUsageCounts, usageFeatureLabel, USAGE_FEATURES, type UsageFeature } from '../../services/storage/usage';
 import {
     button,
     checkboxField,

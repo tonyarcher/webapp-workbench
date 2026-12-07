@@ -1,6 +1,6 @@
 // Dynamic body depth and storage purge: pure load states and confirm projection.
-import { bodyLoadStatus, canRefetchBody } from '../src/services/body-load';
-import { purgeAvailable, purgeResultLine, storageSizeLine } from '../src/services/storage-status';
+import { bodyLoadStatus, canRefetchBody } from '../src/services/content/body-load';
+import { purgeAvailable, purgeResultLine, storageSizeLine } from '../src/services/storage/storage-status';
 import type { StorageStatus } from '../src/services/api';
 import { assert } from './smoke-assert';
 

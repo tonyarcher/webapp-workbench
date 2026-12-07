@@ -1,6 +1,6 @@
 import { invalidateBoard, invalidateBoards } from './query';
-import { toastApiError, toastInfo } from '../../services/toast';
-import { enqueueOutbox } from '../../services/outbox';
+import { toastApiError, toastInfo } from '../../services/platform/toast';
+import { enqueueOutbox } from '../../services/syncing/outbox';
 import { boardsApi } from '../../services/api';
 
 export async function createBoard(title: string): Promise<import('../core/types').Board | null> {

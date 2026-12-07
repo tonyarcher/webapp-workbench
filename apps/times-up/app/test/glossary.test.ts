@@ -1,12 +1,12 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { findDefinitions } from '../src/services/glossary';
+import { findDefinitions } from '../src/services/discover/glossary';
 import {
     deleteGlossaryEntry,
     groupGlossaryByFolder,
     loadGlossaryEntries,
     saveGlossaryEntry,
-} from '../src/services/glossary-store';
+} from '../src/services/discover/glossary-store';
 import { buildTermsSection, type TermsHost } from '../src/web-components/article-view/article-view-terms';
 import type { Article } from '../src/packages/core/types';
 

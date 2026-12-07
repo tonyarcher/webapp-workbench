@@ -1,4 +1,4 @@
-import { type ImportBatchStatus, type ImportCandidateJson } from '../../services/api-interests';
+import { type ImportBatchStatus, type ImportCandidateJson } from '../../services/api/system/api-interests';
 import {
     buildInterestImportPayload,
     hasAcceptedInterestRows,
@@ -8,11 +8,11 @@ import {
     type InterestImportFilter,
     type InterestImportReview,
     type ReviewDisposition,
-} from '../../services/interest-import-workbench';
+} from '../../services/interests/interest-import-workbench';
 import { renderInterestReview } from './organize-interest-review';
 import { importBatchStatusText, renderImportBatchResults, renderImportBatchStatus } from './organize-import-status';
 import { element } from './organize-view-dom';
-import { interestsApi } from '../../services/api-interests';
+import { interestsApi } from '../../services/api/system/api-interests';
 
 const INITIAL_POLL_DELAY_MS = 1_000;
 const MAX_POLL_DELAY_MS = 10_000;

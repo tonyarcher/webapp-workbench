@@ -1,5 +1,5 @@
 // Excerpt-on-scroll: one narrow request per article, cached, never a body read.
-import { cachedArticleExcerpt, clearArticleExcerpts, loadArticleExcerpt } from '../src/services/excerpts';
+import { cachedArticleExcerpt, clearArticleExcerpts, loadArticleExcerpt } from '../src/services/filters/excerpts';
 import { assert } from './smoke-assert';
 
 const TOKEN_TTL_SECONDS = 900;

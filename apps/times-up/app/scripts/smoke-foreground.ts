@@ -2,7 +2,7 @@
 import { assert } from './smoke-assert';
 
 {
-    const { autoSyncDue } = await import('../src/services/foreground-sync');
+    const { autoSyncDue } = await import('../src/services/syncing/foreground-sync');
     const base = { hidden: false, focused: true, lastSyncAt: 0, now: 0, gapMs: 60_000 };
     assert(autoSyncDue({ ...base, now: 60_000 }), 'foreground sync runs when visible, focused, and past the gap');
     assert(!autoSyncDue({ ...base, hidden: true, now: 60_000 }), 'foreground sync skips a hidden tab');
@@ -10,7 +10,7 @@ import { assert } from './smoke-assert';
     assert(!autoSyncDue({ ...base, now: 59_999 }), 'foreground sync waits for the gap after a recent run');
 
     const { areHighlightsEnabled, loadRowHighlights, setHighlightsEnabled } = await import(
-        '../src/services/highlights'
+        '../src/services/content/highlights'
     );
     assert(areHighlightsEnabled(), 'row highlights default on');
     setHighlightsEnabled(false);

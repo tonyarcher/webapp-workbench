@@ -3,7 +3,7 @@
 import { clearClientDb, closeDb, getDb, getFeeds, putFeed } from '../src/db/db';
 import { accountDbName, type ReaderDB, ensureSchema, migrateLegacyDatabase } from '../src/db/db-base';
 import { deleteDB, openDB } from 'idb';
-import { ingestFeed } from '../src/services/sync';
+import { ingestFeed } from '../src/services/syncing/sync';
 import type { Article, Feed, ParsedFeed } from '../src/packages/core/types';
 import { assert, resetDb } from './db-smoke-helpers';
 
@@ -194,7 +194,7 @@ export async function runImageDerivationPhase(feedA: Feed) {
             (storedWithImg as unknown as { image?: string }).image === undefined,
         'stored article has no persisted image column (derived at render)',
     );
-    const { firstImageUrl: cFirst } = await import('../src/services/image.js');
+    const { firstImageUrl: cFirst } = await import('../src/services/content/image.js');
     assert(
         cFirst(storedWithImg!.content) === 'https://img.example/thumb.jpg',
         'thumbnail derived from content via firstImageUrl',

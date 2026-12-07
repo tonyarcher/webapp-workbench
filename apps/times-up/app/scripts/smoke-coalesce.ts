@@ -1,5 +1,5 @@
 // Coalescer smoke: concurrent same-key runs share one job; failures clear the slot.
-import { createCoalescer } from '../src/services/coalesce';
+import { createCoalescer } from '../src/services/syncing/coalesce';
 import { assert } from './smoke-assert';
 
 const CACHED_RESULT = 9;

@@ -1,13 +1,13 @@
 // R19 client sync: version headers, optimistic writes, and explicit conflicts.
-import { API_VERSION_HEADER } from '../src/services/api-client';
+import { API_VERSION_HEADER } from '../src/services/api/api-client';
 import {
     loadMuteVersion,
     resolveMuteRules,
     saveMuteVersion,
     syncMuteRules,
     MuteSyncConflict,
-} from '../src/services/mute-sync';
-import type { MuteRule } from '../src/services/mute-rules';
+} from '../src/services/syncing/mute-sync';
+import type { MuteRule } from '../src/services/filters/mute-rules';
 import { assert } from './smoke-assert';
 
 const CONFLICT_SERVER_VERSION = 6;

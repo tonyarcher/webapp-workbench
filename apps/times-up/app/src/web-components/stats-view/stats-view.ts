@@ -1,7 +1,7 @@
 import { getAllArticles } from '../../db/db-query';
-import { loadFocusStreak } from '../../services/focus-session';
-import { downloadBlob } from '../../services/citation';
-import { statsCsv, statsJson, summarizeStats } from '../../services/stats-export';
+import { loadFocusStreak } from '../../services/reading/focus-session';
+import { downloadBlob } from '../../services/discover/citation';
+import { statsCsv, statsJson, summarizeStats } from '../../services/export/stats-export';
 import { readMinutes } from '../../packages/util/reading-time';
 import type { Article } from '../../packages/core/types';
 import styles from './stats-view.css?inline';

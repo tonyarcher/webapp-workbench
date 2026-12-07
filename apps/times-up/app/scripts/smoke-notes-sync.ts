@@ -1,6 +1,6 @@
 // Article notes sync (H4): save, stale-base conflict, and missing-note reads
 // against a stubbed server with last-write-wins plus conflict surfacing.
-import { fetchArticleNote, saveArticleNote, NoteConflictError } from '../src/services/notes-sync';
+import { fetchArticleNote, saveArticleNote, NoteConflictError } from '../src/services/syncing/notes-sync';
 import { assert } from './smoke-assert';
 
 const INITIAL_NOTE_VERSION = 2000;

@@ -1,6 +1,6 @@
-import type { NotificationState } from '../../services/notifications';
-import { installAvailable, isInstalled } from '../../services/pwa-install';
-import { formatMinute, parseTimeValue, type QuietHours } from '../../services/quiet-hours';
+import type { NotificationState } from '../../services/alerts/notifications';
+import { installAvailable, isInstalled } from '../../services/platform/pwa-install';
+import { formatMinute, parseTimeValue, type QuietHours } from '../../services/alerts/quiet-hours';
 import { button, checkboxField, el, hint, section, setFocusKey, statusLine, timeField } from './settings-general-dom';
 
 /** What the notifications section needs from the panel element. */

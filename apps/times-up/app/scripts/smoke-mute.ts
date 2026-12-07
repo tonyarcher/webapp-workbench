@@ -13,7 +13,7 @@ import {
     restoreMuteUndo,
     saveMuteRules,
     type MuteRule,
-} from '../src/services/mute-rules';
+} from '../src/services/filters/mute-rules';
 import type { Article } from '../src/packages/core/types';
 
 const PREVIEW_TOTAL_COUNT = 3;

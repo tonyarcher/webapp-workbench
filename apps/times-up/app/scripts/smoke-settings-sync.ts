@@ -6,7 +6,7 @@ import {
     collectSyncedSettings,
     pullSettings,
     pushSettingsNow,
-} from '../src/services/settings-sync';
+} from '../src/services/syncing/settings-sync';
 import {
     loadHideReadByFolder,
     loadIgnoredFolders,
@@ -16,10 +16,10 @@ import {
     loadInterestingOrder,
     loadInterestingShadow,
     saveInterestingShadow,
-} from '../src/services/interesting-settings';
+} from '../src/services/interests/interesting-settings';
 import { loadFeedSort, saveFeedSort } from '../src/web-components/source-list/source-list-settings';
-import { loadTodaySettings } from '../src/services/today-settings';
-import { loadQuietHours } from '../src/services/quiet-hours';
+import { loadTodaySettings } from '../src/services/brief/today-settings';
+import { loadQuietHours } from '../src/services/alerts/quiet-hours';
 import { loadViewsOrder, saveViewsOrder } from '../src/services/views-order';
 import {
     folderMenuUnreadOnlyAction,
@@ -136,7 +136,7 @@ const {
     withSettingsPushSuppressed,
     cancelSettingsPush,
     clearSettingsDirtyMarker,
-} = await import('../src/services/settings-push');
+} = await import('../src/services/alerts/settings-push');
 const genBefore = settingsGeneration();
 assert(!hasPendingSettingsPush(), 'no push is pending before a local change');
 const priorWindow = (globalThis as { window?: unknown }).window;

@@ -1,5 +1,5 @@
 // Image helper smoke: fallback detection for card covers.
-import { isFallbackImageUrl } from '../src/services/image';
+import { isFallbackImageUrl } from '../src/services/content/image';
 import { assert } from './smoke-assert';
 
 assert(isFallbackImageUrl(undefined) === true, 'missing image is a fallback');

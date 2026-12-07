@@ -27,7 +27,7 @@ import {
 import { reinitVirtualizer, resetList } from './article-list-loading';
 import { initialLoadState, isIdle, isLoading, type LoadState } from './article-list-load-state';
 import { interestingActiveFor } from './article-list-interesting';
-import { DEFAULT_INTERESTING_STRICTNESS } from '../../services/interesting-settings';
+import { DEFAULT_INTERESTING_STRICTNESS } from '../../services/interests/interesting-settings';
 import { DwellTracker } from './article-list-dwell';
 import { handleKeyDown, showShortcutsAction } from './article-list-keyboard';
 import {
@@ -47,11 +47,11 @@ import { onStarAction, onToggleDerankAction } from './article-list-star-derank';
 import { DEFAULT_PAGE_SIZE, DEFAULT_VIEW_SETTINGS, readViewSettings } from './article-list-settings';
 import { feedTitleOf, viewKeyOf, viewRefreshKeyOf, viewTitleOf } from './article-list-view-scope';
 import { DEFAULT_CARD_COLS, virtualizerOptionsFor } from './article-list-virtualizer';
-import { DEFAULT_CATCH_UP_BUDGET } from '../../services/catch-up';
+import { DEFAULT_CATCH_UP_BUDGET } from '../../services/reading/catch-up';
 import { anchor, paint as paintRegions, type Regions } from './article-list-paint';
 import { handleSlideshowUpdated, handleSlideshowWillUpdate, refreshSavedArticles } from './article-list-slideshow';
 import type { Article, ArticleSort, Feed, Folder, ListViewType, View } from '../../packages/core/types';
-import { areHighlightsEnabled } from '../../services/highlights';
+import { areHighlightsEnabled } from '../../services/content/highlights';
 import { syncHighlightsEnabled, toggleRowHighlight, type RowHighlightsHost } from './article-list-row-highlights';
 
 import { createRowExcerptObserver, observeVisibleRows } from './article-list-row-excerpts';

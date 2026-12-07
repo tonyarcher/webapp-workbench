@@ -1,6 +1,6 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import { parseDossier, parseEntitiesIndex, type EntityIndexEntry } from '../src/services/api-entities';
+import { parseDossier, parseEntitiesIndex, type EntityIndexEntry } from '../src/services/api/discover/api-entities';
 import { entitySections } from '../src/web-components/entities-view/entities-view';
 import { monthBarPercents } from '../src/web-components/dossier-view/dossier-view';
 

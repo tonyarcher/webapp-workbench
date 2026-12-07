@@ -8,7 +8,7 @@ import {
     toastError,
     toastInfo,
     type ToastNotice,
-} from '../src/services/toast';
+} from '../src/services/platform/toast';
 import { assert } from './smoke-assert';
 
 const MAX_VISIBLE_TOASTS = 3;

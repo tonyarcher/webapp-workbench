@@ -4,15 +4,15 @@ import {
     type SpectrumPiece,
     type Storyline,
     type StorylineEntry,
-} from '../../services/api-clusters';
-import { type Disagreement } from '../../services/api-numbers';
-import { formatNumberValue } from '../../services/numbers';
+} from '../../services/api/discover/api-clusters';
+import { type Disagreement } from '../../services/api/discover/api-numbers';
+import { formatNumberValue } from '../../services/filters/numbers';
 import { navigate } from '../../packages/core/router';
 import { formatDate } from '../../packages/util/dates';
 import { articleDetailApi } from '../../services/api';
 import styles from './storyline-view.css?inline';
-import { numbersApi } from '../../services/api-numbers';
-import { clustersApi } from '../../services/api-clusters';
+import { numbersApi } from '../../services/api/discover/api-numbers';
+import { clustersApi } from '../../services/api/discover/api-clusters';
 
 const TREND_WINDOW_HOURS = 168;
 const TREND_MAX_POINTS = 200;

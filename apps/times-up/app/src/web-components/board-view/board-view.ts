@@ -1,4 +1,4 @@
-import { recordUsage } from '../../services/usage';
+import { recordUsage } from '../../services/storage/usage';
 import {
     removeBoardEvidencePin,
     reorderBoardEvidencePins,
@@ -9,7 +9,7 @@ import { domainOf } from '../../services/url';
 import { formatDate } from '../../packages/util/dates';
 import { buildEvidenceSection } from './board-view-evidence';
 import type { Article, BoardEntry, BoardEvidencePin } from '../../packages/core/types';
-import { caseFileToHtml, caseFileToMarkdown } from '../../services/case-file';
+import { caseFileToHtml, caseFileToMarkdown } from '../../services/export/case-file';
 import styles from './board-view.css?inline';
 import { boardsApi } from '../../services/api';
 
