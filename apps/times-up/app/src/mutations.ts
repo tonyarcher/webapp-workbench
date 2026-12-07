@@ -1,16 +1,5 @@
-import {
-    addFeed as apiAddFeed,
-    deleteFeed as apiDeleteFeed,
-    deleteFeeds as apiDeleteFeeds,
-    exportOpml as apiExportOpml,
-    importOpmlXml as apiImportOpml,
-    readAll as apiReadAll,
-    readBefore as apiReadBefore,
-    recordAffinity,
-    requestSync,
-    setFeedFolders as apiSetFeedFolders,
-    updateArticleState,
-} from './services/api';
+import { exportOpml as apiExportOpml, importOpmlXml as apiImportOpml } from './services/api';
+import { articlesApi, feedsApi, syncApi } from './services/api';
 import { createCoalescer } from './services/coalesce';
 import { allSyncKey } from './services/sync-keys';
 import {
@@ -53,7 +42,7 @@ const allSyncs = createCoalescer<string, { queued: number }>();
 const feedSyncs = createCoalescer<string, { queued: number }>();
 
 export async function addFeed(url: string): Promise<Feed> {
-    const feed = await apiAddFeed(url);
+    const feed = await feedsApi.add(url);
     await invalidateLibrary();
     await invalidateArticles();
     return feed;
@@ -61,7 +50,7 @@ export async function addFeed(url: string): Promise<Feed> {
 
 export async function refreshFeed(feedId: string) {
     return feedSyncs.run(feedId, async () => {
-        const result = await requestSync({ feedIds: [feedId] });
+        const result = await syncApi.request({ feedIds: [feedId] });
         markCountsChanging();
         await invalidateLibrary();
         await invalidateArticles();
@@ -76,7 +65,7 @@ export async function syncAllFeeds(
     const key = allSyncKey(feedIds);
     if (key === null) return 0;
     onProgress?.(0, 0, '');
-    const result = await allSyncs.run(key, () => requestSync(feedIds ? { feedIds } : undefined));
+    const result = await allSyncs.run(key, () => syncApi.request(feedIds ? { feedIds } : undefined));
     markCountsChanging();
     await invalidateLibrary();
     await invalidateArticles();
@@ -114,13 +103,13 @@ export async function exportOpmlFile(): Promise<string> {
 }
 
 export async function deleteFeeds(ids: string[]) {
-    await apiDeleteFeeds(ids);
+    await feedsApi.deleteMany(ids);
     await invalidateLibrary();
     await invalidateArticles();
 }
 
 export async function deleteFeed(feedId: string) {
-    await apiDeleteFeed(feedId);
+    await feedsApi.delete(feedId);
     await invalidateLibrary();
     await invalidateArticles();
 }
@@ -147,14 +136,14 @@ export async function moveFeed(feedId: string, folderId: string | null) {
         });
     }
     try {
-        await apiSetFeedFolders(feedId, folderId ? [folderId] : []);
+        await feedsApi.setFolders(feedId, folderId ? [folderId] : []);
     } finally {
         await invalidateLibrary();
     }
 }
 
 export async function setFeedFolderMembership(feedId: string, folderIds: string[]) {
-    await apiSetFeedFolders(feedId, folderIds);
+    await feedsApi.setFolders(feedId, folderIds);
     await invalidateLibrary();
 }
 
@@ -265,10 +254,10 @@ export async function reorderSavedSearches(ids: string[]) {
 
 export async function markArticleRead(articleId: string): Promise<boolean> {
     updateArticlesInCache(articleId, { read: 1 });
-    void recordAffinity(articleId, 1).catch(() => {});
+    void articlesApi.recordAffinity(articleId, 1).catch(() => {});
     // Awaited so a subsequent unread-only refetch can't race this write.
     try {
-        await updateArticleState([{ id: articleId, read: true }]);
+        await articlesApi.updateState([{ id: articleId, read: true }]);
     } catch (err) {
         console.error('markArticleRead failed', err);
         if (
@@ -300,8 +289,8 @@ export async function markArticleRead(articleId: string): Promise<boolean> {
  */
 export async function markArticleReadOnOpen(articleId: string): Promise<boolean> {
     try {
-        await updateArticleState([{ id: articleId, read: true }]);
-        void recordAffinity(articleId, 1).catch(() => {});
+        await articlesApi.updateState([{ id: articleId, read: true }]);
+        void articlesApi.recordAffinity(articleId, 1).catch(() => {});
         return true;
     } catch (err) {
         console.error('markArticleReadOnOpen failed', err);
@@ -316,7 +305,7 @@ export async function markArticleReadOnOpen(articleId: string): Promise<boolean>
 export async function markArticleUnread(articleId: string): Promise<boolean> {
     updateArticlesInCache(articleId, { read: 0 });
     try {
-        await updateArticleState([{ id: articleId, read: false }]);
+        await articlesApi.updateState([{ id: articleId, read: false }]);
     } catch (err) {
         console.error('markArticleUnread failed', err);
         if (
@@ -346,7 +335,7 @@ export async function markArticleUnread(articleId: string): Promise<boolean> {
 export async function toggleStar(articleId: string, nowStarred: boolean): Promise<boolean> {
     updateArticlesInCache(articleId, { starred: nowStarred });
     try {
-        await updateArticleState([{ id: articleId, starred: nowStarred }]);
+        await articlesApi.updateState([{ id: articleId, starred: nowStarred }]);
     } catch (err) {
         console.error('toggleStar failed', err);
         if (
@@ -361,7 +350,7 @@ export async function toggleStar(articleId: string, nowStarred: boolean): Promis
             return false;
         }
     }
-    if (nowStarred) void recordAffinity(articleId, STARRED_AFFINITY_SCORE).catch(() => {});
+    if (nowStarred) void articlesApi.recordAffinity(articleId, STARRED_AFFINITY_SCORE).catch(() => {});
     // Teach the shadow word map from the toggled title when it is visible in
     // a cached page; the folder filter merges uncounted page stars from its
     // own batch for the rest.
@@ -384,7 +373,7 @@ export async function toggleStar(articleId: string, nowStarred: boolean): Promis
 export async function bulkStar(items: Array<{ id: string; title: string }>): Promise<boolean> {
     for (const item of items) updateArticlesInCache(item.id, { starred: true });
     try {
-        await updateArticleState(items.map((item) => ({ id: item.id, starred: true })));
+        await articlesApi.updateState(items.map((item) => ({ id: item.id, starred: true })));
     } catch (err) {
         console.error('bulkStar failed', err);
         const queued = await queueOrReport(
@@ -400,7 +389,7 @@ export async function bulkStar(items: Array<{ id: string; title: string }>): Pro
     }
     const teach = isSignalEnabled('star');
     for (const item of items) {
-        void recordAffinity(item.id, STARRED_AFFINITY_SCORE).catch(() => {});
+        void articlesApi.recordAffinity(item.id, STARRED_AFFINITY_SCORE).catch(() => {});
         if (teach) adjustWordMap(item.title, STAR_WORD_WEIGHT, item.id);
     }
     invalidateStarredTitles();
@@ -416,7 +405,7 @@ export async function bulkStar(items: Array<{ id: string; title: string }>): Pro
  */
 export function noteShare(articleId: string, title: string): void {
     accrueEngagement(title, SHARE_WORD_WEIGHT, articleId, SHARE_WORD_CAP, 'share');
-    if (!isSharedSnapshotId(articleId)) void recordAffinity(articleId, SHARE_AFFINITY).catch(() => {});
+    if (!isSharedSnapshotId(articleId)) void articlesApi.recordAffinity(articleId, SHARE_AFFINITY).catch(() => {});
 }
 
 /**
@@ -426,7 +415,7 @@ export function noteShare(articleId: string, title: string): void {
  */
 export function noteSummary(articleId: string, title: string): void {
     accrueEngagement(title, SUMMARY_WORD_WEIGHT, articleId, SUMMARY_WORD_CAP, 'summary');
-    if (!isSharedSnapshotId(articleId)) void recordAffinity(articleId, SUMMARY_AFFINITY).catch(() => {});
+    if (!isSharedSnapshotId(articleId)) void articlesApi.recordAffinity(articleId, SUMMARY_AFFINITY).catch(() => {});
 }
 
 /** Leaving the reader to read the original is real interest, local only. */
@@ -468,7 +457,7 @@ function findCachedArticleTitle(articleId: string): string | undefined {
 }
 
 export async function markAllRead(feedId?: string) {
-    await apiReadAll(feedId);
+    await articlesApi.readAll(feedId);
     await invalidateArticles();
     bustCounts();
     await invalidateLibrary();
@@ -478,7 +467,7 @@ export async function markAllRead(feedId?: string) {
 export { markShownRead, markShownUnread } from './mutations-read';
 
 export async function markReadBefore(feedIds: string[] | undefined, cutoff: number) {
-    await apiReadBefore(feedIds, cutoff);
+    await articlesApi.readBefore(feedIds, cutoff);
     await invalidateArticles();
     bustCounts();
     await invalidateLibrary();

@@ -1,7 +1,7 @@
-import { fetchArticlesPage } from '../../services/api';
 import { searchLocalCorpus } from '../../services/offline-search';
 import type { Article } from '../../types';
 import styles from './search-view.css?inline';
+import { articlesApi } from '../../services/api';
 
 const MAX_SEARCH_RESULTS = 50;
 
@@ -33,7 +33,7 @@ export class SearchView extends HTMLElement {
         this.loading = true;
         this.paint();
         try {
-            const page = await fetchArticlesPage({ scope: 'all', limit: 50, q });
+            const page = await articlesApi.page({ scope: 'all', limit: 50, q });
             this.results = page.items;
         } catch {
             try {

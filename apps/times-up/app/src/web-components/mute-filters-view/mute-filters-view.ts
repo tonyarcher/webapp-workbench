@@ -1,4 +1,3 @@
-import { fetchArticlesPage } from '../../services/api';
 import {
     createMuteRuleId,
     loadMuteRules,
@@ -21,6 +20,7 @@ import {
 import type { Article, Feed, Folder } from '../../types';
 import styles from './mute-filters-view.css?inline';
 import { libraryApi } from '../../services/api';
+import { articlesApi } from '../../services/api';
 
 const MATCH_OPTIONS: { value: MuteMatch; label: string }[] = [
     { value: 'title', label: 'Title' },
@@ -102,7 +102,7 @@ export class MuteFiltersView extends HTMLElement {
             const [library, feedsRes, page] = await Promise.all([
                 libraryApi.folders().catch(() => ({ folders: [] as Folder[], savedSearches: [] })),
                 libraryApi.feeds().catch(() => ({ feeds: [] as Feed[] })),
-                fetchArticlesPage({ limit: 100 }).catch(() => ({ items: [] as Article[] })),
+                articlesApi.page({ limit: 100 }).catch(() => ({ items: [] as Article[] })),
             ]);
             if (!this.isConnected || generation !== this.previewGeneration) return;
             this.folders = library.folders ?? [];

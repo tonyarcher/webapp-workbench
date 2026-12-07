@@ -10,10 +10,17 @@ export {
     type McpIssuedClient,
 } from './api-mcp';
 export { libraryApi } from './api-library';
+export { feedsApi } from './api-feeds';
+export { sourcesApi } from './api-sources';
+export { articlesApi } from './api-articles';
+export { syncApi } from './api-sync';
+export type { ArticlePageParams, ArticleStateUpdate } from './api-articles';
+export type { FeedDuplicateFeedJson, FeedDuplicateGroupJson, FeedMergeJson } from './api-feeds';
+export type { FeedPreviewItemJson, FeedPreviewJson } from './api-sources';
+export type { DiscoveredFeed, DiscoveryResult, ScrapeCandidate, ScrapePreview, ScrapeStrategy } from './api-sources';
 export {
     ApiError,
     QuotaError,
-    addFeed,
     addToBoard,
     createBoard,
     deleteBoard,
@@ -39,15 +46,12 @@ export {
     addSavedSearch,
     aiStatus,
     buildEdition,
-    deleteFeed,
-    deleteFeeds,
     deleteFolder,
     deleteSavedSearch,
     exportOpml,
     extractArticle,
     fetchBundles,
     fetchArticleBody,
-    fetchArticlesPage,
     fetchAsk,
     fetchFrontPage,
     fetchRowHighlights,
@@ -60,33 +64,17 @@ export {
     importBundle,
     importOpmlXml,
     migrateLibrary,
-    readAll,
-    readBefore,
-    recordAffinity,
     renameFolder,
     reorderFolders,
     reorderSavedSearches,
     requestServerSummary,
-    addScrapeSource,
-    discoverFeeds,
-    previewFeed,
-    previewScrape,
-    requestSync,
     saveArticleForLater,
-    setFeedFolders,
-    fetchFeedDuplicates,
-    mergeFeeds,
     unsaveArticleForLater,
-    updateArticleState,
     updateSavedSearch,
-    type FeedDuplicateFeedJson,
-    type FeedDuplicateGroupJson,
     type BundleFeedJson,
     type BundleJson,
-    type FeedPreviewItemJson,
-    type FeedPreviewJson,
-    type FeedMergeJson,
 } from './api-domains';
+
 export {
     fetchEdition,
     fetchEditions,
@@ -95,20 +83,14 @@ export {
     normalizeEditionMeta,
 } from './api-editions';
 export type {
-    ArticlePageParams,
-    ArticleStateUpdate,
     FrontPageJson,
     FrontPageParams,
     MigratePayload,
     OpmlImportResult,
-    DiscoveredFeed,
-    DiscoveryResult,
-    ScrapeCandidate,
-    ScrapePreview,
-    ScrapeStrategy,
     ServerAiStatus,
     StorageStatus,
 } from './api-domains';
+
 export { fetchArticleById } from './api-article-detail';
 export { fetchArticleImage } from './api-article-image';
 export * from './api-interests';

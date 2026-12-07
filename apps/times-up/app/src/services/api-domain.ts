@@ -26,8 +26,11 @@ export abstract class ApiDomain {
         }) as Promise<T>;
     }
 
-    protected del<T>(path: string): Promise<T> {
-        return apiFetch(path, { method: 'DELETE' }) as Promise<T>;
+    protected del<T>(path: string, body?: unknown): Promise<T> {
+        return apiFetch(path, {
+            method: 'DELETE',
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }) as Promise<T>;
     }
 
     /** Plain-text response (OPML and similar), with the same auth retry as apiFetch. */

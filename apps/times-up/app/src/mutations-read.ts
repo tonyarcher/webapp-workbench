@@ -1,6 +1,6 @@
-import { updateArticleState } from './services/api';
 import { bustCounts, invalidateArticles, invalidateFrontPage, invalidateLibrary, updateArticlesInCache } from './query';
 import { queueOrReport } from './services/outbox';
+import { articlesApi } from './services/api';
 
 /**
  * Bulk read-state writes for the shown list. Awaited: callers refetch
@@ -12,7 +12,7 @@ import { queueOrReport } from './services/outbox';
 export async function markShownRead(articleIds: string[]): Promise<boolean> {
     for (const id of articleIds) updateArticlesInCache(id, { read: 1 });
     try {
-        await updateArticleState(articleIds.map((id) => ({ id, read: true })));
+        await articlesApi.updateState(articleIds.map((id) => ({ id, read: true })));
     } catch (err) {
         console.error('markShownRead failed', err);
         const queued = await queueOrReport(
@@ -35,7 +35,7 @@ export async function markShownUnread(articleIds: string[]): Promise<boolean> {
     if (!articleIds.length) return true;
     for (const id of articleIds) updateArticlesInCache(id, { read: 0 });
     try {
-        await updateArticleState(articleIds.map((id) => ({ id, read: false })));
+        await articlesApi.updateState(articleIds.map((id) => ({ id, read: false })));
     } catch (err) {
         console.error('markShownUnread failed', err);
         const queued = await queueOrReport(

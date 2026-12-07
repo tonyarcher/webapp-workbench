@@ -10,19 +10,11 @@ import {
 import {
     addToBoard,
     createBoard,
-    discoverFeeds,
-    fetchArticlesPage,
     fetchBoardEntries,
     fetchBoards,
     fetchBundles,
-    fetchFeedDuplicates,
     importBundle,
-    mergeFeeds,
-    previewFeed,
-    previewScrape,
-    addScrapeSource,
     setBoardNote,
-    updateArticleState,
     type BundleJson,
     type DiscoveredFeed,
     type FeedDuplicateGroupJson,
@@ -36,6 +28,7 @@ import { fetchLibrary } from '../../query';
 import { applySyncedSettings, collectSyncedSettings } from '../../services/settings-sync';
 import { renderFeedPreview, element } from './organize-view-dom';
 import { libraryApi } from '../../services/api';
+import { sourcesApi, articlesApi, feedsApi } from '../../services/api';
 
 const MAX_STARRED_PAGES = 20;
 const MAX_BUNDLE_FEEDS_SHOWN = 8;
@@ -72,7 +65,7 @@ async function fetchAllStarredArticles() {
     }> = [];
     let cursor: string | undefined;
     for (let i = 0; i < MAX_STARRED_PAGES; i++) {
-        const page = await fetchArticlesPage({ q: 'is:starred', limit: 200, ...(cursor ? { cursor } : {}) });
+        const page = await articlesApi.page({ q: 'is:starred', limit: 200, ...(cursor ? { cursor } : {}) });
         for (const a of page.items)
             out.push({
                 articleId: a.id,
@@ -128,7 +121,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         feedPreviewStatus = 'Loading preview…';
         await host.reload();
         try {
-            feedPreview = await previewFeed(value);
+            feedPreview = await sourcesApi.previewFeed(value);
             feedPreviewStatus = '';
         } catch (err) {
             feedPreviewStatus = err instanceof Error ? err.message : 'Could not preview feed';
@@ -175,7 +168,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         if (!value) return;
         discovered.length = 0;
         try {
-            const result = await discoverFeeds(value);
+            const result = await sourcesApi.discover(value);
             discovered.push(...result.feeds);
             discoverStatus = `${result.feeds.length} feeds found on ${result.siteTitle ?? value}.`;
         } catch (err) {
@@ -223,7 +216,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         scrapeUrl = page.value.trim();
         if (!scrapeUrl) return;
         try {
-            strategyCount = (await previewScrape(scrapeUrl)).strategies.length;
+            strategyCount = (await sourcesApi.preview(scrapeUrl)).strategies.length;
             scrapeStatus = '';
         } catch (err) {
             strategyCount = 0;
@@ -238,7 +231,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         const follow = element('button', 'btn primary', 'Follow page');
         follow.addEventListener('click', async () => {
             try {
-                await addScrapeSource(scrapeUrl);
+                await sourcesApi.add(scrapeUrl);
                 strategyCount = 0;
                 scrapeUrl = '';
                 host.status('Page followed. Syncing.');
@@ -275,7 +268,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
                     saveMuteRules,
                     importInterestReport,
                     starArticles: async (ids) => {
-                        await updateArticleState(ids.map((id) => ({ id, starred: true })));
+                        await articlesApi.updateState(ids.map((id) => ({ id, starred: true })));
                     },
                     createBoard,
                     addToBoard: async (boardId, articleId) => {
@@ -454,7 +447,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         dupStatus = 'Scanning...';
         await host.reload();
         try {
-            const result = await fetchFeedDuplicates();
+            const result = await feedsApi.duplicates();
             dupGroups = result.groups;
             dupStatus = dupGroups.length
                 ? `Found ${dupGroups.length} duplicate group${dupGroups.length === 1 ? '' : 's'}.`
@@ -488,7 +481,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
             const duplicateIds = group.feeds.map((f) => f.id).filter((id) => id !== survivorId);
             if (duplicateIds.length === 0) return;
             try {
-                await mergeFeeds(survivorId, duplicateIds);
+                await feedsApi.merge(survivorId, duplicateIds);
                 dupGroups = dupGroups.filter((g) => g.normalizedUrl !== group.normalizedUrl);
                 dupStatus = 'Merged duplicates.';
                 await host.reload();

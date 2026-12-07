@@ -1,0 +1,52 @@
+import type { Article } from '../types';
+import { ApiDomain } from './api-domain';
+
+export interface ArticlePageParams {
+    scope?: string | undefined;
+    unreadOnly?: boolean | undefined;
+    sort?: 'hot' | 'newest' | 'oldest' | 'need' | undefined;
+    cursor?: string | undefined;
+    limit?: number | undefined;
+    since?: number | undefined;
+    /** Search query, e.g. `is:starred`. The server ranks and windows it. */
+    q?: string | undefined;
+}
+
+export interface ArticleStateUpdate {
+    id: string;
+    read?: boolean;
+    starred?: boolean;
+}
+
+/** Article reads and writes, including the affinity signal a star records. */
+export class ArticlesApi extends ApiDomain {
+    page(params: ArticlePageParams = {}): Promise<{ items: Article[]; nextCursor?: string }> {
+        const query = new URLSearchParams();
+        if (params.scope) query.set('scope', params.scope);
+        if (params.unreadOnly) query.set('unreadOnly', '1');
+        if (params.sort) query.set('sort', params.sort);
+        if (params.cursor) query.set('cursor', params.cursor);
+        if (params.limit) query.set('limit', String(params.limit));
+        if (params.since) query.set('since', String(params.since));
+        if (params.q) query.set('q', params.q);
+        return this.get(`/articles?${query}`);
+    }
+
+    updateState(updates: ArticleStateUpdate[]): Promise<{ ok: true; updated: number }> {
+        return this.post('/articles/state', { updates });
+    }
+
+    readBefore(feedIds: string[] | undefined, cutoff: number): Promise<{ ok: true }> {
+        return this.post('/articles/read-before', { feedIds, cutoff });
+    }
+
+    readAll(feedId?: string): Promise<{ ok: true }> {
+        return this.post('/articles/read-all', { feedId });
+    }
+
+    recordAffinity(articleId: string, amount: number): Promise<{ ok: true }> {
+        return this.post('/affinity', { articleId, amount });
+    }
+}
+
+export const articlesApi = new ArticlesApi();

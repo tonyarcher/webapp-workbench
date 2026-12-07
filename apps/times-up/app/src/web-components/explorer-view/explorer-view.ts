@@ -1,4 +1,4 @@
-import { fetchArticleById, fetchArticlesPage } from '../../services/api';
+import { fetchArticleById } from '../../services/api';
 import { fetchFacets, type FacetResponse } from '../../services/api-facets';
 import {
     composeFacetQuery,
@@ -12,6 +12,7 @@ import type { Article } from '../../types';
 import { domainOf, formatDate } from '../../util';
 import styles from './explorer-view.css?inline';
 import { libraryApi } from '../../services/api';
+import { articlesApi } from '../../services/api';
 
 export class ExplorerView extends HTMLElement {
     private qText = '';
@@ -58,7 +59,7 @@ export class ExplorerView extends HTMLElement {
 
     private async loadResults(gen: number): Promise<boolean> {
         const query = this.composedQuery();
-        const page = await fetchArticlesPage({
+        const page = await articlesApi.page({
             scope: 'all',
             q: query || undefined,
             sort: 'newest',

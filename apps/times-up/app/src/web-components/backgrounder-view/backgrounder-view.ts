@@ -1,8 +1,8 @@
-import { fetchArticlesPage } from '../../services/api';
 import { loadRowHighlights } from '../../services/highlights';
 import { readMinutes } from '../../util';
 import type { Article } from '../../types';
 import styles from './backgrounder-view.css?inline';
+import { articlesApi } from '../../services/api';
 
 export class BackgrounderView extends HTMLElement {
     private articles: Article[] = [];
@@ -25,7 +25,7 @@ export class BackgrounderView extends HTMLElement {
         this.loading = true;
         this.paint();
         try {
-            const page = await fetchArticlesPage({ scope: 'all', unreadOnly: true, sort: 'hot', limit: 5 });
+            const page = await articlesApi.page({ scope: 'all', unreadOnly: true, sort: 'hot', limit: 5 });
             this.articles = page.items;
             const hl: Record<string, string[]> = {};
             await Promise.all(

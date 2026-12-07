@@ -9,12 +9,12 @@ import {
     takeFocusSeed,
     type FocusSessionState,
 } from '../../services/focus-session';
-import { fetchArticlesPage } from '../../services/api';
 import { fetchSavedQueue } from '../../services/saved-queue';
 import { markShownRead } from '../../mutations';
 import { isSharedSnapshotId } from '../../services/shared-links';
 import type { Article } from '../../types';
 import styles from './focus-view.css?inline';
+import { articlesApi } from '../../services/api';
 
 const MS_PER_SECOND = 1000;
 const TICK_INTERVAL_MS = 1000;
@@ -65,7 +65,7 @@ export class FocusView extends HTMLElement {
         try {
             const [saved, page] = await Promise.all([
                 fetchSavedQueue(),
-                fetchArticlesPage({ scope: 'all', unreadOnly: true, sort: 'hot', limit: 50 }),
+                articlesApi.page({ scope: 'all', unreadOnly: true, sort: 'hot', limit: 50 }),
             ]);
             if (gen !== this.generation || !this.isConnected) return;
             const combined = uniqueArticles([...seed, ...saved, ...page.items]);
@@ -92,7 +92,7 @@ export class FocusView extends HTMLElement {
         try {
             const [saved, page] = await Promise.all([
                 fetchSavedQueue(),
-                fetchArticlesPage({ scope: 'all', unreadOnly: true, sort: 'hot', limit: 100 }),
+                articlesApi.page({ scope: 'all', unreadOnly: true, sort: 'hot', limit: 100 }),
             ]);
             if (gen !== this.generation || !this.isConnected || this.session !== session) return;
             this.queue = articlesFor(session, uniqueArticles([...saved, ...page.items]));

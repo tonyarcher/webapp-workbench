@@ -1,5 +1,4 @@
 import { libraryKey, queryClient, type LibraryData } from '../query';
-import { fetchArticlesPage } from './api';
 import { saveInterestingCount, loadInterestingCount } from './interesting-counts';
 import {
     loadInterestingOrder,
@@ -12,6 +11,7 @@ import { invalidateStarredTitles, loadStarredTitles, type StarredSeed } from './
 import { selectInteresting } from './interesting-words';
 import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from './mute-rules';
 import type { Article, Feed } from '../types';
+import { articlesApi } from './api';
 
 const MODEL_CHANGE_DELAY_MS = 800;
 const DATA_CHANGE_DELAY_MS = 1200;
@@ -79,7 +79,7 @@ function interestingViewSettings(): InterestingViewSettings {
 }
 
 async function fetchBatch(folderId: string, unreadOnly: boolean): Promise<Article[]> {
-    const res = await fetchArticlesPage({
+    const res = await articlesApi.page({
         scope: `folder:${folderId}`,
         sort: 'newest',
         limit: 200,
