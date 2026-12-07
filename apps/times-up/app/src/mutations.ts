@@ -1,22 +1,15 @@
 import {
     addFeed as apiAddFeed,
-    addSavedSearch as apiAddSavedSearch,
     deleteFeed as apiDeleteFeed,
     deleteFeeds as apiDeleteFeeds,
-    deleteFolder as apiDeleteFolder,
-    deleteSavedSearch as apiDeleteSavedSearch,
     exportOpml as apiExportOpml,
     importOpmlXml as apiImportOpml,
     readAll as apiReadAll,
     readBefore as apiReadBefore,
-    renameFolder as apiRenameFolder,
-    reorderFolders as apiReorderFolders,
-    reorderSavedSearches as apiReorderSavedSearches,
     recordAffinity,
     requestSync,
     setFeedFolders as apiSetFeedFolders,
     updateArticleState,
-    updateSavedSearch as apiUpdateSavedSearch,
 } from './services/api';
 import { createCoalescer } from './services/coalesce';
 import { allSyncKey } from './services/sync-keys';
@@ -50,6 +43,7 @@ import {
 import { STAR_WORD_WEIGHT } from './services/interesting-words';
 import { queueOrReport } from './services/outbox';
 import { isSharedSnapshotId } from './services/shared-links';
+import { libraryApi } from './services/api';
 
 const STARRED_AFFINITY_SCORE = 4;
 
@@ -132,13 +126,13 @@ export async function deleteFeed(feedId: string) {
 }
 
 export async function deleteFolder(folderId: string) {
-    await apiDeleteFolder(folderId);
+    await libraryApi.deleteFolder(folderId);
     await invalidateLibrary();
     await invalidateArticles();
 }
 
 export async function renameFolder(folderId: string, title: string) {
-    const folder = await apiRenameFolder(folderId, title);
+    const folder = await libraryApi.renameFolder(folderId, title);
     await invalidateLibrary();
     return folder;
 }
@@ -177,14 +171,14 @@ export async function reorderFolders(folderIds: string[]) {
         });
     }
     try {
-        await apiReorderFolders(folderIds);
+        await libraryApi.reorderFolders(folderIds);
     } finally {
         await invalidateLibrary();
     }
 }
 
 export async function createSavedSearch(title: string, query: string, scopeKind: string, scopeId?: string) {
-    const created = await apiAddSavedSearch({ title, query, scopeKind, ...(scopeId ? { scopeId } : {}) });
+    const created = await libraryApi.addSavedSearch({ title, query, scopeKind, ...(scopeId ? { scopeId } : {}) });
     bustCounts();
     await invalidateLibrary();
     return created;
@@ -199,7 +193,7 @@ export async function renameSavedSearch(id: string, title: string) {
         });
     }
     try {
-        await apiUpdateSavedSearch(id, { title });
+        await libraryApi.updateSavedSearch(id, { title });
     } finally {
         await invalidateLibrary();
     }
@@ -214,7 +208,7 @@ export async function setSavedSearchAlert(id: string, alert: boolean) {
         });
     }
     try {
-        await apiUpdateSavedSearch(id, { alert });
+        await libraryApi.updateSavedSearch(id, { alert });
     } finally {
         await invalidateLibrary();
     }
@@ -229,7 +223,7 @@ export async function setSavedSearchAlertPush(id: string, alertPush: boolean) {
         });
     }
     try {
-        await apiUpdateSavedSearch(id, { alertPush });
+        await libraryApi.updateSavedSearch(id, { alertPush });
     } finally {
         await invalidateLibrary();
     }
@@ -244,7 +238,7 @@ export async function removeSavedSearch(id: string) {
         });
     }
     try {
-        await apiDeleteSavedSearch(id);
+        await libraryApi.deleteSavedSearch(id);
     } finally {
         bustCounts();
         await invalidateLibrary();
@@ -263,7 +257,7 @@ export async function reorderSavedSearches(ids: string[]) {
         });
     }
     try {
-        await apiReorderSavedSearches(ids);
+        await libraryApi.reorderSavedSearches(ids);
     } finally {
         await invalidateLibrary();
     }

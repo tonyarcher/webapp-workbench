@@ -9,6 +9,7 @@ export {
     type McpClientInfo,
     type McpIssuedClient,
 } from './api-mcp';
+export { libraryApi } from './api-library';
 export {
     ApiError,
     QuotaError,

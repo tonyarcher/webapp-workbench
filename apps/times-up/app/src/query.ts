@@ -1,8 +1,9 @@
 import { QueryClient, QueryObserver, type QueryObserverResult } from '@tanstack/query-core';
-import { fetchSavedArticles, getLibraryCounts, getLibraryFeeds, getLibraryFolders } from './services/api';
+import { fetchSavedArticles } from './services/api';
 import { getDb, getSavedArticles } from './db/db';
 import { authEpoch } from './services/auth';
 import type { Article, Feed, Folder, SavedArticleSnapshot, SavedSearch } from './types';
+import { libraryApi } from './services/api';
 
 const FIVE_MINUTES_MS = 300_000;
 
@@ -162,7 +163,7 @@ async function fetchFoldersStage(
     ctx: FetchCtx,
 ): Promise<{ folders: Folder[]; savedSearches: SavedSearch[] } | { reuse: LibraryData }> {
     try {
-        const res = await getLibraryFolders();
+        const res = await libraryApi.folders();
         return { folders: res.folders, savedSearches: res.savedSearches ?? [] };
     } catch (err) {
         if (!ctx.prev) throw err;
@@ -173,7 +174,7 @@ async function fetchFoldersStage(
 async function fetchFeedsStage(ctx: FetchCtx, folders: Folder[], paintedFolders: LibraryData): Promise<LibraryData> {
     const hadFeeds = (ctx.prev?.feeds.length ?? 0) > 0;
     try {
-        const { feeds } = await getLibraryFeeds();
+        const { feeds } = await libraryApi.feeds();
         if (ctx.superseded()) return cachedLibrary() ?? paintedFolders;
         const paintedFeeds: LibraryData = {
             folders,
@@ -191,7 +192,7 @@ async function fetchFeedsStage(ctx: FetchCtx, folders: Folder[], paintedFolders:
 
 async function fetchCountsStage(ctx: FetchCtx, folders: Folder[], paintedFeeds: LibraryData): Promise<LibraryData> {
     try {
-        const { counts, savedSearchCounts } = await getLibraryCounts();
+        const { counts, savedSearchCounts } = await libraryApi.counts();
         if (ctx.superseded()) return cachedLibrary() ?? paintedFeeds;
         lastCountsAt = Date.now();
         const merged: LibraryData = {

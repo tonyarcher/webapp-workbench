@@ -1,4 +1,3 @@
-import { getLibraryFeeds } from '../../services/api';
 import {
     saveReadingDepthSettings,
     withReadingDepth,
@@ -7,6 +6,7 @@ import {
 } from '../../services/reading-depth';
 import { refreshCompanionAction } from './article-view-actions';
 import type { Article, AskResult } from '../../types';
+import { libraryApi } from '../../services/api';
 
 /** Host state the reading-depth actions read and update on the component. */
 export interface ReadingDepthHost {
@@ -37,7 +37,7 @@ function openDeepCompanionIfNeeded(host: ReadingDepthHost): void {
 /** Load feed -> folder ids so per-folder reading-depth defaults can resolve. */
 export async function loadFeedFoldersAction(host: ReadingDepthHost): Promise<void> {
     try {
-        const { feeds } = await getLibraryFeeds();
+        const { feeds } = await libraryApi.feeds();
         if (!host.isConnected) return;
         host.feedFolderById = new Map(feeds.map((feed) => [feed.id, feed.folderIds[0] ?? null] as const));
         host.paint();

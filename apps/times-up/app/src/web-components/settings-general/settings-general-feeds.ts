@@ -8,7 +8,6 @@ import {
     syncAllFeeds,
 } from '../../mutations';
 import {
-    addFolder,
     addToBoard,
     createBoard,
     fetchArticlesPage,
@@ -29,6 +28,7 @@ import { applySyncedSettings, collectSyncedSettings } from '../../services/setti
 import { archiveToText, buildArchive, parseArchive } from '../../services/portable-export';
 import { importArchive, isArchiveFile } from '../../services/archive-import';
 import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
+import { libraryApi } from '../../services/api';
 
 const MAX_STARRED_PAGES = 20;
 const KB_BYTES = 1024;
@@ -171,7 +171,7 @@ export async function importFile(host: FeedsHost, event: Event): Promise<void> {
         if (archiveFile && !archive) throw new Error('Invalid Times Up archive or unsupported version.');
         if (archive) {
             const result = await importArchive(archive, {
-                addFolder,
+                addFolder: (title: string) => libraryApi.addFolder(title),
                 addFeed,
                 setFeedFolders: setFeedFolderMembership,
                 createSavedSearch,

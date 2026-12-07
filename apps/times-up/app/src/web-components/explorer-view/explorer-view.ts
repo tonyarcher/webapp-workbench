@@ -1,4 +1,4 @@
-import { addSavedSearch, fetchArticleById, fetchArticlesPage } from '../../services/api';
+import { fetchArticleById, fetchArticlesPage } from '../../services/api';
 import { fetchFacets, type FacetResponse } from '../../services/api-facets';
 import {
     composeFacetQuery,
@@ -11,6 +11,7 @@ import { toastError, toastInfo } from '../../services/toast';
 import type { Article } from '../../types';
 import { domainOf, formatDate } from '../../util';
 import styles from './explorer-view.css?inline';
+import { libraryApi } from '../../services/api';
 
 export class ExplorerView extends HTMLElement {
     private qText = '';
@@ -93,7 +94,7 @@ export class ExplorerView extends HTMLElement {
         const title = window.prompt('Smart folder name', this.qText.trim() || 'Smart folder')?.trim();
         if (!title) return;
         try {
-            await addSavedSearch({ title, query, scopeKind: 'all' });
+            await libraryApi.addSavedSearch({ title, query, scopeKind: 'all' });
             toastInfo(`Saved smart folder \u201c${title}\u201d`);
         } catch {
             toastError('Could not save this smart folder.');
