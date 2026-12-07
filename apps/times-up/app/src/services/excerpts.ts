@@ -27,7 +27,9 @@ export function loadArticleExcerpt(articleId: string): Promise<string | null> {
     const job = fetchArticleExcerpt(articleId)
         .then((text) => {
             const value = text && text.trim() ? text : null;
-            if (value) cache.set(key, value);
+            // Cache empty results too: rows without an excerpt are repainted on
+            // every scroll pass, and an uncached null refetched per row per paint.
+            cache.set(key, value);
             return value;
         })
         .catch(() => null)

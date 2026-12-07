@@ -1,6 +1,6 @@
 import { libraryKey, queryClient, type LibraryData } from '../query';
 import { fetchArticlesPage } from './api';
-import { isInterestingHideRead, saveInterestingCount, loadInterestingCount } from './interesting-counts';
+import { saveInterestingCount, loadInterestingCount } from './interesting-counts';
 import {
     loadInterestingOrder,
     loadInterestingShadow,
@@ -90,9 +90,10 @@ async function fetchBatch(folderId: string, unreadOnly: boolean): Promise<Articl
 
 async function getBatch(folderId: string, refetch: boolean): Promise<Article[]> {
     const unreadOnly = interestingViewSettings().unreadOnly;
-    // Read-sensitive lenses cannot trust a cached batch: its read flags may
-    // predate the write that just changed them.
-    const mustRefetch = refetch || unreadOnly || isInterestingHideRead(folderId);
+    // Honor the TTL: read-state writes schedule a refetch (onDataChange),
+    // so a pass that only recomputes counts reuses batches younger than TTL
+    // instead of refetching every folder on every event.
+    const mustRefetch = refetch;
     const now = Date.now();
     const cached = batchCache.get(folderId);
     if (!mustRefetch && cached && cached.unreadOnly === unreadOnly && now - cached.at < BATCH_TTL_MS)
@@ -223,7 +224,7 @@ export function startInterestingCountsRefresh(): void {
     if (started || typeof window === 'undefined') return;
     started = true;
     window.addEventListener('article-starred', onStarChange);
-    window.addEventListener('article-read', onLightModelChange);
+    window.addEventListener('article-read', onDataChange);
     window.addEventListener('interesting-model-changed', onLightModelChange);
     window.addEventListener('interesting-settings-changed', onLightModelChange);
     window.addEventListener('mute-rules-changed', onLightModelChange);
@@ -256,7 +257,7 @@ export function stopInterestingCountsRefresh(): void {
     queued = false;
     forceRefetch = false;
     window.removeEventListener('article-starred', onStarChange);
-    window.removeEventListener('article-read', onLightModelChange);
+    window.removeEventListener('article-read', onDataChange);
     window.removeEventListener('interesting-model-changed', onLightModelChange);
     window.removeEventListener('interesting-settings-changed', onLightModelChange);
     window.removeEventListener('mute-rules-changed', onLightModelChange);

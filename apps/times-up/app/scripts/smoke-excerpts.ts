@@ -21,7 +21,8 @@ store?.setItem(
 );
 shims['fetch'] = async (url: unknown) => {
     calls.push(String(url));
-    return new Response(JSON.stringify({ excerpt: 'visible excerpt' }), {
+    const body = String(url).includes('a%3A2') ? { excerpt: null } : { excerpt: 'visible excerpt' };
+    return new Response(JSON.stringify(body), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
     });
@@ -38,6 +39,12 @@ try {
 
     const second = await loadArticleExcerpt('a:1');
     assert(second === first && calls.length === 1, 'a second row paint reuses the cached excerpt');
+
+    const empty = await loadArticleExcerpt('a:2');
+    const emptyAgain = await loadArticleExcerpt('a:2');
+    assert(empty === null && emptyAgain === null, 'an article without an excerpt resolves null');
+    const callCount: number = calls.length;
+    assert(callCount === 2, 'an empty excerpt is cached instead of refetching per repaint');
 } finally {
     shims['fetch'] = realFetch;
     shims['window'] = realWindow;

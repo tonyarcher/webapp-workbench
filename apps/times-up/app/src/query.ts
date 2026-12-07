@@ -23,12 +23,14 @@ export interface ReactiveControllerHost {
 export const queryClient = new QueryClient({
     defaultOptions: {
         queries: {
-            staleTime: 30_000,
+            staleTime: FIVE_MINUTES_MS,
             gcTime: FIVE_MINUTES_MS,
             // No refetch on focus: switching windows or devtools panes used
             // to re-fire every active query and look like constant polling.
-            // Freshness still comes from the 60s library/counts interval,
-            // the 5-minute foreground sync, and explicit refreshes.
+            // Freshness comes from explicit invalidations and the manual
+            // Refresh buttons. Background refetch intervals were removed:
+            // on a 60s cadence they re-rendered scrolling lists and flickered
+            // images while the reader was simply scrolling.
             refetchOnWindowFocus: false,
             retry: 1,
         },

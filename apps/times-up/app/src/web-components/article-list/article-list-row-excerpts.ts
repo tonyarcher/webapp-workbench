@@ -1,5 +1,11 @@
 import { loadArticleExcerpt } from '../../services/excerpts';
 
+/** Completed excerpts paint in one flush: fast scrolling resolves many at
+ * once, and repainting the whole virtual list per row flickered images. */
+const EXCERPT_FLUSH_MS = 100;
+const flushTimers = new WeakMap<object, ReturnType<typeof setTimeout>>();
+const pendingUpdates = new WeakMap<object, Record<string, string | null>>();
+
 /** Owned by the list element; observing stops when that element disconnects. */
 export function createRowExcerptObserver(host: RowExcerptHost, root: HTMLElement): IntersectionObserver | null {
     if (typeof IntersectionObserver === 'undefined') return null;
@@ -32,8 +38,18 @@ export function loadRowExcerpt(host: RowExcerptHost, articleId: string): void {
     void loadArticleExcerpt(articleId).then((text) => {
         host.rowExcerptPending.delete(articleId);
         if (!host.isConnected) return;
-        host.rowExcerpts = { ...host.rowExcerpts, [articleId]: text };
-        host.requestUpdate();
+        const updates = pendingUpdates.get(host) ?? {};
+        updates[articleId] = text;
+        pendingUpdates.set(host, updates);
+        if (flushTimers.has(host)) return;
+        const timer = setTimeout(() => {
+            flushTimers.delete(host);
+            pendingUpdates.delete(host);
+            if (!host.isConnected) return;
+            host.rowExcerpts = { ...host.rowExcerpts, ...updates };
+            host.requestUpdate();
+        }, EXCERPT_FLUSH_MS);
+        flushTimers.set(host, timer);
     });
 }
 

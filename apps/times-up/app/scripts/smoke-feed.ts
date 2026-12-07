@@ -249,17 +249,13 @@ assert(
 );
 assert(
     JSON.stringify(imageCandidates('https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg')) ===
-        JSON.stringify([
-            'https://i.ytimg.com/vi/abcdefghijk/maxresdefault.jpg',
-            'https://i.ytimg.com/vi/abcdefghijk/sddefault.jpg',
-            'https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg',
-        ]),
-    'imageCandidates tries sharper YouTube posters before the feed URL',
+        JSON.stringify(['https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg']),
+    'imageCandidates returns the feed URL only (no speculative poster guesses)',
 );
 assert(
     JSON.stringify(imageCandidates('https://img.example/photo-300x200.jpg?token=abc')) ===
-        JSON.stringify(['https://img.example/photo.jpg?token=abc', 'https://img.example/photo-300x200.jpg?token=abc']),
-    'imageCandidates upgrades sized filenames and preserves signed queries',
+        JSON.stringify(['https://img.example/photo-300x200.jpg?token=abc']),
+    'imageCandidates does not guess unsized siblings (scroll-time 404s)',
 );
 
 // ---- video headers (click-to-play facade over sharp posters) ----
@@ -293,11 +289,11 @@ assert(
 assert(parseYouTubeId('https://example.com/article') === undefined, 'parseYouTubeId rejects plain links');
 assert(parseVimeoId('https://vimeo.com/123456789') === '123456789', 'parseVimeoId reads vimeo urls');
 assert(
-    youtubeThumbs('dQw4w9WgXcQ')[0] === 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
-    'youtube posters start at maxres',
+    youtubeThumbs('dQw4w9WgXcQ')[0] === 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    'youtube posters start at hqdefault (exists for every public video)',
 );
 assert(
-    youtubeThumbs('dQw4w9WgXcQ')[3] === 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg',
+    youtubeThumbs('dQw4w9WgXcQ')[1] === 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg',
     'youtube posters end at the guaranteed mq fallback',
 );
 assert(

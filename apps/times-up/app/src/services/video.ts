@@ -39,13 +39,12 @@ function isDirectVideoUrl(url: string): boolean {
     }
 }
 
+// hqdefault exists for every public video. maxres/sd 404 (or serve a
+// 120x90 placeholder) on non-HD uploads, so probing them first cost every
+// video card one or two 404s while scrolling. mqdefault is the guaranteed
+// low-res fallback for deleted/private ids.
 export function youtubeThumbs(id: string): string[] {
-    return [
-        `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`,
-        `https://i.ytimg.com/vi/${id}/sddefault.jpg`,
-        `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
-        `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
-    ];
+    return [`https://i.ytimg.com/vi/${id}/hqdefault.jpg`, `https://i.ytimg.com/vi/${id}/mqdefault.jpg`];
 }
 
 export function youtubeEmbedUrl(id: string): string {

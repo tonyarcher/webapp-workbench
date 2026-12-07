@@ -1,14 +1,25 @@
 import { safeHttpUrl } from '../../services/parser';
 import { imageCandidates } from '../../services/image';
 import { fetchArticleImage } from '../../services/api';
+import { authEpoch } from '../../services/auth';
 import styles from './lazy-img.css?inline';
 
 const UPGRADE_WIDTH_RATIO = 0.7;
+/** Start loading this far ahead of the viewport so scroll-ahead cards are ready. */
+const IMAGE_NEAR_VIEWPORT_MARGIN = '240px';
 
 type LoadState = 'waiting' | 'loading' | 'loaded' | 'error';
 
 const loadedSrcs = new Set<string>();
+/** Session memory for dead feed URLs: without it every repaint/scroll pass
+ * re-requested the same 404s. Keyed by src; a reload retries once. */
+const failedSrcs = new Set<string>();
+/** Articles already asked about their publisher image (any outcome). The
+ * enrich endpoint fetches the publisher page server-side, so an empty or
+ * 404 result must not be retried on every remount. */
 const imageLookedUp = new Set<string>();
+/** Publisher images found for articles that scrolled away mid-flight. */
+const enrichedImages = new Map<string, string>();
 
 export class LazyImg extends HTMLElement {
     private _src = '';
@@ -40,8 +51,6 @@ export class LazyImg extends HTMLElement {
         const next = value ?? '';
         if (this._src === next) return;
         this._src = next;
-        // Try sharper siblings first. The URL the feed served is always last,
-        // so a guessed URL that 404s or serves a placeholder cannot strand the card.
         this.candidates = imageCandidates(next);
         this.candidateIndex = 0;
         this.lowRes = false;
@@ -55,47 +64,64 @@ export class LazyImg extends HTMLElement {
             this.restoreLoaded();
             return;
         }
-        if (this.state === 'loading') {
-            // A prior load was interrupted by disconnect (virtual scroll);
-            // restart, giving the fallback another chance if one is pending.
-            this.state = 'waiting';
-            this.img = null;
-            this.lowRes = false;
-        }
+        // A load in flight across a virtual-scroll disconnect keeps going:
+        // blanking and restarting it on every remount re-requested the same
+        // image and flashed the placeholder. onLoaded renders when it lands.
         this.render();
         this.ensureObserved();
-        this.enrichFromSourcePage();
     }
 
-    /** A card showing only a feed icon asks the API for the publisher's image. */
+    private enrichKey(id: string): string {
+        return `${authEpoch()}:${id}`;
+    }
+
+    /** Apply a previously discovered publisher image, if one is remembered. */
+    private applyEnrichedImage(): boolean {
+        const id = this.getAttribute('data-article-id');
+        if (!id) return false;
+        const url = enrichedImages.get(this.enrichKey(id));
+        if (!url) return false;
+        this.removeAttribute('data-image-fallback');
+        this.src = url;
+        return true;
+    }
+
+    /**
+     * A card showing only a feed icon asks the API for the publisher's image.
+     * Runs only once the card is near the viewport (see activate). Outcomes
+     * are remembered for the session: the endpoint fetches the publisher
+     * page server-side, so retrying an empty/404 result on every remount
+     * cost a server page fetch per repaint.
+     */
     private enrichFromSourcePage(): void {
         const id = this.getAttribute('data-article-id');
-        if (!id || this.getAttribute('data-image-fallback') !== '1' || imageLookedUp.has(id)) return;
-        imageLookedUp.add(id);
+        if (!id || this.getAttribute('data-image-fallback') !== '1') return;
+        if (this.applyEnrichedImage()) return;
+        const key = this.enrichKey(id);
+        if (imageLookedUp.has(key)) return;
+        imageLookedUp.add(key);
         void fetchArticleImage(id)
             .then((url) => {
-                if (!url || !this.isConnected) {
-                    // Allow a retry after a reconnect or an empty result.
-                    imageLookedUp.delete(id);
-                    return;
-                }
-                if (this.getAttribute('data-image-fallback') !== '1') return;
+                if (!url) return;
+                enrichedImages.set(key, url);
+                if (!this.isConnected || this.getAttribute('data-image-fallback') !== '1') return;
                 this.removeAttribute('data-image-fallback');
                 this.src = url;
             })
             .catch(() => {
-                imageLookedUp.delete(id);
-                // The soft frame around the fallback stays in place until a retry.
+                // Negative-cached by imageLookedUp for the session; the soft
+                // frame around the fallback stays in place.
             });
     }
 
     disconnectedCallback() {
         this.observer?.disconnect();
         this.observer = null;
-        if (this.state !== 'loaded' && this.img) {
-            this.img.src = '';
-        }
-        this.img = null;
+        // Keep the img (and any in-flight load): virtual scroll disconnects
+        // and reconnects rows constantly, and blanking src here cancelled
+        // loads that then restarted on reconnect — repeated requests and a
+        // placeholder flash per pass. The element is garbage with the host
+        // when the row is truly gone.
     }
 
     attributeChangedCallback(name: string, _old: string | null, value: string | null) {
@@ -173,9 +199,32 @@ export class LazyImg extends HTMLElement {
     }
 
     private ensureObserved() {
-        if (!this.isConnected || this.state !== 'waiting' || !this._src) return;
-        // Start loading promptly so above-the-fold media appears quickly, while
-        // the placeholder/fade-in states keep the transition soft.
+        if (!this.isConnected || this.state !== 'waiting' || this.observer) return;
+        const isFallback = this.getAttribute('data-image-fallback') === '1';
+        if (!this._src && !isFallback) return;
+        if (typeof IntersectionObserver === 'undefined') {
+            this.activate();
+            return;
+        }
+        this.observer = new IntersectionObserver(
+            (entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) this.activate();
+            },
+            { rootMargin: IMAGE_NEAR_VIEWPORT_MARGIN },
+        );
+        this.observer.observe(this);
+    }
+
+    /** The card is near the viewport: load its image, or enrich a fallback icon. */
+    private activate(): void {
+        this.observer?.disconnect();
+        this.observer = null;
+        if (this.getAttribute('data-image-fallback') === '1') {
+            // Do not load the feed icon itself: it is a 32px favicon that
+            // often 404s. Wait for the publisher image instead.
+            this.enrichFromSourcePage();
+            return;
+        }
         this.load();
     }
 
@@ -183,6 +232,13 @@ export class LazyImg extends HTMLElement {
         if (!this._src || this.state !== 'waiting') return;
         const src = this.resolvedSrc();
         if (!src) {
+            this.state = 'error';
+            this.render();
+            return;
+        }
+
+        if (this.getAttribute('data-image-fallback') === '1') return;
+        if (failedSrcs.has(src)) {
             this.state = 'error';
             this.render();
             return;
@@ -198,6 +254,7 @@ export class LazyImg extends HTMLElement {
         img.decoding = 'async';
         img.onload = () => this.onLoaded(img);
         img.onerror = () => {
+            failedSrcs.add(img.src);
             if (this.nextCandidate(img)) return;
             this.state = 'error';
             this.img = null;

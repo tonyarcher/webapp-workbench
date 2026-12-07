@@ -1,9 +1,9 @@
 /**
- * Foreground feed sync: while the reader tab is visible and focused, ask the
- * server to fetch the feeds for the current view and reload when they land.
- * The batch poller is deliberately slow for idle users; an open tab should
- * feel current like a hosted reader. The manual Refresh button still owns
- * user-visible failures, so this loop stays quiet.
+ * Explicit feed sync: ask the server to fetch the feeds for the current view
+ * and reload when they land. This no longer runs on a timer or on focus:
+ * automatic refreshes re-rendered scrolling lists under the reader and made
+ * images flicker. The manual Refresh buttons (and a background-sync wake via
+ * triggerForegroundSync) own freshness now.
  */
 import { libraryKey, queryClient, type LibraryData } from '../query';
 import { getLibraryFeeds } from './api';
@@ -18,7 +18,7 @@ export const AUTO_SYNC_MS = FIVE_MINUTES_MS;
 export const FOCUS_SYNC_GAP_MS = 60_000;
 /** Give the poller time to drain a large library; a partial refresh still reloads. */
 const INGEST_WAIT_MS = 120_000;
-const INGEST_POLL_MS = 2_000;
+const INGEST_POLL_MS = 5_000;
 
 export interface AutoSyncState {
     hidden: boolean;
@@ -47,12 +47,8 @@ export function startForegroundSync(getFeedIds: () => string[] | undefined): voi
     started = true;
     runGen++;
     feedIdsForView = getFeedIds;
-    window.addEventListener('focus', onFocusOrVisibility);
-    document.addEventListener('visibilitychange', onFocusOrVisibility);
-    timer = window.setInterval(() => {
-        void runSync();
-    }, AUTO_SYNC_MS);
-    if (!document.hidden && document.hasFocus()) void runSync();
+    // No interval and no focus listener: starting only arms the explicit
+    // trigger (manual Refresh paths and background-sync wakes).
 }
 
 /** A service-worker wake runs the same loop as the timer, under the tab's auth epoch. */

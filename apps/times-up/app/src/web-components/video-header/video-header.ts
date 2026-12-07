@@ -3,6 +3,38 @@ import styles from './video-header.css?inline';
 
 const MIN_POSTER_WIDTH_PX = 200;
 
+/** Poster index that last loaded for a video, so repainted/remounted cards
+ * start at the working poster instead of re-probing candidates into 404s. */
+const resolvedPosterIndex = new Map<string, number>();
+/** Poster indexes that failed (error or placeholder-sized) this session.
+ * A cached index that later fails is skipped, never pinned: stepPoster
+ * marks the failure and moves on, so a transient error cannot trap the
+ * card repainting the same broken URL. */
+const failedPosters = new Set<string>();
+
+function posterKey(video: ArticleVideo): string {
+    return `${video.provider}:${video.id ?? video.embedUrl}`;
+}
+
+function failedPosterKey(video: ArticleVideo, index: number): string {
+    return `${posterKey(video)}:${index}`;
+}
+
+/** First usable poster at or after `preferred`, wrapping to earlier ones.
+ * Returns posters.length when every candidate has failed. */
+function firstUsablePosterIndex(video: ArticleVideo, preferred: number): number {
+    const count = video.posters.length;
+    if (count === 0) return 0;
+    const start = Math.max(0, Math.min(preferred, count - 1));
+    for (let index = start; index < count; index += 1) {
+        if (!failedPosters.has(failedPosterKey(video, index))) return index;
+    }
+    for (let index = 0; index < start; index += 1) {
+        if (!failedPosters.has(failedPosterKey(video, index))) return index;
+    }
+    return count;
+}
+
 export type VideoHeaderMode = 'preview' | 'embed';
 
 export class VideoHeader extends HTMLElement {
@@ -16,6 +48,7 @@ export class VideoHeader extends HTMLElement {
     }
     set video(v: ArticleVideo) {
         this._video = v;
+        this.posterIndex = firstUsablePosterIndex(v, resolvedPosterIndex.get(posterKey(v)) ?? 0);
         this.paint();
     }
     get videoTitle() {
@@ -41,12 +74,19 @@ export class VideoHeader extends HTMLElement {
     }
     private posterIndex = 0;
     private root: HTMLDivElement | null = null;
+    /** The preview img currently painted; load/error handlers for any other
+     * img are stale (a video swap replaced it) and must not mutate caches. */
+    private posterImg: HTMLImageElement | null = null;
 
     static get observedAttributes() {
         return ['mode', 'video-title', 'video-link'];
     }
 
     connectedCallback() {
+        if (this.root) {
+            this.paint();
+            return;
+        }
         const shadow = this.attachShadow({ mode: 'open' });
         const style = document.createElement('style');
         style.textContent = styles;
@@ -67,9 +107,18 @@ export class VideoHeader extends HTMLElement {
     // property setters for .video, .videoTitle, .videoLink, .mode
     private stepPoster() {
         if (!this.video) return;
-        if (this.posterIndex < this.video.posters.length - 1) {
-            this.posterIndex += 1;
+        const video = this.video;
+        if (this.posterIndex >= video.posters.length) return;
+        // Mark this candidate failed before moving: at the last index the
+        // old code repainted the same URL, so a cached-but-now-broken poster
+        // looped error -> repaint -> error forever. Moving on (wrapping to
+        // earlier untried candidates) always terminates: each step shrinks
+        // the usable pool.
+        failedPosters.add(failedPosterKey(video, this.posterIndex));
+        if (resolvedPosterIndex.get(posterKey(video)) === this.posterIndex) {
+            resolvedPosterIndex.delete(posterKey(video));
         }
+        this.posterIndex = firstUsablePosterIndex(video, this.posterIndex + 1);
         this.paint();
     }
 
@@ -78,12 +127,18 @@ export class VideoHeader extends HTMLElement {
     }
 
     private onPosterLoad(img: HTMLImageElement) {
-        if (img && img.naturalWidth > 0 && img.naturalWidth < MIN_POSTER_WIDTH_PX) this.stepPoster();
+        if (!img || img.naturalWidth <= 0) return;
+        if (img.naturalWidth < MIN_POSTER_WIDTH_PX) {
+            this.stepPoster();
+            return;
+        }
+        if (this.video) resolvedPosterIndex.set(posterKey(this.video), this.posterIndex);
     }
 
     private paint() {
         if (!this.root || !this.video) return;
         this.root.replaceChildren();
+        this.posterImg = null;
         if (this.mode === 'embed') {
             this.renderPlayer();
         } else {
@@ -101,10 +156,25 @@ export class VideoHeader extends HTMLElement {
         img.setAttribute('role', 'button');
         img.setAttribute('aria-label', `Open ${this.videoTitle}`);
         const posterUrl = this.video.posters[this.posterIndex];
+        img.loading = 'lazy';
+        img.decoding = 'async';
         if (posterUrl) img.src = posterUrl;
         img.alt = this.videoTitle;
-        img.addEventListener('load', (e) => this.onPosterLoad(e.target as HTMLImageElement));
-        img.addEventListener('error', () => this.onPosterError());
+        this.posterImg = img;
+        const videoAtPaint = this.video;
+        const indexAtPaint = this.posterIndex;
+        const isCurrentPoster = (): boolean =>
+            this.posterImg === img && this._video === videoAtPaint && this.posterIndex === indexAtPaint;
+        img.addEventListener('load', (e) => {
+            // A load resolving after a video swap belongs to the old paint;
+            // acting on it would fail/pin the new video's current poster.
+            if (!isCurrentPoster()) return;
+            this.onPosterLoad(e.target as HTMLImageElement);
+        });
+        img.addEventListener('error', () => {
+            if (!isCurrentPoster()) return;
+            this.onPosterError();
+        });
         img.addEventListener('keydown', (event) => {
             if (event.key !== 'Enter' && event.key !== ' ') return;
             event.preventDefault();

@@ -135,7 +135,6 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
     library = new QueryController<Library>(this, () => ({
         queryKey: libraryKey,
         queryFn: () => fetchLibrary(),
-        refetchInterval: 60_000,
     }));
 
     constructor() {
