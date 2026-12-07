@@ -4,6 +4,9 @@ server:
 spring:
     application:
         name: calendar-sync-api
+    threads:
+        virtual:
+            enabled: true
     flyway:
         # Fresh database: V1 creates the schema, so no baseline dance.
         baseline-on-migrate: false

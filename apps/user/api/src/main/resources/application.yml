@@ -4,6 +4,9 @@ server:
 spring:
     application:
         name: user-api
+    threads:
+        virtual:
+            enabled: true
     jackson:
         default-property-inclusion: non_null
     jpa:

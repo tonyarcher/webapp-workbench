@@ -4,6 +4,9 @@ server:
 spring:
     application:
         name: times-up-api
+    threads:
+        virtual:
+            enabled: true
     flyway:
         # The database predates Flyway; baseline it instead of wiping pgdata.
         baseline-on-migrate: true
