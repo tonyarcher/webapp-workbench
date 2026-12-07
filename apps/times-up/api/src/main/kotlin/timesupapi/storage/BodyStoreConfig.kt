@@ -28,9 +28,6 @@ class BodyStoreConfig {
         config: BodyObjectStoreConfig,
     ): BodyStore = DbBodyStore(articles, bodies, objectClient, config)
 
-    @Bean
-    fun bodyReadThrough(store: BodyStore): BodyReadThrough = BodyReadThrough(store)
-
     @PreDestroy
     fun close() {
         try {
