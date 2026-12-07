@@ -36,6 +36,7 @@ interface TopicArticleRepo : JpaRepository<ArticleEntity, String> {
 
 interface ArticleTopicRepo : JpaRepository<ArticleTopicEntity, ArticleTopicId> {
     fun deleteByArticleId(articleId: String)
+    fun findByArticleId(articleId: String): List<ArticleTopicEntity>
 
     interface TopicRow {
         val articleId: String

@@ -44,7 +44,8 @@ class ProvenanceControllerTest {
         whenever(user.id).thenReturn(userId)
         whenever(articles.findById("a1")).thenReturn(Optional.of(article))
         whenever(subs.existsByUserIdAndFeedId(userId, feedId)).thenReturn(true)
-        whenever(service.load(article)).thenReturn(expected)
+        whenever(subs.findFeedIdsByUserId(userId)).thenReturn(listOf(feedId))
+        whenever(service.load(article, listOf(feedId))).thenReturn(expected)
 
         assertEquals(expected, controller.provenance("a1"))
     }

@@ -21,7 +21,7 @@ class ProvenanceController(
     fun provenance(@PathVariable articleId: String): ArticleProvenanceJson {
         val article = articles.findById(articleId).orElseThrow { notFound() }
         if (!subs.existsByUserIdAndFeedId(user.id, article.feedId)) throw notFound()
-        return service.load(article)
+        return service.load(article, subs.findFeedIdsByUserId(user.id))
     }
 
     private fun notFound() = ApiException(HttpStatus.NOT_FOUND, "Article not found")

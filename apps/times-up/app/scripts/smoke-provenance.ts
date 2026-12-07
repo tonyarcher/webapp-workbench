@@ -44,6 +44,21 @@ const sample: ArticleProvenance = {
         },
     ],
     figures: [],
+    entities: [{ key: 'author:Minister', kind: 'author', label: 'Minister' }],
+    otherSources: [
+        {
+            articleId: 'a2',
+            feedId: 'f2',
+            feedTitle: 'Second Paper',
+            sourceKind: 'rss',
+            connectorId: null,
+            connectorVersion: null,
+            fetchMode: null,
+            canonicalUrl: null,
+            sourceUrl: 'https://second.example/item',
+            fetchedAt: 1_700_000_000_001,
+        },
+    ],
 };
 shims['fetch'] = async (url: unknown) => {
     calls.push(String(url));
@@ -72,6 +87,11 @@ try {
     );
     assert(!markdown.includes('javascript:'), 'untrusted URLs never reach the export');
     assert(markdown.includes('No figures found.'), 'empty evidence groups are stated');
+    assert(markdown.includes('- Minister (`author:Minister`)'), 'export links the entity dossier');
+    assert(
+        markdown.includes('- Second Paper — https://second.example/item (`a2`)'),
+        'export lists the other source row',
+    );
 } finally {
     shims['fetch'] = realFetch;
     shims['window'] = realWindow;

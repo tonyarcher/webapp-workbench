@@ -1,4 +1,4 @@
-import type { ArticleProvenance, EvidenceItem } from '../../services/api-provenance';
+import type { ArticleProvenance, EvidenceItem, LinkedEntity, ProvenanceSource } from '../../services/api-provenance';
 import { formatNumberValue, parseNumbers } from '../../services/numbers';
 import type { Board } from '../../types';
 import { el } from './article-view-dom';
@@ -32,9 +32,38 @@ export function buildProvenance(host: ProvenanceHost): Node[] {
 
     const origin = data.source.sourceKind ?? data.source.connectorId;
     section.appendChild(el('p', 'provenance-source', `${data.source.feedTitle}${origin ? ` · ${origin}` : ''}`));
+    appendEntities(section, data.entities);
+    appendOtherSources(section, data.otherSources);
     appendList(section, host, 'Quotes', data.quotes, 'No quotes found for this article.');
     appendList(section, host, 'Figures', data.figures, 'No figures found for this article.');
     return [section];
+}
+
+/** Dossier links for this row. The key matches the M2 entity index. */
+function appendEntities(section: HTMLElement, entities: LinkedEntity[]): void {
+    if (entities.length === 0) return;
+    section.appendChild(el('h3', 'provenance-label', 'Linked entities'));
+    const list = el('ul', 'provenance-entities');
+    for (const entity of entities) {
+        const li = el('li', 'provenance-entity', entity.label);
+        li.dataset['entityKey'] = entity.key;
+        li.dataset['entityKind'] = entity.kind;
+        list.appendChild(li);
+    }
+    section.appendChild(list);
+}
+
+/** The same story from other subscribed feeds. */
+function appendOtherSources(section: HTMLElement, sources: ProvenanceSource[]): void {
+    if (sources.length === 0) return;
+    section.appendChild(el('h3', 'provenance-label', 'Also published by'));
+    const list = el('ul', 'provenance-others');
+    for (const source of sources) {
+        const li = el('li', 'provenance-other', source.feedTitle || source.feedId);
+        li.dataset['articleId'] = source.articleId;
+        list.appendChild(li);
+    }
+    section.appendChild(list);
 }
 
 function appendList(
