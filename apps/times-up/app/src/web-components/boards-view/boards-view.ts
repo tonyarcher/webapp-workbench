@@ -1,4 +1,3 @@
-import { fetchBoards } from '../../services/api';
 import {
     createBoard as createBoardMutation,
     renameBoard as renameBoardMutation,
@@ -11,6 +10,7 @@ import { fetchNewRowCount, resumeSession } from '../app-shell/sessions-capture';
 import { buildSessionsSection } from './boards-view-sessions';
 import type { Board } from '../../types';
 import styles from './boards-view.css?inline';
+import { boardsApi } from '../../services/api';
 
 export class BoardsView extends HTMLElement {
     private newTitle = '';
@@ -33,7 +33,7 @@ export class BoardsView extends HTMLElement {
 
     private async load() {
         try {
-            this.boards = await fetchBoards();
+            this.boards = await boardsApi.list();
         } catch {
             this.boards = [];
         }
