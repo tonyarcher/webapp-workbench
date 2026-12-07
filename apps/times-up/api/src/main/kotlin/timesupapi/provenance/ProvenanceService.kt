@@ -61,7 +61,9 @@ class ProvenanceService(
                 LinkedEntityJson("author:$author", "author", author),
             )
         }
-        val topicLinks = topics.findByArticleId(article.id).map { it.topicKey.removePrefix(TOPIC_PREFIX) }.distinct()
+        val topicLinks = topics.findByArticleId(article.id).map { it.topicKey.removePrefix(TOPIC_PREFIX) }
+            .filter { !it.startsWith("link:") && !it.contains("://") }
+            .distinct()
             .map { LinkedEntityJson("topic:$it", "topic", it) }
         return (authorLink + topicLinks).distinctBy { it.key }.take(MAX_LINKED_ENTITIES)
     }
