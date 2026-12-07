@@ -6,7 +6,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import timesupapi.storage.BodyObjectClient
 import timesupapi.storage.BodyObjectStoreConfig
-import timesupapi.storage.ObjectText
+import timesupapi.storage.GzipTextCodec
 import java.util.Optional
 import java.util.UUID
 
@@ -23,7 +23,7 @@ class ArticleExcerptServiceTest {
     fun readsTheFullExcerptFromTheStore() {
         val full = "x".repeat(4000)
         whenever(articles.findById("a1")).thenReturn(Optional.of(article("head", "rss/excerpts/k.txt.gz")))
-        whenever(client.get("rss/excerpts/k.txt.gz")).thenReturn(ObjectText.encode(full))
+        whenever(client.get("rss/excerpts/k.txt.gz")).thenReturn(GzipTextCodec.encode(full))
 
         val loaded = service.load("a1")
 

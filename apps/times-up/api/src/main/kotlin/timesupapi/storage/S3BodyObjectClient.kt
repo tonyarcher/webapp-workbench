@@ -19,7 +19,7 @@ class S3BodyObjectClient(private val s3: S3Client, private val bucket: String) :
             .bucket(bucket)
             .key(key)
             .contentType("text/html; charset=utf-8")
-            .also { builder -> if (ObjectText.isGzip(bytes)) builder.contentEncoding("gzip") }
+            .also { builder -> if (GzipTextCodec.isGzip(bytes)) builder.contentEncoding("gzip") }
             .build()
         s3.putObject(request, RequestBody.fromBytes(bytes))
     }

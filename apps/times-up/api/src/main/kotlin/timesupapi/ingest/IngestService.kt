@@ -28,7 +28,7 @@ import timesupapi.platform.sanitizeHtml
 import timesupapi.scrape.ScrapeCandidate
 import timesupapi.scrape.ScrapeExtraction
 import timesupapi.storage.BodyStore
-import timesupapi.storage.ObjectText
+import timesupapi.storage.GzipTextCodec
 import java.time.Instant
 import java.util.UUID
 
@@ -48,7 +48,7 @@ internal fun ArticleEntity.sameExcerpt(other: ArticleEntity): Boolean {
     val key = excerptKey
     if (key == null) return excerpt == other.excerpt
     if (key.endsWith(".txt.gz")) {
-        return key.substringAfterLast('/').removeSuffix(".txt.gz") == ObjectText.digestHex(other.excerpt ?: "")
+        return key.substringAfterLast('/').removeSuffix(".txt.gz") == GzipTextCodec.digestHex(other.excerpt ?: "")
     }
     return excerpt == (other.excerpt ?: "").take(excerpt?.length ?: 0)
 }
