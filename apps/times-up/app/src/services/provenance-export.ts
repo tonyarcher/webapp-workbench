@@ -22,6 +22,19 @@ export function provenanceToMarkdown(provenance: ArticleProvenance): string {
     }
     if (link) lines.push(`- Source: ${link}`);
     lines.push('');
+    if (provenance.entities.length > 0) {
+        lines.push('### Linked entities', '');
+        for (const entity of provenance.entities) lines.push(`- ${entity.label} (\`${entity.key}\`)`);
+        lines.push('');
+    }
+    if (provenance.otherSources.length > 0) {
+        lines.push('### Also published by', '');
+        for (const other of provenance.otherSources) {
+            const otherLink = safeHttpUrl(other.canonicalUrl) ?? safeHttpUrl(other.sourceUrl);
+            lines.push(`- ${other.feedTitle}${otherLink ? ` — ${otherLink}` : ''} (\`${other.articleId}\`)`);
+        }
+        lines.push('');
+    }
     lines.push('### Quotes', '');
     appendEvidence(lines, provenance.quotes, 'No quotes found.');
     lines.push('### Figures', '');

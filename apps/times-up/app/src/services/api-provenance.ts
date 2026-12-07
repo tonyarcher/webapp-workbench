@@ -22,11 +22,19 @@ export interface ProvenanceSource {
     fetchedAt: number;
 }
 
+export interface LinkedEntity {
+    key: string;
+    kind: string;
+    label: string;
+}
+
 export interface ArticleProvenance {
     articleId: string;
     source: ProvenanceSource;
     quotes: EvidenceItem[];
     figures: EvidenceItem[];
+    entities: LinkedEntity[];
+    otherSources: ProvenanceSource[];
 }
 
 /** Narrow provenance read for the open article. Never fetches a body. */

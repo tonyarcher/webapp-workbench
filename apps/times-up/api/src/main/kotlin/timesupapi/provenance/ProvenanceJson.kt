@@ -22,4 +22,9 @@ data class ArticleProvenanceJson(
     val source: SourceRowJson,
     val quotes: List<EvidenceJson> = emptyList(),
     val figures: List<EvidenceJson> = emptyList(),
+    val entities: List<LinkedEntityJson> = emptyList(),
+    val otherSources: List<SourceRowJson> = emptyList(),
 )
+
+/** An entity dossier this row links to. The key matches the M2 entity index. */
+data class LinkedEntityJson(val key: String, val kind: String, val label: String)

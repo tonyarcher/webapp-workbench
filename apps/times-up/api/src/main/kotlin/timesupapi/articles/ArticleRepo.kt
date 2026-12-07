@@ -77,6 +77,7 @@ interface ArticleRepo :
     fun findByFeedIdAndGuid(feedId: UUID, guid: String): ArticleEntity?
     fun findByFeedIdOrderByPublishedAtDesc(feedId: UUID, page: Pageable): List<ArticleEntity>
     fun findByFeedIdAndNormLink(feedId: UUID, normLink: String): ArticleEntity?
+    fun findByNormLinkAndFeedIdIn(normLink: String, feedIds: Collection<UUID>): List<ArticleEntity>
     fun findByFeedIdIn(feedIds: Collection<UUID>): List<ArticleEntity>
     fun findByFeedIdInAndPublishedAtGreaterThanEqualOrderByPublishedAtDesc(
         feedIds: Collection<UUID>,

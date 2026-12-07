@@ -24,6 +24,8 @@ function provenance(): ArticleProvenance {
         },
         quotes: [quote],
         figures: [figure],
+        entities: [{ key: 'author:Ada', kind: 'author', label: 'Ada' }],
+        otherSources: [],
     };
 }
 
@@ -61,6 +63,25 @@ describe('article-view provenance pinning', () => {
         expect(pins.length).to.equal(2);
         expect(pins[0]?.getAttribute('aria-label')).to.equal('Pin this quote to a board');
         expect(pins[1]?.getAttribute('aria-label')).to.equal('Pin this figure to a board');
+        wrap.remove();
+    });
+
+    it('renders linked entities with their dossier keys', () => {
+        const wrap = render(stubHost());
+        const entity = wrap.querySelector('.provenance-entity');
+        expect(entity?.textContent).to.equal('Ada');
+        expect((entity as HTMLElement).dataset['entityKey']).to.equal('author:Ada');
+        expect(wrap.querySelector('.provenance-others')).to.equal(null);
+        wrap.remove();
+    });
+
+    it('renders other source rows for the same story', () => {
+        const data = provenance();
+        data.otherSources = [{ ...data.source, articleId: 'a2', feedTitle: 'Other Paper' }];
+        const wrap = render(stubHost({ provenance: data }));
+        const other = wrap.querySelector('.provenance-other');
+        expect(other?.textContent).to.equal('Other Paper');
+        expect((other as HTMLElement).dataset['articleId']).to.equal('a2');
         wrap.remove();
     });
 
