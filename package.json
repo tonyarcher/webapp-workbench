@@ -46,12 +46,12 @@
         "node": ">=24"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.9",
-        "oxlint": "^1.90.0",
-        "oxlint-tsgolint": "^7.0.2005",
-        "prettier": "^3.9.10",
-        "ttsc": "^0.36.4",
+        "@biomejs/biome": "2.6.10",
+        "oxlint": "^1.96.0",
+        "oxlint-tsgolint": "^7.0.2009",
+        "prettier": "^3.10.2",
+        "ttsc": "^0.39.3",
         "typescript": "~7.0.2",
-        "vite": "^8.3.8"
+        "vite": "^8.4.1"
     }
 }

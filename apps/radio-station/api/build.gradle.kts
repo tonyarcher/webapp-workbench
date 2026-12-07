@@ -66,7 +66,7 @@ configurations.all {
         if (requested.group == "org.jetbrains.kotlinx" &&
             requested.name.startsWith("kotlinx-serialization")
         ) {
-            useVersion("1.12.0")
+            useVersion("1.13.0")
         }
     }
 }
@@ -80,7 +80,7 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.postgresql:postgresql")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")

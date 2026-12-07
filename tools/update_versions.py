@@ -1,22 +1,11 @@
-"""Update project version pins to latest, on demand.
+"""Update version pins. Dry-run by default.
 
-Run: python tools/update_versions.py [--apply] [--apply-typescript] [--apply-actions]
-
-Dry-run by default: prints current and latest versions across the project
-(CI Python linters, Gradle wrapper, TypeScript pins, GitHub Actions) and
-changes nothing. '--apply' writes the Python linter pins in
-'.github/workflows/ci.yml' and the Gradle wrapper version. TypeScript and
-Actions majors are report-only unless '--apply-typescript' /
-'--apply-actions' is also passed, because both need a build/test pass
-before they are safe to land.
-
-Network: PyPI, the npm registry, services.gradle.org, and (for Actions)
-the GitHub API. 'GITHUB_TOKEN' is used when set, for API rate limits,
-and is only sent to api.github.com. Verify afterwards:
-'python tools/verify.py --changed', plus the affected workspace tests
-for TypeScript or Actions changes.
-
-Only stdlib is used (argparse, json, os, re, urllib).
+Run: python tools/update_versions.py [--apply] [--type T...] [--project P...]
+Types: python, gradle-wrapper, typescript, actions, docker, npm, ci (default: all).
+Projects: apps.json ids plus 'root' (default: all).
+Apply: --apply (python+gradle), --apply-typescript/actions/docker/npm/ci/all.
+Network: PyPI, npm, Gradle services, Docker Hub, nodejs.org, GitHub API.
+Only stdlib is used.
 """
 
 from __future__ import annotations
@@ -25,8 +14,9 @@ import argparse
 import json
 import os
 import re
+import urllib.error
 import urllib.request
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
@@ -35,6 +25,17 @@ CI_WORKFLOW = ".github/workflows/ci.yml"
 GRADLE_PROPERTIES = "gradle/wrapper/gradle-wrapper.properties"
 PYTHON_PACKAGES = ("ruff", "ty", "yamllint", "sqlfluff")
 USER_AGENT = "webapp-workbench-update-versions"
+
+ALL_TYPES = (
+    "python",
+    "gradle-wrapper",
+    "typescript",
+    "actions",
+    "docker",
+    "npm",
+    "ci",
+    "gradle",
+)
 
 
 def fetch_text(url: str) -> str:
@@ -63,40 +64,15 @@ def string_field(data: Mapping[str, object], key: str) -> str:
     return value
 
 
+# --- python (CI pip pins) -------------------------------------------------
+
+
 def latest_pypi(package: str) -> str:
     """Latest release version of a package on PyPI."""
     info = fetch_json(f"https://pypi.org/pypi/{package}/json").get("info")
     if not isinstance(info, dict):
         raise TypeError(f"missing or non-object field 'info' for {package}")
     return string_field(cast("dict[str, object]", info), "version")
-
-
-def latest_gradle() -> str:
-    """Latest stable Gradle version."""
-    return string_field(
-        fetch_json("https://services.gradle.org/versions/current"), "version"
-    )
-
-
-def latest_typescript() -> str:
-    """Latest typescript version on the npm registry."""
-    data = fetch_json("https://registry.npmjs.org/typescript/latest")
-    return string_field(data, "version")
-
-
-def latest_action_major(repo: str) -> int:
-    """Latest major version of a GitHub Action, from its newest release tag.
-
-    Nested refs (gradle/actions/setup-gradle) release from the repo named by
-    the first two path segments; the rest is the action directory inside it.
-    """
-    api_repo = "/".join(repo.split("/")[:2])
-    url = f"https://api.github.com/repos/{api_repo}/releases/latest"
-    tag = string_field(fetch_json(url), "tag_name")
-    match = re.match(r"v(\d+)", tag)
-    if match is None:
-        raise ValueError(f"unparsable release tag for {repo}: {tag!r}")
-    return int(match.group(1))
 
 
 def ci_python_pins(text: str) -> dict[str, str]:
@@ -120,6 +96,31 @@ def replace_ci_pins(text: str, versions: Mapping[str, str]) -> str:
             )
         lines[index] = line
     return "".join(lines)
+
+
+def bump_python_pins(root: Path, apply: bool) -> list[str]:
+    """Report (and optionally write) latest CI Python linter pins."""
+    path = root / CI_WORKFLOW
+    text = path.read_text(encoding="utf-8")
+    current = ci_python_pins(text)
+    latest = {package: latest_pypi(package) for package in PYTHON_PACKAGES}
+    lines = [
+        f"python {pkg}: {current.get(pkg, '-')} -> {latest[pkg]}"
+        for pkg in PYTHON_PACKAGES
+    ]
+    if apply:
+        path.write_text(replace_ci_pins(text, latest), encoding="utf-8", newline="\n")
+    return lines
+
+
+# --- gradle wrapper -------------------------------------------------------
+
+
+def latest_gradle() -> str:
+    """Latest stable Gradle version."""
+    return string_field(
+        fetch_json("https://services.gradle.org/versions/current"), "version"
+    )
 
 
 def gradle_version(text: str) -> str:
@@ -148,6 +149,30 @@ def gradle_sha256(version: str) -> str:
     """Published SHA-256 for a Gradle binary distribution."""
     url = f"https://services.gradle.org/distributions/gradle-{version}-bin.zip.sha256"
     return fetch_text(url).strip()
+
+
+def bump_gradle(root: Path, apply: bool) -> list[str]:
+    """Report (and optionally write) the latest Gradle wrapper version."""
+    path = root / GRADLE_PROPERTIES
+    text = path.read_text(encoding="utf-8")
+    current = gradle_version(text)
+    latest = latest_gradle()
+    lines = [f"gradle-wrapper: {current} -> {latest}"]
+    if apply and latest != current:
+        updated = replace_gradle_version(text, latest)
+        if "distributionSha256sum=" in updated:
+            updated = replace_gradle_sha(updated, gradle_sha256(latest))
+        path.write_text(updated, encoding="utf-8", newline="\n")
+    return lines
+
+
+# --- typescript -----------------------------------------------------------
+
+
+def latest_typescript() -> str:
+    """Latest typescript version on the npm registry."""
+    data = fetch_json("https://registry.npmjs.org/typescript/latest")
+    return string_field(data, "version")
 
 
 def typescript_package_files(root: Path) -> list[Path]:
@@ -179,58 +204,13 @@ def rewrite_typescript(text: str, version: str) -> tuple[str, int]:
     return pattern.subn(repl, text)
 
 
-def action_refs(text: str) -> list[tuple[str, int]]:
-    """Unique (repo, major) pairs from uses: lines, first-seen order."""
-    seen: dict[str, int] = {}
-    pattern = r"uses:\s*([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+)@v(\d+)"
-    for match in re.finditer(pattern, text):
-        seen.setdefault(match.group(1), int(match.group(2)))
-    return list(seen.items())
-
-
-def replace_action_refs(text: str, majors: Mapping[str, int]) -> str:
-    """Rewrite uses: refs to the given majors."""
-    for repo, major in majors.items():
-        pattern = rf"(uses:\s*{re.escape(repo)})@v\d+"
-        text = re.sub(pattern, rf"\g<1>@v{major}", text)
-    return text
-
-
-def bump_python_pins(root: Path, apply: bool) -> list[str]:
-    """Report (and optionally write) latest CI Python linter pins."""
-    path = root / CI_WORKFLOW
-    text = path.read_text(encoding="utf-8")
-    current = ci_python_pins(text)
-    latest = {package: latest_pypi(package) for package in PYTHON_PACKAGES}
-    lines = [
-        f"python {pkg}: {current.get(pkg, '-')} -> {latest[pkg]}"
-        for pkg in PYTHON_PACKAGES
-    ]
-    if apply:
-        path.write_text(replace_ci_pins(text, latest), encoding="utf-8", newline="\n")
-    return lines
-
-
-def bump_gradle(root: Path, apply: bool) -> list[str]:
-    """Report (and optionally write) the latest Gradle wrapper version."""
-    path = root / GRADLE_PROPERTIES
-    text = path.read_text(encoding="utf-8")
-    current = gradle_version(text)
-    latest = latest_gradle()
-    lines = [f"gradle (wrapper): {current} -> {latest}"]
-    if apply and latest != current:
-        updated = replace_gradle_version(text, latest)
-        if "distributionSha256sum=" in updated:
-            updated = replace_gradle_sha(updated, gradle_sha256(latest))
-        path.write_text(updated, encoding="utf-8", newline="\n")
-    return lines
-
-
-def bump_typescript(root: Path, apply: bool) -> list[str]:
+def bump_typescript(
+    root: Path, apply: bool, files: Sequence[Path] | None = None
+) -> list[str]:
     """Report (and optionally write) latest TypeScript pins per package.json."""
     latest = latest_typescript()
     lines: list[str] = []
-    for path in typescript_package_files(root):
+    for path in files or typescript_package_files(root):
         text = path.read_text(encoding="utf-8")
         updated, count = rewrite_typescript(text, latest)
         if not count:
@@ -242,46 +222,242 @@ def bump_typescript(root: Path, apply: bool) -> list[str]:
     return lines or [f"typescript: not pinned (latest {latest})"]
 
 
-def bump_actions(root: Path, apply: bool) -> list[str]:
-    """Report (and optionally write) latest GitHub Actions majors in ci.yml."""
+# --- split-out helpers (docker/npm/ci/project mapping) --------------------
+import sys as _sys  # noqa: E402
+
+_sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tools import update_versions_bumps as _bumps  # noqa: E402
+from tools import update_versions_gradle as _gradle  # noqa: E402
+
+_image_refs_in_text = _bumps._image_refs_in_text
+_app_dir_hints = _bumps._app_dir_hints
+_parse_tag = _bumps._parse_tag
+app_ids = _bumps.app_ids
+bump_docker = _bumps.bump_docker
+_apply_docker = _gradle._apply_docker
+bump_npm = _bumps.bump_npm
+bump_gradle_deps = _gradle.bump_gradle_deps
+gradle_build_files = _gradle.gradle_build_files
+action_refs = _bumps.action_refs
+bump_actions = _bumps.bump_actions
+latest_action_major = _bumps.latest_action_major
+replace_action_refs = _bumps.replace_action_refs
+latest_docker_tag = _bumps.latest_docker_tag
+latest_npm = _bumps.latest_npm
+load_apps = _bumps.load_apps
+project_compose = _bumps.project_compose
+project_dockerfiles = _bumps.project_dockerfiles
+project_package_files = _bumps.project_package_files
+replace_image_tag = _bumps.replace_image_tag
+selected_projects = _bumps.selected_projects
+selected_types = _bumps.selected_types
+workspace_package_jsons = _bumps.workspace_package_jsons
+
+
+def _wants(projects: set[str] | None, name: str) -> bool:
+    """Whether a named global/root scope is selected."""
+    return projects is None or name in projects
+
+
+def latest_node_lts_major() -> str:
+    """Latest Node LTS major version number as a string."""
+    raw = fetch_text("https://nodejs.org/dist/index.json")
+    items = json.loads(raw)
+    if not isinstance(items, list):
+        raise TypeError("node index: expected list")
+    for item in items:
+        if isinstance(item, dict) and item.get("lts"):
+            v = item.get("version")
+            if isinstance(v, str):
+                m = re.match(r"v(\d+)", v)
+                if m:
+                    return m.group(1)
+    raise ValueError("no LTS node version found")
+
+
+def _fetch_json_list(url: str) -> list[object]:
+    headers = {"User-Agent": USER_AGENT}
+    token = os.environ.get("GITHUB_TOKEN", "")
+    if token and url.startswith("https://api.github.com/"):
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(request) as response:
+        data = json.load(response)
+    if not isinstance(data, list):
+        raise TypeError("expected JSON list")
+    return data
+
+
+def latest_python_version() -> str:
+    """Latest stable CPython major.minor."""
+    items = _fetch_json_list(
+        "https://api.github.com/repos/python/cpython/tags?per_page=50"
+    )
+    best: tuple[int, int] | None = None
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        name = item.get("name")
+        if not isinstance(name, str):
+            continue
+        m = re.match(r"^v(\d+)\.(\d+)\.(\d+)$", name)
+        if not m:
+            continue
+        major, minor, _patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if major < 3:
+            continue
+        cand = (major, minor)
+        if best is None or cand > best:
+            best = cand
+    if best is None:
+        raise ValueError("no stable python tag found")
+    return f"{best[0]}.{best[1]}"
+
+
+def bump_ci_tools(root: Path, apply: bool) -> list[str]:
+    """Report (and optionally write) CI tool versions (node/java/python)."""
     path = root / CI_WORKFLOW
     text = path.read_text(encoding="utf-8")
-    refs = action_refs(text)
-    majors = {repo: latest_action_major(repo) for repo, _ in refs}
-    lines = [f"actions {repo}: v{major} -> v{majors[repo]}" for repo, major in refs]
-    if apply:
-        path.write_text(
-            replace_action_refs(text, majors), encoding="utf-8", newline="\n"
-        )
+    lines: list[str] = []
+    updated = text
+
+    # Node
+    try:
+        node_latest = latest_node_lts_major()
+        for m in re.finditer(r'(node-version:\s*"?)(\d+)("?)', text):
+            current = m.group(2)
+            lines.append(f"ci node-version: {current} -> {node_latest}")
+            if apply and current != node_latest:
+                updated = re.sub(
+                    r'(node-version:\s*"?)\d+("?)',
+                    rf"\g<1>{node_latest}\2",
+                    updated,
+                )
+            break
+    except (urllib.error.URLError, OSError, ValueError, TimeoutError) as e:
+        for m in re.finditer(r'(node-version:\s*"?)(\d+)("?)', text):
+            lines.append(f"ci node-version: {m.group(2)} -> (error: {e})")
+            break
+
+    # Python
+    try:
+        py_latest = latest_python_version()
+        for m in re.finditer(r'(python-version:\s*")([^"]+)(")', text):
+            current = m.group(2)
+            lines.append(f"ci python-version: {current} -> {py_latest}")
+            if apply and current != py_latest:
+                updated = re.sub(
+                    r'(python-version:\s*")[^"]+(")',
+                    rf"\g<1>{py_latest}\2",
+                    updated,
+                )
+            break
+    except (urllib.error.URLError, OSError, ValueError, TimeoutError) as e:
+        for m in re.finditer(r'(python-version:\s*")([^"]+)(")', text):
+            lines.append(f"ci python-version: {m.group(2)} -> (error: {e})")
+            break
+
+    # Java (Temurin)
+    try:
+        java_latest = _latest_java_temurin()
+        for m in re.finditer(r'(java-version:\s*")([^"]+)(")', text):
+            current = m.group(2)
+            lines.append(f"ci java-version: {current} -> {java_latest}")
+            if apply and current != java_latest:
+                updated = re.sub(
+                    r'(java-version:\s*")[^"]+(")', rf"\g<1>{java_latest}\2", updated
+                )
+            break
+    except (urllib.error.URLError, OSError, ValueError, TimeoutError) as e:
+        for m in re.finditer(r'(java-version:\s*")([^"]+)(")', text):
+            lines.append(f"ci java-version: {m.group(2)} -> (error: {e})")
+            break
+
+    if apply and updated != text:
+        path.write_text(updated, encoding="utf-8", newline="\n")
     return lines
+
+
+def _latest_java_temurin() -> str:
+    """Latest available Temurin JDK feature version (best effort)."""
+    data = fetch_json("https://api.adoptium.net/v3/info/available_releases")
+    # returns available_releases + most_recent_feature_release
+    val = data.get("most_recent_feature_release")
+    if isinstance(val, int):
+        return str(val)
+    if isinstance(val, float):
+        return str(int(val))
+    available = data.get("available_releases")
+    if isinstance(available, list) and available:
+        nums = [int(x) for x in available if isinstance(x, (int, float))]
+        if nums:
+            return str(max(nums))
+    raise ValueError("could not determine latest temurin release")
+
+
+def _run_type(root: Path, projects: set[str] | None, kind: str, do: bool) -> list[str]:
+    global_types = {
+        "python": lambda: bump_python_pins(root, do),
+        "gradle-wrapper": lambda: bump_gradle(root, do),
+        "actions": lambda: bump_actions(root, do),
+        "ci": lambda: bump_ci_tools(root, do),
+    }
+    if kind in global_types:
+        if _wants(projects, "root"):
+            return global_types[kind]()
+        return [f"{kind}: skipped (global; select 'root')"]
+    if kind == "docker":
+        return _apply_docker(root, projects, do)
+    if kind == "gradle":
+        if projects is not None and projects == {"root"}:
+            return ["gradle: select an app project (or omit --project)"]
+        return bump_gradle_deps(root, do, projects)
+    files = project_package_files(root, projects)
+    if not files:
+        return [f"{kind}: no matching package.json files"]
+    if kind == "typescript":
+        return bump_typescript(root, do, files=files)
+    return bump_npm(root, do, files=files)
 
 
 def main(argv: list[str] | None = None) -> int:
     """Print current -> latest per section; write only with --apply flags."""
-    parser = argparse.ArgumentParser(
-        description="Update project version pins to latest."
-    )
+    parser = argparse.ArgumentParser(description="Update project version pins.")
+    parser.add_argument("--apply", action="store_true", help="write python + gradle")
+    parser.add_argument("--apply-typescript", action="store_true")
+    parser.add_argument("--apply-actions", action="store_true")
+    parser.add_argument("--apply-docker", action="store_true")
+    parser.add_argument("--apply-npm", action="store_true")
+    parser.add_argument("--apply-ci", action="store_true")
+    parser.add_argument("--apply-gradle", action="store_true")
+    parser.add_argument("--apply-all", action="store_true")
+    parser.add_argument("--type", action="append", dest="types", help="types to check")
     parser.add_argument(
-        "--apply", action="store_true", help="write Python pins and Gradle wrapper"
-    )
-    parser.add_argument(
-        "--apply-typescript", action="store_true", help="also write TypeScript pins"
-    )
-    parser.add_argument(
-        "--apply-actions", action="store_true", help="also write Actions majors"
+        "--project", action="append", dest="projects", help="app ids/root"
     )
     args = parser.parse_args(argv)
-    lines = [
-        *bump_python_pins(ROOT, args.apply),
-        *bump_gradle(ROOT, args.apply),
-        *bump_typescript(ROOT, args.apply_typescript),
-        *bump_actions(ROOT, args.apply_actions),
-    ]
+
+    types = selected_types(args.types)
+    projects = selected_projects(ROOT, args.projects)
+    a = args.apply_all
+    flags = {
+        "python": args.apply or a,
+        "gradle-wrapper": args.apply or a,
+        "typescript": args.apply_typescript or a,
+        "actions": args.apply_actions or a,
+        "docker": args.apply_docker or a,
+        "npm": args.apply_npm or a,
+        "ci": args.apply_ci or a,
+        "gradle": args.apply_gradle or a,
+    }
+    lines: list[str] = []
+    for kind in types:
+        lines.extend(_run_type(ROOT, projects, kind, flags[kind]))
     print("\n".join(lines))
-    if args.apply or args.apply_typescript or args.apply_actions:
+    if any(flags[k] for k in types):
         print("\nApplied. Verify with: python tools/verify.py --changed")
     else:
-        print("\nDry run. Re-run with --apply to write Python/Gradle pins.")
+        print("\nDry run. Re-run with --apply / --apply-<type> to write.")
     return 0
 
 

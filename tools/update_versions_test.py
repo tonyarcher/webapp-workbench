@@ -114,5 +114,173 @@ class ActionsTest(unittest.TestCase):
         self.assertIn("actions/checkout@v7", updated)
 
 
+class TypeAndProjectSelectionTest(unittest.TestCase):
+    def test_selected_types_default_all(self) -> None:
+        self.assertEqual(
+            update_versions.selected_types(None), list(update_versions.ALL_TYPES)
+        )
+
+    def test_selected_types_comma_and_dedupe(self) -> None:
+        self.assertEqual(
+            update_versions.selected_types(["python,docker", "python"]),
+            ["python", "docker"],
+        )
+
+    def test_selected_types_unknown_raises(self) -> None:
+        with self.assertRaises(SystemExit):
+            update_versions.selected_types(["bogus"])
+
+    def test_app_ids_include_root(self) -> None:
+        ids = update_versions.app_ids(update_versions.ROOT)
+        self.assertIn("root", ids)
+        self.assertIn("times-up", ids)
+        self.assertIn("times-up-api", ids)
+
+    def test_selected_projects_default_none(self) -> None:
+        self.assertIsNone(update_versions.selected_projects(update_versions.ROOT, None))
+
+    def test_selected_projects_unknown_raises(self) -> None:
+        with self.assertRaises(SystemExit):
+            update_versions.selected_projects(update_versions.ROOT, ["nope"])
+
+    def test_selected_projects_comma(self) -> None:
+        self.assertEqual(
+            update_versions.selected_projects(
+                update_versions.ROOT, ["times-up,times-up-api"]
+            ),
+            {"times-up", "times-up-api"},
+        )
+
+
+class DockerTagTest(unittest.TestCase):
+    def test_parse_tag(self) -> None:
+        self.assertEqual(
+            update_versions._parse_tag("1.30.5-alpine"), ("", (1, 30, 5), "-alpine")
+        )
+        self.assertEqual(update_versions._parse_tag("v1.20.0"), ("v", (1, 20, 0), ""))
+        self.assertEqual(
+            update_versions._parse_tag("18-alpine"), ("", (18,), "-alpine")
+        )
+        self.assertEqual(update_versions._parse_tag("latest"), ("", (), "latest"))
+
+    def test_image_refs_in_text(self) -> None:
+        text = "FROM nginx:1.30.5-alpine\nCOPY x y\nFROM eclipse-temurin:27-jre AS x\n"
+        refs = update_versions._image_refs_in_text(text)
+        self.assertEqual(refs[0][1:], ("nginx", "1.30.5-alpine"))
+        self.assertEqual(refs[1][1:], ("eclipse-temurin", "27-jre"))
+
+    def test_replace_image_tag(self) -> None:
+        text = "FROM nginx:1.30.5-alpine\nimage: nginx:1.30.5-alpine\n"
+        out = update_versions.replace_image_tag(
+            text, "nginx", "1.30.5-alpine", "1.30.6-alpine"
+        )
+        self.assertEqual(out, "FROM nginx:1.30.6-alpine\nimage: nginx:1.30.6-alpine\n")
+
+    def test_latest_docker_tag_picks_highest_matching(self) -> None:
+        payload = {
+            "results": [
+                {"name": "1.30.6-alpine"},
+                {"name": "1.31.0-alpine"},
+                {"name": "1.31.0"},
+                {"name": "2.0.0-alpine"},
+                {"name": "latest"},
+            ],
+            "next": None,
+        }
+        with mock.patch.object(update_versions, "fetch_json", return_value=payload):
+            # same component count (3) and same suffix; stays in same major and same
+            # even/odd minor lane (1.30.x stable does not jump to 1.31.x mainline).
+            self.assertEqual(
+                update_versions.latest_docker_tag("nginx", "1.30.5-alpine"),
+                "1.30.6-alpine",
+            )
+
+    def test_latest_docker_tag_keeps_major_shape(self) -> None:
+        payload = {
+            "results": [{"name": "28-jre"}, {"name": "27.0.1-jre"}, {"name": "latest"}],
+            "next": None,
+        }
+        with mock.patch.object(update_versions, "fetch_json", return_value=payload):
+            # 27-jre has 1 numeric component, so only 28-jre matches shape; but major
+            # jumps are blocked for safety.
+            self.assertEqual(
+                update_versions.latest_docker_tag("eclipse-temurin", "27-jre"),
+                "27-jre",
+            )
+
+    def test_latest_docker_tag_blocks_major_jump(self) -> None:
+        payload = {
+            "results": [
+                {"name": "19-alpine"},
+                {"name": "18.1-alpine"},
+                {"name": "latest"},
+            ],
+            "next": None,
+        }
+        with mock.patch.object(update_versions, "fetch_json", return_value=payload):
+            self.assertEqual(
+                update_versions.latest_docker_tag("postgres", "18-alpine"),
+                "18-alpine",
+            )
+
+
+class NpmBumpTest(unittest.TestCase):
+    def test_bump_npm_reports_and_applies(self) -> None:
+        import json
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "apps.json").write_text('{"apps":[]}', encoding="utf-8")
+            pkg = root / "package.json"
+            pkg.write_text(
+                json.dumps(
+                    {
+                        "name": "x",
+                        "devDependencies": {
+                            "left-pad": "~1.0.0",
+                            "local": "workspace:*",
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with mock.patch.object(update_versions, "latest_npm", return_value="1.2.0"):
+                lines = update_versions.bump_npm(root, apply=False, files=[pkg])
+            self.assertTrue(
+                any("left-pad" in line and "1.2.0" in line for line in lines)
+            )
+            # workspace:* untouched
+            self.assertFalse(any("local" in line for line in lines))
+            # apply
+            with mock.patch.object(update_versions, "latest_npm", return_value="1.2.0"):
+                update_versions.bump_npm(root, apply=True, files=[pkg])
+            data = json.loads(pkg.read_text(encoding="utf-8"))
+            self.assertEqual(data["devDependencies"]["left-pad"], "~1.2.0")
+            self.assertEqual(data["devDependencies"]["local"], "workspace:*")
+
+
+class ProjectMappingTest(unittest.TestCase):
+    def test_project_dockerfiles_filters_by_project(self) -> None:
+        # use real repo layout
+        root = update_versions.ROOT
+        files = update_versions.project_dockerfiles(root, {"times-up-api"})
+        names = [p.as_posix() for p in files]
+        self.assertTrue(
+            any(n.endswith("deploy/times-up-api/Dockerfile") for n in names)
+        )
+        self.assertFalse(any(n.endswith("deploy/radio-api/Dockerfile") for n in names))
+
+    def test_project_dockerfiles_root_includes_shared(self) -> None:
+        root = update_versions.ROOT
+        files = update_versions.project_dockerfiles(root, {"root"})
+        names = [p.as_posix() for p in files]
+        self.assertTrue(any(n.endswith("deploy/gateway/Dockerfile") for n in names))
+        self.assertFalse(
+            any(n.endswith("deploy/times-up-api/Dockerfile") for n in names)
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

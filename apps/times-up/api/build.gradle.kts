@@ -66,7 +66,7 @@ configurations.all {
         if (requested.group == "org.jetbrains.kotlinx" &&
             requested.name.startsWith("kotlinx-serialization")
         ) {
-            useVersion("1.12.0")
+            useVersion("1.13.0")
         }
     }
 }
@@ -85,14 +85,14 @@ dependencies {
     // Jackson 2 ObjectMapper, so keep this module on the managed BOM line.
     implementation("org.springframework.boot:spring-boot-jackson2")
     implementation("tools.jackson.module:jackson-module-kotlin")
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.postgresql:postgresql")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.jsoup:jsoup:1.24.1")
     // Web Push (F3/F1) is implemented on JDK crypto + HTTP in timesupapi.push.
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
-    implementation(platform("software.amazon.awssdk:bom:2.31.77"))
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation(platform("software.amazon.awssdk:bom:2.60.0"))
     implementation("software.amazon.awssdk:s3")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")

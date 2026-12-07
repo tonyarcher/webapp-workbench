@@ -68,7 +68,7 @@ configurations.all {
         if (requested.group == "org.jetbrains.kotlinx" &&
             requested.name.startsWith("kotlinx-serialization")
         ) {
-            useVersion("1.12.0")
+            useVersion("1.13.0")
         }
     }
 }
@@ -85,16 +85,16 @@ dependencies {
     // Jackson 2 ObjectMapper, so keep this module on the managed BOM line.
     implementation("org.springframework.boot:spring-boot-jackson2")
     implementation("tools.jackson.module:jackson-module-kotlin")
-    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.postgresql:postgresql")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("com.password4j:password4j:1.8.4")
     implementation("com.eatthepath:java-otp:1.0.0")
     implementation("commons-codec:commons-codec")
     implementation("com.yubico:webauthn-server-core:2.10.1")
-    implementation("com.nimbusds:nimbus-jose-jwt:10.10")
+    implementation("com.nimbusds:nimbus-jose-jwt:10.11")
     // Floor if a transitive reintroduces Bouncy Castle. webauthn 2.10 does not pull it.
     constraints {
         implementation("org.bouncycastle:bcprov-jdk18on:1.87")

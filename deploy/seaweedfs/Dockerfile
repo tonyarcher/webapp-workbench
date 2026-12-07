@@ -3,6 +3,6 @@
 # remote daemon cannot see host bind mounts: the entrypoint is COPYed into the
 # image rather than mounted. The entrypoint renders the s3.json identity from
 # env at start, so the secret never lands in an image layer.
-FROM chrislusf/seaweedfs:4.48
+FROM chrislusf/seaweedfs:4.56
 COPY seaweedfs/entrypoint.sh /usr/local/bin/seaweedfs-entrypoint.sh
 ENTRYPOINT ["/usr/local/bin/seaweedfs-entrypoint.sh"]

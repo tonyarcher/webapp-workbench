@@ -1,9 +1,7 @@
 name: CI
 
-# Pinned to ubuntu-24.04 rather than ubuntu-latest. The `latest` label is
-# scheduled to move to Ubuntu 26, and an OS change under a green workflow is
-# exactly the kind of surprise that should arrive as a commit rather than as a
-# surprise. Move to ubuntu-26.04 deliberately, once it has been exercised.
+# Pinned to ubuntu-26.04 rather than ubuntu-latest so an OS change arrives as a
+# deliberate commit, not a surprise when the `latest` label moves.
 
 on:
     push:
@@ -24,7 +22,7 @@ permissions:
 jobs:
     web:
         name: Web (typecheck and tests)
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         steps:
             - uses: actions/checkout@v7
               with:
@@ -37,7 +35,7 @@ jobs:
                   fetch-depth: 0
             - uses: actions/setup-node@v7
               with:
-                  node-version: 24
+                  node-version: 26
                   cache: npm
             - run: npm ci
             # npm ci installs the Playwright package but not its browser binaries, and
@@ -60,7 +58,7 @@ jobs:
 
     a11y:
         name: A11y (${{ matrix.name }})
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         strategy:
             # Audits are grouped to avoid repeating npm ci and Playwright setup for
             # every app. Each app still boots its own dev server on its own port,
@@ -80,7 +78,7 @@ jobs:
             - uses: actions/checkout@v7
             - uses: actions/setup-node@v7
               with:
-                  node-version: 24
+                  node-version: 26
                   cache: npm
             - run: npm ci
             # Cache the downloaded browser binaries to avoid re-fetching them on every
@@ -111,14 +109,14 @@ jobs:
 
     jvm:
         name: JVM (tests, detekt, coverage)
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         steps:
             - uses: actions/checkout@v7
             - uses: actions/setup-java@v6
               with:
                   # Matches the toolchain the API modules compile against.
                   distribution: temurin
-                  java-version: "26"
+                  java-version: "27"
             - uses: gradle/actions/setup-gradle@v6
             # checkAll runs tests, detekt and the Jacoco line and branch gates for all
             # five APIs.
@@ -153,7 +151,7 @@ jobs:
         # would have forced that job to run without --strict, because the Unix-only
         # tools are absent on Windows, and a non-strict job reports success when a
         # check silently never ran.
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         steps:
             - uses: actions/checkout@v7
               with:
@@ -163,17 +161,17 @@ jobs:
                   fetch-depth: 0
             - uses: actions/setup-node@v7
               with:
-                  node-version: 24
+                  node-version: 26
                   cache: npm
             - uses: actions/setup-python@v7
               with:
-                  python-version: "3.12"
+                  python-version: "3.15"
                   cache: pip
                   cache-dependency-path: .github/workflows/ci.yml
             - uses: actions/setup-java@v6
               with:
                   distribution: temurin
-                  java-version: "26"
+                  java-version: "27"
 
             - name: Install npm tools
               # prettier is only a devDependency, so `npm ci` puts it in
@@ -347,7 +345,7 @@ jobs:
         name: CodeQL gate (no open alerts on main)
         # No checkout: this job only queries the API, so there is nothing to check out.
         if: github.event_name == 'push'
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         permissions:
             security-events: read
         steps:

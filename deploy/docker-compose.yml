@@ -395,7 +395,7 @@ services:
     # Grafana reads VictoriaLogs and signs in through user-api like every other
     # surface, so there is no second set of credentials.
     victoria-logs:
-        image: victoriametrics/victoria-logs:v1.52.0
+        image: victoriametrics/victoria-logs:v1.54.0
         # Pinned, not :latest -- a deploy must not silently change versions.
         command:
             - -storageDataPath=/vlogs

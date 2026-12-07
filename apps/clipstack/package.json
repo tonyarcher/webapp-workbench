@@ -16,15 +16,15 @@
         "vertical-scroll-component": "*"
     },
     "devDependencies": {
-        "@axe-core/playwright": "^4.14.0",
+        "@axe-core/playwright": "^4.14.1",
         "@esm-bundle/chai": "^4.3.4-fix.0",
-        "@playwright/test": "^1.64.1",
+        "@playwright/test": "^1.65.2",
         "@types/mocha": "^10.0.10",
-        "@web/dev-server-esbuild": "^2.0.0",
-        "@web/test-runner": "^1.0.0",
-        "@web/test-runner-playwright": "^1.0.0",
+        "@web/dev-server-esbuild": "^2.0.1",
+        "@web/test-runner": "^1.0.1",
+        "@web/test-runner-playwright": "^1.0.2",
         "tsx": "^4.23.15",
         "typescript": "7.0.2",
-        "vite": "^8.3.8"
+        "vite": "^8.4.1"
     }
 }
