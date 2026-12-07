@@ -21,6 +21,7 @@ import { fetchTopClusters } from './api-clusters';
 import { safeLocalStorage } from './local-storage';
 import { loadNotificationsEnabled, notificationState, type NotificationState } from './notifications';
 import { isQuietAt, loadQuietHours, minutesOfDay, type QuietHours } from './quiet-hours';
+import { PollingNotifier } from './polling-notifier';
 
 const FIVE_MINUTES_MS = 300_000;
 
@@ -184,37 +185,20 @@ export async function runClusterAlertCheck(deps: ClusterCheckDeps): Promise<Clus
     return shown ? 'shown' : 'failed';
 }
 
-let started = false;
-let timer: number | null = null;
-let checking = false;
+class ClusterNotifier extends PollingNotifier {
+    protected readonly intervalMs = CLUSTER_CHECK_MS;
 
-function checkClusterAlerts(): void {
-    if (checking) return;
-    checking = true;
-    void runClusterAlertCheck({}).finally(() => {
-        checking = false;
-    });
+    protected check(): Promise<unknown> {
+        return runClusterAlertCheck({});
+    }
 }
 
-/** Leaving the tab is the moment a burst found while reading is worth announcing. */
-function onVisibilityChange(): void {
-    if (typeof document !== 'undefined' && document.hidden) checkClusterAlerts();
-}
+const clusterNotifier = new ClusterNotifier();
 
 export function startClusterAlerts(): void {
-    if (started || typeof window === 'undefined') return;
-    started = true;
-    timer = window.setInterval(checkClusterAlerts, CLUSTER_CHECK_MS);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    checkClusterAlerts();
+    clusterNotifier.start();
 }
 
 export function stopClusterAlerts(): void {
-    if (!started) return;
-    started = false;
-    if (timer !== null) {
-        window.clearInterval(timer);
-        timer = null;
-    }
-    document.removeEventListener('visibilitychange', onVisibilityChange);
+    clusterNotifier.stop();
 }
