@@ -2,7 +2,6 @@ import {
     fetchArticleById,
     fetchEdition,
     fetchEditions,
-    fetchFrontPage,
     fetchLatestEdition,
     type FrontPageJson,
 } from '../../services/api';
@@ -12,6 +11,7 @@ import { domainOf, formatDate, readMinutes } from '../../util';
 import type { Article, Edition, EditionExcerpt, EditionMeta, EditionSection } from '../../types';
 import { partitionLead } from './partition-lead';
 import styles from './newspaper-view.css?inline';
+import { frontPageApi } from '../../services/api';
 
 const EDITION_LIMIT = 10;
 const RANKED_LIMIT = 10;
@@ -44,9 +44,9 @@ export class NewspaperView extends HTMLElement {
             const [nextEditions, corrections, front] = await Promise.all([
                 fetchEditions(EDITION_LIMIT).catch(() => [] as EditionMeta[]),
                 fetchCorrections().catch(() => [] as CorrectionRow[]),
-                fetchFrontPage({ limit: RANKED_LIMIT }).catch(
-                    () => ({ generatedAt: 0, articles: [] }) as FrontPageJson,
-                ),
+                frontPageApi
+                    .fetch({ limit: RANKED_LIMIT })
+                    .catch(() => ({ generatedAt: 0, articles: [] }) as FrontPageJson),
             ]);
             this.editions = nextEditions;
             this.corrections = corrections;

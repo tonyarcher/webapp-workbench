@@ -7,14 +7,7 @@ import {
     setSavedSearchAlert,
     syncAllFeeds,
 } from '../../mutations';
-import {
-    addToBoard,
-    createBoard,
-    fetchBoardEntries,
-    fetchBoards,
-    migrateLibrary,
-    setBoardNote,
-} from '../../services/api';
+import { addToBoard, createBoard, fetchBoardEntries, fetchBoards, setBoardNote } from '../../services/api';
 import { fetchInterestReport, importInterestReport } from '../../services/api-interests';
 import { describeInterestImport, parseInterestReport } from '../../services/interest-report';
 import { normalizeMastodonHost, type ShareTarget } from '../../services/share';
@@ -28,6 +21,7 @@ import { importArchive, isArchiveFile } from '../../services/archive-import';
 import { loadMuteRules, saveMuteRules } from '../../services/mute-rules';
 import { libraryApi } from '../../services/api';
 import { articlesApi } from '../../services/api';
+import { migrateApi } from '../../services/api';
 
 const MAX_STARRED_PAGES = 20;
 const KB_BYTES = 1024;
@@ -305,7 +299,7 @@ async function migrate(host: FeedsHost): Promise<void> {
     const json = JSON.stringify(payload);
     if (json.length > MIGRATE_SIZE_LIMIT)
         throw new Error(`Payload too large (${Math.round(json.length / KB_BYTES)} KB). Use OPML import instead.`);
-    const result = await migrateLibrary(payload);
+    const result = await migrateApi.library(payload);
     host.status = `Migrated ${result.feedsAdded} feeds, ${result.foldersAdded} folders, ${result.statesQueued} states. Syncing.`;
     host.statusError = false;
     await invalidateLibrary();

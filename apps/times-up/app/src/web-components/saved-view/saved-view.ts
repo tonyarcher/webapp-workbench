@@ -1,4 +1,3 @@
-import { fetchSavedArticleContent } from '../../services/api';
 import { fetchSavedArticlesList } from '../../query';
 import { loadPackManifest, packProgress, packStatusLine, type PackManifest } from '../../services/offline-pack';
 import { clearOfflinePack, runOfflinePack } from '../../services/offline-pack-run';
@@ -7,6 +6,7 @@ import { domainOf, formatDate } from '../../util';
 import { savedSnapshotToArticle } from '../../services/saved-queue';
 import type { Article, SavedArticleSnapshot } from '../../types';
 import styles from './saved-view.css?inline';
+import { savedApi } from '../../services/api';
 
 const MIB_BYTES = 1024;
 const DECIMAL_MB_BYTES = 1_000_000;
@@ -274,7 +274,7 @@ export class SavedView extends HTMLElement {
                     const article = savedSnapshotToArticle(s);
                     if (!article.content && article.snapshotSource?.kind === 'saved') {
                         try {
-                            const content = await fetchSavedArticleContent(article.snapshotSource.articleId);
+                            const content = await savedApi.content(article.snapshotSource.articleId);
                             if (content) return { ...article, content };
                         } catch {
                             // Offline or removed rows still export their metadata.

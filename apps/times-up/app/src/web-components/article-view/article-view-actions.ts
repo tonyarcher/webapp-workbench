@@ -4,7 +4,6 @@ import {
     markArticleRead,
     markArticleUnread,
     noteDerank,
-    noteShare,
     removeFromBoard,
     pinBoardEvidence,
     saveForLater,
@@ -13,7 +12,7 @@ import {
 } from '../../mutations';
 import { isSnapshotArticle } from '../../services/saved-queue';
 import { fetchSavedArticlesList } from '../../query';
-import { fetchAsk, fetchBoards, fetchBoardEntries } from '../../services/api';
+import { fetchBoards, fetchBoardEntries } from '../../services/api';
 import type { ArticleKeyword } from '../../services/keywords';
 import type { Article, AskResult, Board, RowHighlight } from '../../types';
 import { stripTags } from '../../util';
@@ -33,6 +32,7 @@ import { resetArticleNoteState } from './article-view-notes';
 import { resetTermState } from './article-view-explain';
 import type { ArticleClusterState } from './article-view-cluster';
 import { persistReadingProgress } from './article-view-progress';
+import { askApi } from '../../services/api';
 
 const MAX_EXTRACT_TEXT_CHARS = 1200;
 
@@ -265,15 +265,6 @@ export function onDerank(host: ArticleViewActionsHost): void {
     host.paint();
 }
 
-export async function nativeShare(a: Article, link: string): Promise<void> {
-    try {
-        await navigator.share({ title: a.title, url: link });
-        noteShare(a.id, a.title);
-    } catch {
-        // dismissed or unsupported mid-flight; nothing to report
-    }
-}
-
 export function emitClose(host: ArticleViewActionsHost): void {
     persistReadingProgress(host as never);
     host.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true }));
@@ -311,10 +302,10 @@ export async function ensureRichContent(host: ArticleViewActionsHost, a: Article
     try {
         const snapshot = a.snapshotSource;
         if (snapshot) {
-            const { fetchBoardEntryContent, fetchSavedArticleContent } = await import('../../services/api');
+            const { fetchBoardEntryContent, savedApi } = await import('../../services/api');
             const html =
                 snapshot.kind === 'saved'
-                    ? await fetchSavedArticleContent(snapshot.articleId)
+                    ? await savedApi.content(snapshot.articleId)
                     : await fetchBoardEntryContent(snapshot.boardId, snapshot.articleId);
             const still = open();
             if (!still || !html) return;
@@ -327,9 +318,9 @@ export async function ensureRichContent(host: ArticleViewActionsHost, a: Article
             host.paint();
             return;
         }
-        const { extractArticle, fetchArticleBody } = await import('../../services/api');
+        const { aiApi, articlesApi } = await import('../../services/api');
         if (!a.content) {
-            const body = await fetchArticleBody(a.id);
+            const body = await articlesApi.body(a.id);
             if (!body) {
                 // No stored body: fall through to on-demand extraction below.
             } else {
@@ -349,12 +340,12 @@ export async function ensureRichContent(host: ArticleViewActionsHost, a: Article
         if (!current) return;
         const text = stripTags(current.content ?? current.summary ?? '');
         if (text.length >= MAX_EXTRACT_TEXT_CHARS || !current.link) return;
-        const res = await extractArticle(current.id);
+        const res = await aiApi.extract(current.id);
         if (!res.extracted || !open()) return;
         // The extract response intentionally omits the body. Read the stored
         // text through the narrow gzip route so the full article replaces the
         // short RSS description.
-        const body = await fetchArticleBody(current.id);
+        const body = await articlesApi.body(current.id);
         const still = open();
         if (!still || !body) return;
         const next = {
@@ -508,7 +499,7 @@ export async function refreshCompanionAction(host: ArticleViewActionsHost): Prom
     host.companionError = null;
     host.paint();
     try {
-        const results = await fetchAsk({ question, limit: 8 });
+        const results = await askApi.ask({ question, limit: 8 });
         if (!host.isConnected || host.article?.id !== id) return;
         host.companionResults = results.filter((result) => result.articleId !== id);
     } catch {

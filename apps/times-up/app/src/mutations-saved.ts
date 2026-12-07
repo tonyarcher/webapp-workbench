@@ -1,15 +1,12 @@
 import { deleteSavedArticle, putSavedArticle } from './db/db';
 import { sharedSnapshot, type SharedLink } from './services/shared-links';
-import {
-    saveArticleForLater as apiSaveArticleForLater,
-    unsaveArticleForLater as apiUnsaveArticleForLater,
-} from './services/api';
 import { invalidateSavedArticles } from './query';
 import { toastApiError, toastError, toastInfo } from './services/toast';
+import { savedApi } from './services/api';
 
 export async function saveForLater(articleId: string): Promise<boolean> {
     try {
-        await apiSaveArticleForLater(articleId);
+        await savedApi.save(articleId);
         await invalidateSavedArticles();
         window.dispatchEvent(new CustomEvent('saved-articles-changed'));
         return true;
@@ -46,7 +43,7 @@ export async function removeSavedSnapshot(id: string): Promise<boolean> {
 
 export async function unsaveForLater(articleId: string): Promise<boolean> {
     try {
-        await apiUnsaveArticleForLater(articleId);
+        await savedApi.unsave(articleId);
         await invalidateSavedArticles();
         window.dispatchEvent(new CustomEvent('saved-articles-changed'));
         return true;

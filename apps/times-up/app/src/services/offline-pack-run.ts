@@ -1,5 +1,5 @@
 import { apiUrl, authedFetch } from './api-client';
-import { fetchSavedArticleContent } from './api-saved';
+import { savedApi } from './api-saved';
 import {
     PACK_CACHE,
     clearPackManifest,
@@ -122,7 +122,7 @@ export async function runOfflinePack(
     items: SavedArticleSnapshot[],
     options: PackRunOptions = {},
 ): Promise<PackManifest> {
-    const fetchBody = options.fetchBody ?? fetchSavedArticleContent;
+    const fetchBody = options.fetchBody ?? ((articleId: string) => savedApi.content(articleId));
     const fetchImage = options.fetchImage ?? proxyImage;
     const openCache = options.openCache ?? (() => caches.open(PACK_CACHE));
     const now = options.now ?? Date.now;

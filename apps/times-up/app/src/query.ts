@@ -1,9 +1,9 @@
 import { QueryClient, QueryObserver, type QueryObserverResult } from '@tanstack/query-core';
-import { fetchSavedArticles } from './services/api';
 import { getDb, getSavedArticles } from './db/db';
 import { authEpoch } from './services/auth';
 import type { Article, Feed, Folder, SavedArticleSnapshot, SavedSearch } from './types';
 import { libraryApi } from './services/api';
+import { savedApi } from './services/api';
 
 const FIVE_MINUTES_MS = 300_000;
 
@@ -64,7 +64,7 @@ export function mergeSavedArticles(
 
 export async function fetchSavedArticlesList(epoch: number = authEpoch()): Promise<SavedArticleSnapshot[]> {
     try {
-        const items = await fetchSavedArticles();
+        const items = await savedApi.list();
         if (epoch !== authEpoch()) return [];
         const db = await getDb();
         const tx = db.transaction('saved', 'readwrite');

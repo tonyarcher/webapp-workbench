@@ -70,7 +70,7 @@ assert(
 
 // ---- OPML import/export route through the server library ----
 {
-    const { exportOpml, importOpmlXml } = await import('../src/services/api');
+    const { opmlApi } = await import('../src/services/api');
     const shims = globalThis as Record<string, unknown>;
     const seen: Array<{ url: string; auth: string | null; body: string | null }> = [];
     const realFetch = shims['fetch'];
@@ -114,7 +114,7 @@ assert(
         return new Response('<opml></opml>', { status: 200, headers: { 'Content-Type': 'text/xml' } });
     };
     try {
-        const imported = await importOpmlXml('<opml></opml>');
+        const imported = await opmlApi.upload('<opml></opml>');
         assert(imported.addedFeeds === 2 && imported.addedFolders === 1, 'OPML import returns server counts');
         assert(
             imported.feeds.length === 2 && imported.folders.length === 1,
@@ -123,7 +123,7 @@ assert(
         assert(imported.feeds[0]!.folderIds.join(',') === 'f1', 'OPML import returns folder membership');
         assert(seen[0]?.auth === 'Bearer test-access', 'OPML import sends the Bearer token');
         assert(seen[0]?.body?.includes('<opml>') ?? false, 'OPML import posts the xml body');
-        const exported = await exportOpml();
+        const exported = await opmlApi.download();
         assert(exported.includes('<opml>'), 'OPML export returns server xml');
         assert(seen[1]?.auth === 'Bearer test-access', 'OPML export sends the Bearer token');
     } finally {

@@ -1,8 +1,9 @@
-import { fetchArticleById, fetchAsk, fetchBoards } from '../../services/api';
+import { fetchArticleById, fetchBoards } from '../../services/api';
 import { buildAskRequest, syncedScopeId, type AskScopeKind } from '../../services/ask';
 import type { AskResult, Board, Feed, Folder } from '../../types';
 import styles from './ask-view.css?inline';
 import { libraryApi } from '../../services/api';
+import { askApi } from '../../services/api';
 
 const PERCENT = 100;
 
@@ -91,7 +92,7 @@ export class AskView extends HTMLElement {
         this.error = null;
         this.paint();
         try {
-            const results = await fetchAsk(build.request);
+            const results = await askApi.ask(build.request);
             if (!this.isConnected || generation !== this.searchGeneration) return;
             this.results = results;
         } catch {
