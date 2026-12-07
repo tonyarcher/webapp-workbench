@@ -9,9 +9,9 @@ import {
     SIDEBAR_KEY_STEP_LARGE,
     clampSidebarWidth,
     nextSidebarWidth,
-} from '../../src/web-components/source-list/source-list-settings';
+} from '../../src/web-components/source-list/render/source-list-settings';
 import { assert } from '../smoke-assert';
-import { interestingBadgeCap } from '../../src/web-components/source-list/source-list-feeds';
+import { interestingBadgeCap } from '../../src/web-components/source-list/feeds/source-list-feeds';
 import type { Feed } from '../../src/packages/core/types';
 
 const SUBPIXEL_OFFSET = 0.4;

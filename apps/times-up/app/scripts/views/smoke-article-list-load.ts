@@ -13,7 +13,7 @@ import {
     loadSettled,
     pageRequested,
     viewChanged,
-} from '../../src/web-components/article-list/article-list-load-state';
+} from '../../src/web-components/article-list/loading/article-list-load-state';
 import { assert } from '../smoke-assert';
 
 const TWO_DAYS_MS = 172_800_000;
@@ -135,7 +135,7 @@ assert(
 // ---- resume and deep-link targeting ----
 {
     const { applyResumeAction, insertArticleForReveal, prepareArticleTarget, revealArticleAction } = await import(
-        '../../src/web-components/article-list/article-list-targets'
+        '../../src/web-components/article-list/interaction/article-list-targets'
     );
     const article = (id: string) =>
         ({ id, published: 2, hot: 2 }) as Parameters<typeof applyResumeAction>[0]['items'][number];
@@ -210,7 +210,7 @@ assert(
 
 // ---- empty-state copy names the active filter ----
 {
-    const { emptyTextFor } = await import('../../src/web-components/article-list/article-list-render');
+    const { emptyTextFor } = await import('../../src/web-components/article-list/render/article-list-render');
     assert(
         emptyTextFor(true, false, false) === 'Nothing unread here — "Unread only" is filtering this view.',
         'unread-only keeps the unread-only copy',
@@ -236,7 +236,7 @@ assert(
 // ---- freshness label reads the view's own feeds ----
 {
     const { describeFreshness, freshestFetchAt, scopeFeedsFor } = await import(
-        '../../src/web-components/article-list/article-list-view-scope'
+        '../../src/web-components/article-list/view/article-list-view-scope'
     );
     const library = {
         feeds: [

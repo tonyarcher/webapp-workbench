@@ -1,6 +1,6 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import { ArticleFocus } from '../../src/web-components/article-view/article-view-focus';
+import { ArticleFocus } from '../../src/web-components/article-view/reading/article-view-focus';
 
 const ARTICLE_COUNT = 3;
 

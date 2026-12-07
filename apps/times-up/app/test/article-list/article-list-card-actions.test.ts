@@ -1,7 +1,7 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
 import styles from '../../src/web-components/article-list/article-list.css?inline';
-import { cardRowTemplate } from '../../src/web-components/article-list/article-list-render';
+import { cardRowTemplate } from '../../src/web-components/article-list/render/article-list-render';
 import type { Article } from '../../src/packages/core/types';
 
 const SETTLE_DELAY_MS = 200;

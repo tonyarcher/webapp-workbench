@@ -4,7 +4,7 @@ import {
     cardRowTemplate,
     detailRowTemplate,
     headlineRowTemplate,
-} from '../../src/web-components/article-list/article-list-render';
+} from '../../src/web-components/article-list/render/article-list-render';
 import type { Article, RowHighlight } from '../../src/packages/core/types';
 
 const CONTENT_REPEAT_COUNT = 1200;

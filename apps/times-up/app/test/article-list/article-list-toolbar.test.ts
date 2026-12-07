@@ -1,7 +1,7 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import { renderToolbar } from '../../src/web-components/article-list/article-list-render-chrome';
-import type { ArticleListRenderHost } from '../../src/web-components/article-list/article-list-render';
+import { renderToolbar } from '../../src/web-components/article-list/render/article-list-render-chrome';
+import type { ArticleListRenderHost } from '../../src/web-components/article-list/render/article-list-render';
 
 const CATCH_UP_BUDGET = 30;
 

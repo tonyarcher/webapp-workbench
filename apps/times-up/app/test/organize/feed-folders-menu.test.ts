@@ -1,8 +1,8 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
 import { FeedFoldersMenu } from '../../src/web-components/feed-folders-menu/feed-folders-menu';
-import { mountFeedFoldersMenu } from '../../src/web-components/article-list/article-list-feed-folders';
-import { cardRowTemplate } from '../../src/web-components/article-list/article-list-render-rows';
+import { mountFeedFoldersMenu } from '../../src/web-components/article-list/view/article-list-feed-folders';
+import { cardRowTemplate } from '../../src/web-components/article-list/render/article-list-render-rows';
 import { libraryKey, queryClient } from '../../src/packages/data/query';
 import type { Article, Folder, Feed } from '../../src/packages/core/types';
 

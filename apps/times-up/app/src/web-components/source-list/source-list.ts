@@ -14,8 +14,8 @@ import '../interesting-menu/interesting-menu';
 import '../saved-search-menu/saved-search-menu';
 import '../today-menu/today-menu';
 import styles from './source-list.css?inline';
-import { toggleFolderAction } from './source-list-actions';
-import { append, el } from './source-list-dom';
+import { toggleFolderAction } from './interaction/source-list-actions';
+import { append, el } from './render/source-list-dom';
 import {
     handleDragOver,
     handleDragStart,
@@ -24,9 +24,9 @@ import {
     handleFolderReorder,
     resolveDropTarget,
     stopAutoScroll,
-} from './source-list-drag';
-import { folderFeedsFor, folderUnreadFor, interestingBadgeCap, uncategorizedFor } from './source-list-feeds';
-import { filterIcon, type IconKind, icon, menuIcon, pinIcon } from './source-list-icons';
+} from './interaction/source-list-drag';
+import { folderFeedsFor, folderUnreadFor, interestingBadgeCap, uncategorizedFor } from './feeds/source-list-feeds';
+import { filterIcon, type IconKind, icon, menuIcon, pinIcon } from './render/source-list-icons';
 import {
     createMenus,
     createNav,
@@ -37,10 +37,10 @@ import {
     type SourceListMenus,
     syncResizeHandle,
     updateMenus,
-} from './source-list-render';
-import { endResize, keyResize, moveResize, startResize } from './source-list-resize';
-import { loadSidebarWidth, saveCollapsed, saveIgnoredFolders } from './source-list-settings';
-import { initMenuState, initViewState, reflectAttribute, reloadSyncedSettings } from './source-list-state';
+} from './render/source-list-render';
+import { endResize, keyResize, moveResize, startResize } from './interaction/source-list-resize';
+import { loadSidebarWidth, saveCollapsed, saveIgnoredFolders } from './render/source-list-settings';
+import { initMenuState, initViewState, reflectAttribute, reloadSyncedSettings } from './feeds/source-list-state';
 
 const HOVER_HIDE_DELAY_MS = 1500;
 
@@ -512,7 +512,7 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
         targetId: string | null,
         position: 'before' | 'after' | null,
     ) {
-        const { handleSavedSearchReorder } = await import('./source-list-drag');
+        const { handleSavedSearchReorder } = await import('./interaction/source-list-drag');
         await handleSavedSearchReorder(this as never, searchId, targetId, position);
     }
 

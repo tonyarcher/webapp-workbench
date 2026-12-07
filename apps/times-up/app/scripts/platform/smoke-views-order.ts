@@ -9,7 +9,7 @@ import {
     topViewKeys,
     viewGroup,
 } from '../../src/services/views-order';
-import { lineSide, reorderInterestingIds } from '../../src/web-components/source-list/source-list-drag';
+import { lineSide, reorderInterestingIds } from '../../src/web-components/source-list/interaction/source-list-drag';
 import { assert } from '../smoke-assert';
 
 const BELOW_ROW_Y = 200;

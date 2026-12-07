@@ -4,7 +4,7 @@ import {
     cardRowTemplate,
     detailRowTemplate,
     headlineRowTemplate,
-} from '../../src/web-components/article-list/article-list-render';
+} from '../../src/web-components/article-list/render/article-list-render';
 import type { Article } from '../../src/packages/core/types';
 
 const ONE_HOUR_MS = 3_600_000;

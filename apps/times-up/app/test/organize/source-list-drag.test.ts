@@ -1,6 +1,6 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import { autoScrollStep } from '../../src/web-components/source-list/source-list-drag';
+import { autoScrollStep } from '../../src/web-components/source-list/interaction/source-list-drag';
 
 const NAV_TOP = 0;
 const NAV_BOTTOM = 600;

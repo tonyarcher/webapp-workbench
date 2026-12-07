@@ -17,7 +17,7 @@ import {
     saveFeedSort,
     saveHideReadByFolder,
     saveIgnoredFolders,
-} from '../../web-components/source-list/source-list-settings';
+} from '../../web-components/source-list/render/source-list-settings';
 import {
     ORDER_KEY as INTERESTING_ORDER_KEY,
     SHADOW_KEY as INTERESTING_SHADOW_KEY,

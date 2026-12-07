@@ -7,7 +7,7 @@ import { assert } from '../smoke-assert';
 
 // ---- mark-before posts the cutoff and resets the view ----
 {
-    const { markBeforeAction } = await import('../../src/web-components/article-list/article-list-actions');
+    const { markBeforeAction } = await import('../../src/web-components/article-list/interaction/article-list-actions');
     const { queryClient: markQueryClient } = await import('../../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
@@ -93,7 +93,7 @@ import { assert } from '../smoke-assert';
                 status: 500,
                 headers: { 'Content-Type': 'application/json' },
             });
-        const { bulkStarAction } = await import('../../src/web-components/article-list/article-list-selection');
+        const { bulkStarAction } = await import('../../src/web-components/article-list/interaction/article-list-selection');
         const selection = ['s1', 's2'];
         const clearSelection = () => {
             selection.length = 0;
@@ -120,7 +120,7 @@ import { assert } from '../smoke-assert';
 // ---- mark-above claims only the scrolled-past unread rows ----
 {
     const { markAboveAction, unreadIdsBefore } =
-        await import('../../src/web-components/article-list/article-list-selection');
+        await import('../../src/web-components/article-list/interaction/article-list-selection');
     const { queryClient: aboveQueryClient } = await import('../../src/packages/data/query');
     const items = [
         { id: 'a', read: 0 },
@@ -176,7 +176,7 @@ import { assert } from '../smoke-assert';
 // ---- selection anchors start where the reader last touched ----
 {
     const { clearSelectionAction, selectRangeAction, setAnchor, toggleSelectAction } =
-        await import('../../src/web-components/article-list/article-list-selection');
+        await import('../../src/web-components/article-list/interaction/article-list-selection');
     const list = [
         { id: 'a', read: 0 },
         { id: 'b', read: 0 },
@@ -232,7 +232,7 @@ import { assert } from '../smoke-assert';
         assert((await markArticleRead('a:2')) === true, 'markArticleRead queues and resolves true when the write fails');
 
         const { openArticleAction, toggleStarAction } =
-            await import('../../src/web-components/article-list/article-list-actions');
+            await import('../../src/web-components/article-list/interaction/article-list-actions');
         // Typed as Article[] so `read` is the `0 | 1` union the real type declares.
         // Without the annotation it widens to `number`, which is not assignable, and
         // an `as const` on the literal makes every later `read === 1` comparison read
@@ -285,7 +285,7 @@ import { assert } from '../smoke-assert';
 
 // ---- a failed refresh toasts instead of stranding "Refreshing…" ----
 {
-    const { refreshViewAction } = await import('../../src/web-components/article-list/article-list-refresh');
+    const { refreshViewAction } = await import('../../src/web-components/article-list/loading/article-list-refresh');
     const { clearToasts, onToast } = await import('../../src/services/platform/toast');
     const { queryClient: refreshQueryClient } = await import('../../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
@@ -354,7 +354,7 @@ import { assert } from '../smoke-assert';
 // ---- mashing Refresh on one folder joins its job; another folder runs its own ----
 {
     const { ingestDone, refreshViewAction, waitForIngest } =
-        await import('../../src/web-components/article-list/article-list-refresh');
+        await import('../../src/web-components/article-list/loading/article-list-refresh');
     const { queryClient: elevatorQueryClient } = await import('../../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];

@@ -14,7 +14,7 @@ import {
     MIN_SIDEBAR_WIDTH,
     MAX_SIDEBAR_WIDTH,
     SIDEBAR_KEY_STEP,
-} from '../../src/web-components/source-list/source-list-settings';
+} from '../../src/web-components/source-list/render/source-list-settings';
 import '../../src/web-components/source-list/source-list';
 import type { SourceList } from '../../src/web-components/source-list/source-list';
 

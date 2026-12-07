@@ -7,7 +7,7 @@ import {
     loadGlossaryEntries,
     saveGlossaryEntry,
 } from '../../src/services/discover/glossary-store';
-import { buildTermsSection, type TermsHost } from '../../src/web-components/article-view/article-view-terms';
+import { buildTermsSection, type TermsHost } from '../../src/web-components/article-view/content/article-view-terms';
 import type { Article } from '../../src/packages/core/types';
 
 function article(id: string, title: string, content: string, published = 1000): Article {

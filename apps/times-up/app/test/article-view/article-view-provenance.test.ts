@@ -1,6 +1,9 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import { buildProvenance, type ProvenanceHost } from '../../src/web-components/article-view/article-view-provenance';
+import {
+    buildProvenance,
+    type ProvenanceHost,
+} from '../../src/web-components/article-view/content/article-view-provenance';
 import type { ArticleProvenance, EvidenceItem } from '../../src/services/api/articles/api-provenance';
 import type { Board } from '../../src/packages/core/types';
 

@@ -12,7 +12,9 @@ const EXPECTED_LIKE_COUNT = 3;
 // ---- likes outside the recent batch still seed the model ----
 {
     const { createStarredLoader } = await import('../../src/services/interests/interesting-starred');
-    const { interestingWordMapOf } = await import('../../src/web-components/article-list/article-list-interesting');
+    const { interestingWordMapOf } = await import(
+        '../../src/web-components/article-list/interesting/article-list-interesting'
+    );
     const { saveWordMap } = await import('../../src/services/interests/interesting-settings');
 
     let calls = 0;

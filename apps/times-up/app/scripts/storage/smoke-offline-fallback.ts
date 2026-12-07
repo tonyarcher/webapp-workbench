@@ -5,8 +5,8 @@ import { putFeed, putFolder, setArticleRead } from '../../src/db/db';
 import { getAllArticles } from '../../src/db/db-query';
 import { ingestFeed } from '../../src/services/syncing/sync';
 import { searchLocalCorpus } from '../../src/services/storage/offline-search';
-import { loadLocalFallback } from '../../src/web-components/article-list/article-list-offline';
-import type { LoadingHost } from '../../src/web-components/article-list/article-list-loading';
+import { loadLocalFallback } from '../../src/web-components/article-list/loading/article-list-offline';
+import type { LoadingHost } from '../../src/web-components/article-list/loading/article-list-loading';
 import type { Feed, ParsedFeed } from '../../src/packages/core/types';
 import { assert, resetDb } from '../db/db-smoke-helpers';
 
