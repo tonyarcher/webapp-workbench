@@ -110,6 +110,7 @@ class ProvenanceServiceTest {
                 ArticleTopicEntity(articleId = "a1", topicKey = "phrase:energy market"),
                 ArticleTopicEntity(articleId = "a1", topicKey = "phrase:energy market"),
                 ArticleTopicEntity(articleId = "a1", topicKey = "phrase:\u00e9conomie"),
+                ArticleTopicEntity(articleId = "a1", topicKey = "phrase:link:https://example.com/story"),
             ),
         )
 
