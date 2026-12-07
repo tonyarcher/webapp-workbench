@@ -94,6 +94,12 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation(platform("software.amazon.awssdk:bom:2.60.0"))
     implementation("software.amazon.awssdk:s3")
+    // Spring AI 2.1 (Boot 4.2 line) MCP server, MODERN protocol, served
+    // ALONGSIDE the hand-rolled POST /mcp transport until clients migrate.
+    // Starter artifact confirmed in the Spring AI 2.1 reference docs
+    // (MCP 2026-07-28 "Modern" Servers + MCP Server Annotations).
+    implementation(platform("org.springframework.ai:spring-ai-bom:2.1.0"))
+    implementation("org.springframework.ai:spring-ai-starter-mcp-server-webmvc")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
