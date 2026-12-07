@@ -21,6 +21,17 @@ spring:
     web:
         resources:
             add-mappings: false
+    ai:
+        mcp:
+            server:
+                protocol: MODERN
+                name: times-up
+                version: "1"
+                # Hand-rolled POST /mcp stays until MCP clients migrate; the
+                # Spring AI MODERN server listens here meanwhile (issue #285).
+                # Move it back to /mcp when McpController dispatch is deleted.
+                modern:
+                    mcp-endpoint: /mcp-spring
 
 # Off unless SWAGGER_ENABLED is set, so the docs are not published through the
 # gateway. Local `gradle bootRun` sets it.
