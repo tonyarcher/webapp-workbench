@@ -74,18 +74,3 @@ function buildPinRow(host: EvidenceTrayHost, pin: BoardEvidencePin, index: numbe
     li.appendChild(remove);
     return li;
 }
-
-/** Markdown lines for the case-file export, in tray order. */
-export function evidenceExportLines(pins: BoardEvidencePin[]): string[] {
-    if (pins.length === 0) return [];
-    const lines: string[] = ['## Evidence tray', ''];
-    for (const pin of pins) {
-        for (const part of pin.text.split('\n')) lines.push(`> ${part}`);
-        lines.push('');
-        const from = pin.feedTitle ? `${pin.articleTitle} (${pin.feedTitle})` : pin.articleTitle;
-        lines.push(`*${kindLabel(pin.kind)} from ${from}${pin.link ? ` — ${pin.link}` : ''}*`);
-        if (pin.note) lines.push('', '**Note:**', pin.note);
-        lines.push('', '---', '');
-    }
-    return lines;
-}

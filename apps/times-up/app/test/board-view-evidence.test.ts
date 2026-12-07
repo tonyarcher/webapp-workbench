@@ -1,10 +1,7 @@
 import './test-setup';
 import { expect } from '@esm-bundle/chai';
-import {
-    buildEvidenceSection,
-    evidenceExportLines,
-    type EvidenceTrayHost,
-} from '../src/web-components/board-view/board-view-evidence';
+import { buildEvidenceSection, type EvidenceTrayHost } from '../src/web-components/board-view/board-view-evidence';
+import { caseFileToMarkdown } from '../src/services/case-file';
 import type { BoardEvidencePin } from '../src/types';
 
 const pin: BoardEvidencePin = {
@@ -50,11 +47,11 @@ describe('board evidence tray', () => {
     it('shows the empty state with no pins', () => {
         const section = buildEvidenceSection(stubHost([]));
         expect(section.querySelector('.evidence-empty')).to.not.equal(null);
-        expect(evidenceExportLines([])).to.deep.equal([]);
+        expect(caseFileToMarkdown({ title: 'Board', entries: [], pins: [] })).to.not.contain('Evidence tray');
     });
 
     it('exports pins as ordered markdown with note and link', () => {
-        const joined = evidenceExportLines([pin]).join('\n');
+        const joined = caseFileToMarkdown({ title: 'Board', entries: [], pins: [pin] });
         expect(joined).to.contain('## Evidence tray');
         expect(joined).to.contain('> Revenue rose 42% last year.');
         expect(joined).to.contain('*Figure from Big Story (Daily News) — https://example.com/a1*');
