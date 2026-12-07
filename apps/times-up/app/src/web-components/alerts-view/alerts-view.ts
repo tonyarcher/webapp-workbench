@@ -1,18 +1,14 @@
 import { type AlertGroup } from '../../services/api-alerts';
-import {
-    fetchClusterMembers,
-    fetchTopClusters,
-    type ClusterMember,
-    type TopicCluster,
-} from '../../services/api-clusters';
+import { type ClusterMember, type TopicCluster } from '../../services/api-clusters';
 import { breakingClusters, CLUSTER_FETCH_LIMIT } from '../../services/cluster-alerts';
 import { clearFocusSession, loadFocusSession, stageFocusSeed } from '../../services/focus-session';
 import { navigate } from '../../router';
-import type { Article } from '../../types';
 import { formatDate } from '../../util';
+import type { Article } from '../../types';
 import { el } from './alerts-view-dom';
-import styles from './alerts-view.css?inline';
 import { alertsApi } from '../../services/api-alerts';
+import styles from './alerts-view.css?inline';
+import { clustersApi } from '../../services/api-clusters';
 
 /** A small in-app alerts inbox. Each hit deep-links to the source row. */
 export class AlertsView extends HTMLElement {
@@ -57,7 +53,7 @@ export class AlertsView extends HTMLElement {
         }
         // Breaking clusters are additive: their fetch never fails the inbox.
         try {
-            const clusters = await fetchTopClusters(CLUSTER_FETCH_LIMIT);
+            const clusters = await clustersApi.top(CLUSTER_FETCH_LIMIT);
             if (gen !== this.generation || !this.isConnected) return;
             this.breaking = breakingClusters(clusters);
         } catch {
@@ -78,7 +74,8 @@ export class AlertsView extends HTMLElement {
         this.expanded = [...this.expanded, id];
         if (!this.members[id] && !this.membersLoading.includes(id)) {
             this.membersLoading = [...this.membersLoading, id];
-            void fetchClusterMembers(id)
+            void clustersApi
+                .members(id)
                 .then((members) => {
                     if (gen !== this.generation || !this.isConnected) return;
                     this.members = { ...this.members, [id]: members };

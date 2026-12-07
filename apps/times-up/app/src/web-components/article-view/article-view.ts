@@ -10,32 +10,31 @@ import {
 import { noteOriginal } from '../../mutations';
 import { isDeranked } from '../../services/interesting-settings';
 import { isSnapshotArticle } from '../../services/saved-queue';
-import type { ArticleKeyword } from '../../services/keywords';
 import { areHighlightsEnabled } from '../../services/highlights';
+import type { ArticleKeyword } from '../../services/keywords';
 import { applyArticleReaderMode, toggleArticleReaderMode } from './article-view-reader-mode';
-import type { ArticleProvenance, EvidenceItem } from '../../services/api-provenance';
-import type { GlossaryHit } from '../../services/glossary';
 import {
     buildNoteSection,
     refreshArticleNote as refreshArticleNoteAction,
     saveArticleNoteNow,
     useServerNote,
 } from './article-view-notes';
-import { fetchArticleCluster } from '../../services/api-clusters';
-import type { Article, AskResult, Board, RowHighlight } from '../../types';
+import type { ArticleProvenance, EvidenceItem } from '../../services/api-provenance';
+import type { GlossaryHit } from '../../services/glossary';
 import { stripTags } from '../../util';
+import type { Article, AskResult, Board, RowHighlight } from '../../types';
 import { PERCENT, articleKeywords } from './article-view-signals';
 import { nativeShare as nativeShareAction } from './article-view-share';
 import { recordUsage } from '../../services/usage';
 import { snoozeArticle, snoozeUntil, type SnoozeWindow } from '../../services/snooze';
 import { renderBoardPicker, renderSpeedReadOverlay } from './article-view-overlays';
 import { FeedFoldersMenu } from '../feed-folders-menu/feed-folders-menu';
+import { SimilarView } from '../similar-view/similar-view';
 import type { MenuAnchor } from '../menu-popover';
 import '../speed-read-view/speed-read-view';
-import { SimilarView } from '../similar-view/similar-view';
+import { el, appendAll } from './article-view-dom';
 import styles from './article-view.css?inline';
 
-import { el, appendAll } from './article-view-dom';
 import { buildToolbar as buildToolbarNodes } from './article-view-toolbar';
 import { ArticleFind } from './article-view-find';
 import { ArticleFocus } from './article-view-focus';
@@ -56,7 +55,7 @@ import {
 } from '../../services/reading-depth';
 import { buildTermsSection } from './article-view-terms';
 import { ArticleClusterState, buildClusterLine } from './article-view-cluster';
-
+import { clustersApi } from '../../services/api-clusters';
 import {
     onStar as onStarAction,
     onDerank as onDerankAction,
@@ -78,6 +77,7 @@ import {
     resetArticleTransientState as resetArticleTransientStateAction,
     copyProvenance as copyProvenanceAction,
 } from './article-view-actions';
+
 import {
     explainTerm as explainTermAction,
     saveTermHit as saveTermHitAction,
@@ -347,7 +347,7 @@ export class ArticleView extends HTMLElement {
         const id = this.article?.id;
         if (!id) return;
         try {
-            const result = await fetchArticleCluster(id);
+            const result = await clustersApi.article(id);
             if (!this.isConnected || this.article?.id !== id) return;
             this.clusterState.reset(result, id);
             this.paint();

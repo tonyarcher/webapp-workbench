@@ -1,4 +1,4 @@
-import { apiFetch } from './api-client';
+import { ApiDomain } from './api-domain';
 
 /** A learned topic group. No article text is involved in this read. */
 export interface ArticleCluster {
@@ -36,14 +36,7 @@ export function parseTopicClusters(value: unknown): TopicCluster[] {
     );
 }
 
-export async function fetchTopClusters(limit = 20): Promise<TopicCluster[]> {
-    return parseTopicClusters(await apiFetch(`/clusters?limit=${limit}`));
-}
-
 /** Cluster for the open article, or null when it has no learned topic group. */
-export async function fetchArticleCluster(articleId: string): Promise<ArticleCluster | null> {
-    return (await apiFetch(`/articles/${encodeURIComponent(articleId)}/cluster`)) as ArticleCluster | null;
-}
 
 export function parseClusterMembers(value: unknown): ClusterMember[] {
     const items = (value as { items?: unknown } | null)?.items;
@@ -60,9 +53,6 @@ export function parseClusterMembers(value: unknown): ClusterMember[] {
 }
 
 /** Member summaries for one learned topic cluster, owned by the current reader. */
-export async function fetchClusterMembers(clusterId: string): Promise<ClusterMember[]> {
-    return parseClusterMembers(await apiFetch(`/clusters/${encodeURIComponent(clusterId)}/members`));
-}
 
 export interface StorylineEntry {
     articleId: string;
@@ -151,9 +141,6 @@ export function parseStoryline(value: unknown): Storyline | null {
 }
 
 /** Full storyline for one learned topic cluster, owned by the current reader. */
-export async function fetchStoryline(clusterId: string): Promise<Storyline | null> {
-    return parseStoryline(await apiFetch(`/clusters/${encodeURIComponent(clusterId)}/storyline`));
-}
 
 export interface PrimerRow {
     articleId: string;
@@ -213,9 +200,6 @@ export function parsePrimer(value: unknown): Primer | null {
 }
 
 /** Cached catch-me-up primer for one cluster (M3), rebuilt as it grows. */
-export async function fetchPrimer(clusterId: string): Promise<Primer | null> {
-    return parsePrimer(await apiFetch(`/clusters/${encodeURIComponent(clusterId)}/primer`));
-}
 
 export interface SpectrumOutlet {
     feedId: string;
@@ -293,6 +277,39 @@ export function parseSpectrum(value: unknown): Spectrum | null {
 }
 
 /** Perspective spectrum for one learned topic cluster (M1). */
-export async function fetchSpectrum(clusterId: string): Promise<Spectrum | null> {
-    return parseSpectrum(await apiFetch(`/clusters/${encodeURIComponent(clusterId)}/spectrum`));
+
+const DEFAULT_CLUSTER_LIMIT = 20;
+
+/** Learned topic clusters, their members, storylines, primers and spectra. */
+export class ClustersApi extends ApiDomain {
+    async top(limit = DEFAULT_CLUSTER_LIMIT): Promise<TopicCluster[]> {
+        const res = await this.get(`/clusters?limit=${limit}`);
+        return parseTopicClusters(res);
+    }
+
+    article(articleId: string): Promise<ArticleCluster | null> {
+        return this.get(`/articles/${encodeURIComponent(articleId)}/cluster`);
+    }
+
+    async members(clusterId: string): Promise<ClusterMember[]> {
+        const res = await this.get(`/clusters/${encodeURIComponent(clusterId)}/members`);
+        return parseClusterMembers(res);
+    }
+
+    async storyline(clusterId: string): Promise<Storyline | null> {
+        const res = await this.get(`/clusters/${encodeURIComponent(clusterId)}/storyline`);
+        return parseStoryline(res);
+    }
+
+    async primer(clusterId: string): Promise<Primer | null> {
+        const res = await this.get(`/clusters/${encodeURIComponent(clusterId)}/primer`);
+        return parsePrimer(res);
+    }
+
+    async spectrum(clusterId: string): Promise<Spectrum | null> {
+        const res = await this.get(`/clusters/${encodeURIComponent(clusterId)}/spectrum`);
+        return parseSpectrum(res);
+    }
 }
+
+export const clustersApi = new ClustersApi();
