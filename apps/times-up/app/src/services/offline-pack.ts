@@ -1,5 +1,5 @@
 import { getScopedItem, setScopedItem, removeScopedItem } from './account-scope';
-import { fetchSavedArticleContent } from './api-saved';
+import { savedApi } from './api-saved';
 import type { SavedArticleSnapshot } from '../types';
 
 /** Offline pack for the saved-for-later queue: bodies plus images, cached on
@@ -134,7 +134,7 @@ export function packImageKey(articleId: string, index: number): string {
 /** Snapshot body text, resolving through the lazy server copy when needed. */
 export async function packBodyText(
     snapshot: SavedArticleSnapshot,
-    fetchBody: (articleId: string) => Promise<string | null> = fetchSavedArticleContent,
+    fetchBody: (articleId: string) => Promise<string | null> = (articleId) => savedApi.content(articleId),
 ): Promise<string | null> {
     if (snapshot.content) return snapshot.content;
     if (snapshot.articleId) return fetchBody(snapshot.articleId);

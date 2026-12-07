@@ -1,4 +1,3 @@
-export { fetchSavedArticleContent } from './api-saved';
 export { API_VERSION, API_VERSION_HEADER, AuthError, apiFetch, apiUrl } from './api-client';
 export { fetchArticleExcerpt } from './api-excerpts';
 export {
@@ -14,82 +13,33 @@ export { feedsApi } from './api-feeds';
 export { sourcesApi } from './api-sources';
 export { articlesApi } from './api-articles';
 export { syncApi } from './api-sync';
+export { opmlApi } from './api-opml';
+export { savedApi } from './api-saved';
+export { frontPageApi } from './api-frontpage';
+export type { FrontPageJson, FrontPageParams } from './api-frontpage';
+export { bundlesApi } from './api-bundles';
+export type { BundleFeedJson, BundleJson } from './api-bundles';
+export { migrateApi } from './api-migrate';
+export type { MigratePayload } from './api-migrate';
+export { askApi } from './api-ask';
+export { aiApi, type ServerAiStatus } from './api-ai';
+export { storageApi, type StorageStatus } from './api-storage';
+export * from './api-boards';
 export type { ArticlePageParams, ArticleStateUpdate } from './api-articles';
 export type { FeedDuplicateFeedJson, FeedDuplicateGroupJson, FeedMergeJson } from './api-feeds';
 export type { FeedPreviewItemJson, FeedPreviewJson } from './api-sources';
 export type { DiscoveredFeed, DiscoveryResult, ScrapeCandidate, ScrapePreview, ScrapeStrategy } from './api-sources';
+
 export {
     ApiError,
     QuotaError,
-    addToBoard,
-    createBoard,
-    deleteBoard,
-    exportBoardOpml,
-    fetchBoardEntries,
-    fetchBoardEntryContent,
-    fetchBoards,
-    fetchBoardEvidence,
-    pinBoardEvidence,
-    removeBoardEvidencePin,
-    setBoardEvidenceNote,
-    reorderBoardEvidencePins,
-    fetchSharedBoard,
-    revokeBoardShare,
-    shareBoard,
-    renameBoard,
-    reorderBoardEntries,
-    reorderBoards,
-    removeFromBoard,
-    searchBoard,
-    setBoardNote,
-    addFolder,
-    addSavedSearch,
-    aiStatus,
     buildEdition,
-    deleteFolder,
-    deleteSavedSearch,
-    exportOpml,
-    extractArticle,
-    fetchBundles,
-    fetchArticleBody,
-    fetchAsk,
-    fetchFrontPage,
-    fetchRowHighlights,
-    fetchSavedArticles,
-    fetchStorageStatus,
-    purgeStoredBodies,
-    getLibraryCounts,
-    getLibraryFeeds,
-    getLibraryFolders,
-    importBundle,
-    importOpmlXml,
-    migrateLibrary,
-    renameFolder,
-    reorderFolders,
-    reorderSavedSearches,
-    requestServerSummary,
-    saveArticleForLater,
-    unsaveArticleForLater,
-    updateSavedSearch,
-    type BundleFeedJson,
-    type BundleJson,
-} from './api-domains';
-
-export {
     fetchEdition,
     fetchEditions,
     fetchLatestEdition,
     normalizeEditionJson,
     normalizeEditionMeta,
 } from './api-editions';
-export type {
-    FrontPageJson,
-    FrontPageParams,
-    MigratePayload,
-    OpmlImportResult,
-    ServerAiStatus,
-    StorageStatus,
-} from './api-domains';
 
 export { fetchArticleById } from './api-article-detail';
 export { fetchArticleImage } from './api-article-image';

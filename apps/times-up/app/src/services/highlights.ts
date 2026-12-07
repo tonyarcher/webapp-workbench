@@ -3,9 +3,9 @@
  * selects the excerpts server-side; this only remembers them per article so
  * a scroll past a row does not re-query it.
  */
-import { fetchRowHighlights } from './api';
 import { getScopedItem, setScopedItem } from './account-scope';
 import type { RowHighlight } from '../types';
+import { aiApi } from './api';
 
 const MINUTE_MS = 60_000;
 
@@ -46,7 +46,7 @@ export async function loadRowHighlights(articleId: string): Promise<RowHighlight
     const cached = cache.get(articleId);
     if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;
     try {
-        const value = await fetchRowHighlights(articleId);
+        const value = await aiApi.highlights(articleId);
         // Don't pin transient unavailability; successful excerpts are stable.
         if (value.available) cache.set(articleId, { at: Date.now(), value });
         else cache.delete(articleId);

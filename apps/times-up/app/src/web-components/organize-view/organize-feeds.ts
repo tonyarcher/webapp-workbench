@@ -12,8 +12,6 @@ import {
     createBoard,
     fetchBoardEntries,
     fetchBoards,
-    fetchBundles,
-    importBundle,
     setBoardNote,
     type BundleJson,
     type DiscoveredFeed,
@@ -29,6 +27,7 @@ import { applySyncedSettings, collectSyncedSettings } from '../../services/setti
 import { renderFeedPreview, element } from './organize-view-dom';
 import { libraryApi } from '../../services/api';
 import { sourcesApi, articlesApi, feedsApi } from '../../services/api';
+import { bundlesApi } from '../../services/api';
 
 const MAX_STARRED_PAGES = 20;
 const MAX_BUNDLE_FEEDS_SHOWN = 8;
@@ -396,7 +395,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         bundlesStatus = 'Loading packs…';
         await host.reload();
         try {
-            bundles = await fetchBundles();
+            bundles = await bundlesApi.list();
             bundlesStatus = bundles.length ? '' : 'No packs available.';
         } catch (err) {
             bundlesStatus = err instanceof Error ? err.message : 'Could not load packs';
@@ -424,7 +423,7 @@ export function renderFeedTools(host: FeedToolsHost): HTMLElement {
         importBtn.addEventListener('click', async () => {
             importBtn.disabled = true;
             try {
-                const result = await importBundle(bundle.id);
+                const result = await bundlesApi.install(bundle.id);
                 host.status(
                     `Imported ${bundle.title}: ${result.addedFeeds} added, ${result.subscribedFeeds} subscribed.`,
                 );

@@ -1,5 +1,5 @@
-import { aiStatus, requestServerSummary } from './services/api';
 import { getScopedItem, setScopedItem } from './services/account-scope';
+import { aiApi } from './services/api';
 
 export type AiAvailability = 'readily' | 'after-download' | 'no' | 'unsupported';
 
@@ -358,7 +358,7 @@ export async function serverSummaryAvailable(): Promise<boolean> {
         return cachedServerAvailable;
     }
     try {
-        cachedServerAvailable = (await aiStatus()).available;
+        cachedServerAvailable = (await aiApi.status()).available;
     } catch {
         cachedServerAvailable = false;
     }
@@ -372,7 +372,7 @@ export async function summarizeWithServer(
     body: string,
     length: SummaryLength = 'standard',
 ): Promise<string> {
-    return (await requestServerSummary(title, body, length)).summary;
+    return (await aiApi.summarize(title, body, length)).summary;
 }
 
 /**

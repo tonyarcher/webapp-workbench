@@ -1,7 +1,7 @@
-import { fetchFrontPage } from '../../services/api';
 import { domainOf, formatDate, readMinutes } from '../../util';
 import type { Article } from '../../types';
 import styles from './front-page.css?inline';
+import { frontPageApi } from '../../services/api';
 
 export class FrontPage extends HTMLElement {
     private articles: Article[] = [];
@@ -23,7 +23,7 @@ export class FrontPage extends HTMLElement {
         this.loading = true;
         this.paint();
         try {
-            const res = await fetchFrontPage({ limit: 30 });
+            const res = await frontPageApi.fetch({ limit: 30 });
             this.articles = res.articles;
         } catch {
             this.articles = [];

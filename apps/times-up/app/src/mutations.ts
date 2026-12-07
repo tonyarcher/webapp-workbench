@@ -1,4 +1,3 @@
-import { exportOpml as apiExportOpml, importOpmlXml as apiImportOpml } from './services/api';
 import { articlesApi, feedsApi, syncApi } from './services/api';
 import { createCoalescer } from './services/coalesce';
 import { allSyncKey } from './services/sync-keys';
@@ -33,6 +32,7 @@ import { STAR_WORD_WEIGHT } from './services/interesting-words';
 import { queueOrReport } from './services/outbox';
 import { isSharedSnapshotId } from './services/shared-links';
 import { libraryApi } from './services/api';
+import { opmlApi } from './services/api';
 
 const STARRED_AFFINITY_SCORE = 4;
 
@@ -81,7 +81,7 @@ export async function refreshFolder(folderId: string) {
 }
 
 export async function importOpmlFile(xml: string) {
-    const result = await apiImportOpml(xml);
+    const result = await opmlApi.upload(xml);
     queryClient.setQueryData(libraryKey, (prev) => {
         const prior = (prev ?? { folders: [], feeds: [], savedSearches: [] }) as LibraryData;
         const folders = [...prior.folders];
@@ -99,7 +99,7 @@ export async function importOpmlFile(xml: string) {
 }
 
 export async function exportOpmlFile(): Promise<string> {
-    return apiExportOpml();
+    return opmlApi.download();
 }
 
 export async function deleteFeeds(ids: string[]) {

@@ -1,5 +1,8 @@
 import type { Article } from '../types';
+import { authedFetch, errorMessage } from './api-client';
 import { ApiDomain } from './api-domain';
+
+const NOT_FOUND_STATUS = 404;
 
 export interface ArticlePageParams {
     scope?: string | undefined;
@@ -46,6 +49,12 @@ export class ArticlesApi extends ApiDomain {
 
     recordAffinity(articleId: string, amount: number): Promise<{ ok: true }> {
         return this.post('/affinity', { articleId, amount });
+    }
+    async body(articleId: string): Promise<string | null> {
+        const res = await authedFetch(`/articles/${encodeURIComponent(articleId)}/body.raw`);
+        if (res.status === NOT_FOUND_STATUS) return null;
+        if (!res.ok) throw new Error(await errorMessage(res));
+        return res.text();
     }
 }
 

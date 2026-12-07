@@ -25,6 +25,7 @@ import { fetchArticleCluster } from '../../services/api-clusters';
 import type { Article, AskResult, Board, RowHighlight } from '../../types';
 import { stripTags } from '../../util';
 import { PERCENT, articleKeywords } from './article-view-signals';
+import { nativeShare as nativeShareAction } from './article-view-share';
 import { recordUsage } from '../../services/usage';
 import { snoozeArticle, snoozeUntil, type SnoozeWindow } from '../../services/snooze';
 import { renderBoardPicker, renderSpeedReadOverlay } from './article-view-overlays';
@@ -66,7 +67,6 @@ import {
     openBoardPicker as openBoardPickerAction,
     toggleBoardMembership as toggleBoardMembershipAction,
     createBoardFromPicker as createBoardFromPickerAction,
-    nativeShare as nativeShareAction,
     emitClose as emitCloseAction,
     onToggleKeyLines as onToggleKeyLinesAction,
     refreshKeyLines as refreshKeyLinesAction,

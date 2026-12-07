@@ -1,4 +1,4 @@
-import type { StorageStatus } from './api-domains';
+import type { StorageStatus } from './api-storage';
 
 const GIGABYTE_BYTES = 1_000_000_000;
 

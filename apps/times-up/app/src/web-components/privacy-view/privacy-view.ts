@@ -1,4 +1,4 @@
-import { fetchStorageStatus, purgeStoredBodies, type StorageStatus } from '../../services/api';
+import { type StorageStatus } from '../../services/api';
 import { purgeAvailable, purgeResultLine, storageSizeLine } from '../../services/storage-status';
 import { forgetLearning } from '../../services/interesting-settings';
 import { invalidateStarredTitles } from '../../services/interesting-starred';
@@ -13,6 +13,7 @@ import {
 } from '../../services/learning-profile';
 import { LEARNING_SIGNALS, setSignalEnabled, type LearningSignal } from '../../services/learning-signals';
 import styles from './privacy-view.css?inline';
+import { storageApi } from '../../services/api';
 
 const HOUR_MS = 3_600_000;
 
@@ -70,7 +71,7 @@ export class PrivacyView extends HTMLElement {
 
     private async loadStorage(): Promise<void> {
         try {
-            this.storage = await fetchStorageStatus();
+            this.storage = await storageApi.status();
         } catch {
             this.storage = null;
         }
@@ -295,7 +296,7 @@ export class PrivacyView extends HTMLElement {
         this.purgeConfirming = false;
         this.render();
         try {
-            const purged = await purgeStoredBodies();
+            const purged = await storageApi.purge();
             this.setStatus(purgeResultLine(purged));
         } catch {
             this.setStatus('Could not purge old body data.');

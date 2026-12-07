@@ -7,9 +7,11 @@ import type {
     EditionTierSection,
     EditionTiers,
 } from '../types';
-import { ApiError, apiFetchWithStatus } from './api-domains';
+import { AuthError, authedFetch, errorMessage } from './api-client';
 
 const NOT_FOUND_STATUS = 404;
+const UNAUTHORIZED_STATUS = 401;
+const TOO_MANY_REQUESTS_STATUS = 429;
 
 const EDITION_STATUSES: readonly string[] = ['ready', 'building', 'failed'];
 
@@ -159,4 +161,51 @@ export async function fetchEditions(limit = 10): Promise<EditionMeta[]> {
     const list = Array.isArray(json) ? json : json.editions;
     if (!Array.isArray(list)) return [];
     return list.map(normalizeEditionMeta);
+}
+
+/** apiFetch twin that preserves the HTTP status so callers can map 404/429. */
+export class ApiError extends Error {
+    status: number;
+    constructor(status: number, message: string) {
+        super(message);
+        this.name = 'ApiError';
+        this.status = status;
+    }
+}
+
+/** Thrown by buildEdition when the server answers 429 (build quota spent). */
+export class QuotaError extends Error {
+    constructor(message = 'Edition build quota reached — try again later.') {
+        super(message);
+        this.name = 'QuotaError';
+    }
+}
+
+export async function apiFetchWithStatus(path: string, init?: RequestInit): Promise<unknown> {
+    const res = await authedFetch(path, init);
+    if (res.status === UNAUTHORIZED_STATUS) {
+        window.dispatchEvent(new CustomEvent('times-up-auth-required'));
+        throw new AuthError();
+    }
+    if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
+    return res.json() as Promise<unknown>;
+}
+
+/** Queue a build over the last windowHours of articles. 429 → QuotaError. */
+export async function buildEdition(windowHours: number, sectionCount: number): Promise<{ id: string; status: string }> {
+    try {
+        const json = (await apiFetchWithStatus(
+            `/editions/build?windowHours=${windowHours}&sectionCount=${sectionCount}`,
+            {
+                method: 'POST',
+            },
+        )) as { id?: unknown; status?: unknown };
+        return {
+            id: typeof json.id === 'string' ? json.id : '',
+            status: typeof json.status === 'string' ? json.status : 'building',
+        };
+    } catch (err) {
+        if (err instanceof ApiError && err.status === TOO_MANY_REQUESTS_STATUS) throw new QuotaError();
+        throw err;
+    }
 }
