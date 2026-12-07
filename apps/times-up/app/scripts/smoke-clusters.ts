@@ -1,6 +1,6 @@
 // B7: the article panel reads a learned cluster, never article text.
-import { fetchArticleCluster } from '../src/services/api-clusters';
 import { assert } from './smoke-assert';
+import { clustersApi } from '../src/services/api-clusters';
 
 const CLUSTER_MEMBER_COUNT = 4;
 const ACCESS_TOKEN_TTL_SECONDS = 900;
@@ -29,7 +29,7 @@ shims['fetch'] = async (url: unknown) => {
 };
 
 try {
-    const cluster = await fetchArticleCluster('a:1');
+    const cluster = await clustersApi.article('a:1');
     assert(cluster?.label === 'battery grid', 'the open article loads its learned cluster');
     assert(cluster?.memberCount === CLUSTER_MEMBER_COUNT, 'the cluster carries its member count');
     assert(calls.length === 1, 'the cluster is requested once');

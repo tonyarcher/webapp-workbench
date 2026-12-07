@@ -1,7 +1,4 @@
 import {
-    fetchPrimer,
-    fetchSpectrum,
-    fetchStoryline,
     type Primer,
     type Spectrum,
     type SpectrumPiece,
@@ -12,9 +9,10 @@ import { type Disagreement } from '../../services/api-numbers';
 import { formatNumberValue } from '../../services/numbers';
 import { navigate } from '../../router';
 import { formatDate } from '../../util';
-import styles from './storyline-view.css?inline';
 import { articleDetailApi } from '../../services/api';
+import styles from './storyline-view.css?inline';
 import { numbersApi } from '../../services/api-numbers';
+import { clustersApi } from '../../services/api-clusters';
 
 const TREND_WINDOW_HOURS = 168;
 const TREND_MAX_POINTS = 200;
@@ -62,9 +60,9 @@ export class StorylineView extends HTMLElement {
     private async load() {
         try {
             const [storyline, primer, spectrum, numbers] = await Promise.all([
-                fetchStoryline(this.clusterId),
-                fetchPrimer(this.clusterId).catch(() => null),
-                fetchSpectrum(this.clusterId).catch(() => null),
+                clustersApi.storyline(this.clusterId),
+                clustersApi.primer(this.clusterId).catch(() => null),
+                clustersApi.spectrum(this.clusterId).catch(() => null),
                 numbersApi.recent(TREND_WINDOW_HOURS, TREND_MAX_POINTS).catch(() => null),
             ]);
             this.storyline = storyline;

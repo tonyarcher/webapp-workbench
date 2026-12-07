@@ -1,5 +1,4 @@
 import { fetchEdition, fetchEditions } from '../../services/api';
-import { fetchTopClusters } from '../../services/api-clusters';
 import { correctionsApi, type CorrectionRow } from '../../services/api-corrections';
 import { buildCorrectionsCard } from './brief-corrections';
 import {
@@ -23,9 +22,10 @@ import {
     type BriefTiers,
 } from '../../services/brief-tiers';
 import { getScopedItem, setScopedItem } from '../../services/account-scope';
+import { articleDetailApi } from '../../services/api';
 import type { Edition, EditionExcerpt, EditionMeta, EditionSection } from '../../types';
 import styles from './brief-view.css?inline';
-import { articleDetailApi } from '../../services/api';
+import { clustersApi } from '../../services/api-clusters';
 
 const TOP_CLUSTER_COUNT = 20;
 const MAX_CLUSTERS_SHOWN = 5;
@@ -85,7 +85,7 @@ export class BriefView extends HTMLElement {
         try {
             const [nextEditions, clusters, corrections] = await Promise.all([
                 fetchEditions(10),
-                fetchTopClusters(TOP_CLUSTER_COUNT),
+                clustersApi.top(TOP_CLUSTER_COUNT),
                 correctionsApi.list().catch(() => [] as CorrectionRow[]),
             ]);
             this.corrections = corrections;

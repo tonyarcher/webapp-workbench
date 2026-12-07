@@ -1,3 +1,4 @@
+import { scopedAccountKey } from './account-scope';
 // Cluster-break alerts (F1).
 //
 // Big multi-feed stories surface as breaking clusters: the topic rebuild
@@ -15,13 +16,12 @@
 // handful reach 5+ members, and fresh bursts sit at growth 1.0 while stale
 // giants decay toward 0. Both bars keep evergreen giants quiet.
 
-import { scopedAccountKey } from './account-scope';
 import { alertNotificationGate, showAlertNotification, type AlertNotificationPayload } from './alert-notifications';
-import { fetchTopClusters } from './api-clusters';
 import { safeLocalStorage } from './local-storage';
 import { loadNotificationsEnabled, notificationState, type NotificationState } from './notifications';
 import { isQuietAt, loadQuietHours, minutesOfDay, type QuietHours } from './quiet-hours';
 import { PollingNotifier } from './polling-notifier';
+import { clustersApi } from './api-clusters';
 
 const FIVE_MINUTES_MS = 300_000;
 
@@ -162,7 +162,7 @@ export async function runClusterAlertCheck(deps: ClusterCheckDeps): Promise<Clus
     });
     if (gate === 'unsupported' || gate === 'blocked' || gate === 'quiet') return gate;
 
-    const fetchClusters = deps.fetchClusters ?? (() => fetchTopClusters(CLUSTER_FETCH_LIMIT));
+    const fetchClusters = deps.fetchClusters ?? (() => clustersApi.top(CLUSTER_FETCH_LIMIT));
     const show = deps.show ?? showAlertNotification;
     let clusters: ReadonlyArray<ClusterLike>;
     try {
