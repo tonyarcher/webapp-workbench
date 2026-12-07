@@ -191,6 +191,14 @@ the module that owns it, under a domain name (`source-list-drop.ts`,
 `organize-view-dom.ts`). Existing `*helper*` files are migration debt, not
 precedent.
 
+- Prefer interface-based design to a shared utility module for behavior that
+  shares host state or lifecycle. In TypeScript that means a small interface
+  plus an abstract class carrying the default methods, or a mixin; in Kotlin it
+  means an interface with default method bodies. Stateless logic stays a
+  standalone function with explicit dependencies, as above. Name the
+  abstraction for its domain role (`OrganizeViewBase`, `DropTarget`), not for
+  its mechanics (`*Helpers`, `*Utils`).
+
 ### TypeScript
 
 - Strict on the set in `apps/stock-game/tsconfig.base.json`. Keep every workspace tsconfig on that set.
@@ -341,6 +349,10 @@ or a shared logging workspace until a second language needs the same code.
 - Explicit types on `const val` declarations. No `explicitApi()` on internal services.
 - `-Xjsr305=strict` plus progressive mode on every API module.
 - Detekt floors live in each API's `detekt.yml`. Split rather than suppress.
+- Prefer interfaces with default method bodies over helper objects for
+  behavior that two implementations share and that reads their contract state.
+  Keep the default implementation next to the contract. Pure stateless logic
+  can stay a top-level function.
 - Coverage floor is **90% lines and 90% branches** on every API module.
   `check` enforces both (`jacocoTestCoverageVerification` for lines,
   `jacocoBranchCoverageVerification` for branches, each with the same

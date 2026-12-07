@@ -1,6 +1,6 @@
 import { html } from 'lit';
 import type { LiveLocalGameState } from './game-state';
-import { defendingTeamName, defenseFielders } from './game-shell-helpers';
+import { defendingTeamName, defenseFielders } from './game-shell-derive';
 
 export function renderScoreboardSlot(model: {
     game: LiveLocalGameState;

@@ -116,8 +116,8 @@ export interface EngineInitOptions {
     awayPitcherName?: string;
 }
 
-import { createTeamLineup } from './rule-engine-helpers';
-import { battingLineup, endOnWalkOff, ensureRunnerInnings } from './rule-engine-helpers';
+import { createTeamLineup } from './rule-engine-state';
+import { battingLineup, endOnWalkOff, ensureRunnerInnings } from './rule-engine-state';
 import {
     handleBall,
     handleCaughtStealing,

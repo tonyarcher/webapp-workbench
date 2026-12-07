@@ -12,8 +12,8 @@ import {
     kickoffReady,
     openDrive,
     personnelForPossession,
-} from './reduce-helpers';
-import type { ClockFactsInput } from './reduce-helpers';
+} from './reduce-state';
+import type { ClockFactsInput } from './reduce-state';
 import { playResult } from './reduce-plays-shared';
 import type { GameState, Play, PlayInput, TeamId } from './types';
 

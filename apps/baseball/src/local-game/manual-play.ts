@@ -1,5 +1,5 @@
 import type { LiveLocalGameState } from './game-state';
-import { matchupHands } from './game-shell-helpers';
+import { matchupHands } from './game-shell-derive';
 
 const ZONE_MAX = 9;
 

@@ -45,19 +45,3 @@ export function uncategorizedFor(allFeeds: Feed[], feedSort: FeedSort): Feed[] {
 export function folderUnreadFor(allFeeds: Feed[], folderId: string): number {
     return allFeeds.filter((f) => f.folderIds.includes(folderId)).reduce((sum, f) => sum + f.unread, 0);
 }
-
-export function dropFolderId(
-    draggingKind: 'folder' | 'feed' | 'savedSearch' | 'interesting' | 'view' | null,
-    target: HTMLElement | null,
-    libraryFeeds: Feed[],
-): string | null {
-    if (draggingKind === 'savedSearch' || draggingKind === 'interesting' || draggingKind === 'view') return null;
-    const selector = draggingKind === 'feed' ? '[data-folder-id], [data-feed-id]' : '[data-folder-id]';
-    const el = target?.closest<HTMLElement>(selector) ?? null;
-    if (el?.dataset['folderId']) return el.dataset['folderId'];
-    if (el?.dataset['feedId']) {
-        const feed = libraryFeeds.find((f) => f.id === el.dataset['feedId']);
-        return feed?.folderIds[0] ?? null;
-    }
-    return null;
-}

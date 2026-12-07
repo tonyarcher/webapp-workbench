@@ -8,14 +8,8 @@ import type { SnoozeWindow } from '../../services/snooze';
 import type { ArticleFocus } from './article-view-focus';
 import { anchorFromEvent, type MenuAnchor } from '../menu-popover';
 import type { Article } from '../../types';
-import {
-    actionIcon,
-    copyLinkForInstagram,
-    copyMarkdownCitation,
-    copyQuoteCard,
-    copyTitleLink,
-    shareIcon,
-} from './article-view-helpers';
+import { actionIcon, shareIcon } from './article-view-icons';
+import { copyLinkForInstagram, copyMarkdownCitation, copyQuoteCard, copyTitleLink } from './article-view-copy';
 import { el, appendAll, iconButton } from './article-view-dom';
 
 /**

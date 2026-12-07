@@ -18,7 +18,7 @@ import {
     pitchingPitcherName,
     rowsToEditorPlayers,
     scorebookSlots,
-} from './game-shell-helpers';
+} from './game-shell-derive';
 import { WatchRunner, watchLoopAlive } from './watch-runner';
 import { yieldDelay } from '../sim/playback';
 import { renderScoreboardSlot } from './scoreboard-slot';

@@ -5,7 +5,7 @@ import type { ReadingDepth } from '../../services/reading-depth';
 import type { ArticleKeyword } from '../../services/keywords';
 import { domainOf, formatDate, readMinutes } from '../../util';
 import type { Article, RowHighlight } from '../../types';
-import { whyLineFor, worthMinutesVerdict } from './article-view-helpers';
+import { whyLineFor, worthMinutesVerdict } from './article-view-signals';
 import { el, appendAll } from './article-view-dom';
 import { bodyLoadStatus } from '../../services/body-load';
 import { VideoHeader } from '../video-header/video-header';

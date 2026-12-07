@@ -24,7 +24,7 @@ import {
 import { fetchArticleCluster } from '../../services/api-clusters';
 import type { Article, AskResult, Board, RowHighlight } from '../../types';
 import { stripTags } from '../../util';
-import { PERCENT, articleKeywords } from './article-view-helpers';
+import { PERCENT, articleKeywords } from './article-view-signals';
 import { recordUsage } from '../../services/usage';
 import { snoozeArticle, snoozeUntil, type SnoozeWindow } from '../../services/snooze';
 import { renderBoardPicker, renderSpeedReadOverlay } from './article-view-overlays';

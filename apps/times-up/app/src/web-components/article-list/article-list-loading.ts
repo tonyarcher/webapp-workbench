@@ -4,7 +4,8 @@ import { beginReset, loadSettled, pageRequested, type LoadState, type LoadStep }
 import { loadFolderPageAction, loadSearchPageAction, loadSinglePageAction } from './article-list-paging';
 import { interestingActiveFor, loadInterestingBatchAction } from './article-list-interesting';
 import { applyResumeAction, insertArticleForReveal } from './article-list-targets';
-import { folderFeedsOf, virtualizerOptionsFor } from './article-list-helpers';
+import { folderFeedsOf } from './article-list-view-scope';
+import { virtualizerOptionsFor } from './article-list-virtualizer';
 import { fetchLibrary, libraryKey, queryClient } from '../../query';
 import { clearSelectionAction } from './article-list-selection';
 import { dedupArticles } from '../../services/article-dedup';

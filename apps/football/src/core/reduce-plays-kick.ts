@@ -11,7 +11,7 @@ import {
     kickoffSituation,
     openDrive,
     personnelForPossession,
-} from './reduce-helpers';
+} from './reduce-state';
 import { playResult } from './reduce-plays-shared';
 import type { GameState, Play, PlayInput, Situation, TeamId } from './types';
 

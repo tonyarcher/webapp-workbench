@@ -2,7 +2,7 @@ import { isValidStamp } from './clock';
 import { offensiveHoop, shotPoints } from './court-geom';
 import { isOnCourt } from './lineup';
 import { bonusKind, getRulebook } from './rulebook';
-import { addStat, creditStints, flipPossession, resetShotClock, setPossession, teamSide } from './reduce-helpers';
+import { addStat, creditStints, flipPossession, resetShotClock, setPossession, teamSide } from './reduce-state';
 import type { FreeThrowEvent, GameState, PendingFt, ReboundEvent, ShotEvent, ShotMark, TeamId } from './types';
 
 const THREE_POINTS = 3;

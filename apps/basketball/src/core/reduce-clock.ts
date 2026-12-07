@@ -1,8 +1,8 @@
 import { applyStamp, isValidStamp } from './clock';
 import { isHalfTime, getRulebook, oppositeTeam } from './rulebook';
-import { creditStints, setPossession, startStint, teamSide } from './reduce-helpers';
+import { creditStints, setPossession, startStint, teamSide } from './reduce-state';
 import type { FoulEvent, GameState, SetClockEvent, TimeoutEvent, TurnoverEvent } from './types';
-import { addStat, flipPossession } from './reduce-helpers';
+import { addStat, flipPossession } from './reduce-state';
 import { isOnCourt } from './lineup';
 import { bonusTripForFouls } from './reduce-shots';
 

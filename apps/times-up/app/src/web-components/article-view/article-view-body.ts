@@ -3,7 +3,7 @@ import { detectLanguage, LANGUAGE_NAMES } from '../../services/language';
 import type { ArticleKeyword } from '../../services/keywords';
 import { domainOf, formatDate, readMinutes } from '../../util';
 import type { Article, Board, HighlightExcerpt, RowHighlight } from '../../types';
-import { whyLineFor, worthMinutesVerdict } from './article-view-helpers';
+import { whyLineFor, worthMinutesVerdict } from './article-view-signals';
 import { renderBoardPicker as renderBoardPickerOverlay } from './article-view-overlays';
 
 /**

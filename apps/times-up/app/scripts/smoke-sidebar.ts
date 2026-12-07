@@ -11,7 +11,7 @@ import {
     nextSidebarWidth,
 } from '../src/web-components/source-list/source-list-settings';
 import { assert } from './smoke-assert';
-import { interestingBadgeCap } from '../src/web-components/source-list/source-list-helpers';
+import { interestingBadgeCap } from '../src/web-components/source-list/source-list-feeds';
 import type { Feed } from '../src/types';
 
 const SUBPIXEL_OFFSET = 0.4;
