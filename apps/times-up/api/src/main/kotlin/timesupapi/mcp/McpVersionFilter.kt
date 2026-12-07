@@ -25,7 +25,7 @@ class McpVersionFilter : OncePerRequestFilter() {
         if (request.getHeader(API_VERSION_HEADER) != API_VERSION) {
             response.status = HttpServletResponse.SC_NOT_FOUND
             response.contentType = "application/json"
-            response.writer.write("{\"error\":\"not found\"}")
+            response.writer.write("""{"error":"not found"}""")
             return
         }
         chain.doFilter(request, response)
