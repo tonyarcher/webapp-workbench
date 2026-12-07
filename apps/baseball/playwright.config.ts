@@ -5,10 +5,12 @@ export default defineConfig({
     timeout: 30000,
     fullyParallel: true,
     retries: 0,
+    ...(process.env['PLAYWRIGHT_WORKERS'] ? { workers: Number(process.env['PLAYWRIGHT_WORKERS']) } : {}),
     reporter: 'list',
     use: {
         baseURL: 'http://localhost:5199',
         headless: true,
+        launchOptions: { args: ['--disable-gpu'] },
         trace: 'retain-on-failure',
     },
     webServer: {
