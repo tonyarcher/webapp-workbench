@@ -1,13 +1,13 @@
-import { VscElement } from './element';
+import { VscElement } from '../element';
 import { resolveVideoUrl, shouldEmitTimeEnded } from './media';
-import { embedProviderForUrl, embedUrlFor, embedPosterFor } from './embeds';
+import { embedProviderForUrl, embedUrlFor, embedPosterFor } from '../embeds';
 import { playedCommands, syncCommands } from './embed-playback';
 import { VideoAutoAdvance } from './media-video-auto-advance';
-import type { EmbedCommand } from './embeds/types';
+import type { EmbedCommand } from '../embeds/types';
 
-import { getSoundOn, setSoundOn, subscribeSound } from './sound';
-import { safeUrl } from './url';
-import type { ScrollItem } from './types';
+import { getSoundOn, setSoundOn, subscribeSound } from '../util/sound';
+import { safeUrl } from '../util/url';
+import type { ScrollItem } from '../types';
 import styles from './media-video.css?inline';
 import { renderMediaVideo, syncMediaVideo } from './media-video-render';
 

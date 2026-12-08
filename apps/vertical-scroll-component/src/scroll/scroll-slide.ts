@@ -1,13 +1,13 @@
-import { VscElement } from './element';
-import { classifyScrollItem } from './media';
-import { embedProviderForUrl } from './embeds';
-import { stripImageProxy } from './embeds/util';
-import { compactNumber, timeAgo } from './format';
-import { safeUrl } from './url';
-import type { ScrollItem } from './types';
-import { ScrollMediaVideo } from './media-video';
-import { ScrollMediaImage } from './media-image';
-import { ScrollMediaText } from './media-text';
+import { VscElement } from '../element';
+import { classifyScrollItem } from '../media/media';
+import { embedProviderForUrl } from '../embeds';
+import { stripImageProxy } from '../embeds/util';
+import { compactNumber, timeAgo } from '../util/format';
+import { safeUrl } from '../util/url';
+import type { ScrollItem } from '../types';
+import { ScrollMediaVideo } from '../media/media-video';
+import { ScrollMediaImage } from '../media/media-image';
+import { ScrollMediaText } from '../media/media-text';
 import styles from './scroll-slide.css?inline';
 
 const UP_ICON = `<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M6 2 11 10H1Z" fill="currentColor"/></svg>`;

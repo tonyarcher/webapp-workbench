@@ -1,5 +1,5 @@
 import { isTiktokPhotoUrl } from './media';
-import { embedProviderForUrl, embedUrlFor } from './embeds';
+import { embedProviderForUrl, embedUrlFor } from '../embeds';
 
 type Host = {
     autoAdvance: boolean;

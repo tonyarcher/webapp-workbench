@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
-import '../src/index';
-import { setSoundOn } from '../src/sound';
-import { item, settle } from './helpers';
+import '../../src/index';
+import { setSoundOn } from '../../src/util/sound';
+import { item, settle } from '../core/helpers';
 
 const EMBED_TIME_LOW = 5;
 const EMBED_TIME_HIGH = 8;

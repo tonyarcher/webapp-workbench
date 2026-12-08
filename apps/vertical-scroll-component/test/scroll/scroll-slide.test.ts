@@ -1,6 +1,6 @@
 import { expect } from '@esm-bundle/chai';
-import '../src/index';
-import { item, settle } from './helpers';
+import '../../src/index';
+import { item, settle } from '../core/helpers';
 
 const ITEM_ID_3 = 3;
 

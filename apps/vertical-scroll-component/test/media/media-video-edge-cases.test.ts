@@ -1,10 +1,7 @@
 import { expect } from '@esm-bundle/chai';
-import '../src/index';
-import { setSoundOn } from '../src/sound';
-import { item } from './helpers';
+import '../../src/index';
+import { item, settle } from '../core/helpers';
 
-const MAX_TICKS = 8;
-const ITEM_ID_8 = 8;
 const NEGATIVE_TIME_S = -5;
 const SIXTY_FIVE_S = 65;
 const ITEM_ID_3 = 3;
@@ -12,19 +9,10 @@ const ITEM_ID_4 = 4;
 const ITEM_ID_5 = 5;
 const ITEM_ID_6 = 6;
 const ITEM_ID_7 = 7;
+const ITEM_ID_8 = 8;
 
-// Renders are queued as microtasks; flush them without relying on rAF.
-async function flush(): Promise<void> {
-    for (let i = 0; i < MAX_TICKS; i++) await Promise.resolve();
-}
-
-const TIKTOK = 'https://www.tiktok.com/@user/video/1234567890';
-const INSTAGRAM = 'https://www.instagram.com/reel/CxYz123AbCd/';
-
-describe('vsc-media-video edge paths', () => {
-    afterEach(() => setSoundOn(false));
-
-    it('formats invalid and multi-digit times', async () => {
+describe('vsc-media-video edge cases', () => {
+    it('renders 0:00 for invalid or negative times', async () => {
         const element = document.createElement('vsc-media-video') as any;
         document.body.appendChild(element);
         expect(element.formatTime(Number.NaN)).to.equal('0:00');
@@ -38,7 +26,7 @@ describe('vsc-media-video edge paths', () => {
         element.item = item(1, { title: 'Native', videoUrl: 'https://example.com/v.mp4' });
         element.active = true;
         document.body.appendChild(element);
-        await flush();
+        await settle();
 
         element.candidates = ['https://a.example/v.mp4', 'https://b.example/v.mp4', 'https://c.example/v.mp4'];
         element.onVideoError();
@@ -55,7 +43,7 @@ describe('vsc-media-video edge paths', () => {
         const element = document.createElement('vsc-media-video') as any;
         element.item = item(2, { title: 'No source' });
         document.body.appendChild(element);
-        await flush();
+        await settle();
         element.onRetry();
         expect(element.src).to.equal(null);
         expect(element.resolveFailed).to.equal(true);
@@ -64,9 +52,9 @@ describe('vsc-media-video edge paths', () => {
 
     it('computes embed frame classes per provider', async () => {
         const element = document.createElement('vsc-media-video') as any;
-        element.item = item(ITEM_ID_3, { title: 'TikTok', videoUrl: TIKTOK });
+        element.item = item(ITEM_ID_3, { title: 'TikTok', videoUrl: 'https://www.tiktok.com/@user/video/1234567890' });
         expect(element.embedFrameClass()).to.equal(' portrait');
-        element.item = item(ITEM_ID_4, { title: 'Instagram', videoUrl: INSTAGRAM });
+        element.item = item(ITEM_ID_4, { title: 'Instagram', videoUrl: 'https://www.instagram.com/reel/CxYz123AbCd/' });
         expect(element.embedFrameClass()).to.equal(' portrait');
         element.item = item(ITEM_ID_5, { title: 'YT', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
         expect(element.embedFrameClass()).to.equal('');
@@ -81,8 +69,7 @@ describe('vsc-media-video edge paths', () => {
             thumbnailUrl: 'https://example.com/poster.jpg',
         });
         document.body.appendChild(element);
-        await flush();
-
+        await settle();
         expect(element.shadowRoot.querySelector('.embed-placeholder')).to.exist;
         expect(element.shadowRoot.querySelector('.embed-poster')?.getAttribute('src')).to.equal(
             'https://example.com/poster.jpg',
@@ -99,13 +86,13 @@ describe('vsc-media-video edge paths', () => {
         });
         element.active = true;
         document.body.appendChild(element);
-        await flush();
+        await settle();
 
         const iframe = element.shadowRoot.querySelector('iframe.media-iframe');
         expect(iframe, 'active embed renders iframe').to.exist;
 
         element.active = false;
-        await flush();
+        await settle();
 
         expect(element.shadowRoot.querySelector('iframe.media-iframe'), 'deactivated embed keeps iframe').to.equal(
             iframe,
@@ -123,12 +110,12 @@ describe('vsc-media-video edge paths', () => {
         });
         element.active = true;
         document.body.appendChild(element);
-        await flush();
+        await settle();
 
         expect(element.shadowRoot.querySelector('iframe.media-iframe'), 'active YouTube renders iframe').to.exist;
 
         element.active = false;
-        await flush();
+        await settle();
 
         expect(element.shadowRoot.querySelector('iframe.media-iframe'), 'deactivated YouTube removes iframe').to.equal(
             null,

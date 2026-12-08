@@ -1,5 +1,5 @@
 import type { ScrollViewport } from './scroll-viewport';
-import type { ScrollItem } from './types';
+import type { ScrollItem } from '../types';
 
 const PERCENT = 100;
 

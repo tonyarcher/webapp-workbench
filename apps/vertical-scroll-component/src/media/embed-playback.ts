@@ -1,4 +1,4 @@
-import type { EmbedCommand } from './embeds/types';
+import type { EmbedCommand } from '../embeds/types';
 
 /**
  * Commands that bring a scriptable embed in line with the slide it belongs to.

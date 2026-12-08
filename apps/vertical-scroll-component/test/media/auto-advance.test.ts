@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
-import '../src/index';
-import { VideoAutoAdvance } from '../src/media-video-auto-advance';
-import { item, settle, waitForEvent } from './helpers';
+import '../../src/index';
+import { VideoAutoAdvance } from '../../src/media/media-video-auto-advance';
+import { item, settle, waitForEvent } from '../core/helpers';
 
 const SHORT_PHOTO_MS = 20;
 const UNAVAILABLE_SHORT_MS = 20;

@@ -1,5 +1,5 @@
 import type { EmbedProvider } from './types';
-import { safeUrl } from '../url';
+import { safeUrl } from '../util/url';
 
 const YOUTUBE_HOST_RE = /(?:^|[./])(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\//i;
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{6,64}$/;

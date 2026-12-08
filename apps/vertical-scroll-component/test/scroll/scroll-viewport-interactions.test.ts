@@ -1,6 +1,6 @@
 import { expect } from '@esm-bundle/chai';
-import '../src/index';
-import { feed, item, settle, shadow, waitForEvent, waitMs } from './helpers';
+import '../../src/index';
+import { feed, item, settle, shadow, waitForEvent, waitMs } from '../core/helpers';
 
 const EXPECTED_SCROLL_TOP = 800;
 const FEED_SIX_COUNT = 6;

@@ -1,6 +1,6 @@
 import type { ScrollMediaVideo } from './media-video';
-import { embedUrlFor, embedProviderForUrl, embedPosterFor } from './embeds';
-import { safeUrl } from './url';
+import { embedUrlFor, embedProviderForUrl, embedPosterFor } from '../embeds';
+import { safeUrl } from '../util/url';
 
 function host(h: ScrollMediaVideo): any {
     return h as any;
