@@ -25,6 +25,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.web.AuthenticationEntryPoint
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext
+import org.springframework.security.web.firewall.HttpFirewall
+import org.springframework.security.web.firewall.StrictHttpFirewall
 import org.springframework.web.cors.CorsConfigurationSource
 
 /** Unauthenticated request handling for the resource server. */
@@ -90,6 +92,16 @@ class SecurityConfig(private val env: Environment) {
             response.contentType = "application/json"
             response.writer.write("""{"error":"unauthorized"}""")
         }
+
+    /** StrictHttpFirewall rejects methods outside its allowlist with an empty 400; QUERY is a safe method we now use for body-carrying queries. */
+    @Bean
+    fun httpFirewall(): HttpFirewall {
+        val firewall = StrictHttpFirewall()
+        firewall.setAllowedHttpMethods(
+            setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE", "QUERY"),
+        )
+        return firewall
+    }
 
     @Bean
     fun jwtDecoder(): JwtDecoder {

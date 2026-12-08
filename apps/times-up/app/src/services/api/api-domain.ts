@@ -20,6 +20,14 @@ export abstract class ApiDomain {
         }) as Promise<T>;
     }
 
+    /** Safe body-carrying query (HTTP QUERY): read-only calls with a request body, e.g. ask. */
+    protected query<T>(path: string, body?: unknown): Promise<T> {
+        return apiFetch(path, {
+            method: 'QUERY',
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }) as Promise<T>;
+    }
+
     protected put<T>(path: string, body?: unknown): Promise<T> {
         return apiFetch(path, {
             method: 'PUT',

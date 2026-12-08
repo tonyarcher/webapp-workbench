@@ -25,7 +25,7 @@ class CorsConfigTest {
         val request = MockHttpServletRequest("GET", "/library")
         val config = corsSourceFor(listOf("https://a.example")).getCorsConfiguration(request)!!
         assertEquals(listOf("https://a.example"), config.allowedOrigins)
-        assertEquals(listOf("GET", "POST", "PUT", "DELETE", "OPTIONS"), config.allowedMethods)
+        assertEquals(listOf("GET", "POST", "PUT", "PATCH", "QUERY", "DELETE", "OPTIONS"), config.allowedMethods)
         assertTrue(config.allowedHeaders?.contains("Authorization") == true)
         assertTrue(config.allowedHeaders?.contains("X-Api-Version") == true)
     }
