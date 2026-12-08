@@ -156,7 +156,9 @@ export class PostList extends VanillaElement {
 
     private renderState(host: HTMLDivElement): void {
         const { status, error, fetchStatus } = this.query.value;
-        const showingList = status !== 'pending' && status !== 'error' && this.posts.length > 0;
+        // A failed background refetch sets status 'error' but keeps cached
+        // data; only blank the list when there is nothing to show.
+        const showingList = status !== 'pending' && this.posts.length > 0;
         if (showingList) {
             this.renderList(host);
             return;
@@ -251,6 +253,15 @@ export class PostList extends VanillaElement {
             const spinner = make('span', 'spinner');
             spinner.setAttribute('aria-label', 'Loading more');
             more.appendChild(spinner);
+        } else if (this.query.value.status === 'error') {
+            // Cached rows stay visible after a failed background fetch, but
+            // the failure needs a visible retry instead of a silent hint.
+            const detail =
+                this.query.value.error instanceof Error
+                    ? this.query.value.error.message
+                    : String(this.query.value.error);
+            more.appendChild(make('span', 'end-hint', detail));
+            more.appendChild(this.retryNode('Retry'));
         } else if (this.query.hasNextPage) {
             more.appendChild(make('span', 'more-hint'));
         } else {

@@ -168,7 +168,9 @@ export class CommunityList extends VanillaElement {
 
     private renderState(host: HTMLDivElement): void {
         const { status, error, fetchStatus } = this.query.value;
-        const showingList = status !== 'pending' && status !== 'error' && this.communities.length > 0;
+        // A failed background refetch sets status 'error' but keeps cached
+        // data; only blank the list when there is nothing to show.
+        const showingList = status !== 'pending' && this.communities.length > 0;
         if (showingList) {
             this.renderList(host);
             return;
@@ -267,6 +269,13 @@ export class CommunityList extends VanillaElement {
             const spinner = make('span', 'spinner');
             spinner.setAttribute('aria-label', 'Loading more');
             more.appendChild(spinner);
+        } else if (this.query.value.status === 'error') {
+            const detail =
+                this.query.value.error instanceof Error
+                    ? this.query.value.error.message
+                    : String(this.query.value.error);
+            more.appendChild(make('span', 'end-hint', detail));
+            more.appendChild(this.retryNode('Retry'));
         } else {
             more.appendChild(make('span', 'more-hint'));
         }

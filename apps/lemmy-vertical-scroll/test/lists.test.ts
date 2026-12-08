@@ -11,17 +11,28 @@ const POLL_INTERVAL_MS = 25;
 const RENDER_WAIT_MS = 30;
 
 function seedPosts(): void {
-    queryClient.setQueryData(postsKey('example.com', 'All', 'Hot', 'Include', 'lemmy', ''), {
-        pages: [{ posts: [post(1), post(2)], page: 1 }],
-        pageParams: [undefined],
-    });
+    // Fresh dataUpdatedAt keeps the seeded page inside staleTime (30s), so the
+    // controller's mount fetch becomes a serve-from-cache instead of a network
+    // refetch that fails offline and flips the list to its error state.
+    queryClient.setQueryData(
+        postsKey('example.com', 'All', 'Hot', 'Include', 'lemmy', ''),
+        {
+            pages: [{ posts: [post(1), post(2)], page: 1 }],
+            pageParams: [undefined],
+        },
+        { updatedAt: Date.now() },
+    );
 }
 
 function seedCommunities(): void {
-    queryClient.setQueryData(communitiesKey('example.com', 'All', 'Hot', '', 'Include', 'lemmy', ''), {
-        pages: [{ communities: [community(1)], page: 1 }],
-        pageParams: [undefined],
-    });
+    queryClient.setQueryData(
+        communitiesKey('example.com', 'All', 'Hot', '', 'Include', 'lemmy', ''),
+        {
+            pages: [{ communities: [community(1)], page: 1 }],
+            pageParams: [undefined],
+        },
+        { updatedAt: Date.now() },
+    );
 }
 
 describe('lvs-post-list', () => {
