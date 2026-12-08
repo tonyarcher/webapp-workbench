@@ -6,8 +6,7 @@ import {
     type ReactiveController,
     type ReactiveControllerHost,
 } from '../../packages/data/query';
-import { isLoading, type LoadState } from './loading/article-list-load-state';
-import { isRefreshing } from './loading/article-list-refresh';
+import type { LoadState } from './loading/article-list-load-state';
 import { DwellTracker } from './view/article-list-dwell';
 import { attachHostListeners, teardownHost } from './loading/article-list-lifecycle';
 import { anchor, paint as paintRegions, type Regions } from './view/article-list-paint';
@@ -188,24 +187,6 @@ export abstract class ArticleListBase extends HTMLElement implements ReactiveCon
     private paint(): void {
         paintRegions(this as never);
         observeVisibleRows(this.excerptObserver, this.scrollEl);
-    }
-
-    /** True while this view's own refresh job runs. Other folders track their own keys. */
-    get refreshing(): boolean {
-        return isRefreshing(this as never);
-    }
-
-    /** True while a page fetch is in flight or queued; the footer renders "Loading…". */
-    get loading(): boolean {
-        return isLoading(this.loadState);
-    }
-
-    get gen(): number {
-        return this.loadState.gen;
-    }
-
-    isAlive(): boolean {
-        return this.isConnected;
     }
 
     protected abstract willUpdate(changed: Map<string, unknown>): void;

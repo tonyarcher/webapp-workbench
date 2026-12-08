@@ -1,6 +1,5 @@
 import { Virtualizer } from '@tanstack/virtual-core';
-import type { Article, ArticleSort, Feed, Folder, ListViewType, View } from '../../../packages/core/types';
-import { beginReset, loadSettled, pageRequested, type LoadState, type LoadStep } from './article-list-load-state';
+import { beginReset, loadSettled, pageRequested, type LoadStep } from './article-list-load-state';
 import { loadFolderPageAction, loadSearchPageAction, loadSinglePageAction } from './article-list-paging';
 import { interestingActiveFor, loadInterestingBatchAction } from '../interesting/article-list-interesting';
 import { applyResumeAction, insertArticleForReveal } from '../interaction/article-list-targets';
@@ -13,39 +12,9 @@ import { partitionPriorityArticles } from '../../../services/reading/priority-in
 import { activeSnoozedIds, loadSnoozed } from '../../../services/reading/snooze';
 import { loadLocalFallback } from './article-list-offline';
 
-/** Everything the list loader reads and writes on the component. */
-export interface LoadingHost {
-    view: View;
-    items: Article[];
-    loadError: string | null;
-    loadState: LoadState;
-    cursors: Map<string, string | undefined>;
-    feedHasMore: Map<string, boolean>;
-    hasMoreSingle: boolean;
-    cursor: number;
-    feedWindowOffset: number;
-    lastFeedSetKey: string;
-    lastAutoMark: number;
-    selectedIds: string[];
-    selectAnchor: number;
-    hideRead: boolean;
-    unreadOnly: boolean;
-    priorityOnly: boolean;
-    priorityHidden: number;
-    sort: ArticleSort;
-    pageSize: number;
-    listView: ListViewType;
-    cols: number;
-    mutedHidden: number;
-    virtualizer: Virtualizer<HTMLDivElement, HTMLDivElement> | undefined;
-    virtualizerCleanup?: () => void;
-    scrollElRef: { value: HTMLDivElement | null };
-    library: { data?: { feeds: Feed[]; folders: Folder[] } };
-    resumeApplied: boolean;
-    resumeArticleId: string | null;
-    deepLinkArticleId: string | null;
-    deepLinkArticle: Article | null;
-}
+import type { LoadingHost } from './article-list-loading-host';
+
+export type { LoadingHost };
 
 /** Replace the list for the current view. The load machine decides whether
  * this starts now, queues behind the load in flight, or waits for the
