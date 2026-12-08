@@ -81,6 +81,29 @@ export interface Article {
     snapshotSource?: SnapshotSource | undefined;
 }
 
+/** C5 user highlight colors; kept in sync with the API allowlist. */
+export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink';
+
+/** One reader-highlighted passage in an article, anchored by quote + context. */
+export interface ArticleHighlight {
+    id: string;
+    articleId: string;
+    quote: string;
+    prefix: string | null;
+    suffix: string | null;
+    color: HighlightColor;
+    note: string | null;
+    createdAt: number;
+}
+
+/** A highlight with its article/feed context, for the notes view. */
+export interface HighlightNoteEntry extends ArticleHighlight {
+    articleTitle: string;
+    feedId: string;
+    feedTitle: string | null;
+    publishedAt: number;
+}
+
 export type ArticleSort = 'hot' | 'newest' | 'oldest' | 'need';
 export type ListViewType = 'detailed' | 'headline' | 'cards' | 'slideshow';
 export type FeedSort = 'alpha' | 'unread';
@@ -218,6 +241,7 @@ export type View =
     | { kind: 'shared'; url?: string | undefined; title?: string | undefined; text?: string | undefined }
     | { kind: 'backgrounder' }
     | { kind: 'listen' }
+    | { kind: 'notes' }
     | { kind: 'coverage' }
     | { kind: 'ask' }
     | { kind: 'health' }

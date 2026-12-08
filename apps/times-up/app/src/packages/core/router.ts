@@ -83,6 +83,9 @@ export function parsePath(pathname: string, search = ''): View {
     if (parts[0] === 'backgrounder') {
         return { kind: 'backgrounder' };
     }
+    if (parts[0] === 'notes') {
+        return { kind: 'notes' };
+    }
     if (parts[0] === 'listen') {
         return { kind: 'listen' };
     }
@@ -174,6 +177,8 @@ export function viewToPath(view: View): string {
             return '/backgrounder';
         case 'listen':
             return '/listen';
+        case 'notes':
+            return '/notes';
         case 'coverage':
             return '/coverage';
         case 'ask':

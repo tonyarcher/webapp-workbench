@@ -1,4 +1,5 @@
 import { refreshArticleNote as refreshArticleNoteAction } from './article-view-notes';
+import { loadArticleHighlights as loadArticleHighlightsAction } from './article-view-highlights';
 import {
     refreshKeyLines as refreshKeyLinesAction,
     refreshProvenanceAction,
@@ -91,6 +92,7 @@ export function onArticleChanged(articleView: ArticleView): void {
             void refreshCluster(host);
             void host.refreshSavedState();
             void refreshArticleNoteAction(host as never);
+            void loadArticleHighlightsAction(host as never);
         }
     }
     applyArticleReaderMode(host.article);

@@ -16,6 +16,7 @@ const VIEW_META: Record<string, { glyph: string; label: string }> = {
     focus: { glyph: '⏱', label: 'Focus session' },
     saved: { glyph: '🔖', label: 'Saved for later' },
     listen: { glyph: '🎧', label: 'Listen queue' },
+    notes: { glyph: '📝', label: 'Notes' },
     backgrounder: { glyph: '📰', label: 'Catch me up' },
     boards: { glyph: '📋', label: 'Boards' },
     explore: { glyph: '🧭', label: 'Explore' },
@@ -33,6 +34,7 @@ function viewOf(key: string): View {
     if (key === 'focus') return { kind: 'focus' };
     if (key === 'saved') return { kind: 'saved' };
     if (key === 'listen') return { kind: 'listen' };
+    if (key === 'notes') return { kind: 'notes' };
     if (key === 'backgrounder') return { kind: 'backgrounder' };
     if (key === 'boards') return { kind: 'boards' };
     if (key === 'explore') return { kind: 'explore' };
