@@ -33,6 +33,7 @@ Do not put Times Up tables in `user-api`. Do not add Node `pg` here.
   `/healthz`, `/readyz`, and the root discovery endpoint at `/`; a missing token
   answers `401 {"error":"unauthorized"}`.
 - Data routes require `X-Api-Version: 1`. The probes stay unversioned.
+- `GET /reading/{slug}` is the one unauthenticated, unversioned data exemption besides the probes and shared-board reads: the slug's token is the capability (hashed at rest), and revocation stays authenticated and versioned (`DELETE /reading-page/{slug}`).
 - CORS is off unless `CORS_ALLOWED_ORIGINS` names origins; the Bearer-JWT API
   never sets `allowCredentials` (see `CorsConfig.kt`).
 
