@@ -1,105 +1,9 @@
 import { type BumpSpec, getMetaMany, ingestArticlesTx, queryArticlesByLink } from '../../db/db';
 import { authEpoch, hasSession } from '../auth';
-import { firstImageUrl } from '../content/image';
-import {
-    affinityBoostScore,
-    contentEngagement,
-    hotScore,
-    normalizeLink,
-    popularityScore,
-    velocityBonus,
-} from '../discover/ranking';
+import { affinityBoostScore, normalizeLink, popularityScore, velocityBonus } from '../discover/ranking';
 import { domainOf } from '../url';
 import type { Article, Feed, ParsedFeed, ParsedItem } from '../../packages/core/types';
-
-function withMedia(
-    content: string | undefined,
-    media: string | undefined,
-    link: string | undefined,
-): string | undefined {
-    if (media && firstImageUrl(content, link) !== media) return `<img src="${media}" alt="">` + (content ?? '');
-    return content;
-}
-
-function buildArticle(feedId: string, item: ParsedItem, popularity: number, engagement: number): Article {
-    const normLink = item.link ? normalizeLink(item.link) : undefined;
-    const content = withMedia(item.content, item.media, item.link);
-    return assembleArticle({ feedId, item, popularity, engagement, normLink, content });
-}
-
-interface ArticleParts {
-    feedId: string;
-    item: ParsedItem;
-    popularity: number;
-    engagement: number;
-    normLink: string | undefined;
-    content: string | undefined;
-}
-
-function assembleArticle(parts: ArticleParts): Article {
-    const { feedId, item, popularity, engagement, normLink, content } = parts;
-    return {
-        ...articleIds(feedId, item),
-        ...articleBody(item, normLink, content),
-        ...articleScores(popularity, engagement, item.published),
-    };
-}
-
-function articleIds(feedId: string, item: ParsedItem): Pick<Article, 'id' | 'feedId' | 'guid'> {
-    return { id: `${feedId}:${item.guid}`, feedId, guid: item.guid };
-}
-
-function articleBody(
-    item: ParsedItem,
-    normLink: string | undefined,
-    content: string | undefined,
-): Omit<Article, 'id' | 'feedId' | 'guid' | 'popularity' | 'engagement' | 'hot' | 'fetchedAt' | 'read' | 'starred'> {
-    return {
-        title: item.title,
-        link: item.link,
-        author: item.author,
-        summary: item.summary,
-        content,
-        comments: item.comments,
-        published: item.published,
-        normLink,
-    };
-}
-
-function articleScores(
-    popularity: number,
-    engagement: number,
-    published: number,
-): Pick<Article, 'popularity' | 'engagement' | 'hot' | 'fetchedAt' | 'read' | 'starred'> {
-    return {
-        popularity,
-        engagement,
-        hot: hotScore(popularity, engagement, published),
-        fetchedAt: Date.now(),
-        read: 0,
-        starred: false,
-    };
-}
-
-function engagementFor(
-    item: {
-        title: string;
-        content?: string | undefined;
-        summary?: string | undefined;
-        author?: string | undefined;
-        link?: string | undefined;
-        media?: string | undefined;
-    },
-    feedAffinity: number,
-    affMap: Map<string, number>,
-    velocity: number,
-): number {
-    const domain = item.link ? domainOf(item.link) : '';
-    const domainAffinity = domain ? (affMap.get(`aff:domain:${domain}`) ?? 0) : 0;
-    const authorAffinity = item.author ? (affMap.get(`aff:author:${item.author.toLowerCase()}`) ?? 0) : 0;
-    const affinity = affinityBoostScore(feedAffinity + domainAffinity + authorAffinity);
-    return contentEngagement(item) + affinity + velocity;
-}
+import { ArticleBuilder, engagementFor } from './build/article-builder';
 
 /**
  * Upsert a parsed feed into IndexedDB, computing the popularity signals:
@@ -244,7 +148,11 @@ export async function buildItemsAndBumps(
     let sinceYield = 0;
     for (const item of parsed.items) {
         const { normLink, info, popularity, velocity } = itemMetrics(item, linkInfo, now);
-        items.push(buildArticle(feed.id, item, popularity, engagementFor(item, feedAffinity, affMap, velocity)));
+        items.push(
+            new ArticleBuilder(feed.id, item, popularity, engagementFor(item, feedAffinity, affMap, velocity))
+                .withMedia()
+                .build(),
+        );
         if (normLink && info && info.otherFeeds > 0) {
             mergeBumps(bumpsByLink, normLink, bumpsFor(info, affMap, feed.id));
         }

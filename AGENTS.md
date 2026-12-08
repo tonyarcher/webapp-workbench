@@ -94,8 +94,11 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
 ## Workflow
 
 1. Read this file and the workspace `AGENTS.md`. Deploy the affected app(s) to local Docker first (`python deploy.py --local <app...>`), then verify the baseline before changing code.
-2. Make a focused change. Bug fixes: add a failing regression test with the fix. Core / data / API / service
-   changes need new or extended tests in that workspace.
+2. Work test-first. Write the failing test, run it, and confirm it fails for the
+   expected reason. Then make the smallest change that passes. For refactors that
+   must not change behavior, pin the current output with a characterization test
+   first. Bug fixes and core/data/API/service changes need new or extended tests
+   in that workspace.
 3. Verify only the workspace you touched: `npm test`, then `npm run build` (or `npm run verify`
    when the app has it). Run `python tools/verify.py --changed`, or repeat
    `python tools/verify.py --module apps/<app>` for each touched module. Do not run bare
