@@ -1,4 +1,4 @@
-import type { Point } from './types';
+import type { Point } from '../types';
 
 const NEXT_BUCKET_OFFSET = 3;
 const MIN_LTTB_POINTS = 3;

@@ -27,7 +27,7 @@ import {
     waistToHeight,
     weekKindFromCycleWeek,
 } from '../src/core/index';
-import { parseHealthConnectJson } from '../src/core/health-connect';
+import { parseHealthConnectJson } from '../src/core/health/health-connect';
 
 const EPSILON = 1e-9;
 const EPSILON_LOOSE = 1e-6;

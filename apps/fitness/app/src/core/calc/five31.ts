@@ -1,4 +1,4 @@
-import type { DisplayUnit, LiftId, MainSetSpec, PlannedSet, SetSlot, TemplateId, WeekKind } from './types';
+import type { DisplayUnit, LiftId, MainSetSpec, PlannedSet, SetSlot, TemplateId, WeekKind } from '../types';
 import { LB_TO_KG, kgToLb, roundLoadKg } from './units';
 
 const TRAINING_MAX_FRACTION = 0.9;

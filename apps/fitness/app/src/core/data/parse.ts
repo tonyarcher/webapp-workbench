@@ -1,6 +1,6 @@
 import { looksLikeCsv, parseSampleCsv } from './csv';
-import { looksLikeHealthConnect, parseHealthConnectJson } from './health-connect';
-import type { ParseResult } from './types';
+import { looksLikeHealthConnect, parseHealthConnectJson } from '../health/health-connect';
+import type { ParseResult } from '../types';
 
 const SKIPPED_LINE_PREVIEW_CHARS = 80;
 const ZIP_MAGIC_P = 0x50;
