@@ -216,9 +216,7 @@ function buildHeader(host: AppShellRenderHost): HeaderNodes {
         brandButton(),
         el('div', 'spacer'),
         buildSearchButton(),
-        buildCommandsButton(() => {
-            host.paletteOpen = true;
-        }),
+        buildCommandsButton(() => host.openPalette()),
         buildSaveSessionButton(),
         buildAddFeedButton(),
         account,
