@@ -354,6 +354,75 @@ button.item {
     gap: 6px;
 }
 
+.beat-box {
+    margin: 4px 2px 8px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.beat-toggle {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    padding: 4px 6px;
+    border-radius: 6px;
+}
+
+.beat-toggle:hover {
+    background: var(--hover);
+}
+
+.beat-body {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px 2px 2px;
+}
+
+.beat-body select {
+    min-width: 0;
+    border: 1px solid var(--hover);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    padding: 3px 4px;
+}
+
+.beat-btn {
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: var(--text-muted);
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.beat-btn:hover {
+    color: var(--text);
+    background: var(--hover);
+}
+
+.beat-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.beat-tuning {
+    display: flex;
+    gap: 4px;
+    flex-basis: 100%;
+}
+
 .section-row .pin-btn {
     margin-left: auto;
 }

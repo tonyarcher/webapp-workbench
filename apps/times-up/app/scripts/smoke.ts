@@ -72,6 +72,7 @@ await import('./views/smoke-article-list-budget.js');
 await import('./storage/smoke-offline-fallback.js');
 await import('./syncing/smoke-outbox.js');
 await import('./syncing/smoke-article-builder.js');
+await import('./syncing/smoke-beats.js');
 await import('./reading/smoke-commands.js');
 await import('./syncing/smoke-coalesce.js');
 await import('./platform/smoke-settings.js');
