@@ -51,6 +51,31 @@ interface ArticleCountQueries {
 
     @Query(
         """
+        select s.articleId as articleId, s.readAt as readAt from ArticleStateEntity s
+        where s.userId = :userId and s.read = true
+        """,
+    )
+    fun statsReadStates(@Param("userId") userId: UUID): List<ArticleRepo.StatsReadRow>
+
+    @Query(
+        """
+        select a.id as id, a.feedId as feedId, a.bodyWords as bodyWords, a.excerpt as excerpt, a.summary as summary
+        from ArticleEntity a
+        where a.id in (select s.articleId from ArticleStateEntity s where s.userId = :userId and s.read = true)
+        """,
+    )
+    fun statsReadArticles(@Param("userId") userId: UUID): List<ArticleRepo.StatsArticleRow>
+
+    @Query(
+        """
+        select t.articleId as articleId, t.topicKey as topicKey from ArticleTopicEntity t
+        where t.articleId in (select s.articleId from ArticleStateEntity s where s.userId = :userId and s.read = true)
+        """,
+    )
+    fun statsTopicsForReads(@Param("userId") userId: UUID): List<ArticleRepo.StatsTopicRow>
+
+    @Query(
+        """
         select count(a) from ArticleEntity a
         where a.feedId = :feedId
           and not exists (
@@ -92,6 +117,24 @@ interface ArticleRepo :
         since: Instant,
         pageable: Pageable,
     ): List<ArticleEntity>
+
+    interface StatsReadRow {
+        val articleId: String
+        val readAt: Instant?
+    }
+
+    interface StatsArticleRow {
+        val id: String
+        val feedId: UUID
+        val bodyWords: Int?
+        val excerpt: String?
+        val summary: String?
+    }
+
+    interface StatsTopicRow {
+        val articleId: String
+        val topicKey: String
+    }
 
     interface ArticleFeedRow {
         val id: String
