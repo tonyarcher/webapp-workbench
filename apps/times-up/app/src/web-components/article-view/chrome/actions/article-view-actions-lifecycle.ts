@@ -29,6 +29,7 @@ export function resetArticleTransientState(host: ArticleViewActionsHost): void {
     host.pendingAnchor = null;
     host.highlightDraft = '';
     host.highlightBarOpen = false;
+    host.similarFeedsOpen = false;
     host.prevDeranked = false;
     host.prevStarred = false;
 }

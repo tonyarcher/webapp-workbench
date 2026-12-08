@@ -133,10 +133,41 @@ interface ArticleCountQueries {
     ): List<ArticleRepo.UnreadCount>
 }
 
+/** Recent-article projections for discovery ranking (E2). Kept separate: ArticleCountQueries is at its function ceiling. */
+interface RecentArticleQueries {
+    interface RecentArticleRow {
+        val feedId: UUID
+        val articleId: String
+    }
+
+    @Query(
+        """
+        select a.feedId as feedId, a.id as articleId from ArticleEntity a
+        where a.publishedAt >= :since
+        order by a.publishedAt desc
+        """,
+    )
+    fun recentArticleIdsByFeed(@Param("since") since: Instant, pageable: Pageable): List<RecentArticleRow>
+
+    @Query(
+        """
+        select a.feedId as feedId, a.id as articleId from ArticleEntity a
+        where a.feedId in :feedIds and a.publishedAt >= :since
+        order by a.feedId asc, a.publishedAt desc
+        """,
+    )
+    fun recentArticleIdsByFeedPerFeed(
+        @Param("feedIds") feedIds: Collection<UUID>,
+        @Param("since") since: Instant,
+        pageable: Pageable,
+    ): List<RecentArticleRow>
+}
+
 interface ArticleRepo :
     JpaRepository<ArticleEntity, String>,
     JpaSpecificationExecutor<ArticleEntity>,
-    ArticleCountQueries {
+    ArticleCountQueries,
+    RecentArticleQueries {
     fun findByFeedIdAndGuid(feedId: UUID, guid: String): ArticleEntity?
     fun findByFeedIdOrderByPublishedAtDesc(feedId: UUID, page: Pageable): List<ArticleEntity>
     fun findByFeedIdAndNormLink(feedId: UUID, normLink: String): ArticleEntity?

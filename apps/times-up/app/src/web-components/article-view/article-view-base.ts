@@ -43,6 +43,8 @@ export abstract class ArticleViewBase extends HTMLElement {
     overflowOpen = false;
     speedReadOpen = false;
     similarOpen = false;
+    similarFeedsOpen = false;
+    protected similarFeedsViewEl: HTMLElement | null = null;
     relatedCorpus: Article[] = [];
     boardPickerOpen = false;
     boards: Board[] = [];

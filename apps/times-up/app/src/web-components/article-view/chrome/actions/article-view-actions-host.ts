@@ -27,6 +27,7 @@ export interface ArticleViewActionsHost {
     bodyLoading: boolean;
     highlightsOn: boolean;
     articleHighlights: ArticleHighlight[];
+    similarFeedsOpen: boolean;
     activeHighlightId: string | null;
     pendingAnchor: HighlightAnchor | null;
     highlightDraft: string;

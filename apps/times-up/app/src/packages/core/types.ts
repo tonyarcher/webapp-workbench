@@ -81,6 +81,20 @@ export interface Article {
     snapshotSource?: SnapshotSource | undefined;
 }
 
+/** E2 similar-feed recommendation with plain-word reasons. */
+export interface SimilarFeedRecommendation {
+    feedId: string;
+    title: string;
+    xmlUrl: string;
+    coReaders: number;
+    reasons: string[];
+}
+
+export interface SimilarFeedsResponse {
+    feedId: string;
+    feedTitle: string;
+    recommendations: SimilarFeedRecommendation[];
+}
 /** C5 user highlight colors; kept in sync with the API allowlist. */
 export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink';
 

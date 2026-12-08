@@ -1,4 +1,5 @@
 import { sanitizeHtml, safeHttpUrl } from '../../../services/feeds/parser';
+import { isSnapshotArticle } from '../../../services/syncing/saved-queue';
 import { articleVideo } from '../../../services/content/video';
 import { persistReadingProgress as persistArticleReadingProgress } from '../reading/article-view-progress';
 import { buildNoteSection } from '../content/article-view-notes';
@@ -141,6 +142,11 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
                 a,
             ),
         );
+        if (this.similarFeedsOpen && !isSnapshotArticle(a)) {
+            const similarFeeds = this.similarFeeds();
+            similarFeeds.setFeed(a.feedId);
+            nodes.push(similarFeeds);
+        }
         if (this.similarOpen) {
             const similar = this.relatedView();
             similar.setSeed(a, this.relatedCorpus);
@@ -184,6 +190,23 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
         handleHighlightClick(this as never, event);
     };
 
+    openSimilarFeeds(): void {
+        this.similarFeedsOpen = true;
+    }
+
+    private similarFeeds(): HTMLElement & { setFeed(feedId: string): void } {
+        if (!this.similarFeedsViewEl) {
+            const view = document.createElement('similar-feeds-view') as HTMLElement & {
+                setFeed(feedId: string): void;
+            };
+            view.addEventListener('close', () => {
+                this.similarFeedsOpen = false;
+                this.paint();
+            });
+            this.similarFeedsViewEl = view;
+        }
+        return this.similarFeedsViewEl as HTMLElement & { setFeed(feedId: string): void };
+    }
     openBoardPicker = (): Promise<void> => openBoardPickerAction(this as never);
 
     private toggleBoardMembership(board: Board, articleId: string): Promise<void> {
