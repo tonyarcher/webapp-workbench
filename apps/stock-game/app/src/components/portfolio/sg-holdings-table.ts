@@ -1,9 +1,9 @@
 import { html, LitElement, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
 import type { HoldingsEntry } from '@stock-game/shared';
-import { fmtMoney, fmtMoneySigned, fmtNumber, fmtPct, fmtPrice } from '../lib/format';
-import tableStyles from './shared-styles.css?inline';
-import { defineElement } from './define';
+import { fmtMoney, fmtMoneySigned, fmtNumber, fmtPct, fmtPrice } from '../../lib/market/format';
+import tableStyles from '../shell/shared-styles.css?inline';
+import { defineElement } from '../shell/define';
 
 type SortKey =
     | 'symbol'

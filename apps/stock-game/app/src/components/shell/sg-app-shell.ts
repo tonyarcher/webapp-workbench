@@ -1,9 +1,9 @@
 import { html, LitElement, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
-import { history, parsePath, viewToPath } from '../router';
-import type { View } from '../router';
-import { currentUsername, hasSession, logout, startLogin } from '../lib/auth';
-import { getQueryClient } from '../lib/queryClient';
+import { history, parsePath, viewToPath } from '../../router';
+import type { View } from '../../router';
+import { currentUsername, hasSession, logout, startLogin } from '../../lib/api/auth';
+import { getQueryClient } from '../../lib/api/queryClient';
 import { defineElement } from './define';
 import styles from './sg-app-shell.css?inline';
 

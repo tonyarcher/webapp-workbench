@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import './components/sg-app-shell';
+import './components/shell/sg-app-shell';
 
 describe('app render smoke', () => {
     it('renders the shell without throwing', async () => {

@@ -1,11 +1,11 @@
 import { html, LitElement, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
 import type { GameConfig } from '@stock-game/shared';
-import { fetchConfig, saveConfig } from '../lib/api';
-import { getQueryClient } from '../lib/queryClient';
+import { fetchConfig, saveConfig } from '../../lib/api/api';
+import { getQueryClient } from '../../lib/api/queryClient';
 import type { SettingsSubmitDetail } from './sg-settings-form';
 import './sg-settings-form';
-import { defineElement } from './define';
+import { defineElement } from '../shell/define';
 import styles from './sg-settings-view.css?inline';
 
 export class SgSettingsView extends LitElement {

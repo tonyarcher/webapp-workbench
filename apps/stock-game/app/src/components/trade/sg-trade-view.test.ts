@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../lib/auth', () => ({
+vi.mock('../../lib/api/auth', () => ({
     getAccessToken: vi.fn(async () => 'test-token' as string | null),
     refreshTokens: vi.fn(async () => null as string | null),
 }));
 
 import './sg-trade-view';
 import type { SgTradeView } from './sg-trade-view';
-import { getQueryClient } from '../lib/queryClient';
+import { getQueryClient } from '../../lib/api/queryClient';
 
 const FLUSH_TICKS = 8;
 const SERVER_ERROR_STATUS = 500;

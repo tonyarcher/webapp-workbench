@@ -1,11 +1,11 @@
 import { html, LitElement, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
 import type { HoldingsEntry, Trade } from '@stock-game/shared';
-import { fetchHoldings, listTrades } from '../lib/api';
-import { getQueryClient } from '../lib/queryClient';
+import { fetchHoldings, listTrades } from '../../lib/api/api';
+import { getQueryClient } from '../../lib/api/queryClient';
 import './sg-holdings-table';
-import './sg-trades-table';
-import { defineElement } from './define';
+import '../orders/sg-trades-table';
+import { defineElement } from '../shell/define';
 import styles from './sg-portfolio-view.css?inline';
 
 interface TradeSymbolDetail {

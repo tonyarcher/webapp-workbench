@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const auth = vi.hoisted(() => ({ finishLoginFromCallback: vi.fn() }));
 
-vi.mock('./lib/auth', () => ({
+vi.mock('./lib/api/auth', () => ({
     finishLoginFromCallback: auth.finishLoginFromCallback,
     hasSession: () => false,
     currentUsername: () => null,
