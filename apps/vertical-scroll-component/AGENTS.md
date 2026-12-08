@@ -13,7 +13,7 @@ Shared TypeScript / CSS / workflow: repo-root `AGENTS.md`.
 - Importing the package must register the custom elements, via the side-effect
   imports in `src/index.ts`. A type-only import gets tree-shaken and nothing
   renders.
-- Untrusted URLs go through `safeUrl()` in `src/url.ts`, which allows `http:`
+- Untrusted URLs go through `safeUrl()` in `src/util/url.ts`, which allows `http:`
   and `https:` only. Do not bypass it.
 - Embed providers belong in `src/embeds/`. Add a provider there rather than in
   an app.

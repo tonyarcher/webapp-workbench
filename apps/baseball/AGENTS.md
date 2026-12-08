@@ -10,7 +10,7 @@ workflow: repo-root `AGENTS.md`. Entirely client-side; there is no backend.
   move app logic into `src/widgets/`, and do not add UI from another app there.
   A custom element written inside an app is not a candidate for that directory.
 - The `rule-engine.ts` reducer is pure. Keep it free of DOM and persistence.
-- **SVG base-point coordinates in `src/local-game/scorebook-path.ts` must stay
+- **SVG base-point coordinates in `src/local-game/box-score/scorebook-path.ts` must stay
   in sync with `basePointX` and `basePointY` in
   `src/widgets/scorebook/baseball-scorebook-grid.ts`.** Enforced by `tools/baseball_sync_test.py`.
 - Lit decorators are available here, as in every other app in this repo; they

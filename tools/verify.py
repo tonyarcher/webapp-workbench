@@ -59,6 +59,8 @@ lint_config_errors = _configs_mod.lint_config_errors
 overlong = _configs_mod.overlong
 _strip_jsonc = _configs_mod._strip_jsonc
 MAX_FILE_LINES = _configs_mod.MAX_FILE_LINES
+MAX_FILES_PER_FOLDER = _configs_mod.MAX_FILES_PER_FOLDER
+overfull_folders = _configs_mod.overfull_folders
 SOURCE_SUFFIXES = _configs_mod.SOURCE_SUFFIXES
 JSONC = _configs_mod.JSONC
 LINT_CONFIGS = _configs_mod.LINT_CONFIGS
@@ -198,6 +200,14 @@ def run_checks(
             print(f"  {lines:5d}  {path}")
     else:
         print(f"PASS max-lines (nothing over {MAX_FILE_LINES} lines)")
+    full = overfull_folders(root, sources)
+    if full:
+        print(f"FAIL max-files-per-folder (over {MAX_FILES_PER_FOLDER} files)")
+        failed.append("max-files-per-folder")
+        for path, count in full:
+            print(f"  {count:5d}  {path}")
+    else:
+        print(f"PASS max-files-per-folder (nothing over {MAX_FILES_PER_FOLDER} files)")
     broken = lint_config_errors(root, sources)
     if broken:
         print("FAIL oxlint-config")

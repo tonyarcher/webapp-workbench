@@ -12,7 +12,7 @@ Fitness tracker UI. Shared TypeScript / Lit / CSS / workflow: repo-root
 - `src/services/` is the API client and takes no component imports.
 - **Store SI on the server; toggle kg/lb in the UI.** Do not store a
   display-unit value and convert on read. Display-unit conversion is
-  `src/core/units.ts` and belongs at the edge, not in the stored value.
+  `src/core/calc/units.ts` and belongs at the edge, not in the stored value.
 - **Do not log sample payloads, in tests either beyond small fixtures.** They are
   health data.
 - Import parses in the browser through `src/core/`, then POSTs chunks to

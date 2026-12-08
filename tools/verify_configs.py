@@ -34,6 +34,65 @@ def overlong(files: list[Path], limit: int = MAX_FILE_LINES) -> list[tuple[str, 
     return sorted((x for x in tall if x[1] > limit), key=lambda x: -x[1])
 
 
+MAX_FILES_PER_FOLDER = 10
+FOLDER_SUFFIXES = frozenset({".ts", ".tsx", ".js", ".mjs", ".cjs"})
+FOLDER_SEGMENTS = frozenset({"src", "test", "scripts", "e2e"})
+FOLDER_EXCLUDED_SEGMENTS = frozenset(
+    {
+        "node_modules",
+        "dist",
+        "dist-server",
+        "build",
+        "generated",
+        "coverage",
+        ".git",
+        ".gradle",
+        ".kotlin",
+        "__pycache__",
+    }
+)
+
+
+def overfull_folders(
+    root: Path, files: list[Path], limit: int = MAX_FILES_PER_FOLDER
+) -> list[tuple[str, int]]:
+    """Folders holding more than `limit` direct counted source files, fullest first.
+
+    Only folders touched by `files` are judged, but the count is every counted
+    file on disk in the folder, so a scoped run still fails when a change adds
+    the (limit + 1)-th file to a folder. Counted folders are those under
+    `apps/` with a `src`, `test`, `scripts`, or `e2e` directory segment;
+    generated and build trees are excluded. Only direct children count.
+    """
+    folders: set[Path] = set()
+    for path in files:
+        if path.suffix.lower() not in FOLDER_SUFFIXES:
+            continue
+        try:
+            parts = path.relative_to(root).parts
+        except ValueError:
+            continue
+        if not parts or parts[0] != "apps":
+            continue
+        if FOLDER_EXCLUDED_SEGMENTS & set(parts):
+            continue
+        if not FOLDER_SEGMENTS & set(parts[:-1]):
+            continue
+        folders.add(path.parent)
+    over: list[tuple[str, int]] = []
+    for folder in folders:
+        if not folder.is_dir():
+            continue
+        count = sum(
+            1
+            for child in folder.iterdir()
+            if child.is_file() and child.suffix.lower() in FOLDER_SUFFIXES
+        )
+        if count > limit:
+            over.append((str(folder), count))
+    return sorted(over, key=lambda item: (-item[1], item[0]))
+
+
 def _strip_jsonc(text: str) -> str:
     """Blank out JSONC comments, keeping every line and column where it was.
 
