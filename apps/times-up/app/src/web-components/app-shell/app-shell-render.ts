@@ -43,6 +43,7 @@ export interface AppShellRenderHost {
     onShowShortcuts: () => void;
     openPalette: () => void;
     onRunCommand: (e: Event) => void;
+    onAskCommand: (e: Event) => void;
 }
 
 interface DialogElement extends HTMLElement {
@@ -238,6 +239,7 @@ function buildDialogs(host: AppShellRenderHost): DialogNodes {
         host.paletteOpen = false;
     });
     palette.addEventListener('run', host.onRunCommand);
+    palette.addEventListener('ask', host.onAskCommand);
     const toasts = el('div', 'toasts');
     toasts.setAttribute('role', 'status');
     return { shortcuts, palette, toasts };

@@ -46,6 +46,10 @@ shims['localStorage'] = {
         toggleSelect: () => calls.push('select'),
         openSettings: () => calls.push('settings'),
         openShortcuts: () => calls.push('shortcuts'),
+        ask: (question: string) => calls.push(`ask:${question}`),
+        refreshBrief: () => calls.push('refresh-brief'),
+        currentArticleId: null,
+        fileToBoard: () => calls.push('file-board'),
     };
     mem.set('times-up:interesting-shadow', JSON.stringify({ f2: true }));
     mem.set('times-up:interesting-order', JSON.stringify(['f2']));
@@ -105,6 +109,9 @@ shims['localStorage'] = {
     assert(calls.includes('star'), 'an act command runs');
     assert(calls.includes('sort:newest'), 'a filter command runs');
     assert(find('all').group === 'go' && find('star').group === 'act', 'commands carry their group');
+    assert(ids.includes('brief-refresh'), 'the palette registry has brief-refresh');
+    find('brief-refresh').run();
+    assert(calls.includes('refresh-brief'), 'the brief refresh command runs');
 
     const nonList = buildCommands(
         {

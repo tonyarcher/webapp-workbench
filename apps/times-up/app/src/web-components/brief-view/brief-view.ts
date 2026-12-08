@@ -111,6 +111,10 @@ export class BriefView extends HTMLElement {
         this.paint();
     }
 
+    refresh(): void {
+        void this.load();
+    }
+
     private toggleSection(id: string): void {
         this.expandedSections = toggleBriefSection(this.expandedSections, id);
         saveExpandedBriefSections(this.expandedSections);

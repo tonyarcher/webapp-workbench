@@ -61,8 +61,10 @@ describe('command-palette', () => {
         field.dispatchEvent(new Event('input', { bubbles: true }));
         await el.updateComplete;
         const matches = options(el);
-        expect(matches.length).to.equal(1);
-        expect(matches[0]!.textContent).to.contain('Star current article');
+        expect(matches.length).to.equal(2);
+        expect(matches[1]!.textContent).to.contain('Star current article');
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+        await el.updateComplete;
         field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
         await el.updateComplete;
         expect(runs).to.deep.equal(['star']);
@@ -77,6 +79,54 @@ describe('command-palette', () => {
         field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
         await el.updateComplete;
         expect(options(el)[0]!.getAttribute('aria-selected')).to.equal('true');
+    });
+
+    it('matches by fuzzy subsequence and highlights the match', async () => {
+        el = await mount([]);
+        const field = input(el);
+        field.value = 'srt';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        await el.updateComplete;
+        const matches = options(el);
+        expect(matches.length).to.equal(2);
+        expect(matches[1]!.textContent).to.contain('Star current article');
+        expect(matches[1]!.querySelector('mark')?.textContent).to.equal('S');
+    });
+
+    it('offers Ask for the typed query', async () => {
+        el = await mount([]);
+        let asked = '';
+        el.addEventListener('run', (e) => (e as CustomEvent<Command>).detail.run());
+        el.addEventListener('ask', (e) => {
+            asked = (e as CustomEvent<{ question: string }>).detail.question;
+        });
+        const field = input(el);
+        field.value = 'grid storage';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        await el.updateComplete;
+        const first = options(el)[0];
+        expect(first?.textContent).to.contain('Ask: grid storage');
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        await el.updateComplete;
+        expect(asked).to.equal('grid storage');
+    });
+
+    it('puts recently run commands first when reopened', async () => {
+        const runs: string[] = [];
+        el = await mount(runs);
+        el.addEventListener('run', (e) => (e as CustomEvent<Command>).detail.run());
+        const field = input(el);
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+        await el.updateComplete;
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+        await el.updateComplete;
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        await el.updateComplete;
+        expect(runs).to.deep.equal(['cards']);
+        el.remove();
+        el = await mount([]);
+        expect(options(el)[0]!.textContent).to.contain('Cards view');
+        localStorage.clear();
     });
 
     it('closes on Escape', async () => {

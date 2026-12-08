@@ -22,6 +22,10 @@ export interface CommandContext {
     toggleSelect(): void;
     openSettings(): void;
     openShortcuts(): void;
+    ask(question: string): void;
+    refreshBrief(): void;
+    currentArticleId: string | null;
+    fileToBoard(boardId: string, articleId: string): void;
 }
 
 export type CommandGroup = 'go' | 'filter' | 'act';
@@ -46,6 +50,7 @@ export interface PaletteLibrary {
         scopeKind: 'all' | 'folder' | 'feed';
         scopeId?: string | undefined;
     }>;
+    boards?: Array<{ id: string; title: string }>;
 }
 
 export interface BuildCommandsOptions {
@@ -113,6 +118,10 @@ export function buildCommands(
         );
     }
 
+    const act = (id: string, title: string, run: () => void) => {
+        commands.push({ id, title, group: 'act', hint: 'Act', run: () => run() });
+    };
+
     if (listAvailable) {
         const filter = (id: string, title: string, run: () => void) => {
             commands.push({ id, title, group: 'filter', hint: 'Filter', run: () => run() });
@@ -123,9 +132,6 @@ export function buildCommands(
         filter('sort-need', 'Sort: Need', () => ctx.setSort('need'));
         filter('unread-only', 'Toggle Unread only', () => ctx.toggleUnread());
 
-        const act = (id: string, title: string, run: () => void) => {
-            commands.push({ id, title, group: 'act', hint: 'Act', run: () => run() });
-        };
         act('star', 'Star current article', () => ctx.star());
         act('mark-shown-read', 'Mark shown as read', () => ctx.markShownRead());
         act('refresh', 'Refresh this view', () => ctx.refresh());
@@ -134,6 +140,17 @@ export function buildCommands(
         act('view-cards', 'Cards view', () => ctx.setListView('cards'));
         act('view-slideshow', 'Slideshow view', () => ctx.setListView('slideshow'));
         act('select', 'Select current article', () => ctx.toggleSelect());
+    }
+
+    act('brief-refresh', 'Refresh Daily Brief', () => ctx.refreshBrief());
+
+    if (ctx.currentArticleId) {
+        const articleId = ctx.currentArticleId;
+        for (const board of lib?.boards ?? []) {
+            act(`board:${board.id}`, `File current article to board: ${board.title}`, () =>
+                ctx.fileToBoard(board.id, articleId),
+            );
+        }
     }
 
     return commands;
