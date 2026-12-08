@@ -1,6 +1,12 @@
 // O4 smoke: aggregate-only stats export and CSV escaping.
 import { assert } from '../smoke-assert';
-import { monthlyRecap, statsCsv, statsJson, summarizeStats } from '../../src/services/export/stats-export';
+import {
+    monthlyRecap,
+    parseServerStats,
+    statsCsv,
+    statsJson,
+    summarizeStats,
+} from '../../src/services/export/stats-export';
 import type { Article } from '../../src/packages/core/types';
 
 const FOCUS_STREAK = 3;
@@ -12,6 +18,7 @@ const ARTICLE_A_WORDS = 400;
 const ONE_DAY_MS = 86_400_000;
 const NOVEMBER_MINUTES = 4;
 const NOVEMBER_ARTICLES = 3;
+const EXPECTED_FINISH_RATE = 0.4;
 
 function article(id: string, read: 0 | 1, topic: string, words: number, readAt?: number): Article {
     return {
@@ -74,4 +81,22 @@ assert(
 );
 assert(!statsJson(recapSummary).includes('Private title'), 'the recap export stays aggregate-only');
 
+const parsed = parseServerStats({
+    articlesRead: 4,
+    articlesTotal: 10,
+    minutesRead: 6,
+    topicMix: [
+        { topic: 'world', count: 3 },
+        { topic: 9, count: 1 },
+    ],
+    monthlyRecap: [{ month: '2026-11', articlesRead: 2, minutesRead: 3, topTopic: 'world' }],
+});
+assert(parsed !== null && parsed.finishRate === EXPECTED_FINISH_RATE, 'server stats parse computes the finish rate');
+assert(
+    parsed.topicMix.length === 1 && parsed.topicMix[0]!.topic === 'world',
+    'server stats parse drops malformed topics',
+);
+assert(parsed.monthlyRecap[0]!.month === '2026-11', 'server stats parse carries the monthly recap');
+assert(parseServerStats({ articlesRead: 'four' }) === null, 'malformed server stats are rejected');
+assert(parseServerStats(null) === null, 'a null server payload is rejected');
 console.log('ok: aggregate-only stats export');

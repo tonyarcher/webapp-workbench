@@ -69,6 +69,49 @@ export function summarizeStats(articles: Article[], focusStreak: number, now = n
     };
 }
 
+/** Validate a server stats payload into the export shape; null when malformed. */
+export function parseServerStats(row: unknown): StatsSummary | null {
+    if (!row || typeof row !== 'object') return null;
+    const r = row as Record<string, unknown>;
+    const num = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+    const articlesRead = num(r['articlesRead']);
+    const articlesTotal = num(r['articlesTotal']);
+    const minutesRead = num(r['minutesRead']);
+    if (articlesRead === null || articlesTotal === null || minutesRead === null) return null;
+    const topicMix: StatsSummary['topicMix'] = [];
+    if (Array.isArray(r['topicMix'])) {
+        for (const entry of r['topicMix'] as Array<Record<string, unknown>>) {
+            const count = num(entry?.['count']);
+            if (typeof entry?.['topic'] === 'string' && count !== null) topicMix.push({ topic: entry['topic'], count });
+        }
+    }
+    const recap: MonthlyRecap[] = [];
+    if (Array.isArray(r['monthlyRecap'])) {
+        for (const entry of r['monthlyRecap'] as Array<Record<string, unknown>>) {
+            const count = num(entry?.['articlesRead']);
+            const minutes = num(entry?.['minutesRead']);
+            if (typeof entry?.['month'] !== 'string' || count === null || minutes === null) continue;
+            const topTopic = entry['topTopic'];
+            recap.push({
+                month: entry['month'],
+                articlesRead: count,
+                minutesRead: minutes,
+                topTopic: typeof topTopic === 'string' ? topTopic : null,
+            });
+        }
+    }
+    return {
+        exportedAt: new Date().toISOString(),
+        minutesRead,
+        finishRate: articlesTotal ? articlesRead / articlesTotal : 0,
+        articlesRead,
+        articlesTotal,
+        focusStreak: 0,
+        topicMix,
+        monthlyRecap: recap,
+    };
+}
+
 export function statsJson(summary: StatsSummary): string {
     return JSON.stringify(summary, null, 2);
 }

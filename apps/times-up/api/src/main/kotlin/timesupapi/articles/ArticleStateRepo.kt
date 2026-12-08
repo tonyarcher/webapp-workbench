@@ -8,6 +8,7 @@ import java.util.UUID
 
 interface ArticleStateRepo : JpaRepository<ArticleStateEntity, ArticleStateId> {
     fun findByUserIdAndArticleIdIn(userId: UUID, ids: Collection<String>): List<ArticleStateEntity>
+    fun findByUserIdAndReadTrue(userId: UUID): List<ArticleStateEntity>
     fun countByUserIdAndArticleIdInAndReadFalse(userId: UUID, ids: Collection<String>): Long
     fun countByArticleIdIn(ids: Collection<String>): Long
 
