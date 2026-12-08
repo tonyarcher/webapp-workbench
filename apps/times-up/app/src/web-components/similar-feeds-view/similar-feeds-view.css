@@ -1,0 +1,77 @@
+.similar-feeds {
+    position: fixed;
+    inset: auto 12px 12px auto;
+    width: min(380px, calc(100vw - 24px));
+    max-height: 70vh;
+    overflow: auto;
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    padding: 12px 14px;
+    z-index: 30;
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.head h2 {
+    font-size: 15px;
+    margin: 0;
+}
+
+.btn {
+    font: inherit;
+    font-size: 12px;
+    border: 1px solid var(--border);
+    background: 0 0;
+    border-radius: 6px;
+    padding: 4px 10px;
+    cursor: pointer;
+    color: var(--text);
+}
+
+.body {
+    margin-top: 8px;
+}
+
+.empty {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.result {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.result-title {
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.result-reasons {
+    flex: 1;
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.result-done {
+    color: var(--text-muted);
+    font-size: 12px;
+    font-style: italic;
+}

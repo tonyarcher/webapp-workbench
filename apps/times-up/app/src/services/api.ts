@@ -7,6 +7,7 @@ export { feedsApi } from './api/feeds/api-feeds';
 export { sourcesApi } from './api/feeds/api-sources';
 export { articlesApi } from './api/articles/api-articles';
 export { highlightsApi } from './api/highlights/api-highlights';
+export { discoverApi } from './api/discover/api-discover';
 export type { CreateHighlightInput, UpdateHighlightInput } from './api/highlights/api-highlights';
 export { readingPageApi } from './api/reading/api-reading-page';
 export type { PublishPageInput, PublishPageResult, PublishedPageMine } from './api/reading/api-reading-page';
