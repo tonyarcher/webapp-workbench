@@ -1,11 +1,16 @@
 import { navigate } from '../../packages/core/router';
-import { libraryKey, queryClient, type LibraryData } from '../../packages/data/query';
+import { boardsKey, libraryKey, queryClient, type LibraryData } from '../../packages/data/query';
+import { addToBoard } from '../../packages/data/mutations';
 import { buildCommands, type Command, type CommandContext } from '../../services/reading/commands';
 import { isModalOpen } from '../../services/reading/modal-guard';
 import { overlayShortcut } from '../../services/reading/shortcuts';
 import type { Article, View } from '../../packages/core/types';
 import type { ArticleView } from '../article-view/article-view';
 import type { ArticleList } from '../article-list/article-list';
+import type { AskView } from '../ask-view/ask-view';
+import type { BriefView } from '../brief-view/brief-view';
+
+const MAX_ROUTE_FRAMES = 10;
 
 export function deepActiveElement(): HTMLElement | null {
     let element: Element | null = document.activeElement;
@@ -29,6 +34,8 @@ export interface AppShellKeyboardHost {
 
 export function openPalette(host: AppShellKeyboardHost): void {
     const lib = queryClient.getQueryData(libraryKey) as LibraryData | undefined;
+    const boards = (queryClient.getQueryData(boardsKey()) as Array<{ id: string; title: string }> | undefined) ?? [];
+    const paletteLib = lib ? { ...lib, boards } : undefined;
     const list = host.renderRoot.querySelector<ArticleList>('article-list');
     const listAvailable =
         host.route.kind === 'all' ||
@@ -48,8 +55,38 @@ export function openPalette(host: AppShellKeyboardHost): void {
         openShortcuts: () => {
             host.shortcutsOpen = true;
         },
+        ask: (question) => {
+            navigate({ kind: 'ask' });
+            let attempts = 0;
+            const askSoon = (): void => {
+                const el = host.renderRoot.querySelector('ask-view') as AskView | null;
+                if (el) {
+                    el.ask(question);
+                    return;
+                }
+                if (++attempts < MAX_ROUTE_FRAMES) requestAnimationFrame(askSoon);
+            };
+            requestAnimationFrame(askSoon);
+        },
+        refreshBrief: () => {
+            navigate({ kind: 'brief' });
+            let attempts = 0;
+            const refreshSoon = (): void => {
+                const el = host.renderRoot.querySelector('brief-view') as BriefView | null;
+                if (el) {
+                    el.refresh();
+                    return;
+                }
+                if (++attempts < MAX_ROUTE_FRAMES) requestAnimationFrame(refreshSoon);
+            };
+            requestAnimationFrame(refreshSoon);
+        },
+        currentArticleId: host.readContext?.items[host.readContext.index]?.id ?? host.article?.id ?? null,
+        fileToBoard: (boardId, articleId) => {
+            void addToBoard(boardId, articleId);
+        },
     };
-    host.paletteCommands = buildCommands(lib, host.paletteContext, { listAvailable });
+    host.paletteCommands = buildCommands(paletteLib, host.paletteContext, { listAvailable });
     host.paletteOpen = true;
 }
 

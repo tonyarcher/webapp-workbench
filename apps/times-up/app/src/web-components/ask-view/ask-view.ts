@@ -80,6 +80,11 @@ export class AskView extends HTMLElement {
         if (this.isConnected && generation === this.optionsGeneration) this.paint();
     }
 
+    ask(question: string): void {
+        this.question = question;
+        void this.submit();
+    }
+
     private async submit() {
         const build = buildAskRequest(this.question, this.scopeKind, this.scopeId, this.fromDate, this.toDate);
         if ('error' in build) {

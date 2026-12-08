@@ -266,6 +266,11 @@ export class AppShell extends HTMLElement {
         this.paletteOpen = false;
         (e as CustomEvent<Command>).detail.run();
     };
+    onAskCommand = (e: Event) => {
+        this.paletteOpen = false;
+        const question = (e as CustomEvent<{ question: string }>).detail.question;
+        this.paletteContext?.ask(question);
+    };
     autoSyncFeedIds = (): string[] | undefined => autoSyncFeedIdsFor(this.route);
 
     private onAuthErrorEv = (e: Event) => {

@@ -1,4 +1,8 @@
 import styles from './command-palette.css?inline';
+import { fuzzyScore } from '../../services/reading/palette-match';
+import { loadRecentCommandIds, recordRecentCommand } from '../../services/reading/palette-recents';
+
+const RECENT_BONUS = 15;
 
 interface Command {
     id: string;
@@ -64,9 +68,38 @@ export class CommandPalette extends HTMLElement {
     }
 
     private filtered(): Command[] {
-        const q = this._query.trim().toLowerCase();
-        if (!q) return this._commands;
-        return this._commands.filter((c) => c.title.toLowerCase().includes(q));
+        const query = this._query.trim();
+        const recents = loadRecentCommandIds();
+        if (!query) {
+            const byId = new Map(this._commands.map((c) => [c.id, c]));
+            const recentCommands = recents.map((id) => byId.get(id)).filter((c): c is Command => c !== undefined);
+            const recentIds = new Set(recentCommands.map((c) => c.id));
+            const rest = this._commands.filter((c) => !recentIds.has(c.id));
+            const matches: Command[] = [...recentCommands, ...rest];
+            return matches;
+        }
+        const scored: Array<{ command: Command; score: number; index: number }> = [];
+        this._commands.forEach((c, index) => {
+            const match = fuzzyScore(query, c.title);
+            if (match) {
+                const boost = recents.includes(c.id) ? RECENT_BONUS : 0;
+                scored.push({ command: c, score: match.score + boost, index });
+            }
+        });
+        scored.sort((a, b) => b.score - a.score || a.index - b.index);
+        const askCommand: Command = {
+            id: 'ask',
+            title: `Ask: ${query}`,
+            group: 'ask',
+            hint: 'Ask',
+            run: () => {
+                this.dispatchEvent(
+                    new CustomEvent('ask', { bubbles: true, composed: true, detail: { question: query } }),
+                );
+            },
+        };
+        const matches: Command[] = [askCommand, ...scored.map((s) => s.command)];
+        return matches;
     }
 
     private paint() {
@@ -101,9 +134,24 @@ export class CommandPalette extends HTMLElement {
         matches.forEach((c, i) => {
             const li = document.createElement('li');
             li.setAttribute('role', 'option');
-            li.textContent = c.title;
+            const query = this._query.trim();
+            const match = query ? fuzzyScore(query, c.title) : null;
+            if (match && match.indices.length > 0) {
+                let pos = 0;
+                for (const idx of match.indices) {
+                    if (idx > pos) li.append(document.createTextNode(c.title.slice(pos, idx)));
+                    const mark = document.createElement('mark');
+                    mark.textContent = c.title[idx] ?? '';
+                    li.append(mark);
+                    pos = idx + 1;
+                }
+                if (pos < c.title.length) li.append(document.createTextNode(c.title.slice(pos)));
+            } else {
+                li.textContent = c.title;
+            }
             if (i === this._activeIndex) li.setAttribute('aria-selected', 'true');
             li.addEventListener('click', () => {
+                if (c.id !== 'ask') recordRecentCommand(c.id);
                 this.dispatchEvent(new CustomEvent('run', { bubbles: true, composed: true, detail: c }));
             });
             ul.appendChild(li);
@@ -153,6 +201,7 @@ export class CommandPalette extends HTMLElement {
         if (e.key === 'Enter') {
             const c = matches[this._activeIndex];
             if (c) {
+                if (c.id !== 'ask') recordRecentCommand(c.id);
                 this.dispatchEvent(new CustomEvent('run', { bubbles: true, composed: true, detail: c }));
             }
             e.preventDefault();
