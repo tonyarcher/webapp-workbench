@@ -359,9 +359,9 @@ button.item {
     align-items: center;
     flex-wrap: wrap;
     gap: 4px;
-    flex: 1;
-    min-width: 0;
-    padding-right: 6px;
+    padding: 6px 2px 8px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--hover);
 }
 
 .beat-bar select {
