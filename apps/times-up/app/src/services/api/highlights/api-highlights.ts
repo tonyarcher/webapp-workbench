@@ -37,7 +37,7 @@ export class HighlightsApi extends ApiDomain {
     }
 
     notes(): Promise<HighlightNoteEntry[]> {
-        return this.get('/notes');
+        return this.get('/highlights');
     }
 }
 
