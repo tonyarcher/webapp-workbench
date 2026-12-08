@@ -119,7 +119,7 @@ export function renderHead(host: SourceListRenderHost): DocumentFragment {
     pin.title = host.autoHide ? 'Pin the feed list open' : 'Auto-hide the feed list';
     append(pin, host.pinIcon());
     pin.addEventListener('click', () => toggleAutoHideAction(host));
-    append(fragment, renderBeatBar(host), filter, pin);
+    append(fragment, filter, pin);
     return fragment;
 }
 
@@ -148,6 +148,7 @@ export function renderNav(host: SourceListRenderHost, folders: Folder[], uncateg
             },
             folders,
         ),
+        renderBeatBar(host),
         ...folders.map((folder) => folderRow(host, folder)),
         renderUncategorized(host, uncategorized),
         dropZone(),
