@@ -1,0 +1,29 @@
+import { resetArticleNoteState } from '../../content/article-view-notes';
+import { resetTermState } from '../../reading/article-view-explain';
+import { persistReadingProgress } from '../../reading/article-view-progress';
+import type { ArticleViewActionsHost } from './article-view-actions-host';
+
+export function emitClose(host: ArticleViewActionsHost): void {
+    persistReadingProgress(host as never);
+    host.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true }));
+}
+
+export function resetArticleTransientState(host: ArticleViewActionsHost): void {
+    host.keyLines = null;
+    host.keyLinesLoading = false;
+    host.provenance = null;
+    host.companionOpen = false;
+    host.companionLoading = false;
+    host.companionResults = null;
+    host.companionError = null;
+    host.readingDepthSession = null;
+    resetTermState(host as never);
+    host.provenanceLoading = false;
+    host.evidencePickerFor = null;
+    host.evidenceBoards = [];
+    resetArticleNoteState(host as never);
+    host.clusterState.reset(null, null);
+    host.bodyLoading = false;
+    host.prevDeranked = false;
+    host.prevStarred = false;
+}
