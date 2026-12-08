@@ -1,6 +1,28 @@
+import {
+    disableWebPush as disablePushSubscription,
+    enableWebPush as enablePushSubscription,
+    hasWebPushSubscription,
+    sendServerTestPush,
+} from '../../services/alerts/web-push';
+import {
+    notificationState as readNotificationState,
+    requestNotificationPermission,
+    showTestNotification,
+} from '../../services/alerts/notifications';
+
+/** Element surface the async notification actions read and write. */
+export interface PushPanelHost {
+    isConnected: boolean;
+    notificationState: NotificationState;
+    notificationStatus: string;
+    notificationStatusError: boolean;
+    webPushSubscribed: boolean;
+}
+
 import type { NotificationState } from '../../services/alerts/notifications';
 import { installAvailable, isInstalled } from '../../services/platform/pwa-install';
 import { formatMinute, parseTimeValue, type QuietHours } from '../../services/alerts/quiet-hours';
+import type { BriefingSchedule } from '../../services/brief/briefing-schedule';
 import { button, checkboxField, el, hint, section, setFocusKey, statusLine, timeField } from './settings-general-dom';
 
 /** What the notifications section needs from the panel element. */
@@ -9,6 +31,7 @@ export interface SettingsGeneralNotificationsHost {
     notificationStatus: string;
     notificationStatusError: boolean;
     quietHours: QuietHours;
+    briefingSchedule: BriefingSchedule;
     badgeEnabled: boolean;
     notificationsEnabled: boolean;
     webPushSubscribed: boolean;
@@ -18,6 +41,7 @@ export interface SettingsGeneralNotificationsHost {
     sendTest: () => void;
     refreshNotificationState: () => void;
     setQuietHours: (next: QuietHours) => void;
+    setBriefingSchedule: (next: BriefingSchedule) => void;
     setBadgeEnabled: (enabled: boolean) => void;
     setNotificationsEnabled: (enabled: boolean) => void;
     installApp: () => void;
@@ -73,6 +97,41 @@ function buildQuietHours(host: SettingsGeneralNotificationsHost): HTMLElement {
         root.append(times);
     }
     root.append(hint("Quiet hours use this device's local time. Alerts and briefings wait until the window ends."));
+    return root;
+}
+
+/**
+ * K4 scheduled briefings. Off by default; the server builds the morning and
+ * evening editions and pushes a count-only notification at these local times.
+ * Quiet hours and the master switch still gate delivery.
+ */
+function buildBriefingSchedule(host: SettingsGeneralNotificationsHost): HTMLElement {
+    const prefs = host.briefingSchedule;
+    const root = el('div', 'briefing-schedule');
+    root.append(
+        checkboxField('Scheduled briefings', prefs.enabled, (enabled) =>
+            host.setBriefingSchedule({ ...prefs, enabled }),
+        ),
+    );
+    if (prefs.enabled) {
+        const times = el('div', 'view-defaults');
+        times.append(
+            timeField('Morning briefing', formatMinute(prefs.morningMinute), (value) => {
+                const minute = parseTimeValue(value);
+                if (minute !== null) host.setBriefingSchedule({ ...prefs, morningMinute: minute });
+            }),
+            timeField('Evening briefing', formatMinute(prefs.eveningMinute), (value) => {
+                const minute = parseTimeValue(value);
+                if (minute !== null) host.setBriefingSchedule({ ...prefs, eveningMinute: minute });
+            }),
+        );
+        root.append(times);
+    }
+    root.append(
+        hint(
+            `Briefings arrive as push notifications at these times (${prefs.zone}). Weekend mornings bring the longer weekend review.`,
+        ),
+    );
     return root;
 }
 
@@ -146,8 +205,87 @@ export function buildNotificationsSection(host: SettingsGeneralNotificationsHost
         );
     }
     root.append(buildQuietHours(host));
+    root.append(buildBriefingSchedule(host));
     if (host.notificationState === 'granted') root.append(buildWebPush(host));
     root.append(buildBrowserSurfaces(host));
     if (host.notificationStatus) root.append(statusLine(host.notificationStatus, host.notificationStatusError));
     return root;
+}
+
+export function refreshWebPushStateImpl(host: PushPanelHost, opRef: { current: number }): void {
+    const op = ++opRef.current;
+    void hasWebPushSubscription().then((subscribed) => {
+        if (!host.isConnected || op !== opRef.current) return;
+        host.webPushSubscribed = subscribed;
+    });
+}
+
+export async function askForNotificationsImpl(host: PushPanelHost): Promise<void> {
+    const next = await requestNotificationPermission();
+    if (!host.isConnected) return;
+    host.notificationState = next;
+    host.notificationStatus = notificationResultText(next);
+    host.notificationStatusError = next === 'denied';
+}
+
+export async function enableWebPushNowImpl(host: PushPanelHost, opRef: { current: number }): Promise<void> {
+    const op = ++opRef.current;
+    const result = await enablePushSubscription();
+    if (!host.isConnected || op !== opRef.current) return;
+    host.webPushSubscribed = result === 'subscribed';
+    host.notificationState = readNotificationState();
+    host.notificationStatus =
+        result === 'subscribed'
+            ? 'Push is on for this device.'
+            : result === 'unavailable'
+              ? 'Server push is not configured on this deployment yet.'
+              : result === 'denied'
+                ? 'Notifications are blocked for this site.'
+                : 'This browser cannot subscribe to push on this device.';
+    host.notificationStatusError = result !== 'subscribed';
+}
+
+export async function disableWebPushNowImpl(host: PushPanelHost, opRef: { current: number }): Promise<void> {
+    const op = ++opRef.current;
+    const off = await disablePushSubscription();
+    if (!host.isConnected || op !== opRef.current) return;
+    if (off) host.webPushSubscribed = false;
+    host.notificationStatus = off ? 'Push is off for this device.' : 'This device is still subscribed.';
+    host.notificationStatusError = !off;
+}
+
+export async function sendTestNotificationImpl(host: PushPanelHost): Promise<void> {
+    if (host.webPushSubscribed) {
+        const reached = await sendServerTestPush();
+        if (!host.isConnected) return;
+        if (reached > 0) {
+            host.notificationStatus = 'Test push sent to this device.';
+            host.notificationStatusError = false;
+            return;
+        }
+        const local = await showTestNotification();
+        if (!host.isConnected) return;
+        host.notificationStatus = local
+            ? 'Push service did not reach this device; showed a local test notification instead.'
+            : 'The push service did not reach this device, and no local notification was shown.';
+        host.notificationStatusError = !local;
+        return;
+    }
+    const sent = await showTestNotification();
+    if (!host.isConnected) return;
+    host.notificationStatus = sent ? 'Test notification sent.' : 'The browser did not show the test notification.';
+    host.notificationStatusError = !sent;
+}
+
+function notificationResultText(state: NotificationState): string {
+    switch (state) {
+        case 'granted':
+            return 'Notifications are on.';
+        case 'denied':
+            return "Permission was blocked. Allow notifications in your browser's site settings.";
+        case 'unsupported':
+            return 'This browser does not support notifications.';
+        default:
+            return 'Permission was not granted. You can try again.';
+    }
 }

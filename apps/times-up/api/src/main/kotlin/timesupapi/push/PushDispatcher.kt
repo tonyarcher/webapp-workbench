@@ -119,7 +119,7 @@ class PushDispatcher(
         QuietHoursPolicy.parse(settings.findByUserIdAndSettingKey(userId, "quiet-hours")?.value, mapper)
 }
 
-private fun notificationsEnabled(settings: UserSettingRepo, mapper: ObjectMapper, userId: UUID): Boolean {
+internal fun notificationsEnabled(settings: UserSettingRepo, mapper: ObjectMapper, userId: UUID): Boolean {
     val raw = settings.findByUserIdAndSettingKey(userId, SETTING_NOTIFICATIONS_ENABLED)?.value ?: return true
     return runCatching { mapper.readTree(raw).asBoolean(true) }.getOrDefault(true)
 }
