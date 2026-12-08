@@ -46,6 +46,7 @@ describe('command-palette', () => {
         el = await mount([]);
         const dialog = el.shadowRoot!.querySelector('dialog')!;
         expect(dialog.open).to.equal(true);
+        expect(dialog.matches(':modal')).to.equal(true);
         expect(dialog.getAttribute('aria-label')).to.equal('Command palette');
         expect(el.shadowRoot!.activeElement).to.equal(input(el));
         expect(options(el).length).to.equal(EXPECTED_OPTION_COUNT);
@@ -159,5 +160,15 @@ describe('command-palette', () => {
         dialog.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
         await el.updateComplete;
         expect(closed).to.equal(false);
+    });
+
+    it('syncs closed state when the native dialog closes', async () => {
+        el = await mount([]);
+        const closedEvent = new Promise<boolean>((resolve) =>
+            el!.addEventListener('close', () => resolve(true), { once: true }),
+        );
+        el.shadowRoot!.querySelector('dialog')!.close();
+        expect(await closedEvent).to.equal(true);
+        expect(el.open).to.equal(false);
     });
 });

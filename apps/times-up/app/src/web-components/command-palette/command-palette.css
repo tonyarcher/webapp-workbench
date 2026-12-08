@@ -2,7 +2,8 @@ dialog {
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 0;
-    width: 480px;
+    width: 440px;
+    margin: 12vh auto auto;
     max-width: calc(100vw - 32px);
     background: var(--panel-bg);
     color: var(--text);
@@ -44,7 +45,7 @@ ul {
     list-style: none;
     margin: 8px 0 0;
     padding: 0;
-    max-height: 320px;
+    max-height: 240px;
     overflow-y: auto;
 }
 

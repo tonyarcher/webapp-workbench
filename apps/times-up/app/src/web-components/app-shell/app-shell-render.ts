@@ -1,5 +1,5 @@
 import { navigate } from '../../packages/core/router';
-import { buildAddFeedButton, buildSaveSessionButton, buildSearchButton } from './header-buttons';
+import { buildAddFeedButton, buildCommandsButton, buildSaveSessionButton, buildSearchButton } from './header-buttons';
 import { attachBoardId, attachClusterId, attachEntityKey, attachSharedToken } from './app-shell-attach';
 import type { AccountMenuHost } from '../account-menu/account-menu';
 import type { MenuAnchor } from '../menu-popover';
@@ -202,7 +202,7 @@ interface HeaderNodes {
     };
 }
 
-function buildHeader(_host: AppShellRenderHost): HeaderNodes {
+function buildHeader(host: AppShellRenderHost): HeaderNodes {
     const header = el('header');
     const account = document.createElement('account-menu') as HeaderNodes['account'];
     account.addEventListener('open-account', ((e: CustomEvent<MenuAnchor>) => {
@@ -216,6 +216,9 @@ function buildHeader(_host: AppShellRenderHost): HeaderNodes {
         brandButton(),
         el('div', 'spacer'),
         buildSearchButton(),
+        buildCommandsButton(() => {
+            host.paletteOpen = true;
+        }),
         buildSaveSessionButton(),
         buildAddFeedButton(),
         account,

@@ -157,6 +157,11 @@ header .sub {
     line-height: 1;
 }
 
+.commands-btn {
+    font-size: 12px;
+    font-weight: 600;
+}
+
 account-menu {
     flex: none;
 }
