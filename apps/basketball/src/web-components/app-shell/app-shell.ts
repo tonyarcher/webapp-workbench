@@ -1,9 +1,9 @@
 import { LitElement, html, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
-import { GameStore } from '../../local-game/game-store';
-import type { LiveLocalGameState } from '../../local-game/game-state';
-import type { LocalGameSetup } from '../../local-game/game-types';
+import { GameStore } from '../../local-game/state/game-store';
+import type { LiveLocalGameState } from '../../local-game/state/game-state';
+import type { LocalGameSetup } from '../../local-game/state/game-types';
 import '../setup-screen/setup-screen';
 import '../game-shell/game-shell';
 import styles from './app-shell.css?inline';

@@ -58,7 +58,7 @@ export {
     shotPoints,
     threePointJoin,
     threePointPath,
-} from './court-geom';
+} from './flow/court-geom';
 
 export {
     applyStamp,
@@ -70,16 +70,16 @@ export {
     parseShotClock,
     stampFromClock,
     stepSeconds,
-} from './clock';
+} from './flow/clock';
 
-export { ON_COURT, applySub, findPlayer, isOnCourt, isValidOnCourt, rosterIds, startersOf } from './lineup';
+export { ON_COURT, applySub, findPlayer, isOnCourt, isValidOnCourt, rosterIds, startersOf } from './lineup/lineup';
 
-export { defaultOnCourt, generateRoster, makePlayer } from './default-roster';
+export { defaultOnCourt, generateRoster, makePlayer } from './lineup/default-roster';
 
-export { createGame, currentStamp, reduce, replay } from './reduce';
+export { createGame, currentStamp, reduce, replay } from './reduce/reduce';
 
-export { emptyStat, teamSide } from './reduce-state';
+export { emptyStat, teamSide } from './reduce/reduce-state';
 
-export { boxRows, formatMinutes } from './box-score';
+export { boxRows, formatMinutes } from './reduce/box-score';
 
-export { describeEvent } from './notation';
+export { describeEvent } from './notation/notation';
