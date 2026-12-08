@@ -135,6 +135,7 @@ await import('./api/smoke-mcp.js');
 await import('./export/smoke-share.js');
 await import('./export/smoke-share-target.js');
 await import('./storage/smoke-usage.js');
+await import('./storage/smoke-trends.js');
 await import('./alerts/smoke-app-badge.js');
 await import('./alerts/smoke-notifications.js');
 await import('./alerts/smoke-quiet-hours.js');
