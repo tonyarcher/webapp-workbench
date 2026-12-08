@@ -69,6 +69,7 @@ async function imageCacheFirst(event, request) {
         cache = null;
     }
     const cached = cache ? await cache.match(request).catch(() => undefined) : undefined;
+    if (cached) return cached;
     const network = fetch(request);
     if (cache) {
         // Storing must never fail the load: cache write/trim errors (quota)
@@ -87,8 +88,7 @@ async function imageCacheFirst(event, request) {
             .catch(() => {});
         event.waitUntil(store);
     }
-    // Stale-while-revalidate: serve the cached copy now, refresh behind it.
-    return cached || network;
+    return network;
 }
 
 self.addEventListener('fetch', (event) => {

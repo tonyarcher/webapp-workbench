@@ -1,6 +1,7 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
 import '../../src/web-components/today-view/today-view';
+import { bustCounts, queryClient } from '../../src/packages/data/query';
 import { getScopedItem, removeScopedItem, setScopedItem } from '../../src/services/account-scope';
 import { setActiveAccount } from '../../src/db/db';
 import type { Article, Feed, Folder, SavedArticleSnapshot } from '../../src/packages/core/types';
@@ -66,6 +67,8 @@ describe('today reading view', function () {
     let laneRows: Array<{ articleId: string; title: string; score: number; reason: string; sourceLabel?: string }> = [];
 
     beforeEach(() => {
+        queryClient.clear();
+        bustCounts();
         setActiveAccount('test-user');
         articlePageFetches = 0;
         savedItems = [];

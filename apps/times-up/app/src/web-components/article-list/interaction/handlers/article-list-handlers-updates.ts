@@ -1,19 +1,10 @@
 import { setInterestingHideRead } from '../../../../services/interests/interesting-counts';
 import { invalidateInterestingBatch } from '../../../../services/interests/interesting-counts-refresh';
-import { isIdle } from '../../loading/article-list-load-state';
-import {
-    applyStep,
-    canLoadMore,
-    loadNextPageAction,
-    needsLibrary,
-    refreshFeedSetKey,
-} from '../../loading/article-list-loading';
+import { applyStep, needsLibrary, refreshFeedSetKey } from '../../loading/article-list-loading';
 import { libraryArrived, viewChanged } from '../../loading/article-list-load-state';
 import { markAboveViewport } from '../article-list-selection';
 import { loadViewSettingsFor } from '../../view/article-list-settings';
 import type { Article, View } from '../../../../packages/core/types';
-
-const NEAR_BOTTOM_PX = 300;
 
 function withGroupFlags(a: Article): Article {
     return a;
@@ -105,8 +96,6 @@ export function handleUpdate(host: any, viewKey: string): void {
 
 export function onScroll(host: any): void {
     if (host.markOnScroll) void markAboveViewport(host);
-    if (!isIdle(host.loadState) || !canLoadMore(host)) return;
-    const el = host.scrollElRef.value;
-    if (!el) return;
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - NEAR_BOTTOM_PX) void loadNextPageAction(host);
+    // Scrolling does not load more: manual Refresh owns page fetches so the
+    // reader does not flood the API while someone is just reading.
 }

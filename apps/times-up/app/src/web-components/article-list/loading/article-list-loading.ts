@@ -5,7 +5,7 @@ import { interestingActiveFor, loadInterestingBatchAction } from '../interesting
 import { applyResumeAction, insertArticleForReveal } from '../interaction/article-list-targets';
 import { folderFeedsOf } from '../view/article-list-view-scope';
 import { virtualizerOptionsFor } from '../view/article-list-virtualizer';
-import { fetchLibrary, libraryKey, queryClient } from '../../../packages/data/query';
+import { fetchLibrary, libraryKey, markLibraryStructureChanged, queryClient } from '../../../packages/data/query';
 import { clearSelectionAction } from '../interaction/article-list-selection';
 import { dedupArticles } from '../../../services/feeds/article-dedup';
 import { partitionPriorityArticles } from '../../../services/reading/priority-inbox';
@@ -175,6 +175,7 @@ export function canLoadMore(host: LoadingHost): boolean {
 }
 
 export function retryLibrary(): void {
+    markLibraryStructureChanged();
     void queryClient.invalidateQueries({ queryKey: libraryKey });
 }
 

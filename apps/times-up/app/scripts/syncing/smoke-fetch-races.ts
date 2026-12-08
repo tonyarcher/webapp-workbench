@@ -1,6 +1,22 @@
 // Fetch-race smoke: superseded counts/feeds paints, busted cold-fetch restart,
 // and last-starter-wins overlap resolution.
 import { assert } from '../smoke-assert';
+// Node (standalone tsx) may not expose localStorage; auth reads it at import time.
+if (typeof (globalThis as Record<string, unknown>)['localStorage'] === 'undefined') {
+    const mem = new Map<string, string>();
+    (globalThis as Record<string, unknown>)['localStorage'] = {
+        getItem: (k: string) => mem.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+            mem.set(k, v);
+        },
+        removeItem: (k: string) => {
+            mem.delete(k);
+        },
+        clear: () => {
+            mem.clear();
+        },
+    };
+}
 
 const POLL_ATTEMPTS = 20;
 const TOKEN_TTL_SECONDS = 900;
@@ -86,7 +102,7 @@ const EXPECTED_CALLS_AFTER_BUST = 3;
     }
 }
 
-// ---- superseded feeds fetch cannot overwrite post-mark badges ----
+// ---- refresh with existing data is counts-only (no folders/feeds refetch) ----
 {
     const { queryClient, fetchLibrary, bustCounts } = await import('../../src/packages/data/query');
     const shims = globalThis as Record<string, unknown>;
@@ -102,54 +118,38 @@ const EXPECTED_CALLS_AFTER_BUST = 3;
             exp: Math.floor(Date.now() / MILLIS_PER_SECOND) + TOKEN_TTL_SECONDS,
         }),
     );
-    const feedA = JSON.stringify({
-        feeds: [{ id: 'a', title: 'A', url: 'https://a.example/rss', folderIds: [], unread: 0, addedAt: 0 }],
-    });
-    let resolveStaleFeeds!: (v: Response) => void;
-    let firstFeeds = true;
     let feedsCalls = 0;
+    let foldersCalls = 0;
+    let countsCalls = 0;
+    const jsonHeaders = { status: 200, headers: { 'Content-Type': 'application/json' } };
     shims['fetch'] = async (url: unknown) => {
         const path = String(url);
         if (path.endsWith('/api/library/feeds')) {
             feedsCalls += 1;
-            if (firstFeeds) {
-                firstFeeds = false;
-                return new Promise<Response>((resolve) => {
-                    resolveStaleFeeds = resolve;
-                });
-            }
-            return new Response(feedA, { status: 200, headers: { 'Content-Type': 'application/json' } });
+            return new Response(JSON.stringify({ feeds: [] }), jsonHeaders);
+        }
+        if (path.endsWith('/api/library/folders')) {
+            foldersCalls += 1;
+            return new Response(JSON.stringify({ folders: [] }), jsonHeaders);
         }
         if (path.endsWith('/api/library/counts')) {
-            return new Response(JSON.stringify({ counts: { a: 4 } }), {
-                status: 200,
-                headers: { 'Content-Type': 'application/json' },
-            });
+            countsCalls += 1;
+            return new Response(JSON.stringify({ counts: { a: 4 } }), jsonHeaders);
         }
-        return new Response(JSON.stringify({ folders: [] }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-        });
+        return new Response(JSON.stringify({}), jsonHeaders);
     };
     try {
         queryClient.setQueryData(['library'], {
-            folders: [],
+            folders: [{ id: 'f1', title: 'Tech', createdAt: 0, sortOrder: 0 }],
             feeds: [{ id: 'a', title: 'A', url: 'https://a.example/rss', folderIds: [], unread: 5, addedAt: 0 }],
+            savedSearches: [],
         });
         bustCounts();
-        const pendingA = fetchLibrary();
-        for (let i = 0; i < POLL_ATTEMPTS && feedsCalls === 0; i++) await new Promise((r) => setTimeout(r, 0));
-        assert(feedsCalls === 1, 'stale fetch reaches the feeds gate');
-        bustCounts();
-        const mergedB = await fetchLibrary();
-        assert(mergedB.feeds[0]!.unread === EXPECTED_UNREAD_COUNT, 'post-mark refetch paints exact badges');
-        resolveStaleFeeds(new Response(feedA, { status: 200, headers: { 'Content-Type': 'application/json' } }));
-        await pendingA;
-        const cached = queryClient.getQueryData(['library']) as { feeds: Array<{ unread: number }> };
-        assert(
-            cached.feeds[0]!.unread === EXPECTED_UNREAD_COUNT,
-            'late superseded feeds paint cannot overwrite badges',
-        );
+        const merged = await fetchLibrary();
+        assert(feedsCalls === 0 && foldersCalls === 0, 'counts refresh does not refetch folders or feeds');
+        assert(countsCalls === 1, 'counts refresh fetches counts');
+        assert(merged.feeds[0]!.unread === EXPECTED_UNREAD_COUNT, 'counts refresh updates unread badges');
+        assert(merged.feeds[0]!.title === 'A', 'counts refresh keeps existing feed metadata');
     } finally {
         queryClient.clear();
         shims['fetch'] = realFetch;
