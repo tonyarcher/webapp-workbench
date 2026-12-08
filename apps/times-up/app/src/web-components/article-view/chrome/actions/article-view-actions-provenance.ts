@@ -1,0 +1,118 @@
+import { pinBoardEvidence } from '../../../../packages/data/mutations';
+import type { Board } from '../../../../packages/core/types';
+import { toastError, toastInfo } from '../../../../services/platform/toast';
+import { type EvidenceItem } from '../../../../services/api/articles/api-provenance';
+import { articleKeywords } from '../../signals/article-view-signals';
+import { copyText } from '../article-view-copy';
+import { provenanceToMarkdown } from '../../../../services/export/provenance-export';
+import { companionSeedQuestion } from '../../signals/article-view-companion';
+import { askApi } from '../../../../services/api';
+import { provenanceApi } from '../../../../services/api/articles/api-provenance';
+import { boardsApi } from '../../../../services/api';
+import type { ArticleViewActionsHost } from './article-view-actions-host';
+
+export async function refreshProvenanceAction(host: ArticleViewActionsHost): Promise<void> {
+    const id = host.article?.id;
+    if (!id) return;
+    host.provenanceLoading = true;
+    host.paint();
+    try {
+        const result = await provenanceApi.article(id);
+        if (!host.isConnected || host.article?.id !== id) return;
+        host.provenance = result;
+    } catch {
+        if (!host.isConnected || host.article?.id !== id) return;
+        host.provenance = null;
+    } finally {
+        if (host.article?.id === id && host.readingDepth === 'deep') {
+            host.companionOpen = true;
+            void refreshCompanionAction(host);
+        }
+        if (host.isConnected && host.article?.id === id) {
+            host.provenanceLoading = false;
+            host.paint();
+        }
+    }
+}
+
+export function toggleEvidencePicker(host: ArticleViewActionsHost, item: EvidenceItem): void {
+    if (host.evidencePickerFor === item.id) {
+        host.evidencePickerFor = null;
+        host.paint();
+        return;
+    }
+    host.evidencePickerFor = item.id;
+    host.evidenceBoards = [];
+    host.paint();
+    void boardsApi
+        .list()
+        .then((boards) => {
+            if (host.evidencePickerFor !== item.id) return;
+            host.evidenceBoards = boards;
+            host.paint();
+        })
+        .catch(() => {
+            if (host.evidencePickerFor !== item.id) return;
+            host.evidenceBoards = [];
+            host.paint();
+        });
+}
+
+export async function pinEvidenceToBoard(
+    host: ArticleViewActionsHost,
+    board: Board,
+    item: EvidenceItem,
+): Promise<void> {
+    const ok = await pinBoardEvidence(board.id, item.articleId, item.id);
+    if (!ok) return;
+    host.evidencePickerFor = null;
+    host.evidenceBoards = [];
+    toastInfo(`Pinned to ${board.title}`);
+    host.paint();
+}
+
+export function copyProvenance(host: ArticleViewActionsHost): void {
+    const data = host.provenance;
+    if (!data) return;
+    void copyText(provenanceToMarkdown(data)).then((copied) => {
+        if (copied) toastInfo('Evidence copied as markdown');
+        else toastError('Could not copy evidence');
+    });
+}
+
+export function toggleCompanionAction(host: ArticleViewActionsHost): void {
+    host.companionOpen = !host.companionOpen;
+    host.paint();
+    if (host.companionOpen && host.companionResults === null && !host.companionLoading) {
+        void refreshCompanionAction(host);
+    }
+}
+
+export async function refreshCompanionAction(host: ArticleViewActionsHost): Promise<void> {
+    const article = host.article;
+    if (!article) return;
+    const id = article.id;
+    const keywordWords = (host.keywords?.length ? host.keywords : articleKeywords(article)).map((k) => k.word);
+    const question = companionSeedQuestion(article.title, keywordWords);
+    if (!question) {
+        host.companionError = 'This article has no title to search with.';
+        host.paint();
+        return;
+    }
+    host.companionLoading = true;
+    host.companionError = null;
+    host.paint();
+    try {
+        const results = await askApi.ask({ question, limit: 8 });
+        if (!host.isConnected || host.article?.id !== id) return;
+        host.companionResults = results.filter((result) => result.articleId !== id);
+    } catch {
+        if (!host.isConnected || host.article?.id !== id) return;
+        host.companionError = 'Related coverage failed to load.';
+    } finally {
+        if (host.isConnected && host.article?.id === id) {
+            host.companionLoading = false;
+            host.paint();
+        }
+    }
+}
