@@ -7,6 +7,8 @@ import type { ShareTarget } from '../../services/export/share';
 import type { Theme } from '../../packages/core/theme';
 import { APP_COMMIT, APP_VERSION, BUILD_TIME, VERSION_HISTORY } from '../../generated/version-history';
 import { loadUsageCounts, usageFeatureLabel, USAGE_FEATURES, type UsageFeature } from '../../services/storage/usage';
+import { parseTrends } from '../../services/storage/trends';
+import { authedFetch } from '../../services/api/api-client';
 import {
     button,
     checkboxField,
@@ -454,6 +456,32 @@ export function buildUsageSection(host: SettingsGeneralSectionsHost): HTMLElemen
         list.append(item);
     }
     root.append(el('div', 'field-label', "Today's local counts"), list);
+    const trendsList = el('ul', 'usage-trends');
+    trendsList.setAttribute('aria-label', 'Reader trends, last 7 days');
+    root.append(el('div', 'field-label', 'Reader trends (last 7 days, anonymous)'), trendsList);
+    void authedFetch('/usage/trends')
+        .then(async (res) => (res.ok ? parseTrends(await res.json()) : null))
+        .then((trends) => {
+            if (!trends || !trends.rows.length) {
+                trendsList.appendChild(
+                    el(
+                        'li',
+                        'usage-count-row',
+                        'No trends yet — counts appear once at least 10 readers use a feature this week.',
+                    ),
+                );
+                return;
+            }
+            for (const row of trends.rows) {
+                const item = el('li', 'usage-count-row');
+                item.append(
+                    el('span', undefined, usageFeatureLabel(row.feature)),
+                    el('span', 'usage-count', String(row.count)),
+                );
+                trendsList.appendChild(item);
+            }
+        })
+        .catch(() => undefined);
     return root;
 }
 
