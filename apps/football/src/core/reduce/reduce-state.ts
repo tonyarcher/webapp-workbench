@@ -1,7 +1,7 @@
-import { clockStopsAfterPlay, shouldIssueTwoMinuteWarning, updateMercy } from './clock';
-import { personnelFromRosters } from './default-roster';
-import { getRulebook, oppositeTeam } from './rulebook';
-import type { Drive, DriveResult, GameState, Play, PlayEvent, PlayInput, Situation, TeamId } from './types';
+import { clockStopsAfterPlay, shouldIssueTwoMinuteWarning, updateMercy } from '../clock/clock';
+import { personnelFromRosters } from '../roster/default-roster';
+import { getRulebook, oppositeTeam } from '../rulebook';
+import type { Drive, DriveResult, GameState, Play, PlayEvent, PlayInput, Situation, TeamId } from '../types';
 
 const TRY_MIN_DISTANCE = 3;
 const END_ZONE_YARDLINE = 100;

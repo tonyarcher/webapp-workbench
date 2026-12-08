@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGame, reduce } from './reduce';
-import type { GameSetup, GameState, PlayInput } from './types';
+import type { GameSetup, GameState, PlayInput } from '../types';
 
 const NFL_SETUP: GameSetup = {
     homeName: 'Hawks',

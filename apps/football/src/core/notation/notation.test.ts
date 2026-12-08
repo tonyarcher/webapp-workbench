@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { describePlay, formatDownDistance, formatYardline } from './notation';
-import type { Play, PlayCall, PlayResult, Situation } from './types';
+import type { Play, PlayCall, PlayResult, Situation } from '../types';
 
 const END_ZONE_YARDLINE = -5;
 const OWN_END_ZONE_YARDLINE = 100;

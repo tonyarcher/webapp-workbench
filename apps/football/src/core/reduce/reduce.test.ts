@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createGame, reduce, replay } from './reduce';
-import type { GameSetup, GameState, PlayInput, ScoringEvent, TeamId } from './types';
+import type { GameSetup, GameState, PlayInput, ScoringEvent, TeamId } from '../types';
 
 const MN_CLOCK_S = 720;
 const NFL_CLOCK_S = 900;

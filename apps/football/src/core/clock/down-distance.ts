@@ -1,5 +1,5 @@
-import type { Situation } from './types';
-import { oppositeTeam } from './rulebook';
+import type { Situation } from '../types';
+import { oppositeTeam } from '../rulebook';
 
 const END_ZONE_YARDLINE = 100;
 const MAX_YARDLINE = 99;

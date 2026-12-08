@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, reduce } from './reduce';
-import type { GameSetup, GameState, PlayInput } from './types';
+import { createGame, reduce } from '../reduce/reduce';
+import type { GameSetup, GameState, PlayInput } from '../types';
 
 const AWAY_TD_SCORE = 6;
 const AWAY_PAT_SCORE = 7;

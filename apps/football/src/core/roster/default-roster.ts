@@ -1,4 +1,4 @@
-import type { Personnel, Player, PlayerUnit, TeamId } from './types';
+import type { Personnel, Player, PlayerUnit, TeamId } from '../types';
 
 const PLAYERS_PER_SIDE = 11;
 

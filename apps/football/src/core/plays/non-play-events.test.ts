@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { generateRoster } from './default-roster';
-import { goalToGoDistance } from './down-distance';
-import { createGame, reduce } from './reduce';
-import type { GameSetup, GameState, Personnel, PlayInput } from './types';
+import { generateRoster } from '../roster/default-roster';
+import { goalToGoDistance } from '../clock/down-distance';
+import { createGame, reduce } from '../reduce/reduce';
+import type { GameSetup, GameState, Personnel, PlayInput } from '../types';
 
 const PLAYERS_PER_UNIT = 11;
 const YARD_SHIFT = 5;
