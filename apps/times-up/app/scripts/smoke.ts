@@ -96,6 +96,7 @@ await import('./data/smoke-router.js');
 await import('./views/smoke-organize.js');
 await import('./interests/smoke-interest-import-workbench.js');
 await import('./discover/smoke-settings-search.js');
+await import('./discover/smoke-language.js');
 await import('./reading/smoke-shortcuts.js');
 await import('./brief/smoke-summary.js');
 await import('./interests/smoke-interesting.js');
