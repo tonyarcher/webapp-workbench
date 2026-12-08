@@ -1,7 +1,7 @@
 // Client helper smoke: server registry, NSFW filter, formatting, router,
 // URL safety, and post-sort lists.
 import { fetchRegistryPopular, mergePopular, parseRegistryCsv, POPULAR_SERVERS } from '../src/services/registry';
-import { clientFilterPosts } from '../src/query';
+import { clientFilterPosts } from '../src/query/query';
 import { compactNumber, timeAgo } from '../src/services/format';
 import { safeUrl } from '../src/services/url';
 import { parseView, viewToPath } from '../src/router';

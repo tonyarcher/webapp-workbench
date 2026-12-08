@@ -1,6 +1,6 @@
 import { VanillaElement, append, element as make } from '../vanilla-element';
 import { activateServer, clearCaches, rememberServer, removeServer, setInstance } from '../../mutations';
-import { popularServersQuery, QueryController, serversQuery } from '../../query';
+import { popularServersQuery, QueryController, serversQuery } from '../../query/query';
 import { fetchSite, normalizeInstanceUrl } from '../../services/lemmy';
 import type { LemmySite, PopularServer, ServerRecord, Settings, Software } from '../../types';
 import styles from './settings-view.css?inline';

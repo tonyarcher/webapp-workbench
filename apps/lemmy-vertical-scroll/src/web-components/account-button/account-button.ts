@@ -1,6 +1,6 @@
 import { VanillaElement, append, element as make } from '../vanilla-element';
 import { login as commitLogin, logout as commitLogout } from '../../mutations';
-import { authQuery, QueryController } from '../../query';
+import { authQuery, QueryController } from '../../query/query';
 import { login as loginRequest } from '../../services/auth';
 import type { AuthSession, Software } from '../../types';
 import styles from './account-button.css?inline';

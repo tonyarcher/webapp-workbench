@@ -7,7 +7,7 @@ import type {
     QueryObserverOptions,
     QueryObserverResult,
 } from '@tanstack/query-core';
-import type { ReactiveController, ReactiveControllerHost } from './web-components/controller-types';
+import type { ReactiveController, ReactiveControllerHost } from '../web-components/controller-types';
 import { queryClient } from './query-client';
 
 // ---- reactive query controllers ----

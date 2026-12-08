@@ -1,5 +1,5 @@
 import { VanillaElement, append, element as make } from '../vanilla-element';
-import { communitiesInfiniteQuery, hydrateCommunities, InfiniteQueryController } from '../../query';
+import { communitiesInfiniteQuery, hydrateCommunities, InfiniteQueryController } from '../../query/query';
 import { navigate } from '../../router';
 import type { CommunityPage, CommunitySort, FeedType, LemmyCommunity, NsfwFilter, Software } from '../../types';
 import { VirtualizerController } from '../virtual-list';

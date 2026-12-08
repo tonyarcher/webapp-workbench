@@ -1,4 +1,4 @@
-import { PAGE_SIZE } from './types';
+import { PAGE_SIZE } from '../types';
 import type {
     CommunityPage,
     CommunitySort,
@@ -9,16 +9,16 @@ import type {
     PostPage,
     PostSort,
     Software,
-} from './types';
-import { putCommunitiesCache, putPostsCache } from './db/posts-cache';
+} from '../types';
+import { putCommunitiesCache, putPostsCache } from '../db/posts-cache';
 import { communitiesCacheKey, communityPostsCacheKey, postsCacheKey } from './query-keys';
-import { fetchCommunities, fetchCommunityPosts, fetchPosts } from './services/lemmy';
+import { fetchCommunities, fetchCommunityPosts, fetchPosts } from '../services/lemmy';
 import {
     fetchPiefedCommunities,
     fetchPiefedCommunityPosts,
     fetchPiefedCommunitySearch,
     fetchPiefedPosts,
-} from './services/piefed';
+} from '../services/piefed';
 
 /**
  * Modern Lemmy (0.19.19+) and PieFed silently ignore the `nsfw`/`show_nsfw`
