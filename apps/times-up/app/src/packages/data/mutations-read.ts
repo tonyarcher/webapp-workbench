@@ -1,6 +1,16 @@
 import { bustCounts, invalidateArticles, invalidateFrontPage, invalidateLibrary, updateArticlesInCache } from './query';
 import { queueOrReport } from '../../services/syncing/outbox';
 import { articlesApi } from '../../services/api';
+import { markArticlesRead, markArticlesUnread } from '../../db/db';
+
+/** Best-effort local mirror of a read flip so offline stats keep readAt. */
+async function stampLocalRead(work: Promise<unknown>): Promise<void> {
+    try {
+        await work;
+    } catch {
+        // stats mirror only; the API write already landed
+    }
+}
 
 /**
  * Bulk read-state writes for the shown list. Awaited: callers refetch
@@ -13,6 +23,7 @@ export async function markShownRead(articleIds: string[]): Promise<boolean> {
     for (const id of articleIds) updateArticlesInCache(id, { read: 1 });
     try {
         await articlesApi.updateState(articleIds.map((id) => ({ id, read: true })));
+        await stampLocalRead(markArticlesRead(articleIds));
     } catch (err) {
         console.error('markShownRead failed', err);
         const queued = await queueOrReport(
@@ -24,6 +35,7 @@ export async function markShownRead(articleIds: string[]): Promise<boolean> {
             await invalidateArticles();
             return false;
         }
+        await stampLocalRead(markArticlesRead(articleIds));
     }
     bustCounts();
     await invalidateLibrary();
@@ -36,6 +48,7 @@ export async function markShownUnread(articleIds: string[]): Promise<boolean> {
     for (const id of articleIds) updateArticlesInCache(id, { read: 0 });
     try {
         await articlesApi.updateState(articleIds.map((id) => ({ id, read: false })));
+        await stampLocalRead(markArticlesUnread(articleIds));
     } catch (err) {
         console.error('markShownUnread failed', err);
         const queued = await queueOrReport(
@@ -47,6 +60,7 @@ export async function markShownUnread(articleIds: string[]): Promise<boolean> {
             await invalidateArticles();
             return false;
         }
+        await stampLocalRead(markArticlesUnread(articleIds));
     }
     bustCounts();
     await invalidateLibrary();

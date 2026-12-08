@@ -1,6 +1,6 @@
 // O4 smoke: aggregate-only stats export and CSV escaping.
 import { assert } from '../smoke-assert';
-import { statsCsv, statsJson, summarizeStats } from '../../src/services/export/stats-export';
+import { monthlyRecap, statsCsv, statsJson, summarizeStats } from '../../src/services/export/stats-export';
 import type { Article } from '../../src/packages/core/types';
 
 const FOCUS_STREAK = 3;
@@ -9,8 +9,11 @@ const TOTAL_MINUTES_READ = 3;
 const ARTICLE_C_WORDS = 400;
 const ARTICLE_B_WORDS = 200;
 const ARTICLE_A_WORDS = 400;
+const ONE_DAY_MS = 86_400_000;
+const NOVEMBER_MINUTES = 4;
+const NOVEMBER_ARTICLES = 3;
 
-function article(id: string, read: 0 | 1, topic: string, words: number): Article {
+function article(id: string, read: 0 | 1, topic: string, words: number, readAt?: number): Article {
     return {
         id,
         title: `Private title ${id}`,
@@ -19,6 +22,7 @@ function article(id: string, read: 0 | 1, topic: string, words: number): Article
         content: Array.from({ length: words }, () => 'word').join(' '),
         summary: '',
         scores: { topic },
+        ...(readAt !== undefined ? { readAt } : {}),
     } as Article;
 }
 
@@ -44,5 +48,30 @@ for (const forbidden of ['Private title', 'https://example.com', '"id"', 'articl
 }
 assert(csv.includes('"topic:World, ""quoted""",1'), 'CSV escapes commas and quotes');
 assert(summarizeStats([], 0).finishRate === 0, 'an empty library has a zero finish rate');
+
+// ---- monthly recap: groups timestamped reads by local month, newest first ----
+const NOV = new Date('2026-11-03T12:00:00').getTime();
+const OCT = new Date('2026-10-15T12:00:00').getTime();
+const recapArticles = [
+    article('n1', 1, 'World', ARTICLE_A_WORDS, NOV),
+    article('n2', 1, 'World', ARTICLE_B_WORDS, NOV + ONE_DAY_MS),
+    article('n3', 1, 'Tech', ARTICLE_B_WORDS, NOV),
+    article('o1', 1, 'Tech', ARTICLE_A_WORDS, OCT),
+    article('legacy', 1, 'World', ARTICLE_A_WORDS),
+    article('u1', 0, 'World', ARTICLE_A_WORDS, NOV),
+];
+const recap = monthlyRecap(recapArticles);
+assert(recap.map((r) => r.month).join(',') === '2026-11,2026-10', 'recap months sort newest first');
+assert(recap[0]!.articlesRead === NOVEMBER_ARTICLES, 'recap counts only timestamped reads in the month');
+assert(recap[0]!.minutesRead === NOVEMBER_MINUTES, 'recap sums minutes for the month');
+assert(recap[0]!.topTopic === 'World', 'recap picks the top topic of the month');
+assert(recap[1]!.topTopic === 'Tech' && recap[1]!.articlesRead === 1, 'the older month keeps its own top topic');
+assert(monthlyRecap([]).length === 0, 'an empty library has no recap months');
+const recapSummary = summarizeStats(recapArticles, FOCUS_STREAK);
+assert(
+    recapSummary.monthlyRecap.length === 2 && recapSummary.monthlyRecap[0]!.month === '2026-11',
+    'the export summary carries monthly aggregates',
+);
+assert(!statsJson(recapSummary).includes('Private title'), 'the recap export stays aggregate-only');
 
 console.log('ok: aggregate-only stats export');

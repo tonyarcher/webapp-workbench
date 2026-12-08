@@ -108,6 +108,24 @@ class ArticleWriteControllerTest {
     }
 
     @Test
+    fun readBeforeWithEmptyFeedsMarksNothing() {
+        val uid = UUID.randomUUID()
+        stubAuth(uid)
+        whenever(subs.findFeedIdsByUserId(uid)).thenReturn(listOf(UUID.randomUUID()))
+
+        mvc.post("/articles/read-before") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer good")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"feedIds":[],"cutoff":1720000000000}"""
+        }.andExpect {
+            status { isOk() }
+        }
+        verify(states, never()).markReadBefore(any(), any(), any())
+        verify(states, never()).markReadAll(any(), any())
+    }
+
+    @Test
     fun readAllMarksInBulk() {
         val uid = UUID.randomUUID()
         val owned = UUID.randomUUID()

@@ -30,6 +30,21 @@ import {
 } from '../../services/interests/engagement';
 import { STAR_WORD_WEIGHT } from '../../services/interests/interesting-words';
 import { queueOrReport } from '../../services/syncing/outbox';
+import {
+    markAllRead as markAllReadDb,
+    markReadBefore as markReadBeforeDb,
+    setArticleRead,
+} from '../../db/db';
+
+/** Best-effort local mirror of a read flip so offline stats keep readAt. */
+async function stampLocalRead(work: Promise<unknown>): Promise<void> {
+    try {
+        await work;
+    } catch {
+        // stats mirror only; the API write already landed
+    }
+}
+
 import { isSharedSnapshotId } from '../../services/export/shared-links';
 import { libraryApi } from '../../services/api';
 import { opmlApi } from '../../services/api';
@@ -258,6 +273,7 @@ export async function markArticleRead(articleId: string): Promise<boolean> {
     // Awaited so a subsequent unread-only refetch can't race this write.
     try {
         await articlesApi.updateState([{ id: articleId, read: true }]);
+        await stampLocalRead(setArticleRead(articleId, 1));
     } catch (err) {
         console.error('markArticleRead failed', err);
         if (
@@ -275,6 +291,7 @@ export async function markArticleRead(articleId: string): Promise<boolean> {
             await invalidateLibrary();
             return false;
         }
+        await stampLocalRead(setArticleRead(articleId, 1));
     }
     bustCounts();
     await invalidateLibrary();
@@ -291,14 +308,17 @@ export async function markArticleReadOnOpen(articleId: string): Promise<boolean>
     try {
         await articlesApi.updateState([{ id: articleId, read: true }]);
         void articlesApi.recordAffinity(articleId, 1).catch(() => {});
+        await stampLocalRead(setArticleRead(articleId, 1));
         return true;
     } catch (err) {
         console.error('markArticleReadOnOpen failed', err);
-        return queueOrReport(
+        const queued = await queueOrReport(
             [{ kind: 'article-read', articleId, read: true }],
             err,
             'Could not mark the article as read.',
         );
+        if (queued) await stampLocalRead(setArticleRead(articleId, 1));
+        return queued;
     }
 }
 
@@ -306,6 +326,7 @@ export async function markArticleUnread(articleId: string): Promise<boolean> {
     updateArticlesInCache(articleId, { read: 0 });
     try {
         await articlesApi.updateState([{ id: articleId, read: false }]);
+        await stampLocalRead(setArticleRead(articleId, 0));
     } catch (err) {
         console.error('markArticleUnread failed', err);
         if (
@@ -321,6 +342,7 @@ export async function markArticleUnread(articleId: string): Promise<boolean> {
             await invalidateLibrary();
             return false;
         }
+        await stampLocalRead(setArticleRead(articleId, 0));
     }
     bustCounts();
     await invalidateLibrary();
@@ -458,6 +480,7 @@ function findCachedArticleTitle(articleId: string): string | undefined {
 
 export async function markAllRead(feedId?: string) {
     await articlesApi.readAll(feedId);
+    await stampLocalRead(markAllReadDb(feedId));
     await invalidateArticles();
     bustCounts();
     await invalidateLibrary();
@@ -468,6 +491,11 @@ export { markShownRead, markShownUnread } from './mutations-read';
 
 export async function markReadBefore(feedIds: string[] | undefined, cutoff: number) {
     await articlesApi.readBefore(feedIds, cutoff);
+    if (feedIds !== undefined) {
+        for (const feedId of feedIds) await stampLocalRead(markReadBeforeDb(feedId, cutoff));
+    } else {
+        await stampLocalRead(markReadBeforeDb(undefined, cutoff));
+    }
     await invalidateArticles();
     bustCounts();
     await invalidateLibrary();

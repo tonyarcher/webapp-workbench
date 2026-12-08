@@ -1,12 +1,33 @@
 import { getAllArticles } from '../../db/db-query';
 import { loadFocusStreak } from '../../services/reading/focus-session';
 import { downloadBlob } from '../../services/discover/citation';
-import { statsCsv, statsJson, summarizeStats } from '../../services/export/stats-export';
+import { monthlyRecap, statsCsv, statsJson, summarizeStats } from '../../services/export/stats-export';
 import { readMinutes } from '../../packages/util/reading-time';
 import type { Article } from '../../packages/core/types';
 import styles from './stats-view.css?inline';
 
 const PERCENT = 100;
+const MONTH_NAMES = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+];
+
+/** `2026-11` renders as `November 2026`. */
+function monthLabel(month: string): string {
+    const [year, index] = month.split('-');
+    const name = MONTH_NAMES[Number(index) - 1] ?? index;
+    return `${name} ${year}`;
+}
 
 export class StatsView extends HTMLElement {
     private articles: Article[] = [];
@@ -141,6 +162,34 @@ export class StatsView extends HTMLElement {
                     count.className = 'count';
                     count.textContent = String(t.count);
                     li.appendChild(topic);
+                    li.appendChild(count);
+                    ul.appendChild(li);
+                }
+                body.appendChild(ul);
+            }
+            const recapHeading = document.createElement('h3');
+            recapHeading.textContent = 'Monthly recap';
+            recapHeading.tabIndex = -1;
+            recapHeading.setAttribute('data-setting', 'monthly-recap');
+            body.appendChild(recapHeading);
+            const recap = monthlyRecap(this.articles);
+            if (!recap.length) {
+                const empty = document.createElement('div');
+                empty.className = 'empty';
+                empty.textContent = 'No timestamped reads yet. Monthly recaps fill in as you read.';
+                body.appendChild(empty);
+            } else {
+                const ul = document.createElement('ul');
+                ul.className = 'topics';
+                for (const entry of recap) {
+                    const li = document.createElement('li');
+                    const month = document.createElement('span');
+                    month.className = 'topic';
+                    month.textContent = monthLabel(entry.month);
+                    const count = document.createElement('span');
+                    count.className = 'count';
+                    count.textContent = `${entry.articlesRead} read · ${entry.minutesRead} min${entry.topTopic ? ` · ${entry.topTopic}` : ''}`;
+                    li.appendChild(month);
                     li.appendChild(count);
                     ul.appendChild(li);
                 }

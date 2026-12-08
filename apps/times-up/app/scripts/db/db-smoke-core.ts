@@ -85,6 +85,10 @@ export async function runCrudPhase(now: number) {
         feedAafter.items.every((a) => a.read === 1),
         'mark all read sets feed articles read',
     );
+    assert(
+        feedAafter.items.every((a) => typeof a.readAt === 'number'),
+        'markAllRead stamps readAt on flipped articles',
+    );
 
     await deleteFeed('feed-b');
     const afterDelete = await queryArticles({ limit: 100 });

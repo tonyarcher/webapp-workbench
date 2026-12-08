@@ -84,7 +84,7 @@ class ArticleWriteController(
 
     private fun markRead(feedIds: List<UUID>?, cutoff: Instant?) {
         val userFeeds = subs.findFeedIdsByUserId(user.id)
-        val allowed = if (feedIds.isNullOrEmpty()) userFeeds else feedIds.filter { it in userFeeds }
+        val allowed = if (feedIds == null) userFeeds else feedIds.filter { it in userFeeds }
         if (allowed.isEmpty()) return
         if (cutoff == null) {
             states.markReadAll(user.id, allowed)
