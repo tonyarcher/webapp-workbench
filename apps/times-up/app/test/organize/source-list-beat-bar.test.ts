@@ -10,7 +10,9 @@ import type { Beat } from '../../src/services/beats/beats';
 const BEAT_ID = 'b1';
 const BEAT_NAME = 'Hardware';
 
+let toggles = 0;
 function fakeHost(): SourceListRenderHost {
+    toggles = 0;
     const beat: Beat = { id: BEAT_ID, name: BEAT_NAME, folderIds: [], boardIds: [] };
     const host = {
         autoHide: false,
@@ -22,6 +24,9 @@ function fakeHost(): SourceListRenderHost {
         interestingOrder: [],
         collapsed: {},
         toggleInterestingSection: () => undefined,
+        toggleBeatsSection: () => {
+            toggles += 1;
+        },
         library: { error: undefined },
         libraryData: { folders: [], feeds: [], savedSearches: [] },
         icon: () => document.createTextNode(''),
@@ -55,16 +60,33 @@ function fakeHost(): SourceListRenderHost {
     return host as unknown as SourceListRenderHost;
 }
 
-describe('beat bar placement', () => {
-    it('renders in the nav as a section, not in the sidebar head', () => {
+describe('beat box placement', () => {
+    it('renders as a small collapsed container in the nav with a left toggle button', () => {
         const host = fakeHost();
         const head = document.createElement('div');
         head.append(renderHead(host));
-        expect(head.querySelector('.beat-bar')).to.equal(null);
+        expect(head.querySelector('.beat-box')).to.equal(null);
         const nav = document.createElement('div');
         nav.append(renderNav(host, [], []));
-        const bar = nav.querySelector('.beat-bar');
-        expect(bar).to.not.equal(null);
-        expect(bar?.querySelector('select')?.getAttribute('aria-label')).to.equal('Beat workspace');
+        const box = nav.querySelector('.beat-box');
+        expect(box).to.not.equal(null);
+        const toggle = box?.querySelector('button.beat-toggle');
+        expect(toggle).to.not.equal(null);
+        expect(toggle?.getAttribute('aria-expanded')).to.equal('false');
+        expect(toggle?.textContent).to.contain('Beats');
+        expect(box?.querySelector('select')).to.equal(null);
+        toggle?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(toggles).to.equal(1);
+    });
+
+    it('shows the beat controls inside the box when expanded', () => {
+        const host = fakeHost();
+        (host as unknown as { collapsed: Record<string, boolean> }).collapsed = { __beats__: true };
+        const nav = document.createElement('div');
+        nav.append(renderNav(host, [], []));
+        const box = nav.querySelector('.beat-box');
+        expect(box?.querySelector('button.beat-toggle')?.getAttribute('aria-expanded')).to.equal('true');
+        expect(box?.querySelector('select')?.getAttribute('aria-label')).to.equal('Beat workspace');
+        expect(box?.textContent).to.contain('New');
     });
 });

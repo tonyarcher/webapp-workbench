@@ -45,8 +45,20 @@ function beatTuningControls(host: SourceListRenderHost, beat: Beat): HTMLElement
     return bar;
 }
 
-export function renderBeatBar(host: SourceListRenderHost): HTMLElement {
-    const beatBar = el('div', 'beat-bar');
+export function renderBeatBox(host: SourceListRenderHost): HTMLElement {
+    const box = el('div', 'beat-box');
+    const open = host.collapsed['__beats__'] === true;
+    const active = host.beats.find((beat) => beat.id === host.activeBeatId);
+    const toggle = el('button', 'beat-toggle', `${open ? '▾' : '▸'} Beats${active ? `: ${active.name}` : ''}`);
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-controls', 'beat-box-body');
+    toggle.title = open ? 'Hide beat workspaces' : 'Show beat workspaces';
+    toggle.addEventListener('click', () => host.toggleBeatsSection());
+    append(box, toggle);
+    if (!open) return box;
+    const body = el('div', 'beat-body');
+    body.id = 'beat-box-body';
     const select = document.createElement('select');
     select.setAttribute('aria-label', 'Beat workspace');
     const allOption = document.createElement('option');
@@ -72,8 +84,8 @@ export function renderBeatBar(host: SourceListRenderHost): HTMLElement {
     deleteButton.title = 'Delete beat';
     deleteButton.disabled = host.activeBeatId === null;
     deleteButton.addEventListener('click', () => host.onBeatDelete());
-    append(beatBar, select, createButton, renameButton, deleteButton);
-    const active = host.beats.find((beat) => beat.id === host.activeBeatId);
-    if (active) append(beatBar, beatTuningControls(host, active));
-    return beatBar;
+    append(body, select, createButton, renameButton, deleteButton);
+    if (active) append(body, beatTuningControls(host, active));
+    box.appendChild(body);
+    return box;
 }

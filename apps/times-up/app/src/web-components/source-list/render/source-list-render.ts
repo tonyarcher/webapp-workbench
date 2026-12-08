@@ -1,5 +1,5 @@
 import { loadViewsOrder } from '../../../services/views-order';
-import { renderBeatBar } from './source-list-beat-bar';
+import { renderBeatBox } from './source-list-beat-bar';
 import type { Beat } from '../../../services/beats/beats';
 import type { Feed, Folder, SavedSearch, View } from '../../../packages/core/types';
 import type { ActionHost } from '../interaction/source-list-actions';
@@ -50,6 +50,7 @@ export interface SourceListRenderHost extends ActionHost {
     totalUnread: number;
     viewsOrder?: string[];
     toggleInterestingSection(): void;
+    toggleBeatsSection(): void;
     library: { readonly error: Error | undefined };
     icon(kind: IconKind): Node;
     pinIcon(): Node;
@@ -149,7 +150,7 @@ export function renderNav(host: SourceListRenderHost, folders: Folder[], uncateg
                 folders,
             ),
         ),
-        renderBeatBar(host),
+        renderBeatBox(host),
         ...folders.map((folder) => folderRow(host, folder)),
         renderUncategorized(host, uncategorized),
         dropZone(),

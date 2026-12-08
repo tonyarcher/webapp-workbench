@@ -34,7 +34,13 @@ import {
     resolveDropTarget,
     stopAutoScroll,
 } from './interaction/source-list-drag';
-import { folderFeedsFor, folderUnreadFor, interestingBadgeCap, uncategorizedFor } from './feeds/source-list-feeds';
+import {
+    folderFeedsFor,
+    folderUnreadFor,
+    interestingBadgeCap,
+    moveIdInOrder,
+    uncategorizedFor,
+} from './feeds/source-list-feeds';
 import { filterIcon, type IconKind, icon, menuIcon, pinIcon } from './render/source-list-icons';
 import {
     createMenus,
@@ -449,6 +455,11 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
         saveIgnoredFolders(next);
     }
 
+    toggleBeatsSection() {
+        this.collapsed = { ...this.collapsed, __beats__: !this.collapsed['__beats__'] };
+        saveCollapsed(this.collapsed);
+    }
+
     toggleInterestingSection() {
         this.collapsed = { ...this.collapsed, __interesting__: !this.collapsed['__interesting__'] };
         saveCollapsed(this.collapsed);
@@ -509,29 +520,9 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
             this.libraryData.folders,
             this.interestingOrder,
         );
-        const next = this.reorderInterestingIdsLocal(current, draggedId, targetId, position);
+        const next = moveIdInOrder(current, draggedId, targetId, position);
         this.interestingOrder = next;
         saveInterestingOrder(next);
-    }
-
-    private reorderInterestingIdsLocal(
-        current: string[],
-        draggedId: string,
-        targetId: string | null,
-        position: 'before' | 'after' | null = 'before',
-    ): string[] {
-        if (targetId === draggedId) return [...current];
-        const ids = [...current];
-        const from = ids.indexOf(draggedId);
-        if (from < 0) return ids;
-        ids.splice(from, 1);
-        if (targetId) {
-            const to = ids.indexOf(targetId);
-            ids.splice(to < 0 ? ids.length : to + (position === 'after' ? 1 : 0), 0, draggedId);
-        } else {
-            ids.push(draggedId);
-        }
-        return ids;
     }
 
     onDragEnd() {

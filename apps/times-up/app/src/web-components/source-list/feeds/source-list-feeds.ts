@@ -45,3 +45,24 @@ export function uncategorizedFor(allFeeds: Feed[], feedSort: FeedSort): Feed[] {
 export function folderUnreadFor(allFeeds: Feed[], folderId: string): number {
     return allFeeds.filter((f) => f.folderIds.includes(folderId)).reduce((sum, f) => sum + f.unread, 0);
 }
+
+/** Move one id before or after a target id in an order list; a null target appends. */
+export function moveIdInOrder(
+    current: string[],
+    draggedId: string,
+    targetId: string | null,
+    position: 'before' | 'after' | null = 'before',
+): string[] {
+    if (targetId === draggedId) return [...current];
+    const ids = [...current];
+    const from = ids.indexOf(draggedId);
+    if (from < 0) return ids;
+    ids.splice(from, 1);
+    if (targetId) {
+        const to = ids.indexOf(targetId);
+        ids.splice(to < 0 ? ids.length : to + (position === 'after' ? 1 : 0), 0, draggedId);
+    } else {
+        ids.push(draggedId);
+    }
+    return ids;
+}
