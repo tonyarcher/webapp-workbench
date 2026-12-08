@@ -2,6 +2,7 @@ import { navigate } from '../../packages/core/router';
 import { libraryKey, queryClient, type LibraryData } from '../../packages/data/query';
 import { buildCommands, type Command, type CommandContext } from '../../services/reading/commands';
 import { isModalOpen } from '../../services/reading/modal-guard';
+import { switchBeatByIndex } from '../../services/beats/beats';
 import { overlayShortcut } from '../../services/reading/shortcuts';
 import type { Article, View } from '../../packages/core/types';
 import type { ArticleView } from '../article-view/article-view';
@@ -70,6 +71,12 @@ export function handleShellKeyDown(host: AppShellKeyboardHost, e: KeyboardEvent)
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         host.openPalette();
+        return;
+    }
+    const beatDigit = e.altKey && !e.metaKey && !e.ctrlKey ? /^Digit([0-9])$/.exec(e.code) : null;
+    if (beatDigit?.[1] !== undefined && !shouldIgnoreKey()) {
+        e.preventDefault();
+        switchBeatByIndex(Number(beatDigit[1]));
         return;
     }
     if (host.article && e.key === 'Escape') {

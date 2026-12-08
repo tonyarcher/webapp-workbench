@@ -74,6 +74,7 @@ export const LIST_SHORTCUTS_HELP: ShortcutHelp[] = [
     { keys: 'r', action: 'Refresh this view' },
     { keys: '1 / 2 / 3 / 4', action: 'Detailed / headline / cards / slideshow view' },
     { keys: '/', action: 'Open search' },
+    { keys: 'Alt+1..9', action: 'Switch beat workspace (Alt+0: all folders)' },
     { keys: 'Ctrl+K', action: 'Open command palette' },
     { keys: '?', action: 'This cheatsheet' },
 ];

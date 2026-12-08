@@ -5,6 +5,7 @@
  * anything unexpected. No API changes — these toggles never leave the browser.
  */
 import { getScopedItem, removeScopedItem, setScopedItem } from '../account-scope';
+import { interestingStrictnessForActiveBeat } from '../beats/beats';
 import {
     clampInterestingStrictness,
     extractWords,
@@ -429,6 +430,8 @@ export function accrueEngagement(
  * as every folder's value. Anything unexpected is the default.
  */
 export function loadInterestingStrictness(folderId: string): number {
+    const beatValue = interestingStrictnessForActiveBeat();
+    if (beatValue !== undefined) return beatValue;
     try {
         const raw = getScopedItem(STRICTNESS_KEY);
         if (!raw) return DEFAULT_INTERESTING_STRICTNESS;

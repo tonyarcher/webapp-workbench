@@ -37,6 +37,7 @@ import {
     type TodaySettings,
 } from '../brief/today-settings';
 import { VIEWS_ORDER_KEY, loadViewsOrder, saveViewsOrder } from '../views-order';
+import { loadBeatSettings, parseBeatSettings, saveBeatSettings } from '../beats/beats';
 import { loadQuietHours, localTimeZone, parseQuietHours, saveQuietHours } from '../alerts/quiet-hours';
 import { NOTIFICATIONS_ENABLED_KEY, loadNotificationsEnabled, saveNotificationsEnabled } from '../alerts/notifications';
 import {
@@ -66,6 +67,7 @@ export const SYNCED_SETTING_KEYS: string[] = [
     'quiet-hours',
     'reading-depth',
     'notifications-enabled',
+    'beats',
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -116,6 +118,7 @@ export function collectSyncedSettings(): Record<string, unknown> {
         'quiet-hours': quietHoursForSync(),
         'reading-depth': loadReadingDepthSettings(),
         'notifications-enabled': loadNotificationsEnabled(),
+        beats: loadBeatSettings(),
     };
 }
 
@@ -178,6 +181,11 @@ export function applySyncedSettings(map: unknown): string[] {
     if (isRecord(readingDepth)) {
         saveReadingDepthSettings(parseReadingDepthSettings(readingDepth));
         applied.push('reading-depth');
+    }
+    const beats = map['beats'];
+    if (isRecord(beats) && Array.isArray(beats['beats'])) {
+        saveBeatSettings(parseBeatSettings(beats));
+        applied.push('beats');
     }
     const notificationsEnabled = map['notifications-enabled'];
     if (typeof notificationsEnabled === 'boolean') {
