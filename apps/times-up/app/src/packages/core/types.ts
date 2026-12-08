@@ -51,6 +51,8 @@ export interface Article {
     published: number;
     fetchedAt: number;
     read: 0 | 1;
+    /** Local clock time of the unread-to-read flip; absent for legacy reads. */
+    readAt?: number | undefined;
     starred: boolean;
     normLink?: string | undefined;
     comments?: number | undefined;

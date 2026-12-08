@@ -109,7 +109,6 @@ These slices are usable today. The linked issue tracks only the remaining gap.
 | --- | ------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------- |
 | N6  | Evidence and provenance reads         | Linked entities, cross-article sources, and case export | [#122](https://github.com/tonyarcher/webapp-workbench/issues/122) |
 | O2  | Go/filter/act palette                 | Ask verb and richer briefing triggers                   | [#124](https://github.com/tonyarcher/webapp-workbench/issues/124) |
-| O4  | Core private stats                    | Monthly recaps and stats-specific export                | [#125](https://github.com/tonyarcher/webapp-workbench/issues/125) |
 | B1  | Rules, test drive, sync               | Author/domain/pattern matching                          | [#80](https://github.com/tonyarcher/webapp-workbench/issues/80)   |
 | B7  | Topic keys, clusters, growth, members | Entity links and merge-history aliases                  | [#82](https://github.com/tonyarcher/webapp-workbench/issues/82)   |
 

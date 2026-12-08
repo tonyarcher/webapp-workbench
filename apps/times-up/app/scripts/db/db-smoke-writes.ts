@@ -5,6 +5,7 @@ import {
     getDb,
     markArticleReadTx,
     markArticlesRead,
+    markArticlesUnread,
     markReadBefore,
     putFeed,
     putFolder,
@@ -38,6 +39,7 @@ export async function runAtomicMarkReadPhase(feedA: Feed) {
     assert(rFeed!.unread === 1, 'concurrent mark-read decrements unread exactly once');
     const rArticle = await (await getDb()).get('articles', 'feed-r:r1');
     assert(rArticle!.read === 1, 'concurrent mark-read marks the article read');
+    assert(typeof rArticle!.readAt === 'number' && rArticle!.readAt > 0, 'markArticleReadTx stamps readAt on the flip');
 }
 
 export async function runFolderDeletePhase(feedA: Feed) {
@@ -105,6 +107,14 @@ export async function runMarkReadReconcilePhase(feedA: Feed) {
         ['feed-g:g1', 'feed-g:g4', 'feed-g:g3'].every((id) => gAfter.items.find((a) => a.id === id)?.read === 1),
         'markArticlesRead sets listed articles read',
     );
+    assert(
+        typeof gAfter.items.find((a) => a.id === 'feed-g:g1')?.readAt === 'number',
+        'markArticlesRead stamps readAt when flipping unread',
+    );
+    assert(
+        gAfter.items.find((a) => a.id === 'feed-g:g3')?.readAt === undefined,
+        'markArticlesRead does not backfill readAt for already-read articles',
+    );
     const gUnread = await queryArticles({ feedId: 'feed-g', unreadOnly: true, limit: 100 });
     assert(
         gUnread.items.length === 1 && gUnread.items[0]!.id === 'feed-g:g2',
@@ -116,6 +126,12 @@ export async function runMarkReadReconcilePhase(feedA: Feed) {
     assert(gRemaining.items.length === 0, 'markReadBefore marks older-than-cutoff read for a feed');
 
     await setArticleRead('feed-g:g1', 0);
+    const gReset = await (await getDb()).get('articles', 'feed-g:g1');
+    assert(gReset!.readAt === undefined, 'marking unread clears readAt');
+    await markReadBefore(undefined, mNow);
+    await markArticlesUnread(['feed-g:g1']);
+    const gUnreadBack = await (await getDb()).get('articles', 'feed-g:g1');
+    assert(gUnreadBack!.read === 0 && gUnreadBack!.readAt === undefined, 'markArticlesUnread clears read and readAt');
     await markReadBefore(undefined, mNow);
     const allAfter = await queryArticles({ unreadOnly: true, limit: 100 });
     assert(allAfter.items.length === 0, 'markReadBefore(undefined) applies across all feeds');
