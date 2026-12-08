@@ -1,7 +1,7 @@
 import { html, LitElement, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
 import type { GameConfig } from '@stock-game/shared';
-import { defineElement } from './define';
+import { defineElement } from '../shell/define';
 import styles from './sg-settings-form.css?inline';
 
 export interface SettingsSubmitDetail {

@@ -9,20 +9,20 @@ const mocks = vi.hoisted(() => ({
     clear: vi.fn(),
 }));
 
-vi.mock('../lib/auth', () => ({
+vi.mock('../../lib/api/auth', () => ({
     hasSession: mocks.hasSession,
     currentUsername: mocks.currentUsername,
     logout: mocks.logout,
     startLogin: mocks.startLogin,
 }));
 
-vi.mock('../lib/queryClient', () => ({
+vi.mock('../../lib/api/queryClient', () => ({
     getQueryClient: () => ({ clear: mocks.clear }),
 }));
 
 import './sg-app-shell';
 import { SgAppShell } from './sg-app-shell';
-import type { View } from '../router';
+import type { View } from '../../router';
 
 type Internals = Record<string, unknown>;
 

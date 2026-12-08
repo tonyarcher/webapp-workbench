@@ -13,19 +13,19 @@ vi.mock('lightweight-charts', () => ({
 }));
 
 import './sg-portfolio-chart';
-import './sg-holdings-table';
-import './sg-symbol-search';
-import './sg-trades-table';
-import './sg-orders-table';
-import './sg-trade-form';
-import './sg-settings-form';
+import '../portfolio/sg-holdings-table';
+import '../trade/sg-symbol-search';
+import '../orders/sg-trades-table';
+import '../orders/sg-orders-table';
+import '../trade/sg-trade-form';
+import '../settings/sg-settings-form';
 import { SgPortfolioChart } from './sg-portfolio-chart';
-import { SgHoldingsTable } from './sg-holdings-table';
-import { SgSymbolSearch } from './sg-symbol-search';
-import { SgTradesTable } from './sg-trades-table';
-import { SgOrdersTable } from './sg-orders-table';
-import { SgTradeForm } from './sg-trade-form';
-import { SgSettingsForm } from './sg-settings-form';
+import { SgHoldingsTable } from '../portfolio/sg-holdings-table';
+import { SgSymbolSearch } from '../trade/sg-symbol-search';
+import { SgTradesTable } from '../orders/sg-trades-table';
+import { SgOrdersTable } from '../orders/sg-orders-table';
+import { SgTradeForm } from '../trade/sg-trade-form';
+import { SgSettingsForm } from '../settings/sg-settings-form';
 import type { HoldingsEntry, Order, Quote, SymbolSearchResult, Trade } from '@stock-game/shared';
 
 const AFFORDABLE_CASH_CENTS = 1_000_000;
@@ -383,7 +383,7 @@ describe('custom elements render and react to properties', () => {
     });
 
     it('sg-trade-form Max sizes buy to affordable qty', async () => {
-        const { maxAffordableQty } = await import('../lib/max-qty');
+        const { maxAffordableQty } = await import('../../lib/market/max-qty');
         const el = mount<SgTradeForm>('sg-trade-form', {
             cashCents: 1_000_000,
             quote: QUOTE,

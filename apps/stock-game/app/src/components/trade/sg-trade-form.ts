@@ -13,11 +13,11 @@ import {
     type Tif,
     type TradeMode,
 } from '@stock-game/shared';
-import { fmtMoney, fmtPrice } from '../lib/format';
-import { maxQtyForSide } from '../lib/max-qty';
-import { quoteFillPriceClient } from '../lib/quote-fill';
+import { fmtMoney, fmtPrice } from '../../lib/market/format';
+import { maxQtyForSide } from '../../lib/market/max-qty';
+import { quoteFillPriceClient } from '../../lib/market/quote-fill';
 import { SgSymbolSearch } from './sg-symbol-search';
-import { defineElement } from './define';
+import { defineElement } from '../shell/define';
 import tradeFormStyles from './sg-trade-form-styles.css?inline';
 
 const MAX_SYMBOL_LENGTH = 16;

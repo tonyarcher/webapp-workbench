@@ -11,14 +11,14 @@ vi.mock('lightweight-charts', () => ({
     }),
 }));
 
-vi.mock('../lib/auth', () => ({
+vi.mock('../../lib/api/auth', () => ({
     getAccessToken: vi.fn(async () => 'test-token' as string | null),
     refreshTokens: vi.fn(async () => null as string | null),
 }));
 
 import './sg-dashboard-view';
 import type { SgDashboardView } from './sg-dashboard-view';
-import { getQueryClient } from '../lib/queryClient';
+import { getQueryClient } from '../../lib/api/queryClient';
 
 const FLUSH_TICKS = 8;
 const SERVER_ERROR_STATUS = 500;

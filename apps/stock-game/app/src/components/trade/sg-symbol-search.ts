@@ -1,7 +1,7 @@
 import { html, LitElement, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
 import type { SymbolSearchResult } from '@stock-game/shared';
-import { defineElement } from './define';
+import { defineElement } from '../shell/define';
 import styles from './sg-symbol-search.css?inline';
 
 const SEARCH_DEBOUNCE_MS = 300;

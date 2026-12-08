@@ -18,11 +18,11 @@ import {
     placeOrder,
     placeTrade,
     searchSymbols,
-} from '../lib/api';
-import { getQueryClient } from '../lib/queryClient';
+} from '../../lib/api/api';
+import { getQueryClient } from '../../lib/api/queryClient';
 import './sg-trade-form';
-import './sg-trades-table';
-import { defineElement } from './define';
+import '../orders/sg-trades-table';
+import { defineElement } from '../shell/define';
 import styles from './sg-trade-view.css?inline';
 
 const DEFAULT_QUOTE_DELAY_MINUTES = 15;

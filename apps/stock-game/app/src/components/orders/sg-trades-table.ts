@@ -1,9 +1,9 @@
 import { html, LitElement, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
 import type { Trade } from '@stock-game/shared';
-import { fmtDate, fmtMoney, fmtNumber, fmtPrice } from '../lib/format';
-import tableStyles from './shared-styles.css?inline';
-import { defineElement } from './define';
+import { fmtDate, fmtMoney, fmtNumber, fmtPrice } from '../../lib/market/format';
+import tableStyles from '../shell/shared-styles.css?inline';
+import { defineElement } from '../shell/define';
 
 export class SgTradesTable extends LitElement {
     static override styles = unsafeCSS(tableStyles);

@@ -7,7 +7,7 @@ import {
     type ISeriesApi,
     type UTCTimestamp,
 } from 'lightweight-charts';
-import { defineElement } from './define';
+import { defineElement } from '../shell/define';
 import styles from './sg-portfolio-chart.css?inline';
 
 const MS_PER_SECOND = 1000;

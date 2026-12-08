@@ -1,6 +1,6 @@
-import { finishLoginFromCallback } from './lib/auth';
-import { parseAppConfig, setAppConfig } from './lib/config';
-import './components/index';
+import { finishLoginFromCallback } from './lib/api/auth';
+import { parseAppConfig, setAppConfig } from './lib/api/config';
+import './components/shell/index';
 import './styles.css';
 
 setAppConfig(parseAppConfig(document.getElementById('app-config')?.textContent ?? ''));

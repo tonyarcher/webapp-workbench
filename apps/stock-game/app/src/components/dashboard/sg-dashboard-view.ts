@@ -1,12 +1,12 @@
 import { html, LitElement, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
 import type { GameConfig, HoldingsEntry, PortfolioSeries } from '@stock-game/shared';
-import { fetchConfig, fetchHoldings, fetchPortfolioSeries } from '../lib/api';
-import { fmtMoney, fmtPct } from '../lib/format';
-import { getQueryClient } from '../lib/queryClient';
+import { fetchConfig, fetchHoldings, fetchPortfolioSeries } from '../../lib/api/api';
+import { fmtMoney, fmtPct } from '../../lib/market/format';
+import { getQueryClient } from '../../lib/api/queryClient';
 import './sg-portfolio-chart';
-import './sg-holdings-table';
-import { defineElement } from './define';
+import '../portfolio/sg-holdings-table';
+import { defineElement } from '../shell/define';
 import styles from './sg-dashboard-view.css?inline';
 
 const CENTS_PER_DOLLAR = 100;

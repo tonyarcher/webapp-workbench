@@ -1,10 +1,10 @@
 import { html, LitElement, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
 import type { Order } from '@stock-game/shared';
-import { cancelOrder, listOrders } from '../lib/api';
-import { getQueryClient } from '../lib/queryClient';
+import { cancelOrder, listOrders } from '../../lib/api/api';
+import { getQueryClient } from '../../lib/api/queryClient';
 import './sg-orders-table';
-import { defineElement } from './define';
+import { defineElement } from '../shell/define';
 import styles from './sg-orders-view.css?inline';
 
 const POLL_MS = 30_000;

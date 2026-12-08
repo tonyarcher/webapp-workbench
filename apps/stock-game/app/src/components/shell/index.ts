@@ -1,0 +1,13 @@
+import '../dashboard/sg-portfolio-chart';
+import '../portfolio/sg-holdings-table';
+import '../trade/sg-symbol-search';
+import '../orders/sg-trades-table';
+import '../orders/sg-orders-table';
+import '../trade/sg-trade-form';
+import '../settings/sg-settings-form';
+import '../settings/sg-settings-view';
+import '../orders/sg-orders-view';
+import '../portfolio/sg-portfolio-view';
+import '../trade/sg-trade-view';
+import '../dashboard/sg-dashboard-view';
+import './sg-app-shell';
