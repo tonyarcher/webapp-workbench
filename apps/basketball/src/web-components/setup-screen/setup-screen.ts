@@ -3,11 +3,11 @@ import type { TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { RULEBOOKS, generateRoster } from '../../core/index.js';
 import type { Player, RulebookId, TeamId } from '../../core/index.js';
-import type { LocalGameMode, LocalGameSetup } from '../../local-game/game-types';
-import { DEFAULT_GAME_SETUP } from '../../local-game/game-types';
-import { generateMatchup } from '../../sim/generate-roster';
-import { mulberry32 } from '../../sim/rng';
-import type { SimRatings } from '../../sim/types';
+import type { LocalGameMode, LocalGameSetup } from '../../local-game/state/game-types';
+import { DEFAULT_GAME_SETUP } from '../../local-game/state/game-types';
+import { generateMatchup } from '../../sim/game/generate-roster';
+import { mulberry32 } from '../../sim/run/rng';
+import type { SimRatings } from '../../sim/game/types';
 import styles from './setup-screen.css?inline';
 
 @customElement('bball-setup-screen')
