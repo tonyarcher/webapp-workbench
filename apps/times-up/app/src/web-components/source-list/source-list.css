@@ -354,51 +354,6 @@ button.item {
     gap: 6px;
 }
 
-.beat-bar {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 6px 2px 8px;
-    margin-bottom: 6px;
-    border-bottom: 1px solid var(--hover);
-}
-
-.beat-bar select {
-    min-width: 0;
-    border: 1px solid var(--hover);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--text);
-    padding: 3px 4px;
-}
-
-.beat-btn {
-    border: none;
-    background: none;
-    cursor: pointer;
-    color: var(--text-muted);
-    padding: 4px 6px;
-    border-radius: 6px;
-    font-size: 12px;
-}
-
-.beat-btn:hover {
-    color: var(--text);
-    background: var(--hover);
-}
-
-.beat-btn:disabled {
-    opacity: 0.4;
-    cursor: default;
-}
-
-.beat-tuning {
-    display: flex;
-    gap: 4px;
-    flex-basis: 100%;
-}
-
 .section-row .pin-btn {
     margin-left: auto;
 }

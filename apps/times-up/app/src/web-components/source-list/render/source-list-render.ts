@@ -1,6 +1,4 @@
 import { loadViewsOrder } from '../../../services/views-order';
-import { renderBeatBar } from './source-list-beat-bar';
-import type { Beat } from '../../../services/beats/beats';
 import type { Feed, Folder, SavedSearch, View } from '../../../packages/core/types';
 import type { ActionHost } from '../interaction/source-list-actions';
 import {
@@ -73,14 +71,6 @@ export interface SourceListRenderHost extends ActionHost {
     onRetryLibrary(): void;
     onAddFeed(): void;
     toggleFolder(id: string): void;
-    beats: Beat[];
-    activeBeatId: string | null;
-    onBeatSelect(id: string | null): void;
-    onBeatCreate(): void;
-    onBeatRename(): void;
-    onBeatDelete(): void;
-    onBeatTodayPerFolder(perFolder: number | undefined): void;
-    onBeatStrictness(strictness: number | undefined): void;
 }
 
 function rowClass(active: boolean): string {
@@ -148,7 +138,6 @@ export function renderNav(host: SourceListRenderHost, folders: Folder[], uncateg
             },
             folders,
         ),
-        renderBeatBar(host),
         ...folders.map((folder) => folderRow(host, folder)),
         renderUncategorized(host, uncategorized),
         dropZone(),

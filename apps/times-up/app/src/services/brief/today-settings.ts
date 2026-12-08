@@ -4,7 +4,6 @@
  * New folders are automatically included, deleted ones are pruned on load.
  */
 import { getScopedItem, setScopedItem } from '../account-scope';
-import { todayPerFolderForActiveBeat } from '../beats/beats';
 
 export type TodayListView = 'medium' | 'detailed' | 'headline' | 'cards';
 
@@ -38,22 +37,12 @@ export function defaultTodaySettings(): TodaySettings {
     };
 }
 
-function withBeatPerFolder(settings: TodaySettings): TodaySettings {
-    const beatPerFolder = todayPerFolderForActiveBeat();
-    if (beatPerFolder === undefined || !(PER_FOLDER_OPTIONS as readonly number[]).includes(beatPerFolder)) {
-        return settings;
-    }
-    const tuned: TodaySettings =
-        beatPerFolder === settings.perFolder ? settings : { ...settings, perFolder: beatPerFolder };
-    return tuned;
-}
-
 export function loadTodaySettings(): TodaySettings {
     try {
         const raw = getScopedItem(STORAGE_KEY);
         const migrated = getScopedItem(MEDIUM_MIGRATION_KEY) === '1';
         setScopedItem(MEDIUM_MIGRATION_KEY, '1');
-        if (!raw) return withBeatPerFolder(defaultTodaySettings());
+        if (!raw) return defaultTodaySettings();
         const parsed = JSON.parse(raw) as Partial<TodaySettings>;
         const storedView =
             typeof parsed.listView === 'string' && (TODAY_LIST_VIEWS as readonly string[]).includes(parsed.listView)
@@ -64,7 +53,7 @@ export function loadTodaySettings(): TodaySettings {
         if (needsMigration) {
             setScopedItem(STORAGE_KEY, JSON.stringify({ ...parsed, listView }));
         }
-        return withBeatPerFolder({
+        return {
             excludedFolderIds: Array.isArray(parsed.excludedFolderIds)
                 ? parsed.excludedFolderIds.filter((id): id is string => typeof id === 'string')
                 : [],
@@ -76,9 +65,9 @@ export function loadTodaySettings(): TodaySettings {
             unreadOnly: true,
             // Readers who never chose another view get the new medium default.
             listView,
-        });
+        };
     } catch {
-        return withBeatPerFolder(defaultTodaySettings());
+        return defaultTodaySettings();
     }
 }
 
