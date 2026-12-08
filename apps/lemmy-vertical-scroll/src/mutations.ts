@@ -3,7 +3,7 @@ import type { StoredAuthSession } from './db/auth';
 import { deleteServer, getServer, listServers, putServer } from './db/servers';
 import { loadSettings, saveSettings } from './db/settings';
 import { clearCommunitiesCache, clearPostsCache } from './db/posts-cache';
-import { authKey, authSessionsKey, queryClient, serversKey, settingsKey } from './query';
+import { authKey, authSessionsKey, queryClient, serversKey, settingsKey } from './query/query';
 import { DEFAULT_SETTINGS } from './types';
 import type {
     AuthSession,

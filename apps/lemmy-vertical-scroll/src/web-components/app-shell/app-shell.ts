@@ -7,7 +7,7 @@ import {
     setPostSort,
     setViewMode,
 } from '../../mutations';
-import { authQuery, QueryController, settingsQuery, siteQuery } from '../../query';
+import { authQuery, QueryController, settingsQuery, siteQuery } from '../../query/query';
 import { getHistory, navigate, parseView } from '../../router';
 import { communitySortsFor, postSortsFor } from '../../types';
 import type {

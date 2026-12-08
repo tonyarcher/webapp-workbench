@@ -6,7 +6,7 @@ import {
     hydratePosts,
     InfiniteQueryController,
     postsInfiniteQuery,
-} from '../../query';
+} from '../../query/query';
 import type { NsfwFilter, PostFeedType, PostPage, PostSort, Software } from '../../types';
 import type { ScrollItem, ScrollViewport } from 'vertical-scroll-component';
 import 'vertical-scroll-component';

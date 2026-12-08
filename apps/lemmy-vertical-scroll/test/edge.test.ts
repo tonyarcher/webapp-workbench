@@ -4,8 +4,8 @@ import '../src/web-components/account-button/account-button';
 import '../src/web-components/settings-view/settings-view';
 import '../src/web-components/community-view/community-view';
 import '../src/web-components/community-list/community-list';
-import { queryClient } from '../src/query-client';
-import { communityKey, popularServersKey, serversKey } from '../src/query-keys';
+import { queryClient } from '../src/query/query-client';
+import { communityKey, popularServersKey, serversKey } from '../src/query/query-keys';
 import type { Settings } from '../src/types';
 import { community, settle, shadow, shadowAll } from './helpers';
 

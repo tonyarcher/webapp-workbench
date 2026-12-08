@@ -5,7 +5,7 @@ import {
     hydratePosts,
     InfiniteQueryController,
     postsInfiniteQuery,
-} from '../../query';
+} from '../../query/query';
 import { navigate } from '../../router';
 import type { LemmyPost, NsfwFilter, PostFeedType, PostPage, PostSort, Software } from '../../types';
 import { VirtualizerController } from '../virtual-list';

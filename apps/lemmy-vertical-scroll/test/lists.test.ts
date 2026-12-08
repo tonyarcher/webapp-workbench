@@ -2,8 +2,8 @@ import './setup';
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/post-list/post-list';
 import '../src/web-components/community-list/community-list';
-import { queryClient } from '../src/query-client';
-import { communitiesKey, postsKey } from '../src/query-keys';
+import { queryClient } from '../src/query/query-client';
+import { communitiesKey, postsKey } from '../src/query/query-keys';
 import { community, post, settle, shadow, shadowAll } from './helpers';
 
 const MAX_RENDER_ATTEMPTS = 20;

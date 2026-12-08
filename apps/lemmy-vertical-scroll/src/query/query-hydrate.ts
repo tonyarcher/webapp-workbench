@@ -1,7 +1,7 @@
 import type { QueryKey } from '@tanstack/query-core';
-import { CACHE_TTL_MS } from './types';
-import type { CommunitySort, FeedType, NsfwFilter, PostFeedType, PostSort, Software } from './types';
-import { getCommunitiesCache, getPostsCache } from './db/posts-cache';
+import { CACHE_TTL_MS } from '../types';
+import type { CommunitySort, FeedType, NsfwFilter, PostFeedType, PostSort, Software } from '../types';
+import { getCommunitiesCache, getPostsCache } from '../db/posts-cache';
 import { queryClient } from './query-client';
 import {
     communitiesCacheKey,

@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { queryClient } from '../src/query';
+import { queryClient } from '../src/query/query';
 import {
     authKey,
     authQuery,
@@ -16,7 +16,7 @@ import {
     postsKey,
     serversKey,
     serversQuery,
-} from '../src/query';
+} from '../src/query/query';
 import { login as commitLogin, logout as commitLogout } from '../src/mutations';
 import type { StoredAuthSession } from '../src/db/auth';
 import { putAuth, deleteAuth } from '../src/db/auth';

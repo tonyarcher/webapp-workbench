@@ -1,5 +1,5 @@
 import { VanillaElement, append, element as make } from '../vanilla-element';
-import { communityQuery, hydrateCommunityPosts, QueryController } from '../../query';
+import { communityQuery, hydrateCommunityPosts, QueryController } from '../../query/query';
 import { compactNumber, timeAgo } from '../../services/format';
 import { safeUrl } from '../../services/url';
 import type { LemmyCommunity, NsfwFilter, PostSort, Software, ViewMode } from '../../types';

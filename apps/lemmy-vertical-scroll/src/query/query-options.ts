@@ -1,9 +1,9 @@
 import type { InfiniteData, InfiniteQueryObserverOptions, QueryKey, QueryObserverOptions } from '@tanstack/query-core';
-import { loadSettings } from './db/settings';
-import { getAuth, listAuthSessions } from './db/auth';
-import type { StoredAuthSession } from './db/auth';
-import { getRegistryCache, putRegistryCache } from './db/registry';
-import { listServers } from './db/servers';
+import { loadSettings } from '../db/settings';
+import { getAuth, listAuthSessions } from '../db/auth';
+import type { StoredAuthSession } from '../db/auth';
+import { getRegistryCache, putRegistryCache } from '../db/registry';
+import { listServers } from '../db/servers';
 import type {
     AuthSession,
     CommunityPage,
@@ -19,7 +19,7 @@ import type {
     Settings,
     SiteResult,
     Software,
-} from './types';
+} from '../types';
 import {
     authKey,
     authSessionsKey,
@@ -34,9 +34,9 @@ import {
 } from './query-keys';
 import { fetchCommunitiesPage, fetchCommunityPostsPage, fetchPostPage, nextPostPage } from './query-fetch';
 import type { PostsQueryParams } from './query-fetch';
-import { fetchRegistryPopular, mergePopular, POPULAR_SERVERS, REGISTRY_TTL_MS } from './services/registry';
-import { fetchCommunity, fetchSite } from './services/lemmy';
-import { fetchPiefedCommunity } from './services/piefed';
+import { fetchRegistryPopular, mergePopular, POPULAR_SERVERS, REGISTRY_TTL_MS } from '../services/registry';
+import { fetchCommunity, fetchSite } from '../services/lemmy';
+import { fetchPiefedCommunity } from '../services/piefed';
 
 const SITE_STALE_TIME_MS = 300_000;
 
