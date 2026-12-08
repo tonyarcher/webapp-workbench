@@ -1,5 +1,5 @@
-import { getRulebook } from './rulebook';
-import type { ClockState, ClockStopReason, GameState, Rulebook } from './types';
+import { getRulebook } from '../rulebook';
+import type { ClockState, ClockStopReason, GameState, Rulebook } from '../types';
 
 const FOURTH_PERIOD = 4;
 const OVERTIME_START_PERIOD = 5;

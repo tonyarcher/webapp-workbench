@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, reduce } from './reduce';
-import type { GameSetup, GameState } from './types';
+import { createGame, reduce } from '../reduce/reduce';
+import type { GameSetup, GameState } from '../types';
 
 const HOME_TD_SCORE = 6;
 const AWAY_FIELD_GOAL_SCORE = 3;

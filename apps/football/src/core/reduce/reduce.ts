@@ -1,10 +1,10 @@
-import { updateMercy } from './clock';
-import { generateRoster, isValidPersonnel, personnelFromRosters } from './default-roster';
-import { goalToGoDistance } from './down-distance';
-import { getRulebook, oppositeTeam } from './rulebook';
+import { updateMercy } from '../clock/clock';
+import { generateRoster, isValidPersonnel, personnelFromRosters } from '../roster/default-roster';
+import { goalToGoDistance } from '../clock/down-distance';
+import { getRulebook, oppositeTeam } from '../rulebook';
 import { closeDrive, personnelForPossession } from './reduce-state';
-import { applyFieldGoal, applyKickoff, applyPunt, applyScrimmage, applyTry } from './reduce-plays';
-import type { GameSetup, GameState, PlayInput, Player, ScoringEvent, TeamId } from './types';
+import { applyFieldGoal, applyKickoff, applyPunt, applyScrimmage, applyTry } from '../plays/reduce-plays';
+import type { GameSetup, GameState, PlayInput, Player, ScoringEvent, TeamId } from '../types';
 
 const MAX_YARDLINE = 99;
 const OVERTIME_START_PERIOD = 5;

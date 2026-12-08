@@ -1,6 +1,6 @@
-import { updateMercy } from './clock';
-import { flipPossession } from './down-distance';
-import { oppositeTeam } from './rulebook';
+import { updateMercy } from '../clock/clock';
+import { flipPossession } from '../clock/down-distance';
+import { oppositeTeam } from '../rulebook';
 import {
     addScore,
     afterScore,
@@ -12,10 +12,10 @@ import {
     kickoffReady,
     openDrive,
     personnelForPossession,
-} from './reduce-state';
-import type { ClockFactsInput } from './reduce-state';
+} from '../reduce/reduce-state';
+import type { ClockFactsInput } from '../reduce/reduce-state';
 import { playResult } from './reduce-plays-shared';
-import type { GameState, Play, PlayInput, TeamId } from './types';
+import type { GameState, Play, PlayInput, TeamId } from '../types';
 
 const MAX_YARDLINE = 99;
 const TOUCHDOWN_POINTS = 6;

@@ -48,12 +48,12 @@ export {
     parseClock,
     shouldIssueTwoMinuteWarning,
     updateMercy,
-} from './clock';
+} from './clock/clock';
 
-export { advanceDownDistance, applyYards, flipPossession, flipSpot, goalToGoDistance } from './down-distance';
+export { advanceDownDistance, applyYards, flipPossession, flipSpot, goalToGoDistance } from './clock/down-distance';
 
-export { describePlay, formatDownDistance, formatYardline } from './notation';
+export { describePlay, formatDownDistance, formatYardline } from './notation/notation';
 
-export { generateRoster, isValidPersonnel, personnelFromRosters } from './default-roster';
+export { generateRoster, isValidPersonnel, personnelFromRosters } from './roster/default-roster';
 
-export { createGame, reduce, replay } from './reduce';
+export { createGame, reduce, replay } from './reduce/reduce';

@@ -1,4 +1,4 @@
-import { advanceDownDistance, flipPossession } from './down-distance';
+import { advanceDownDistance, flipPossession } from '../clock/down-distance';
 import {
     appendPlayToDrive,
     buildPlay,
@@ -7,11 +7,11 @@ import {
     finishPlay,
     openDrive,
     personnelForPossession,
-} from './reduce-state';
-import type { ClockFactsInput } from './reduce-state';
+} from '../reduce/reduce-state';
+import type { ClockFactsInput } from '../reduce/reduce-state';
 import { playResult } from './reduce-plays-shared';
 import { applySafety, applyTouchdown, applyTurnover } from './reduce-plays-scoring';
-import type { GameState, Play, PlayInput, Situation } from './types';
+import type { GameState, Play, PlayInput, Situation } from '../types';
 
 function applyDownsTurnover(game: GameState, input: PlayInput, yards: number, deadAt: number): GameState {
     const situation = flipPossession(game.situation, deadAt);

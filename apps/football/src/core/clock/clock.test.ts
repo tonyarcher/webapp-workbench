@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clockStopsAfterPlay, formatClock, parseClock, shouldIssueTwoMinuteWarning } from './clock';
-import { NFL, NFHS_CO, NFHS_MN } from './rulebook';
-import type { ClockState } from './types';
+import { NFL, NFHS_CO, NFHS_MN } from '../rulebook';
+import type { ClockState } from '../types';
 
 const FIFTEEN_MINUTES_S = 900;
 const SIXTY_FIVE_S = 65;

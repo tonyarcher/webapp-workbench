@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advanceDownDistance, applyYards, flipPossession } from './down-distance';
-import type { Situation } from './types';
+import type { Situation } from '../types';
 
 const FLIP_YARDLINE = 40;
 const START_YARDLINE = 70;

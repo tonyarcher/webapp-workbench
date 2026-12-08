@@ -1,4 +1,4 @@
-import type { Play } from './types';
+import type { Play } from '../types';
 
 /** Every Play result carries all flags; this fills the defaults so callers override only what the play changed. */
 export function playResult(
