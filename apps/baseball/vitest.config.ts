@@ -16,8 +16,8 @@ export default defineConfig({
             include: ['src/local-game/**/*.ts', 'src/sim/**/*.ts'],
             exclude: [
                 // Type-only modules; vitest has no runtime to measure.
-                'src/local-game/game-state.ts',
-                'src/sim/types.ts',
+                'src/local-game/state/game-state.ts',
+                'src/sim/game/types.ts',
             ],
             // No thresholds. This app never had a vitest coverage gate, and the
             // scopes that pass at 90% elsewhere are not this app's. The wtr gate
