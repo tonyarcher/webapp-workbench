@@ -1,6 +1,7 @@
 import type { Article } from '../../../packages/core/types';
 import { authedFetch, errorMessage } from '../api-client';
 import { ApiDomain } from '../api-domain';
+import { parseServerStats, type StatsSummary } from '../../export/stats-export';
 
 const NOT_FOUND_STATUS = 404;
 
@@ -33,6 +34,13 @@ export class ArticlesApi extends ApiDomain {
         if (params.since) query.set('since', String(params.since));
         if (params.q) query.set('q', params.q);
         return this.get(`/articles?${query}`);
+    }
+
+    /** Server-computed mastery aggregates (the API owns the read history). */
+    async stats(): Promise<StatsSummary | null> {
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const row: unknown = await this.get(`/articles/stats?zone=${encodeURIComponent(zone)}`);
+        return parseServerStats(row);
     }
 
     updateState(updates: ArticleStateUpdate[]): Promise<{ ok: true; updated: number }> {

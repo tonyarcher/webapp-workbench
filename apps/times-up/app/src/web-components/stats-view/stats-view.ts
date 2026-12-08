@@ -1,8 +1,8 @@
 import { getAllArticles } from '../../db/db-query';
+import { articlesApi } from '../../services/api';
 import { loadFocusStreak } from '../../services/reading/focus-session';
 import { downloadBlob } from '../../services/discover/citation';
-import { monthlyRecap, statsCsv, statsJson, summarizeStats } from '../../services/export/stats-export';
-import { readMinutes } from '../../packages/util/reading-time';
+import { statsCsv, statsJson, summarizeStats, type StatsSummary } from '../../services/export/stats-export';
 import type { Article } from '../../packages/core/types';
 import styles from './stats-view.css?inline';
 
@@ -31,6 +31,7 @@ function monthLabel(month: string): string {
 
 export class StatsView extends HTMLElement {
     private articles: Article[] = [];
+    private serverSummary: StatsSummary | null = null;
     private loading = true;
     private root: HTMLDivElement | null = null;
 
@@ -49,6 +50,11 @@ export class StatsView extends HTMLElement {
         this.loading = true;
         this.paint();
         try {
+            this.serverSummary = await articlesApi.stats();
+        } catch {
+            this.serverSummary = null;
+        }
+        try {
             this.articles = await getAllArticles();
         } catch {
             this.articles = [];
@@ -57,26 +63,17 @@ export class StatsView extends HTMLElement {
         this.paint();
     }
 
-    private get readArticles() {
-        return this.articles.filter((a) => a.read === 1);
-    }
-    private get totalMinutes() {
-        return this.readArticles.reduce((s, a) => s + readMinutes(a.content, a.summary, a.bodyWords), 0);
-    }
-    private get finishRate() {
-        return this.articles.length ? this.readArticles.length / this.articles.length : 0;
-    }
-    private get topicMix(): Array<{ topic: string; count: number }> {
-        const map = new Map<string, number>();
-        for (const a of this.readArticles) {
-            const t = a.scores?.topic ?? 'untagged';
-            map.set(t, (map.get(t) ?? 0) + 1);
-        }
-        return [...map.entries()].map(([topic, count]) => ({ topic, count })).sort((a, b) => b.count - a.count);
+    /** Server aggregates when reachable; the local corpus is the fallback. */
+    private get summary(): StatsSummary {
+        return this.serverSummary ?? summarizeStats(this.articles, loadFocusStreak().kept);
     }
 
     private downloadStats(format: 'json' | 'csv'): void {
-        const summary = summarizeStats(this.articles, loadFocusStreak().kept);
+        const summary: StatsSummary = {
+            ...this.summary,
+            exportedAt: new Date().toISOString(),
+            focusStreak: loadFocusStreak().kept,
+        };
         const json = format === 'json';
         downloadBlob(
             new Blob([json ? statsJson(summary) : statsCsv(summary)], {
@@ -121,9 +118,9 @@ export class StatsView extends HTMLElement {
             grid.className = 'grid';
             const streak = loadFocusStreak();
             const cards = [
-                { label: 'Minutes read', value: String(this.totalMinutes) },
-                { label: 'Finish rate', value: `${Math.round(this.finishRate * PERCENT)}%` },
-                { label: 'Articles read', value: `${this.readArticles.length} / ${this.articles.length}` },
+                { label: 'Minutes read', value: String(this.summary.minutesRead) },
+                { label: 'Finish rate', value: `${Math.round(this.summary.finishRate * PERCENT)}%` },
+                { label: 'Articles read', value: `${this.summary.articlesRead} / ${this.summary.articlesTotal}` },
                 { label: 'Focus streak', value: String(streak.kept) },
             ];
             for (const c of cards) {
@@ -145,7 +142,7 @@ export class StatsView extends HTMLElement {
             h3.tabIndex = -1;
             h3.setAttribute('data-setting', 'topic-mix');
             body.appendChild(h3);
-            if (!this.topicMix.length) {
+            if (!this.summary.topicMix.length) {
                 const empty = document.createElement('div');
                 empty.className = 'empty';
                 empty.textContent = 'No read articles yet.';
@@ -153,7 +150,7 @@ export class StatsView extends HTMLElement {
             } else {
                 const ul = document.createElement('ul');
                 ul.className = 'topics';
-                for (const t of this.topicMix) {
+                for (const t of this.summary.topicMix) {
                     const li = document.createElement('li');
                     const topic = document.createElement('span');
                     topic.className = 'topic';
@@ -172,7 +169,7 @@ export class StatsView extends HTMLElement {
             recapHeading.tabIndex = -1;
             recapHeading.setAttribute('data-setting', 'monthly-recap');
             body.appendChild(recapHeading);
-            const recap = monthlyRecap(this.articles);
+            const recap = this.summary.monthlyRecap;
             if (!recap.length) {
                 const empty = document.createElement('div');
                 empty.className = 'empty';

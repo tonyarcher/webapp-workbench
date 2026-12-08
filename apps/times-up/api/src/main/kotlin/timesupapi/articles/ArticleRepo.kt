@@ -44,6 +44,14 @@ interface ArticleCountQueries {
     @Query(
         """
         select count(a) from ArticleEntity a
+        where a.feedId in :feedIds
+        """,
+    )
+    fun countByFeedIdIn(@Param("feedIds") feedIds: Collection<UUID>): Long
+
+    @Query(
+        """
+        select count(a) from ArticleEntity a
         where a.feedId = :feedId
           and not exists (
             select 1 from ArticleStateEntity s
