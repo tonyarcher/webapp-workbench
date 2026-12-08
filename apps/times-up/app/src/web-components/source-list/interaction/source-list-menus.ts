@@ -1,5 +1,5 @@
 import type { MenuAnchor } from '../../feed-menu/feed-menu';
-import { anchorFromEvent } from '../../menu-popover';
+import { PopoverMenu } from '../../menu-popover';
 import type { Feed, Folder, SavedSearch } from '../../../packages/core/types';
 
 /** Menu open/close/anchor state the menu actions read and update. */
@@ -33,7 +33,7 @@ export function openFeedMenuAction(host: MenuHost, feed: Feed, e: MouseEvent): v
         return;
     }
     host.menuTriggerFeedId = feed.id;
-    host.menuAnchor = anchorFromEvent(e);
+    host.menuAnchor = PopoverMenu.anchorFromEvent(e);
     host.menuFeedId = feed.id;
     host.menuOpen = true;
 }
@@ -51,7 +51,7 @@ export function openFolderMenuAction(host: MenuHost, folder: Folder, e: MouseEve
         return;
     }
     host.folderMenuTriggerId = folder.id;
-    host.folderMenuAnchor = anchorFromEvent(e);
+    host.folderMenuAnchor = PopoverMenu.anchorFromEvent(e);
     host.folderMenuFolderId = folder.id;
     host.folderMenuOpen = true;
 }
@@ -69,7 +69,7 @@ export function openSavedSearchMenuAction(host: MenuHost, search: SavedSearch, e
         return;
     }
     host.savedSearchMenuTriggerId = search.id;
-    host.savedSearchMenuAnchor = anchorFromEvent(e);
+    host.savedSearchMenuAnchor = PopoverMenu.anchorFromEvent(e);
     host.savedSearchMenuId = search.id;
     host.savedSearchMenuOpen = true;
 }
@@ -87,7 +87,7 @@ export function openFeedListMenuAction(host: MenuHost, e: MouseEvent): void {
         return;
     }
     host.feedListMenuTriggerId = 'list';
-    host.feedListMenuAnchor = anchorFromEvent(e);
+    host.feedListMenuAnchor = PopoverMenu.anchorFromEvent(e);
     host.feedListMenuOpen = true;
 }
 
@@ -100,7 +100,7 @@ export function openTodayMenuAction(host: MenuHost, e: MouseEvent): void {
     e.stopPropagation();
     host.todayMenuOpen = !host.todayMenuOpen;
     if (host.todayMenuOpen) {
-        host.todayMenuAnchor = anchorFromEvent(e);
+        host.todayMenuAnchor = PopoverMenu.anchorFromEvent(e);
     }
 }
 
@@ -108,7 +108,7 @@ export function openInterestingMenuAction(host: MenuHost, e: MouseEvent): void {
     e.stopPropagation();
     host.interestingMenuOpen = !host.interestingMenuOpen;
     if (host.interestingMenuOpen) {
-        host.interestingMenuAnchor = anchorFromEvent(e);
+        host.interestingMenuAnchor = PopoverMenu.anchorFromEvent(e);
     }
 }
 

@@ -1,4 +1,4 @@
-import { syncMenuPopover, type MenuAnchor } from '../menu-popover';
+import { PopoverMenu, type MenuAnchor } from '../menu-popover';
 import styles from './saved-search-menu.css?inline';
 
 export class SavedSearchMenu extends HTMLElement {
@@ -92,9 +92,9 @@ export class SavedSearchMenu extends HTMLElement {
             actions.appendChild(del);
             this.root.appendChild(actions);
         }
-        syncMenuPopover(this.root, open, this._anchor, () =>
+        PopoverMenu.forNode(this.root, () =>
             this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true })),
-        );
+        ).sync(open, this._anchor);
     }
 }
 

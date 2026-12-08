@@ -1,7 +1,7 @@
 import { loadFeedReaderMode } from '../../../../services/reading/reader-mode';
 import { isSnapshotArticle } from '../../../../services/syncing/saved-queue';
 import type { SnoozeWindow } from '../../../../services/reading/snooze';
-import { anchorFromEvent } from '../../../menu-popover';
+import { PopoverMenu } from '../../../menu-popover';
 import type { Article } from '../../../../packages/core/types';
 import { actionIcon } from '../article-view-icons';
 import { el, iconButton } from '../article-view-dom';
@@ -49,7 +49,7 @@ export function buildStateButtons(host: ArticleViewToolbarHost, a: Article): Nod
     const folders = el('button', 'btn toolbar-folders', 'Folders');
     folders.title = 'Manage feed folders';
     folders.setAttribute('aria-label', 'Manage feed folders');
-    folders.addEventListener('click', (e) => host.onManageFolders(anchorFromEvent(e as MouseEvent)));
+    folders.addEventListener('click', (e) => host.onManageFolders(PopoverMenu.anchorFromEvent(e as MouseEvent)));
     group.appendChild(folders);
     group.appendChild(
         iconButton(actionIcon('more'), {

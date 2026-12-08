@@ -1,6 +1,6 @@
 import { navigate } from '../../packages/core/router';
 import { applyTheme, getTheme, type Theme } from '../../packages/core/theme';
-import { anchorFromEvent, syncMenuPopover, type MenuAnchor } from '../menu-popover';
+import { PopoverMenu, type MenuAnchor } from '../menu-popover';
 import styles from './account-menu.css?inline';
 
 export interface SavedAccountInfo {
@@ -122,7 +122,7 @@ export class AccountMenu extends HTMLElement {
             }
             this.dispatchEvent(
                 new CustomEvent('open-account', {
-                    detail: anchorFromEvent(e as MouseEvent),
+                    detail: PopoverMenu.anchorFromEvent(e as MouseEvent),
                     bubbles: true,
                     composed: true,
                 }),
@@ -131,7 +131,7 @@ export class AccountMenu extends HTMLElement {
         this.root.appendChild(trigger);
 
         if (!this._open) {
-            if (this.menuEl) syncMenuPopover(this.menuEl, false, null, () => this.close());
+            if (this.menuEl) PopoverMenu.forNode(this.menuEl, () => this.close()).sync(false, null);
             return;
         }
         const menu = document.createElement('div');
@@ -181,7 +181,7 @@ export class AccountMenu extends HTMLElement {
         }
         this.root.appendChild(menu);
         this.menuEl = menu;
-        syncMenuPopover(menu, true, this._anchor, () => this.close());
+        PopoverMenu.forNode(menu, () => this.close()).sync(true, this._anchor);
     }
 }
 

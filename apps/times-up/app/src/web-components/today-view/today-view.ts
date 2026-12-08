@@ -18,7 +18,7 @@ import { openPromotedArticle, TodayPromotedController } from './today-view-promo
 import { TodayClock } from './today-view-clock';
 import { buildCoverageBar } from './today-view-coverage';
 import '../lazy-img/lazy-img';
-import { createLazyMedia } from '../media-image-fallback';
+import { LazyMedia } from '../lazy-media';
 import '../video-header/video-header';
 import type { Article, Feed, Folder } from '../../packages/core/types';
 import {
@@ -359,7 +359,7 @@ export class TodayView extends HTMLElement {
         row.appendChild(copy);
         const media = element('div', 'medium-media');
         const image = articleImage(article, feed?.icon);
-        media.appendChild(createLazyMedia('medium-img', article, image));
+        media.appendChild(new LazyMedia('medium-img', article, image).build());
         row.appendChild(media);
         const actions = element('div', 'medium-actions');
         actions.appendChild(this.starButton(article, 'star star-overlay'));
@@ -456,7 +456,7 @@ export class TodayView extends HTMLElement {
             media.appendChild(header);
         } else {
             const feed = this.feeds.find((f) => f.id === article.feedId);
-            media.appendChild(createLazyMedia('grid-card-img', article, articleImage(article, feed?.icon)));
+            media.appendChild(new LazyMedia('grid-card-img', article, articleImage(article, feed?.icon)).build());
         }
         card.appendChild(media);
         const body = element('div', 'grid-card-body');

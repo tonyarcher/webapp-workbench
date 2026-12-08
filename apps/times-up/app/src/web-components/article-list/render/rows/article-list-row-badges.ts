@@ -9,7 +9,7 @@ import type { Article } from '../../../../packages/core/types';
 import { append, el } from '../../interaction/article-list-dom';
 import { highlightToggle, type RowHighlightRenderState } from '../article-list-render-highlights';
 import { groupIsUnread } from '../../../../services/feeds/article-dedup';
-import { createLazyMedia } from '../../../media-image-fallback';
+import { LazyMedia } from '../../../lazy-media';
 import { starButton, derankButton } from './article-list-row-buttons';
 import { origLink } from './article-list-row-links';
 
@@ -49,7 +49,7 @@ export function detailMedia(
         (header as unknown as { videoLink: string | undefined }).videoLink = watchUrlFor(video, link);
         return header;
     }
-    if (image) return createLazyMedia('detail-img', article, image);
+    if (image) return new LazyMedia('detail-img', article, image).build();
     if (video) {
         const header = document.createElement('video-header');
         header.className = 'detail-img detail-video';

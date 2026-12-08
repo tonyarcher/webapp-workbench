@@ -8,7 +8,7 @@ import {
 
 import { deleteFolder, renameFolder, reorderFolders, setFeedFolderMembership } from '../../packages/data/mutations';
 import type { Feed, Folder } from '../../packages/core/types';
-import { anchorFromEvent, syncMenuPopover, type MenuAnchor } from '../menu-popover';
+import { PopoverMenu, type MenuAnchor } from '../menu-popover';
 import { OrganizeViewBase } from './organize-view-base';
 import { renderFeedTools, clearFeedTools } from './organize-feeds';
 import {
@@ -287,7 +287,7 @@ export class OrganizeView extends OrganizeViewBase {
         folders.addEventListener('click', (event) => {
             event.stopPropagation();
             this.popoverFeedId = feed.id;
-            this.popoverAnchor = anchorFromEvent(event);
+            this.popoverAnchor = PopoverMenu.anchorFromEvent(event);
             this.popoverOpen = true;
             this.paintPopover();
         });
@@ -320,11 +320,11 @@ export class OrganizeView extends OrganizeViewBase {
             this.popoverEl.appendChild(hint);
         }
         // Measure after the rows exist, so a tall list is clamped correctly.
-        syncMenuPopover(this.popoverEl, open, this.popoverAnchor, () => {
+        PopoverMenu.forNode(this.popoverEl, () => {
             this.popoverOpen = false;
             this.popoverFeedId = null;
             this.paintPopover();
-        });
+        }).sync(open, this.popoverAnchor);
     }
 }
 
