@@ -61,12 +61,12 @@
             "aliases": ["apps/stock-game/api"]
         },
         {
-            "id": "lemmy-vertical-scroll",
-            "workspaces": ["vertical-scroll-component", "lemmy-vertical-scroll"],
-            "services": ["lemmy-vertical-scroll"],
+            "id": "eightball",
+            "workspaces": ["vertical-scroll-component", "eightball"],
+            "services": ["eightball"],
             "containerless": true,
-            "basePath": "/lemmy-vertical-scroll/",
-            "aliases": ["lemmy", "apps/lemmy-vertical-scroll"]
+            "basePath": "/eightball/",
+            "aliases": ["lemmy", "apps/eightball"]
         },
         {
             "id": "clipstack",

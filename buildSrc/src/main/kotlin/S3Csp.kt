@@ -32,7 +32,7 @@ internal val S3_PWA_FILES: Map<String, PwaFiles> = mapOf(
     "baseball" to PwaFiles("manifest.json", true, listOf("favicon.svg", "icons.svg")),
     "basketball" to PwaFiles("manifest.json", true, listOf("favicon.svg")),
     "stock-game" to PwaFiles(null, false, emptyList()),
-    "lemmy-vertical-scroll" to
+    "eightball" to
         PwaFiles("manifest.webmanifest", true, listOf("icon.svg", "icon-192.png", "icon-512.png")),
     "clipstack" to PwaFiles("manifest.webmanifest", true, listOf("icon.svg")),
     "calendar-sync" to PwaFiles("manifest.webmanifest", true, listOf("icon.svg")),
@@ -128,10 +128,10 @@ private val S3_CSP: Map<String, CspPolicy> = mapOf(
     // bundle and styles. Lit commits an inline style attribute for the scene
     // and timer, so the default style-src carries 'unsafe-inline'.
     "coldwater" to CspPolicy.Emit(),
-    // lemmy-vertical-scroll reaches user-supplied Lemmy/PieFed instances and
+    // eightball reaches user-supplied Lemmy/PieFed instances and
     // arbitrary embed/media hosts; clipstack reaches TikTok oEmbed plus
     // arbitrary embed/media hosts. Neither set is enumerable. Omit.
-    "lemmy-vertical-scroll" to CspPolicy.Omit,
+    "eightball" to CspPolicy.Omit,
     "clipstack" to CspPolicy.Omit,
 )
 

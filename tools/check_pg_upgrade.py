@@ -59,7 +59,7 @@ ROUTES = [
     "/baseball/",
     "/clipstack/",
     "/calendar-sync/",
-    "/lemmy-vertical-scroll/",
+    "/eightball/",
     "/logs/login",
     "/git/",
 ]

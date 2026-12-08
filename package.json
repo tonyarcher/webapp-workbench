@@ -2,7 +2,7 @@
     "name": "webapp-workbench",
     "private": true,
     "version": "0.1.0",
-    "description": "Sandbox of small web apps: baseball tracker, times-up, stock-game, lemmy-vertical-scroll, clipstack, calendar-sync, radio-station, football, basketball, fitness, accounts.",
+    "description": "Sandbox of small web apps: baseball tracker, times-up, stock-game, eightball, clipstack, calendar-sync, radio-station, football, basketball, fitness, accounts.",
     "workspaces": [
         "apps/*",
         "apps/times-up/*",
@@ -24,7 +24,7 @@
         "dev:times-up": "npm run dev -w times-up",
         "dev:times-up-api": "npm run dev -w times-up-api",
         "dev:stock-game": "npm run dev -w stock-game",
-        "dev:lemmy": "npm run dev -w lemmy-vertical-scroll",
+        "dev:eightball": "npm run dev -w eightball",
         "dev:clipstack": "npm run dev -w clipstack",
         "dev:calendar-sync": "npm run dev -w calendar-sync",
         "dev:calendar-sync-api": "npm run dev -w calendar-sync-api",

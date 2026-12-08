@@ -10,8 +10,8 @@
 #                (prefix stripped by the gateway; hash routes).
 #   stock-game-api - Kotlin JSON API (Spring Data JPA) for Stock Game under
 #                /stock-game/api/ (prefix stripped by the gateway). Postgres database `stock`.
-#   lemmy-vertical-scroll - nginx static, serves the Lemmy feed under
-#                           /lemmy-vertical-scroll/.
+#   eightball - nginx static, serves the Lemmy feed under
+#                           /eightball/.
 #   clipstack - nginx static, serves Clipstack under /clipstack/.
 #   calendar-sync - nginx static + Trakt API proxy, serves Calendar Sync
 #                   under /calendar-sync/.

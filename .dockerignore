@@ -30,10 +30,10 @@ apps/calendar-sync/api/**
 apps/calendar-sync/api/build/**
 !apps/calendar-sync/api/build/libs
 !apps/calendar-sync/api/build/libs/**
-!apps/lemmy-vertical-scroll
-apps/lemmy-vertical-scroll/**
-!apps/lemmy-vertical-scroll/dist
-!apps/lemmy-vertical-scroll/dist/**
+!apps/eightball
+apps/eightball/**
+!apps/eightball/dist
+!apps/eightball/dist/**
 !apps/radio-station
 apps/radio-station/**
 !apps/radio-station/dist
@@ -107,9 +107,9 @@ deploy/football/**
 deploy/clipstack/**
 !deploy/clipstack/nginx.conf
 !deploy/calendar-sync-api
-!deploy/lemmy-vertical-scroll
-deploy/lemmy-vertical-scroll/**
-!deploy/lemmy-vertical-scroll/nginx.conf
+!deploy/eightball
+deploy/eightball/**
+!deploy/eightball/nginx.conf
 !deploy/radio-station
 deploy/radio-station/**
 !deploy/radio-station/nginx.conf

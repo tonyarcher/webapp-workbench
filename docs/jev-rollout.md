@@ -71,7 +71,7 @@ form confirms every slot through the existing `POST /orders` validation.
 
 ## Phase 3 — later
 
-- `lemmy-vertical-scroll` and `clipstack` moderation and rerank. Needs a server
+- `eightball` and `clipstack` moderation and rerank. Needs a server
   endpoint first. Keep the deterministic `classifyPost` rules until then.
 - RSS hierarchical topic: second `Choice` only for the winning branch.
 - Shared quota service only if one budget must span APIs. Never merge databases.
