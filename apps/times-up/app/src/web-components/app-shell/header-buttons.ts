@@ -25,6 +25,17 @@ export function buildSearchButton(): HTMLButtonElement {
     return button;
 }
 
+export function buildCommandsButton(onOpen: () => void): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.className = 'gear search-nav commands-btn';
+    button.type = 'button';
+    button.title = 'Search commands (Ctrl+K)';
+    button.setAttribute('aria-label', 'Search commands');
+    button.textContent = 'Commands';
+    button.addEventListener('click', onOpen);
+    return button;
+}
+
 export function buildAddFeedButton(): HTMLButtonElement {
     const button = document.createElement('button');
     button.className = 'add-feed';

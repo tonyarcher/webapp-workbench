@@ -20,6 +20,7 @@ export class CommandPalette extends HTMLElement {
     private pointerDownInside = false;
     private updateResolvers: Array<(value: boolean) => void> = [];
     private root: HTMLDivElement | null = null;
+    private dialogEl: HTMLDialogElement | null = null;
 
     get open() {
         return this._open;
@@ -104,6 +105,7 @@ export class CommandPalette extends HTMLElement {
 
     private paint() {
         if (!this.root) return;
+        this.dialogEl = null;
         this.root.replaceChildren();
         if (!this._open) {
             this.root.style.display = 'none';
@@ -113,8 +115,15 @@ export class CommandPalette extends HTMLElement {
         this.root.style.display = '';
         const dialog = document.createElement('dialog');
         dialog.setAttribute('aria-label', 'Command palette');
-        dialog.open = true;
-        dialog.setAttribute('open', '');
+        this.dialogEl = dialog;
+        dialog.addEventListener('close', () => {
+            if (this.dialogEl !== dialog) return;
+            this.dialogEl = null;
+            this._open = false;
+            this.paint();
+            this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true }));
+            this.resolveUpdate();
+        });
         const input = document.createElement('input');
         input.type = 'text';
         input.placeholder = 'Search commands';
@@ -170,6 +179,11 @@ export class CommandPalette extends HTMLElement {
             this.pointerDownInside = false;
         });
         this.root.appendChild(dialog);
+        try {
+            dialog.showModal();
+        } catch {
+            dialog.open = true;
+        }
         input.focus();
         this.resolveUpdate();
     }
