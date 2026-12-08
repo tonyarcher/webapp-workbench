@@ -108,8 +108,8 @@ function clearLine(target: HTMLElement | null): void {
 }
 
 function selectorFor(kind: DragKind): string {
-    if (kind === 'feed') return '[data-folder-id], [data-feed-id], [data-no-folder]';
-    if (kind === 'folder') return '[data-folder-id]';
+    if (kind === 'feed') return '[data-folder-id], [data-feed-id], [data-no-folder], [data-interesting-id]';
+    if (kind === 'folder') return '[data-folder-id], [data-interesting-id]';
     if (kind === 'savedSearch') return '[data-saved-search-id]';
     if (kind === 'view') return '[data-view-id]';
     return '[data-interesting-id]';
@@ -320,9 +320,13 @@ export function dropFolderId(
     libraryFeeds: Feed[],
 ): string | null {
     if (draggingKind === 'savedSearch' || draggingKind === 'interesting' || draggingKind === 'view') return null;
-    const selector = draggingKind === 'feed' ? '[data-folder-id], [data-feed-id]' : '[data-folder-id]';
+    const selector =
+        draggingKind === 'feed'
+            ? '[data-folder-id], [data-feed-id], [data-interesting-id]'
+            : '[data-folder-id], [data-interesting-id]';
     const el = target?.closest<HTMLElement>(selector) ?? null;
     if (el?.dataset['folderId']) return el.dataset['folderId'];
+    if (el?.dataset['interestingId']) return el.dataset['interestingId'];
     if (el?.dataset['feedId']) {
         const feed = libraryFeeds.find((f) => f.id === el.dataset['feedId']);
         return feed?.folderIds[0] ?? null;
