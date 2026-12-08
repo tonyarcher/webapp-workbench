@@ -12,6 +12,15 @@ import {
     syncAllFeeds,
 } from '../../../packages/data/mutations';
 import {
+    activeBeat,
+    createBeat,
+    deleteBeat,
+    renameBeat,
+    setBeatInterestingStrictness,
+    setBeatTodayPerFolder,
+    switchBeat,
+} from '../../../services/beats/beats';
+import {
     orderedInterestingFolderIds,
     saveInterestingOrder,
     saveInterestingShadow,
@@ -233,4 +242,42 @@ export async function savedSearchMenuDeleteAction(host: ActionHost): Promise<voi
     if (confirm(`Delete saved search "${search.title}"?`)) {
         await removeSavedSearch(search.id);
     }
+}
+
+/** Beat workspace actions: prompt-driven CRUD over the synced beat definitions. */
+export function createBeatAction(host: ActionHost): void {
+    const name = window.prompt('Beat name')?.trim();
+    if (!name) return;
+    const beat = createBeat(
+        name,
+        host.libraryData.folders.map((folder) => folder.id),
+    );
+    switchBeat(beat.id);
+}
+
+export function selectBeatAction(id: string | null): void {
+    switchBeat(id);
+}
+
+export function renameBeatAction(): void {
+    const beat = activeBeat();
+    if (!beat) return;
+    const name = window.prompt('Rename beat', beat.name)?.trim();
+    if (name) renameBeat(beat.id, name);
+}
+
+export function deleteBeatAction(): void {
+    const beat = activeBeat();
+    if (!beat) return;
+    if (window.confirm(`Delete beat "${beat.name}"?`)) deleteBeat(beat.id);
+}
+
+export function beatTodayPerFolderAction(perFolder: number | undefined): void {
+    const beat = activeBeat();
+    if (beat) setBeatTodayPerFolder(beat.id, perFolder);
+}
+
+export function beatStrictnessAction(strictness: number | undefined): void {
+    const beat = activeBeat();
+    if (beat) setBeatInterestingStrictness(beat.id, strictness);
 }
