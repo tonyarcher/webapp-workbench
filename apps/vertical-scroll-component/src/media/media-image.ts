@@ -1,5 +1,5 @@
-import { VscElement } from './element';
-import { safeUrl } from './url';
+import { VscElement } from '../element';
+import { safeUrl } from '../util/url';
 import styles from './media-image.css?inline';
 
 const PERCENT = 100;

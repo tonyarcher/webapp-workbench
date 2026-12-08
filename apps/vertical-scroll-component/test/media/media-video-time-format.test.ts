@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 
 const SIXTY_FIVE_S = 65;
-import '../src/index';
+import '../../src/index';
 
 describe('vsc-media-video time formatting', () => {
     it('formats seconds as m:ss with a zero-padded remainder', () => {

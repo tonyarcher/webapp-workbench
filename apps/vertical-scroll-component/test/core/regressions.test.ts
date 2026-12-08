@@ -1,5 +1,5 @@
 import { expect } from '@esm-bundle/chai';
-import type { ScrollItem } from '../src/types';
+import type { ScrollItem } from '../../src/types';
 
 const START_SCROLL_TOP = 800;
 const DURATION_S = 30;
@@ -7,7 +7,7 @@ const EMBED_TIME_START = 7;
 const EMBED_TIME_LATER = 12;
 const EXPECTED_SCROLL_TOP = 400;
 const EXPECTED_SLIDE_COUNT = 4;
-import '../src/index';
+import '../../src/index';
 
 const youtubeItem: ScrollItem = {
     id: 1,

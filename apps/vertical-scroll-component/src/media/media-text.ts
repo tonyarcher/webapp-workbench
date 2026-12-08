@@ -1,5 +1,5 @@
-import { VscElement } from './element';
-import type { ScrollItem } from './types';
+import { VscElement } from '../element';
+import type { ScrollItem } from '../types';
 import styles from './media-text.css?inline';
 
 export class ScrollMediaText extends VscElement {

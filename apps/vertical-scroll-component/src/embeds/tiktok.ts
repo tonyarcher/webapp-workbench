@@ -1,5 +1,5 @@
 import type { EmbedPlayerEvent, EmbedProvider } from './types';
-import { safeUrl } from '../url';
+import { safeUrl } from '../util/url';
 
 // tiktok.com plus the data-export/share host tiktokv.com
 const TIKTOK_HOST_RE = /(?:^|[./])tiktokv?\.com\//i;

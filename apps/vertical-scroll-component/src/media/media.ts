@@ -1,7 +1,7 @@
-import type { ScrollItem } from './types';
-import { safeUrl } from './url';
-import { embedProviderForUrl } from './embeds';
-import { stripImageProxy } from './embeds/util';
+import type { ScrollItem } from '../types';
+import { safeUrl } from '../util/url';
+import { embedProviderForUrl } from '../embeds';
+import { stripImageProxy } from '../embeds/util';
 
 const END_EPSILON_SECONDS = 0.25;
 

@@ -1,4 +1,4 @@
-import type { ScrollItem } from '../src/types';
+import type { ScrollItem } from '../../src/types';
 
 /** Renders are batched in a microtask; two frames also cover nested sync renders. */
 export async function settle(): Promise<void> {

@@ -1,5 +1,5 @@
 import { expect } from '@esm-bundle/chai';
-import '../src/index';
+import '../../src/index';
 import { feed, settle, shadow, shadowAll, waitForEvent, waitMs } from './helpers';
 
 const FEED_ITEM_COUNT = 8;

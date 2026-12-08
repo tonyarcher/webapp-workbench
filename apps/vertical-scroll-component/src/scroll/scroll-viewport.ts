@@ -1,8 +1,8 @@
-import { VscElement } from './element';
-import type { ScrollItem } from './types';
+import { VscElement } from '../element';
+import type { ScrollItem } from '../types';
 import type { ScrollSlide } from './scroll-slide';
-import { classifyScrollItem } from './media';
-import { embedProviderForUrl } from './embeds';
+import { classifyScrollItem } from '../media/media';
+import { embedProviderForUrl } from '../embeds';
 import { renderChrome, renderSlides, renderState, SLIDE_WINDOW } from './scroll-viewport-render';
 
 import styles from './scroll-viewport.css?inline';

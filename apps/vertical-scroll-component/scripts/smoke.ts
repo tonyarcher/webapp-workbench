@@ -5,11 +5,11 @@ import {
     aspectRatioFromUrl,
     isTiktokPhotoUrl,
     shouldEmitTimeEnded,
-} from '../src/media';
-import { safeUrl } from '../src/url';
-import { timeAgo, compactNumber } from '../src/format';
+} from '../src/media/media';
+import { safeUrl } from '../src/util/url';
+import { timeAgo, compactNumber } from '../src/util/format';
 import { registerEmbedProvider, EMBED_PROVIDERS, embedUrlFor, embedProviderForUrl } from '../src/embeds';
-import { playedCommands, syncCommands } from '../src/embed-playback';
+import { playedCommands, syncCommands } from '../src/media/embed-playback';
 import type { EmbedProvider } from '../src/embeds/types';
 import type { ScrollItem } from '../src/types';
 

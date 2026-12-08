@@ -1,13 +1,13 @@
 import { expect } from '@esm-bundle/chai';
-import { compactNumber, timeAgo } from '../src/format';
-import { safeUrl } from '../src/url';
-import { playedCommands, syncCommands } from '../src/embed-playback';
-import { stripImageProxy } from '../src/embeds/util';
-import { EMBED_PROVIDERS, embedPosterFor, embedProviderForUrl, embedUrlFor } from '../src/embeds';
-import { YOUTUBE } from '../src/embeds/youtube';
-import { TIKTOK } from '../src/embeds/tiktok';
-import { INSTAGRAM, instagramId } from '../src/embeds/instagram';
-import { REDGIFS } from '../src/embeds/redgifs';
+import { compactNumber, timeAgo } from '../../src/util/format';
+import { safeUrl } from '../../src/util/url';
+import { playedCommands, syncCommands } from '../../src/media/embed-playback';
+import { stripImageProxy } from '../../src/embeds/util';
+import { EMBED_PROVIDERS, embedPosterFor, embedProviderForUrl, embedUrlFor } from '../../src/embeds';
+import { YOUTUBE } from '../../src/embeds/youtube';
+import { TIKTOK } from '../../src/embeds/tiktok';
+import { INSTAGRAM, instagramId } from '../../src/embeds/instagram';
+import { REDGIFS } from '../../src/embeds/redgifs';
 import {
     aspectRatioFromUrl,
     classifyScrollItem,
@@ -15,7 +15,7 @@ import {
     isTiktokPhotoUrl,
     resolveVideoUrl,
     shouldEmitTimeEnded,
-} from '../src/media';
+} from '../../src/media/media';
 import { item } from './helpers';
 
 const BELOW_K_INPUT = 999;

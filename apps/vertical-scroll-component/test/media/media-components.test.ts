@@ -1,6 +1,6 @@
 import { expect } from '@esm-bundle/chai';
-import '../src/index';
-import { item, settle } from './helpers';
+import '../../src/index';
+import { item, settle } from '../core/helpers';
 
 const EXPECTED_CAROUSEL_SLIDES = 3;
 const EXPECTED_DOT_COUNT = 3;

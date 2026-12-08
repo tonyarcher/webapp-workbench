@@ -1,5 +1,5 @@
 import type { EmbedProvider } from './types';
-import { safeUrl } from '../url';
+import { safeUrl } from '../util/url';
 
 const REDGIFS_RE = /(?:^|[./])redgifs\.com\/(?:watch|ifr|i)\/([a-zA-Z0-9_-]+)/i;
 

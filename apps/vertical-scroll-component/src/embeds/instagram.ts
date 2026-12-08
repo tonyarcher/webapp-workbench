@@ -1,5 +1,5 @@
 import type { EmbedProvider } from './types';
-import { safeUrl } from '../url';
+import { safeUrl } from '../util/url';
 
 const IG_HOST_RE = /(?:^|[./])(?:instagram\.com|instagr\.am)\//i;
 const IG_CODE_RE = /^[A-Za-z0-9_-]{5,64}$/;
