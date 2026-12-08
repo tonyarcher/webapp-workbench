@@ -10,7 +10,8 @@ import { append, el } from '../../interaction/article-list-dom';
 import { highlightToggle, type RowHighlightRenderState } from '../article-list-render-highlights';
 import { groupIsUnread } from '../../../../services/feeds/article-dedup';
 import { createLazyMedia } from '../../../media-image-fallback';
-import { starButton, derankButton, origLink } from './article-list-row-buttons';
+import { starButton, derankButton } from './article-list-row-buttons';
+import { origLink } from './article-list-row-links';
 
 export function dot(): HTMLSpanElement {
     return el('span', 'unread-dot');

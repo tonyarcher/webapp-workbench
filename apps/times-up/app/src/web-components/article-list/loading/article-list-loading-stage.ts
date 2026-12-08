@@ -31,6 +31,9 @@ import {
     syncInterestingCount as syncInterestingCountHost,
 } from '../interaction/article-list-host-handlers';
 
+import { isLoading } from './article-list-load-state';
+import { isRefreshing } from './article-list-refresh';
+
 export abstract class ArticleListLoadingStage extends ArticleListRenderStage {
     async refreshTick(): Promise<void> {
         await fetchLibrary();
@@ -121,5 +124,22 @@ export abstract class ArticleListLoadingStage extends ArticleListRenderStage {
 
     async onRefresh(): Promise<void> {
         await refreshViewAction(this as never, viewRefreshKeyOf(this.view));
+    }
+    /** True while this view's own refresh job runs. Other folders track their own keys. */
+    get refreshing(): boolean {
+        return isRefreshing(this as never);
+    }
+
+    /** True while a page fetch is in flight or queued; the footer renders "Loading…". */
+    get loading(): boolean {
+        return isLoading(this.loadState);
+    }
+
+    get gen(): number {
+        return this.loadState.gen;
+    }
+
+    isAlive(): boolean {
+        return this.isConnected;
     }
 }

@@ -17,7 +17,8 @@ import { coverageBadge } from '../article-list-render-dedup';
 import { renderRowExcerpt } from '../article-list-render-excerpts';
 import type { ArticleListRenderHost } from '../article-list-render';
 import { createLazyMedia } from '../../../media-image-fallback';
-import { origLink, cardActions } from './article-list-row-buttons';
+import { cardActions } from './article-list-row-buttons';
+import { origLink } from './article-list-row-links';
 import { dot, headsUp, feedLabel, openButton, qualityBadge, correctionBadge } from './article-list-row-badges';
 
 export function cardRowTemplate(
