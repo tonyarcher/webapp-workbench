@@ -1,0 +1,175 @@
+import { sanitizeHtml, safeHttpUrl } from '../../../services/feeds/parser';
+import { articleVideo } from '../../../services/content/video';
+import { persistReadingProgress as persistArticleReadingProgress } from '../reading/article-view-progress';
+import { buildNoteSection } from '../content/article-view-notes';
+import { stripTags } from '../../../packages/util/text';
+import type { Board } from '../../../packages/core/types';
+import { PERCENT } from '../signals/article-view-signals';
+import { renderBoardPicker, renderSpeedReadOverlay } from './article-view-overlays';
+import { FeedFoldersMenu } from '../../feed-folders-menu/feed-folders-menu';
+import { el, appendAll } from './article-view-dom';
+import { buildContentNodes } from '../content/article-view-content';
+import { buildProvenance as buildProvenanceNodes } from '../content/article-view-provenance';
+import { buildCompanion as buildCompanionNodes } from '../signals/article-view-companion';
+import { loadFeedFoldersAction } from '../reading/article-view-reading-depth';
+import { buildTermsSection } from '../content/article-view-terms';
+import { buildClusterLine } from '../content/article-view-cluster';
+import {
+    openBoardPicker as openBoardPickerAction,
+    toggleBoardMembership as toggleBoardMembershipAction,
+    createBoardFromPicker as createBoardFromPickerAction,
+} from './article-view-actions';
+import { ensureExplainButton as ensureExplainButtonAction } from '../reading/article-view-explain';
+import { ArticleViewSignalsStage } from '../signals/article-view-signals-stage';
+
+export class ArticleViewChromeStage extends ArticleViewSignalsStage {
+    connectedCallback(): void {
+        if (!this.root) {
+            const shadow = this.attachShadow({ mode: 'open' });
+            const style = document.createElement('style');
+            style.textContent = (this.constructor as unknown as { styles: { cssText: string } }).styles.cssText;
+            shadow.appendChild(style);
+            this.root = shadow;
+            this.styleEl = style;
+        }
+        // This element is only created while an article is open, so
+        // connectedCallback is exactly "the dialog opened". The host is the
+        // modal container, so the dialog semantics go on it rather than on a
+        // wrapper, which would have meant restructuring the toolbar and body.
+        this.setAttribute('role', 'dialog');
+        this.setAttribute('aria-modal', 'true');
+        this.setAttribute('tabindex', '-1');
+        if (!this.feedFoldersMenu) {
+            this.feedFoldersMenu = new FeedFoldersMenu();
+            this.feedFoldersMenu.addEventListener('close', () => {
+                if (this.feedFoldersMenu) this.feedFoldersMenu.open = false;
+            });
+        }
+        window.addEventListener('share-settings-changed', this.onShareSettingsChanged);
+        window.addEventListener('saved-articles-changed', this.onSavedArticlesChanged);
+        this.addEventListener('scroll', this.onScroll);
+        this.addEventListener('keydown', this.onFindKey);
+        ensureExplainButtonAction(this as never);
+        document.addEventListener('selectionchange', this.onSelectionChange);
+        void loadFeedFoldersAction(this as never);
+        this.paint();
+    }
+
+    disconnectedCallback(): void {
+        persistArticleReadingProgress(this);
+        window.removeEventListener('share-settings-changed', this.onShareSettingsChanged);
+        window.removeEventListener('saved-articles-changed', this.onSavedArticlesChanged);
+        this.removeEventListener('scroll', this.onScroll);
+        this.removeEventListener('keydown', this.onFindKey);
+        document.removeEventListener('selectionchange', this.onSelectionChange);
+        this.find.close(false);
+        this.focusMode.reset();
+        if (this.progressSaveTimer !== null) window.clearTimeout(this.progressSaveTimer);
+    }
+
+    protected paint(): void {
+        const root = this.root;
+        if (!root) return;
+        const a = this.article;
+        if (!a) {
+            root.replaceChildren(
+                ...(this.styleEl ? [this.styleEl] : []),
+                ...(this.feedFoldersMenu ? [this.feedFoldersMenu] : []),
+            );
+            return;
+        }
+        let body = '';
+        if (a.content) {
+            if (this.sanitizedBody?.id !== a.id || this.sanitizedBody.source !== a.content) {
+                this.sanitizedBody = { id: a.id, source: a.content, html: sanitizeHtml(a.content) };
+            }
+            body = this.sanitizedBody.html;
+        }
+        const link = safeHttpUrl(a.link);
+        const video = articleVideo(a);
+
+        const nodes: Node[] = [];
+        const progress = el('div', 'read-progress');
+        progress.setAttribute('aria-hidden', 'true');
+        const progressSpan = el('span');
+        progressSpan.style.width = `${Math.round(this.readProgress * PERCENT)}%`;
+        progress.appendChild(progressSpan);
+        nodes.push(progress);
+        nodes.push(...this.buildToolbar(a, link));
+        if (this.find.open) nodes.push(this.find.bar);
+
+        const bodyDiv = el('div', 'body');
+        appendAll(bodyDiv, this.buildTitle(a, link));
+        appendAll(bodyDiv, this.buildMeta(a));
+        appendAll(bodyDiv, buildTermsSection(this as never));
+        appendAll(bodyDiv, buildClusterLine(this.clusterState));
+        appendAll(bodyDiv, this.buildKeyLines());
+        appendAll(bodyDiv, buildContentNodes(a, body, video, this.bodyLoading, this.readingDepth, this.onShowFullBody));
+        appendAll(bodyDiv, buildProvenanceNodes(this));
+        appendAll(bodyDiv, buildCompanionNodes(this));
+        appendAll(bodyDiv, buildNoteSection(this as never, a));
+        nodes.push(bodyDiv);
+
+        nodes.push(
+            ...renderBoardPicker(
+                {
+                    boardPickerOpen: this.boardPickerOpen,
+                    boards: this.boards,
+                    boardMembership: this.boardMembership,
+                    newBoardTitle: this.newBoardTitle,
+                    setNewBoardTitle: (value) => (this.newBoardTitle = value),
+                    close: () => {
+                        this.boardPickerOpen = false;
+                        this.paint();
+                    },
+                    createBoard: () => void this.createBoardFromPicker(),
+                    toggleMembership: (b, id) => void this.toggleBoardMembership(b, id),
+                },
+                a,
+            ),
+        );
+        if (this.similarOpen) {
+            const similar = this.relatedView();
+            similar.setSeed(a, this.relatedCorpus);
+            nodes.push(similar);
+        }
+        nodes.push(
+            ...renderSpeedReadOverlay(this.speedReadOpen, stripTags(a.content ?? a.summary ?? ''), () => {
+                this.speedReadOpen = false;
+                this.paint();
+            }),
+        );
+
+        const findFocused = this.find.focused;
+        root.replaceChildren(
+            ...(this.styleEl ? [this.styleEl] : []),
+            ...nodes,
+            ...(this.feedFoldersMenu ? [this.feedFoldersMenu] : []),
+        );
+        if (this.explainBtn) root.appendChild(this.explainBtn);
+        this.find.refresh(root.querySelector('.content'));
+        if (findFocused) this.find.focusInput(false);
+
+        this.setAttribute('aria-label', a.title);
+        if (this.focused) return;
+        this.focused = true;
+        this.focus();
+    }
+
+    protected updateProgressBar(): void {
+        const span = this.root?.querySelector('.read-progress span');
+        if (span instanceof HTMLElement) {
+            span.style.width = `${Math.round(this.readProgress * PERCENT)}%`;
+        }
+    }
+
+    openBoardPicker = (): Promise<void> => openBoardPickerAction(this as never);
+
+    private toggleBoardMembership(board: Board, articleId: string): Promise<void> {
+        return toggleBoardMembershipAction(this as never, board, articleId);
+    }
+
+    private createBoardFromPicker(): Promise<void> {
+        return createBoardFromPickerAction(this as never);
+    }
+}

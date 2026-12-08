@@ -6,7 +6,7 @@ import {
     loadInterestingStrictness,
     orderedInterestingFolderIds,
 } from './interesting-settings';
-import { interestingWordMapOf } from '../../web-components/article-list/article-list-interesting';
+import { interestingWordMapOf } from '../../web-components/article-list/interesting/article-list-interesting';
 import { invalidateStarredTitles, loadStarredTitles, type StarredSeed } from './interesting-starred';
 import { selectInteresting } from './interesting-words';
 import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../filters/mute-rules';

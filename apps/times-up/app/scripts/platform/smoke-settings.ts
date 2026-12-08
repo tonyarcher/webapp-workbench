@@ -8,7 +8,7 @@ import {
 } from '../../src/services/brief/today-settings';
 import { cleanSummary } from '../../src/web-components/today-view/today-view-dom';
 import { buildTodaySections } from '../../src/services/brief/today';
-import { viewKeyOf } from '../../src/web-components/article-list/article-list-view-scope';
+import { viewKeyOf } from '../../src/web-components/article-list/view/article-list-view-scope';
 import type { Article } from '../../src/packages/core/types';
 import { assert } from '../smoke-assert';
 
@@ -155,7 +155,7 @@ assert(
 // ---- per-view settings persist the reading toggles, including mark-on-scroll ----
 {
     const { loadViewSettingsFor, saveViewSettingsFor } = await import(
-        '../../src/web-components/article-list/article-list-settings'
+        '../../src/web-components/article-list/view/article-list-settings'
     );
     const host = {
         view: { kind: 'folder', id: 'f9' },
@@ -270,7 +270,7 @@ assert(
         readViewSettingsFor,
         saveDefaultViewSettings,
         saveViewSettingsFor,
-    } = await import('../../src/web-components/article-list/article-list-settings');
+    } = await import('../../src/web-components/article-list/view/article-list-settings');
 
     mem.delete('times-up:view-settings');
     mem.delete('times-up:default-view-settings');

@@ -1,6 +1,10 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import { ArticleFind, findRanges, stepFindIndex } from '../../src/web-components/article-view/article-view-find';
+import {
+    ArticleFind,
+    findRanges,
+    stepFindIndex,
+} from '../../src/web-components/article-view/reading/article-view-find';
 
 const SELECTION_END = 3;
 const MATCH_COUNT = 3;

@@ -1,6 +1,6 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import { rowArticlesFromEvent } from '../../src/web-components/article-list/article-list-dwell';
+import { rowArticlesFromEvent } from '../../src/web-components/article-list/view/article-list-dwell';
 import type { Article } from '../../src/packages/core/types';
 
 const DWELL_ROW_ARTICLE_LIMIT = 3;

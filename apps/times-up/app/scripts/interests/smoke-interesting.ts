@@ -397,7 +397,7 @@ import * as f from './smoke-interesting-fixtures';
     const { loadInterestingStrictness, saveInterestingStrictness } = await import(
         '../../src/services/interests/interesting-settings'
     );
-    const { emptyTextFor } = await import('../../src/web-components/article-list/article-list-render');
+    const { emptyTextFor } = await import('../../src/web-components/article-list/render/article-list-render');
 
     assert(DEFAULT_INTERESTING_STRICTNESS === f.DEFAULT_STRICTNESS, 'selectivity defaults to the middle');
     assert(clampInterestingStrictness(f.HIGH_STRICTNESS_INPUT) === f.MAX_STRICTNESS, 'selectivity clamps high');

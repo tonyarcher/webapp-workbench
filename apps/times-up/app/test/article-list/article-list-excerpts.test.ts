@@ -1,6 +1,6 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import { cardRowTemplate, detailRowTemplate } from '../../src/web-components/article-list/article-list-render';
+import { cardRowTemplate, detailRowTemplate } from '../../src/web-components/article-list/render/article-list-render';
 import type { Article } from '../../src/packages/core/types';
 
 const article: Article = {

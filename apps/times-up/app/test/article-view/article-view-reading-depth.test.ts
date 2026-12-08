@@ -4,12 +4,12 @@ import {
     buildContentNodes,
     buildKeyLines,
     type ArticleViewContentHost,
-} from '../../src/web-components/article-view/article-view-content';
+} from '../../src/web-components/article-view/content/article-view-content';
 import type { ReadingDepth } from '../../src/services/content/reading-depth';
 import {
     loadFeedFoldersAction,
     type ReadingDepthHost,
-} from '../../src/web-components/article-view/article-view-reading-depth';
+} from '../../src/web-components/article-view/reading/article-view-reading-depth';
 import { readingDepthFor } from '../../src/services/content/reading-depth';
 import type { Article, RowHighlight } from '../../src/packages/core/types';
 

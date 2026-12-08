@@ -152,7 +152,9 @@ const WELL_FORMED_RECORD_COUNT = 3;
         assert(store.getItem('times-up:engagement-decayed-at') !== '1', 'decay on moves the clock');
 
         // ---- star learning off stops seeding from likes ----
-        const { interestingWordMapOf } = await import('../../src/web-components/article-list/article-list-interesting');
+        const { interestingWordMapOf } = await import(
+            '../../src/web-components/article-list/interesting/article-list-interesting'
+        );
         const starredArticle = {
             id: 'z1',
             feedId: 'f1',

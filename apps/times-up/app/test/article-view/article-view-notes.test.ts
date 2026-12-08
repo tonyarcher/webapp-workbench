@@ -3,7 +3,7 @@ import { expect } from '@esm-bundle/chai';
 import {
     refreshArticleNote,
     type ArticleNoteActionHost,
-} from '../../src/web-components/article-view/article-view-notes';
+} from '../../src/web-components/article-view/content/article-view-notes';
 import type { Article } from '../../src/packages/core/types';
 
 const NEXT_NOTE_UPDATED_AT = 500;

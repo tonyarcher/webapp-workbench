@@ -3,7 +3,7 @@
 // Today settings until a reload, even though localStorage already changed.
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import { reloadSyncedSettings } from '../../src/web-components/source-list/source-list-state';
+import { reloadSyncedSettings } from '../../src/web-components/source-list/feeds/source-list-state';
 
 const EXPECTED_PER_FOLDER = 3;
 

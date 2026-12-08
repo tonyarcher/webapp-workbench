@@ -4,7 +4,7 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
 import type { Feed, Folder } from '../../src/packages/core/types';
-import { renderNav, type SourceListRenderHost } from '../../src/web-components/source-list/source-list-render';
+import { renderNav, type SourceListRenderHost } from '../../src/web-components/source-list/render/source-list-render';
 
 const folder: Folder = { id: 'f1', title: 'Tech', createdAt: 1 };
 const feed: Feed = {

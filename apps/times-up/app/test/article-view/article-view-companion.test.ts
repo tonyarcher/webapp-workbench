@@ -4,11 +4,11 @@ import {
     buildCompanion,
     companionSeedQuestion,
     type CompanionHost,
-} from '../../src/web-components/article-view/article-view-companion';
+} from '../../src/web-components/article-view/signals/article-view-companion';
 import {
     toggleCompanionAction,
     type ArticleViewActionsHost,
-} from '../../src/web-components/article-view/article-view-actions';
+} from '../../src/web-components/article-view/chrome/article-view-actions';
 import type { Article, AskResult } from '../../src/packages/core/types';
 
 const related: AskResult = {

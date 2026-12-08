@@ -10,7 +10,7 @@ import {
     rememberCatchUpUndo,
     saveCatchUpBudget,
 } from '../../src/services/reading/catch-up';
-import { pickCatchUpKeep } from '../../src/web-components/article-list/article-list-catch-up';
+import { pickCatchUpKeep } from '../../src/web-components/article-list/loading/article-list-catch-up';
 import type { Article, View } from '../../src/packages/core/types';
 
 const HIGH_ARTICLE_SCORE = 0.9;

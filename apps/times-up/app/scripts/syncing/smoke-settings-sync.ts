@@ -11,21 +11,21 @@ import {
     loadHideReadByFolder,
     loadIgnoredFolders,
     saveHideReadByFolder,
-} from '../../src/web-components/source-list/source-list-settings';
+} from '../../src/web-components/source-list/render/source-list-settings';
 import {
     loadInterestingOrder,
     loadInterestingShadow,
     saveInterestingShadow,
 } from '../../src/services/interests/interesting-settings';
-import { loadFeedSort, saveFeedSort } from '../../src/web-components/source-list/source-list-settings';
+import { loadFeedSort, saveFeedSort } from '../../src/web-components/source-list/render/source-list-settings';
 import { loadTodaySettings } from '../../src/services/brief/today-settings';
 import { loadQuietHours } from '../../src/services/alerts/quiet-hours';
 import { loadViewsOrder, saveViewsOrder } from '../../src/services/views-order';
 import {
     folderMenuUnreadOnlyAction,
     interestingIncludeAction,
-} from '../../src/web-components/source-list/source-list-actions';
-import type { ActionHost } from '../../src/web-components/source-list/source-list-actions';
+} from '../../src/web-components/source-list/interaction/source-list-actions';
+import type { ActionHost } from '../../src/web-components/source-list/interaction/source-list-actions';
 import { assert } from '../smoke-assert';
 
 const QUIET_START_MINUTE_LATE = 1380;
