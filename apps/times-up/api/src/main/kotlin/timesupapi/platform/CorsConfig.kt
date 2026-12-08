@@ -47,7 +47,7 @@ internal fun corsSourceFor(origins: List<String>): CorsConfigurationSource {
 
 private fun apiCorsConfig(origins: List<String>): CorsConfiguration = CorsConfiguration().apply {
     allowedOrigins = origins
-    allowedMethods = listOf("GET", "POST", "PUT", "DELETE", "OPTIONS")
+    allowedMethods = listOf("GET", "POST", "PUT", "PATCH", "QUERY", "DELETE", "OPTIONS")
     allowedHeaders = listOf("Authorization", "Content-Type", "X-Api-Version", "X-Request-ID")
     maxAge = CORS_MAX_AGE_SECONDS
 }
