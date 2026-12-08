@@ -33,6 +33,6 @@ class HighlightsController(private val user: IdentityUser, private val service: 
         return OkBody()
     }
 
-    @GetMapping("/notes", headers = ["X-Api-Version=1"])
+    @GetMapping("/highlights", headers = ["X-Api-Version=1"])
     fun notes(): List<NoteJson> = service.notes(user.id)
 }
