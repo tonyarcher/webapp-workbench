@@ -74,6 +74,9 @@ function chevToggle(expanded: boolean, label: string, onToggle: () => void): HTM
 
 function interestingLabelRow(host: InterestingSectionHost, collapsed: boolean): HTMLElement {
     const labelRow = el('div', 'section-row');
+    labelRow.setAttribute('data-view-id', 'interesting');
+    labelRow.draggable = true;
+    labelRow.addEventListener('dragstart', (e) => host.onDragStart(e, 'view', 'interesting'));
     const options = el('button', 'pin-btn');
     options.setAttribute('aria-label', 'Interesting options');
     options.appendChild(host.menuIcon());

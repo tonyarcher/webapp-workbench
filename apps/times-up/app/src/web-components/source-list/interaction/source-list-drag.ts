@@ -128,6 +128,18 @@ function applyTarget(host: DragHost, raw: HTMLElement | null, clientY: number): 
     if (!kind) return;
     const nav = navOf(host);
     const selector = selectorFor(kind);
+    // Interesting rows are a dead zone for view/saved-search drags: clear the
+    // indicator there instead of snapping it to the first/last row of the kind.
+    const overInteresting = raw?.closest<HTMLElement>('[data-interesting-id]') ?? null;
+    if (overInteresting && (kind === 'view' || kind === 'savedSearch')) {
+        if (host.dragTargetEl !== overInteresting) {
+            host.dragTargetEl?.classList.remove('drag-over');
+            clearLine(host.dragTargetEl);
+            host.dragTargetEl = overInteresting;
+            host.dragPosition = null;
+        }
+        return;
+    }
     let target = raw?.closest<HTMLElement>(selector) ?? nav;
     if (target === nav && nav) target = edgeRow(nav, selector, clientY) ?? nav;
     const ordered = kind === 'view' || kind === 'interesting' || kind === 'savedSearch';
@@ -136,7 +148,14 @@ function applyTarget(host: DragHost, raw: HTMLElement | null, clientY: number): 
         ordered && target?.hasAttribute('data-interesting-id') === true ? lineSide(target, clientY) : null;
     const savedSide =
         ordered && target?.hasAttribute('data-saved-search-id') === true ? lineSide(target, clientY) : null;
-    const position = side ?? interestingSide ?? savedSide;
+    const folderSide =
+        kind === 'folder' &&
+        target &&
+        target !== nav &&
+        (target.hasAttribute('data-folder-id') || target.hasAttribute('data-interesting-id'))
+            ? lineSide(target, clientY)
+            : null;
+    const position = side ?? interestingSide ?? savedSide ?? folderSide;
     if (host.dragTargetEl !== target) {
         host.dragTargetEl?.classList.remove('drag-over');
         clearLine(host.dragTargetEl);
@@ -147,7 +166,7 @@ function applyTarget(host: DragHost, raw: HTMLElement | null, clientY: number): 
         } else {
             host.dragTargetEl?.classList.add('drag-over');
         }
-    } else if (ordered && target && target !== nav) {
+    } else if ((ordered || kind === 'folder') && target && target !== nav) {
         if (host.dragPosition !== position) {
             clearLine(target);
             host.dragPosition = position;
@@ -199,22 +218,40 @@ export function handleEndDrag(host: DragHost) {
     handleClearDragOver(host);
 }
 
+/** Folder order after dropping `draggedId` on `targetId` (before/after its row). */
+export function reorderFolderIds(
+    current: string[],
+    draggedId: string,
+    targetId: string | null,
+    position: 'before' | 'after' | null = 'before',
+): string[] {
+    if (targetId === draggedId) return [...current];
+    const ids = [...current];
+    const from = ids.indexOf(draggedId);
+    if (from < 0) return ids;
+    ids.splice(from, 1);
+    if (targetId) {
+        const to = ids.indexOf(targetId);
+        if (to < 0) ids.push(draggedId);
+        else ids.splice(to + (position === 'after' ? 1 : 0), 0, draggedId);
+    } else {
+        ids.push(draggedId);
+    }
+    return ids;
+}
+
 export async function handleFolderReorder(
     host: DragHost & { libraryData: { folders: { id: string }[] } },
     folderId: string,
     target: { folderId: string | null },
+    position: 'before' | 'after' | null = 'before',
 ) {
-    const ids = host.libraryData.folders.map((f) => f.id);
-    const from = ids.indexOf(folderId);
-    if (from < 0) return;
-    ids.splice(from, 1);
-    const targetId = target.folderId;
-    if (targetId && targetId !== folderId) {
-        const to = ids.indexOf(targetId);
-        ids.splice(to < 0 ? ids.length : to, 0, folderId);
-    } else {
-        ids.push(folderId);
-    }
+    const ids = reorderFolderIds(
+        host.libraryData.folders.map((f) => f.id),
+        folderId,
+        target.folderId,
+        position,
+    );
     await reorderFolders(ids);
 }
 

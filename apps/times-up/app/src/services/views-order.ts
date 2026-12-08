@@ -4,9 +4,8 @@
  * interesting-settings: validated loads, silent saves, defaults on anything
  * unexpected. No API changes — the order never leaves the browser.
  *
- * All and Today render in a pinned group above Interesting by default; every
- * other view renders below the feed tree. A drag may cross that block, so the
- * groups are a starting layout rather than a fence.
+ * Interesting ships last; every view — Interesting included — can be dragged
+ * to any other position in the list.
  */
 
 import { scheduleSettingsPush } from './alerts/settings-push';
@@ -27,6 +26,7 @@ export const DEFAULT_VIEWS_ORDER: string[] = [
     'entities',
     'coverage',
     'ask',
+    'interesting',
 ];
 
 /** Views pinned in the top group, above Interesting. */

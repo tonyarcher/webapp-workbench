@@ -75,9 +75,15 @@ function viewRow(host: SourceListRenderHost, key: string): HTMLElement {
     return row;
 }
 
-/** Every static view in stored order, above the Interesting block. */
-export function renderViews(host: SourceListRenderHost, order: string[]): DocumentFragment {
+/** Every static view in stored order; Interesting renders at its stored position. */
+export function renderViews(
+    host: SourceListRenderHost,
+    order: string[],
+    renderInteresting: () => Node,
+): DocumentFragment {
     const fragment = document.createDocumentFragment();
-    for (const key of order) fragment.appendChild(viewRow(host, key));
+    for (const key of order) {
+        fragment.appendChild(key === 'interesting' ? renderInteresting() : viewRow(host, key));
+    }
     return fragment;
 }

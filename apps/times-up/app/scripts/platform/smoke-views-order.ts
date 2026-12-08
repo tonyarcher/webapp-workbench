@@ -30,6 +30,8 @@ assert(loadViewsOrder().join(',') === DEFAULT_VIEWS_ORDER.join(','), 'empty stor
 assert(TOP_VIEW_KEYS.join(',') === 'all,today', 'All and Today pin above Interesting');
 assert(viewGroup('all') === 'top' && viewGroup('today') === 'top', 'All and Today group top');
 assert(viewGroup('alerts') === 'rest', 'Alerts groups with the rest');
+assert(DEFAULT_VIEWS_ORDER.at(-1) === 'interesting', 'Interesting ships last in the default order');
+assert(viewGroup('interesting') === 'rest', 'Interesting groups with the rest');
 assert(topViewKeys(DEFAULT_VIEWS_ORDER).join(',') === 'all,today', 'top split keeps stored order');
 assert(restViewKeys(DEFAULT_VIEWS_ORDER)[0] === 'alerts', 'rest split drops the pins');
 
@@ -41,7 +43,8 @@ saveViewsOrder([...DEFAULT_VIEWS_ORDER]);
 // ---- validation ----
 mem.set('times-up:views-order', JSON.stringify(['coverage', 'coverage', 'nope', 'today']));
 assert(
-    loadViewsOrder().join(',') === 'coverage,today,all,alerts,frontpage,brief,focus,saved,listen,backgrounder,boards',
+    loadViewsOrder().join(',') ===
+        'coverage,today,all,alerts,frontpage,brief,focus,saved,listen,backgrounder,boards,explore,entities,ask,interesting',
     'stored order keeps known keys first, drops dupes and unknowns, appends the missing in shipped order',
 );
 mem.set('times-up:views-order', 'not json');
@@ -61,6 +64,15 @@ assert(
 assert(
     moveViewKey(order, 'all', 'alerts').slice(0, 2).join(',') === 'today,all',
     'a cross-group target lands at the end of the dragged group instead of crossing',
+);
+assert(
+    moveViewKey(order, 'interesting', 'all', 'before')[0] === 'interesting',
+    'Interesting drags above All like any view',
+);
+assert(
+    moveViewKey(order, 'all', 'interesting', 'after').indexOf('all') >
+        moveViewKey(order, 'all', 'interesting', 'after').indexOf('interesting'),
+    'All drags below Interesting like any view',
 );
 assert(moveViewKey(order, 'coverage', 'alerts')[2] === 'coverage', 'Coverage drags above Alerts within the rest group');
 assert(moveViewKey(order, 'all', 'all').join(',') === order.join(','), 'dropping on itself is a no-op');
