@@ -35,7 +35,7 @@ private const val HTTP_UNAUTHORIZED = 401
  * capabilities: anyone holding the token may read that one board, and
  * nothing else here is public.
  */
-private val PUBLIC_GET_ROUTES = listOf("/healthz", "/readyz", "/", "/boards/shared/**")
+private val PUBLIC_GET_ROUTES = listOf("/healthz", "/readyz", "/", "/boards/shared/**", "/reading/**")
 
 /**
  * Whether springdoc publishes the API schema and UI. The truthy set matches

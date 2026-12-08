@@ -6,6 +6,8 @@ export { libraryApi } from './api/boards/api-library';
 export { feedsApi } from './api/feeds/api-feeds';
 export { sourcesApi } from './api/feeds/api-sources';
 export { articlesApi } from './api/articles/api-articles';
+export { readingPageApi } from './api/reading/api-reading-page';
+export type { PublishPageInput, PublishPageResult, PublishedPageMine } from './api/reading/api-reading-page';
 export { syncApi } from './api/system/api-sync';
 export { opmlApi } from './api/feeds/api-opml';
 export { savedApi } from './api/boards/api-saved';

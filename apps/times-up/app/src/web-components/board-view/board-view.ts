@@ -11,7 +11,7 @@ import { buildEvidenceSection } from './board-view-evidence';
 import type { Article, BoardEntry, BoardEvidencePin } from '../../packages/core/types';
 import { caseFileToHtml, caseFileToMarkdown } from '../../services/export/case-file';
 import styles from './board-view.css?inline';
-import { boardsApi } from '../../services/api';
+import { apiUrl, boardsApi, readingPageApi } from '../../services/api';
 
 function toArticle(e: BoardEntry, boardId: string): Article {
     return {
@@ -42,6 +42,7 @@ export class BoardView extends HTMLElement {
     private draggingPinIndex = -1;
     private shareOpen = false;
     private shareToken: string | null = null;
+    private publishedSlug: string | null = null;
     private shareMessage = '';
     private root: HTMLDivElement | null = null;
 
@@ -68,6 +69,12 @@ export class BoardView extends HTMLElement {
             this.pins = await boardsApi.evidence(this.boardId);
         } catch {
             this.pins = [];
+        }
+        try {
+            const mine = await readingPageApi.mine();
+            this.publishedSlug = mine.find((page) => page.boardId === this.boardId)?.slug ?? null;
+        } catch {
+            this.publishedSlug = null;
         }
         this.paint();
     }
@@ -131,6 +138,51 @@ export class BoardView extends HTMLElement {
         this.download('case-file.html', 'text/html', caseFileToHtml(this.caseFile()));
     }
 
+    private async publishPage() {
+        const slug = window
+            .prompt('Page slug (a-z, 0-9, -, 3-41 chars)', this.publishedSlug ?? 'my-board')
+            ?.trim()
+            .toLowerCase();
+        if (!slug) return;
+        if (
+            !window.confirm(
+                `Publish this board as a public page at /reading/${slug}? Anyone with the link can read it.`,
+            )
+        )
+            return;
+        try {
+            const result = await readingPageApi.publish({
+                slug,
+                title: 'Board',
+                html: caseFileToHtml(this.caseFile()),
+                boardId: this.boardId,
+            });
+            this.publishedSlug = result.slug;
+            const url = apiUrl(`reading/${result.slug}?t=${result.token}`);
+            window.prompt('Published page URL (shown once - copy it now)', url);
+        } catch {
+            window.alert('Could not publish the page. The slug may be taken.');
+        }
+        this.paint();
+    }
+
+    private async revokePage() {
+        if (!this.publishedSlug) return;
+        if (
+            !window.confirm(
+                `Revoke the public page at /reading/${this.publishedSlug}? The link stops working immediately.`,
+            )
+        )
+            return;
+        try {
+            await readingPageApi.revoke(this.publishedSlug);
+            this.publishedSlug = null;
+        } catch {
+            window.alert('Could not revoke the page.');
+        }
+        this.paint();
+    }
+
     private download(name: string, type: string, text: string) {
         const url = URL.createObjectURL(new Blob([text], { type }));
         const a = document.createElement('a');
@@ -173,6 +225,16 @@ export class BoardView extends HTMLElement {
         exportDocBtn.className = 'btn';
         exportDocBtn.textContent = 'Export document';
         exportDocBtn.addEventListener('click', () => this.exportCaseDocument());
+        const publishBtn = document.createElement('button');
+        publishBtn.className = 'btn';
+        publishBtn.textContent = this.publishedSlug ? 'Revoke page' : 'Publish page';
+        publishBtn.title = this.publishedSlug
+            ? `Public page at /reading/${this.publishedSlug}`
+            : 'Publish this board as a public reading page';
+        publishBtn.addEventListener('click', () => {
+            if (this.publishedSlug) void this.revokePage();
+            else void this.publishPage();
+        });
         const shareBtn = document.createElement('button');
         shareBtn.className = 'btn';
         shareBtn.textContent = 'Share';
@@ -186,6 +248,7 @@ export class BoardView extends HTMLElement {
         toolbar.appendChild(exportOpmlBtn);
         toolbar.appendChild(exportCaseBtn);
         toolbar.appendChild(exportDocBtn);
+        toolbar.appendChild(publishBtn);
         toolbar.appendChild(shareBtn);
         this.root.appendChild(toolbar);
         this.root.appendChild(this.shareSection());
