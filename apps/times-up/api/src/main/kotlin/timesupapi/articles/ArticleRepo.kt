@@ -51,6 +51,36 @@ interface ArticleCountQueries {
 
     @Query(
         """
+        select a from ArticleEntity a
+        where a.feedId in :feedIds and a.bodyWords >= :minWords
+          and not exists (select 1 from ArticleStateEntity s where s.articleId = a.id and s.userId = :userId and s.read = true)
+        order by a.engagement desc
+        """,
+    )
+    fun longformCandidates(
+        @Param("userId") userId: UUID,
+        @Param("feedIds") feedIds: Collection<UUID>,
+        @Param("minWords") minWords: Int,
+        pageable: org.springframework.data.domain.Pageable,
+    ): List<ArticleEntity>
+
+    @Query(
+        """
+        select a from ArticleEntity a
+        where a.feedId in :feedIds and a.publishedAt >= :since
+          and not exists (select 1 from ArticleStateEntity s where s.articleId = a.id and s.userId = :userId and s.read = true)
+        order by a.engagement desc
+        """,
+    )
+    fun deepReadCandidates(
+        @Param("userId") userId: UUID,
+        @Param("feedIds") feedIds: Collection<UUID>,
+        @Param("since") since: Instant,
+        pageable: org.springframework.data.domain.Pageable,
+    ): List<ArticleEntity>
+
+    @Query(
+        """
         select s.articleId as articleId, s.readAt as readAt from ArticleStateEntity s
         where s.userId = :userId and s.read = true
         """,

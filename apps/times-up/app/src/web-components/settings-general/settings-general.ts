@@ -5,8 +5,6 @@ import { loadMastodonHost, loadShareTargets } from '../../services/export/share-
 import { flushUsageNow, loadUsageEnabled, recordUsage, saveUsageEnabled } from '../../services/storage/usage';
 import {
     notificationState as readNotificationState,
-    requestNotificationPermission,
-    showTestNotification,
     type NotificationState,
 } from '../../services/alerts/notifications';
 import {
@@ -16,14 +14,20 @@ import {
     buildSharingSection,
     buildUsageSection,
 } from './settings-general-sections';
-import { buildNotificationsSection } from './settings-general-notifications';
+import {
+    askForNotificationsImpl,
+    buildNotificationsSection,
+    disableWebPushNowImpl,
+    enableWebPushNowImpl,
+    refreshWebPushStateImpl,
+    sendTestNotificationImpl,
+} from './settings-general-notifications';
 import { loadQuietHours, saveQuietHours, type QuietHours } from '../../services/alerts/quiet-hours';
 import {
-    disableWebPush as disablePushSubscription,
-    enableWebPush as enablePushSubscription,
-    hasWebPushSubscription,
-    sendServerTestPush,
-} from '../../services/alerts/web-push';
+    loadBriefingSchedule,
+    saveBriefingSchedule,
+    type BriefingSchedule,
+} from '../../services/brief/briefing-schedule';
 import { badgeEnabled, refreshAppBadge, saveBadgeEnabled } from '../../services/alerts/app-badge';
 import { loadNotificationsEnabled, saveNotificationsEnabled } from '../../services/alerts/notifications';
 import { promptInstall } from '../../services/platform/pwa-install';
@@ -101,6 +105,7 @@ export class SettingsGeneral extends HTMLElement {
     declare notificationStatus: string;
     declare notificationStatusError: boolean;
     declare quietHours: QuietHours;
+    declare briefingSchedule: BriefingSchedule;
     declare webPushSubscribed: boolean;
     declare badgeEnabled: boolean;
     declare notificationsEnabled: boolean;
@@ -114,7 +119,7 @@ export class SettingsGeneral extends HTMLElement {
     private scrapeUrlDraft: string | null = null;
     private scrapeSelectorDraft: string | null = null;
     /** Latest-wins guard: a slow mount refresh must not overwrite an action. */
-    private webPushOp = 0;
+    private webPushOpRef = { current: 0 };
 
     constructor() {
         super();
@@ -149,6 +154,7 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'notificationStatus', '');
         defineReactive(this, 'notificationStatusError', false);
         defineReactive(this, 'quietHours', loadQuietHours());
+        defineReactive(this, 'briefingSchedule', loadBriefingSchedule());
         defineReactive(this, 'webPushSubscribed', false);
         defineReactive(this, 'badgeEnabled', badgeEnabled());
         defineReactive(this, 'notificationsEnabled', loadNotificationsEnabled());
@@ -185,11 +191,7 @@ export class SettingsGeneral extends HTMLElement {
     }
 
     private refreshWebPushState(): void {
-        const op = ++this.webPushOp;
-        void hasWebPushSubscription().then((subscribed) => {
-            if (!this.isConnected || op !== this.webPushOp) return;
-            this.webPushSubscribed = subscribed;
-        });
+        refreshWebPushStateImpl(this, this.webPushOpRef);
     }
 
     connectedCallback(): void {
@@ -297,6 +299,7 @@ export class SettingsGeneral extends HTMLElement {
         this.notificationStatus = '';
         this.notificationStatusError = false;
         this.quietHours = loadQuietHours();
+        this.briefingSchedule = loadBriefingSchedule();
         this.badgeEnabled = badgeEnabled();
         this.notificationsEnabled = loadNotificationsEnabled();
     }
@@ -337,11 +340,7 @@ export class SettingsGeneral extends HTMLElement {
      * have left the page while the browser prompt was open.
      */
     private async askForNotifications(): Promise<void> {
-        const next = await requestNotificationPermission();
-        if (!this.isConnected) return;
-        this.notificationState = next;
-        this.notificationStatus = notificationResultText(next);
-        this.notificationStatusError = next === 'denied';
+        await askForNotificationsImpl(this);
     }
 
     sendTest = (): void => {
@@ -353,20 +352,7 @@ export class SettingsGeneral extends HTMLElement {
     };
 
     private async enableWebPushNow(): Promise<void> {
-        const op = ++this.webPushOp;
-        const result = await enablePushSubscription();
-        if (!this.isConnected || op !== this.webPushOp) return;
-        this.webPushSubscribed = result === 'subscribed';
-        this.notificationState = readNotificationState();
-        this.notificationStatus =
-            result === 'subscribed'
-                ? 'Push is on for this device.'
-                : result === 'unavailable'
-                  ? 'Server push is not configured on this deployment yet.'
-                  : result === 'denied'
-                    ? 'Notifications are blocked for this site.'
-                    : 'This browser cannot subscribe to push on this device.';
-        this.notificationStatusError = result !== 'subscribed';
+        await enableWebPushNowImpl(this, this.webPushOpRef);
     }
 
     disableWebPush = (): void => {
@@ -374,35 +360,11 @@ export class SettingsGeneral extends HTMLElement {
     };
 
     private async disableWebPushNow(): Promise<void> {
-        const op = ++this.webPushOp;
-        const off = await disablePushSubscription();
-        if (!this.isConnected || op !== this.webPushOp) return;
-        if (off) this.webPushSubscribed = false;
-        this.notificationStatus = off ? 'Push is off for this device.' : 'This device is still subscribed.';
-        this.notificationStatusError = !off;
+        await disableWebPushNowImpl(this, this.webPushOpRef);
     }
 
     private async sendTestNotification(): Promise<void> {
-        if (this.webPushSubscribed) {
-            const reached = await sendServerTestPush();
-            if (!this.isConnected) return;
-            if (reached > 0) {
-                this.notificationStatus = 'Test push sent to this device.';
-                this.notificationStatusError = false;
-                return;
-            }
-            const local = await showTestNotification();
-            if (!this.isConnected) return;
-            this.notificationStatus = local
-                ? 'Push service did not reach this device; showed a local test notification instead.'
-                : 'The push service did not reach this device, and no local notification was shown.';
-            this.notificationStatusError = !local;
-            return;
-        }
-        const sent = await showTestNotification();
-        if (!this.isConnected) return;
-        this.notificationStatus = sent ? 'Test notification sent.' : 'The browser did not show the test notification.';
-        this.notificationStatusError = !sent;
+        await sendTestNotificationImpl(this);
     }
 
     /** Browsers cannot re-prompt after a denial; re-read the state instead. */
@@ -419,6 +381,12 @@ export class SettingsGeneral extends HTMLElement {
     setQuietHours = (next: QuietHours): void => {
         this.quietHours = next;
         saveQuietHours(next);
+    };
+
+    /** K4 scheduled briefings: opt-in morning/evening slots in the reader's zone. */
+    setBriefingSchedule = (next: BriefingSchedule): void => {
+        this.briefingSchedule = next;
+        saveBriefingSchedule(next);
     };
 
     setBadgeEnabled = (enabled: boolean): void => {
@@ -535,19 +503,6 @@ export class SettingsGeneral extends HTMLElement {
     onMigrate = (): void => {
         void migrateLibraryData(this);
     };
-}
-
-function notificationResultText(state: NotificationState): string {
-    switch (state) {
-        case 'granted':
-            return 'Notifications are on.';
-        case 'denied':
-            return "Permission was blocked. Allow notifications in your browser's site settings.";
-        case 'unsupported':
-            return 'This browser does not support notifications.';
-        default:
-            return 'Permission was not granted. You can try again.';
-    }
 }
 
 customElements.define('settings-general', SettingsGeneral);

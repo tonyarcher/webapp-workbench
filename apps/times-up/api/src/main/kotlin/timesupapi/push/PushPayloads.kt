@@ -17,10 +17,20 @@ object PushPayloads {
 
     fun test(mapper: ObjectMapper): String = build("Times Up", "Test push received.", "times-up-test", mapper)
 
-    private fun build(title: String, body: String, tag: String, mapper: ObjectMapper): String =
-        mapper.writeValueAsString(
-            mapOf("title" to title, "body" to body, "tag" to tag, "data" to mapOf("route" to ALERTS_ROUTE)),
-        )
+    fun briefing(sections: Int, newSections: Int, mapper: ObjectMapper): String {
+        val body = "$sections sections · $newSections new. Tap to read your briefing."
+        return build("Times Up briefing", body, "times-up-briefing", mapper, "/brief")
+    }
+
+    private fun build(
+        title: String,
+        body: String,
+        tag: String,
+        mapper: ObjectMapper,
+        route: String = ALERTS_ROUTE,
+    ): String = mapper.writeValueAsString(
+        mapOf("title" to title, "body" to body, "tag" to tag, "data" to mapOf("route" to route)),
+    )
 }
 
 /** New members/hits since the baseline. A shrink never offsets growth. */
