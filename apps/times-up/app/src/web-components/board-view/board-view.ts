@@ -158,7 +158,7 @@ export class BoardView extends HTMLElement {
                 boardId: this.boardId,
             });
             this.publishedSlug = result.slug;
-            const url = apiUrl(`reading/${result.slug}?t=${result.token}`);
+            const url = apiUrl(`/reading/${result.slug}?t=${result.token}`);
             window.prompt('Published page URL (shown once - copy it now)', url);
         } catch {
             window.alert('Could not publish the page. The slug may be taken.');
