@@ -1,5 +1,5 @@
-import type { MetricId, ParseResult, ParseSkip, Sample } from './types';
-import { asNumber, asString, isRecord, toSi } from './units';
+import type { MetricId, ParseResult, ParseSkip, Sample } from '../types';
+import { asNumber, asString, isRecord, toSi } from '../calc/units';
 
 const MS_PER_SECOND = 1000;
 const PERCENT = 100;

@@ -1,4 +1,4 @@
-import type { FormulaDef, MetricId, Sample, Sex } from './types';
+import type { FormulaDef, MetricId, Sample, Sex } from '../types';
 import { DAY_MS, mToIn } from './units';
 
 const BODY_FAT_DIVISOR = 495;

@@ -1,4 +1,4 @@
-import type { DisplayUnit, MetricId } from './types';
+import type { DisplayUnit, MetricId } from '../types';
 
 const LB_ROUND_STEP = 5;
 const KG_ROUND_STEP = 2.5;

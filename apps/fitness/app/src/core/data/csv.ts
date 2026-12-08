@@ -1,5 +1,5 @@
-import type { ParseResult, ParseSkip, Sample, SampleSource } from './types';
-import { asNumber, parseMetricId, toSi } from './units';
+import type { ParseResult, ParseSkip, Sample, SampleSource } from '../types';
+import { asNumber, parseMetricId, toSi } from '../calc/units';
 
 const HEAD_PREVIEW_CHARS = 200;
 

@@ -1,4 +1,4 @@
-import type { Point, Sex } from './types';
+import type { Point, Sex } from '../types';
 import { bmi, navyBodyFat, waistToHeight, waistToHip } from './formulas';
 
 function byDay(points: Point[]): Map<string, number> {

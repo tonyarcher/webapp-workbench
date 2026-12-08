@@ -1,5 +1,5 @@
-import type { MetricId, ParseResult, ParseSkip, Sample } from './types';
-import { KCAL_TO_J, asNumber } from './units';
+import type { MetricId, ParseResult, ParseSkip, Sample } from '../types';
+import { KCAL_TO_J, asNumber } from '../calc/units';
 
 const MS_PER_SECOND = 1_000;
 const PERCENT = 100;

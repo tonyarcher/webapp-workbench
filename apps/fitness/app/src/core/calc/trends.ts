@@ -1,4 +1,4 @@
-import type { MetricId, Point } from './types';
+import type { MetricId, Point } from '../types';
 
 const MIN_TREND_POINTS = 4;
 const PERCENT = 100;
