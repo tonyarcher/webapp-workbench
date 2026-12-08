@@ -168,3 +168,44 @@ describe('dragging over Interesting rows', () => {
         handleEndDrag(host as never);
     });
 });
+
+describe('dragging over folder rows', () => {
+    it('keeps a view drag on the nearest view row while crossing folders', () => {
+        const root = document.createElement('div');
+        const nav = document.createElement('div');
+        nav.className = 'nav';
+        const mkRow = (attr: string, value: string): HTMLElement => {
+            const row = document.createElement('div');
+            row.setAttribute(attr, value);
+            row.style.height = `${ROW_HEIGHT_PX}px`;
+            nav.append(row);
+            return row;
+        };
+        mkRow('data-view-id', ALL_VIEW);
+        mkRow('data-view-id', FRONT_PAGE_VIEW);
+        const interestingLabel = mkRow('data-view-id', 'interesting');
+        const folderRows: HTMLElement[] = [];
+        for (let i = 0; i < 10; i++) folderRows.push(mkRow('data-folder-id', `folder-${i}`));
+        root.append(nav);
+        document.body.append(root);
+        const host = {
+            dragging: { kind: 'view' as const, id: FRONT_PAGE_VIEW },
+            dragTargetEl: null as HTMLElement | null,
+            dragPosition: null as 'before' | 'after' | null,
+            shadowRoot: root,
+            libraryData: { feeds: [], folders: [] },
+            collapsed: {},
+            clearDragOver: () => undefined,
+        };
+        nav.addEventListener('dragover', (e) => handleDragOver(host as never, e));
+        const firstFolder = folderRows[0]!;
+        const rect = firstFolder.getBoundingClientRect();
+        firstFolder.dispatchEvent(
+            new DragEvent('dragover', { bubbles: true, cancelable: true, clientX: 4, clientY: rect.top + 2 }),
+        );
+        expect(host.dragTargetEl).to.equal(interestingLabel);
+        expect(host.dragPosition).to.equal('after');
+        handleEndDrag(host as never);
+        document.body.replaceChildren();
+    });
+});
