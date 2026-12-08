@@ -70,6 +70,20 @@ assert(
 );
 assert(detectLanguage('Grab a coffee and do as you like') === 'en', 'english do/as text stays en');
 assert(detectLanguage('I want to do it') === 'en', 'english i/to/do text stays en');
+assert(
+    detectLanguage(
+        '<img src="https://npr.brightspotcdn.com/dims4/default/ea46ea8/2147483647/strip/false/crop/2048x1507+0+0/resize/718x528!/quality/90/?url=https%3A%2F%2Fnpr-production-npr.s3.us-east-1.amazonaws.com%2Fbrightspot%2F4c%2F63%2Fdbb0f4c94e678f6967f87fb6cdc1%2Fimg-24.jpg" alt="">Wave of disenrollment follows new GOP-enacted rules — even as food banks report record demand.',
+    ) === 'en',
+    'markup and url tokens do not flip english to pt',
+);
+assert(
+    detectLanguage(
+        '<img src="https://cdn.example.com/a.jpg" alt="">El gobierno de España anunció que la economía crecerá este año con el apoyo del banco central y los mercados.',
+    ) === 'es',
+    'spanish visible text after markup still detects as es',
+);
+assert(detectLanguage('<img src="https://cdn.example.com/a.jpg" alt="">') === 'en', 'image-only html stays en');
+assert(detectLanguage('<p> </p>') === 'en', 'whitespace-only html stays en');
 assert(detectLanguage('') === 'en', 'empty text stays en');
 assert(
     LANGUAGE_NAMES['es'] === 'Spanish' && LANGUAGE_NAMES['de'] === 'German',
