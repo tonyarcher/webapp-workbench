@@ -20,6 +20,7 @@ val ALLOWED_SETTING_KEYS: Set<String> = setOf(
     "quiet-hours",
     "reading-depth",
     "notifications-enabled",
+    "beats",
 )
 
 const val MAX_SETTING_VALUE_CHARS: Int = 16384

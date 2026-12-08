@@ -20,6 +20,23 @@ class SettingsSupportTest {
     }
 
     @Test
+    fun beatsKeyAccepted() {
+        val validated = validateSettingsInput(
+            mapOf(
+                "beats" to mapOf(
+                    "beats" to listOf(
+                        mapOf("id" to "b1", "name" to "Hardware", "folderIds" to listOf("f1")),
+                    ),
+                    "activeBeatId" to "b1",
+                ),
+            ),
+            mapper,
+        )
+        assertTrue(validated.upserts.containsKey("beats"))
+        assertTrue(validated.deletes.isEmpty())
+    }
+
+    @Test
     fun explicitNullDeletes() {
         val validated = validateSettingsInput(mapOf("views-order" to null), mapper)
         assertEquals(setOf("views-order"), validated.deletes)
