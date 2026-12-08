@@ -6,6 +6,7 @@ import { libraryApi } from '../../services/api';
 import { savedApi } from '../../services/api';
 
 const FIVE_MINUTES_MS = 300_000;
+const TWO_MINUTES_MS = 120_000;
 
 export interface ReactiveController {
     hostConnected?(): void;
@@ -94,14 +95,20 @@ export function unreadTitle(totalUnread: number): string {
  * so background refetches reuse counts younger than this. Mutations that
  * change read state call bustCounts() first so the next refetch is exact.
  */
-export const COUNTS_STALE_MS = FIVE_MINUTES_MS;
+export const COUNTS_STALE_MS = TWO_MINUTES_MS;
 let lastCountsAt = 0;
 let fetchSeq = 0;
 let countsChangingUntil = 0;
+let forceFullLibrary = false;
 
 export function bustCounts(): void {
     lastCountsAt = 0;
     fetchSeq += 1;
+}
+
+/** Force the next library fetch to reload folders and feed metadata, not only counts. */
+export function markLibraryStructureChanged(): void {
+    forceFullLibrary = true;
 }
 
 /**
@@ -130,6 +137,10 @@ const cachedLibrary = () => queryClient.getQueryData(libraryKey) as LibraryData 
  * appears. Once a non-empty feed list has painted, later failures resolve
  * with it. Overlapping fetches resolve last-starter-wins: a superseded
  * response paints nothing.
+ *
+ * After the first load, automatic refetches refresh counts only. Folder/feed
+ * metadata is stable and refetching it repaints the list (and flashes images),
+ * so a full folders+feeds reload happens only on structural invalidations.
  */
 export async function fetchLibrary(): Promise<LibraryData> {
     const prev = cachedLibrary();
@@ -140,6 +151,12 @@ export async function fetchLibrary(): Promise<LibraryData> {
     // re-arm the counts throttle.
     const mySeq = ++fetchSeq;
     const ctx: FetchCtx = { prev, prevUnread, prevSavedUnread, superseded: () => mySeq !== fetchSeq };
+    const full = forceFullLibrary || !prev?.feeds?.length;
+    if (full) forceFullLibrary = false;
+    if (!full) {
+        if (!countsDue()) return prev as LibraryData;
+        return fetchCountsStage(ctx, prev.folders, prev);
+    }
     const first = await fetchFoldersStage(ctx);
     if ('reuse' in first) return first.reuse;
     const paintedFolders: LibraryData = {
@@ -291,12 +308,13 @@ export function updateArticlesInCache(articleId: string, patch: Partial<Article>
     }
 }
 
-export function invalidateLibrary() {
+export function invalidateLibrary(options?: { countsOnly?: boolean }) {
     // Cancel first: on a cold cache TanStack joins an in-flight fetch instead
     // of restarting it, which would strand a bust-superseded queryFn with no
     // replacement. Canceled fetches fail their generation checks and paint
     // nothing; the invalidate below always starts a fresh one.
     return (async () => {
+        if (!options?.countsOnly) markLibraryStructureChanged();
         await queryClient.cancelQueries({ queryKey: libraryKey });
         return queryClient.invalidateQueries({ queryKey: libraryKey });
     })();

@@ -60,7 +60,16 @@ export class LazyImg extends HTMLElement {
     connectedCallback() {
         const attr = this.getAttribute('src');
         if (attr != null && !this._src) this.src = attr;
-        if (this.state === 'loaded' && !this.img && this.resolvedSrc()) {
+        const resolved = this.resolvedSrc();
+        if (this.state === 'loaded' && !this.img && resolved) {
+            this.restoreLoaded();
+            return;
+        }
+        // A row rebuilt by a list repaint (or a virtual-scroll remount) would
+        // flash the placeholder until the IntersectionObserver fired and
+        // restoreLoaded() ran. A src already loaded this session is safe to
+        // paint now, which keeps images stable during library/count refreshes.
+        if (this.state === 'waiting' && resolved && loadedSrcs.has(resolved)) {
             this.restoreLoaded();
             return;
         }
@@ -138,6 +147,11 @@ export class LazyImg extends HTMLElement {
         }
         this.state = 'waiting';
         if (this.isConnected) {
+            const resolved = this.resolvedSrc();
+            if (resolved && loadedSrcs.has(resolved)) {
+                this.restoreLoaded();
+                return;
+            }
             this.render();
             this.ensureObserved();
         }

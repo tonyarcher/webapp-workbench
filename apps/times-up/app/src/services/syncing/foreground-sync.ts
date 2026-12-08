@@ -5,20 +5,16 @@
  * images flicker. The manual Refresh buttons (and a background-sync wake via
  * triggerForegroundSync) own freshness now.
  */
-import { libraryKey, queryClient, type LibraryData } from '../../packages/data/query';
+import { libraryKey, markCountsChanging, queryClient } from '../../packages/data/query';
 import { stashBackgroundToken } from './background-sync';
-import { syncAllFeeds } from '../../packages/data/mutations';
-import type { Feed } from '../../packages/core/types';
-import { libraryApi } from '../api';
+import { syncApi } from '../api';
 
 const FIVE_MINUTES_MS = 300_000;
+const COUNT_REFRESH_DELAY_MS = 20_000;
 
 export const AUTO_SYNC_MS = FIVE_MINUTES_MS;
 /** Returning to the tab forces a sync only after this long, so alt-tabbing is cheap. */
 export const FOCUS_SYNC_GAP_MS = 60_000;
-/** Give the poller time to drain a large library; a partial refresh still reloads. */
-const INGEST_WAIT_MS = 120_000;
-const INGEST_POLL_MS = 5_000;
 
 export interface AutoSyncState {
     hidden: boolean;
@@ -90,15 +86,23 @@ async function runSync(): Promise<void> {
     }
     running = true;
     const gen = runGen;
-    const startedAt = Date.now();
     try {
         const feedIds = feedIdsForView?.();
-        await syncAllFeeds(undefined, feedIds);
+        await syncApi.request(feedIds ? { feedIds } : undefined);
         if (gen !== runGen || !started) return;
-        const ids = feedIds ?? (libraryFeeds() ?? []).map((f) => f.id);
-        await waitForFeeds(ids, startedAt, gen);
+        // Automatic wakes refresh unread counts only. Reloading article/feed
+        // data here repaints the list under the reader and floods the network;
+        // manual Refresh owns visible article updates.
+        markCountsChanging();
+        void queryClient.invalidateQueries({ queryKey: libraryKey });
         if (gen === runGen && started) void stashBackgroundToken();
-        if (gen === runGen && started) window.dispatchEvent(new CustomEvent('feeds-refreshed'));
+        // /sync queues ingestion; pick up new counts after the poller drains
+        // without the old 5s feed-poll loop.
+        await new Promise<void>((resolve) => {
+            window.setTimeout(resolve, COUNT_REFRESH_DELAY_MS);
+        });
+        if (gen !== runGen || !started) return;
+        void queryClient.invalidateQueries({ queryKey: libraryKey });
     } catch {
         // Quiet: a scheduled fetch must not toast at the reader every few minutes.
     } finally {
@@ -108,40 +112,4 @@ async function runSync(): Promise<void> {
             lastSyncAt = Date.now();
         }
     }
-}
-
-function libraryFeeds() {
-    const lib = queryClient.getQueryData(libraryKey) as LibraryData | undefined;
-    return lib?.feeds;
-}
-
-/** Poll the library until every requested feed reports a fetch after `startedAt`. */
-async function waitForFeeds(feedIds: string[], startedAt: number, gen: number): Promise<void> {
-    if (!feedIds.length) return;
-    const deadline = startedAt + INGEST_WAIT_MS;
-    while (started && gen === runGen && !document.hidden) {
-        // Read feeds without writing the library query: the card/list views
-        // observe it, and re-rendering them every poll makes scrolling drag.
-        let feeds: Feed[] = [];
-        try {
-            feeds = (await libraryApi.feeds()).feeds;
-        } catch {
-            return;
-        }
-        if (gen !== runGen || !started) return;
-        if (allFetched(feeds, feedIds, startedAt)) return;
-        if (Date.now() >= deadline) return;
-        await new Promise<void>((resolve) => {
-            window.setTimeout(resolve, INGEST_POLL_MS);
-        });
-    }
-}
-
-function allFetched(feeds: Feed[], feedIds: string[], startedAt: number): boolean {
-    for (const id of feedIds) {
-        const feed = feeds.find((f) => f.id === id);
-        if (!feed) continue;
-        if ((feed.lastFetchedAt ?? 0) < startedAt) return false;
-    }
-    return true;
 }
