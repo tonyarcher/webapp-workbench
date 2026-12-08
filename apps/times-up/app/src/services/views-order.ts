@@ -26,6 +26,7 @@ export const DEFAULT_VIEWS_ORDER: string[] = [
     'entities',
     'coverage',
     'ask',
+    'notes',
     'interesting',
 ];
 

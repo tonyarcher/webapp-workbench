@@ -432,6 +432,7 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
             this.view.kind === 'coverage' ||
             this.view.kind === 'health' ||
             this.view.kind === 'listen' ||
+            this.view.kind === 'notes' ||
             this.view.kind === 'backgrounder'
         );
     }

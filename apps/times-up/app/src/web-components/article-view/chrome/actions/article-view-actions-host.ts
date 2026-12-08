@@ -1,5 +1,6 @@
 import type { ArticleKeyword } from '../../../../services/discover/keywords';
-import type { Article, AskResult, Board, RowHighlight } from '../../../../packages/core/types';
+import type { Article, ArticleHighlight, AskResult, Board, RowHighlight } from '../../../../packages/core/types';
+import type { HighlightAnchor } from '../../../../services/highlights/highlight-anchor';
 import { type ArticleProvenance } from '../../../../services/api/articles/api-provenance';
 import type { GlossaryHit } from '../../../../services/discover/glossary';
 import type { ReadingDepth, ReadingDepthSettings } from '../../../../services/content/reading-depth';
@@ -25,6 +26,11 @@ export interface ArticleViewActionsHost {
     /** True while a stored body or extraction is in flight for the open article. */
     bodyLoading: boolean;
     highlightsOn: boolean;
+    articleHighlights: ArticleHighlight[];
+    activeHighlightId: string | null;
+    pendingAnchor: HighlightAnchor | null;
+    highlightDraft: string;
+    highlightBarOpen: boolean;
     provenance: ArticleProvenance | null;
     provenanceLoading: boolean;
     companionOpen: boolean;

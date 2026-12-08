@@ -24,6 +24,11 @@ export function resetArticleTransientState(host: ArticleViewActionsHost): void {
     resetArticleNoteState(host as never);
     host.clusterState.reset(null, null);
     host.bodyLoading = false;
+    host.articleHighlights = [];
+    host.activeHighlightId = null;
+    host.pendingAnchor = null;
+    host.highlightDraft = '';
+    host.highlightBarOpen = false;
     host.prevDeranked = false;
     host.prevStarred = false;
 }

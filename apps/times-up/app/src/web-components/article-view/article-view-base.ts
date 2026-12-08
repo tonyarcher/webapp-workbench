@@ -2,7 +2,8 @@ import { areHighlightsEnabled } from '../../services/content/highlights';
 import type { ArticleKeyword } from '../../services/discover/keywords';
 import type { ArticleProvenance } from '../../services/api/articles/api-provenance';
 import type { GlossaryHit } from '../../services/discover/glossary';
-import type { Article, AskResult, Board, RowHighlight } from '../../packages/core/types';
+import type { Article, ArticleHighlight, AskResult, Board, RowHighlight } from '../../packages/core/types';
+import type { HighlightAnchor } from '../../services/highlights/highlight-anchor';
 import { recordUsage } from '../../services/storage/usage';
 import { FeedFoldersMenu } from '../feed-folders-menu/feed-folders-menu';
 import { SimilarView } from '../similar-view/similar-view';
@@ -92,6 +93,12 @@ export abstract class ArticleViewBase extends HTMLElement {
     });
     bodyLoading = false;
     highlightsOn = areHighlightsEnabled();
+    /** C5 reader highlights for the open article, re-anchored on paint. */
+    articleHighlights: ArticleHighlight[] = [];
+    activeHighlightId: string | null = null;
+    pendingAnchor: HighlightAnchor | null = null;
+    highlightDraft = '';
+    highlightBarOpen = false;
     /** Article the progress bar belongs to; object identity churns on star. */
     progressArticleId: string | null = null;
     private _readProgress = 0;
