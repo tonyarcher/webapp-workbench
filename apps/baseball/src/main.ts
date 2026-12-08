@@ -2,7 +2,7 @@ import { html, render } from 'lit';
 import './widgets/index';
 import './index.css';
 import './local-game/local-game.css';
-import './local-game/app-shell';
+import './local-game/shell/app-shell';
 import './register-sw';
 
 const root = document.getElementById('root');

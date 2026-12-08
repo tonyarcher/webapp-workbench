@@ -2,7 +2,7 @@ import { html, svg, LitElement } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import scorebookCssText from './baseball-scorebook-grid.css?inline';
 
-import { SCOREBOOK_BASE_POINTS } from '../../local-game/scorebook-path';
+import { SCOREBOOK_BASE_POINTS } from '../../local-game/box-score/scorebook-path';
 const DIAMOND_CENTER_X = 26;
 const DIAMOND_HOME_Y = 46;
 
