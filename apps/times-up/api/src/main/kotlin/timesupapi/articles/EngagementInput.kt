@@ -1,4 +1,6 @@
 package timesupapi.articles
+
+import timesupapi.platform.stripTags
 /** Engagement points awarded per signal. */
 private const val MEDIA_POINTS = 2
 private const val SUBSTANCE_LONG_POINTS = 3
@@ -26,11 +28,6 @@ private val URGENCY_WORDS = setOf(
     "breaking", "live", "exclusive", "just", "update", "top",
     "best", "new", "analysis", "watch", "explained",
 )
-
-fun stripTags(html: String?): String {
-    if (html.isNullOrEmpty()) return ""
-    return html.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim()
-}
 
 fun contentEngagement(input: EngagementInput): Double {
     val content = input.content.orEmpty()
