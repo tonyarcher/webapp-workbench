@@ -1,6 +1,6 @@
 import { libraryKey, queryClient, type LibraryData } from '../../packages/data/query';
 import { setFeedFolderMembership } from '../../packages/data/mutations';
-import { syncMenuPopover, type MenuAnchor } from '../menu-popover';
+import { PopoverMenu, type MenuAnchor } from '../menu-popover';
 import styles from './feed-folders-menu.css?inline';
 
 /**
@@ -78,7 +78,7 @@ export class FeedFoldersMenu extends HTMLElement {
         root.replaceChildren();
         const open = this._open && !!this._feedId;
         if (!open) {
-            syncMenuPopover(root, false, null, () => this.dispatchEvent(new CustomEvent('close')));
+            PopoverMenu.forNode(root, () => this.dispatchEvent(new CustomEvent('close'))).sync(false, null);
             return;
         }
         const lib = this.library();
@@ -109,7 +109,7 @@ export class FeedFoldersMenu extends HTMLElement {
             }
             root.appendChild(list);
         }
-        syncMenuPopover(root, true, this._anchor, () => this.dispatchEvent(new CustomEvent('close')));
+        PopoverMenu.forNode(root, () => this.dispatchEvent(new CustomEvent('close'))).sync(true, this._anchor);
     }
 }
 

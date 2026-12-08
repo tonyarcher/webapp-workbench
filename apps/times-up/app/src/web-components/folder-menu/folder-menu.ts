@@ -1,4 +1,4 @@
-import { syncMenuPopover } from '../menu-popover';
+import { PopoverMenu } from '../menu-popover';
 import styles from './folder-menu.css?inline';
 
 export class FolderMenu extends HTMLElement {
@@ -88,9 +88,9 @@ export class FolderMenu extends HTMLElement {
             actions.appendChild(del);
             this.root.appendChild(actions);
         }
-        syncMenuPopover(this.root, open, this._anchor, () =>
+        PopoverMenu.forNode(this.root, () =>
             this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true })),
-        );
+        ).sync(open, this._anchor);
     }
 }
 

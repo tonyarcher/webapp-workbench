@@ -1,4 +1,4 @@
-import { anchorFromEvent } from '../../../menu-popover';
+import { PopoverMenu } from '../../../menu-popover';
 import { isDeranked } from '../../../../services/interests/interesting-settings';
 import type { Article } from '../../../../packages/core/types';
 import { el, svgIcon } from '../../interaction/article-list-dom';
@@ -150,7 +150,7 @@ export function cardActions(
             new CustomEvent('open-feed-folders', {
                 bubbles: true,
                 composed: true,
-                detail: { feedId: article.feedId, anchor: anchorFromEvent(e), articleId: article.id },
+                detail: { feedId: article.feedId, anchor: PopoverMenu.anchorFromEvent(e), articleId: article.id },
             }),
         );
     });

@@ -16,7 +16,7 @@ import { groupIsUnread } from '../../../../services/feeds/article-dedup';
 import { coverageBadge } from '../article-list-render-dedup';
 import { renderRowExcerpt } from '../article-list-render-excerpts';
 import type { ArticleListRenderHost } from '../article-list-render';
-import { createLazyMedia } from '../../../media-image-fallback';
+import { LazyMedia } from '../../../lazy-media';
 import { cardActions } from './article-list-row-buttons';
 import { origLink } from './article-list-row-links';
 import { dot, headsUp, feedLabel, openButton, qualityBadge, correctionBadge } from './article-list-row-badges';
@@ -56,7 +56,7 @@ export function cardRowTemplate(
         (header as unknown as { videoLink: string | undefined }).videoLink = watchUrlFor(video, link);
         media.appendChild(header);
     } else {
-        media.appendChild(createLazyMedia('grid-card-img', article, image));
+        media.appendChild(new LazyMedia('grid-card-img', article, image).build());
     }
     media.appendChild(cardActions(article, saved, onStar, onSave));
     card.appendChild(media);

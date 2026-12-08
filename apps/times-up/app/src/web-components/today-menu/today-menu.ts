@@ -1,4 +1,4 @@
-import { syncMenuPopover, type MenuAnchor } from '../menu-popover';
+import { PopoverMenu, type MenuAnchor } from '../menu-popover';
 import styles from './today-menu.css?inline';
 
 export class TodayMenu extends HTMLElement {
@@ -41,9 +41,9 @@ export class TodayMenu extends HTMLElement {
             actions.appendChild(close);
             this.root.appendChild(actions);
         }
-        syncMenuPopover(this.root, open, this._anchor, () =>
+        PopoverMenu.forNode(this.root, () =>
             this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true })),
-        );
+        ).sync(open, this._anchor);
     }
 }
 

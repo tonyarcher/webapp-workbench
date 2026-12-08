@@ -1,5 +1,5 @@
 import styles from './interesting-menu.css?inline';
-import { syncMenuPopover, type MenuAnchor } from '../menu-popover';
+import { PopoverMenu, type MenuAnchor } from '../menu-popover';
 import type { Folder } from '../../packages/core/types';
 
 /** Which folders feed the Interesting rows, managed from the section header. */
@@ -94,9 +94,9 @@ export class InterestingMenu extends HTMLElement {
             }
             this.root.appendChild(actions);
         }
-        syncMenuPopover(this.root, open, this._anchor, () =>
+        PopoverMenu.forNode(this.root, () =>
             this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true })),
-        );
+        ).sync(open, this._anchor);
     }
 }
 
