@@ -2,7 +2,6 @@ package timesupapi.platform
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.safety.Safelist
-import timesupapi.articles.stripTags
 
 private val SAFE = Safelist.none()
     .addTags(
@@ -17,6 +16,11 @@ private val SAFE = Safelist.none()
     .addAttributes("th", "colspan", "rowspan")
     .addProtocols("a", "href", "http", "https")
     .addProtocols("img", "src", "http", "https")
+
+fun stripTags(html: String?): String {
+    if (html.isNullOrEmpty()) return ""
+    return html.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim()
+}
 
 fun stripHtml(html: String?): String {
     if (html.isNullOrEmpty()) return ""

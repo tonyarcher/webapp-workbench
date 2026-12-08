@@ -7,6 +7,7 @@ import {
     sanitizeHtml,
     stripHtml,
 } from '../../src/services/feeds/parser';
+import { linkSafety } from '../../src/services/html-safety';
 import { interleaveArticles } from '../../src/packages/util/feed-mix';
 import { readMinutes } from '../../src/packages/util/reading-time';
 import type { Article } from '../../src/packages/core/types';
@@ -112,6 +113,25 @@ assert(safeHttpUrl('http://example.com/a') === 'http://example.com/a', 'safeHttp
 assert(safeHttpUrl('javascript:alert(1)') === undefined, 'safeHttpUrl blocks javascript:');
 assert(safeHttpUrl('data:text/html,x') === undefined, 'safeHttpUrl blocks data:');
 assert(safeHttpUrl('//example.com/x') === undefined, 'safeHttpUrl blocks protocol-relative (no base)');
+
+assert(linkSafety.safeUrl('javascript:alert(1)') === undefined, 'linkSafety blocks javascript:');
+assert(linkSafety.safeUrl('data:text/html,x') === undefined, 'linkSafety blocks data:');
+assert(linkSafety.safeUrl('//example.com/x') === undefined, 'linkSafety blocks protocol-relative');
+assert(linkSafety.safeUrl('/relative/path') === undefined, 'linkSafety blocks relative urls');
+assert(linkSafety.safeUrl('') === undefined, 'linkSafety blocks empty urls');
+assert(linkSafety.safeUrl(undefined) === undefined, 'linkSafety blocks missing urls');
+assert(
+    linkSafety.safeUrl('HTTPS://Example.COM/A') === 'https://example.com/A',
+    'linkSafety normalizes scheme and host case',
+);
+assert(linkSafety.domain('https://www.example.com/a') === 'example.com', 'linkSafety strips www from the domain');
+assert(linkSafety.domain('not a url') === '', 'linkSafety domain is empty for invalid urls');
+assert(linkSafety.domain(undefined) === '', 'linkSafety domain is empty when missing');
+assert(linkSafety.strip('<p>hi</p> there') === 'hi there', 'linkSafety strips tags and collapses whitespace');
+assert(linkSafety.strip('') === '', 'linkSafety strip handles empty input');
+const linkSanitized = linkSafety.sanitize('<p>ok</p><script>bad()</script>');
+assert(linkSanitized.includes('ok'), 'linkSafety sanitize keeps safe markup');
+assert(!linkSanitized.includes('<script'), 'linkSafety sanitize drops script elements');
 
 // ---- non-feed documents rejected ----
 let threw = false;
