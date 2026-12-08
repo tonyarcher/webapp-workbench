@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PATH = ROOT / "apps/baseball/src/local-game/scorebook-path.ts"
+PATH = ROOT / "apps/baseball/src/local-game/box-score/scorebook-path.ts"
 GRID = ROOT / "apps/baseball/src/widgets/scorebook/baseball-scorebook-grid.ts"
 
 POINTS = re.compile(r"(\d):\s*\{\s*x:\s*(\d+),\s*y:\s*(\d+)\s*\}")

@@ -25,7 +25,7 @@ close). Individual stock charts are out of scope — link out to Yahoo Finance.
   `useDefineForClassFields: false` in `app/tsconfig.json` — **do not remove it,
   and do not "fix" a blank element by adding decorators.**
 - Register elements through `defineElement`, which is guarded and SSR-safe.
-- **Side-effect import every element from `app/src/components/index.ts`, imported
+- **Side-effect import every element from `app/src/components/shell/index.ts`, imported
   once in `main.ts`.** A type-only import gets tree-shaken and the element never
   registers.
 - Views bind `sg-*` events in the lit-html template. `sg-auth-*` window listeners

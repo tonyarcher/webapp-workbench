@@ -183,6 +183,10 @@ as a hard ceiling, not a target. When an element grows, move handlers and DOM
 builders into sibling modules that take the element as a narrow host interface;
 do not split one cohesive template into unrelated files.
 
+`tools/verify.py` also enforces at most 10 direct TS/JS files in any one
+folder under an app `src`, `test`, `scripts`, or `e2e` tree. Split by domain
+subfolder; do not grow a flat folder past the limit.
+
 Never solve the ceiling by compacting lines, and never create a `*-helpers.ts`
 grab bag. TypeScript interfaces cannot carry implementations, so the shared-host
 alternative is an abstract class with default methods (or a mixin):
@@ -373,7 +377,7 @@ fetchers cannot send custom headers.
 - Kotlin: `headers = ["X-Api-Version=1"]` on each mapping. Once past security,
   a missing or wrong version answers 404, like an unknown route.
 - TypeScript clients send the header on every API fetch. Centralize it in the
-  app's fetch helper (`services/api.ts`, `lib/api.ts`).
+  app's fetch helper (`services/api.ts`, `lib/api/api.ts`).
 - Kotlin APIs declare `headers = ["X-Api-Version=1"]` on each data mapping.
 - Breaking version changes update consumer and API together. No compat shims.
 

@@ -304,5 +304,60 @@ class ScopedSpecsTest(unittest.TestCase):
             self.assertEqual(entries, [("tsc", "npm", ["npm", "run", "typecheck"])])
 
 
+class OverfullFoldersTest(unittest.TestCase):
+    """overfull_folders: the max-10-files-per-folder rule in verify.py."""
+
+    def make_files(
+        self, root: pathlib.Path, folder: str, count: int, suffix: str = ".ts"
+    ) -> list[pathlib.Path]:
+        directory = root / folder
+        directory.mkdir(parents=True, exist_ok=True)
+        made: list[pathlib.Path] = []
+        for index in range(count):
+            path = directory / f"file{index}{suffix}"
+            path.write_text("", encoding="utf-8")
+            made.append(path)
+        return made
+
+    def test_folder_over_limit_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_files(root, "apps/demo/src/feature", 11)
+            over = verify.overfull_folders(root, files)
+            self.assertEqual(over, [(str(root / "apps/demo/src/feature"), 11)])
+
+    def test_folder_at_limit_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_files(root, "apps/demo/src/feature", 10)
+            self.assertEqual(verify.overfull_folders(root, files), [])
+
+    def test_css_files_do_not_count(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_files(root, "apps/demo/src/feature", 9)
+            self.make_files(root, "apps/demo/src/feature", 5, ".css")
+            self.assertEqual(verify.overfull_folders(root, files), [])
+
+    def test_folders_outside_counted_segments_are_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_files(root, "apps/demo/other", 11)
+            self.assertEqual(verify.overfull_folders(root, files), [])
+
+    def test_generated_folders_are_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_files(root, "apps/demo/src/generated", 11)
+            self.assertEqual(verify.overfull_folders(root, files), [])
+
+    def test_scoped_file_counts_every_file_on_disk(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_files(root, "apps/demo/src/feature", 11)
+            over = verify.overfull_folders(root, files[:1])
+            self.assertEqual(over, [(str(root / "apps/demo/src/feature"), 11)])
+
+
 if __name__ == "__main__":
     unittest.main()
