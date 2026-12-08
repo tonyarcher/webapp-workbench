@@ -72,6 +72,22 @@ describe('source-list nav order', () => {
         expect(rowLabels(root)).not.to.include('Settings');
     });
 
+    it('renders Interesting in its stored view position, draggable as a view', () => {
+        const root = render(
+            host({
+                viewsOrder: ['all', 'interesting', 'today'],
+                interestingShadow: { f1: true },
+                folderFeeds: () => [feed],
+            }),
+        );
+        const text = root.textContent ?? '';
+        expect(text.indexOf('All')).to.be.lessThan(text.indexOf('Interesting'));
+        expect(text.indexOf('Interesting')).to.be.lessThan(text.indexOf('Today'));
+        const label = root.querySelector('[data-view-id="interesting"]') as HTMLElement | null;
+        expect(label).to.not.equal(null);
+        expect(label?.draggable).to.equal(true);
+    });
+
     it('makes the pinned views draggable so All can swap with Today', () => {
         const root = render(host({ interestingShadow: { f1: true } }));
         const all = root.querySelector<HTMLElement>('[data-view-id="all"]');

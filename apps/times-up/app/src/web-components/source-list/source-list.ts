@@ -439,12 +439,14 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
         if (!this.dragging) return;
         const target = resolveDropTarget(this as never, e);
         const position = this.dragPosition;
-        if (this.dragging.kind === 'folder') await this.applyFolderReorder(this.dragging.id, target);
+        const overInteresting = this.dragTargetEl?.hasAttribute('data-interesting-id') === true;
+        if (this.dragging.kind === 'folder') await this.applyFolderReorder(this.dragging.id, target, position);
         else if (this.dragging.kind === 'feed') await this.applyFeedMove(this.dragging.id, target);
-        else if (this.dragging.kind === 'savedSearch')
-            await this.applySavedSearchReorder(this.dragging.id, target.savedSearchId, position);
-        else if (this.dragging.kind === 'view') this.applyViewReorder(this.dragging.id, target.viewId, position);
-        else this.applyInterestingReorder(this.dragging.id, target.interestingId, position);
+        else if (this.dragging.kind === 'savedSearch') {
+            if (!overInteresting) await this.applySavedSearchReorder(this.dragging.id, target.savedSearchId, position);
+        } else if (this.dragging.kind === 'view') {
+            if (!overInteresting) this.applyViewReorder(this.dragging.id, target.viewId, position);
+        } else this.applyInterestingReorder(this.dragging.id, target.interestingId, position);
         this.endDrag();
     }
 
@@ -499,8 +501,12 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
         this.requestUpdate();
     }
 
-    private async applyFolderReorder(folderId: string, target: { folderId: string | null }) {
-        await handleFolderReorder(this as never, folderId, target);
+    private async applyFolderReorder(
+        folderId: string,
+        target: { folderId: string | null },
+        position: 'before' | 'after' | null,
+    ) {
+        await handleFolderReorder(this as never, folderId, target, position);
     }
 
     private async applyFeedMove(feedId: string, target: { folderId: string | null }) {

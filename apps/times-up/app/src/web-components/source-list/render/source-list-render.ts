@@ -122,21 +122,22 @@ export function renderNav(host: SourceListRenderHost, folders: Folder[], uncateg
     append(
         fragment,
         renderNavError(host),
-        renderViews(host, order),
-        renderInterestingSection(
-            {
-                interestingShadow: host.interestingShadow,
-                interestingOrder: host.interestingOrder,
-                collapsed: host.collapsed,
-                toggleInterestingSection: () => host.toggleInterestingSection(),
-                onOpenMenu: (e) => openInterestingMenuAction(host, e),
-                menuIcon: () => host.menuIcon(),
-                interestingCount: (id) => host.interestingCount(id),
-                isActive: (view) => host.isActive(view),
-                select: (view) => host.select(view),
-                onDragStart: (e, kind, id) => host.onDragStart(e, kind, id),
-            },
-            folders,
+        renderViews(host, order, () =>
+            renderInterestingSection(
+                {
+                    interestingShadow: host.interestingShadow,
+                    interestingOrder: host.interestingOrder,
+                    collapsed: host.collapsed,
+                    toggleInterestingSection: () => host.toggleInterestingSection(),
+                    onOpenMenu: (e) => openInterestingMenuAction(host, e),
+                    menuIcon: () => host.menuIcon(),
+                    interestingCount: (id) => host.interestingCount(id),
+                    isActive: (view) => host.isActive(view),
+                    select: (view) => host.select(view),
+                    onDragStart: (e, kind, id) => host.onDragStart(e, kind, id),
+                },
+                folders,
+            ),
         ),
         ...folders.map((folder) => folderRow(host, folder)),
         renderUncategorized(host, uncategorized),
