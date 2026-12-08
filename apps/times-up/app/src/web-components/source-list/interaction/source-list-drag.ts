@@ -115,12 +115,25 @@ function selectorFor(kind: DragKind): string {
     return '[data-interesting-id]';
 }
 
-/** First or last row when the pointer is in the nav's padding, so an edge drop still lands. */
-function edgeRow(nav: HTMLElement, selector: string, clientY: number): HTMLElement | null {
+/**
+ * Row of the dragged kind nearest the pointer by midpoint distance. Crossing
+ * rows of other kinds (folders while dragging a view) keeps the nearest
+ * own-kind row instead of snapping to the nav midpoint edge.
+ */
+function nearestRow(nav: HTMLElement, selector: string, clientY: number): HTMLElement | null {
     const rows = [...nav.querySelectorAll<HTMLElement>(selector)];
     if (rows.length === 0) return null;
-    const rect = nav.getBoundingClientRect();
-    return clientY < rect.top + rect.height / 2 ? rows[0]! : rows[rows.length - 1]!;
+    let best = rows[0]!;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const row of rows) {
+        const rect = row.getBoundingClientRect();
+        const distance = Math.abs(clientY - (rect.top + rect.height / 2));
+        if (distance < bestDistance) {
+            bestDistance = distance;
+            best = row;
+        }
+    }
+    return best;
 }
 
 function applyTarget(host: DragHost, raw: HTMLElement | null, clientY: number): void {
@@ -141,7 +154,7 @@ function applyTarget(host: DragHost, raw: HTMLElement | null, clientY: number): 
         return;
     }
     let target = raw?.closest<HTMLElement>(selector) ?? nav;
-    if (target === nav && nav) target = edgeRow(nav, selector, clientY) ?? nav;
+    if (target === nav && nav) target = nearestRow(nav, selector, clientY) ?? nav;
     const ordered = kind === 'view' || kind === 'interesting' || kind === 'savedSearch';
     const side = ordered && target?.hasAttribute('data-view-id') === true ? lineSide(target, clientY) : null;
     const interestingSide =
