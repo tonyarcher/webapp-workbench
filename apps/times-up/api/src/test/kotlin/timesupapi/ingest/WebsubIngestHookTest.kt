@@ -33,7 +33,7 @@ class WebsubIngestHookTest {
     private val discovery: WebsubDiscoveryService = mock()
     private val ingest = IngestService(
         feeds, articles, maintenance, sync, pending, fetcher, pages, bodyStore,
-        testTransactionTemplate(), discovery, mock(),
+        testTransactionTemplate(), discovery, mock(), mock(),
     )
     private val feed = FeedEntity(id = UUID.randomUUID(), xmlUrl = "https://example.com/rss", title = "t")
 

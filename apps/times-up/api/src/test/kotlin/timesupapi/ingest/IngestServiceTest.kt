@@ -68,6 +68,7 @@ class IngestServiceTest {
         testTransactionTemplate(),
         mock(),
         activity,
+        mock(),
     )
 
     private val rss = """
@@ -367,6 +368,7 @@ class IngestServiceTest {
         pages,
         bodyStore,
         testTransactionTemplate(),
+        mock(),
         mock(),
         mock(),
     )

@@ -103,6 +103,19 @@ class HttpFeedFetcherTest {
     }
 
     @Test
+    fun illegalArgumentFromTransportPropagatesUnwrapped() {
+        val transport = FakePinnedTransport { _, _ -> throw IllegalArgumentException("bad url") }
+        assertFailsWith<IllegalArgumentException> { fetcher(transport).fetch("https://example.com/rss") }
+    }
+
+    @Test
+    fun timeoutMessageIsNormalized() {
+        val transport = FakePinnedTransport { _, _ -> throw java.io.IOException("Read timed out") }
+        val err = assertFailsWith<IllegalStateException> { fetcher(transport).fetch("https://example.com/rss") }
+        assertEquals("Request timed out", err.message)
+    }
+
+    @Test
     fun userAgentSent() {
         val transport = FakePinnedTransport { _, _ -> fakeResponse(200, "<rss/>".toByteArray()) }
         fetcher(transport).fetch("https://example.com/rss")

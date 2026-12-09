@@ -50,6 +50,16 @@ class PublicDnsTimeoutTest {
             release.await()
             arrayOf(InetAddress.getByName("127.0.0.1"))
         })
+        val results = runConcurrentLookups(resolver, entered, release)
+        assertEquals(1, calls.get())
+        assertEquals(5, results)
+    }
+
+    private fun runConcurrentLookups(
+        resolver: PublicDnsResolver,
+        entered: CountDownLatch,
+        release: CountDownLatch,
+    ): Int {
         val results = java.util.concurrent.ConcurrentLinkedQueue<List<InetAddress>>()
         val barrier = java.util.concurrent.CyclicBarrier(6)
         val calling = CountDownLatch(5)
@@ -66,8 +76,7 @@ class PublicDnsTimeoutTest {
         calling.await()
         release.countDown()
         threads.forEach { it.join() }
-        assertEquals(1, calls.get())
-        assertEquals(5, results.size)
+        return results.size
     }
 
     @Test

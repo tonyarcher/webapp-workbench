@@ -8,6 +8,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
+private val CRLF = String(charArrayOf('\r', '\n'))
+
 /** Pure parsing/targeting tests for the pinned exchange: streams in memory, no sockets. */
 class PinnedHttpTest {
     private fun stream(text: String) = ByteArrayInputStream(text.toByteArray(Charsets.ISO_8859_1))
@@ -38,7 +40,7 @@ class PinnedHttpTest {
 
     @Test
     fun readsContentLengthResponse() {
-        val raw = "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nETag: e1\r\n\r\nhello"
+        val raw = "HTTP/1.1 200 OK${CRLF}Content-Length: 5${CRLF}ETag: e1${CRLF}${CRLF}hello"
         val resp = readResponse(stream(raw), 1024)
         assertEquals(200, resp.status)
         assertEquals("hello", resp.body.decodeToString())
@@ -47,18 +49,18 @@ class PinnedHttpTest {
 
     @Test
     fun readsChunkedResponseWithTrailers() {
-        val raw = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n" +
-            "\r\n5\r\nhello\r\n6;ext=1\r\n world\r\n0\r\nX-Trailer: t\r\n\r\n"
+        val raw = "HTTP/1.1 200 OK${CRLF}Transfer-Encoding: chunked${CRLF}$CRLF" +
+            "5${CRLF}hello${CRLF}6;ext=1$CRLF world${CRLF}0${CRLF}X-Trailer: t${CRLF}$CRLF"
         val resp = readResponse(stream(raw), 1024)
         assertEquals("hello world", resp.body.decodeToString())
     }
 
     @Test
     fun noBodyStatusesHaveEmptyBody() {
-        val notModified = readResponse(stream("HTTP/1.1 304 Not Modified\r\nContent-Length: 9\r\n\r\n"), 1024)
+        val notModified = readResponse(stream("HTTP/1.1 304 Not Modified${CRLF}Content-Length: 9${CRLF}$CRLF"), 1024)
         assertEquals(304, notModified.status)
         assertEquals(0, notModified.body.size)
-        val noContent = readResponse(stream("HTTP/1.1 204 No Content\r\n\r\n"), 1024)
+        val noContent = readResponse(stream("HTTP/1.1 204 No Content${CRLF}$CRLF"), 1024)
         assertEquals(0, noContent.body.size)
     }
 
@@ -74,19 +76,20 @@ class PinnedHttpTest {
 
     @Test
     fun oversizedContentLengthIsRejectedBeforeReading() {
-        val raw = "HTTP/1.1 200 OK\r\nContent-Length: 99999\r\n\r\nshort"
+        val raw = "HTTP/1.1 200 OK${CRLF}Content-Length: 99999${CRLF}${CRLF}short"
         assertFailsWith<BodyTooLargeException> { readResponse(stream(raw), 1024) }
     }
 
     @Test
     fun negativeContentLengthIsRejected() {
-        val raw = "HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\n"
+        val raw = "HTTP/1.1 200 OK${CRLF}Content-Length: -1${CRLF}$CRLF"
         assertFailsWith<InvalidHttpResponseException> { readResponse(stream(raw), 1024) }
     }
 
     @Test
     fun oversizedChunkedBodyIsRejected() {
-        val raw = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n10\r\n0123456789abcdef\r\n0\r\n\r\n"
+        val raw = "HTTP/1.1 200 OK${CRLF}Transfer-Encoding: chunked${CRLF}$CRLF" +
+            "10${CRLF}0123456789abcdef${CRLF}0${CRLF}$CRLF"
         assertFailsWith<BodyTooLargeException> { readResponse(stream(raw), 8) }
     }
 
@@ -149,5 +152,30 @@ class PinnedHttpTest {
         val socket: java.net.Socket = org.mockito.kotlin.mock()
         val timed = DeadlineInputStream(ByteArrayInputStream("hi".toByteArray()), socket, System.nanoTime() - 1)
         assertFailsWith<java.net.SocketTimeoutException> { timed.read() }
+    }
+
+    @Test
+    fun sendPinnedExpiredDeadlineThrowsBeforeConnect() {
+        val resolver =
+            PublicDnsResolver(allowLocal = true, resolve = { arrayOf(java.net.InetAddress.getByName("127.0.0.1")) })
+        assertFailsWith<java.net.SocketTimeoutException> {
+            sendPinned("http://127.0.0.1:9/feed", resolver, 0, emptyMap(), 1024)
+        }
+    }
+
+    @Test
+    fun sendPinnedClosedPortThrowsIo() {
+        val resolver =
+            PublicDnsResolver(allowLocal = true, resolve = { arrayOf(java.net.InetAddress.getByName("127.0.0.1")) })
+        assertFailsWith<java.io.IOException> {
+            sendPinned("http://127.0.0.1:1/feed", resolver, 2_000, emptyMap(), 1024)
+        }
+    }
+
+    @Test
+    fun openSocketNonTlsReturnsRawSocket() {
+        val raw: java.net.Socket = org.mockito.kotlin.mock()
+        val target = targetOf("http://example.com/feed", allowLocal = false)
+        assertEquals(raw, openSocket(raw, target, System.nanoTime() + 60_000_000_000L))
     }
 }

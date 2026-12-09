@@ -45,6 +45,7 @@ class IngestServiceBranchTest {
         testTransactionTemplate(),
         mock(),
         mock(),
+        mock(),
     )
     private val feedId = UUID.randomUUID()
     private val feed = FeedEntity(id = feedId, xmlUrl = "https://example.com/rss", title = "t")
