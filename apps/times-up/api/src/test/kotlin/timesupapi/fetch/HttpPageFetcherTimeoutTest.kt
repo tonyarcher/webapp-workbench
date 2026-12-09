@@ -6,14 +6,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-private fun trickleBody(exchange: com.sun.net.httpserver.HttpExchange) {
+private fun trickleBody(exchange: com.sun.net.httpserver.HttpExchange, release: java.util.concurrent.CountDownLatch) {
     try {
         exchange.sendResponseHeaders(200, 0)
-        repeat(10) {
-            exchange.responseBody.write('x'.code)
-            exchange.responseBody.flush()
-            Thread.sleep(100)
-        }
+        exchange.responseBody.write('x'.code)
+        exchange.responseBody.flush()
+        release.await()
     } catch (_: java.io.IOException) {
         // The client closes the socket at its overall deadline.
     } finally {
@@ -25,8 +23,9 @@ class HttpPageFetcherTimeoutTest {
     @Test
     fun trickledBodyStillHonorsTheWholeRequestDeadline() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val release = java.util.concurrent.CountDownLatch(1)
         try {
-            server.createContext("/trickle", ::trickleBody)
+            server.createContext("/trickle") { ex -> trickleBody(ex, release) }
             server.start()
             val fetcher = HttpPageFetcher(allowLocal = true, timeoutMs = 250)
             val err = assertFailsWith<IllegalStateException> {
@@ -34,6 +33,7 @@ class HttpPageFetcherTimeoutTest {
             }
             assertTrue(err.message?.contains("timed out", ignoreCase = true) == true)
         } finally {
+            release.countDown()
             server.stop(0)
         }
     }
@@ -43,7 +43,8 @@ class HttpPageFetcherTimeoutTest {
         // Each hop sleeps just under the per-hop budget; the chain must
         // still fail on the shared deadline. Context paths match on segment
         // boundaries, so every hop keeps the "/hop/" prefix.
-        val server = redirectChainServer()
+        val release = java.util.concurrent.CountDownLatch(1)
+        val server = redirectChainServer(release)
         try {
             server.start()
             val fetcher = HttpPageFetcher(allowLocal = true, timeoutMs = 300)
@@ -55,6 +56,7 @@ class HttpPageFetcherTimeoutTest {
             assertTrue(err.message?.contains("timed out", ignoreCase = true) == true)
             assertTrue(elapsedMs < 5_000, "shared deadline, took $elapsedMs ms")
         } finally {
+            release.countDown()
             server.stop(0)
         }
     }
@@ -68,11 +70,11 @@ class HttpPageFetcherTimeoutTest {
         assertEquals("Request timed out", err.message)
     }
 
-    private fun redirectChainServer(): HttpServer {
+    private fun redirectChainServer(release: java.util.concurrent.CountDownLatch): HttpServer {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/hop") { ex ->
             try {
-                Thread.sleep(200)
+                release.await()
             } catch (_: InterruptedException) {
             }
             when (ex.requestURI.path) {
@@ -100,10 +102,11 @@ class HttpPageFetcherTimeoutTest {
     @Test
     fun wrapsTimeout() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val release = java.util.concurrent.CountDownLatch(1)
         try {
             server.createContext("/slow") { ex ->
                 try {
-                    Thread.sleep(500)
+                    release.await()
                 } catch (_: InterruptedException) {
                 }
                 val bytes = "late".toByteArray()
@@ -117,6 +120,7 @@ class HttpPageFetcherTimeoutTest {
             }
             assertTrue(err.message?.contains("timed out", ignoreCase = true) == true || err.message != null)
         } finally {
+            release.countDown()
             server.stop(0)
         }
     }

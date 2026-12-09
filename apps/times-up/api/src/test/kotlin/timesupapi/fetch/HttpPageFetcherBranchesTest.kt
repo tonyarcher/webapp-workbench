@@ -1,47 +1,25 @@
 package timesupapi.fetch
-import com.sun.net.httpserver.HttpServer
-import java.net.InetSocketAddress
+
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 
 class HttpPageFetcherBranchesTest {
+    private fun fetcher(handler: (String, Map<String, String>) -> PinnedResponse): HttpPageFetcher =
+        HttpPageFetcher(allowLocal = true, transport = FakePinnedTransport(handler))
+
     @Test
     fun redirectWithoutLocationFails() {
-        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        try {
-            server.createContext("/redir") { ex ->
-                ex.sendResponseHeaders(302, -1)
-                ex.close()
-            }
-            server.start()
-            val fetcher = HttpPageFetcher(allowLocal = true)
-            assertFailsWith<IllegalStateException> {
-                fetcher.fetchHtml("http://127.0.0.1:${server.address.port}/redir")
-            }
-        } finally {
-            server.stop(0)
-        }
+        val fetcher = fetcher { _, _ -> PinnedResponse(302, emptyMap(), ByteArray(0)) }
+        assertFailsWith<IllegalStateException> { fetcher.fetchHtml("https://example.com/redir") }
     }
 
     @Test
     fun redirectChainExceedsLimit() {
-        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        try {
-            for (i in 0..6) {
-                val idx = i
-                server.createContext("/r$idx") { ex ->
-                    ex.responseHeaders.add("Location", "http://127.0.0.1:${server.address.port}/r${idx + 1}")
-                    ex.sendResponseHeaders(302, -1)
-                    ex.close()
-                }
-            }
-            server.start()
-            val fetcher = HttpPageFetcher(allowLocal = true)
-            assertFailsWith<IllegalStateException> {
-                fetcher.fetchHtml("http://127.0.0.1:${server.address.port}/r0")
-            }
-        } finally {
-            server.stop(0)
+        val fetcher = fetcher { url, _ ->
+            val next = url.removeSuffix("/").substringAfterLast('/')
+            val n = next.removePrefix("r").toIntOrNull() ?: 0
+            PinnedResponse(302, mapOf("location" to listOf("/r${n + 1}")), ByteArray(0))
         }
+        assertFailsWith<IllegalStateException> { fetcher.fetchHtml("https://example.com/r0") }
     }
 }

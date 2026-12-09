@@ -42,15 +42,30 @@ class PublicDnsTimeoutTest {
     @Test
     fun concurrentLookupsForOneHostShareASingleResolution() {
         val calls = java.util.concurrent.atomic.AtomicInteger(0)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
         val resolver = PublicDnsResolver(allowLocal = true, resolve = { _ ->
             calls.incrementAndGet()
-            Thread.sleep(500)
+            entered.countDown()
+            release.await()
             arrayOf(InetAddress.getByName("127.0.0.1"))
         })
         val results = java.util.concurrent.ConcurrentLinkedQueue<List<InetAddress>>()
-        val threads = List(5) { Thread { results.add(resolver.lookup("shared.invalid")) } }
+        val barrier = java.util.concurrent.CyclicBarrier(6)
+        val calling = CountDownLatch(5)
+        val threads = List(5) {
+            Thread {
+                barrier.await()
+                calling.countDown()
+                results.add(resolver.lookup("shared.invalid"))
+            }
+        }
         threads.forEach { it.start() }
-        threads.forEach { it.join(10_000) }
+        barrier.await()
+        entered.await()
+        calling.await()
+        release.countDown()
+        threads.forEach { it.join() }
         assertEquals(1, calls.get())
         assertEquals(5, results.size)
     }

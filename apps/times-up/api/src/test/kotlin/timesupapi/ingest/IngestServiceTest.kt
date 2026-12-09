@@ -7,6 +7,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import timesupapi.activitypub.ActivityPubIngestService
 import timesupapi.articles.ArticleEntity
 import timesupapi.articles.ArticleMaintenanceRepo
 import timesupapi.articles.ArticleRepo
@@ -54,6 +55,7 @@ class IngestServiceTest {
     private val fetcher: FeedFetcher = mock()
     private val pages: PageFetcher = mock()
     private val bodyStore: BodyStore = mock()
+    private val activity: ActivityPubIngestService = mock()
     private val ingest = IngestService(
         feeds,
         articles,
@@ -65,6 +67,7 @@ class IngestServiceTest {
         bodyStore,
         testTransactionTemplate(),
         mock(),
+        activity,
     )
 
     private val rss = """
@@ -72,6 +75,20 @@ class IngestServiceTest {
         <item><title>x</title><link>https://example.com/x</link></item>
         </channel></rss>
     """.trimIndent()
+
+    @Test
+    fun activityPubFeedDelegatesToActivityIngest() {
+        val feed =
+            FeedEntity(
+                id = UUID.randomUUID(),
+                xmlUrl = "https://example.social/users/alice",
+                sourceKind = "activitypub",
+            )
+        whenever(feeds.findById(feed.id!!)).thenReturn(java.util.Optional.of(feed))
+        ingest.fetchAndIngest(feed.id!!)
+        verify(activity).ingest(feed)
+        verify(fetcher, never()).fetch(any(), any(), any())
+    }
 
     @Test
     fun newArticleStoresFeedBodyWithoutPageFetch() {
@@ -350,6 +367,7 @@ class IngestServiceTest {
         pages,
         bodyStore,
         testTransactionTemplate(),
+        mock(),
         mock(),
     )
 

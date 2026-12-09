@@ -1,188 +1,141 @@
 package timesupapi.fetch
-import com.sun.net.httpserver.HttpServer
-import timesupapi.platform.MAX_FEED_BYTES
-import java.net.InetSocketAddress
+
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class HttpFeedFetcherTest {
-    private fun server(handler: (com.sun.net.httpserver.HttpExchange) -> Unit): Pair<HttpServer, String> {
-        val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        srv.createContext("/") { ex ->
-            try {
-                handler(ex)
-            } finally {
-                ex.close()
-            }
-        }
-        srv.start()
-        return srv to "http://127.0.0.1:${srv.address.port}/"
-    }
-
-    private fun bytes(text: String, code: Int = 200, headers: Map<String, String> = emptyMap()) =
-        { ex: com.sun.net.httpserver.HttpExchange ->
-            headers.forEach { (k, v) -> ex.responseHeaders.add(k, v) }
-            val body = text.toByteArray()
-            ex.sendResponseHeaders(code, body.size.toLong())
-            ex.responseBody.use { it.write(body) }
-        }
+    private fun fetcher(transport: FakePinnedTransport, allowLocal: Boolean = true) =
+        HttpFeedFetcher(allowLocal = allowLocal, transport = transport)
 
     @Test
     fun fetchOkWithHeaders() {
-        val (srv, base) = server(bytes("<rss/>", 200, mapOf("ETag" to "e1")))
-        try {
-            val res = HttpFeedFetcher(allowLocal = true).fetch(base)
-            assertEquals(200, res.status)
-            assertEquals("<rss/>", res.text)
-            assertEquals("e1", res.etag)
-        } finally {
-            srv.stop(0)
-        }
+        val transport = FakePinnedTransport { _, _ -> fakeResponse(200, "<rss/>".toByteArray(), mapOf("etag" to "e1")) }
+        val res = fetcher(transport).fetch("https://example.com/rss")
+        assertEquals(200, res.status)
+        assertEquals("<rss/>", res.text)
+        assertEquals("e1", res.etag)
     }
 
     @Test
     fun notModified() {
-        val (srv, base) = server(bytes("", 304))
-        try {
-            val res = HttpFeedFetcher(allowLocal = true).fetch(base, etag = "e1")
-            assertEquals(304, res.status)
-        } finally {
-            srv.stop(0)
-        }
+        val transport = FakePinnedTransport { _, _ -> fakeResponse(304) }
+        val res = fetcher(transport).fetch("https://example.com/rss", etag = "e1")
+        assertEquals(304, res.status)
     }
 
     @Test
     fun httpErrorThrows() {
-        val (srv, base) = server(bytes("nope", 500))
-        try {
-            assertFailsWith<IllegalStateException> {
-                HttpFeedFetcher(allowLocal = true).fetch(base)
-            }
-        } finally {
-            srv.stop(0)
-        }
+        val transport = FakePinnedTransport { _, _ -> fakeResponse(500, "nope".toByteArray()) }
+        assertFailsWith<IllegalStateException> { fetcher(transport).fetch("https://example.com/rss") }
     }
 
     @Test
     fun redirectFollows() {
-        val (srv, base) = server { ex ->
-            if (ex.requestURI.path == "/go") {
-                ex.responseHeaders.add("location", "/feed")
-                ex.sendResponseHeaders(302, -1)
+        val transport = FakePinnedTransport { url, _ ->
+            if (url.endsWith(
+                    "/go",
+                )
+            ) {
+                fakeResponse(
+                    302,
+                    headers = mapOf("location" to "/feed"),
+                )
             } else {
-                val body = "<rss/>".toByteArray()
-                ex.sendResponseHeaders(200, body.size.toLong())
-                ex.responseBody.use { it.write(body) }
+                fakeResponse(200, "<rss/>".toByteArray())
             }
         }
-        try {
-            val res = HttpFeedFetcher(allowLocal = true).fetch("${base}go")
-            assertEquals(200, res.status)
-        } finally {
-            srv.stop(0)
-        }
+        val res = fetcher(transport).fetch("https://example.com/go")
+        assertEquals(200, res.status)
+        assertEquals(2, transport.requests.size)
     }
 
     @Test
     fun redirectLoopThrows() {
-        val (srv, base) = server { ex ->
-            ex.responseHeaders.add("location", "/loop")
-            ex.sendResponseHeaders(302, -1)
-        }
-        try {
-            assertFailsWith<IllegalStateException> {
-                HttpFeedFetcher(allowLocal = true).fetch("${base}loop")
-            }
-        } finally {
-            srv.stop(0)
-        }
+        val transport = FakePinnedTransport { _, _ -> fakeResponse(302, headers = mapOf("location" to "/loop")) }
+        assertFailsWith<IllegalStateException> { fetcher(transport).fetch("https://example.com/loop") }
     }
 
     @Test
     fun localBlockedWithoutFlag() {
-        val (srv, base) = server(bytes("<rss/>"))
-        try {
-            assertFailsWith<IllegalArgumentException> {
-                HttpFeedFetcher(allowLocal = false).fetch(base)
-            }
-        } finally {
-            srv.stop(0)
+        val transport = FakePinnedTransport { _, _ -> fakeResponse(200, "<rss/>".toByteArray()) }
+        assertFailsWith<IllegalArgumentException> {
+            fetcher(transport, allowLocal = false).fetch("http://127.0.0.1/rss")
         }
     }
 
     @Test
     fun deadPortThrows() {
-        assertFailsWith<IllegalStateException> {
-            HttpFeedFetcher(allowLocal = true).fetch("http://127.0.0.1:1/rss")
-        }
+        val transport = FakePinnedTransport { _, _ -> throw java.io.IOException("Connection refused") }
+        assertFailsWith<IllegalStateException> { fetcher(transport).fetch("https://example.com/rss") }
     }
 
     @Test
     fun unresolvableHostThrows() {
-        assertFailsWith<IllegalStateException> {
-            HttpFeedFetcher(allowLocal = true).fetch("http://nonexistent.invalid/rss")
-        }
+        val transport = FakePinnedTransport { _, _ -> throw java.net.UnknownHostException("nonexistent.invalid") }
+        assertFailsWith<IllegalStateException> { fetcher(transport).fetch("https://example.com/rss") }
     }
 
     @Test
     fun conditionalHeadersSent() {
-        val (srv, base) = server { ex ->
-            val inm = ex.requestHeaders.getFirst("If-None-Match")
-            val ims = ex.requestHeaders.getFirst("If-Modified-Since")
-            if (inm == "e1" && ims == "m1") {
-                ex.sendResponseHeaders(304, -1)
-            } else {
-                val body = "<rss/>".toByteArray()
-                ex.sendResponseHeaders(200, body.size.toLong())
-                ex.responseBody.use { it.write(body) }
-            }
-        }
-        try {
-            val res = HttpFeedFetcher(allowLocal = true).fetch(base, etag = "e1", lastModified = "m1")
-            assertEquals(304, res.status)
-        } finally {
-            srv.stop(0)
-        }
+        val transport = FakePinnedTransport { _, _ -> fakeResponse(304) }
+        val res = fetcher(transport).fetch("https://example.com/rss", etag = "e1", lastModified = "m1")
+        assertEquals(304, res.status)
+        val sent = transport.requests.single().second
+        assertEquals("e1", sent["If-None-Match"])
+        assertEquals("m1", sent["If-Modified-Since"])
     }
 
     @Test
     fun oversizedStreamingBodyIsRejected() {
-        val (srv, base) = server { ex ->
-            ex.sendResponseHeaders(200, 0)
-            val chunk = ByteArray(64 * 1024) { 'x'.code.toByte() }
-            try {
-                repeat(MAX_FEED_BYTES / chunk.size + 1) {
-                    ex.responseBody.write(chunk)
-                    ex.responseBody.flush()
-                }
-            } catch (_: java.io.IOException) {
-                // The client cancels once its bounded subscriber exceeds the limit.
-            } finally {
-                ex.close()
-            }
+        val transport = FakePinnedTransport { _, _ -> throw BodyTooLargeException() }
+        val err = assertFailsWith<IllegalStateException> {
+            fetcher(transport).fetch("https://example.com/rss")
         }
-        try {
-            val err = assertFailsWith<IllegalStateException> {
-                HttpFeedFetcher(allowLocal = true).fetch(base)
-            }
-            assertEquals("feed too large", err.message)
-        } finally {
-            srv.stop(0)
-        }
+        assertEquals("feed too large", err.message)
     }
 
     @Test
     fun redirectWithoutLocationThrows() {
-        val (srv, base) = server { ex ->
-            ex.sendResponseHeaders(302, -1)
-        }
-        try {
-            assertFailsWith<IllegalStateException> {
-                HttpFeedFetcher(allowLocal = true).fetch(base)
+        val transport = FakePinnedTransport { _, _ -> fakeResponse(302) }
+        assertFailsWith<IllegalStateException> { fetcher(transport).fetch("https://example.com/rss") }
+    }
+
+    @Test
+    fun userAgentSent() {
+        val transport = FakePinnedTransport { _, _ -> fakeResponse(200, "<rss/>".toByteArray()) }
+        fetcher(transport).fetch("https://example.com/rss")
+        assertTrue(transport.requests.single().second["User-Agent"].orEmpty().isNotBlank())
+    }
+
+    @Test
+    fun permanentRedirectMarksMoved() {
+        for (code in listOf(301, 308)) {
+            val transport = FakePinnedTransport { url, _ ->
+                if (url.endsWith(
+                        "/go",
+                    )
+                ) {
+                    fakeResponse(
+                        code,
+                        headers = mapOf("location" to "/feed"),
+                    )
+                } else {
+                    fakeResponse(200, "<rss/>".toByteArray())
+                }
             }
-        } finally {
-            srv.stop(0)
+            val res = fetcher(transport).fetch("https://example.com/go")
+            assertEquals(200, res.status)
+            assertEquals(true, res.movedPermanently)
         }
+    }
+
+    @Test
+    fun lastModifiedPassesThrough() {
+        val transport = FakePinnedTransport { _, _ ->
+            fakeResponse(200, "<rss/>".toByteArray(), mapOf("last-modified" to "m1"))
+        }
+        assertEquals("m1", fetcher(transport).fetch("https://example.com/rss").lastModified)
     }
 }
