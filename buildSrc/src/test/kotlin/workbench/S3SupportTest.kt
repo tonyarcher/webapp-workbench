@@ -238,12 +238,12 @@ class S3SupportTest {
             "S3_BUCKET" to "workbench-assets",
         )
         val apps = listOf(
-            S3App("lemmy-vertical-scroll", "/lemmy-vertical-scroll/", "apps/lemmy-vertical-scroll/dist", ""),
+            S3App("eightball", "/eightball/", "apps/eightball/dist", ""),
             S3App("clipstack", "/clipstack/", "apps/clipstack/dist", ""),
         )
         val block = assetServerBlock(apps, env, false, false)
         // Each document location still exists, but none carries a CSP header.
-        assertTrue(block.contains("location = /lemmy-vertical-scroll/"), block)
+        assertTrue(block.contains("location = /eightball/"), block)
         assertTrue(block.contains("location = /clipstack/"), block)
         assertFalse(block.contains("Content-Security-Policy"), block)
     }
@@ -289,7 +289,7 @@ class S3SupportTest {
         assertEquals("FITNESS_API_BASE", apiBaseEnvKey("fitness"))
         assertEquals("RADIO_API_BASE", apiBaseEnvKey("radio-station"))
         assertNull(apiBaseEnvKey("baseball"))
-        assertNull(apiBaseEnvKey("lemmy-vertical-scroll"))
+        assertNull(apiBaseEnvKey("eightball"))
     }
 
     @Test

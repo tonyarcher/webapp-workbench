@@ -10,8 +10,8 @@
 #                (prefix stripped by the gateway; hash routes).
 #   stock-game-api - Kotlin JSON API (Spring Data JPA) for Stock Game under
 #                /stock-game/api/ (prefix stripped by the gateway). Postgres database `stock`.
-#   lemmy-vertical-scroll - nginx static, serves the Lemmy feed under
-#                           /lemmy-vertical-scroll/.
+#   eightball - nginx static, serves the Lemmy feed under
+#                           /eightball/.
 #   clipstack - nginx static, serves Clipstack under /clipstack/.
 #   calendar-sync - nginx static + Trakt API proxy, serves Calendar Sync
 #                   under /calendar-sync/.
@@ -67,7 +67,7 @@ services:
             - gitea
         restart: unless-stopped
         networks:
-            - baseball
+            - workbench
 
     postgres:
         logging: *bounded-logs
@@ -91,7 +91,7 @@ services:
             retries: 5
         restart: unless-stopped
         networks:
-            - baseball
+            - workbench
 
     times-up-api:
         logging: *bounded-logs
@@ -170,7 +170,7 @@ services:
                 condition: service_healthy
         restart: unless-stopped
         networks:
-            - baseball
+            - workbench
 
     stock-game-api:
         logging: *bounded-logs
@@ -202,7 +202,7 @@ services:
                 condition: service_healthy
         restart: unless-stopped
         networks:
-            - baseball
+            - workbench
 
     calendar-sync-api:
         logging: *bounded-logs
@@ -233,7 +233,7 @@ services:
                 condition: service_healthy
         restart: unless-stopped
         networks:
-            - baseball
+            - workbench
 
     radio-api:
         logging: *bounded-logs
@@ -259,7 +259,7 @@ services:
                 condition: service_healthy
         restart: unless-stopped
         networks:
-            - baseball
+            - workbench
 
     football:
         logging: *bounded-logs
@@ -268,7 +268,7 @@ services:
             dockerfile: deploy/football/Dockerfile
         restart: unless-stopped
         networks:
-            - baseball
+            - workbench
 
     fitness-api:
         logging: *bounded-logs
@@ -294,7 +294,7 @@ services:
                 condition: service_healthy
         restart: unless-stopped
         networks:
-            - baseball
+            - workbench
 
     user-api:
         logging: *bounded-logs
@@ -338,7 +338,7 @@ services:
                 condition: service_healthy
         restart: unless-stopped
         networks:
-            - baseball
+            - workbench
 
     user-web:
         logging: *bounded-logs
@@ -347,7 +347,7 @@ services:
             dockerfile: deploy/user-web/Dockerfile
         restart: unless-stopped
         networks:
-            - baseball
+            - workbench
 
     gitea:
         logging: *bounded-logs
@@ -388,7 +388,7 @@ services:
                 condition: service_healthy
         restart: unless-stopped
         networks:
-            - baseball
+            - workbench
 
     # Log pipeline. stdout is the contract: apps and the gateway write one JSON
     # object per line, Alloy reads the Docker log files, VictoriaLogs indexes.
@@ -409,7 +409,7 @@ services:
         restart: unless-stopped
         logging: *bounded-logs
         networks:
-            - baseball
+            - workbench
 
     alloy:
         build:
@@ -433,7 +433,7 @@ services:
         restart: unless-stopped
         logging: *bounded-logs
         networks:
-            - baseball
+            - workbench
         depends_on:
             victoria-logs:
                 condition: service_started
@@ -498,7 +498,7 @@ services:
         restart: unless-stopped
         logging: *bounded-logs
         networks:
-            - baseball
+            - workbench
         depends_on:
             victoria-logs:
                 condition: service_started
@@ -535,12 +535,39 @@ services:
         # moved, with S3_ENDPOINT following it).
         ports:
             - "127.0.0.1:${STORE_HOST_PORT:-9000}:8333"
+        # Hardening: the store needs no privileges beyond fixing /data
+        # ownership and dropping to the seaweed user in its entrypoint.
+        # The host port stays loopback-only above; S3 credentials arrive
+        # via env and are rendered into s3.json at start, never baked in.
+        # s3.json is entrypoint-generated config, so it lives on tmpfs:
+        # the dropped DAC_OVERRIDE would otherwise block the root
+        # entrypoint from creating it in the image-owned directory.
+        tmpfs:
+            - /etc/seaweedfs
+        cap_drop:
+            - ALL
+        cap_add:
+            - CHOWN
+            - SETUID
+            - SETGID
+        security_opt:
+            - no-new-privileges:true
+        healthcheck:
+            # TCP probe, not HTTP: anonymous GET / on the S3 port answers
+            # 403, and BusyBox wget reports HTTP errors as exit 1, the same
+            # code as a refused connection, so an HTTP probe cannot tell
+            # "serving" from "down" in this image. nc -z can.
+            test: ["CMD-SHELL", "nc -z -w 3 127.0.0.1 8333"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 20s
         restart: unless-stopped
         networks:
-            - baseball
+            - workbench
 
 networks:
-    baseball:
+    workbench:
         driver: bridge
 
 volumes:

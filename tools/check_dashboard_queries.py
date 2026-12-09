@@ -34,7 +34,7 @@ def run_query(expr: str) -> tuple[int, str]:
     """Execute one LogsQL query in a throwaway container on the compose network."""
     cmd = (
         f"export DOCKER_HOST={os.environ.get('DOCKER_HOST', '')}; "
-        f"docker run --rm --network deploy_baseball curlimages/curl:latest "
+        f"docker run --rm --network deploy_workbench curlimages/curl:latest "
         f"-sS --max-time 25 {shlex.quote(URL)} "
         f"--data-urlencode {shlex.quote('query=' + expr)} "
         f"--data-urlencode 'start=now-24h' --data-urlencode 'end=now' "

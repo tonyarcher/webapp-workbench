@@ -21,7 +21,7 @@ import subprocess
 import sys
 import time
 
-NET = "deploy_baseball"
+NET = "deploy_workbench"
 PROBE = "bootmeasure"
 PORT = "13000"
 
