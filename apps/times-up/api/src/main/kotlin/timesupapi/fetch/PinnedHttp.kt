@@ -23,7 +23,7 @@ private const val ROUNDING_NANOS = 999_999L
 
 internal data class PinnedResponse(val status: Int, val headers: Map<String, List<String>>, val body: ByteArray)
 
-private data class HttpTarget(
+internal data class HttpTarget(
     val host: String,
     val port: Int,
     val tls: Boolean,
@@ -52,7 +52,7 @@ internal fun sendPinned(
     throw lastError ?: IOException("unresolvable host")
 }
 
-private fun targetOf(rawUrl: String, allowLocal: Boolean): HttpTarget {
+internal fun targetOf(rawUrl: String, allowLocal: Boolean): HttpTarget {
     assertPublicUrl(rawUrl, allowLocal)
     val uri = URI(rawUrl)
     val host = uri.host.removePrefix("[").removeSuffix("]")
@@ -103,13 +103,13 @@ private fun exchange(
     }
 }
 
-private fun armTimeout(socket: Socket, deadlineNanos: Long) {
+internal fun armTimeout(socket: Socket, deadlineNanos: Long) {
     val remaining = deadlineNanos - System.nanoTime()
     if (remaining <= 0) throw java.net.SocketTimeoutException("Request timed out")
     socket.soTimeout = ((remaining + ROUNDING_NANOS) / NANOS_PER_MILLI).toInt().coerceAtLeast(1)
 }
 
-private class DeadlineInputStream(
+internal class DeadlineInputStream(
     private val input: InputStream,
     private val socket: Socket,
     private val deadlineNanos: Long,
@@ -125,7 +125,7 @@ private class DeadlineInputStream(
     }
 }
 
-private fun openSocket(raw: Socket, target: HttpTarget, deadlineNanos: Long): Socket {
+internal fun openSocket(raw: Socket, target: HttpTarget, deadlineNanos: Long): Socket {
     if (!target.tls) return raw
     armTimeout(raw, deadlineNanos)
     val ssl = SSLContext.getDefault().socketFactory.createSocket(raw, target.host, target.port, true) as SSLSocket
