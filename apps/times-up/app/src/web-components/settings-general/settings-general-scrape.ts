@@ -5,6 +5,7 @@ import { sourcesApi } from '../../services/api';
 /** State and setters the scrape picker needs from the settings panel. */
 export interface ScrapeHost {
     scrapeOpen: boolean;
+    scrapeBrowser: boolean;
     scrapeBusy: boolean;
     scrapeStatus: string;
     scrapeStatusError: boolean;
@@ -86,7 +87,7 @@ export async function followPage(host: ScrapeHost): Promise<void> {
     host.scrapeBusy = true;
     try {
         const strategy = host.scrapePreview?.strategies.find((entry) => entry.id === host.scrapeStrategyId);
-        await sourcesApi.add(url, strategy?.selector ?? selector, host.scrapeSelected);
+        await sourcesApi.add(url, strategy?.selector ?? selector, host.scrapeSelected, host.scrapeBrowser);
         await invalidateLibrary();
         host.cancelScrape();
         host.status = `Following ${url}.`;

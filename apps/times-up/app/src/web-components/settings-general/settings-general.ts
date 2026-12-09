@@ -96,6 +96,7 @@ export class SettingsGeneral extends HTMLElement {
     declare scrapeSelected: string[];
     declare scrapePreview: ScrapePreview | null;
     declare scrapeStrategyId: string;
+    declare scrapeBrowser: boolean;
     declare discoverOpen: boolean;
     declare discoverBusy: boolean;
     declare discoverStatus: string;
@@ -145,6 +146,7 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'scrapeSelected', [] as string[]);
         defineReactive(this, 'scrapePreview', null as ScrapePreview | null);
         defineReactive(this, 'scrapeStrategyId', '');
+        defineReactive(this, 'scrapeBrowser', false);
         defineReactive(this, 'discoverOpen', false);
         defineReactive(this, 'discoverBusy', false);
         defineReactive(this, 'discoverStatus', '');
@@ -430,6 +432,7 @@ export class SettingsGeneral extends HTMLElement {
         this.scrapeSelected = [];
         this.scrapePreview = null;
         this.scrapeStrategyId = '';
+        this.scrapeBrowser = false;
         this.scrapeUrlDraft = null;
         this.scrapeSelectorDraft = null;
     };
@@ -461,6 +464,10 @@ export class SettingsGeneral extends HTMLElement {
     selectScrapeStrategy = (id: string): void => chooseStrategy(this, id);
 
     toggleScrapeCandidate = (url: string, checked: boolean): void => toggleCandidate(this, url, checked);
+
+    toggleScrapeBrowser = (checked: boolean): void => {
+        this.scrapeBrowser = checked;
+    };
 
     followScrapePage = (): void => {
         void followPage(this);

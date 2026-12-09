@@ -5,7 +5,8 @@
  * images flicker. The manual Refresh buttons (and a background-sync wake via
  * triggerForegroundSync) own freshness now.
  */
-import { libraryKey, markCountsChanging, queryClient } from '../../packages/data/query';
+import { libraryKey, markCountsChanging, queryClient, type LibraryData } from '../../packages/data/query';
+import { RENDER_CLIENT_ENABLED, renderBrowserFeed } from '../rendering/render-client';
 import { stashBackgroundToken } from './background-sync';
 import { syncApi } from '../api';
 
@@ -71,6 +72,31 @@ function onFocusOrVisibility(): void {
     void runSync();
 }
 
+const BROWSER_SOURCE_KIND = 'browser';
+
+/** Render every subscribed browser feed in this tab, then repaint the new badges. */
+async function renderBrowserFeeds(gen: number): Promise<void> {
+    const cached = queryClient.getQueryData(libraryKey) as LibraryData | undefined;
+    const targets = (cached?.feeds ?? []).filter((feed) => feed.sourceKind === BROWSER_SOURCE_KIND);
+    if (targets.length === 0) return;
+    const controller = new AbortController();
+    try {
+        for (const feed of targets) {
+            if (gen !== runGen || !started) return;
+            try {
+                await renderBrowserFeed(feed, controller.signal);
+            } catch (error) {
+                console.warn('Browser render skipped a feed', error);
+            }
+        }
+    } finally {
+        controller.abort();
+    }
+    if (gen !== runGen || !started) return;
+    markCountsChanging();
+    void queryClient.invalidateQueries({ queryKey: libraryKey });
+}
+
 async function runSync(): Promise<void> {
     if (!started || running) return;
     if (
@@ -103,6 +129,7 @@ async function runSync(): Promise<void> {
         });
         if (gen !== runGen || !started) return;
         void queryClient.invalidateQueries({ queryKey: libraryKey });
+        if (RENDER_CLIENT_ENABLED) await renderBrowserFeeds(gen);
     } catch {
         // Quiet: a scheduled fetch must not toast at the reader every few minutes.
     } finally {

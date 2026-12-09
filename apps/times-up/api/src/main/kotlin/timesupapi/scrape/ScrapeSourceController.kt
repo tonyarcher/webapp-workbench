@@ -26,6 +26,7 @@ data class CreateScrapeSourceBody(
     val selector: String? = null,
     val title: String? = null,
     val urls: List<String>? = null,
+    val browser: Boolean? = null,
 )
 
 /** Turns a watched page into a normal subscribed feed, with scrape provenance. */
@@ -49,7 +50,7 @@ class ScrapeSourceController(
         val chosen = selectedCandidates(doc, url, selector, body.urls)
         lateinit var feed: FeedEntity
         transactions.executeWithoutResult {
-            feed = findOrCreate(url, title, selector)
+            feed = findOrCreate(url, title, selector, body.browser == true)
             subscribe(feed.id!!)
             sync.ensureRow(feed.id!!)
             ingest.ingestScrapedCandidates(feed, chosen)
@@ -61,6 +62,7 @@ class ScrapeSourceController(
             null,
             sourceKind = feed.sourceKind,
             itemSelector = feed.itemSelector,
+            pageUrl = feed.pageUrl,
         )
     }
 
@@ -84,19 +86,24 @@ class ScrapeSourceController(
         throw ApiException(HttpStatus.BAD_REQUEST, "Could not fetch page: ${err.message ?: "error"}", err)
     }
 
-    private fun findOrCreate(url: String, title: String, selector: String?): FeedEntity =
-        feeds.findByXmlUrl(url)?.takeIf { it.sourceKind == "scrape" }
+    private fun findOrCreate(url: String, title: String, selector: String?, browser: Boolean): FeedEntity {
+        val kind = if (browser) "browser" else "scrape"
+        // Feeds are one global row per URL (unique xmlUrl): an existing feed wins
+        // whatever its kind, and the caller sees the actual kind in the response.
+        // Saving a second row for the same URL would violate the unique constraint.
+        return feeds.findByXmlUrl(url)
             ?: feeds.save(
                 FeedEntity(
                     xmlUrl = url,
                     title = title,
-                    sourceKind = "scrape",
+                    sourceKind = kind,
                     connectorId = "scrape",
                     connectorVersion = "1",
                     pageUrl = url,
                     itemSelector = selector,
                 ),
             )
+    }
 
     private fun subscribe(feedId: UUID) {
         if (!subs.existsByUserIdAndFeedId(user.id, feedId)) {

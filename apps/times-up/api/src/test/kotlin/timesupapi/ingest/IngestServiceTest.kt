@@ -13,6 +13,7 @@ import timesupapi.articles.ArticleRepo
 import timesupapi.articles.makeArticleId
 import timesupapi.feeds.FeedEntity
 import timesupapi.feeds.FeedRepo
+import timesupapi.feeds.ParsedItem
 import timesupapi.fetch.FeedFetcher
 import timesupapi.fetch.PageFetcher
 import timesupapi.platform.MAX_ARTICLES_PER_FEED
@@ -359,6 +360,52 @@ class IngestServiceTest {
         sourceKind = "scrape",
         pageUrl = PAGE_URL,
     )
+
+    @Test
+    fun clientItemsRunTheScrapeSavePipeline() {
+        val feed = watchedFeed().apply { sourceKind = "browser" }
+        whenever(articles.save(any<ArticleEntity>())).thenAnswer { it.getArgument(0) }
+        val now = System.currentTimeMillis()
+        val items = listOf(
+            ParsedItem(guid = "g1", title = "One", published = now, link = "https://example.com/one"),
+            ParsedItem(guid = "g2", title = "Two", published = now, link = "https://example.com/two"),
+        )
+
+        val saved = ingest.ingestClientItems(feed, items)
+
+        assertEquals(2, saved)
+        val captor = argumentCaptor<ArticleEntity>()
+        verify(articles, times(2)).save(captor.capture())
+        assertEquals("scrape", captor.allValues[0].sourceKind)
+        assertEquals("scrape", captor.allValues[0].fetchMode)
+        verify(sync).saveOk(feed.id!!, null, null)
+        assertTrue(feed.lastScrapeAt != null)
+    }
+
+    @Test
+    fun clientItemsWithNoItemsIsRecorded() {
+        val feed = watchedFeed().apply { sourceKind = "browser" }
+
+        val saved = ingest.ingestClientItems(feed, emptyList())
+
+        assertEquals(0, saved)
+        verify(sync).saveError(feed.id!!, "No articles from browser render")
+        verify(articles, never()).save(any<ArticleEntity>())
+    }
+
+    @Test
+    fun browserFeedFallsBackToServerScrapeFetch() {
+        val feed = watchedFeed().apply { sourceKind = "browser" }
+        whenever(feeds.findById(feed.id!!)).thenReturn(java.util.Optional.of(feed))
+        whenever(pages.fetchHtml(PAGE_URL)).thenReturn(PAGE_HTML)
+        whenever(articles.save(any<ArticleEntity>())).thenAnswer { it.getArgument(0) }
+
+        ingest.fetchAndIngest(feed.id!!)
+
+        verify(pages).fetchHtml(PAGE_URL)
+        verify(fetcher, never()).fetch(any(), any(), any())
+        verify(sync).saveOk(feed.id!!, null, null)
+    }
 
     @Test
     fun popularityRefreshStaysOnIngestedFeed() {

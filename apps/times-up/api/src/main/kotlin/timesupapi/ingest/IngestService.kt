@@ -56,7 +56,11 @@ internal fun ArticleEntity.sameExcerpt(other: ArticleEntity): Boolean {
 
 private const val NOT_MODIFIED = 304
 private const val SCRAPE_KIND = "scrape"
+private const val BROWSER_KIND = "browser"
 private const val MAX_SCRAPE_ITEMS = 50
+
+/** Browser-rendered feeds persist through the same scrape path, server-side included. */
+internal fun isScrapeFeed(kind: String?): Boolean = kind == SCRAPE_KIND || kind == BROWSER_KIND
 
 /** Permanent redirect to a different URL, or null when nothing moved. Pure for testability. */
 internal fun movedFeedUrl(movedPermanently: Boolean, finalUrl: String?, xmlUrl: String): String? =
@@ -78,7 +82,9 @@ class IngestService(
     @CacheEvict(cacheNames = [ARTICLE_EXCERPT_CACHE], allEntries = true)
     fun fetchAndIngest(feedId: UUID) {
         val feed = feeds.findById(feedId).orElse(null) ?: return
-        if (feed.sourceKind == SCRAPE_KIND) {
+        if (isScrapeFeed(feed.sourceKind)) {
+            // Browser feeds fall back to the plain server fetch here, so they still
+            // refresh when no client is open. JS-heavy pages need an open client.
             scrapeAndIngest(feed)
             return
         }
@@ -132,20 +138,34 @@ class IngestService(
             sync.saveError(feed.id!!, "No articles found on page")
             return
         }
-        saveScrapedItems(feed, candidates)
+        saveScrapedItems(feed, ScrapeExtraction.items(candidates, System.currentTimeMillis()))
         sync.saveOk(feed.id!!, null, null)
         feed.lastScrapeAt = Instant.now()
         feeds.save(feed)
     }
 
-    private fun saveScrapedItems(feed: FeedEntity, candidates: List<ScrapeCandidate>) {
-        val now = System.currentTimeMillis()
-        val items = ScrapeExtraction.items(candidates, now)
+    /** Browser-rendered items use the same save pipeline as scraped candidates. */
+    @CacheEvict(cacheNames = [ARTICLE_EXCERPT_CACHE], allEntries = true)
+    @Transactional
+    fun ingestClientItems(feed: FeedEntity, items: List<ParsedItem>): Int {
+        if (items.isEmpty()) {
+            sync.saveError(feed.id!!, "No articles from browser render")
+            return 0
+        }
+        val saved = saveScrapedItems(feed, items)
+        sync.saveOk(feed.id!!, null, null)
+        feed.lastScrapeAt = Instant.now()
+        feeds.save(feed)
+        return saved
+    }
+
+    private fun saveScrapedItems(feed: FeedEntity, items: List<ParsedItem>): Int {
         val links = items.mapNotNull { saveItem(feed, it) }
         if (links.isNotEmpty()) maintenance.updatePopularity(feed.id!!, links.toTypedArray())
         maintenance.updateLonelyHot(feed.id!!)
         maintenance.pruneFeed(feed.id!!, MAX_ARTICLES_PER_FEED)
         pending.applyForFeed(feed.id!!)
+        return links.size
     }
 
     @CacheEvict(cacheNames = [ARTICLE_EXCERPT_CACHE], allEntries = true)
@@ -208,37 +228,31 @@ class IngestService(
         bodyStore.put(entity.id, body)
         return norm
     }
+}
 
-    private fun toEntity(
-        feed: FeedEntity,
-        item: ParsedItem,
-        html: String,
-        link: String?,
-        norm: String?,
-    ): ArticleEntity {
-        val engagement = contentEngagement(
-            EngagementInput(item.title, html, item.summary, item.author, item.media),
-        )
-        val entity = ArticleEntity(
-            id = makeArticleId(feed.id!!.toString(), item.guid),
-            feedId = feed.id!!,
-            guid = item.guid,
-            title = item.title.ifEmpty { "(untitled)" },
-            link = link,
-            normLink = norm,
-            domain = link?.let { domainOf(it) }?.ifEmpty { null },
-            author = item.author,
-            summary = item.summary,
-            excerpt = excerptOf(html),
-            image = firstImageUrl(html, link),
-            comments = item.comments,
-            publishedAt = Instant.ofEpochMilli(item.published),
-            fetchedAt = Instant.now(),
-            engagement = engagement.toFloat(),
-        )
-        applyProvenance(entity, feed, norm, link)
-        return entity
-    }
+internal fun toEntity(feed: FeedEntity, item: ParsedItem, html: String, link: String?, norm: String?): ArticleEntity {
+    val engagement = contentEngagement(
+        EngagementInput(item.title, html, item.summary, item.author, item.media),
+    )
+    val entity = ArticleEntity(
+        id = makeArticleId(feed.id!!.toString(), item.guid),
+        feedId = feed.id!!,
+        guid = item.guid,
+        title = item.title.ifEmpty { "(untitled)" },
+        link = link,
+        normLink = norm,
+        domain = link?.let { domainOf(it) }?.ifEmpty { null },
+        author = item.author,
+        summary = item.summary,
+        excerpt = excerptOf(html),
+        image = firstImageUrl(html, link),
+        comments = item.comments,
+        publishedAt = Instant.ofEpochMilli(item.published),
+        fetchedAt = Instant.now(),
+        engagement = engagement.toFloat(),
+    )
+    applyProvenance(entity, feed, norm, link)
+    return entity
 }
 
 private fun truncatedHtml(item: ParsedItem): String {
@@ -252,10 +266,10 @@ private fun truncatedHtml(item: ParsedItem): String {
 }
 
 private fun applyProvenance(entity: ArticleEntity, feed: FeedEntity, norm: String?, link: String?) {
-    entity.sourceKind = if (feed.sourceKind == "scrape") "scrape" else "rss"
+    entity.sourceKind = if (isScrapeFeed(feed.sourceKind)) "scrape" else "rss"
     entity.connectorId = feed.connectorId ?: feed.sourceKind
     entity.connectorVersion = feed.connectorVersion ?: "1"
     entity.canonicalUrl = norm
     entity.sourceUrl = link
-    entity.fetchMode = if (feed.sourceKind == "scrape") "scrape" else "poll"
+    entity.fetchMode = if (isScrapeFeed(feed.sourceKind)) "scrape" else "poll"
 }

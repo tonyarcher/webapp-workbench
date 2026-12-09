@@ -32,6 +32,9 @@ export interface Feed {
     consecutiveFailures?: number | undefined;
     status?: 'ok' | 'stale' | 'unreachable' | undefined;
     movedToUrl?: string | undefined;
+    sourceKind?: string | undefined;
+    pageUrl?: string | undefined;
+    itemSelector?: string | undefined;
 }
 
 export type SnapshotSource =

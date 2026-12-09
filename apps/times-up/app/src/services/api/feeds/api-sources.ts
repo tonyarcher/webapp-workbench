@@ -24,6 +24,18 @@ export interface ScrapePreview {
     strategies: ScrapeStrategy[];
 }
 
+export interface RawHtmlResult {
+    html: string;
+    finalUrl: string;
+}
+
+export interface ClientSubmitItem {
+    title: string;
+    link: string;
+    summary?: string | undefined;
+    content?: string | undefined;
+}
+
 export interface DiscoveredFeed {
     url: string;
     title: string;
@@ -70,8 +82,21 @@ export class SourcesApi extends ApiDomain {
         return this.post('/sources/preview', { url, ...(selector ? { selector } : {}) });
     }
 
-    add(url: string, selector?: string, urls?: string[]): Promise<Feed> {
-        return this.post('/sources', { url, ...(selector ? { selector } : {}), ...(urls ? { urls } : {}) });
+    add(url: string, selector?: string, urls?: string[], browser?: boolean): Promise<Feed> {
+        return this.post('/sources', {
+            url,
+            ...(selector ? { selector } : {}),
+            ...(urls ? { urls } : {}),
+            ...(browser ? { browser: true } : {}),
+        });
+    }
+
+    rawHtml(url: string): Promise<RawHtmlResult> {
+        return this.post('/sources/raw-html', { url });
+    }
+
+    submitClientItems(feedId: string, items: ClientSubmitItem[]): Promise<{ saved: number }> {
+        return this.post(`/feeds/${feedId}/client-items`, { items });
     }
 }
 

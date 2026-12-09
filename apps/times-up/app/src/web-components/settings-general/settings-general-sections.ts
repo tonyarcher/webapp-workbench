@@ -44,6 +44,7 @@ export interface SettingsGeneralSectionsHost {
     scrapeSelected: string[];
     scrapePreview: ScrapePreview | null;
     scrapeStrategyId: string;
+    scrapeBrowser: boolean;
     discoverOpen: boolean;
     discoverBusy: boolean;
     discoverStatus: string;
@@ -71,6 +72,7 @@ export interface SettingsGeneralSectionsHost {
     followScrapePage: () => void;
     toggleScrapeCandidate: (url: string, checked: boolean) => void;
     selectScrapeStrategy: (id: string) => void;
+    toggleScrapeBrowser: (checked: boolean) => void;
     openDiscover: () => void;
     cancelDiscover: () => void;
     discoverSite: () => void;
@@ -347,7 +349,10 @@ function scrapeForm(host: SettingsGeneralSectionsHost): HTMLElement {
     const cancel = button('btn', 'Cancel', host.cancelScrape);
     preview.disabled = host.scrapeBusy;
     follow.disabled = host.scrapeBusy;
-    form.append(url, selector, preview, follow, cancel);
+    const browser = checkboxField('Heavier page: render it in my browser (slower)', host.scrapeBrowser, (checked) =>
+        host.toggleScrapeBrowser(checked),
+    );
+    form.append(url, selector, browser, preview, follow, cancel);
     if (host.scrapeStatus) form.append(statusLine(host.scrapeStatus, host.scrapeStatusError));
     if (host.scrapePreview) {
         form.append(strategyPicker(host), pagePreview(host));
