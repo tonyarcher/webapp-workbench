@@ -18,6 +18,7 @@ import timesupapi.feeds.ParsedItem
 import timesupapi.fetch.FeedFetcher
 import timesupapi.fetch.PageFetcher
 import timesupapi.platform.MAX_ARTICLES_PER_FEED
+import timesupapi.reddit.RedditIngestService
 import timesupapi.scrape.SemanticListExtractor
 import timesupapi.storage.BodyStore
 import timesupapi.storage.GzipTextCodec
@@ -56,6 +57,7 @@ class IngestServiceTest {
     private val pages: PageFetcher = mock()
     private val bodyStore: BodyStore = mock()
     private val activity: ActivityPubIngestService = mock()
+    private val reddit: RedditIngestService = mock()
     private val ingest = IngestService(
         feeds,
         articles,
@@ -69,6 +71,7 @@ class IngestServiceTest {
         mock(),
         activity,
         mock(),
+        reddit,
     )
 
     private val rss = """
@@ -76,6 +79,20 @@ class IngestServiceTest {
         <item><title>x</title><link>https://example.com/x</link></item>
         </channel></rss>
     """.trimIndent()
+
+    @Test
+    fun redditFeedDelegatesToRedditIngest() {
+        val feed =
+            FeedEntity(
+                id = UUID.randomUUID(),
+                xmlUrl = "https://www.reddit.com/r/programming/hot.json?raw_json=1",
+                sourceKind = "reddit",
+            )
+        whenever(feeds.findById(feed.id!!)).thenReturn(java.util.Optional.of(feed))
+        ingest.fetchAndIngest(feed.id!!)
+        verify(reddit).ingest(feed)
+        verify(fetcher, never()).fetch(any(), any(), any())
+    }
 
     @Test
     fun activityPubFeedDelegatesToActivityIngest() {
@@ -368,6 +385,7 @@ class IngestServiceTest {
         pages,
         bodyStore,
         testTransactionTemplate(),
+        mock(),
         mock(),
         mock(),
         mock(),

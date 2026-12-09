@@ -153,8 +153,8 @@ class AtprotocolNormalizeTest {
     @Test
     fun authorWithoutHandleSkipped() {
         val json = post().replace(
-            "\"handle\":\"alice.bsky.social\"",
-            "\"did\":\"did:plc:alice\"",
+            """"handle":"alice.bsky.social"""",
+            """"did":"did:plc:alice"""",
         )
         assertEquals(0, normalizeAuthorFeed(feedPage(entry(json)), NOW).size)
     }
@@ -204,10 +204,10 @@ class AtprotocolNormalizeTest {
 
     @Test
     fun recordWithMediaQuoteAppendsToSummary() {
-        val embed = ",\"embed\":{\"${'$'}type\":\"app.bsky.embed.recordWithMedia#view\"," +
+        val embed = ""","embed":{"{'$'}type":"app.bsky.embed.recordWithMedia#view",""" +
             """"record":{"${'$'}type":"app.bsky.embed.record#view",""" +
             """"record":{"author":{"handle":"bob.bsky.social"},"value":{"text":"inner quote"}}},""" +
-            "\"media\":{\"${'$'}type\":\"app.bsky.embed.images#view\",\"images\":[{\"fullsize\":\"https://cdn.bsky.app/m.jpg\"}]}}"
+            """"media":{"${'$'}type":"app.bsky.embed.images#view","images":[{"fullsize":"https://cdn.bsky.app/m.jpg"}]}}"""
         val items = normalizeAuthorFeed(feedPage(entry(post(embed = embed))), NOW)
         assertTrue(items[0].summary!!.contains("Quoting: @bob.bsky.social: inner quote"), items[0].summary)
         assertEquals("https://cdn.bsky.app/m.jpg", items[0].media)
