@@ -51,6 +51,8 @@ class S3SupportTest {
             assertTrue(block.contains("proxy_ssl_name www.tiktok.com;"), block)
             assertTrue(block.contains("proxy_http_version 1.1;"), block)
             assertTrue(block.contains("proxy_buffer_size 32k;"), block)
+            assertTrue(block.contains("proxy_buffers 16 32k;"), block)
+            assertTrue(block.contains("proxy_busy_buffers_size 64k;"), block)
         }
     }
 

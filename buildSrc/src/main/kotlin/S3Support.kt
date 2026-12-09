@@ -400,7 +400,9 @@ private fun metaProxyLocation(basePath: String, proxy: MetaProxy): List<String> 
     "        proxy_ssl_server_name on;",
     "        proxy_http_version 1.1;",
     // The watch page's response headers (CSP and friends) exceed the default buffer.
+    "        proxy_buffers 16 32k;",
     "        proxy_buffer_size 32k;",
+    "        proxy_busy_buffers_size 64k;",
     "        proxy_set_header Host ${proxy.upstream.removePrefix("https://")};",
     "        proxy_ssl_name ${proxy.upstream.removePrefix("https://")};",
     "        proxy_set_header User-Agent \"${proxy.userAgent}\";",
