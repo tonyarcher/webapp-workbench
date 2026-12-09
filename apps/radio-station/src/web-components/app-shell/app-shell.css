@@ -64,3 +64,11 @@ rs-week-list {
     flex: 1;
     min-height: 0;
 }
+
+header {
+    display: flex;
+    align-items: center;
+}
+header rs-toolbar {
+    flex: 1 1 auto;
+}

@@ -28,6 +28,8 @@ import { fetchTraktEventsViaApi, isTerminalDeviceError, pollDeviceUntil } from '
 import { loadSettings, saveSettings } from '../../services/settings';
 import { requestGoogleToken } from '../../services/google-auth';
 import { downloadText } from '../../services/download';
+import 'gateway-umbrella';
+import { appConfig, resolveIdentityBase } from '../../services/config';
 import '../source-card/source-card';
 import '../progress-bar/progress-bar';
 import styles from './app-shell.css?inline';
@@ -503,8 +505,13 @@ export class AppShell extends LitElement {
     override render(): TemplateResult {
         if (!this.authed) return renderSignIn(this as never, this.onSignIn);
         const mergedCount = this.merged().length;
-        return html`
+        const page = html`
             <main class="page">
+                <div class="launcher-row">
+                    <wb-apps-button
+                        identity-base=${resolveIdentityBase(appConfig().identityBase, location.origin)}
+                    ></wb-apps-button>
+                </div>
                 <h1 class="title">Calendar Sync</h1>
                 <p class="lede">Pull upcoming airings and watch history from Trakt, import a Netflix viewing export, then download an .ics or push a dedicated Google Calendar (shows up in Gmail).</p>
                 <p class="auth">Signed in as ${this.username ?? ''} <button class="auth-out" @click=${this.onSignOut}>Sign out</button></p>
@@ -514,6 +521,7 @@ export class AppShell extends LitElement {
                 ${this.renderDeviceFlowBlock()} ${this.renderDestinations(mergedCount)} ${this.renderLast()} ${this.renderSettingsPanel()}
             </main>
         `;
+        return page;
     }
 }
 

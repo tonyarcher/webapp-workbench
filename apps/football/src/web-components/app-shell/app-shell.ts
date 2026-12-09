@@ -6,6 +6,7 @@ import type { LiveLocalGameState } from '../../local-game/game-state';
 import type { LocalGameSetup } from '../../local-game/game-types';
 import '../setup-screen/setup-screen';
 import '../game-shell/game-shell';
+import 'gateway-umbrella';
 import styles from './app-shell.css?inline';
 
 @customElement('fb-app-shell')
@@ -46,20 +47,26 @@ export class AppShell extends LitElement {
     };
 
     override render(): TemplateResult {
-        if (!this.ready) return html`<main><p class="loading">Loading…</p></main>`;
+        if (!this.ready) {
+            const loading = html`<main><p class="loading">Loading…</p></main>`;
+            return loading;
+        }
         // One main landmark, and a level-one heading on the game screen. The
         // setup screen brings its own visible h1; the game screen gets a
         // visually hidden one so the scorebug is not duplicated. The audit in
         // e2e/accessibility.spec.ts fails without both.
+        const launcher = html`<div class="launcher-row"><wb-apps-button></wb-apps-button></div>`;
         if (!this.game) {
-            return html`<main>
+            const setup = html`${launcher}<main>
         <fb-setup-screen @start-game=${this.onStart}></fb-setup-screen>
       </main>`;
+            return setup;
         }
-        return html`<main>
+        const game = html`${launcher}<main>
         <h1 class="visually-hidden">Football scorekeeping</h1>
         <fb-game-shell .store=${this.store} .game=${this.game}></fb-game-shell>
       </main>`;
+        return game;
     }
 }
 

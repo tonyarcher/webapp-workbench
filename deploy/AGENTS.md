@@ -7,6 +7,9 @@ Docker Compose reverse-proxy stack. Workflow and monorepo rules: repo-root
 
 - `nginx/default.conf` is **generated** from `default.conf.template` on every
   deploy run. Never edit it. Edit the template.
+- `hello/apps.json` is **generated** next to it from `apps.json` (labelled
+  entries only) and served at `/apps.json` on both origins for the umbrella
+  apps launcher. Never edit it by hand.
 - The template gains a 443 server and cert paths only when `TLS_HOSTS` is set.
 - `gateway/certs/` holds a generated leaf cert and key plus the local CA. It is
   gitignored. **Never commit a key.**

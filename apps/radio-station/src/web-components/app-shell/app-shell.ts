@@ -14,6 +14,7 @@ import '../toolbar/toolbar';
 import '../now-playing/now-playing';
 import '../day-filter/day-filter';
 import '../week-list/week-list';
+import 'gateway-umbrella';
 import styles from './app-shell.css?inline';
 
 @customElement('rs-app-shell')
@@ -209,7 +210,7 @@ export class AppShell extends LitElement {
     }
 
     override render(): TemplateResult {
-        return html`
+        const page = html`
             <header>
                 <rs-toolbar
                     .seed=${this.seed}
@@ -220,6 +221,7 @@ export class AppShell extends LitElement {
                     @generate=${this.onGenerate}
                     @export=${this.onExport}
                 ></rs-toolbar>
+                <wb-apps-button></wb-apps-button>
             </header>
             <main>
                 <h1 class="visually-hidden">Radio Station</h1>
@@ -232,6 +234,7 @@ export class AppShell extends LitElement {
                 ${this.result ? this.renderWeek() : this.renderEmpty()}
             </main>
         `;
+        return page;
     }
 }
 

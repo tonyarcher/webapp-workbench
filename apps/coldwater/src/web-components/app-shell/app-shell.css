@@ -2,3 +2,9 @@
     display: block;
     min-height: 100%;
 }
+
+.launcher-row {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.4rem 0.6rem 0;
+}

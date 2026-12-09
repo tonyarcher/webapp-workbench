@@ -84,6 +84,18 @@ class MigrationResourceTest {
     }
 
     @Test
+    fun profileMetaMigrationIsOnClasspath() {
+        val url = Thread.currentThread().contextClassLoader
+            .getResource("db/migration/V20__user_profile_meta.sql")
+        assertNotNull(url)
+        val sql = url.readText()
+        assertTrue(sql.contains("create table user_profile_meta"))
+        assertTrue(sql.contains("apps_filter"))
+        assertTrue(sql.contains("apps_pinned"))
+        assertTrue(sql.contains("on delete cascade"))
+    }
+
+    @Test
     fun fediverseMigrationIsOnClasspath() {
         val url = Thread.currentThread().contextClassLoader
             .getResource("db/migration/V19__fediverse.sql")

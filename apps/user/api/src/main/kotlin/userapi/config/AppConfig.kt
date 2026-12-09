@@ -17,11 +17,13 @@ import userapi.accounts.JpaChallengeStore
 import userapi.accounts.JpaFediverseStore
 import userapi.accounts.JpaOAuthStore
 import userapi.accounts.JpaPasskeyStore
+import userapi.accounts.JpaProfileMetaStore
 import userapi.accounts.JpaTotpStore
 import userapi.accounts.OAuthService
 import userapi.accounts.OAuthStore
 import userapi.accounts.PasskeyService
 import userapi.accounts.PasskeyStore
+import userapi.accounts.ProfileMetaStore
 import userapi.accounts.TotpStore
 import userapi.accounts.WebauthnChallengeStore
 import userapi.accounts.buildRelyingParty
@@ -46,6 +48,7 @@ import userapi.persist.RedirectUriRepo
 import userapi.persist.RefreshTokenRepo
 import userapi.persist.SessionRepo
 import userapi.persist.SigningKeyRepo
+import userapi.persist.UserProfileMetaRepo
 import userapi.persist.UserRepo
 import userapi.persist.WebauthnChallengeRepo
 import userapi.settingsFromEnv
@@ -89,8 +92,12 @@ class StoreConfig {
         JpaAccountStore(userRepo, sessionRepo)
 
     @Bean
+<<<<<<< HEAD
     fun appAccessStore(appAccessRepo: AppAccessRepo, userRepo: UserRepo): AppAccessStore =
         JpaAppAccessStore(appAccessRepo, userRepo)
+=======
+    fun profileMetaStore(repo: UserProfileMetaRepo): ProfileMetaStore = JpaProfileMetaStore(repo)
+>>>>>>> 6aa5355c (feat(user): add gateway apps launcher with profile meta)
 
     @Bean
     fun totpStore(userRepo: UserRepo, challengeRepo: LoginChallengeRepo, backupRepo: BackupCodeRepo): TotpStore =
@@ -137,6 +144,7 @@ class StoreConfig {
         rateLimitCounter: RateLimitCounter,
         clock: Clock,
         fediverse: FediverseService,
+        profileMetaStore: ProfileMetaStore,
     ): AccountServices = AccountServices(
         store = accountStore,
         hasher = Argon2Hasher(),
@@ -148,6 +156,7 @@ class StoreConfig {
         oauth = oauthService,
         fediverse = fediverse,
         appAccess = appAccessStore,
+        profileMeta = profileMetaStore,
     )
 }
 

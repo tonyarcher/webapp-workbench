@@ -29,6 +29,7 @@ import '../post-list/post-list';
 import '../scroll-feed/scroll-feed';
 import '../settings-view/settings-view';
 import '../wire-view/wire-view';
+import 'gateway-umbrella';
 import styles from './app-shell.css?inline';
 
 type Props = Record<string, unknown>;
@@ -326,7 +327,7 @@ export class AppShell extends VanillaElement {
             const right = make('div', 'topbar-right');
             this.controls = make('div', 'controls');
             this.account = document.createElement('eb-account-button') as unknown as HTMLElement & Props;
-            append(right, this.controls, this.account);
+            append(right, this.controls, document.createElement('wb-apps-button'), this.account);
             append(header, nav, right);
 
             const view = make('main', 'view');

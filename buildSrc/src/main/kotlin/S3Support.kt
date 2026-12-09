@@ -379,6 +379,10 @@ fun assetServerBlock(apps: List<S3App>, env: Map<String, String>, tls: Boolean, 
         lines.add("")
     }
     lines.add("    resolver 127.0.0.11 valid=30s ipv6=off;")
+    // The launcher catalog and gateway favicon from deploy/hello: apps on
+    // the asset origin read them from their own origin, so the umbrella
+    // needs no cross-origin fetch.
+    lines.addAll(helloFileLocations())
 
     appendAppLocations(lines, apps, env)
     lines.add("}")

@@ -4,6 +4,7 @@ import type { AppSettings } from '../../types';
 import { currentUsername, hasSession, logout, startLogin } from '../../services/auth';
 import { readLegacyTraktSecrets } from '../../services/settings';
 import { saveTraktCredentials, traktStatus } from '../../services/api';
+import { appConfig, resolveIdentityBase } from '../../services/config';
 
 /**
  * Sign-in lifecycle for the shell, split out to hold the shell under the
@@ -99,6 +100,9 @@ export function renderSignIn(host: AuthHost, onSignIn: () => void): TemplateResu
     return html`
         <header>
             <h1>Calendar Sync</h1>
+            <wb-apps-button
+                identity-base=${resolveIdentityBase(appConfig().identityBase, location.origin)}
+            ></wb-apps-button>
             <span class="sub">trakt and netflix, in one calendar</span>
         </header>
         <main class="signin">

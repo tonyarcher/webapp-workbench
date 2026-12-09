@@ -6,6 +6,7 @@ import type { LiveLocalGameState } from '../../local-game/state/game-state';
 import type { LocalGameSetup } from '../../local-game/state/game-types';
 import '../setup-screen/setup-screen';
 import '../game-shell/game-shell';
+import 'gateway-umbrella';
 import styles from './app-shell.css?inline';
 
 @customElement('bball-app-shell')
@@ -47,20 +48,26 @@ export class AppShell extends LitElement {
     };
 
     override render(): TemplateResult {
-        if (!this.ready) return html`<p class="loading">Loading…</p>`;
+        if (!this.ready) {
+            const loading = html`<p class="loading">Loading…</p>`;
+            return loading;
+        }
         // One main, and a level-one heading, so the page has a landmark and a
         // heading to navigate by. The audit in e2e/accessibility.spec.ts fails
         // without both.
+        const launcher = html`<div class="launcher-row"><wb-apps-button></wb-apps-button></div>`;
         if (!this.game) {
-            return html`<main>
+            const setup = html`${launcher}<main>
         <h1 class="visually-hidden">Basketball local game</h1>
         <bball-setup-screen @start-game=${this.onStart}></bball-setup-screen>
       </main>`;
+            return setup;
         }
-        return html`<main>
+        const game = html`${launcher}<main>
         <h1 class="visually-hidden">Basketball scorecard</h1>
         <bball-game-shell .store=${this.store} .game=${this.game}></bball-game-shell>
       </main>`;
+        return game;
     }
 }
 

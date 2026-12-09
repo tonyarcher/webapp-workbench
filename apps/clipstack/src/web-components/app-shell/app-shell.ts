@@ -4,6 +4,7 @@ import type { ParseResult, SavedSession, ClipLink } from '../../types';
 import { clearSession, loadSession, saveProgress, saveSession, saveSessionItems } from '../../services/session-store';
 import '../import-view/import-view';
 import '../watch-view/watch-view';
+import 'gateway-umbrella';
 import type { ImportView } from '../import-view/import-view';
 import type { WatchView } from '../watch-view/watch-view';
 import styles from './app-shell.css?inline';
@@ -105,6 +106,8 @@ export class AppShell extends ClipElement {
     }
 
     private build(): void {
+        const header = make('header', 'launcher-bar');
+        header.append(document.createElement('wb-apps-button'));
         this.main = make('main');
         this.importView = document.createElement('cs-import-view') as ImportView;
         this.importView.addEventListener('import-parsed', this.onImportParsed);
@@ -113,7 +116,7 @@ export class AppShell extends ClipElement {
         this.watchView.addEventListener('progress', this.onProgress);
         this.watchView.addEventListener('reverse', this.onReverse);
         this.watchView.addEventListener('links-enriched', this.onLinksEnriched);
-        this.setContent(this.main);
+        this.setContent(header, this.main);
     }
 
     private sync(): void {

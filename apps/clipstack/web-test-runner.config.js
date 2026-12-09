@@ -34,7 +34,12 @@ export default {
         report: true,
         reportDir: 'coverage',
         // Vite's linked workspace resolves to a WDS outside-root URL that
-        // cannot be mapped back to a file for instrumentation.
+        // cannot be mapped back to a file for instrumentation. The gate
+        // measures clipstack sources only (include, resolved against this
+        // package dir): sibling workspaces such as the umbrella launcher
+        // carry their own tests, and a ** exclude cannot match them when
+        // the checkout path contains a dot segment (picomatch dot rule).
+        include: ['src/**'],
         exclude: ['**/__wds-outside-root__/**'],
         threshold: {
             statements: 90,

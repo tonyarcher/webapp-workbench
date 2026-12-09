@@ -18,6 +18,7 @@ data class AccountServices(
     val oauth: OAuthService? = null,
     val fediverse: FediverseService? = null,
     val appAccess: AppAccessStore? = null,
+    val profileMeta: ProfileMetaStore? = null,
 ) {
     val dummyHash: String by lazy { hasher.hash("not-a-real-password") }
 }

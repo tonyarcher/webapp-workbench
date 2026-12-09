@@ -1,4 +1,6 @@
+import 'gateway-umbrella';
 import { navigate } from '../../packages/core/router';
+import { appConfig, resolveIdentityBase } from '../../services/config';
 import { buildAddFeedButton, buildCommandsButton, buildSaveSessionButton, buildSearchButton } from './header-buttons';
 import { attachBoardId, attachClusterId, attachEntityKey, attachSharedToken } from './app-shell-attach';
 import type { AccountMenuHost } from '../account-menu/account-menu';
@@ -176,9 +178,16 @@ interface SignInNodes {
     error: HTMLElement;
 }
 
+function appsButton(): HTMLElement {
+    const button = document.createElement('wb-apps-button');
+    button.setAttribute('identity-base', resolveIdentityBase(appConfig().identityBase, location.origin));
+    return button;
+}
+
 function buildSignIn(host: AppShellRenderHost): SignInNodes {
     const header = el('header');
     header.appendChild(brandButton());
+    header.append(el('div', 'spacer'), appsButton());
     const main = el('main', 'signin');
     const card = el('div', 'signin-card');
     const title = el('h2');
@@ -220,6 +229,7 @@ function buildHeader(host: AppShellRenderHost): HeaderNodes {
         buildCommandsButton(() => host.openPalette()),
         buildSaveSessionButton(),
         buildAddFeedButton(),
+        appsButton(),
         account,
     );
     return { root: header, account };

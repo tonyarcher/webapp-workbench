@@ -11,7 +11,9 @@
         "verify": "npm run build && npm run test",
         "test:e2e": "playwright test"
     },
-    "dependencies": {},
+    "dependencies": {
+        "gateway-umbrella": "*"
+    },
     "devDependencies": {
         "tsx": "^4.23.15",
         "typescript": "7.0.2",

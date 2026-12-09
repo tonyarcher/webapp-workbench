@@ -1,0 +1,21 @@
+{
+    "name": "gateway-umbrella",
+    "private": true,
+    "version": "0.1.0",
+    "type": "module",
+    "description": "Gateway-wide apps launcher (wb-apps-button) and its profile meta client.",
+    "exports": {
+        ".": "./src/index.ts"
+    },
+    "scripts": {
+        "test": "tsx scripts/smoke.ts",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "user-client": "*"
+    },
+    "devDependencies": {
+        "tsx": "^4.23.15",
+        "typescript": "7.0.2"
+    }
+}

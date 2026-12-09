@@ -132,6 +132,56 @@ internal fun apiRoutesToken(specs: Map<String, ApiRouteSpec>): String =
         }
     }
 
+/** One entry in the rendered gateway app catalog (deploy/hello/apps.json). */
+internal data class GatewayApp(val id: String, val label: String, val path: String)
+
+/**
+ * The apps the launcher lists: catalog entries with a [HostApp.label], in
+ * catalog order. The path is the gateway override when set (user-web has no
+ * basePath but serves at /auth/), else the app's basePath; an entry with a
+ * label but no path at all is a catalog mistake, so it fails the render.
+ */
+internal fun gatewayAppsOf(catalog: AppCatalog): List<GatewayApp> = catalog.buildOrder.mapNotNull { id ->
+    val app = catalog.apps.getValue(id)
+    if (app.label.isEmpty()) return@mapNotNull null
+    val path = app.gatewayPath.ifEmpty { app.basePath }
+    if (path.isEmpty()) error("apps.json: app \"" + id + "\" has a label but no basePath or gatewayPath")
+    GatewayApp(id, app.label, path)
+}
+
+/** The catalog as JSON. Hand-built: ids, labels, and paths are catalog text. */
+internal fun gatewayAppsJson(apps: List<GatewayApp>): String {
+    fun quoted(value: String): String {
+        val escaped = value.replace("\\", "\\\\").replace("\"", "\\\"")
+        return "\"" + escaped + "\""
+    }
+    val entries = apps.joinToString(",\n") { app ->
+        "  {\"id\": " + quoted(app.id) + ", \"label\": " + quoted(app.label) + ", \"path\": " + quoted(app.path) + "}"
+    }
+    return "[\n" + entries + "\n]\n"
+}
+
+/**
+ * The hello-file locations the asset origin serves alongside the apps: the
+ * launcher catalog and the gateway favicon, both rendered/copied into
+ * deploy/hello. The main server block carries the same two locations in the
+ * template by hand.
+ */
+internal fun helloFileLocations(): List<String> = listOf(
+    "",
+    "    location = /apps.json {",
+    "        root /usr/share/nginx/hello;",
+    "        add_header Cache-Control \"no-cache\";",
+    "        try_files /apps.json =404;",
+    "    }",
+    "",
+    "    location = /favicon.svg {",
+    "        root /usr/share/nginx/hello;",
+    "        add_header Cache-Control \"no-cache\";",
+    "        try_files /favicon.svg =404;",
+    "    }",
+)
+
 /** The token name on a `@@NAME@@` line, or null for ordinary lines. */
 fun tokenName(line: String): String? {
     val token = line.trim()
@@ -179,6 +229,10 @@ fun Project.renderGateway(): Boolean {
     val outputFile = file("deploy/nginx/default.conf")
     val changed = !outputFile.exists() || outputFile.readText() != rendered
     outputFile.writeText(rendered)
+    // The launcher catalog the umbrella reads at /apps.json. Rendered next to
+    // the gateway config so one deploy refreshes both; the gateway image
+    // copies deploy/hello/ at build time.
+    file("deploy/hello/apps.json").writeText(gatewayAppsJson(gatewayAppsOf(appCatalog)))
     if (hosts.isNotEmpty()) {
         println("==> gateway TLS on for: ${hosts.joinToString(", ")}")
     } else {

@@ -1,13 +1,20 @@
 :host {
-    display: block;
+    display: flex;
+    flex-direction: column;
     height: 100%;
 }
 
-/* The views are height:100% hosts, and percentage heights need a definite
-   parent height. Without this the <main> wrapper is height:auto, the chain
-   breaks here, and the watch view collapses to zero height (blank screen)
-   for anyone with a saved session. The import view survived only because
-   flow content has intrinsic height. */
+/* The host is a definite-height column: the launcher bar takes its natural
+   height and main flexes into the rest. The views are height:100% hosts, so
+   main needs a definite size or the watch view collapses to zero height
+   (blank screen) for anyone with a saved session. */
 main {
-    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.launcher-bar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.4rem 0.6rem 0;
 }

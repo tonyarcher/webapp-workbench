@@ -46,6 +46,7 @@ class AccountController(
             username = session.username,
             totpEnabled = session.totpEnabled,
             passkeyCount = passkeyCount,
+            meta = profileMetaBody(accounts, session.userId),
         )
     }
 

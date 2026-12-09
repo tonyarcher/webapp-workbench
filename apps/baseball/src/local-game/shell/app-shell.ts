@@ -6,6 +6,7 @@ import type { GameQueryResult } from '../state/game-store';
 import type { LocalGameSetup } from '../state/game-types';
 import { addBasePath, stripBasePath } from '../play/base-path';
 import { transitionScreen } from '../watch/view-transition';
+import 'gateway-umbrella';
 import './setup-screen';
 import './game-shell';
 
@@ -86,7 +87,8 @@ export class BaseballApp extends LitElement {
             ? html`<baseball-game-shell .game=${this.game} .store=${this.store}></baseball-game-shell>`
             : html`<baseball-setup-screen @start-game=${this.handleStartGame}></baseball-setup-screen>`;
 
-        return html`
+        const page = html`
+      <div class="apps-button-row"><wb-apps-button></wb-apps-button></div>
       ${screen}
       ${
           import.meta.env.DEV
@@ -100,6 +102,7 @@ export class BaseballApp extends LitElement {
               : ''
       }
     `;
+        return page;
     }
 }
 

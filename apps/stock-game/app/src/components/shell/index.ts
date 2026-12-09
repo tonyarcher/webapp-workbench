@@ -10,4 +10,5 @@ import '../orders/sg-orders-view';
 import '../portfolio/sg-portfolio-view';
 import '../trade/sg-trade-view';
 import '../dashboard/sg-dashboard-view';
+import 'gateway-umbrella';
 import './sg-app-shell';

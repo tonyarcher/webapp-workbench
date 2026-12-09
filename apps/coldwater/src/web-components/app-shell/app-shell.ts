@@ -8,6 +8,7 @@ import { readHighScore, writeHighScore } from '../../services/high-score';
 import '../field-guide/field-guide';
 import '../game-screen/game-screen';
 import '../start-screen/start-screen';
+import 'gateway-umbrella';
 import styles from './app-shell.css?inline';
 
 const UINT32_MAX = 0xffffffff;
@@ -160,11 +161,14 @@ export class CwAppShell extends LitElement {
     }
 
     override render(): TemplateResult {
+        const launcher = html`<div class="launcher-row"><wb-apps-button></wb-apps-button></div>`;
         if (this.view === 'guide') {
-            return html`<cw-field-guide @close=${this.onCloseGuide}></cw-field-guide>`;
+            const guide = html`${launcher}<cw-field-guide @close=${this.onCloseGuide}></cw-field-guide>`;
+            return guide;
         }
         if (this.view === 'game' && this.run) {
-            return html`
+            const game = html`
+                ${launcher}
                 <cw-game-screen
                     .run=${this.run}
                     @choose-action=${this.onAction}
@@ -173,14 +177,17 @@ export class CwAppShell extends LitElement {
                     @open-guide=${this.onOpenGuide}
                 ></cw-game-screen>
             `;
+            return game;
         }
-        return html`
+        const menu = html`
+            ${launcher}
             <cw-start-screen
                 .highScore=${this.highScore}
                 @start-run=${this.onStart}
                 @open-guide=${this.onOpenGuide}
             ></cw-start-screen>
         `;
+        return menu;
     }
 }
 
