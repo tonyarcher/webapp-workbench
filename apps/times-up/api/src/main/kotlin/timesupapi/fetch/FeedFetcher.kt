@@ -6,6 +6,8 @@ data class FetchResult(
     val lastModified: String? = null,
     val finalUrl: String? = null,
     val movedPermanently: Boolean = false,
+    /** Server-requested minimum wait before the next attempt (429/503). */
+    val retryAfterSeconds: Long? = null,
 )
 
 interface FeedFetcher {

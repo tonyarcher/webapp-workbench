@@ -49,6 +49,8 @@ internal fun ArticleEntity.sameExcerpt(other: ArticleEntity): Boolean {
 }
 
 private const val NOT_MODIFIED = 304
+private const val TOO_MANY_REQUESTS = 429
+private const val SERVICE_UNAVAILABLE = 503
 private const val SCRAPE_KIND = "scrape"
 private const val BROWSER_KIND = "browser"
 private const val AP_KIND = "activitypub"
@@ -115,7 +117,15 @@ class IngestService(
             val result = fetcher.fetch(feed.xmlUrl, meta.first, meta.second)
             val movedToUrl = movedFeedUrl(result.movedPermanently, result.finalUrl, feed.xmlUrl)
             transactions.executeWithoutResult {
-                applyResult(feed, result.status, result.text, result.etag, result.lastModified, movedToUrl)
+                applyResult(
+                    feed,
+                    result.status,
+                    result.text,
+                    result.etag,
+                    result.lastModified,
+                    movedToUrl,
+                    result.retryAfterSeconds,
+                )
             }
         } catch (@Suppress("TooGenericExceptionCaught") err: Exception) {
             sync.saveError(
@@ -197,7 +207,12 @@ class IngestService(
         etag: String?,
         lastModified: String?,
         movedToUrl: String?,
+        retryAfterSeconds: Long? = null,
     ) {
+        if (status == TOO_MANY_REQUESTS || status == SERVICE_UNAVAILABLE) {
+            sync.saveError(feed.id!!, "HTTP $status", retryAfterSeconds)
+            return
+        }
         if (status == NOT_MODIFIED) {
             sync.saveNotModified(feed.id!!, etag, lastModified, movedToUrl)
             return

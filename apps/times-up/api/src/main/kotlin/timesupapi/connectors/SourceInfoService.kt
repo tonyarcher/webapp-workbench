@@ -35,6 +35,8 @@ class SourceInfoService(
             sourceKind = feed.sourceKind,
             lastRunAt = sync?.lastFetchedAt,
             lastError = sync?.lastError,
+            nextAttemptAt = sync?.nextAttemptAt,
+            consecutiveFailures = sync?.consecutiveFailures ?: 0,
             capabilities = registry.getOrNull(connectorId)?.capabilities
                 ?: ConnectorCapabilities(bestEffort = true),
         )
