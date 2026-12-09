@@ -49,16 +49,21 @@ internal fun truncatedHtml(item: ParsedItem): String {
 
 private fun applyProvenance(entity: ArticleEntity, feed: FeedEntity, norm: String?, link: String?) {
     val scrape = isScrapeFeed(feed.sourceKind)
-    entity.sourceKind = when (feed.sourceKind) {
-        "activitypub" -> "activitypub"
-        "atprotocol" -> "atprotocol"
-        "reddit" -> "reddit"
-        "youtube" -> "youtube"
-        else -> if (scrape) "scrape" else "rss"
-    }
+    entity.sourceKind = provenanceKind(feed.sourceKind, scrape)
     entity.connectorId = feed.connectorId ?: feed.sourceKind
     entity.connectorVersion = feed.connectorVersion ?: "1"
     entity.canonicalUrl = norm
     entity.sourceUrl = link
-    entity.fetchMode = if (scrape) "scrape" else "poll"
+    entity.fetchMode = fetchModeOf(feed.sourceKind, scrape)
+}
+
+private fun provenanceKind(kind: String, scrape: Boolean): String = when (kind) {
+    "activitypub", "atprotocol", "reddit", "youtube", "newsletter" -> kind
+    else -> if (scrape) "scrape" else "rss"
+}
+
+private fun fetchModeOf(kind: String, scrape: Boolean): String = when {
+    scrape -> "scrape"
+    kind == "newsletter" -> "inbound"
+    else -> "poll"
 }

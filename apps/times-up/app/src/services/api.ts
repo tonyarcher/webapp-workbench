@@ -32,6 +32,8 @@ export type {
     AtprotocolResolveResult,
     RedditResolveResult,
     YoutubeResolveResult,
+    NewsletterAddressResult,
+    NewsletterSenderResult,
     DiscoveredFeed,
     DiscoveryResult,
     ScrapeCandidate,

@@ -30,6 +30,17 @@ function fail(host: ScrapeHost, message: string): void {
     host.scrapeStatusError = true;
 }
 
+/** Close the watched-page form and clear every panel field it owns. */
+export function cancelScrapePanel(host: ScrapeHost): void {
+    host.scrapeOpen = false;
+    host.scrapeStatus = '';
+    host.scrapeCandidates = [];
+    host.scrapeSelected = [];
+    host.scrapePreview = null;
+    host.scrapeStrategyId = '';
+    host.scrapeBrowser = false;
+}
+
 /** Open the watched-page form with a clean status and candidate list. */
 export function openScrapePanel(host: ScrapeHost): void {
     host.scrapeOpen = true;

@@ -68,6 +68,8 @@ class SecurityConfig(private val env: Environment) {
             authorizeHttpRequests {
                 PUBLIC_GET_ROUTES.forEach { authorize(HttpMethod.GET, it, permitAll) }
                 authorize(HttpMethod.POST, "/websub/callback/**", permitAll)
+                // Newsletter inbound: tokenized per-user capability (timesupapi.newsletter).
+                authorize(HttpMethod.POST, "/newsletter/inbound/**", permitAll)
                 permitUsage(usageRequiresAuth())
                 if (swaggerEnabledFromEnv(env)) {
                     swaggerDocPaths().forEach { authorize(HttpMethod.GET, it, permitAll) }

@@ -17,8 +17,15 @@ import {
     resolveReddit as resolveRedditHost,
     followReddit as followRedditHost,
 } from './settings-general-activitypub';
+import {
+    approveNewsletterSender as approveNewsletterSenderHost,
+    blockNewsletterSender as blockNewsletterSenderHost,
+    disableNewsletter as disableNewsletterHost,
+    loadNewsletter as loadNewsletterHost,
+    regenerateNewsletter as regenerateNewsletterHost,
+} from './settings-general-newsletter';
 import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
-import { flushUsageNow, loadUsageEnabled, recordUsage, saveUsageEnabled } from '../../services/storage/usage';
+import { loadUsageEnabled, recordUsage } from '../../services/storage/usage';
 import {
     notificationState as readNotificationState,
     type NotificationState,
@@ -35,29 +42,40 @@ import {
     buildNotificationsSection,
     disableWebPushNowImpl,
     enableWebPushNowImpl,
+    refreshNotificationStateImpl,
     refreshWebPushStateImpl,
     runInstallApp as runInstallAppHost,
     sendTestNotificationImpl,
+    setBadgeEnabledImpl,
+    setBriefingScheduleImpl,
+    setNotificationsEnabledImpl,
+    setQuietHoursImpl,
+    setUsageEnabledImpl,
 } from './settings-general-notifications';
-import { loadQuietHours, saveQuietHours, type QuietHours } from '../../services/alerts/quiet-hours';
-import {
-    loadBriefingSchedule,
-    saveBriefingSchedule,
-    type BriefingSchedule,
-} from '../../services/brief/briefing-schedule';
-import { badgeEnabled, refreshAppBadge, saveBadgeEnabled } from '../../services/alerts/app-badge';
-import { loadNotificationsEnabled, saveNotificationsEnabled } from '../../services/alerts/notifications';
+import { loadQuietHours, type QuietHours } from '../../services/alerts/quiet-hours';
+import { loadBriefingSchedule, type BriefingSchedule } from '../../services/brief/briefing-schedule';
+import { badgeEnabled } from '../../services/alerts/app-badge';
+import { loadNotificationsEnabled } from '../../services/alerts/notifications';
 import type {
     ActorResolveResult,
     AtprotocolResolveResult,
     DiscoveredFeed,
     RedditResolveResult,
+    NewsletterAddressResult,
+    NewsletterSenderResult,
     YoutubeResolveResult,
     ScrapeCandidate,
     ScrapePreview,
 } from '../../services/api';
 import type { ShareTarget } from '../../services/export/share';
-import { chooseStrategy, followPage, openScrapePanel, previewPage, toggleCandidate } from './settings-general-scrape';
+import {
+    cancelScrapePanel,
+    chooseStrategy,
+    followPage,
+    openScrapePanel,
+    previewPage,
+    toggleCandidate,
+} from './settings-general-scrape';
 import {
     cancelAdd,
     exportFile,
@@ -142,6 +160,11 @@ export class SettingsGeneral extends HTMLElement {
     declare rdStatus: string;
     declare rdStatusError: boolean;
     declare rdSource: RedditResolveResult | null;
+    declare nlBusy: boolean;
+    declare nlStatus: string;
+    declare nlStatusError: boolean;
+    declare nlAddress: NewsletterAddressResult | null;
+    declare nlSenders: NewsletterSenderResult[];
     declare notificationState: NotificationState;
     declare notificationStatus: string;
     declare notificationStatusError: boolean;
@@ -208,6 +231,11 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'rdStatus', '');
         defineReactive(this, 'rdStatusError', false);
         defineReactive(this, 'rdSource', null as RedditResolveResult | null);
+        defineReactive(this, 'nlBusy', false);
+        defineReactive(this, 'nlStatus', '');
+        defineReactive(this, 'nlStatusError', false);
+        defineReactive(this, 'nlAddress', null as NewsletterAddressResult | null);
+        defineReactive(this, 'nlSenders', [] as NewsletterSenderResult[]);
         defineReactive(this, 'notificationState', 'unsupported' as NotificationState);
         defineReactive(this, 'notificationStatus', '');
         defineReactive(this, 'notificationStatusError', false);
@@ -376,11 +404,7 @@ export class SettingsGeneral extends HTMLElement {
         this.showHistory = !this.showHistory;
     };
 
-    setUsageEnabled = (enabled: boolean): void => {
-        this.usageEnabled = enabled;
-        saveUsageEnabled(enabled);
-        if (enabled) void flushUsageNow();
-    };
+    setUsageEnabled = (enabled: boolean): void => setUsageEnabledImpl(this, enabled);
 
     requestNotifications = (): void => {
         void this.askForNotifications();
@@ -420,50 +444,24 @@ export class SettingsGeneral extends HTMLElement {
     }
 
     /** Browsers cannot re-prompt after a denial; re-read the state instead. */
-    refreshNotificationState = (): void => {
-        this.notificationState = readNotificationState();
-        this.notificationStatus =
-            this.notificationState === 'denied'
-                ? "Still blocked. Allow notifications in this browser's site settings."
-                : '';
-        this.notificationStatusError = this.notificationState === 'denied';
-    };
+    refreshNotificationState = (): void => refreshNotificationStateImpl(this);
 
     /** The shared preference F1 alerts and K4 briefings read before notifying. */
-    setQuietHours = (next: QuietHours): void => {
-        this.quietHours = next;
-        saveQuietHours(next);
-    };
+    setQuietHours = (next: QuietHours): void => setQuietHoursImpl(this, next);
 
     /** K4 scheduled briefings: opt-in morning/evening slots in the reader's zone. */
-    setBriefingSchedule = (next: BriefingSchedule): void => {
-        this.briefingSchedule = next;
-        saveBriefingSchedule(next);
-    };
+    setBriefingSchedule = (next: BriefingSchedule): void => setBriefingScheduleImpl(this, next);
 
-    setBadgeEnabled = (enabled: boolean): void => {
-        this.badgeEnabled = enabled;
-        saveBadgeEnabled(enabled);
-        refreshAppBadge();
-    };
+    setBadgeEnabled = (enabled: boolean): void => setBadgeEnabledImpl(this, enabled);
 
-    setNotificationsEnabled = (enabled: boolean): void => {
-        this.notificationsEnabled = enabled;
-        saveNotificationsEnabled(enabled);
-    };
+    setNotificationsEnabled = (enabled: boolean): void => setNotificationsEnabledImpl(this, enabled);
 
     installApp = (): void => void runInstallAppHost(this);
 
     openScrape = (): void => openScrapePanel(this);
 
     cancelScrape = (): void => {
-        this.scrapeOpen = false;
-        this.scrapeStatus = '';
-        this.scrapeCandidates = [];
-        this.scrapeSelected = [];
-        this.scrapePreview = null;
-        this.scrapeStrategyId = '';
-        this.scrapeBrowser = false;
+        cancelScrapePanel(this);
         this.scrapeUrlDraft = null;
         this.scrapeSelectorDraft = null;
     };
@@ -490,6 +488,11 @@ export class SettingsGeneral extends HTMLElement {
     followYoutube = (): void => void followYoutubeHost(this);
     resolveReddit = (): void => void resolveRedditHost(this);
     followReddit = (): void => void followRedditHost(this);
+    loadNewsletter = (): void => void loadNewsletterHost(this);
+    regenerateNewsletter = (): void => void regenerateNewsletterHost(this);
+    disableNewsletter = (): void => void disableNewsletterHost(this);
+    approveNewsletterSender = (id: string): void => void approveNewsletterSenderHost(this, id);
+    blockNewsletterSender = (id: string): void => void blockNewsletterSenderHost(this, id);
 
     discoverSite = (): void => void discoverSiteHost(this);
 

@@ -90,6 +90,11 @@ class IngestService(
             atprotocol.ingest(feed)
             return
         }
+        if (feed.sourceKind == "newsletter") {
+            // Synthetic per-sender feeds have no URL to poll; mail arrives
+            // through the newsletter inbound endpoint only.
+            return
+        }
         if (feed.sourceKind == REDDIT_KIND) {
             reddit.ingest(feed)
             return

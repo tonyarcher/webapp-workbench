@@ -21,7 +21,11 @@ export interface PushPanelHost {
 
 import type { NotificationState } from '../../services/alerts/notifications';
 import { installAvailable, isInstalled, promptInstall } from '../../services/platform/pwa-install';
-import { formatMinute, parseTimeValue, type QuietHours } from '../../services/alerts/quiet-hours';
+import { formatMinute, parseTimeValue, saveQuietHours, type QuietHours } from '../../services/alerts/quiet-hours';
+import { saveBriefingSchedule } from '../../services/brief/briefing-schedule';
+import { refreshAppBadge, saveBadgeEnabled } from '../../services/alerts/app-badge';
+import { saveNotificationsEnabled } from '../../services/alerts/notifications';
+import { flushUsageNow, saveUsageEnabled } from '../../services/storage/usage';
 import type { BriefingSchedule } from '../../services/brief/briefing-schedule';
 import { button, checkboxField, el, hint, section, setFocusKey, statusLine, timeField } from './settings-general-dom';
 
@@ -305,4 +309,46 @@ export async function runInstallApp(host: SettingsGeneralNotificationsHost): Pro
         host.notificationStatus = 'Install could not start.';
         host.notificationStatusError = true;
     }
+}
+
+/** Re-read the permission state after an external change (denial included). */
+export function refreshNotificationStateImpl(host: PushPanelHost): void {
+    host.notificationState = readNotificationState();
+    host.notificationStatus =
+        host.notificationState === 'denied'
+            ? "Still blocked. Allow notifications in this browser's site settings."
+            : '';
+    host.notificationStatusError = host.notificationState === 'denied';
+}
+
+export function setQuietHoursImpl(host: SettingsGeneralNotificationsHost, next: QuietHours): void {
+    host.quietHours = next;
+    saveQuietHours(next);
+}
+
+export function setBriefingScheduleImpl(host: SettingsGeneralNotificationsHost, next: BriefingSchedule): void {
+    host.briefingSchedule = next;
+    saveBriefingSchedule(next);
+}
+
+export function setBadgeEnabledImpl(host: SettingsGeneralNotificationsHost, enabled: boolean): void {
+    host.badgeEnabled = enabled;
+    saveBadgeEnabled(enabled);
+    refreshAppBadge();
+}
+
+export function setNotificationsEnabledImpl(host: SettingsGeneralNotificationsHost, enabled: boolean): void {
+    host.notificationsEnabled = enabled;
+    saveNotificationsEnabled(enabled);
+}
+
+/** Usage host surface for the opt-in toggle. */
+export interface UsagePanelHost {
+    usageEnabled: boolean;
+}
+
+export function setUsageEnabledImpl(host: UsagePanelHost, enabled: boolean): void {
+    host.usageEnabled = enabled;
+    saveUsageEnabled(enabled);
+    if (enabled) void flushUsageNow();
 }

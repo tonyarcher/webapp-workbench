@@ -104,6 +104,22 @@ export interface FeedPreviewJson {
 }
 
 /** Discovering a feed behind a page, and previewing what a source yields. */
+export interface NewsletterAddressResult {
+    enabled: boolean;
+    inboundPath?: string | null;
+    token?: string | null;
+    pendingCount: number;
+}
+
+export interface NewsletterSenderResult {
+    id: string;
+    email: string;
+    displayName?: string | null;
+    status: string;
+    firstSeenAt: string;
+    lastSeenAt: string;
+}
+
 export class SourcesApi extends ApiDomain {
     previewFeed(url: string): Promise<FeedPreviewJson> {
         return this.post('/feeds/preview', { url });
@@ -164,6 +180,30 @@ export class SourcesApi extends ApiDomain {
 
     followYoutube(input: string): Promise<Feed> {
         return this.post('/sources/youtube', { input });
+    }
+
+    newsletterAddress(): Promise<NewsletterAddressResult> {
+        return this.get('/newsletter/address');
+    }
+
+    regenerateNewsletterAddress(): Promise<NewsletterAddressResult> {
+        return this.post('/newsletter/address/regenerate', {});
+    }
+
+    disableNewsletterAddress(): Promise<void> {
+        return this.post('/newsletter/address/disable', {});
+    }
+
+    newsletterSenders(): Promise<NewsletterSenderResult[]> {
+        return this.get('/newsletter/senders');
+    }
+
+    approveNewsletterSender(id: string): Promise<void> {
+        return this.post(`/newsletter/senders/${id}/approve`, {});
+    }
+
+    blockNewsletterSender(id: string): Promise<void> {
+        return this.post(`/newsletter/senders/${id}/block`, {});
     }
 }
 

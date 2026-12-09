@@ -4,6 +4,8 @@ import type {
     AtprotocolResolveResult,
     DiscoveredFeed,
     RedditResolveResult,
+    NewsletterAddressResult,
+    NewsletterSenderResult,
     YoutubeResolveResult,
     ScrapeCandidate,
     ScrapePreview,
@@ -75,6 +77,11 @@ export interface SettingsGeneralSectionsHost {
     rdStatus: string;
     rdStatusError: boolean;
     rdSource: RedditResolveResult | null;
+    nlBusy: boolean;
+    nlStatus: string;
+    nlStatusError: boolean;
+    nlAddress: NewsletterAddressResult | null;
+    nlSenders: NewsletterSenderResult[];
     onThemeClick: (event: Event) => void;
     setReaderMode: (mode: ReaderMode) => void;
     toggleShareTarget: (target: ShareTarget, checked: boolean) => void;
@@ -110,6 +117,11 @@ export interface SettingsGeneralSectionsHost {
     followYoutube: () => void;
     resolveReddit: () => void;
     followReddit: () => void;
+    loadNewsletter: () => void;
+    regenerateNewsletter: () => void;
+    disableNewsletter: () => void;
+    approveNewsletterSender: (id: string) => void;
+    blockNewsletterSender: (id: string) => void;
 }
 
 const THEMES: Array<{ value: Theme; label: string }> = [

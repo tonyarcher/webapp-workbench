@@ -8,6 +8,7 @@ import {
 import { invalidateLibrary } from '../../packages/data/query';
 import { feedsApi, sourcesApi } from '../../services/api';
 import { activityPubForm, atprotocolForm, redditForm, youtubeForm } from './settings-general-activitypub-form';
+import { newsletterForm } from './settings-general-newsletter';
 import { button, el, statusLine } from './settings-general-dom';
 import type { SettingsGeneralSectionsHost } from './settings-general-sections';
 
@@ -137,5 +138,6 @@ export function discoverForm(host: SettingsGeneralSectionsHost): HTMLElement {
     form.appendChild(atprotocolForm(host));
     form.appendChild(youtubeForm(host));
     form.appendChild(redditForm(host));
+    form.appendChild(newsletterForm(host));
     return form;
 }
