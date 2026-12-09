@@ -50,6 +50,7 @@ class S3SupportTest {
             assertTrue(block.contains("proxy_set_header Host www.tiktok.com;"), block)
             assertTrue(block.contains("proxy_ssl_name www.tiktok.com;"), block)
             assertTrue(block.contains("proxy_http_version 1.1;"), block)
+            assertTrue(block.contains("proxy_buffer_size 32k;"), block)
         }
     }
 
