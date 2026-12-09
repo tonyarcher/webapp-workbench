@@ -46,6 +46,10 @@ class S3SupportTest {
             assertTrue(block.contains("set \$upstream_meta https://www.tiktok.com;"), block)
             assertTrue(block.contains("proxy_pass \$upstream_meta/@x/video/\$1;"), block)
             assertTrue(block.contains("proxy_ssl_server_name on;"), block)
+            // Variable proxy_pass sends no usable Host/SNI by itself; TikTok's edge 502s without them.
+            assertTrue(block.contains("proxy_set_header Host www.tiktok.com;"), block)
+            assertTrue(block.contains("proxy_ssl_name www.tiktok.com;"), block)
+            assertTrue(block.contains("proxy_http_version 1.1;"), block)
         }
     }
 
