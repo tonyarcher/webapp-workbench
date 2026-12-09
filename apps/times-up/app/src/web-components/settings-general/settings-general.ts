@@ -1,9 +1,17 @@
 import { applyTheme, getTheme, type Theme } from '../../packages/core/theme';
 import { applyReaderMode, loadReaderMode, saveReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
-import { discoverSite as discoverSiteHost, subscribeToFeed as subscribeToFeedHost } from './settings-general-discovery';
+import {
+    discoverSite as discoverSiteHost,
+    resetFinderState,
+    subscribeToFeed as subscribeToFeedHost,
+} from './settings-general-discovery';
 import {
     resolveActivityPub as resolveActivityPubHost,
     followActivityPub as followActivityPubHost,
+} from './settings-general-activitypub';
+import {
+    resolveAtprotocol as resolveAtprotocolHost,
+    followAtprotocol as followAtprotocolHost,
 } from './settings-general-activitypub';
 import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
 import { flushUsageNow, loadUsageEnabled, recordUsage, saveUsageEnabled } from '../../services/storage/usage';
@@ -35,7 +43,13 @@ import {
 import { badgeEnabled, refreshAppBadge, saveBadgeEnabled } from '../../services/alerts/app-badge';
 import { loadNotificationsEnabled, saveNotificationsEnabled } from '../../services/alerts/notifications';
 import { promptInstall } from '../../services/platform/pwa-install';
-import type { ActorResolveResult, DiscoveredFeed, ScrapeCandidate, ScrapePreview } from '../../services/api';
+import type {
+    ActorResolveResult,
+    AtprotocolResolveResult,
+    DiscoveredFeed,
+    ScrapeCandidate,
+    ScrapePreview,
+} from '../../services/api';
 import type { ShareTarget } from '../../services/export/share';
 import { chooseStrategy, followPage, previewPage, toggleCandidate } from './settings-general-scrape';
 import {
@@ -110,6 +124,10 @@ export class SettingsGeneral extends HTMLElement {
     declare apStatus: string;
     declare apStatusError: boolean;
     declare apActor: ActorResolveResult | null;
+    declare atpBusy: boolean;
+    declare atpStatus: string;
+    declare atpStatusError: boolean;
+    declare atpActor: AtprotocolResolveResult | null;
     declare notificationState: NotificationState;
     declare notificationStatus: string;
     declare notificationStatusError: boolean;
@@ -164,6 +182,10 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'apStatus', '');
         defineReactive(this, 'apStatusError', false);
         defineReactive(this, 'apActor', null as ActorResolveResult | null);
+        defineReactive(this, 'atpBusy', false);
+        defineReactive(this, 'atpStatus', '');
+        defineReactive(this, 'atpStatusError', false);
+        defineReactive(this, 'atpActor', null as AtprotocolResolveResult | null);
         defineReactive(this, 'notificationState', 'unsupported' as NotificationState);
         defineReactive(this, 'notificationStatus', '');
         defineReactive(this, 'notificationStatusError', false);
@@ -451,33 +473,23 @@ export class SettingsGeneral extends HTMLElement {
 
     openDiscover = (): void => {
         this.discoverOpen = true;
-        this.discoverStatus = '';
-        this.discovered = [];
-        this.apActor = null;
-        this.apStatus = '';
-        this.apStatusError = false;
+        resetFinderState(this);
     };
 
     cancelDiscover = (): void => {
         this.discoverOpen = false;
-        this.discoverStatus = '';
-        this.discovered = [];
-        this.apActor = null;
-        this.apStatus = '';
-        this.apStatusError = false;
+        resetFinderState(this);
     };
 
-    resolveActivityPub = (): void => {
-        void resolveActivityPubHost(this);
-    };
+    resolveActivityPub = (): void => void resolveActivityPubHost(this);
 
-    followActivityPub = (): void => {
-        void followActivityPubHost(this);
-    };
+    followActivityPub = (): void => void followActivityPubHost(this);
 
-    discoverSite = (): void => {
-        void discoverSiteHost(this);
-    };
+    resolveAtprotocol = (): void => void resolveAtprotocolHost(this);
+
+    followAtprotocol = (): void => void followAtprotocolHost(this);
+
+    discoverSite = (): void => void discoverSiteHost(this);
 
     subscribeToFeed = (feed: DiscoveredFeed): void => {
         void subscribeToFeedHost(this, feed);

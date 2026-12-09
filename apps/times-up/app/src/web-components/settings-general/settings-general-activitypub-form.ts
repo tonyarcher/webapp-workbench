@@ -19,3 +19,22 @@ export function activityPubForm(host: SettingsGeneralSectionsHost): HTMLElement 
     if (host.apStatus) row.append(statusLine(host.apStatus, host.apStatusError));
     return row;
 }
+
+export function atprotocolForm(host: SettingsGeneralSectionsHost): HTMLElement {
+    const row = el('div', 'atprotocol-form');
+    const handle = el('input');
+    handle.type = 'text';
+    handle.placeholder = '@alice.bsky.social';
+    handle.setAttribute('data-atp-handle', '');
+    handle.setAttribute('aria-label', 'Bluesky (AT Protocol) handle');
+    const resolve = button('btn', 'Resolve', () => void host.resolveAtprotocol());
+    resolve.disabled = host.atpBusy;
+    row.append(handle, resolve);
+    if (host.atpActor) {
+        const follow = button('btn primary', 'Follow', () => void host.followAtprotocol());
+        follow.disabled = host.atpBusy;
+        row.appendChild(follow);
+    }
+    if (host.atpStatus) row.append(statusLine(host.atpStatus, host.atpStatusError));
+    return row;
+}

@@ -67,6 +67,14 @@ export interface ActorResolveResult {
     iconUrl?: string | null;
 }
 
+export interface AtprotocolResolveResult {
+    did: string;
+    handle: string;
+    name: string;
+    url: string;
+    avatarUrl?: string | null;
+}
+
 export interface FeedPreviewJson {
     url: string;
     title: string;
@@ -114,6 +122,14 @@ export class SourcesApi extends ApiDomain {
 
     followActivityPub(handle: string): Promise<Feed> {
         return this.post('/sources/activitypub', { handle });
+    }
+
+    resolveAtprotocol(handle: string): Promise<AtprotocolResolveResult> {
+        return this.post('/sources/atprotocol/resolve', { handle });
+    }
+
+    followAtprotocol(handle: string): Promise<Feed> {
+        return this.post('/sources/atprotocol', { handle });
     }
 }
 

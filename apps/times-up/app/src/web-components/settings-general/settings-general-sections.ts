@@ -1,5 +1,11 @@
 import { ALL_SHARE_TARGETS } from '../../services/export/share-settings';
-import type { ActorResolveResult, DiscoveredFeed, ScrapeCandidate, ScrapePreview } from '../../services/api';
+import type {
+    ActorResolveResult,
+    AtprotocolResolveResult,
+    DiscoveredFeed,
+    ScrapeCandidate,
+    ScrapePreview,
+} from '../../services/api';
 import type { ExportFormat } from './settings-general-feeds';
 import '../scrape-preview/scrape-preview';
 import type { ReaderFont, ReaderLine, ReaderMode, ReaderSize, ReaderWidth } from '../../services/reading/reader-mode';
@@ -7,6 +13,7 @@ import type { ShareTarget } from '../../services/export/share';
 import type { Theme } from '../../packages/core/theme';
 import { APP_COMMIT, APP_VERSION, BUILD_TIME, VERSION_HISTORY } from '../../generated/version-history';
 import { activityPubForm } from './settings-general-activitypub-form';
+import { atprotocolForm } from './settings-general-activitypub-form';
 import { loadUsageCounts, usageFeatureLabel, USAGE_FEATURES, type UsageFeature } from '../../services/storage/usage';
 import { parseTrends } from '../../services/storage/trends';
 import { authedFetch } from '../../services/api/api-client';
@@ -55,6 +62,10 @@ export interface SettingsGeneralSectionsHost {
     apStatus: string;
     apStatusError: boolean;
     apActor: ActorResolveResult | null;
+    atpBusy: boolean;
+    atpStatus: string;
+    atpStatusError: boolean;
+    atpActor: AtprotocolResolveResult | null;
     onThemeClick: (event: Event) => void;
     setReaderMode: (mode: ReaderMode) => void;
     toggleShareTarget: (target: ShareTarget, checked: boolean) => void;
@@ -84,6 +95,8 @@ export interface SettingsGeneralSectionsHost {
     subscribeToFeed: (feed: DiscoveredFeed) => void;
     resolveActivityPub: () => void;
     followActivityPub: () => void;
+    resolveAtprotocol: () => void;
+    followAtprotocol: () => void;
 }
 
 const THEMES: Array<{ value: Theme; label: string }> = [
@@ -337,6 +350,7 @@ function discoverForm(host: SettingsGeneralSectionsHost): HTMLElement {
     if (host.discoverStatus) form.append(statusLine(host.discoverStatus, host.discoverStatusError));
     if (host.discovered.length) form.appendChild(discoveredList(host));
     form.appendChild(activityPubForm(host));
+    form.appendChild(atprotocolForm(host));
     return form;
 }
 

@@ -29,6 +29,7 @@ export type { FeedDuplicateFeedJson, FeedDuplicateGroupJson, FeedMergeJson } fro
 export type { FeedPreviewItemJson, FeedPreviewJson } from './api/feeds/api-sources';
 export type {
     ActorResolveResult,
+    AtprotocolResolveResult,
     DiscoveredFeed,
     DiscoveryResult,
     ScrapeCandidate,

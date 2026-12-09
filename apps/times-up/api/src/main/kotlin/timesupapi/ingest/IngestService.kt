@@ -10,6 +10,7 @@ import timesupapi.articles.ARTICLE_EXCERPT_CACHE
 import timesupapi.articles.ArticleEntity
 import timesupapi.articles.ArticleMaintenanceRepo
 import timesupapi.articles.ArticleRepo
+import timesupapi.atprotocol.AtprotocolIngestService
 import timesupapi.feeds.FeedEntity
 import timesupapi.feeds.FeedRepo
 import timesupapi.feeds.ParsedItem
@@ -50,6 +51,7 @@ private const val NOT_MODIFIED = 304
 private const val SCRAPE_KIND = "scrape"
 private const val BROWSER_KIND = "browser"
 private const val AP_KIND = "activitypub"
+private const val ATP_KIND = "atprotocol"
 private const val MAX_SCRAPE_ITEMS = 50
 
 /** Browser-rendered feeds persist through the same scrape path, server-side included. */
@@ -72,12 +74,17 @@ class IngestService(
     private val transactions: TransactionTemplate,
     private val websub: WebsubDiscoveryService,
     private val activity: ActivityPubIngestService,
+    private val atprotocol: AtprotocolIngestService,
 ) {
     @CacheEvict(cacheNames = [ARTICLE_EXCERPT_CACHE], allEntries = true)
     fun fetchAndIngest(feedId: UUID) {
         val feed = feeds.findById(feedId).orElse(null) ?: return
         if (feed.sourceKind == AP_KIND) {
             activity.ingest(feed)
+            return
+        }
+        if (feed.sourceKind == ATP_KIND) {
+            atprotocol.ingest(feed)
             return
         }
         if (isScrapeFeed(feed.sourceKind)) {

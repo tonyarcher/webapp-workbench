@@ -39,16 +39,27 @@ class PublicDnsResolver(
         val key = host.lowercase().removePrefix("[").removeSuffix("]")
         val nowMs = now()
         pinned[key]?.takeIf { it.expiresAt > nowMs }?.let { return it.addresses }
-        val addresses = timedResolve(key)
-        require(
-            addresses.isNotEmpty() &&
-                (allowLocal || addresses.none { unsafeAddress(it) }),
-        ) {
-            "Refusing to fetch a private address"
+        val future = inFlight.computeIfAbsent(key) {
+            CompletableFuture.supplyAsync({ resolve(key).toList() }, dnsPool)
         }
-        val entry = Pinned(addresses, nowMs + PIN_MS)
-        pinned[key] = entry
-        return entry.addresses
+        try {
+            val addresses = joinFuture(future)
+            require(
+                addresses.isNotEmpty() &&
+                    (allowLocal || addresses.none { unsafeAddress(it) }),
+            ) {
+                "Refusing to fetch a private address"
+            }
+            // Pin BEFORE removing the in-flight entry (in finally): a latecomer
+            // then always sees either the shared future or the pin, never a
+            // window where a second resolution starts. Removal via async
+            // whenComplete lagged behind join() and defeated the pin TTL.
+            val entry = Pinned(addresses, nowMs + PIN_MS)
+            pinned[key] = entry
+            return entry.addresses
+        } finally {
+            inFlight.remove(key, future)
+        }
     }
 
     /**
@@ -57,24 +68,14 @@ class PublicDnsResolver(
      * run on an isolated daemon pool so a stall can never exhaust the shared
      * pool, and concurrent lookups for one host share a single resolution.
      */
-    private fun timedResolve(host: String): List<InetAddress> {
-        val future = inFlight.computeIfAbsent(host) { key ->
-            CompletableFuture.supplyAsync({ resolve(key).toList() }, dnsPool)
-        }
-        try {
-            return future.orTimeout(LOOKUP_TIMEOUT_MS, TimeUnit.MILLISECONDS).join()
-        } catch (err: CompletionException) {
-            // IO failures (like UnknownHostException) keep their shape so
-            // callers report them precisely; anything else is a stuck lookup.
-            throw when (val cause = err.cause) {
-                is IOException -> cause
-                else -> java.net.SocketTimeoutException("DNS lookup timed out").also { it.initCause(err) }
-            }
-        } finally {
-            // Synchronous removal: the next lookup must re-resolve after expiry
-            // instead of re-joining this completed future (removal via async
-            // whenComplete lagged behind join() and defeated the pin TTL).
-            inFlight.remove(host, future)
+    private fun joinFuture(future: CompletableFuture<List<InetAddress>>): List<InetAddress> = try {
+        future.orTimeout(LOOKUP_TIMEOUT_MS, TimeUnit.MILLISECONDS).join()
+    } catch (err: CompletionException) {
+        // IO failures (like UnknownHostException) keep their shape so callers
+        // report them precisely; anything else is a stuck lookup.
+        throw when (val cause = err.cause) {
+            is IOException -> cause
+            else -> java.net.SocketTimeoutException("DNS lookup timed out").also { it.initCause(err) }
         }
     }
 

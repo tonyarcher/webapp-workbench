@@ -1,4 +1,4 @@
-import { type DiscoveredFeed } from '../../services/api';
+import { type ActorResolveResult, type AtprotocolResolveResult, type DiscoveredFeed } from '../../services/api';
 import { invalidateLibrary } from '../../packages/data/query';
 import { feedsApi, sourcesApi } from '../../services/api';
 
@@ -12,6 +12,27 @@ export interface DiscoveryHost {
     statusError: boolean;
     shadowRoot: ShadowRoot | null;
     cancelDiscover: () => void;
+}
+
+/** Finder state across discover/ActivityPub/AT Protocol rows, reset on open and cancel. */
+export interface FinderResetHost extends DiscoveryHost {
+    apActor: ActorResolveResult | null;
+    apStatus: string;
+    apStatusError: boolean;
+    atpActor: AtprotocolResolveResult | null;
+    atpStatus: string;
+    atpStatusError: boolean;
+}
+
+export function resetFinderState(host: FinderResetHost): void {
+    host.discoverStatus = '';
+    host.discovered = [];
+    host.apActor = null;
+    host.apStatus = '';
+    host.apStatusError = false;
+    host.atpActor = null;
+    host.atpStatus = '';
+    host.atpStatusError = false;
 }
 
 function siteUrl(host: DiscoveryHost): string {

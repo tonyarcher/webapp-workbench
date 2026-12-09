@@ -51,6 +51,7 @@ private fun applyProvenance(entity: ArticleEntity, feed: FeedEntity, norm: Strin
     val scrape = isScrapeFeed(feed.sourceKind)
     entity.sourceKind = when (feed.sourceKind) {
         "activitypub" -> "activitypub"
+        "atprotocol" -> "atprotocol"
         else -> if (scrape) "scrape" else "rss"
     }
     entity.connectorId = feed.connectorId ?: feed.sourceKind
