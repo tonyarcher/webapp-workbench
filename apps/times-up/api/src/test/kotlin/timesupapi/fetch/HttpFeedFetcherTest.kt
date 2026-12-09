@@ -26,6 +26,52 @@ class HttpFeedFetcherTest {
     }
 
     @Test
+    fun tooManyRequestsReturnsRetryAfterSeconds() {
+        val transport = FakePinnedTransport { _, _ ->
+            fakeResponse(429, headers = mapOf("retry-after" to "120"))
+        }
+        val res = fetcher(transport).fetch("https://example.com/rss")
+        assertEquals(429, res.status)
+        assertEquals(120L, res.retryAfterSeconds)
+    }
+
+    @Test
+    fun serviceUnavailableReturnsRetryAfterHttpDate() {
+        val nowMs = 1_700_000_000_000L
+        val date = java.time.OffsetDateTime.ofInstant(
+            java.time.Instant.ofEpochMilli(nowMs + 90_000),
+            java.time.ZoneOffset.UTC,
+        ).format(java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+        val transport = FakePinnedTransport { _, _ ->
+            fakeResponse(503, headers = mapOf("retry-after" to date))
+        }
+        val fetcher = HttpFeedFetcher(allowLocal = true, transport = transport, nowMs = { nowMs })
+        val res = fetcher.fetch("https://example.com/rss")
+        assertEquals(503, res.status)
+        assertEquals(90L, res.retryAfterSeconds)
+    }
+
+    @Test
+    fun retryAfterInvalidOrCapped() {
+        val invalid = FakePinnedTransport { _, _ -> fakeResponse(429, headers = mapOf("retry-after" to "soon")) }
+        assertEquals(null, fetcher(invalid).fetch("https://example.com/rss").retryAfterSeconds)
+        val huge = FakePinnedTransport { _, _ -> fakeResponse(429, headers = mapOf("retry-after" to "99999999")) }
+        assertEquals(604_800L, fetcher(huge).fetch("https://example.com/rss").retryAfterSeconds)
+        val past = FakePinnedTransport { _, _ ->
+            fakeResponse(429, headers = mapOf("retry-after" to "Wed, 01 Jan 2025 00:00:00 GMT"))
+        }
+        assertEquals(0L, fetcher(past).fetch("https://example.com/rss").retryAfterSeconds)
+    }
+
+    @Test
+    fun tooManyRequestsWithoutHeaderHasNoFloor() {
+        val transport = FakePinnedTransport { _, _ -> fakeResponse(429) }
+        val res = fetcher(transport).fetch("https://example.com/rss")
+        assertEquals(429, res.status)
+        assertEquals(null, res.retryAfterSeconds)
+    }
+
+    @Test
     fun httpErrorThrows() {
         val transport = FakePinnedTransport { _, _ -> fakeResponse(500, "nope".toByteArray()) }
         assertFailsWith<IllegalStateException> { fetcher(transport).fetch("https://example.com/rss") }

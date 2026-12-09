@@ -1,5 +1,6 @@
 package timesupapi.ingest
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.mock
@@ -339,6 +340,17 @@ class IngestServiceTest {
         assertEquals("https://example.com/one", captor.allValues[0].link)
         verify(sync).saveOk(feed.id!!, null, null)
         assertTrue(feed.lastScrapeAt != null)
+    }
+
+    @Test
+    fun retryAfterResultRecordsFlooredError() {
+        val feed = FeedEntity(id = UUID.randomUUID(), xmlUrl = "https://example.com/rss", title = "t")
+        whenever(feeds.findById(feed.id!!)).thenReturn(java.util.Optional.of(feed))
+        whenever(sync.meta(feed.id!!)).thenReturn(null to null)
+        whenever(fetcher.fetch(any(), anyOrNull(), anyOrNull()))
+            .thenReturn(timesupapi.fetch.FetchResult(429, retryAfterSeconds = 120L))
+        ingest.fetchAndIngest(feed.id!!)
+        verify(sync).saveError(feed.id!!, "HTTP 429", 120L)
     }
 
     @Test
