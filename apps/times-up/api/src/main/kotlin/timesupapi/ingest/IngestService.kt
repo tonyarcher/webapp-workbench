@@ -29,6 +29,7 @@ import timesupapi.scrape.ScrapeCandidate
 import timesupapi.scrape.ScrapeExtraction
 import timesupapi.storage.BodyStore
 import timesupapi.storage.GzipTextCodec
+import timesupapi.websub.WebsubDiscoveryService
 import java.time.Instant
 import java.util.UUID
 
@@ -72,6 +73,7 @@ class IngestService(
     private val pages: PageFetcher,
     private val bodyStore: BodyStore,
     private val transactions: TransactionTemplate,
+    private val websub: WebsubDiscoveryService,
 ) {
     @CacheEvict(cacheNames = [ARTICLE_EXCERPT_CACHE], allEntries = true)
     fun fetchAndIngest(feedId: UUID) {
@@ -150,6 +152,7 @@ class IngestService(
     @Transactional
     fun ingestXml(feed: FeedEntity, xml: String) {
         val parsed = parseFeedXml(xml, System.currentTimeMillis())
+        if (parsed.hubUrl != null) websub.recordDiscovery(feed, parsed)
         sync.maybeRename(feed, parsed.title)
         sync.maybeUpdateMeta(feed, parsed.siteUrl, parsed.icon)
         val items = parsed.items.sortedByDescending { it.published }.take(MAX_ARTICLES_PER_FEED)

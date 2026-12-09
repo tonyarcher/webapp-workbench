@@ -6,6 +6,7 @@ import timesupapi.fetch.sendPinnedPost
 
 private const val REQUEST_TIMEOUT_MS: Long = 10_000
 private const val RESPONSE_MAX_BYTES: Int = 65_536
+private const val FORM_CONTENT_TYPE = "application/x-www-form-urlencoded"
 
 /**
  * Pinned-DNS HTTP sender for webhook delivery. The connect goes to a
@@ -29,6 +30,20 @@ class WebhookSender(private val resolver: PublicDnsResolver = PublicDnsResolver(
                 body.toByteArray(Charsets.UTF_8),
                 RESPONSE_MAX_BYTES,
             )
+        return response.status
+    }
+
+    /** Form POST for hub subscribe/unsubscribe: same pinned exchange, no webhook headers. */
+    fun postForm(url: String, body: String): Int {
+        val response = sendPinnedPost(
+            url,
+            resolver,
+            REQUEST_TIMEOUT_MS,
+            emptyMap(),
+            body.toByteArray(Charsets.UTF_8),
+            RESPONSE_MAX_BYTES,
+            FORM_CONTENT_TYPE,
+        )
         return response.status
     }
 }

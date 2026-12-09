@@ -18,7 +18,18 @@ internal object AtomParser : FeedParser {
                     feedEl.childText("icon")
                 },
             ),
+            hubUrl = feedLink(feedEl, "hub"),
+            selfUrl = feedLink(feedEl, "self"),
         )
+    }
+
+    private fun feedLink(feedEl: Element, rel: String): String? {
+        for (link in feedEl.descendants("link")) {
+            if (link.getAttribute("rel") != rel) continue
+            val href = safeHttpUrl(link.getAttribute("href"))
+            if (href != null) return href
+        }
+        return null
     }
 
     private fun siteUrl(feedEl: Element): String? {

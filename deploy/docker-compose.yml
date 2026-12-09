@@ -114,6 +114,10 @@ services:
             # origin and cannot leave a service advertising a stale host. The
             # fallback keeps plain-HTTP localhost working with no .env at all.
             OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
+            # WebSub hub callbacks (P3): hubs must reach /websub/callback/**
+            # through the gateway, so the base carries the /times-up/api prefix
+            # the gateway strips. Blank disables hub subscriptions (polling only).
+            WEBSUB_CALLBACK_BASE_URL: ${WEBSUB_CALLBACK_BASE_URL:-${PUBLIC_ORIGIN:-http://localhost}/times-up/api}
             # Server AI summarization (optional). Empty AI_PROVIDER disables the
             # /ai backend. Secrets stay in the untracked deploy/.env; compose only
             # passes them through at run, never into the image.

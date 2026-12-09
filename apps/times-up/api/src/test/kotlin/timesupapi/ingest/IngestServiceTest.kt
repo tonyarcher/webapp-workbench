@@ -54,7 +54,16 @@ class IngestServiceTest {
     private val pages: PageFetcher = mock()
     private val bodyStore: BodyStore = mock()
     private val ingest = IngestService(
-        feeds, articles, maintenance, sync, pending, fetcher, pages, bodyStore, testTransactionTemplate(),
+        feeds,
+        articles,
+        maintenance,
+        sync,
+        pending,
+        fetcher,
+        pages,
+        bodyStore,
+        testTransactionTemplate(),
+        mock(),
     )
 
     private val rss = """
@@ -340,6 +349,7 @@ class IngestServiceTest {
         pages,
         bodyStore,
         testTransactionTemplate(),
+        mock(),
     )
 
     private fun watchedFeed() = FeedEntity(

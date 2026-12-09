@@ -34,7 +34,16 @@ class IngestServiceBranchTest {
     private val pages: PageFetcher = mock()
     private val bodyStore: BodyStore = mock()
     private val ingest = IngestService(
-        feeds, articles, maintenance, sync, pending, fetcher, pages, bodyStore, testTransactionTemplate(),
+        feeds,
+        articles,
+        maintenance,
+        sync,
+        pending,
+        fetcher,
+        pages,
+        bodyStore,
+        testTransactionTemplate(),
+        mock(),
     )
     private val feedId = UUID.randomUUID()
     private val feed = FeedEntity(id = feedId, xmlUrl = "https://example.com/rss", title = "t")

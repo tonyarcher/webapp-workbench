@@ -34,6 +34,7 @@ Do not put Times Up tables in `user-api`. Do not add Node `pg` here.
   answers `401 {"error":"unauthorized"}`.
 - Data routes require `X-Api-Version: 1`. The probes stay unversioned.
 - `GET /reading/{slug}` is the one unauthenticated, unversioned data exemption besides the probes and shared-board reads: the slug's token is the capability (hashed at rest), and revocation stays authenticated and versioned (`DELETE /reading-page/{slug}`).
+- `GET` and `POST /websub/callback/{feedId}` are unauthenticated, unversioned hub callbacks: the per-feed `token` query param plus the `X-Hub-Signature` HMAC are the capability, verified against the stored subscription secret.
 - CORS is off unless `CORS_ALLOWED_ORIGINS` names origins; the Bearer-JWT API
   never sets `allowCredentials` (see `CorsConfig.kt`).
 
