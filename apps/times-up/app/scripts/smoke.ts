@@ -106,6 +106,7 @@ await import('./interests/smoke-interesting-likes.js');
 await import('./interests/smoke-learning-profile.js');
 await import('./syncing/smoke-foreground.js');
 await import('./rendering/smoke-rendering.js');
+await import('./activitypub/smoke-activitypub.js');
 await import('./discover/smoke-search.js');
 await import('./discover/smoke-similar.js');
 await import('./brief/smoke-edition.js');

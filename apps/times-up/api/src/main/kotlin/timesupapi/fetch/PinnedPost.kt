@@ -73,21 +73,12 @@ private fun writePostRequest(
     body: ByteArray,
     contentType: String,
 ) {
-    val lines = mutableListOf(
-        "POST ${target.requestTarget} HTTP/1.1",
-        "Host: ${target.authority}",
-        "Connection: close",
-        "Accept-Encoding: identity",
-        "Content-Type: $contentType",
-        "Content-Length: ${body.size}",
-    )
-    requestHeaders.forEach { (name, value) ->
-        require(!name.contains('\r') && !name.contains('\n') && !value.contains('\r') && !value.contains('\n')) {
-            "Invalid request header"
-        }
-        if (!lines.any { it.startsWith("$name:", ignoreCase = true) }) lines.add("$name: $value")
-    }
-    val head = (lines.joinToString("\r\n", postfix = "\r\n\r\n")).toByteArray(Charsets.ISO_8859_1)
+    val head = requestHead(
+        "POST",
+        target,
+        requestHeaders,
+        listOf("Content-Type: $contentType", "Content-Length: ${body.size}"),
+    ).toByteArray(Charsets.ISO_8859_1)
     val output = socket.getOutputStream()
     output.write(head)
     output.write(body)

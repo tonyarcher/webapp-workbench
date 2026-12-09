@@ -29,10 +29,12 @@ private const val TIMEOUT_SECONDS = 10L
  * push service means the subscription is dead; the dispatcher deletes it.
  */
 @Service
-class HttpWebPushSender(private val vapid: VapidSettings) : PushSender {
+class HttpWebPushSender(
+    private val vapid: VapidSettings,
     private val client: HttpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(TIMEOUT_SECONDS))
-        .build()
+        .build(),
+) : PushSender {
 
     override fun send(subscription: PushSubscriptionEntity, payloadJson: String): PushSendResult {
         if (!vapid.enabled) return PushSendResult.FAILED

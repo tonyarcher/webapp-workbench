@@ -79,11 +79,14 @@ class RobotsGate(
 }
 
 /** SSRF-safe robots.txt loader used by the production HTTP fetchers. */
-class HttpRobotsFetcher(private val allowLocal: Boolean) : RobotsFetcher {
+class HttpRobotsFetcher(
+    private val allowLocal: Boolean,
+    private val transport: PinnedTransport = SocketPinnedTransport,
+) : RobotsFetcher {
     private val resolver = PublicDnsResolver(allowLocal)
 
     override fun fetch(origin: String): RobotsResponse {
-        val response = sendPinned(
+        val response = transport.get(
             origin.trimEnd('/') + "/robots.txt",
             resolver,
             FETCH_TIMEOUT_MS,

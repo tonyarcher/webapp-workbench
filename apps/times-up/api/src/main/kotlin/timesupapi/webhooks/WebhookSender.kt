@@ -2,7 +2,6 @@ package timesupapi.webhooks
 
 import org.springframework.stereotype.Service
 import timesupapi.fetch.PublicDnsResolver
-import timesupapi.fetch.sendPinnedPost
 
 private const val REQUEST_TIMEOUT_MS: Long = 10_000
 private const val RESPONSE_MAX_BYTES: Int = 65_536
@@ -15,14 +14,17 @@ private const val FORM_CONTENT_TYPE = "application/x-www-form-urlencoded"
  * are never followed (the pinned exchange does not chase Location).
  */
 @Service
-class WebhookSender(private val resolver: PublicDnsResolver = PublicDnsResolver(allowLocal = false)) {
+class WebhookSender(
+    private val resolver: PublicDnsResolver = PublicDnsResolver(allowLocal = false),
+    private val transport: timesupapi.fetch.PinnedTransport = timesupapi.fetch.SocketPinnedTransport,
+) {
     fun post(url: String, body: String, signature: String, eventId: String): Int {
         val headers = mapOf(
             "X-TimesUp-Signature" to signature,
             "X-TimesUp-Event-Id" to eventId,
         )
         val response =
-            sendPinnedPost(
+            transport.post(
                 url,
                 resolver,
                 REQUEST_TIMEOUT_MS,
@@ -35,7 +37,7 @@ class WebhookSender(private val resolver: PublicDnsResolver = PublicDnsResolver(
 
     /** Form POST for hub subscribe/unsubscribe: same pinned exchange, no webhook headers. */
     fun postForm(url: String, body: String): Int {
-        val response = sendPinnedPost(
+        val response = transport.post(
             url,
             resolver,
             REQUEST_TIMEOUT_MS,

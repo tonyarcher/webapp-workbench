@@ -58,6 +58,15 @@ export interface FeedPreviewItemJson {
     link?: string | null;
 }
 
+export interface ActorResolveResult {
+    actorId: string;
+    handle: string;
+    name: string;
+    url: string;
+    outbox: string;
+    iconUrl?: string | null;
+}
+
 export interface FeedPreviewJson {
     url: string;
     title: string;
@@ -97,6 +106,14 @@ export class SourcesApi extends ApiDomain {
 
     submitClientItems(feedId: string, items: ClientSubmitItem[]): Promise<{ saved: number }> {
         return this.post(`/feeds/${feedId}/client-items`, { items });
+    }
+
+    resolveActivityPub(handle: string): Promise<ActorResolveResult> {
+        return this.post('/sources/activitypub/resolve', { handle });
+    }
+
+    followActivityPub(handle: string): Promise<Feed> {
+        return this.post('/sources/activitypub', { handle });
     }
 }
 

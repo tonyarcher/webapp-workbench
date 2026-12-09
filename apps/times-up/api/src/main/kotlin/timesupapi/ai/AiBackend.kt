@@ -19,8 +19,9 @@ interface HttpPoster {
     fun delete(url: String, headers: Map<String, String>, timeoutMs: Long): HttpResult
 }
 
-class JdkHttpPoster : HttpPoster {
-    private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
+class JdkHttpPoster(
+    private val client: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build(),
+) : HttpPoster {
 
     override fun get(url: String, headers: Map<String, String>, timeoutMs: Long): HttpResult {
         val res = wrapIo {

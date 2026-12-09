@@ -24,6 +24,7 @@ class ImageProxyService(
     private val resolve: (String) -> Array<InetAddress> = InetAddress::getAllByName,
     private val now: () -> Long = System::currentTimeMillis,
     private val allowLocal: Boolean = false,
+    private val transport: PinnedTransport = SocketPinnedTransport,
 ) {
     fun fetch(rawUrl: String): ProxiedImage {
         val url = validatedUrl(rawUrl)
@@ -37,7 +38,7 @@ class ImageProxyService(
 
     private fun fetchedBytes(url: String): PinnedResponse {
         val response = runCatching {
-            sendPinned(
+            transport.get(
                 url,
                 PublicDnsResolver(allowLocal = allowLocal, resolve = resolve, now = now),
                 PROXY_TIMEOUT_MS,

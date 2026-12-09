@@ -13,7 +13,11 @@ private const val HTTP_OK = 200
 private const val HTTP_MOVED_PERMANENTLY = 301
 private const val HTTP_PERMANENT_REDIRECT = 308
 
-class HttpFeedFetcher(private val allowLocal: Boolean, private val robots: RobotsGate? = null) : FeedFetcher {
+class HttpFeedFetcher(
+    private val allowLocal: Boolean,
+    private val robots: RobotsGate? = null,
+    private val transport: PinnedTransport = SocketPinnedTransport,
+) : FeedFetcher {
     private val resolver = PublicDnsResolver(allowLocal)
 
     override fun fetch(url: String, etag: String?, lastModified: String?): FetchResult {
@@ -49,7 +53,7 @@ class HttpFeedFetcher(private val allowLocal: Boolean, private val robots: Robot
     }
 
     private fun send(url: String, headers: Map<String, String>): PinnedResponse = try {
-        sendPinned(url, resolver, FETCH_TIMEOUT_MS, headers, MAX_FEED_BYTES)
+        transport.get(url, resolver, FETCH_TIMEOUT_MS, headers, MAX_FEED_BYTES)
     } catch (err: IllegalArgumentException) {
         throw err
     } catch (err: IOException) {

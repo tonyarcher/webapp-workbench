@@ -28,6 +28,7 @@ export type { ArticlePageParams, ArticleStateUpdate } from './api/articles/api-a
 export type { FeedDuplicateFeedJson, FeedDuplicateGroupJson, FeedMergeJson } from './api/feeds/api-feeds';
 export type { FeedPreviewItemJson, FeedPreviewJson } from './api/feeds/api-sources';
 export type {
+    ActorResolveResult,
     DiscoveredFeed,
     DiscoveryResult,
     ScrapeCandidate,

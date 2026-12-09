@@ -94,6 +94,9 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
 ## Workflow
 
 1. Read this file and the workspace `AGENTS.md`. Deploy the affected app(s) to local Docker first (`python deploy.py --local <app...>`), then verify the baseline before changing code.
+   Write code directly with the edit/write tools. Do not write Python, shell,
+   PowerShell, or TypeScript code that writes or edits code (no generator or
+   transform scripts). Scripts that only run tests, builds, or deploys are fine.
 2. Work test-first. Write the failing test, run it, and confirm it fails for the
    expected reason. Then make the smallest change that passes. For refactors that
    must not change behavior, pin the current output with a characterization test

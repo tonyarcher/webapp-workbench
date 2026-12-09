@@ -59,9 +59,7 @@ class PublicDnsResolver(
      */
     private fun timedResolve(host: String): List<InetAddress> {
         val future = inFlight.computeIfAbsent(host) { key ->
-            val fresh = CompletableFuture.supplyAsync({ resolve(key).toList() }, dnsPool)
-            fresh.whenComplete { _, _ -> inFlight.remove(key, fresh) }
-            fresh
+            CompletableFuture.supplyAsync({ resolve(key).toList() }, dnsPool)
         }
         try {
             return future.orTimeout(LOOKUP_TIMEOUT_MS, TimeUnit.MILLISECONDS).join()
@@ -72,6 +70,11 @@ class PublicDnsResolver(
                 is IOException -> cause
                 else -> java.net.SocketTimeoutException("DNS lookup timed out").also { it.initCause(err) }
             }
+        } finally {
+            // Synchronous removal: the next lookup must re-resolve after expiry
+            // instead of re-joining this completed future (removal via async
+            // whenComplete lagged behind join() and defeated the pin TTL).
+            inFlight.remove(host, future)
         }
     }
 

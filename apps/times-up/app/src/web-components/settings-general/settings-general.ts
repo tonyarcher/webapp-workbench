@@ -1,6 +1,10 @@
 import { applyTheme, getTheme, type Theme } from '../../packages/core/theme';
 import { applyReaderMode, loadReaderMode, saveReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
 import { discoverSite as discoverSiteHost, subscribeToFeed as subscribeToFeedHost } from './settings-general-discovery';
+import {
+    resolveActivityPub as resolveActivityPubHost,
+    followActivityPub as followActivityPubHost,
+} from './settings-general-activitypub';
 import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
 import { flushUsageNow, loadUsageEnabled, recordUsage, saveUsageEnabled } from '../../services/storage/usage';
 import {
@@ -31,7 +35,7 @@ import {
 import { badgeEnabled, refreshAppBadge, saveBadgeEnabled } from '../../services/alerts/app-badge';
 import { loadNotificationsEnabled, saveNotificationsEnabled } from '../../services/alerts/notifications';
 import { promptInstall } from '../../services/platform/pwa-install';
-import type { DiscoveredFeed, ScrapeCandidate, ScrapePreview } from '../../services/api';
+import type { ActorResolveResult, DiscoveredFeed, ScrapeCandidate, ScrapePreview } from '../../services/api';
 import type { ShareTarget } from '../../services/export/share';
 import { chooseStrategy, followPage, previewPage, toggleCandidate } from './settings-general-scrape';
 import {
@@ -102,6 +106,10 @@ export class SettingsGeneral extends HTMLElement {
     declare discoverStatus: string;
     declare discoverStatusError: boolean;
     declare discovered: DiscoveredFeed[];
+    declare apBusy: boolean;
+    declare apStatus: string;
+    declare apStatusError: boolean;
+    declare apActor: ActorResolveResult | null;
     declare notificationState: NotificationState;
     declare notificationStatus: string;
     declare notificationStatusError: boolean;
@@ -152,6 +160,10 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'discoverStatus', '');
         defineReactive(this, 'discoverStatusError', false);
         defineReactive(this, 'discovered', [] as DiscoveredFeed[]);
+        defineReactive(this, 'apBusy', false);
+        defineReactive(this, 'apStatus', '');
+        defineReactive(this, 'apStatusError', false);
+        defineReactive(this, 'apActor', null as ActorResolveResult | null);
         defineReactive(this, 'notificationState', 'unsupported' as NotificationState);
         defineReactive(this, 'notificationStatus', '');
         defineReactive(this, 'notificationStatusError', false);
@@ -441,12 +453,26 @@ export class SettingsGeneral extends HTMLElement {
         this.discoverOpen = true;
         this.discoverStatus = '';
         this.discovered = [];
+        this.apActor = null;
+        this.apStatus = '';
+        this.apStatusError = false;
     };
 
     cancelDiscover = (): void => {
         this.discoverOpen = false;
         this.discoverStatus = '';
         this.discovered = [];
+        this.apActor = null;
+        this.apStatus = '';
+        this.apStatusError = false;
+    };
+
+    resolveActivityPub = (): void => {
+        void resolveActivityPubHost(this);
+    };
+
+    followActivityPub = (): void => {
+        void followActivityPubHost(this);
     };
 
     discoverSite = (): void => {
