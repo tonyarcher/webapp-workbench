@@ -14,7 +14,12 @@ import {
     serializeSession,
 } from '../src/services/session-store';
 import { toScrollItem } from '../src/services/to-scroll-item';
-import { playerInfoFromPayload, resolveTiktokMeta, watchedOEmbedIndex } from '../src/services/resolve-oembed';
+import {
+    playerInfoFromPayload,
+    resolveTiktokMeta,
+    videoDetailInfoFromPage,
+    watchedOEmbedIndex,
+} from '../src/services/resolve-oembed';
 import { link } from './helpers';
 
 describe('clipstack services', () => {
@@ -233,17 +238,44 @@ describe('clipstack services', () => {
         expect(playerInfoFromPayload('1234567890', null)).to.equal(null);
     });
 
+    it('reads metadata out of the watch page rehydration payload', () => {
+        const page = (payload: unknown): string =>
+            `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">${JSON.stringify(payload)}</script>`;
+        const info = videoDetailInfoFromPage(
+            '1234567890',
+            page({
+                __DEFAULT_SCOPE__: {
+                    'webapp.video-detail': {
+                        itemInfo: {
+                            itemStruct: {
+                                desc: 'clip desc',
+                                author: { uniqueId: 'alice', nickname: 'Alice' },
+                                video: { cover: 'https://example.com/cover.jpg' },
+                            },
+                        },
+                    },
+                },
+            }),
+        );
+        expect(info?.title).to.equal('clip desc');
+        expect(info?.author).to.equal('alice');
+        expect(info?.thumbnailUrl).to.equal('https://example.com/cover.jpg');
+        expect(videoDetailInfoFromPage('1234567890', '<html></html>')).to.equal(null);
+        expect(videoDetailInfoFromPage('1234567890', '__UNIVERSAL_DATA_FOR_REHYDRATION__ no braces')).to.equal(null);
+        expect(
+            videoDetailInfoFromPage('1234567890', '__UNIVERSAL_DATA_FOR_REHYDRATION__ {not json}</script>'),
+        ).to.equal(null);
+        expect(videoDetailInfoFromPage('1234567890', page({ __DEFAULT_SCOPE__: {} }))).to.equal(null);
+    });
+
     it('fetches the proxied player endpoint for metadata', async () => {
         const originalFetch = window.fetch;
         const calls: string[] = [];
         window.fetch = (async (url: string) => {
             calls.push(url);
-            return {
-                ok: true,
-                json: async () => ({
-                    items: [{ author_info: { unique_id: 'alice' }, desc: 'Fallback title' }],
-                }),
-            } as Response;
+            return new Response(
+                JSON.stringify({ items: [{ author_info: { unique_id: 'alice' }, desc: 'Fallback title' }] }),
+            );
         }) as typeof fetch;
         try {
             const info = await resolveTiktokMeta('1234567890');

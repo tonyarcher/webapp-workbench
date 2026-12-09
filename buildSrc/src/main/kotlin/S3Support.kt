@@ -37,15 +37,17 @@ internal data class MetaProxy(val upstream: String, val apiPath: String, val use
 /**
  * Apps that read slide metadata through a gateway proxy, keyed by app id.
  *
- * TikTok's oEmbed stopped returning the author, title, and thumbnail, and its
- * player items API — the endpoint that still carries them — sends no CORS
- * header, so the browser cannot read it. The route is emitted into both the
- * gateway and the asset-origin server block, because both serve the app.
+ * TikTok's oEmbed stopped returning the author, title, and thumbnail. Its
+ * player items API carried them but now answers an empty 200, and neither it
+ * nor the watch page sends a CORS header, so the browser cannot read either.
+ * The gateway proxies the watch page, whose rehydration JSON still carries
+ * the fields. The route is emitted into both the gateway and the asset-origin
+ * server block, because both serve the app.
  */
 internal val S3_META_PROXY: Map<String, MetaProxy> = mapOf(
     "clipstack" to MetaProxy(
         upstream = "https://www.tiktok.com",
-        apiPath = "/player/api/v1/items?aid=1284&app_name=tiktok_web&device_platform=web_pc&item_ids=",
+        apiPath = "/@x/video/",
         userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
         referer = "https://www.tiktok.com/",
@@ -398,7 +400,7 @@ private fun metaProxyLocation(basePath: String, proxy: MetaProxy): List<String> 
     "        proxy_ssl_server_name on;",
     "        proxy_set_header User-Agent \"${proxy.userAgent}\";",
     "        proxy_set_header Referer \"${proxy.referer}\";",
-    "        proxy_set_header Accept \"application/json\";",
+    "        proxy_set_header Accept \"text/html,application/json\";",
     "        proxy_set_header X-Request-ID \$request_id;",
     "        add_header Cache-Control \"public, max-age=3600\";",
     "        add_header X-Content-Type-Options \"nosniff\" always;",

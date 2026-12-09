@@ -17,7 +17,7 @@ const { toScrollItem } = await import('../src/services/to-scroll-item');
 const { AUTO_ADVANCE_KEY, loadAutoAdvance, parseSession, saveAutoAdvance, serializeSession } = await import(
     '../src/services/session-store'
 );
-const { watchedOEmbedIndex, playerInfoFromPayload, resolveTiktokOEmbed } = await import(
+const { watchedOEmbedIndex, playerInfoFromPayload, videoDetailInfoFromPage, resolveTiktokOEmbed } = await import(
     '../src/services/resolve-oembed'
 );
 
@@ -388,6 +388,41 @@ function assert(cond: unknown, msg: string): void {
     } finally {
         globalThis.fetch = realFetch;
     }
+}
+
+// video page SSR payload: the player items API now answers empty, so the
+// gateway proxies the watch page and the client reads its rehydration JSON
+{
+    const id = '7450092027154566446';
+    const page = [
+        '<html><head><script id="tiktok-environment" type="application/json">{}</script>',
+        '<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">',
+        JSON.stringify({
+            __DEFAULT_SCOPE__: {
+                'webapp.video-detail': {
+                    itemInfo: {
+                        itemStruct: {
+                            desc: 'answers the biggest #economics questions',
+                            author: { uniqueId: 'bloombergopinion', nickname: 'Bloomberg Opinion' },
+                            video: {
+                                cover: 'https://p19-common-sign.tiktokcdn-us.com/cover.jpg',
+                                originCover: 'https://p16-common-sign.tiktokcdn-us.com/origin.jpg',
+                            },
+                        },
+                    },
+                },
+            },
+        }),
+        '</script></head><body></body></html>',
+    ].join('');
+    const info = videoDetailInfoFromPage(id, page);
+    assert(info?.author === 'bloombergopinion', 'page info handle');
+    assert(info?.authorName === 'Bloomberg Opinion', 'page info display name');
+    assert(info?.title === 'answers the biggest #economics questions', 'page info description');
+    assert(info?.pageUrl === `https://www.tiktok.com/@bloombergopinion/video/${id}`, 'page info page url');
+    assert(info?.thumbnailUrl?.includes('p16-common-sign'), 'page info prefers origin cover');
+    assert(videoDetailInfoFromPage(id, '<html>no payload</html>') === null, 'page info missing payload');
+    assert(videoDetailInfoFromPage(id, '') === null, 'page info empty page');
 }
 
 // session persist / restore

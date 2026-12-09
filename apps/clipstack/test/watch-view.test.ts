@@ -144,15 +144,15 @@ describe('cs-watch-view', () => {
 
     it('applies oEmbed data to the watched clip and emits an enrichment', async () => {
         const originalFetch = window.fetch;
-        window.fetch = (async () => ({
-            ok: true,
-            json: async () => ({
-                author_unique_id: 'alice',
-                author_name: 'Alice',
-                title: 'A clip',
-                thumbnail_url: 'https://example.com/poster.jpg',
-            }),
-        })) as unknown as typeof fetch;
+        window.fetch = (async () =>
+            new Response(
+                JSON.stringify({
+                    author_unique_id: 'alice',
+                    author_name: 'Alice',
+                    title: 'A clip',
+                    thumbnail_url: 'https://example.com/poster.jpg',
+                }),
+            )) as unknown as typeof fetch;
         try {
             const view = document.createElement('cs-watch-view') as any;
             view.items = [link('111111')];

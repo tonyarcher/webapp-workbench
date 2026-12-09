@@ -44,7 +44,7 @@ class S3SupportTest {
             // Digits-only capture: the route is one upstream path, never an open proxy.
             assertTrue(block.contains("location ~ \"^/clipstack/meta/([0-9]{6,32})\$\" {"), block)
             assertTrue(block.contains("set \$upstream_meta https://www.tiktok.com;"), block)
-            assertTrue(block.contains("item_ids=\$1;"), block)
+            assertTrue(block.contains("proxy_pass \$upstream_meta/@x/video/\$1;"), block)
             assertTrue(block.contains("proxy_ssl_server_name on;"), block)
         }
     }
