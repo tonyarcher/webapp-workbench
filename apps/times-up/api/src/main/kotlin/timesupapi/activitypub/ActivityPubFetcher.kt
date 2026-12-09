@@ -88,7 +88,11 @@ internal class PinnedActivityPubFetcher(
 
 private fun apHeaders(etag: String?, lastModified: String?): Map<String, String> = buildMap {
     put("User-Agent", "times-up-server/0.1")
-    put("Accept", "application/activity+json, application/ld+json;q=0.9, application/json;q=0.8")
+    // jrd+json included: Mastodon's WebFinger guards responses on it.
+    put(
+        "Accept",
+        "application/activity+json, application/jrd+json;q=0.9, application/ld+json;q=0.9, application/json;q=0.8",
+    )
     etag?.let { put("If-None-Match", it) }
     lastModified?.let { put("If-Modified-Since", it) }
 }
