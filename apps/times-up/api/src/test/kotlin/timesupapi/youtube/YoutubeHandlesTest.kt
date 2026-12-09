@@ -70,6 +70,48 @@ class YoutubeHandlesTest {
     }
 
     @Test
+    fun playlistFeedUrlParses() {
+        val target = parseYoutubeInput("https://www.youtube.com/feeds/videos.xml?playlist_id=PL1234567890123456")
+        assertEquals("PL1234567890123456", assertIs<YoutubeTarget.PlaylistId>(target).id)
+    }
+
+    @Test
+    fun feedUrlWithoutIdsRejected() {
+        assertFailsWith<ApiException> { parseYoutubeInput("https://www.youtube.com/feeds/videos.xml?foo=bar") }
+        assertFailsWith<ApiException> {
+            parseYoutubeInput("https://www.youtube.com/feeds/videos.xml?channel_id=UCshort")
+        }
+    }
+
+    @Test
+    fun legacyUserUrlParsesToHandle() {
+        val target = parseYoutubeInput("https://www.youtube.com/user/alicefilms")
+        assertEquals("alicefilms", assertIs<YoutubeTarget.Handle>(target).name)
+    }
+
+    @Test
+    fun unknownYoutubePathRejected() {
+        assertFailsWith<ApiException> { parseYoutubeInput("https://www.youtube.com/watch?v=abc123") }
+        assertFailsWith<ApiException> { parseYoutubeInput("https://www.youtube.com/channel/UCshort") }
+    }
+
+    @Test
+    fun playlistUrlWithoutValidListRejected() {
+        assertFailsWith<ApiException> { parseYoutubeInput("https://www.youtube.com/playlist") }
+        assertFailsWith<ApiException> { parseYoutubeInput("https://www.youtube.com/playlist?list=short") }
+    }
+
+    @Test
+    fun malformedUrlRejected() {
+        assertFailsWith<ApiException> { parseYoutubeInput("https://exa mple.com/@alice") }
+    }
+
+    @Test
+    fun videosFeedUrlForHandleThrows() {
+        assertFailsWith<IllegalStateException> { videosFeedUrl(YoutubeTarget.Handle("alice")) }
+    }
+
+    @Test
     fun videosFeedUrlForChannelAndPlaylist() {
         assertEquals(
             "https://www.youtube.com/feeds/videos.xml?channel_id=UC12345678901234567890ab",

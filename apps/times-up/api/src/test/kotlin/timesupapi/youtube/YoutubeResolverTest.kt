@@ -79,6 +79,54 @@ class YoutubeResolverTest {
     }
 
     @Test
+    fun playlistWithoutTitleFallsBackToWordPlaylist() {
+        whenever(
+            pages.fetchHtml("https://www.youtube.com/playlist?list=PL1234567890123456"),
+        ).thenReturn("<html><head></head></html>")
+        assertEquals("Playlist", resolver.resolve("PL1234567890123456").title)
+    }
+
+    @Test
+    fun pageTitleFallsBackToChannelId() {
+        assertEquals(CHANNEL_ID, pageTitle("<html></html>", CHANNEL_ID))
+        assertEquals("UCx", pageTitle("<html><head><title>  - YouTube</title></head></html>", "UCx"))
+    }
+
+    @Test
+    fun extractChannelIdAbsentIsNull() {
+        assertNull(extractChannelId("<html></html>"))
+    }
+
+    @Test
+    fun cappedTruncatesLongMessages() {
+        assertEquals("a".repeat(120), capped("a".repeat(200)))
+        assertEquals("short", capped("short"))
+    }
+
+    @Test
+    fun illegalArgumentFromPageFetchMapsBadRequest() {
+        whenever(pages.fetchHtml("https://www.youtube.com/@alicefilms")).thenThrow(IllegalArgumentException("bad url"))
+        val err = assertFailsWith<ApiException> { resolver.resolve("@alicefilms") }
+        assertEquals(HttpStatus.BAD_REQUEST, err.status)
+    }
+
+    @Test
+    fun nullMessageFetchFailureUsesFallbackText() {
+        whenever(
+            pages.fetchHtml("https://www.youtube.com/@alicefilms"),
+        ).thenThrow(IllegalStateException(null as String?))
+        val err = assertFailsWith<ApiException> { resolver.resolve("@alicefilms") }
+        assertEquals(HttpStatus.NOT_FOUND, err.status)
+        assertEquals("fetch failed", err.message)
+    }
+
+    @Test
+    fun handleFromCanonicalLinkWhenChannelIdInput() {
+        whenever(pages.fetchHtml("https://www.youtube.com/channel/$CHANNEL_ID")).thenReturn(CHANNEL_HTML)
+        assertEquals("alicefilms", resolver.resolve(CHANNEL_ID).handle)
+    }
+
+    @Test
     fun metaContentBothAttributeOrders() {
         val a = """<meta property="og:title" content="First">"""
         val b = """<meta content="Second" property="og:title">"""

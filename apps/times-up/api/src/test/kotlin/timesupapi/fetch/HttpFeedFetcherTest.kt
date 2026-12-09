@@ -116,6 +116,13 @@ class HttpFeedFetcherTest {
     }
 
     @Test
+    fun nullMessageIoFailureUsesFallbackText() {
+        val transport = FakePinnedTransport { _, _ -> throw java.io.IOException(null as String?) }
+        val err = assertFailsWith<IllegalStateException> { fetcher(transport).fetch("https://example.com/rss") }
+        assertEquals("fetch failed", err.message)
+    }
+
+    @Test
     fun userAgentSent() {
         val transport = FakePinnedTransport { _, _ -> fakeResponse(200, "<rss/>".toByteArray()) }
         fetcher(transport).fetch("https://example.com/rss")

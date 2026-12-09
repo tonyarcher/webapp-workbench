@@ -95,7 +95,7 @@ private val CANONICAL_HANDLE = Regex("""<link rel="canonical" href="https://www.
 internal fun pageTitle(html: String, channelId: String): String {
     val og = metaContent(html, "og:title")?.removeSuffix(" - YouTube")?.trim().orEmpty()
     if (og.isNotEmpty()) return og
-    val title = TITLE_TAG.find(html)?.groupValues?.get(1)?.trim().orEmpty()
+    val title = TITLE_TAG.find(html)?.groupValues?.get(1).orEmpty()
     return title.removeSuffix(" - YouTube").trim().ifEmpty { channelId }
 }
 
