@@ -54,7 +54,14 @@ class NewsletterInboundController(
     @PostMapping("/newsletter/inbound/{token}", consumes = ["application/json"])
     fun json(@PathVariable token: String, @RequestBody raw: String): InboundResult {
         checkBodySize(raw)
-        val body = mapper.readValue(raw, InboundMailBody::class.java)
+        val body = try {
+            mapper.readValue(raw, InboundMailBody::class.java)
+        } catch (_: com.fasterxml.jackson.core.JsonProcessingException) {
+            throw timesupapi.platform.ApiException(
+                org.springframework.http.HttpStatus.BAD_REQUEST,
+                "Invalid JSON",
+            )
+        }
         return service.receive(token, body.toMail())
     }
 

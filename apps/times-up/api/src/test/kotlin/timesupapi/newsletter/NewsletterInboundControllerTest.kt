@@ -50,6 +50,14 @@ class NewsletterInboundControllerTest {
     }
 
     @Test
+    fun malformedJsonIs400() {
+        mvc.perform(
+            post("/newsletter/inbound/tok123").contentType(MediaType.APPLICATION_JSON).content("{not json"),
+        ).andExpect(status().isBadRequest).andExpect(jsonPath("$.error").value("Invalid JSON"))
+        verify(service, org.mockito.kotlin.never()).receive(any(), any())
+    }
+
+    @Test
     fun rawMimeDelegatesParsed() {
         whenever(service.receive(any(), any())).thenReturn(InboundResult("pending"))
         val raw = """From: Alice <alice@x.io>
