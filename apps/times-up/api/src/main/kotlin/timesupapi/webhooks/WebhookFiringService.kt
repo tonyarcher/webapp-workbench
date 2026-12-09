@@ -24,7 +24,15 @@ class WebhookFiringService(
             .filter { boardId == null || it.boardId == null || it.boardId == boardId }
         for (hook in targets) {
             val hookId = hook.id ?: continue
-            val result = dispatcher.dispatch(hook, event, payloadJson, now)
+            // One bad hook must never abort the event (or the board write
+            // that fired it): record its failure and keep going.
+            val result = try {
+                dispatcher.dispatch(hook, event, payloadJson, now)
+            } catch (e: timesupapi.platform.ApiException) {
+                DispatchResult(0, false, e.status.value(), e.javaClass.simpleName)
+            } catch (e: java.io.IOException) {
+                DispatchResult(0, false, 0, e.javaClass.simpleName)
+            }
             record(hookId, event, result, now)
         }
     }

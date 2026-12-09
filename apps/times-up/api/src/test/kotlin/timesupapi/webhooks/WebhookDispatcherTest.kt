@@ -51,17 +51,14 @@ class WebhookDispatcherTest {
     }
 
     @Test
-    fun retriesWithBackoffThenSucceeds() {
-        val times = mutableListOf<Instant>()
-        whenever(sender.post(any(), any(), any(), any())).thenAnswer {
-            times += Instant.now()
-            if (times.size < 3) 500 else 200
-        }
+    fun singleAttemptFailureReportsUndelivered() {
+        whenever(sender.post(any(), any(), any(), any())).thenReturn(500)
 
         val result = service.dispatch(hook(), "board.entry_added", "{}", Instant.parse("2026-12-08T12:00:00Z"))
 
-        assertEquals(3, result.attempts)
-        assertEquals(true, result.delivered)
+        assertEquals(1, result.attempts)
+        assertEquals(false, result.delivered)
+        assertEquals(500, result.statusCode)
     }
 
     @Test

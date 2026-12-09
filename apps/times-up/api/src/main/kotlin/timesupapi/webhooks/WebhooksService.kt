@@ -73,6 +73,7 @@ class WebhooksService(private val hooks: WebhookRepo, private val deliveries: We
         if (url.isEmpty() || url.length > MAX_URL_CHARS) {
             throw ApiException(HttpStatus.BAD_REQUEST, "webhook url is required")
         }
+        WebhookUrls.assertSafe(url)
         return url
     }
 

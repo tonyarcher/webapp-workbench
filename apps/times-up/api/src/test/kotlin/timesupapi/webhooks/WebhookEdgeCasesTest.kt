@@ -18,7 +18,7 @@ import java.util.UUID
 class WebhookEdgeCasesTest {
     private val sender: WebhookSender = mock()
     private val dispatcherMock: WebhookDispatcher = mock()
-    private val dispatcher = WebhookDispatcher(sender, sleeper = {})
+    private val dispatcher = WebhookDispatcher(sender)
     private val hooks: WebhookRepo = mock()
     private val deliveries: WebhookDeliveryRepo = mock()
     private val firing = WebhookFiringService(hooks, deliveries, dispatcherMock)
@@ -66,7 +66,9 @@ class WebhookEdgeCasesTest {
     @Test
     fun nextRetryAtCapsAtMaxAttempts() {
         assertNull(dispatcher.nextRetryAt(now, 4))
-        assertEquals(now.plusSeconds(120), dispatcher.nextRetryAt(now, 1))
+        assertEquals(now.plusSeconds(30), dispatcher.nextRetryAt(now, 1))
+        assertEquals(now.plusSeconds(120), dispatcher.nextRetryAt(now, 2))
+        assertEquals(now.plusSeconds(480), dispatcher.nextRetryAt(now, 3))
     }
 
     @Test
@@ -99,16 +101,33 @@ class WebhookEdgeCasesTest {
     }
 
     @Test
-    fun serviceUpdateAllFields() {
+    private fun stubOwnedHook(): WebhookEntity {
         val id = UUID.randomUUID()
-        val stored = WebhookEntity(id = id, userId = uid, url = "https://old.example/x", secret = "old", events = "alert.matched")
+        val stored =
+            WebhookEntity(
+                id = id,
+                userId = uid,
+                url = "https://old.example/x",
+                secret = "old",
+                events = "alert.matched",
+            )
         whenever(hooks.findByUserIdAndId(uid, id)).thenReturn(stored)
         whenever(hooks.save(any<WebhookEntity>())).thenAnswer { it.getArgument<WebhookEntity>(0) }
+        return stored
+    }
 
+    @Test
+    fun serviceUpdateAllFields() {
+        val stored = stubOwnedHook()
         val updated = service.update(
             uid,
-            id,
-            UpdateWebhookBody(url = "https://new.example/y", events = listOf("board.entry_added"), boardId = "b9", enabled = false),
+            stored.id!!,
+            UpdateWebhookBody(
+                url = "https://new.example/y",
+                events = listOf("board.entry_added"),
+                boardId = "b9",
+                enabled = false,
+            ),
         )
 
         assertEquals("https://new.example/y", updated.url)
@@ -121,11 +140,13 @@ class WebhookEdgeCasesTest {
     fun serviceCreateWithExplicitSecretTrimsIt() {
         whenever(hooks.save(any<WebhookEntity>())).thenAnswer { it.getArgument<WebhookEntity>(0) }
 
-        val created = service.create(uid, CreateWebhookBody(url = "https://h.example/x", events = listOf("alert.matched"), secret = " mine "))
+        val created = service.create(
+            uid,
+            CreateWebhookBody(url = "https://h.example/x", events = listOf("alert.matched"), secret = " mine "),
+        )
 
         assertEquals("mine", created.secret)
     }
-
 
     @Test
     fun boardEventsFireWithNodePayloads() {
@@ -196,5 +217,43 @@ class WebhookEdgeCasesTest {
         assertNull(log[0].statusCode)
         assertNull(log[0].nextRetryAt)
         assertEquals("", noId.toWebhookJson().id)
+    }
+
+    @Test
+    fun updateWithNoFieldsKeepsStoredValues() {
+        val id = UUID.randomUUID()
+        val stored =
+            WebhookEntity(
+                id = id,
+                userId = uid,
+                url = "https://old.example/x",
+                secret = "old",
+                events = "alert.matched",
+                boardId = "b1",
+                enabled = true,
+            )
+        whenever(hooks.findByUserIdAndId(uid, id)).thenReturn(stored)
+        whenever(hooks.save(any<WebhookEntity>())).thenAnswer { it.getArgument<WebhookEntity>(0) }
+
+        val updated = service.update(uid, id, UpdateWebhookBody())
+
+        assertEquals("https://old.example/x", updated.url)
+        assertEquals("b1", updated.boardId)
+        assertEquals(true, updated.enabled)
+    }
+
+    @Test
+    fun dispatcherWithNullHookIdUsesEventAsEventId() {
+        whenever(sender.post(any(), any(), any(), any())).thenReturn(200)
+        var capturedEventId = ""
+        whenever(sender.post(any(), any(), any(), any())).thenAnswer { invocation ->
+            capturedEventId = invocation.getArgument<String>(3)
+            200
+        }
+
+        val result = dispatcher.dispatch(hook().apply { id = null }, "board.entry_added", "{}", now)
+
+        assertEquals(true, result.delivered)
+        assertEquals("board.entry_added", capturedEventId)
     }
 }

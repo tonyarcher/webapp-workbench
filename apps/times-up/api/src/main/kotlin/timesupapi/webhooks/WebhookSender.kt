@@ -2,41 +2,33 @@ package timesupapi.webhooks
 
 import org.springframework.stereotype.Service
 import timesupapi.fetch.PublicDnsResolver
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import javax.net.ssl.SSLContext
+import timesupapi.fetch.sendPinnedPost
 
-private const val CONNECT_TIMEOUT_SECONDS: Long = 5
-private const val REQUEST_TIMEOUT_SECONDS: Long = 10
+private const val REQUEST_TIMEOUT_MS: Long = 10_000
+private const val RESPONSE_MAX_BYTES: Int = 65_536
 
 /**
- * Pinned-DNS HTTP sender for webhook delivery. Reuses the fetch slice's
- * PublicDnsResolver so delivery cannot be rebound to a private address
- * between validation and connect. Returns the HTTP status; transport
- * failures surface as 0 with the exception message captured by the caller.
+ * Pinned-DNS HTTP sender for webhook delivery. The connect goes to a
+ * resolver-validated address (sendPinnedPost), so delivery cannot be
+ * rebound to a private address between validation and connect. Redirects
+ * are never followed (the pinned exchange does not chase Location).
  */
 @Service
-class WebhookSender(
-    private val resolver: PublicDnsResolver = PublicDnsResolver(allowLocal = false),
-    private val client: HttpClient = HttpClient.newBuilder()
-        .connectTimeout(java.time.Duration.ofSeconds(CONNECT_TIMEOUT_SECONDS))
-        .sslContext(SSLContext.getDefault())
-        .followRedirects(HttpClient.Redirect.NEVER)
-        .build(),
-) {
+class WebhookSender(private val resolver: PublicDnsResolver = PublicDnsResolver(allowLocal = false)) {
     fun post(url: String, body: String, signature: String, eventId: String): Int {
-        val uri = URI.create(url)
-        // Resolve (and pin) all addresses up front; a private address throws.
-        resolver.lookup(uri.host)
-        val request = HttpRequest.newBuilder(uri)
-            .timeout(java.time.Duration.ofSeconds(REQUEST_TIMEOUT_SECONDS))
-            .header("Content-Type", "application/json")
-            .header("X-TimesUp-Signature", signature)
-            .header("X-TimesUp-Event-Id", eventId)
-            .POST(HttpRequest.BodyPublishers.ofString(body))
-            .build()
-        return client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()
+        val headers = mapOf(
+            "X-TimesUp-Signature" to signature,
+            "X-TimesUp-Event-Id" to eventId,
+        )
+        val response =
+            sendPinnedPost(
+                url,
+                resolver,
+                REQUEST_TIMEOUT_MS,
+                headers,
+                body.toByteArray(Charsets.UTF_8),
+                RESPONSE_MAX_BYTES,
+            )
+        return response.status
     }
 }
