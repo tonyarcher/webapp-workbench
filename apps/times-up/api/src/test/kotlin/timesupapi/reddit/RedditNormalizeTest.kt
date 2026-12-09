@@ -19,7 +19,7 @@ private fun child(
     author: String = "alice",
     permalink: String = "/r/programming/comments/abc123/hello_reddit/",
 ): String {
-    val flairJson = flair?.let { """"link_flair_text":"$it","""" } ?: ""
+    val flairJson = flair?.let { """"link_flair_text":"$it",""" } ?: ""
     return """{"kind":"t3","data":{"id":"$id","name":"t3_$id","title":"$title",""" +
         """"selftext":"$selftext","selftext_html":null,"score":$score,"num_comments":$comments,$flairJson"author":"$author","permalink":"$permalink","created_utc":$createdUtc,"thumbnail":"$thumbnail"}}"""
 }
@@ -55,7 +55,7 @@ class RedditNormalizeTest {
     fun previewImageUsedWhenThumbnailPlaceholder() {
         val withPreview = child().replace(
             """"thumbnail":"self"""",
-            """"thumbnail":"self","preview":{"images":[{"source":{"url":"https://preview.redd.it/x.jpg?width=1080&amp;auto=webp"}}]}"""",
+            """"thumbnail":"self","preview":{"images":[{"source":{"url":"https://preview.redd.it/x.jpg?width=1080&amp;auto=webp"}}]}""",
         )
         val items = normalizeListing(listing(withPreview), NOW)
         assertEquals("https://preview.redd.it/x.jpg?width=1080&auto=webp", items[0].media)
@@ -64,7 +64,7 @@ class RedditNormalizeTest {
     @Test
     fun htmlSelftextDecodedToContent() {
         val withHtml = child(selftext = "").replace(
-            """"selftext_html":null"""",
+            """"selftext_html":null""",
             """"selftext_html":"&lt;p&gt;rich &lt;b&gt;body&lt;/b&gt;&lt;/p&gt;"""",
         )
         val items = normalizeListing(listing(withHtml), NOW)

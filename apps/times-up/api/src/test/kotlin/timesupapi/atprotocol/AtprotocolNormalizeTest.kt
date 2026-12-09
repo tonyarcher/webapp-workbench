@@ -204,7 +204,7 @@ class AtprotocolNormalizeTest {
 
     @Test
     fun recordWithMediaQuoteAppendsToSummary() {
-        val embed = ""","embed":{"{'$'}type":"app.bsky.embed.recordWithMedia#view",""" +
+        val embed = ""","embed":{"${'$'}type":"app.bsky.embed.recordWithMedia#view",""" +
             """"record":{"${'$'}type":"app.bsky.embed.record#view",""" +
             """"record":{"author":{"handle":"bob.bsky.social"},"value":{"text":"inner quote"}}},""" +
             """"media":{"${'$'}type":"app.bsky.embed.images#view","images":[{"fullsize":"https://cdn.bsky.app/m.jpg"}]}}"""
