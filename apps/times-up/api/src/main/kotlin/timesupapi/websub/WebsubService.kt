@@ -1,6 +1,7 @@
 package timesupapi.websub
 
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -26,6 +27,10 @@ class WebsubService(private val rows: WebsubRepo) {
         row.updatedAt = now
         return rows.save(row)
     }
+
+    /** Conditional pending write; the @Modifying query needs this transaction boundary (scheduler has none). */
+    @Transactional
+    fun markPendingIfNotActive(feedId: UUID, now: Instant): Int = rows.markPendingIfNotActive(feedId, now)
 
     fun verifiedUnsubscribe(row: WebsubEntity) {
         rows.delete(row)

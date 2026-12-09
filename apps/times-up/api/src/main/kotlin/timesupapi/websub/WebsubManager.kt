@@ -33,7 +33,7 @@ class WebsubManager(
         if (status in 200..299) {
             // The hub may verify synchronously, racing this save: the conditional
             // update never downgrades a row the callback persisted as ACTIVE.
-            rows.markPendingIfNotActive(row.feedId, now)
+            subs.markPendingIfNotActive(row.feedId, now)
         }
     }
 }
