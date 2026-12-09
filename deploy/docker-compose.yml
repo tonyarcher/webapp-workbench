@@ -553,7 +553,11 @@ services:
         security_opt:
             - no-new-privileges:true
         healthcheck:
-            test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8333/"]
+            # TCP probe, not HTTP: anonymous GET / on the S3 port answers
+            # 403, and BusyBox wget reports HTTP errors as exit 1, the same
+            # code as a refused connection, so an HTTP probe cannot tell
+            # "serving" from "down" in this image. nc -z can.
+            test: ["CMD-SHELL", "nc -z -w 3 127.0.0.1 8333"]
             interval: 10s
             timeout: 5s
             retries: 12

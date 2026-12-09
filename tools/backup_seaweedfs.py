@@ -2,9 +2,12 @@
 """Back up the SeaweedFS S3 volume to a local tarball.
 
 Read-only against the volume: a throwaway alpine container mounts it
-read-only and streams a tar.gz to stdout, which this script writes to a
-local file in binary mode. Nothing on the store is created, modified, or
-deleted, and no container of the running stack is touched.
+read-only and streams a tar.gz at gzip -9 to stdout, which this script
+writes to a local file in binary mode. The max level pays on the
+uncompressed published assets and volume metadata; stored Times Up
+bodies are already gzip objects and barely shrink further. Nothing on
+the store is created, modified, or deleted, and no container of the
+running stack is touched.
 
 Why a helper container instead of `docker cp` or an exec into the store:
 the store process is the one thing that must not be disturbed mid-backup,
@@ -118,12 +121,9 @@ def stream_backup(config: BackupConfig) -> int:
                 "-v",
                 f"{config.volume}:/data:ro",
                 config.image,
-                "tar",
-                "-czf",
-                "-",
-                "-C",
-                "/data",
-                ".",
+                "sh",
+                "-c",
+                "set -o pipefail; tar -cf - -C /data . | gzip -9",
             ],
             env=docker_env(config),
             stdout=handle,
@@ -139,6 +139,10 @@ def stream_backup(config: BackupConfig) -> int:
 
 def verify_archive(path: Path) -> int:
     """Count members of the finished tarball; a truncated stream fails here."""
+    if path.stat().st_size == 0:
+        # A tunnelled docker run can return exit 0 with an empty stdout
+        # stream; fail loudly instead of treating that as a backup.
+        raise SystemExit(f"backup produced no bytes at {path}; stream truncated")
     with tarfile.open(path, "r:gz") as archive:
         return sum(1 for _ in archive)
 
