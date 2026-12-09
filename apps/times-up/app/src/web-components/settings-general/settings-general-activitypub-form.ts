@@ -57,3 +57,22 @@ export function youtubeForm(host: SettingsGeneralSectionsHost): HTMLElement {
     if (host.ytStatus) row.append(statusLine(host.ytStatus, host.ytStatusError));
     return row;
 }
+
+export function redditForm(host: SettingsGeneralSectionsHost): HTMLElement {
+    const row = el('div', 'reddit-form');
+    const input = el('input');
+    input.type = 'text';
+    input.placeholder = 'r/programming or u/spez';
+    input.setAttribute('data-rd-handle', '');
+    input.setAttribute('aria-label', 'Reddit subreddit or user');
+    const resolve = button('btn', 'Resolve', () => void host.resolveReddit());
+    resolve.disabled = host.rdBusy;
+    row.append(input, resolve);
+    if (host.rdSource) {
+        const follow = button('btn primary', 'Follow', () => void host.followReddit());
+        follow.disabled = host.rdBusy;
+        row.appendChild(follow);
+    }
+    if (host.rdStatus) row.append(statusLine(host.rdStatus, host.rdStatusError));
+    return row;
+}

@@ -30,6 +30,13 @@ function fail(host: ScrapeHost, message: string): void {
     host.scrapeStatusError = true;
 }
 
+/** Open the watched-page form with a clean status and candidate list. */
+export function openScrapePanel(host: ScrapeHost): void {
+    host.scrapeOpen = true;
+    host.scrapeStatus = '';
+    host.scrapeCandidates = [];
+}
+
 function applyStrategy(host: ScrapeHost, id: string): void {
     const strategy = host.scrapePreview?.strategies.find((entry) => entry.id === id);
     host.scrapeCandidates = strategy?.candidates ?? [];

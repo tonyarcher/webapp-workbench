@@ -1,9 +1,15 @@
-import { type ActorResolveResult, type AtprotocolResolveResult, type YoutubeResolveResult } from '../../services/api';
+import {
+    type ActorResolveResult,
+    type AtprotocolResolveResult,
+    type RedditResolveResult,
+    type YoutubeResolveResult,
+} from '../../services/api';
 import { invalidateLibrary } from '../../packages/data/query';
 import { sourcesApi } from '../../services/api';
 import { parseApHandleInput } from '../../services/activitypub/handle';
 import { parseAtprotocolInput } from '../../services/atprotocol/handle';
 import { parseYoutubeInput } from '../../services/youtube/handle';
+import { parseRedditInput } from '../../services/reddit/handle';
 
 /** State and setters the ActivityPub handlers need from the settings panel. */
 export interface ActivityPubHost {
@@ -182,5 +188,63 @@ export async function followYoutube(host: YoutubeHost): Promise<void> {
         ytFail(host, err instanceof Error ? err.message : 'Could not follow that channel');
     } finally {
         host.ytBusy = false;
+    }
+}
+
+/** State and setters the Reddit handlers need from the settings panel. */
+export interface RedditHost {
+    rdBusy: boolean;
+    rdStatus: string;
+    rdStatusError: boolean;
+    rdSource: RedditResolveResult | null;
+    status: string;
+    statusError: boolean;
+    shadowRoot: ShadowRoot | null;
+    cancelDiscover: () => void;
+}
+
+function rdFail(host: RedditHost, message: string): void {
+    host.rdStatus = message;
+    host.rdStatusError = true;
+}
+
+/** Resolve a subreddit or user to its source preview. */
+export async function resolveReddit(host: RedditHost): Promise<void> {
+    const input = host.shadowRoot?.querySelector<HTMLInputElement>('input[data-rd-handle]')?.value.trim() ?? '';
+    const parsed = parseRedditInput(input);
+    if (!parsed) {
+        rdFail(host, 'Enter a subreddit like r/programming.');
+        return;
+    }
+    host.rdBusy = true;
+    try {
+        const source = await sourcesApi.resolveReddit(parsed);
+        host.rdSource = source;
+        host.rdStatus = `${source.title}`;
+        host.rdStatusError = false;
+    } catch (err) {
+        host.rdSource = null;
+        rdFail(host, err instanceof Error ? err.message : 'Could not resolve that source');
+    } finally {
+        host.rdBusy = false;
+    }
+}
+
+/** Follow the resolved Reddit source and close the finder. */
+export async function followReddit(host: RedditHost): Promise<void> {
+    const source = host.rdSource;
+    if (!source) return;
+    host.rdBusy = true;
+    try {
+        const input = source.kind === 'user' ? `u/${source.name}` : `r/${source.name}`;
+        await sourcesApi.followReddit(input);
+        await invalidateLibrary();
+        host.status = `Following ${source.title}.`;
+        host.statusError = false;
+        host.cancelDiscover();
+    } catch (err) {
+        rdFail(host, err instanceof Error ? err.message : 'Could not follow that source');
+    } finally {
+        host.rdBusy = false;
     }
 }

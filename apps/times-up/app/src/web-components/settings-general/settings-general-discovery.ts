@@ -2,11 +2,12 @@ import {
     type ActorResolveResult,
     type AtprotocolResolveResult,
     type DiscoveredFeed,
+    type RedditResolveResult,
     type YoutubeResolveResult,
 } from '../../services/api';
 import { invalidateLibrary } from '../../packages/data/query';
 import { feedsApi, sourcesApi } from '../../services/api';
-import { activityPubForm, atprotocolForm, youtubeForm } from './settings-general-activitypub-form';
+import { activityPubForm, atprotocolForm, redditForm, youtubeForm } from './settings-general-activitypub-form';
 import { button, el, statusLine } from './settings-general-dom';
 import type { SettingsGeneralSectionsHost } from './settings-general-sections';
 
@@ -33,6 +34,9 @@ export interface FinderResetHost extends DiscoveryHost {
     ytSource: YoutubeResolveResult | null;
     ytStatus: string;
     ytStatusError: boolean;
+    rdSource: RedditResolveResult | null;
+    rdStatus: string;
+    rdStatusError: boolean;
 }
 
 export function resetFinderState(host: FinderResetHost): void {
@@ -47,6 +51,9 @@ export function resetFinderState(host: FinderResetHost): void {
     host.ytSource = null;
     host.ytStatus = '';
     host.ytStatusError = false;
+    host.rdSource = null;
+    host.rdStatus = '';
+    host.rdStatusError = false;
 }
 
 function siteUrl(host: DiscoveryHost): string {
@@ -129,5 +136,6 @@ export function discoverForm(host: SettingsGeneralSectionsHost): HTMLElement {
     form.appendChild(activityPubForm(host));
     form.appendChild(atprotocolForm(host));
     form.appendChild(youtubeForm(host));
+    form.appendChild(redditForm(host));
     return form;
 }

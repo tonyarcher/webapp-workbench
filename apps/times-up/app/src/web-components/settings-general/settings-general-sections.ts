@@ -3,6 +3,7 @@ import type {
     ActorResolveResult,
     AtprotocolResolveResult,
     DiscoveredFeed,
+    RedditResolveResult,
     YoutubeResolveResult,
     ScrapeCandidate,
     ScrapePreview,
@@ -70,6 +71,10 @@ export interface SettingsGeneralSectionsHost {
     ytStatus: string;
     ytStatusError: boolean;
     ytSource: YoutubeResolveResult | null;
+    rdBusy: boolean;
+    rdStatus: string;
+    rdStatusError: boolean;
+    rdSource: RedditResolveResult | null;
     onThemeClick: (event: Event) => void;
     setReaderMode: (mode: ReaderMode) => void;
     toggleShareTarget: (target: ShareTarget, checked: boolean) => void;
@@ -103,6 +108,8 @@ export interface SettingsGeneralSectionsHost {
     followAtprotocol: () => void;
     resolveYoutube: () => void;
     followYoutube: () => void;
+    resolveReddit: () => void;
+    followReddit: () => void;
 }
 
 const THEMES: Array<{ value: Theme; label: string }> = [

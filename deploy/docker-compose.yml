@@ -118,6 +118,11 @@ services:
             # through the gateway, so the base carries the /times-up/api prefix
             # the gateway strips. Blank disables hub subscriptions (polling only).
             WEBSUB_CALLBACK_BASE_URL: ${WEBSUB_CALLBACK_BASE_URL:-${PUBLIC_ORIGIN:-http://localhost}/times-up/api}
+            # Reddit app-only OAuth (P10): register an app to enable ingestion;
+            # unset means follows record a not-configured error instead of fetching.
+            REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID:-}
+            REDDIT_CLIENT_SECRET: ${REDDIT_CLIENT_SECRET:-}
+            REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-}
             # Server AI summarization (optional). Empty AI_PROVIDER disables the
             # /ai backend. Secrets stay in the untracked deploy/.env; compose only
             # passes them through at run, never into the image.

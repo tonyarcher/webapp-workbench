@@ -1,5 +1,5 @@
 import { applyTheme, getTheme, type Theme } from '../../packages/core/theme';
-import { applyReaderMode, loadReaderMode, saveReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
+import { loadReaderMode, selectReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
 import {
     discoverSite as discoverSiteHost,
     resetFinderState,
@@ -14,6 +14,8 @@ import {
     followAtprotocol as followAtprotocolHost,
     resolveYoutube as resolveYoutubeHost,
     followYoutube as followYoutubeHost,
+    resolveReddit as resolveRedditHost,
+    followReddit as followRedditHost,
 } from './settings-general-activitypub';
 import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
 import { flushUsageNow, loadUsageEnabled, recordUsage, saveUsageEnabled } from '../../services/storage/usage';
@@ -49,12 +51,13 @@ import type {
     ActorResolveResult,
     AtprotocolResolveResult,
     DiscoveredFeed,
+    RedditResolveResult,
     YoutubeResolveResult,
     ScrapeCandidate,
     ScrapePreview,
 } from '../../services/api';
 import type { ShareTarget } from '../../services/export/share';
-import { chooseStrategy, followPage, previewPage, toggleCandidate } from './settings-general-scrape';
+import { chooseStrategy, followPage, openScrapePanel, previewPage, toggleCandidate } from './settings-general-scrape';
 import {
     cancelAdd,
     exportFile,
@@ -135,6 +138,10 @@ export class SettingsGeneral extends HTMLElement {
     declare ytStatus: string;
     declare ytStatusError: boolean;
     declare ytSource: YoutubeResolveResult | null;
+    declare rdBusy: boolean;
+    declare rdStatus: string;
+    declare rdStatusError: boolean;
+    declare rdSource: RedditResolveResult | null;
     declare notificationState: NotificationState;
     declare notificationStatus: string;
     declare notificationStatusError: boolean;
@@ -197,6 +204,10 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'ytStatus', '');
         defineReactive(this, 'ytStatusError', false);
         defineReactive(this, 'ytSource', null as YoutubeResolveResult | null);
+        defineReactive(this, 'rdBusy', false);
+        defineReactive(this, 'rdStatus', '');
+        defineReactive(this, 'rdStatusError', false);
+        defineReactive(this, 'rdSource', null as RedditResolveResult | null);
         defineReactive(this, 'notificationState', 'unsupported' as NotificationState);
         defineReactive(this, 'notificationStatus', '');
         defineReactive(this, 'notificationStatusError', false);
@@ -351,11 +362,7 @@ export class SettingsGeneral extends HTMLElement {
         this.notificationsEnabled = loadNotificationsEnabled();
     }
 
-    setReaderMode = (mode: ReaderMode): void => {
-        this.readerMode = mode;
-        saveReaderMode(mode);
-        applyReaderMode(mode);
-    };
+    setReaderMode = (mode: ReaderMode): void => selectReaderMode(this, mode);
 
     toggleShareTarget = (target: ShareTarget, checked: boolean): void => toggleShare(this, target, checked);
 
@@ -447,11 +454,7 @@ export class SettingsGeneral extends HTMLElement {
 
     installApp = (): void => void runInstallAppHost(this);
 
-    openScrape = (): void => {
-        this.scrapeOpen = true;
-        this.scrapeStatus = '';
-        this.scrapeCandidates = [];
-    };
+    openScrape = (): void => openScrapePanel(this);
 
     cancelScrape = (): void => {
         this.scrapeOpen = false;
@@ -485,6 +488,8 @@ export class SettingsGeneral extends HTMLElement {
 
     resolveYoutube = (): void => void resolveYoutubeHost(this);
     followYoutube = (): void => void followYoutubeHost(this);
+    resolveReddit = (): void => void resolveRedditHost(this);
+    followReddit = (): void => void followRedditHost(this);
 
     discoverSite = (): void => void discoverSiteHost(this);
 

@@ -18,6 +18,7 @@ import timesupapi.feeds.parseFeedXml
 import timesupapi.fetch.FeedFetcher
 import timesupapi.fetch.PageFetcher
 import timesupapi.platform.MAX_ARTICLES_PER_FEED
+import timesupapi.reddit.RedditIngestService
 import timesupapi.scrape.ScrapeCandidate
 import timesupapi.scrape.ScrapeExtraction
 import timesupapi.storage.BodyStore
@@ -52,6 +53,7 @@ private const val SCRAPE_KIND = "scrape"
 private const val BROWSER_KIND = "browser"
 private const val AP_KIND = "activitypub"
 private const val ATP_KIND = "atprotocol"
+private const val REDDIT_KIND = "reddit"
 private const val MAX_SCRAPE_ITEMS = 50
 
 /** Browser-rendered feeds persist through the same scrape path, server-side included. */
@@ -75,6 +77,7 @@ class IngestService(
     private val websub: WebsubDiscoveryService,
     private val activity: ActivityPubIngestService,
     private val atprotocol: AtprotocolIngestService,
+    private val reddit: RedditIngestService,
 ) {
     @CacheEvict(cacheNames = [ARTICLE_EXCERPT_CACHE], allEntries = true)
     fun fetchAndIngest(feedId: UUID) {
@@ -85,6 +88,10 @@ class IngestService(
         }
         if (feed.sourceKind == ATP_KIND) {
             atprotocol.ingest(feed)
+            return
+        }
+        if (feed.sourceKind == REDDIT_KIND) {
+            reddit.ingest(feed)
             return
         }
         if (isScrapeFeed(feed.sourceKind)) {

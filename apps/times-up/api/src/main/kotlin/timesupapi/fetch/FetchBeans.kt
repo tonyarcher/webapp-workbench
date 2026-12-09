@@ -6,6 +6,9 @@ import timesupapi.activitypub.PinnedActivityPubFetcher
 import timesupapi.atprotocol.AtprotocolFetcher
 import timesupapi.atprotocol.PinnedAtprotocolFetcher
 import timesupapi.platform.settingsFromEnv
+import timesupapi.reddit.PinnedRedditClient
+import timesupapi.reddit.REDDIT_DEFAULT_USER_AGENT
+import timesupapi.reddit.RedditClient
 @Configuration
 class FetchBeans {
     @Bean
@@ -19,4 +22,12 @@ class FetchBeans {
     @Bean
     fun atprotocolFetcher(): AtprotocolFetcher =
         PinnedAtprotocolFetcher(settingsFromEnv(System.getenv()).allowLocalFetch)
+
+    @Bean
+    fun redditClient(): RedditClient = PinnedRedditClient(
+        allowLocal = settingsFromEnv(System.getenv()).allowLocalFetch,
+        clientId = System.getenv("REDDIT_CLIENT_ID"),
+        clientSecret = System.getenv("REDDIT_CLIENT_SECRET"),
+        userAgent = System.getenv("REDDIT_USER_AGENT")?.takeIf { it.isNotBlank() } ?: REDDIT_DEFAULT_USER_AGENT,
+    )
 }

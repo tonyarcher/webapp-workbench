@@ -85,6 +85,14 @@ export interface YoutubeResolveResult {
     avatarUrl?: string | null;
 }
 
+export interface RedditResolveResult {
+    kind: string;
+    name: string;
+    title: string;
+    url: string;
+    iconUrl?: string | null;
+}
+
 export interface FeedPreviewJson {
     url: string;
     title: string;
@@ -140,6 +148,14 @@ export class SourcesApi extends ApiDomain {
 
     followAtprotocol(handle: string): Promise<Feed> {
         return this.post('/sources/atprotocol', { handle });
+    }
+
+    resolveReddit(input: string): Promise<RedditResolveResult> {
+        return this.post('/sources/reddit/resolve', { input });
+    }
+
+    followReddit(input: string): Promise<Feed> {
+        return this.post('/sources/reddit', { input });
     }
 
     resolveYoutube(input: string): Promise<YoutubeResolveResult> {

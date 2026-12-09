@@ -30,6 +30,7 @@ export type { FeedPreviewItemJson, FeedPreviewJson } from './api/feeds/api-sourc
 export type {
     ActorResolveResult,
     AtprotocolResolveResult,
+    RedditResolveResult,
     YoutubeResolveResult,
     DiscoveredFeed,
     DiscoveryResult,
