@@ -46,15 +46,19 @@ internal object AtomParser : FeedParser {
         val published = published(entry, fallbackPublished)
         val summary = entry.childText("summary")
         val content = entry.childText("content")
+        // YouTube-style entries carry description/thumbnail under media:group
+        // instead of summary/content; fall back only when those are blank.
+        val description = entry.firstDesc("description")?.textContent?.trim().orEmpty()
+        val fallbackBody = content.ifEmpty { summary }.ifEmpty { description }
         return ParsedItem(
             guid = entry.childText("id").ifEmpty { link }.orEmpty().ifEmpty { "$published-$feedTitle" },
             title = entry.childText("title").ifEmpty { "(untitled)" },
             published = published,
             link = link,
             author = entry.childText("name").ifEmpty { null },
-            summary = summaryOf(summary),
-            content = content.ifEmpty { summary }.ifEmpty { null },
-            media = parseAtomMedia(entry) ?: firstImageUrl(content.ifEmpty { summary }.ifEmpty { null }, link),
+            summary = summaryOf(summary.ifEmpty { description }),
+            content = fallbackBody.ifEmpty { null },
+            media = parseAtomMedia(entry) ?: firstImageUrl(fallbackBody.ifEmpty { null }, link),
             comments = parseCommentCount(entry),
         )
     }

@@ -12,6 +12,8 @@ import {
 import {
     resolveAtprotocol as resolveAtprotocolHost,
     followAtprotocol as followAtprotocolHost,
+    resolveYoutube as resolveYoutubeHost,
+    followYoutube as followYoutubeHost,
 } from './settings-general-activitypub';
 import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
 import { flushUsageNow, loadUsageEnabled, recordUsage, saveUsageEnabled } from '../../services/storage/usage';
@@ -32,6 +34,7 @@ import {
     disableWebPushNowImpl,
     enableWebPushNowImpl,
     refreshWebPushStateImpl,
+    runInstallApp as runInstallAppHost,
     sendTestNotificationImpl,
 } from './settings-general-notifications';
 import { loadQuietHours, saveQuietHours, type QuietHours } from '../../services/alerts/quiet-hours';
@@ -42,11 +45,11 @@ import {
 } from '../../services/brief/briefing-schedule';
 import { badgeEnabled, refreshAppBadge, saveBadgeEnabled } from '../../services/alerts/app-badge';
 import { loadNotificationsEnabled, saveNotificationsEnabled } from '../../services/alerts/notifications';
-import { promptInstall } from '../../services/platform/pwa-install';
 import type {
     ActorResolveResult,
     AtprotocolResolveResult,
     DiscoveredFeed,
+    YoutubeResolveResult,
     ScrapeCandidate,
     ScrapePreview,
 } from '../../services/api';
@@ -128,6 +131,10 @@ export class SettingsGeneral extends HTMLElement {
     declare atpStatus: string;
     declare atpStatusError: boolean;
     declare atpActor: AtprotocolResolveResult | null;
+    declare ytBusy: boolean;
+    declare ytStatus: string;
+    declare ytStatusError: boolean;
+    declare ytSource: YoutubeResolveResult | null;
     declare notificationState: NotificationState;
     declare notificationStatus: string;
     declare notificationStatusError: boolean;
@@ -186,6 +193,10 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'atpStatus', '');
         defineReactive(this, 'atpStatusError', false);
         defineReactive(this, 'atpActor', null as AtprotocolResolveResult | null);
+        defineReactive(this, 'ytBusy', false);
+        defineReactive(this, 'ytStatus', '');
+        defineReactive(this, 'ytStatusError', false);
+        defineReactive(this, 'ytSource', null as YoutubeResolveResult | null);
         defineReactive(this, 'notificationState', 'unsupported' as NotificationState);
         defineReactive(this, 'notificationStatus', '');
         defineReactive(this, 'notificationStatusError', false);
@@ -348,9 +359,7 @@ export class SettingsGeneral extends HTMLElement {
 
     toggleShareTarget = (target: ShareTarget, checked: boolean): void => toggleShare(this, target, checked);
 
-    submitMastodonHost = (): void => {
-        void submitMastodon(this);
-    };
+    submitMastodonHost = (): void => void submitMastodon(this);
 
     clearMastodonDraft = (): void => {
         this.mastodonDraft = null;
@@ -436,22 +445,7 @@ export class SettingsGeneral extends HTMLElement {
         saveNotificationsEnabled(enabled);
     };
 
-    installApp = (): void => {
-        void promptInstall()
-            .then((result) => {
-                this.notificationStatus =
-                    result === 'accepted'
-                        ? 'Times Up installed.'
-                        : result === 'dismissed'
-                          ? 'Install dismissed. You can install later from your browser menu.'
-                          : 'Install is unavailable in this browser.';
-                this.notificationStatusError = false;
-            })
-            .catch(() => {
-                this.notificationStatus = 'Install could not start.';
-                this.notificationStatusError = true;
-            });
-    };
+    installApp = (): void => void runInstallAppHost(this);
 
     openScrape = (): void => {
         this.scrapeOpen = true;
@@ -488,6 +482,9 @@ export class SettingsGeneral extends HTMLElement {
     resolveAtprotocol = (): void => void resolveAtprotocolHost(this);
 
     followAtprotocol = (): void => void followAtprotocolHost(this);
+
+    resolveYoutube = (): void => void resolveYoutubeHost(this);
+    followYoutube = (): void => void followYoutubeHost(this);
 
     discoverSite = (): void => void discoverSiteHost(this);
 

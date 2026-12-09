@@ -3,6 +3,7 @@ import type {
     ActorResolveResult,
     AtprotocolResolveResult,
     DiscoveredFeed,
+    YoutubeResolveResult,
     ScrapeCandidate,
     ScrapePreview,
 } from '../../services/api';
@@ -12,8 +13,7 @@ import type { ReaderFont, ReaderLine, ReaderMode, ReaderSize, ReaderWidth } from
 import type { ShareTarget } from '../../services/export/share';
 import type { Theme } from '../../packages/core/theme';
 import { APP_COMMIT, APP_VERSION, BUILD_TIME, VERSION_HISTORY } from '../../generated/version-history';
-import { activityPubForm } from './settings-general-activitypub-form';
-import { atprotocolForm } from './settings-general-activitypub-form';
+import { discoverForm } from './settings-general-discovery';
 import { loadUsageCounts, usageFeatureLabel, USAGE_FEATURES, type UsageFeature } from '../../services/storage/usage';
 import { parseTrends } from '../../services/storage/trends';
 import { authedFetch } from '../../services/api/api-client';
@@ -66,6 +66,10 @@ export interface SettingsGeneralSectionsHost {
     atpStatus: string;
     atpStatusError: boolean;
     atpActor: AtprotocolResolveResult | null;
+    ytBusy: boolean;
+    ytStatus: string;
+    ytStatusError: boolean;
+    ytSource: YoutubeResolveResult | null;
     onThemeClick: (event: Event) => void;
     setReaderMode: (mode: ReaderMode) => void;
     toggleShareTarget: (target: ShareTarget, checked: boolean) => void;
@@ -97,6 +101,8 @@ export interface SettingsGeneralSectionsHost {
     followActivityPub: () => void;
     resolveAtprotocol: () => void;
     followAtprotocol: () => void;
+    resolveYoutube: () => void;
+    followYoutube: () => void;
 }
 
 const THEMES: Array<{ value: Theme; label: string }> = [
@@ -318,40 +324,6 @@ function pagePreview(host: SettingsGeneralSectionsHost): HTMLElement {
     };
     holder.appendChild(preview);
     return holder;
-}
-
-function discoveredList(host: SettingsGeneralSectionsHost): HTMLElement {
-    const list = el('ul', 'discovered-list');
-    for (const feed of host.discovered) {
-        const item = el('li', 'discovered-item');
-        const info = el('div', 'discovered-info');
-        info.append(el('div', 'discovered-title', feed.title));
-        info.append(el('div', 'discovered-meta', `${feed.type} | ${feed.source}`));
-        for (const title of feed.recentTitles) info.append(el('div', 'discovered-story', title));
-        const follow = button('btn primary', 'Subscribe', () => void host.subscribeToFeed(feed));
-        follow.disabled = host.discoverBusy;
-        item.append(info, follow);
-        list.appendChild(item);
-    }
-    return list;
-}
-
-function discoverForm(host: SettingsGeneralSectionsHost): HTMLElement {
-    const form = el('div', 'discover-form');
-    const url = el('input');
-    url.type = 'url';
-    url.placeholder = 'https://example.com';
-    url.setAttribute('data-discover-url', '');
-    url.setAttribute('aria-label', 'Site address');
-    const find = button('btn', 'Find feeds', () => void host.discoverSite());
-    const cancel = button('btn', 'Cancel', host.cancelDiscover);
-    find.disabled = host.discoverBusy;
-    form.append(url, find, cancel);
-    if (host.discoverStatus) form.append(statusLine(host.discoverStatus, host.discoverStatusError));
-    if (host.discovered.length) form.appendChild(discoveredList(host));
-    form.appendChild(activityPubForm(host));
-    form.appendChild(atprotocolForm(host));
-    return form;
 }
 
 function scrapeForm(host: SettingsGeneralSectionsHost): HTMLElement {

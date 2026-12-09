@@ -1,6 +1,14 @@
-import { type ActorResolveResult, type AtprotocolResolveResult, type DiscoveredFeed } from '../../services/api';
+import {
+    type ActorResolveResult,
+    type AtprotocolResolveResult,
+    type DiscoveredFeed,
+    type YoutubeResolveResult,
+} from '../../services/api';
 import { invalidateLibrary } from '../../packages/data/query';
 import { feedsApi, sourcesApi } from '../../services/api';
+import { activityPubForm, atprotocolForm, youtubeForm } from './settings-general-activitypub-form';
+import { button, el, statusLine } from './settings-general-dom';
+import type { SettingsGeneralSectionsHost } from './settings-general-sections';
 
 /** State and setters the discovery handlers need from the settings panel. */
 export interface DiscoveryHost {
@@ -22,6 +30,9 @@ export interface FinderResetHost extends DiscoveryHost {
     atpActor: AtprotocolResolveResult | null;
     atpStatus: string;
     atpStatusError: boolean;
+    ytSource: YoutubeResolveResult | null;
+    ytStatus: string;
+    ytStatusError: boolean;
 }
 
 export function resetFinderState(host: FinderResetHost): void {
@@ -33,6 +44,9 @@ export function resetFinderState(host: FinderResetHost): void {
     host.atpActor = null;
     host.atpStatus = '';
     host.atpStatusError = false;
+    host.ytSource = null;
+    host.ytStatus = '';
+    host.ytStatusError = false;
 }
 
 function siteUrl(host: DiscoveryHost): string {
@@ -81,4 +95,39 @@ export async function subscribeToFeed(host: DiscoveryHost, feed: DiscoveredFeed)
     } finally {
         host.discoverBusy = false;
     }
+}
+
+function discoveredList(host: SettingsGeneralSectionsHost): HTMLElement {
+    const list = el('ul', 'discovered-list');
+    for (const feed of host.discovered) {
+        const item = el('li', 'discovered-item');
+        const info = el('div', 'discovered-info');
+        info.append(el('div', 'discovered-title', feed.title));
+        info.append(el('div', 'discovered-meta', `${feed.type} | ${feed.source}`));
+        for (const title of feed.recentTitles) info.append(el('div', 'discovered-story', title));
+        const follow = button('btn primary', 'Subscribe', () => void host.subscribeToFeed(feed));
+        follow.disabled = host.discoverBusy;
+        item.append(info, follow);
+        list.appendChild(item);
+    }
+    return list;
+}
+
+export function discoverForm(host: SettingsGeneralSectionsHost): HTMLElement {
+    const form = el('div', 'discover-form');
+    const url = el('input');
+    url.type = 'url';
+    url.placeholder = 'https://example.com';
+    url.setAttribute('data-discover-url', '');
+    url.setAttribute('aria-label', 'Site address');
+    const find = button('btn', 'Find feeds', () => void host.discoverSite());
+    const cancel = button('btn', 'Cancel', host.cancelDiscover);
+    find.disabled = host.discoverBusy;
+    form.append(url, find, cancel);
+    if (host.discoverStatus) form.append(statusLine(host.discoverStatus, host.discoverStatusError));
+    if (host.discovered.length) form.appendChild(discoveredList(host));
+    form.appendChild(activityPubForm(host));
+    form.appendChild(atprotocolForm(host));
+    form.appendChild(youtubeForm(host));
+    return form;
 }

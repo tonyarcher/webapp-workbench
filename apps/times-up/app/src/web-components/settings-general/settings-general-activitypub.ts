@@ -1,8 +1,9 @@
-import { type ActorResolveResult, type AtprotocolResolveResult } from '../../services/api';
+import { type ActorResolveResult, type AtprotocolResolveResult, type YoutubeResolveResult } from '../../services/api';
 import { invalidateLibrary } from '../../packages/data/query';
 import { sourcesApi } from '../../services/api';
 import { parseApHandleInput } from '../../services/activitypub/handle';
 import { parseAtprotocolInput } from '../../services/atprotocol/handle';
+import { parseYoutubeInput } from '../../services/youtube/handle';
 
 /** State and setters the ActivityPub handlers need from the settings panel. */
 export interface ActivityPubHost {
@@ -122,5 +123,64 @@ export async function followAtprotocol(host: AtprotocolHost): Promise<void> {
         atpFail(host, err instanceof Error ? err.message : 'Could not follow that account');
     } finally {
         host.atpBusy = false;
+    }
+}
+
+/** State and setters the YouTube handlers need from the settings panel. */
+export interface YoutubeHost {
+    ytBusy: boolean;
+    ytStatus: string;
+    ytStatusError: boolean;
+    ytSource: YoutubeResolveResult | null;
+    status: string;
+    statusError: boolean;
+    shadowRoot: ShadowRoot | null;
+    cancelDiscover: () => void;
+}
+
+function ytFail(host: YoutubeHost, message: string): void {
+    host.ytStatus = message;
+    host.ytStatusError = true;
+}
+
+/** Resolve a YouTube handle, channel ID, or playlist to its source preview. */
+export async function resolveYoutube(host: YoutubeHost): Promise<void> {
+    const input = host.shadowRoot?.querySelector<HTMLInputElement>('input[data-yt-handle]')?.value.trim() ?? '';
+    const parsed = parseYoutubeInput(input);
+    if (!parsed) {
+        ytFail(host, 'Enter a YouTube handle, channel ID, or playlist URL.');
+        return;
+    }
+    host.ytBusy = true;
+    try {
+        const source = await sourcesApi.resolveYoutube(parsed);
+        host.ytSource = source;
+        host.ytStatus = source.handle ? `${source.title} (@${source.handle})` : source.title;
+        host.ytStatusError = false;
+    } catch (err) {
+        host.ytSource = null;
+        ytFail(host, err instanceof Error ? err.message : 'Could not resolve that channel');
+    } finally {
+        host.ytBusy = false;
+    }
+}
+
+/** Follow the resolved YouTube source and close the finder. */
+export async function followYoutube(host: YoutubeHost): Promise<void> {
+    const source = host.ytSource;
+    if (!source) return;
+    host.ytBusy = true;
+    try {
+        await sourcesApi.followYoutube(
+            source.handle ? `@${source.handle}` : (source.channelId ?? source.playlistId ?? ''),
+        );
+        await invalidateLibrary();
+        host.status = `Following ${source.title}.`;
+        host.statusError = false;
+        host.cancelDiscover();
+    } catch (err) {
+        ytFail(host, err instanceof Error ? err.message : 'Could not follow that channel');
+    } finally {
+        host.ytBusy = false;
     }
 }

@@ -38,3 +38,22 @@ export function atprotocolForm(host: SettingsGeneralSectionsHost): HTMLElement {
     if (host.atpStatus) row.append(statusLine(host.atpStatus, host.atpStatusError));
     return row;
 }
+
+export function youtubeForm(host: SettingsGeneralSectionsHost): HTMLElement {
+    const row = el('div', 'youtube-form');
+    const input = el('input');
+    input.type = 'text';
+    input.placeholder = '@alicefilms or channel/playlist URL';
+    input.setAttribute('data-yt-handle', '');
+    input.setAttribute('aria-label', 'YouTube handle, channel ID, or playlist URL');
+    const resolve = button('btn', 'Resolve', () => void host.resolveYoutube());
+    resolve.disabled = host.ytBusy;
+    row.append(input, resolve);
+    if (host.ytSource) {
+        const follow = button('btn primary', 'Follow', () => void host.followYoutube());
+        follow.disabled = host.ytBusy;
+        row.appendChild(follow);
+    }
+    if (host.ytStatus) row.append(statusLine(host.ytStatus, host.ytStatusError));
+    return row;
+}

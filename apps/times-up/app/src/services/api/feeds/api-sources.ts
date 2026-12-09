@@ -75,6 +75,16 @@ export interface AtprotocolResolveResult {
     avatarUrl?: string | null;
 }
 
+export interface YoutubeResolveResult {
+    kind: string;
+    channelId?: string | null;
+    playlistId?: string | null;
+    handle?: string | null;
+    title: string;
+    url: string;
+    avatarUrl?: string | null;
+}
+
 export interface FeedPreviewJson {
     url: string;
     title: string;
@@ -130,6 +140,14 @@ export class SourcesApi extends ApiDomain {
 
     followAtprotocol(handle: string): Promise<Feed> {
         return this.post('/sources/atprotocol', { handle });
+    }
+
+    resolveYoutube(input: string): Promise<YoutubeResolveResult> {
+        return this.post('/sources/youtube/resolve', { input });
+    }
+
+    followYoutube(input: string): Promise<Feed> {
+        return this.post('/sources/youtube', { input });
     }
 }
 

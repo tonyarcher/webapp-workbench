@@ -20,7 +20,7 @@ export interface PushPanelHost {
 }
 
 import type { NotificationState } from '../../services/alerts/notifications';
-import { installAvailable, isInstalled } from '../../services/platform/pwa-install';
+import { installAvailable, isInstalled, promptInstall } from '../../services/platform/pwa-install';
 import { formatMinute, parseTimeValue, type QuietHours } from '../../services/alerts/quiet-hours';
 import type { BriefingSchedule } from '../../services/brief/briefing-schedule';
 import { button, checkboxField, el, hint, section, setFocusKey, statusLine, timeField } from './settings-general-dom';
@@ -287,5 +287,22 @@ function notificationResultText(state: NotificationState): string {
             return 'This browser does not support notifications.';
         default:
             return 'Permission was not granted. You can try again.';
+    }
+}
+
+/** Run the PWA install prompt and record the outcome on the panel status. */
+export async function runInstallApp(host: SettingsGeneralNotificationsHost): Promise<void> {
+    try {
+        const result = await promptInstall();
+        host.notificationStatus =
+            result === 'accepted'
+                ? 'Times Up installed.'
+                : result === 'dismissed'
+                  ? 'Install dismissed. You can install later from your browser menu.'
+                  : 'Install is unavailable in this browser.';
+        host.notificationStatusError = false;
+    } catch {
+        host.notificationStatus = 'Install could not start.';
+        host.notificationStatusError = true;
     }
 }

@@ -52,6 +52,7 @@ private fun applyProvenance(entity: ArticleEntity, feed: FeedEntity, norm: Strin
     entity.sourceKind = when (feed.sourceKind) {
         "activitypub" -> "activitypub"
         "atprotocol" -> "atprotocol"
+        "youtube" -> "youtube"
         else -> if (scrape) "scrape" else "rss"
     }
     entity.connectorId = feed.connectorId ?: feed.sourceKind
