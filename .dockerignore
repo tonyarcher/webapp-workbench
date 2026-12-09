@@ -80,6 +80,14 @@ apps/fitness/api/**
 apps/fitness/api/build/**
 !apps/fitness/api/build/libs
 !apps/fitness/api/build/libs/**
+!apps/silo
+apps/silo/**
+!apps/silo/api
+apps/silo/api/**
+!apps/silo/api/build
+apps/silo/api/build/**
+!apps/silo/api/build/libs
+!apps/silo/api/build/libs/**
 !apps/user
 apps/user/**
 !apps/user/app
@@ -126,6 +134,7 @@ deploy/stock-game/**
 deploy/fitness/**
 !deploy/fitness/nginx.conf
 !deploy/fitness-api
+!deploy/silo-api
 !deploy/user-web
 deploy/user-web/**
 !deploy/user-web/nginx.conf
