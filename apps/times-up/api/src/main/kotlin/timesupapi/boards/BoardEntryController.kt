@@ -1,4 +1,5 @@
 package timesupapi.boards
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.transaction.annotation.Transactional
@@ -20,6 +21,7 @@ import timesupapi.platform.IdentityUser
 import timesupapi.platform.toJson
 import timesupapi.storage.BodyStore
 import timesupapi.storage.SnapshotStore
+import timesupapi.webhooks.WebhookFiringService
 import java.util.UUID
 
 @RestController
@@ -32,6 +34,8 @@ class BoardEntryController(
     private val subs: SubscriptionRepo,
     private val bodyStore: BodyStore,
     private val snapshots: SnapshotStore,
+    private val webhooks: WebhookFiringService,
+    private val webhookMapper: ObjectMapper = ObjectMapper(),
 ) {
     @GetMapping("/boards/{id}/entries", headers = ["X-Api-Version=1"])
     fun list(@PathVariable id: String): BoardEntryListJson {
@@ -54,6 +58,7 @@ class BoardEntryController(
             entries.findByBoardIdAndArticleId(board.id!!, articleId)
                 ?: throw ApiException(HttpStatus.CONFLICT, "Unable to add article to board")
         }
+        BoardWebhookEvents(webhooks, webhookMapper).entryAdded(board, row)
         return row.toJson()
     }
 
@@ -76,6 +81,7 @@ class BoardEntryController(
     fun remove(@PathVariable id: String, @PathVariable articleId: String): OkBody {
         val board = ownedBoard(boards, user.id, boardId(id))
         entries.deleteByBoardIdAndArticleId(board.id!!, articleId.trim())
+        BoardWebhookEvents(webhooks, webhookMapper).entryRemoved(board, articleId.trim())
         return OkBody()
     }
 

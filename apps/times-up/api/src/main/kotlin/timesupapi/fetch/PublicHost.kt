@@ -25,7 +25,7 @@ fun assertPublicUrl(raw: String, allowLocal: Boolean) {
  * that uses this resolver. The connection therefore cannot observe a different
  * DNS answer between validation and connect (DNS rebinding).
  */
-internal class PublicDnsResolver(
+class PublicDnsResolver(
     val allowLocal: Boolean,
     private val resolve: (String) -> Array<InetAddress> = InetAddress::getAllByName,
     private val now: () -> Long = System::currentTimeMillis,
