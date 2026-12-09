@@ -108,6 +108,7 @@ await import('./syncing/smoke-foreground.js');
 await import('./rendering/smoke-rendering.js');
 await import('./activitypub/smoke-activitypub.js');
 await import('./atprotocol/smoke-atprotocol.js');
+await import('./youtube/smoke-youtube.js');
 await import('./discover/smoke-search.js');
 await import('./discover/smoke-similar.js');
 await import('./brief/smoke-edition.js');

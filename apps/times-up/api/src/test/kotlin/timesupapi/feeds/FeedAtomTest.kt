@@ -29,6 +29,34 @@ class FeedAtomTest {
             """<content>full body</content></entry>"""
 
     @Test
+    fun mediaThumbnailAndDescriptionBecomeMediaAndBody() {
+        val xml = atomFeed(
+            """<title>Chan</title>""",
+            """<entry><id>yt:video:abc</id><title>Clip</title>""" +
+                """<link href="https://www.youtube.com/watch?v=abc" rel="alternate"/>""" +
+                """<published>2026-01-01T00:00:00Z</published>""" +
+                """<media:group xmlns:media="http://search.yahoo.com/mrss/">""" +
+                """<media:description>desc here</media:description>""" +
+                """<media:thumbnail url="https://i.ytimg.com/vi/abc/hqdefault.jpg"/></media:group></entry>""",
+        )
+        val feed = parseFeedXml(xml, 99L)
+        assertEquals("https://i.ytimg.com/vi/abc/hqdefault.jpg", feed.items[0].media)
+        assertEquals("desc here", feed.items[0].content)
+        assertEquals("desc here", feed.items[0].summary)
+    }
+
+    @Test
+    fun enclosureStillWinsOverThumbnail() {
+        val xml = atomFeed(
+            """<entry><id>e1</id><title>T</title>""" +
+                """<link href="https://example.com/enc.jpg" rel="enclosure" type="image/jpeg"/>""" +
+                """<media:thumbnail xmlns:media="http://search.yahoo.com/mrss/" url="https://example.com/thumb.jpg"/></entry>""",
+        )
+        val feed = parseFeedXml(xml, 99L)
+        assertEquals("https://example.com/enc.jpg", feed.items[0].media)
+    }
+
+    @Test
     fun atomFallbacks() {
         val xml = """
             <feed xmlns="http://www.w3.org/2005/Atom">
