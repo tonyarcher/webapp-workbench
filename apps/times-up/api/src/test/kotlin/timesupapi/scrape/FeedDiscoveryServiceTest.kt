@@ -6,6 +6,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import timesupapi.fetch.FeedFetcher
 import timesupapi.fetch.FetchResult
@@ -46,6 +47,22 @@ class FeedDiscoveryServiceTest {
         assertEquals("Feed title", result.feeds.first().title)
         assertEquals(listOf("One"), result.feeds.first().recentTitles)
         assertTrue(result.feeds.first().lastPublished!! > 0)
+    }
+
+    @Test
+    fun hFeedCandidatePreviewsFromPageWithoutRefetch() {
+        val html = """<html><head><title>Notes</title></head><body>
+            <div class="h-feed"><span class="p-name">Alice notes</span>
+            <article class="h-entry"><a class="u-url" href="/one">One</a><time class="dt-published" datetime="2026-11-01T10:00:00Z">x</time></article>
+            <article class="h-entry"><a class="u-url" href="/two">Two</a></article></div></body></html>"""
+        whenever(pages.fetchHtml(SITE)).thenReturn(html)
+        val result = service.discover(SITE)
+        val feed = result.feeds.first()
+        assertEquals("h-feed", feed.type)
+        assertEquals("Alice notes", feed.title)
+        assertEquals(listOf("One", "Two"), feed.recentTitles)
+        assertTrue(feed.lastPublished!! > 0)
+        verify(feeds, org.mockito.kotlin.never()).fetch(any(), anyOrNull(), anyOrNull())
     }
 
     @Test

@@ -117,6 +117,17 @@ plain body""",
     }
 
     @Test
+    fun emptyContentTypeValueIsPlainText() {
+        val mail = MimeParse.parse(
+            """From: a@b.c
+Content-Type:
+
+plain body""",
+        )
+        assertEquals("plain body", mail.textBody!!.trim())
+    }
+
+    @Test
     fun fromWithUnclosedAngleUsesWholeString() {
         val mail = MimeParse.parse("From: Alice <alice@x.io\n\nbody")
         assertEquals("Alice <alice@x.io", mail.fromAddress)

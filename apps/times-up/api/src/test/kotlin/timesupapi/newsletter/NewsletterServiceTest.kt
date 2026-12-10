@@ -272,6 +272,13 @@ class NewsletterServiceTest {
     }
 
     @Test
+    fun htmlOnlyOversizeRejected() {
+        address()
+        val bigHtmlOnly = mail().copy(textBody = null, htmlBody = "x".repeat(2_000_001))
+        assertEquals(413, assertFailsWith<ApiException> { service.receive("tok123", bigHtmlOnly) }.status.value())
+    }
+
+    @Test
     fun subjectTooLongAndSpacedSenderRejected() {
         address()
         val longSubject = mail().copy(subject = "x".repeat(501))
