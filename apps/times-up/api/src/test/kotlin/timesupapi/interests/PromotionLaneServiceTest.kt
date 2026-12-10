@@ -21,6 +21,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -51,6 +52,9 @@ class PromotionLaneServiceTest {
     @Mock
     lateinit var folderFeeds: FolderFeedRepo
 
+    @Mock
+    lateinit var importance: ImportanceService
+
     private val now = Instant.parse("2026-11-28T12:00:00Z")
     private val userId = UUID.randomUUID()
 
@@ -59,7 +63,10 @@ class PromotionLaneServiceTest {
         stubLane()
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
         val service =
-            PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog, mutes, folderFeeds)
+            PromotionLaneService(
+                interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
+                folderFeeds, importance,
+            )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
         val lane = service.build(userId)
@@ -92,7 +99,10 @@ class PromotionLaneServiceTest {
             mutes.veto(eq(userId), eq("Sponsor Energy"), anyOrNull(), anyOrNull(), anyOrNull(), any()),
         ).thenReturn(true)
         val service =
-            PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog, mutes, folderFeeds)
+            PromotionLaneService(
+                interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
+                folderFeeds, importance,
+            )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
         val lane = service.build(userId)
@@ -105,7 +115,10 @@ class PromotionLaneServiceTest {
         stubLane()
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
         val service =
-            PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog, mutes, folderFeeds)
+            PromotionLaneService(
+                interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
+                folderFeeds, importance,
+            )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
         service.build(userId)
 
@@ -116,7 +129,57 @@ class PromotionLaneServiceTest {
     }
 
     @Test
-    fun `promotion list path has no body or per-article AI dependency`() {
+    fun `importance scoring reorders equally ranked lane rows`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(interests.findByUserIdAndEnabled(userId, true)).thenReturn(
+            listOf(InterestEntity(userId = userId, label = "Energy", key = "energy")),
+        )
+        whenever(matcher.matchingArticles(setOf("energy"), now.minus(Duration.ofDays(7)).toEpochMilli()))
+            .thenReturn(listOf("a1", "a2"))
+        whenever(sourcePicks.picks(userId, 200)).thenReturn(emptyList())
+        whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(
+            listOf(article("a1", "Energy one", 1), article("a2", "Energy two", 1)),
+        )
+        whenever(importance.score(eq(userId), any()))
+            .thenReturn(listOf(ImportanceResult("a1", 0.0, "Energy"), ImportanceResult("a2", 1.0, "Energy")))
+        val service =
+            PromotionLaneService(
+                interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
+                folderFeeds, importance,
+            )
+        service.clock = Clock.fixed(now, ZoneOffset.UTC)
+        val lane = service.build(userId)
+        assertEquals(listOf("a2", "a1"), lane.rows.map { it.articleId })
+        val gap = lane.rows[0].score - lane.rows[1].score
+        assertTrue(abs(gap - 0.5) < 1e-9, "expected a 0.5 importance gap, got $gap")
+        verify(importance).score(eq(userId), any())
+    }
+
+    @Test
+    fun `source-only lane skips importance scoring`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(interests.findByUserIdAndEnabled(userId, true)).thenReturn(emptyList())
+        whenever(matcher.matchingArticles(emptySet(), now.minus(Duration.ofDays(7)).toEpochMilli()))
+            .thenReturn(emptyList())
+        whenever(sourcePicks.picks(userId, 200)).thenReturn(
+            listOf(SourcePick("a2", "Source story", "Reuters", 1.0, now.toEpochMilli())),
+        )
+        whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(
+            listOf(article("a2", "Source story", 1)),
+        )
+        val service =
+            PromotionLaneService(
+                interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
+                folderFeeds, importance,
+            )
+        service.clock = Clock.fixed(now, ZoneOffset.UTC)
+        val lane = service.build(userId)
+        assertEquals(listOf("a2"), lane.rows.map { it.articleId })
+        verifyNoInteractions(importance)
+    }
+
+    @Test
+    fun `promotion list path has no direct body or AiService dependency`() {
         val dependencies = PromotionLaneService::class.java.declaredConstructors.single().parameterTypes
         assertFalse(dependencies.any { it == BodyStore::class.java || it == AiService::class.java })
     }
@@ -134,7 +197,10 @@ class PromotionLaneServiceTest {
         whenever(sourcePicks.picks(userId, 200)).thenReturn(emptyList())
         whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(ids.map { article(it, "Energy $it", 1) })
         val service =
-            PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog, mutes, folderFeeds)
+            PromotionLaneService(
+                interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
+                folderFeeds, importance,
+            )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
         val started = System.nanoTime()
 
@@ -149,7 +215,10 @@ class PromotionLaneServiceTest {
     fun `promotion flag off avoids candidate reads`() {
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, false))
         val service =
-            PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog, mutes, folderFeeds)
+            PromotionLaneService(
+                interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
+                folderFeeds, importance,
+            )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
         val lane = service.build(userId)
@@ -169,7 +238,10 @@ class PromotionLaneServiceTest {
         whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(emptyList())
         whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
         val service =
-            PromotionLaneService(interests, matcher, sourcePicks, articles, flags, actionLog, mutes, folderFeeds)
+            PromotionLaneService(
+                interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
+                folderFeeds, importance,
+            )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
         assertTrue(service.build(userId, 0).rows.isEmpty())

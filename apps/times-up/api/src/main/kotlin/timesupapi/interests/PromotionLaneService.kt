@@ -39,6 +39,7 @@ class PromotionLaneService(
     private val actionLog: InterestActionLogService,
     private val mutes: MuteService,
     private val folderFeeds: FolderFeedRepo,
+    private val importance: ImportanceService,
 ) {
     internal var clock: Clock = Clock.systemUTC()
     private val cache = mutableMapOf<String, LaneResult>()
@@ -88,7 +89,7 @@ class PromotionLaneService(
         val folders = folderFeeds.findByFeedIdIn(articleRows.map { it.feedId }.distinct())
             .groupBy({ it.feedId }, { it.folderId })
             .mapValues { (_, ids) -> ids.toSet() }
-        return articleRows.asSequence()
+        val ranked = articleRows.asSequence()
             .filter { article -> !isMuted(userId, article, folders[article.feedId].orEmpty()) }
             .sortedByDescending { it.publishedAt }
             .mapNotNull { laneRow(it, candidates, now, since) }
@@ -105,6 +106,33 @@ class PromotionLaneService(
             .sortedByDescending { it.score }
             .take(limit.coerceAtLeast(0))
             .toList()
+        return withImportance(userId, ranked, articleRows, candidates.interests.map { it.label })
+    }
+
+    /**
+     * R7: blend batched importance scores into the final top rows only.
+     * Bounding to `limit` rows caps model calls per user-day build; the
+     * lane's own cache plus the importance fingerprint cache contain cost.
+     * Rows the model does not score keep their base score.
+     */
+    private fun withImportance(
+        userId: UUID,
+        rows: List<LaneRow>,
+        articleRows: List<ArticleEntity>,
+        interestLabels: List<String>,
+    ): List<LaneRow> {
+        // Source-only lanes have no interests to rate against: skip the model.
+        if (rows.isEmpty() || interestLabels.isEmpty()) return rows
+        val excerpts = articleRows.associate { it.id to (it.excerpt ?: "") }
+        val inputs = rows.map { row ->
+            ImportanceInput(row.articleId, row.title, excerpts[row.articleId].orEmpty(), interestLabels)
+        }
+        val byId = importance.score(userId, inputs).associateBy { it.articleId }
+        val blended = rows.map { row ->
+            val scored = byId[row.articleId] ?: return@map row
+            row.copy(score = row.score + IMPORTANCE_WEIGHT * scored.score)
+        }
+        return blended.sortedByDescending { it.score }
     }
 
     private fun isMuted(userId: UUID, article: ArticleEntity, folderIds: Set<UUID>): Boolean {
@@ -158,6 +186,7 @@ class PromotionLaneService(
         const val HOT_WEIGHT = 0.1
         const val SOURCE_WEIGHT = 0.2
         const val INTEREST_WEIGHT = 0.1
+        const val IMPORTANCE_WEIGHT = 0.5
     }
 }
 

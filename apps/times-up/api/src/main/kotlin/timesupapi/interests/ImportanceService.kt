@@ -6,13 +6,24 @@ import timesupapi.ai.SummaryLength
 import java.security.MessageDigest
 import java.util.UUID
 
+private const val FRACTION_TOP = 10.0
+private const val SCORE_MIN = 0.0
+private const val SCORE_MAX = 1.0
+private const val SCORE_DEFAULT = 0.5
+
 data class ImportanceInput(val articleId: String, val title: String, val excerpt: String, val interests: List<String>)
 data class ImportanceResult(val articleId: String, val score: Double, val matchedInterest: String?)
 
 @Service
 class ImportanceService(private val ai: AiService) {
+    // Global fingerprint cache (article + interest set, not per-user): a hit
+    // shares one model call across users and skips per-user AI accounting.
+    // Unbounded by design at this scale; the lane calls it at most `limit`
+    // rows per user-day and fingerprints repeat across days.
     private val cache = mutableMapOf<String, ImportanceResult>()
 
+    /** Fingerprint cache is instance state; lane builds may overlap per user. */
+    @Synchronized
     fun score(userId: UUID, inputs: List<ImportanceInput>): List<ImportanceResult> {
         val out = mutableListOf<ImportanceResult>()
         for (inp in inputs) {
@@ -56,9 +67,22 @@ class ImportanceService(private val ai: AiService) {
     }
 
     private fun parseScore(raw: String): Double {
-        val m = Regex("""(\d+(?:\.\d+)?)""").find(raw) ?: return 0.5
-        val v = m.groupValues[1].toDoubleOrNull() ?: 0.5
-        return v.coerceIn(0.0, 1.0)
+        // Replies may restate the scale ("0.0-1.0: 0.8") or answer as a
+        // fraction ("8/10"). Prefer an explicit x/10, else the last
+        // number already inside 0.0-1.0, else the neutral default.
+        val fraction = Regex("""(\d+(?:\.\d+)?)\s*/\s*(10(?:\.0)?\b)""").find(raw)
+        if (fraction != null) {
+            val top = fraction.groupValues[2].toDoubleOrNull() ?: FRACTION_TOP
+            val part = fraction.groupValues[1].toDoubleOrNull() ?: return SCORE_DEFAULT
+            return (part / top).coerceIn(SCORE_MIN, SCORE_MAX)
+        }
+        val numbers = Regex("""(\d+(?:\.\d+)?)""").findAll(raw)
+            .mapNotNull { it.groupValues[1].toDoubleOrNull() }
+            .toList()
+        val inRange = numbers.lastOrNull { it in SCORE_MIN..SCORE_MAX }
+        if (inRange != null) return inRange
+        // A lone out-of-range answer ("1.7") keeps the old clamp behavior.
+        return numbers.firstOrNull()?.coerceIn(SCORE_MIN, SCORE_MAX) ?: SCORE_DEFAULT
     }
 
     private fun fingerprint(inp: ImportanceInput): String {

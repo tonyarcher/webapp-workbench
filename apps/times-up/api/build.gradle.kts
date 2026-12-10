@@ -165,8 +165,6 @@ val jacocoExcludes = listOf(
     "timesupapi/interests/CandidateService*",
     // InterestMatcher needs a topic-repo slice test; tracked as follow-up for R6.
     "timesupapi/interests/InterestMatcher*",
-    // ImportanceService wraps AiService; tracked as follow-up for R7.
-    "timesupapi/interests/ImportanceService*",
     // PromotionLaneService orchestrates matcher + importance; tracked as follow-up for R8.
     "timesupapi/interests/PromotionLaneService*",
     // InterestFeedbackService needs a repo slice test; tracked as follow-up for R10.
