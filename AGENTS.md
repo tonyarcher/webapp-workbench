@@ -442,7 +442,7 @@ Before commit: staged files must not include `.env` / `.env.*` except `.env.exam
 
 ## Git and monorepo rules
 
-- `main` is the default branch.
+- Gitflow (lite): `develop` is the default branch and the integration line — feature branches come off `develop` and PR back into it. `main` is the deployed/production line: merge `develop` into `main` per deploy batch. Hotfixes branch from `main` and merge back to both. No long-lived release branches at this scale.
 - Work in the main checkout (`C:\Users\tony\projects\webapp-workbench` on this machine); branch there. Do not create git worktrees. On a fresh clone run `npm install`, then `python build.py` (or `./gradlew buildAll`) before `python deploy.py`; compose image builds copy app `dist/` dirs and JVM boot jars that are absent until built. `deploy/.env` stays in the tree, untracked (never commit it).
 - Do not edit root `package.json` workspace globs without checking every app still installs.
 - Do not reintroduce per-app `package-lock.json` files; the root lockfile is authoritative.
