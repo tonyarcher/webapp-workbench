@@ -1,4 +1,5 @@
 package timesupapi.feeds
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -29,16 +30,22 @@ interface SubscriptionRepo : JpaRepository<SubscriptionEntity, SubscriptionId> {
         val readerCount: Long
     }
 
-    /** Aggregate co-subscription counts per feed pair; counts only, never a person. */
+    /**
+     * Co-reader counts for one source feed against every other feed, largest
+     * first. Bounded by the source feed's subscribers (not by the caller's
+     * whole subscription list, which made the old pair query scan ~all pairs
+     * touching any owned feed). Counts only, never a person.
+     */
     @Query(
         """
-        select s1.feedId as feedA, s2.feedId as feedB, count(distinct s1.userId) as readerCount
+        select s2.feedId as feedA, s1.feedId as feedB, count(distinct s1.userId) as readerCount
           from SubscriptionEntity s1, SubscriptionEntity s2
-         where s1.feedId < s2.feedId
-           and s1.userId = s2.userId
-           and (s1.feedId in :feedIds or s2.feedId in :feedIds)
-         group by s1.feedId, s2.feedId
+         where s1.userId = s2.userId
+           and s1.feedId = :feedId
+           and s2.feedId <> :feedId
+         group by s2.feedId, s1.feedId
+         order by count(distinct s1.userId) desc
         """,
     )
-    fun coSubscriptionCounts(@Param("feedIds") feedIds: Collection<UUID>): List<PairRow>
+    fun coReaderCountsFor(@Param("feedId") feedId: UUID, pageable: Pageable): List<PairRow>
 }
