@@ -1,6 +1,6 @@
-import { type ScrapePreview } from '../../services/api';
-import { invalidateLibrary } from '../../packages/data/query';
-import { sourcesApi } from '../../services/api';
+import { type ScrapePreview } from '../../../services/api';
+import { invalidateLibrary } from '../../../packages/data/query';
+import { sourcesApi } from '../../../services/api';
 
 /** State and setters the scrape picker needs from the settings panel. */
 export interface ScrapeHost {
@@ -9,7 +9,7 @@ export interface ScrapeHost {
     scrapeBusy: boolean;
     scrapeStatus: string;
     scrapeStatusError: boolean;
-    scrapeCandidates: import('../../services/api').ScrapeCandidate[];
+    scrapeCandidates: import('../../../services/api').ScrapeCandidate[];
     scrapeSelected: string[];
     scrapePreview: ScrapePreview | null;
     scrapeStrategyId: string;

@@ -1,7 +1,7 @@
-import { button, el, statusLine } from './settings-general-dom';
-import type { SettingsGeneralSectionsHost } from './settings-general-sections';
+import { button, el, statusLine } from '../dom';
+import type { PanelHost } from '../sections';
 
-export function activityPubForm(host: SettingsGeneralSectionsHost): HTMLElement {
+export function activityPubForm(host: PanelHost): HTMLElement {
     const row = el('div', 'activitypub-form');
     const handle = el('input');
     handle.type = 'text';
@@ -20,7 +20,7 @@ export function activityPubForm(host: SettingsGeneralSectionsHost): HTMLElement 
     return row;
 }
 
-export function atprotocolForm(host: SettingsGeneralSectionsHost): HTMLElement {
+export function atprotocolForm(host: PanelHost): HTMLElement {
     const row = el('div', 'atprotocol-form');
     const handle = el('input');
     handle.type = 'text';
@@ -39,7 +39,7 @@ export function atprotocolForm(host: SettingsGeneralSectionsHost): HTMLElement {
     return row;
 }
 
-export function youtubeForm(host: SettingsGeneralSectionsHost): HTMLElement {
+export function youtubeForm(host: PanelHost): HTMLElement {
     const row = el('div', 'youtube-form');
     const input = el('input');
     input.type = 'text';
@@ -58,7 +58,7 @@ export function youtubeForm(host: SettingsGeneralSectionsHost): HTMLElement {
     return row;
 }
 
-export function redditForm(host: SettingsGeneralSectionsHost): HTMLElement {
+export function redditForm(host: PanelHost): HTMLElement {
     const row = el('div', 'reddit-form');
     const input = el('input');
     input.type = 'text';

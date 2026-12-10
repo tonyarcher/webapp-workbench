@@ -1,15 +1,15 @@
 import { authedFetch } from '../../../services/api/api-client';
 import { loadUsageCounts, usageFeatureLabel, USAGE_FEATURES, type UsageFeature } from '../../../services/storage/usage';
 import { parseTrends } from '../../../services/storage/trends';
-import { checkboxField, el, hint } from '../settings-general-dom';
-import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from '../settings-general-dom';
+import { checkboxField, el, hint } from '../dom';
+import type { PanelHost } from '../sections';
+import { SettingsSectionBase } from '../dom';
 
 /** Privacy & usage section: anonymous feature counts and reader trends. */
-export class UsageSection extends SettingsSectionBase<SettingsGeneralSectionsHost> {
+export class UsageSection extends SettingsSectionBase<PanelHost> {
     protected readonly title = 'Privacy & usage';
 
-    protected buildBody(host: SettingsGeneralSectionsHost): Node[] {
+    protected buildBody(host: PanelHost): Node[] {
         const nodes: Node[] = [
             checkboxField('Share anonymous feature-use counts', host.usageEnabled, (checked) =>
                 host.setUsageEnabled(checked),

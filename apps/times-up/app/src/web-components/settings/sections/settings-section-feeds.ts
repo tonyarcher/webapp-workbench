@@ -1,11 +1,11 @@
-import type { ExportFormat } from '../settings-general-feeds';
-import { button, checkboxField, el, hint, setFocusKey, statusLine } from '../settings-general-dom';
-import { discoverForm } from '../settings-general-discovery';
-import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from '../settings-general-dom';
+import type { ExportFormat } from '../feeds';
+import { button, checkboxField, el, hint, setFocusKey, statusLine } from '../dom';
+import { discoverForm } from '../discovery';
+import type { PanelHost } from '../sections';
+import { SettingsSectionBase } from '../dom';
 import '../../scrape-preview/scrape-preview';
 
-function formatSelect(host: SettingsGeneralSectionsHost): HTMLElement {
+function formatSelect(host: PanelHost): HTMLElement {
     const label = el('label', 'action export-format');
     label.append(document.createTextNode('Export format'));
     const select = el('select');
@@ -44,7 +44,7 @@ function actionButton(
     return node;
 }
 
-function addRow(host: SettingsGeneralSectionsHost): HTMLElement | null {
+function addRow(host: PanelHost): HTMLElement | null {
     if (!host.adding) return null;
     const row = el('div', 'add-row');
     const input = el('input');
@@ -65,7 +65,7 @@ function addRow(host: SettingsGeneralSectionsHost): HTMLElement | null {
     return row;
 }
 
-function strategyPicker(host: SettingsGeneralSectionsHost): HTMLElement {
+function strategyPicker(host: PanelHost): HTMLElement {
     const row = el('div', 'scrape-strategies');
     const label = el('span', 'scrape-strategies-label', 'Article list');
     row.appendChild(label);
@@ -80,7 +80,7 @@ function strategyPicker(host: SettingsGeneralSectionsHost): HTMLElement {
     return row;
 }
 
-function pagePreview(host: SettingsGeneralSectionsHost): HTMLElement {
+function pagePreview(host: PanelHost): HTMLElement {
     const holder = el('div', 'scrape-preview-wrap');
     const preview = document.createElement('scrape-preview');
     preview.config = {
@@ -94,7 +94,7 @@ function pagePreview(host: SettingsGeneralSectionsHost): HTMLElement {
     return holder;
 }
 
-function scrapeForm(host: SettingsGeneralSectionsHost): HTMLElement {
+function scrapeForm(host: PanelHost): HTMLElement {
     const form = el('div', 'scrape-form');
     const url = el('input');
     url.type = 'url';
@@ -140,7 +140,7 @@ function scrapeForm(host: SettingsGeneralSectionsHost): HTMLElement {
     return form;
 }
 
-function feedActions(host: SettingsGeneralSectionsHost): HTMLElement {
+function feedActions(host: PanelHost): HTMLElement {
     const actions = el('div', 'actions');
     actions.append(actionButton('Add feed', 'Subscribe by RSS, Atom or JSON Feed URL', '+', host.busy, host.openAdd));
     actions.append(actionButton('Add from a page', 'Follow a site with no feed', '?', host.busy, host.openScrape));
@@ -171,7 +171,7 @@ function feedActions(host: SettingsGeneralSectionsHost): HTMLElement {
     return actions;
 }
 
-function opmlFileInput(host: SettingsGeneralSectionsHost): HTMLInputElement {
+function opmlFileInput(host: PanelHost): HTMLInputElement {
     const input = el('input');
     input.type = 'file';
     input.accept = '.opml,.xml,text/xml,application/xml';
@@ -184,10 +184,10 @@ function opmlFileInput(host: SettingsGeneralSectionsHost): HTMLInputElement {
 /** Feeds section: add/import/export controls plus scrape and discovery forms.
  *  Not currently registered in SETTINGS_SECTIONS (feed controls moved to the
  *  Organize view); kept as the composed class for when it returns. */
-export class FeedsSection extends SettingsSectionBase<SettingsGeneralSectionsHost> {
+export class FeedsSection extends SettingsSectionBase<PanelHost> {
     protected readonly title = 'Feeds';
 
-    protected buildBody(host: SettingsGeneralSectionsHost): Node[] {
+    protected buildBody(host: PanelHost): Node[] {
         const nodes: Node[] = [feedActions(host), opmlFileInput(host)];
         if (host.scrapeOpen) nodes.push(scrapeForm(host));
         if (host.discoverOpen) nodes.push(discoverForm(host));

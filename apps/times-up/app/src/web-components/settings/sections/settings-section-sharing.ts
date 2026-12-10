@@ -1,8 +1,8 @@
 import type { ShareTarget } from '../../../services/export/share';
 import { ALL_SHARE_TARGETS } from '../../../services/export/share-settings';
-import { button, checkboxField, el, hint, setFocusKey, statusLine } from '../settings-general-dom';
-import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from '../settings-general-dom';
+import { button, checkboxField, el, hint, setFocusKey, statusLine } from '../dom';
+import type { PanelHost } from '../sections';
+import { SettingsSectionBase } from '../dom';
 
 const SHARE_LABELS: Record<ShareTarget, string> = {
     facebook: 'Facebook',
@@ -11,7 +11,7 @@ const SHARE_LABELS: Record<ShareTarget, string> = {
     instagram: 'Instagram',
 };
 
-function shareTargets(host: SettingsGeneralSectionsHost): HTMLElement {
+function shareTargets(host: PanelHost): HTMLElement {
     const group = el('div', 'share-targets');
     group.setAttribute('role', 'group');
     group.setAttribute('aria-label', 'Share buttons');
@@ -26,7 +26,7 @@ function shareTargets(host: SettingsGeneralSectionsHost): HTMLElement {
     return group;
 }
 
-function mastodonRow(host: SettingsGeneralSectionsHost): HTMLElement {
+function mastodonRow(host: PanelHost): HTMLElement {
     const row = el('div', 'share-row');
     const input = el('input');
     input.id = 'mastodon-host';
@@ -48,10 +48,10 @@ function mastodonRow(host: SettingsGeneralSectionsHost): HTMLElement {
 }
 
 /** Sharing section: share targets and the Mastodon instance. */
-export class SharingSection extends SettingsSectionBase<SettingsGeneralSectionsHost> {
+export class SharingSection extends SettingsSectionBase<PanelHost> {
     protected readonly title = 'Sharing';
 
-    protected buildBody(host: SettingsGeneralSectionsHost): Node[] {
+    protected buildBody(host: PanelHost): Node[] {
         const label = el('label', 'field-label', 'Mastodon instance');
         label.htmlFor = 'mastodon-host';
         const nodes: Node[] = [

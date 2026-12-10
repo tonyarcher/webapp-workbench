@@ -1,7 +1,7 @@
 import type { Theme } from '../../../packages/core/theme';
-import { el, setFocusKey } from '../settings-general-dom';
-import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from '../settings-general-dom';
+import { el, setFocusKey } from '../dom';
+import type { PanelHost } from '../sections';
+import { SettingsSectionBase } from '../dom';
 
 const THEMES: Array<{ value: Theme; label: string }> = [
     { value: 'light', label: 'Light' },
@@ -9,7 +9,7 @@ const THEMES: Array<{ value: Theme; label: string }> = [
     { value: 'oled', label: 'Lights out' },
 ];
 
-function themeOption(host: SettingsGeneralSectionsHost, value: Theme, label: string): HTMLButtonElement {
+function themeOption(host: PanelHost, value: Theme, label: string): HTMLButtonElement {
     const option = el('button', host.theme === value ? 'theme-opt active' : 'theme-opt');
     option.type = 'button';
     option.dataset['theme'] = value;
@@ -20,10 +20,10 @@ function themeOption(host: SettingsGeneralSectionsHost, value: Theme, label: str
 }
 
 /** Appearance section: theme swatches. */
-export class AppearanceSection extends SettingsSectionBase<SettingsGeneralSectionsHost> {
+export class AppearanceSection extends SettingsSectionBase<PanelHost> {
     protected readonly title = 'Appearance';
 
-    protected buildBody(host: SettingsGeneralSectionsHost): Node[] {
+    protected buildBody(host: PanelHost): Node[] {
         const row = el('div', 'theme-row');
         for (const theme of THEMES) row.append(themeOption(host, theme.value, theme.label));
         return [row];

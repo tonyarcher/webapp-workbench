@@ -1,7 +1,7 @@
 import { navigate, viewToPath } from '../../packages/core/router';
 import type { SettingsSection } from '../../packages/core/types';
 import { searchSettings, type SettingEntry } from './settings-index';
-import '../settings-general/settings-general';
+import '../settings/general-view';
 import '../organize-view/organize-view';
 import '../mute-filters-view/mute-filters-view';
 import '../privacy-view/privacy-view';
@@ -25,7 +25,7 @@ interface SectionSpec {
  * router, so a saved link keeps working.
  */
 const SECTIONS: readonly SectionSpec[] = [
-    { id: 'general', label: 'General', tag: 'settings-general' },
+    { id: 'general', label: 'General', tag: 'general-view' },
     { id: 'organize', label: 'Organize', tag: 'organize-view' },
     { id: 'feed-health', label: 'Feed health', tag: 'health-view' },
     { id: 'mute-filters', label: 'Mute filters', tag: 'mute-filters-view' },

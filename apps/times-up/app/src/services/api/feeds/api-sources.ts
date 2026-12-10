@@ -104,6 +104,20 @@ export interface FeedPreviewJson {
 }
 
 /** Discovering a feed behind a page, and previewing what a source yields. */
+export interface AdminPrunePreviewResult {
+    action: string;
+    candidates: number;
+    estBytes: number;
+    truncated: boolean;
+    sampleKeys: string[];
+}
+
+export interface AdminPruneApplyResult {
+    action: string;
+    applied: number;
+    detail: string;
+}
+
 export interface AdminStorageResult {
     objectStoreEnabled: boolean;
     offloadEnabled: boolean;
@@ -232,6 +246,14 @@ export class SourcesApi extends ApiDomain {
 
     resolveYoutube(input: string): Promise<YoutubeResolveResult> {
         return this.post('/sources/youtube/resolve', { input });
+    }
+
+    adminPrunePreview(action: string): Promise<AdminPrunePreviewResult> {
+        return this.post(`/admin/storage/prune/${action}/preview`, {});
+    }
+
+    adminPruneApply(action: string): Promise<AdminPruneApplyResult> {
+        return this.post(`/admin/storage/prune/${action}/apply`, {});
     }
 
     adminStorageStatus(): Promise<AdminStorageResult> {

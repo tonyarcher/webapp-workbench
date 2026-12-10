@@ -1,115 +1,41 @@
 import { getTheme, type Theme } from '../../packages/core/theme';
-import { loadReaderMode, selectReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
-import {
-    cancelDiscoverPanel,
-    discoverSite as discoverSiteHost,
-    openDiscoverPanel,
-    subscribeToFeed as subscribeToFeedHost,
-} from './settings-general-discovery';
-import {
-    resolveActivityPub as resolveActivityPubHost,
-    followActivityPub as followActivityPubHost,
-} from './settings-general-activitypub';
-import {
-    resolveAtprotocol as resolveAtprotocolHost,
-    followAtprotocol as followAtprotocolHost,
-    resolveYoutube as resolveYoutubeHost,
-    followYoutube as followYoutubeHost,
-    resolveReddit as resolveRedditHost,
-    followReddit as followRedditHost,
-} from './settings-general-activitypub';
-import {
-    approveNewsletterSender as approveNewsletterSenderHost,
-    blockNewsletterSender as blockNewsletterSenderHost,
-    disableNewsletter as disableNewsletterHost,
-    loadNewsletter as loadNewsletterHost,
-    regenerateNewsletter as regenerateNewsletterHost,
-} from './settings-general-newsletter';
-import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
-import { loadUsageEnabled, recordUsage } from '../../services/storage/usage';
-import {
-    notificationState as readNotificationState,
-    type NotificationState,
-} from '../../services/alerts/notifications';
-import { SETTINGS_SECTIONS } from './settings-general-sections';
-import {
-    askForNotificationsImpl,
-    disableWebPushNowImpl,
-    enableWebPushNowImpl,
-    refreshNotificationStateImpl,
-    refreshWebPushStateImpl,
-    runInstallApp as runInstallAppHost,
-    sendTestNotificationImpl,
-    setBadgeEnabledImpl,
-    setBriefingScheduleImpl,
-    setNotificationsEnabledImpl,
-    setQuietHoursImpl,
-    setUsageEnabledImpl,
-} from './settings-general-notifications';
-import { loadQuietHours, type QuietHours } from '../../services/alerts/quiet-hours';
-import { loadBriefingSchedule, type BriefingSchedule } from '../../services/brief/briefing-schedule';
-import { badgeEnabled } from '../../services/alerts/app-badge';
-import { loadNotificationsEnabled } from '../../services/alerts/notifications';
+import { loadReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
 import type {
     ActorResolveResult,
     AtprotocolResolveResult,
     DiscoveredFeed,
-    RedditResolveResult,
     NewsletterAddressResult,
     NewsletterSenderResult,
-    YoutubeResolveResult,
+    RedditResolveResult,
     ScrapeCandidate,
     ScrapePreview,
+    YoutubeResolveResult,
 } from '../../services/api';
-import type { ShareTarget } from '../../services/export/share';
+import type { ExportFormat } from './feeds';
+import { freshWeeklyPicksState, type WeeklyPicksUiState } from './sections/settings-section-weekly-picks';
+import { freshSourcePolicyState, type SourcePolicyUiState } from './sections/settings-section-source-policy';
 import {
-    cancelScrapePanel,
-    chooseStrategy,
-    followPage,
-    openScrapePanel,
-    previewPage,
-    toggleCandidate,
-    toggleScrapeBrowserPanel,
-} from './settings-general-scrape';
-import {
-    cancelAdd,
-    exportFile,
-    type ExportFormat,
-    importFile,
-    migrateLibraryData,
-    openAdd,
-    openImport,
-    openMuteFilters,
-    submitAdd,
-    clearMastodonDraft,
-    submitMastodon,
-    toggleShare,
-} from './settings-general-feeds';
-import {
-    disableWeeklyPicks as disableWeeklyPicksHost,
-    enableWeeklyPicks as enableWeeklyPicksHost,
-    freshWeeklyPicksState,
-    loadWeeklyPicks as loadWeeklyPicksHost,
-    regenerateWeeklyPicks as regenerateWeeklyPicksHost,
-    type WeeklyPicksUiState,
-} from './sections/settings-section-weekly-picks';
-import {
-    freshAdminStorageState,
     ensureAdminProbed,
-    loadAdminStorage as loadAdminStorageHost,
+    freshAdminStorageState,
     type AdminStorageUiState,
 } from './sections/settings-section-admin-storage';
+import { SETTINGS_SECTIONS, type PanelHost } from './sections';
+import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
+import { loadUsageEnabled, recordUsage } from '../../services/storage/usage';
 import {
-    freshSourcePolicyState,
-    loadSourcePolicy as loadSourcePolicyHost,
-    saveSourcePolicy as saveSourcePolicyHost,
-    type SourcePolicyUiState,
-} from './sections/settings-section-source-policy';
-import { applyThemeClick, el } from './settings-general-dom';
-import styles from './settings-general.css?inline';
+    loadNotificationsEnabled,
+    notificationState as readNotificationState,
+    type NotificationState,
+} from '../../services/alerts/notifications';
+import { loadQuietHours, type QuietHours } from '../../services/alerts/quiet-hours';
+import { loadBriefingSchedule, type BriefingSchedule } from '../../services/brief/briefing-schedule';
+import { badgeEnabled } from '../../services/alerts/app-badge';
+import type { ShareTarget } from '../../services/export/share';
+import { el } from './dom';
+import styles from './settings.css?inline';
 
 /** Install a reactive accessor. Assignments request the same batched paint Lit used to. */
-function defineReactive<T>(host: SettingsGeneral, name: string, initial: T): void {
+function defineReactive<T>(host: PanelBase, name: string, initial: T): void {
     let current = initial;
     Object.defineProperty(host, name, {
         configurable: true,
@@ -126,12 +52,11 @@ function defineReactive<T>(host: SettingsGeneral, name: string, initial: T): voi
 }
 
 /**
- * The General tab of the settings area: appearance, reader typography, sharing,
- * feed import/export, and about. Built once, its five sections are rebuilt from
- * plain DOM in `paint()`. It used to be a modal dialog; it is a page panel now,
- * so there is no open state, backdrop, or focus trap.
+ * Settings panel shell: reactive state, paint/focus/draft machinery, and the
+ * section registry loop. Concern subclasses add their own delegates and
+ * finish the element; only the leaf class is registered as a custom element.
  */
-export class SettingsGeneral extends HTMLElement {
+export abstract class PanelBase extends HTMLElement {
     declare theme: Theme;
     declare readerMode: ReaderMode;
     declare adding: boolean;
@@ -199,11 +124,9 @@ export class SettingsGeneral extends HTMLElement {
     private updateResolvers: Array<(value: boolean) => void> = [];
     /** Text typed into a field before a paint; restored only while focused. */
     mastodonDraft: string | null = null;
-    private addUrlDraft: string | null = null;
-    private scrapeUrlDraft: string | null = null;
-    private scrapeSelectorDraft: string | null = null;
-    /** Latest-wins guard: a slow mount refresh must not overwrite an action. */
-    private webPushOpRef = { current: 0 };
+    protected addUrlDraft: string | null = null;
+    protected scrapeUrlDraft: string | null = null;
+    protected scrapeSelectorDraft: string | null = null;
 
     constructor() {
         super();
@@ -214,11 +137,11 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'exportFormat', 'opml' as ExportFormat);
         defineReactive(this, 'migrating', false);
         defineReactive(this, 'status', '');
+        defineReactive(this, 'statusError', false);
         defineReactive(this, 'importReportText', '');
         defineReactive(this, 'wk', freshWeeklyPicksState());
         defineReactive(this, 'sp', freshSourcePolicyState());
         defineReactive(this, 'admin', freshAdminStorageState());
-        defineReactive(this, 'statusError', false);
         defineReactive(this, 'mastodonHost', '');
         defineReactive(this, 'shareStatus', '');
         defineReactive(this, 'shareStatusError', false);
@@ -300,19 +223,15 @@ export class SettingsGeneral extends HTMLElement {
         for (const resolve of this.updateResolvers.splice(0)) resolve(true);
     }
 
-    private refreshWebPushState(): void {
-        refreshWebPushStateImpl(this, this.webPushOpRef);
-    }
-
     connectedCallback(): void {
         if (!this.bodyEl) this.build();
-        // The reader may have changed the site permission in browser settings
-        // while another panel was open, so read it again on every mount.
-        this.notificationState = readNotificationState();
-        this.refreshWebPushState();
+        this.onConnected();
         this.paint();
         recordUsage('settings_panel_viewed');
     }
+
+    /** Mount-time refresh hook for subclasses (default: nothing extra). */
+    protected onConnected(): void {}
 
     private build(): void {
         const shadow = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
@@ -331,9 +250,10 @@ export class SettingsGeneral extends HTMLElement {
         if (!this.bodyEl) return;
         const focusKey = this.focusedKey();
         this.captureDrafts();
-        ensureAdminProbed(this);
+        const host = this as unknown as PanelHost;
+        ensureAdminProbed(host);
         this.bodyEl.replaceChildren(
-            ...SETTINGS_SECTIONS.filter((section) => section.isVisible(this)).map((section) => section.build(this)),
+            ...SETTINGS_SECTIONS.filter((section) => section.isVisible(host)).map((section) => section.build(host)),
         );
         this.restoreDrafts();
         this.restoreFocus(focusKey);
@@ -408,156 +328,5 @@ export class SettingsGeneral extends HTMLElement {
         this.briefingSchedule = loadBriefingSchedule();
         this.badgeEnabled = badgeEnabled();
         this.notificationsEnabled = loadNotificationsEnabled();
-    }
-
-    setReaderMode = (mode: ReaderMode): void => selectReaderMode(this, mode);
-
-    toggleShareTarget = (target: ShareTarget, checked: boolean): void => toggleShare(this, target, checked);
-
-    submitMastodonHost = (): void => void submitMastodon(this);
-
-    clearMastodonDraft = (): void => clearMastodonDraft(this);
-
-    toggleHistory = (): void => {
-        this.showHistory = !this.showHistory;
-    };
-
-    setUsageEnabled = (enabled: boolean): void => setUsageEnabledImpl(this, enabled);
-
-    requestNotifications = (): void => void this.askForNotifications();
-
-    /**
-     * The permission prompt needs the click that led here; this only runs from
-     * the panel's button. State is re-read after the await, and the element may
-     * have left the page while the browser prompt was open.
-     */
-    private async askForNotifications(): Promise<void> {
-        await askForNotificationsImpl(this);
-    }
-
-    sendTest = (): void => void this.sendTestNotification();
-
-    enableWebPush = (): void => {
-        void this.enableWebPushNow();
-    };
-
-    private async enableWebPushNow(): Promise<void> {
-        await enableWebPushNowImpl(this, this.webPushOpRef);
-    }
-
-    disableWebPush = (): void => {
-        void this.disableWebPushNow();
-    };
-
-    private async disableWebPushNow(): Promise<void> {
-        await disableWebPushNowImpl(this, this.webPushOpRef);
-    }
-
-    private async sendTestNotification(): Promise<void> {
-        await sendTestNotificationImpl(this);
-    }
-
-    /** Browsers cannot re-prompt after a denial; re-read the state instead. */
-    refreshNotificationState = (): void => refreshNotificationStateImpl(this);
-
-    /** The shared preference F1 alerts and K4 briefings read before notifying. */
-    setQuietHours = (next: QuietHours): void => setQuietHoursImpl(this, next);
-
-    /** K4 scheduled briefings: opt-in morning/evening slots in the reader's zone. */
-    setBriefingSchedule = (next: BriefingSchedule): void => setBriefingScheduleImpl(this, next);
-
-    setBadgeEnabled = (enabled: boolean): void => setBadgeEnabledImpl(this, enabled);
-
-    setNotificationsEnabled = (enabled: boolean): void => setNotificationsEnabledImpl(this, enabled);
-
-    installApp = (): void => void runInstallAppHost(this);
-
-    openScrape = (): void => openScrapePanel(this);
-
-    cancelScrape = (): void => {
-        cancelScrapePanel(this);
-        this.scrapeUrlDraft = null;
-        this.scrapeSelectorDraft = null;
-    };
-
-    openDiscover = (): void => openDiscoverPanel(this);
-
-    cancelDiscover = (): void => cancelDiscoverPanel(this);
-
-    resolveActivityPub = (): void => void resolveActivityPubHost(this);
-
-    followActivityPub = (): void => void followActivityPubHost(this);
-
-    resolveAtprotocol = (): void => void resolveAtprotocolHost(this);
-
-    followAtprotocol = (): void => void followAtprotocolHost(this);
-
-    resolveYoutube = (): void => void resolveYoutubeHost(this);
-    followYoutube = (): void => void followYoutubeHost(this);
-    resolveReddit = (): void => void resolveRedditHost(this);
-    followReddit = (): void => void followRedditHost(this);
-    loadNewsletter = (): void => void loadNewsletterHost(this);
-    regenerateNewsletter = (): void => void regenerateNewsletterHost(this);
-    disableNewsletter = (): void => void disableNewsletterHost(this);
-    approveNewsletterSender = (id: string): void => void approveNewsletterSenderHost(this, id);
-    blockNewsletterSender = (id: string): void => void blockNewsletterSenderHost(this, id);
-    loadWeeklyPicks = (): void => void loadWeeklyPicksHost(this);
-    enableWeeklyPicks = (): void => void enableWeeklyPicksHost(this);
-    disableWeeklyPicks = (): void => void disableWeeklyPicksHost(this);
-    regenerateWeeklyPicks = (): void => void regenerateWeeklyPicksHost(this);
-    loadSourcePolicy = (): void => void loadSourcePolicyHost(this);
-    saveSourcePolicy = (): void => void saveSourcePolicyHost(this);
-    loadAdminStorage = (): void => void loadAdminStorageHost(this);
-
-    discoverSite = (): void => void discoverSiteHost(this);
-
-    subscribeToFeed = (feed: DiscoveredFeed): void => void subscribeToFeedHost(this, feed);
-
-    previewScrapePage = (): void => void previewPage(this);
-
-    selectScrapeStrategy = (id: string): void => chooseStrategy(this, id);
-
-    toggleScrapeCandidate = (url: string, checked: boolean): void => toggleCandidate(this, url, checked);
-
-    toggleScrapeBrowser = (checked: boolean): void => toggleScrapeBrowserPanel(this, checked);
-
-    followScrapePage = (): void => void followPage(this);
-
-    onThemeClick = (event: Event): void => applyThemeClick(this, event);
-
-    cancelAdd = (): void => cancelAdd(this);
-
-    onImportClick = (): void => openImport(this);
-
-    openAdd = (): void => openAdd(this);
-
-    openMuteFilters = (): void => openMuteFilters();
-
-    submitAdd = (): void => {
-        void submitAdd(this);
-    };
-
-    onImportFile = (event: Event): void => {
-        void importFile(this, event);
-    };
-
-    onExport = (): void => {
-        void exportFile(this, this.exportFormat);
-    };
-
-    onExportFormat = (format: ExportFormat): void => {
-        this.exportFormat = format;
-    };
-
-    onMigrate = (): void => {
-        void migrateLibraryData(this);
-    };
-}
-
-customElements.define('settings-general', SettingsGeneral);
-
-declare global {
-    interface HTMLElementTagNameMap {
-        'settings-general': SettingsGeneral;
     }
 }

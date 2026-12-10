@@ -4,8 +4,8 @@
 // reader has already denied the site for good.
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import '../../src/web-components/settings-general/settings-general';
-import type { SettingsGeneral } from '../../src/web-components/settings-general/settings-general';
+import '../../src/web-components/settings/general-view';
+import type { GeneralView } from '../../src/web-components/settings/general-view';
 
 const DEADLINE_OFFSET_MS = 100_000;
 
@@ -26,26 +26,26 @@ class FakeNotification {
     }
 }
 
-function notificationsSection(el: SettingsGeneral): HTMLElement {
+function notificationsSection(el: GeneralView): HTMLElement {
     const section = el.shadowRoot?.querySelector<HTMLElement>('[data-setting="notifications"]');
     if (!section) throw new Error('Notifications section missing');
     return section;
 }
 
-function action(el: SettingsGeneral): HTMLButtonElement {
+function action(el: GeneralView): HTMLButtonElement {
     const button = notificationsSection(el).querySelector<HTMLButtonElement>('button');
     if (!button) throw new Error('Notifications action missing');
     return button;
 }
 
-async function mount(): Promise<SettingsGeneral> {
-    const el = document.createElement('settings-general') as SettingsGeneral;
+async function mount(): Promise<GeneralView> {
+    const el = document.createElement('general-view') as GeneralView;
     document.body.append(el);
     await el.updateComplete;
     return el;
 }
 
-async function settle(el: SettingsGeneral): Promise<void> {
+async function settle(el: GeneralView): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await el.updateComplete;
 }
@@ -57,8 +57,8 @@ async function waitFor(done: () => boolean): Promise<void> {
     }
 }
 
-describe('settings-general notifications section', () => {
-    let el: SettingsGeneral | undefined;
+describe('general-view notifications section', () => {
+    let el: GeneralView | undefined;
     let prior: PropertyDescriptor | undefined;
 
     beforeEach(() => {

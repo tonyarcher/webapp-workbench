@@ -1,7 +1,7 @@
 import { readingPageApi } from '../../../services/api';
-import { button, el, statusLine } from '../settings-general-dom';
-import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from '../settings-general-dom';
+import { button, el, statusLine } from '../dom';
+import type { PanelHost } from '../sections';
+import { SettingsSectionBase } from '../dom';
 
 /** Weekly picks panel state: the public link token is only shown once. */
 export interface WeeklyPicksUiState {
@@ -102,7 +102,7 @@ export async function regenerateWeeklyPicks(host: WeeklyPicksHost): Promise<void
     );
 }
 
-function weeklyPicksForm(host: SettingsGeneralSectionsHost): HTMLElement {
+function weeklyPicksForm(host: PanelHost): HTMLElement {
     const wrap = el('div', 'weekly-picks-form');
     const label = el('p');
     label.textContent = 'A public page of your highlights, rebuilt every week. Anyone with the link can read it.';
@@ -137,10 +137,10 @@ function weeklyPicksForm(host: SettingsGeneralSectionsHost): HTMLElement {
 }
 
 /** Weekly picks section: slug opt-in and the one-time public link. */
-export class WeeklyPicksSection extends SettingsSectionBase<SettingsGeneralSectionsHost> {
+export class WeeklyPicksSection extends SettingsSectionBase<PanelHost> {
     protected readonly title = 'Weekly picks';
 
-    protected buildBody(host: SettingsGeneralSectionsHost): Node[] {
+    protected buildBody(host: PanelHost): Node[] {
         return [weeklyPicksForm(host)];
     }
 }
