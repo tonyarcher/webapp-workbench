@@ -29,7 +29,7 @@ class TopicSensorJob(
         stopped = true
     }
 
-    @Scheduled(fixedDelayString = "\${INTERESTS_SENSOR_TICK_MS:3600000}")
+    @Scheduled(fixedDelayString = "\${INTERESTS_SENSOR_TICK_MS:3600000}", initialDelay = 60_000)
     fun scheduledTick() {
         tick()
     }
