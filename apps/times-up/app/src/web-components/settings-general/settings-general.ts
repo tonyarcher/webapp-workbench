@@ -94,6 +94,12 @@ import {
     type WeeklyPicksUiState,
 } from './sections/settings-section-weekly-picks';
 import {
+    freshAdminStorageState,
+    ensureAdminProbed,
+    loadAdminStorage as loadAdminStorageHost,
+    type AdminStorageUiState,
+} from './sections/settings-section-admin-storage';
+import {
     freshSourcePolicyState,
     loadSourcePolicy as loadSourcePolicyHost,
     saveSourcePolicy as saveSourcePolicyHost,
@@ -137,6 +143,7 @@ export class SettingsGeneral extends HTMLElement {
     declare importReportText: string;
     declare wk: WeeklyPicksUiState;
     declare sp: SourcePolicyUiState;
+    declare admin: AdminStorageUiState;
     declare mastodonHost: string;
     declare shareStatus: string;
     declare shareStatusError: boolean;
@@ -210,6 +217,7 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'importReportText', '');
         defineReactive(this, 'wk', freshWeeklyPicksState());
         defineReactive(this, 'sp', freshSourcePolicyState());
+        defineReactive(this, 'admin', freshAdminStorageState());
         defineReactive(this, 'statusError', false);
         defineReactive(this, 'mastodonHost', '');
         defineReactive(this, 'shareStatus', '');
@@ -323,7 +331,10 @@ export class SettingsGeneral extends HTMLElement {
         if (!this.bodyEl) return;
         const focusKey = this.focusedKey();
         this.captureDrafts();
-        this.bodyEl.replaceChildren(...SETTINGS_SECTIONS.map((section) => section.build(this)));
+        ensureAdminProbed(this);
+        this.bodyEl.replaceChildren(
+            ...SETTINGS_SECTIONS.filter((section) => section.isVisible(this)).map((section) => section.build(this)),
+        );
         this.restoreDrafts();
         this.restoreFocus(focusKey);
     }
@@ -413,9 +424,7 @@ export class SettingsGeneral extends HTMLElement {
 
     setUsageEnabled = (enabled: boolean): void => setUsageEnabledImpl(this, enabled);
 
-    requestNotifications = (): void => {
-        void this.askForNotifications();
-    };
+    requestNotifications = (): void => void this.askForNotifications();
 
     /**
      * The permission prompt needs the click that led here; this only runs from
@@ -426,9 +435,7 @@ export class SettingsGeneral extends HTMLElement {
         await askForNotificationsImpl(this);
     }
 
-    sendTest = (): void => {
-        void this.sendTestNotification();
-    };
+    sendTest = (): void => void this.sendTestNotification();
 
     enableWebPush = (): void => {
         void this.enableWebPushNow();
@@ -500,6 +507,7 @@ export class SettingsGeneral extends HTMLElement {
     regenerateWeeklyPicks = (): void => void regenerateWeeklyPicksHost(this);
     loadSourcePolicy = (): void => void loadSourcePolicyHost(this);
     saveSourcePolicy = (): void => void saveSourcePolicyHost(this);
+    loadAdminStorage = (): void => void loadAdminStorageHost(this);
 
     discoverSite = (): void => void discoverSiteHost(this);
 

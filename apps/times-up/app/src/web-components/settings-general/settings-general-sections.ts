@@ -25,8 +25,10 @@ import { ReaderSection } from './sections/settings-section-reader';
 import { SharingSection } from './sections/settings-section-sharing';
 import { SourcePolicySection } from './sections/settings-section-source-policy';
 import { UsageSection } from './sections/settings-section-usage';
+import { AdminStorageSection } from './sections/settings-section-admin-storage';
+import type { AdminStorageUiState } from './sections/settings-section-admin-storage';
 import { WeeklyPicksSection } from './sections/settings-section-weekly-picks';
-import { SettingsSectionBase } from './sections/settings-section-base';
+import { SettingsSectionBase } from './settings-general-dom';
 
 /** The element's public surface, as the section builders need it. */
 export interface SettingsGeneralSectionsHost {
@@ -125,6 +127,8 @@ export interface SettingsGeneralSectionsHost {
     disableWeeklyPicks: () => void;
     regenerateWeeklyPicks: () => void;
     loadSourcePolicy: () => void;
+    admin: AdminStorageUiState;
+    loadAdminStorage: () => void;
     saveSourcePolicy: () => void;
     notificationState: NotificationState;
     notificationStatus: string;
@@ -159,6 +163,7 @@ export const SETTINGS_SECTIONS: Array<SettingsSectionBase<SettingsGeneralSection
     new WeeklyPicksSection(),
     new UsageSection(),
     new SourcePolicySection(),
+    new AdminStorageSection(),
     new NotificationsSection(),
     new AboutSection(),
 ];

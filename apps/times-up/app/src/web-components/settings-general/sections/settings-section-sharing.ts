@@ -2,7 +2,7 @@ import type { ShareTarget } from '../../../services/export/share';
 import { ALL_SHARE_TARGETS } from '../../../services/export/share-settings';
 import { button, checkboxField, el, hint, setFocusKey, statusLine } from '../settings-general-dom';
 import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from './settings-section-base';
+import { SettingsSectionBase } from '../settings-general-dom';
 
 const SHARE_LABELS: Record<ShareTarget, string> = {
     facebook: 'Facebook',

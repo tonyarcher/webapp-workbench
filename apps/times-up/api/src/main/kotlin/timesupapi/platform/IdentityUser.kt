@@ -17,6 +17,9 @@ class IdentityUser(private val users: UserRepo) {
     val id: UUID by lazy { entity.id!! }
     val username: String? by lazy { entity.username }
 
+    /** Operator account (see isAdminSubject); gates the admin surfaces. */
+    val isAdmin: Boolean by lazy { isAdminSubject(subject(), System.getenv("TIMES_UP_ADMIN_SUBJECTS")) }
+
     private val entity: UserEntity by lazy { resolve(subject(), usernameClaim()) }
 
     private fun subject(): String {
@@ -75,4 +78,17 @@ class IdentityUser(private val users: UserRepo) {
         /** Throttle last-seen writes so every API call does not become a DB write. */
         const val LAST_SEEN_TOUCH_MS: Long = 60 * 60 * 1_000L
     }
+}
+
+/**
+ * Admin subjects come from TIMES_UP_ADMIN_SUBJECTS (comma-separated IdP
+ * subject ids in deploy/.env, never committed). Blank env = nobody is admin.
+ */
+internal fun isAdminSubject(subject: String, envValue: String?): Boolean {
+    if (envValue.isNullOrBlank()) return false
+    return envValue.split(',').map { it.trim() }.filter { it.isNotEmpty() }.contains(subject)
+}
+
+internal fun requireAdmin(isAdmin: Boolean) {
+    if (!isAdmin) throw ApiException(HttpStatus.NOT_FOUND, "Not found")
 }

@@ -8,7 +8,7 @@ import {
     buildWebPush,
 } from '../settings-general-notifications';
 import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from './settings-section-base';
+import { SettingsSectionBase } from '../settings-general-dom';
 
 /** Browser surfaces section: notifications, quiet hours, briefings, push, install. */
 export class NotificationsSection extends SettingsSectionBase<SettingsGeneralSectionsHost> {

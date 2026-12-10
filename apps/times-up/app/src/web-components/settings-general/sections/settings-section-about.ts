@@ -1,7 +1,7 @@
 import { APP_COMMIT, APP_VERSION, BUILD_TIME } from '../../../generated/version-history';
 import { button, el, hint, historyList } from '../settings-general-dom';
 import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from './settings-section-base';
+import { SettingsSectionBase } from '../settings-general-dom';
 
 /** About section: version, build date, and the release-history toggle. */
 export class AboutSection extends SettingsSectionBase<SettingsGeneralSectionsHost> {

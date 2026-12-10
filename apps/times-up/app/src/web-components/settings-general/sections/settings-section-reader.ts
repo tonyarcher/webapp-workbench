@@ -1,7 +1,7 @@
 import type { ReaderFont, ReaderLine, ReaderSize, ReaderWidth } from '../../../services/reading/reader-mode';
 import { el, hint, selectField, type SelectOption } from '../settings-general-dom';
 import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from './settings-section-base';
+import { SettingsSectionBase } from '../settings-general-dom';
 
 const FONT_OPTIONS: SelectOption[] = [
     { value: 'sans', label: 'Sans' },
