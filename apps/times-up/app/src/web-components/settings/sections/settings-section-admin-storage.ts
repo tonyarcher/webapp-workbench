@@ -135,6 +135,44 @@ function storageLines(data: AdminStorageResult): string[] {
     return lines;
 }
 
+/** Manual steps from DB_SCALE_PLAN.md: shown for copy/paste, never executed here. */
+export const RUNBOOK_STEPS: Array<{ label: string; command: string }> = [
+    {
+        label: 'Drain first: the previews above should read 0 candidates',
+        command: 'REINDEX INDEX CONCURRENTLY idx_articles_search_trgm;',
+    },
+    { label: 'Then reclaim body storage', command: 'VACUUM (FULL) article_bodies;' },
+    {
+        label: 'Then reclaim article storage (can take the API down; use a window)',
+        command: 'VACUUM (FULL) articles;',
+    },
+];
+
+/**
+ * Runbook checklist panel (Q3 remainder): the manual reclamation commands
+ * from DB_SCALE_PLAN.md with copy buttons. Read-only by design — VACUUM
+ * FULL and REINDEX stay operator-run steps, never screen actions.
+ */
+export function runbookPanel(): HTMLElement {
+    const wrap = el('div', 'admin-runbook');
+    const note = el('p');
+    note.textContent =
+        'Manual reclamation stays a runbook step: this screen never runs them. ' +
+        'Run in psql during a maintenance window, after the drain previews read 0. ' +
+        'Do not schedule VACUUM FULL on its own.';
+    wrap.appendChild(note);
+    for (const step of RUNBOOK_STEPS) {
+        const row = el('div');
+        const code = el('code', undefined, step.command);
+        const copy = button('btn', 'Copy', () => {
+            void navigator.clipboard?.writeText(step.command).catch(() => {});
+        });
+        row.append(el('span', undefined, step.label), code, copy);
+        wrap.appendChild(row);
+    }
+    return wrap;
+}
+
 function adminStorageForm(host: PanelHost): HTMLElement {
     const wrap = el('div', 'admin-storage-form');
     const label = el('p');
@@ -161,6 +199,7 @@ function adminStorageForm(host: PanelHost): HTMLElement {
         wrap.appendChild(row);
     }
     if (host.admin.status) wrap.appendChild(statusLine(host.admin.status, host.admin.statusError));
+    wrap.appendChild(runbookPanel());
     return wrap;
 }
 

@@ -146,6 +146,9 @@ own with a rollback path; none changes the global feed pool or per-user state.
    `REINDEX INDEX CONCURRENTLY idx_articles_search_trgm` and
    `VACUUM (FULL) article_bodies`, then `VACUUM (FULL) articles` during a
    window that can take the API down. Do not schedule `VACUUM FULL` on its own.
+   The Times Up admin storage screen (Settings, operator accounts only) shows
+   the drain state behind these steps and carries this checklist with copyable
+   commands; it never runs them.
 
 ## Stage 1 — dedicated search service (trigger: FTS misses relevance or p95)
 
