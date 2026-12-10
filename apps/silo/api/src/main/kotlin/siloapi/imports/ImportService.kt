@@ -9,15 +9,30 @@ import siloapi.feeds.FeedRepo
 import java.time.Instant
 
 @Service
-class ImportService(private val feeds: FeedRepo, private val articles: ArticleRepo) {
+class ImportService(
+    private val feeds: FeedRepo,
+    private val articles: ArticleRepo,
+    private val em: jakarta.persistence.EntityManager,
+) {
     @Transactional
     fun apply(body: ImportBody): ImportResult {
         validate(body)
         val feedEntities = body.feeds.map { it.toEntity() }
-        feeds.saveAll(feedEntities)
+        feedEntities.forEach { upsertFeed(it) }
+        feeds.flush()
         val articleEntities = body.articles.map { it.toEntity() }
         articles.saveAll(articleEntities)
         return ImportResult(feeds = feedEntities.size, articles = articleEntities.size)
+    }
+
+    /**
+     * Merge cannot insert a new feed with a caller-assigned UUID
+     * (GenerationType.UUID + pre-set id throws optimistic-lock failures in
+     * Hibernate): persist new rows, merge existing ones.
+     */
+    private fun upsertFeed(entity: FeedEntity) {
+        val id = entity.id
+        if (id != null && feeds.existsById(id)) feeds.save(entity) else em.persist(entity)
     }
 }
 
