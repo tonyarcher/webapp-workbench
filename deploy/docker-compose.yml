@@ -39,12 +39,12 @@
 x-logging: &bounded-logs
     driver: json-file
     options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: '10m'
+        max-file: '3'
         # Stamp the container name into every line. Without it a log viewer can
         # only show a container id, which says nothing about which service
         # emitted the line. Alloy lifts it into a `container` label.
-        tag: "{{.Name}}"
+        tag: '{{.Name}}'
 
 services:
     gateway:
@@ -53,8 +53,8 @@ services:
             context: .
             dockerfile: gateway/Dockerfile
         ports:
-            - "80:80"
-            - "443:443"
+            - '80:80'
+            - '443:443'
         depends_on:
             - times-up-api
             - stock-game-api
@@ -86,7 +86,7 @@ services:
         volumes:
             - pgdata:/var/lib/postgresql/data
         healthcheck:
-            test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rss} -d ${POSTGRES_DB:-times_up}"]
+            test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-rss} -d ${POSTGRES_DB:-times_up}']
             interval: 10s
             timeout: 5s
             retries: 5
@@ -320,6 +320,8 @@ services:
             # Import writes require this token (X-Silo-Token). Real value stays
             # in the untracked deploy/.env; empty disables writes.
             SILO_TOKEN: ${SILO_TOKEN:-}
+            # Operator subjects for /admin/** (comma-separated IdP subs, deploy/.env only).
+            TIMES_UP_ADMIN_SUBJECTS: ${TIMES_UP_ADMIN_SUBJECTS:-}
         depends_on:
             postgres:
                 condition: service_healthy
@@ -385,10 +387,10 @@ services:
         # Pinned upstream forge. 1.27.x is a supported line; do not float to :latest.
         image: gitea/gitea:1.27.3
         environment:
-            USER_UID: "1000"
-            USER_GID: "1000"
-            GITEA__server__HTTP_PORT: "3000"
-            GITEA__server__SSH_LISTEN_PORT: "22"
+            USER_UID: '1000'
+            USER_GID: '1000'
+            GITEA__server__HTTP_PORT: '3000'
+            GITEA__server__SSH_LISTEN_PORT: '22'
             GITEA__server__ROOT_URL: ${GITEA_ROOT_URL:-${PUBLIC_ORIGIN:-http://localhost}/git/}
             GITEA__server__SSH_DOMAIN: ${GITEA_SSH_DOMAIN:-localhost}
             GITEA__server__SSH_PORT: ${GITEA_SSH_PORT:-2222}
@@ -400,20 +402,20 @@ services:
             GITEA__database__SSL_MODE: disable
             # Headless install: env seeds app.ini, Gitea migrates on boot, and the
             # first registered user becomes admin. No web-installer step needed.
-            GITEA__security__INSTALL_LOCK: "true"
+            GITEA__security__INSTALL_LOCK: 'true'
             # Gitea refuses to auto-create an account with an empty email, and
             # user-api deliberately issues no email claim: accounts have no
             # address, and inventing one from the username would put a value in
             # front of Gitea that looks deliverable and is not. Skipping the check
             # is the honest way to say this identity is verified by the provider
             # and simply has no address attached.
-            GITEA__oauth2_client__SKIP_EMAIL_VERIFY: "true"
+            GITEA__oauth2_client__SKIP_EMAIL_VERIFY: 'true'
         volumes:
             - gitea-data:/data
         # SSH bypasses the gateway. Bind defaults to localhost; set GITEA_SSH_BIND
         # to the VPN address (e.g. 10.13.13.1) or 0.0.0.0 behind a firewall.
         ports:
-            - "${GITEA_SSH_BIND:-127.0.0.1}:${GITEA_SSH_PORT:-2222}:22"
+            - '${GITEA_SSH_BIND:-127.0.0.1}:${GITEA_SSH_PORT:-2222}:22'
         depends_on:
             postgres:
                 condition: service_healthy
@@ -436,7 +438,7 @@ services:
         # Not published on the host. Only Grafana and Alloy need to reach it,
         # and an open log-ingest port is an unauthenticated write hole.
         expose:
-            - "9428"
+            - '9428'
         restart: unless-stopped
         logging: *bounded-logs
         networks:
@@ -485,7 +487,7 @@ services:
             # Sign in with the same identity as every other app. auth_url is
             # fetched by the BROWSER, so it names the public origin;
             # token_url is server-to-server and stays internal.
-            GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+            GF_AUTH_GENERIC_OAUTH_ENABLED: 'true'
             GF_AUTH_GENERIC_OAUTH_CLIENT_ID: grafana
             GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET: ${GRAFANA_OAUTH_SECRET:?set GRAFANA_OAUTH_SECRET in deploy/.env}
             # Deliberately NOT ${OAUTH_ISSUER}: that is the value user-api SIGNS
@@ -497,7 +499,7 @@ services:
             # user-api is PKCE-only, so this is not optional: without it Grafana
             # sends a plain authorization_code request the authorize endpoint
             # rejects.
-            GF_AUTH_GENERIC_OAUTH_USE_PKCE: "true"
+            GF_AUTH_GENERIC_OAUTH_USE_PKCE: 'true'
             GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: preferred_username
             GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_VALUE: Admin
             # user-api is OAuth2 without an id_token and without /oauth/userinfo,
@@ -511,21 +513,21 @@ services:
             # There is no id_token to validate: user-api returns an access token
             # and a refresh token only. Leaving this on makes Grafana reject the
             # response for want of a token it will never be given.
-            GF_AUTH_GENERIC_OAUTH_VALIDATE_ID_TOKEN: "false"
-            GF_AUTH_ANONYMOUS_ENABLED: "false"
-            GF_AUTH_BASIC_ENABLED: "false"
-            GF_SECURITY_ALLOW_EMBEDDING: "true"
+            GF_AUTH_GENERIC_OAUTH_VALIDATE_ID_TOKEN: 'false'
+            GF_AUTH_ANONYMOUS_ENABLED: 'false'
+            GF_AUTH_BASIC_ENABLED: 'false'
+            GF_SECURITY_ALLOW_EMBEDDING: 'true'
             # Grafana builds its own asset URLs from root_url. Behind the gateway
             # at /logs/ it must be told that prefix or every asset 404s.
             GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-${PUBLIC_ORIGIN:-http://localhost}/logs/}
-            GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+            GF_SERVER_SERVE_FROM_SUB_PATH: 'true'
         volumes:
             # Provisioning is baked into the image (see deploy/grafana/Dockerfile);
             # only the data dir is a volume, because Grafana must persist state.
             - grafana-data:/var/lib/grafana
         # Reachable only through the gateway at /logs/, like every other app.
         expose:
-            - "3000"
+            - '3000'
         restart: unless-stopped
         logging: *bounded-logs
         networks:
@@ -565,7 +567,7 @@ services:
         # cannot both hold it, so a local deploy needs it free (or STORE_HOST_PORT
         # moved, with S3_ENDPOINT following it).
         ports:
-            - "127.0.0.1:${STORE_HOST_PORT:-9000}:8333"
+            - '127.0.0.1:${STORE_HOST_PORT:-9000}:8333'
         # Hardening: the store needs no privileges beyond fixing /data
         # ownership and dropping to the seaweed user in its entrypoint.
         # The host port stays loopback-only above; S3 credentials arrive
@@ -588,7 +590,7 @@ services:
             # 403, and BusyBox wget reports HTTP errors as exit 1, the same
             # code as a refused connection, so an HTTP probe cannot tell
             # "serving" from "down" in this image. nc -z can.
-            test: ["CMD-SHELL", "nc -z -w 3 127.0.0.1 8333"]
+            test: ['CMD-SHELL', 'nc -z -w 3 127.0.0.1 8333']
             interval: 10s
             timeout: 5s
             retries: 12
