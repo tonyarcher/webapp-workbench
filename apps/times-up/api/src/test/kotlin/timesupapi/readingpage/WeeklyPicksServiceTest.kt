@@ -28,7 +28,9 @@ class WeeklyPicksServiceTest {
     private val articles: ArticleRepo = mock()
     private val userId: UUID = UUID.randomUUID()
     private val now: Instant = Instant.parse("2026-12-07T08:00:00Z")
-    private val service = WeeklyPicksService(settingsRepo, pages, highlights, articles).apply { clock = { now } }
+    private val service = WeeklyPicksService(settingsRepo, pages, highlights, articles, mock()).apply {
+        clock = { now }
+    }
 
     private fun highlight(quote: String = "memorable line", note: String? = "my note", articleId: String = "a1") =
         ArticleHighlightEntity(userId = userId, articleId = articleId, quote = quote, note = note, createdAt = now)
@@ -244,6 +246,68 @@ class WeeklyPicksServiceTest {
                 ),
             )
         }
+    }
+
+    @Test
+    fun enableReusesOwnWeeklyPageAtSameSlug() {
+        val settings = WeeklyPicksSettingsEntity(userId = userId, slug = "mine", enabled = true)
+        val page = PublishedPageEntity(id = UUID.randomUUID(), userId = userId, slug = "mine", tokenHash = "old")
+        whenever(settingsRepo.findByUserId(userId)).thenReturn(settings)
+        whenever(pages.findBySlug("mine")).thenReturn(page)
+        whenever(pages.save(any<PublishedPageEntity>())).thenAnswer { inv -> inv.arguments[0] }
+        stubWeek(emptyList())
+        val result = service.enable(userId, "mine")
+        assertEquals("mine", result.slug)
+        assertNotEquals("old", page.tokenHash)
+        verify(pages, never()).delete(any<PublishedPageEntity>())
+    }
+
+    @Test
+    fun disableWithoutSettingsIsNoop() {
+        whenever(settingsRepo.findByUserId(userId)).thenReturn(null)
+        service.disable(userId)
+        verify(pages, never()).delete(any<PublishedPageEntity>())
+    }
+
+    @Test
+    fun rebuildDueEmptyWeekStillRebuilds() {
+        val settings =
+            WeeklyPicksSettingsEntity(userId = userId, slug = "empty-week", enabled = true, nextBuildAt = now)
+        val page =
+            PublishedPageEntity(
+                id = UUID.randomUUID(),
+                userId = userId,
+                slug = "empty-week",
+                tokenHash = "x",
+                html = "stale",
+            )
+        whenever(settingsRepo.findByEnabledTrueAndNextBuildAtLessThanEqual(now)).thenReturn(listOf(settings))
+        whenever(pages.findBySlug("empty-week")).thenReturn(page)
+        whenever(pages.save(any<PublishedPageEntity>())).thenAnswer { inv -> inv.arguments[0] }
+        stubWeek(emptyList())
+        assertEquals(1, service.rebuildDue(now))
+        assertTrue(page.html.contains("No highlights this week."))
+    }
+
+    @Test
+    fun entryWithoutLinkRendersPlainTitle() {
+        whenever(settingsRepo.findByUserId(userId)).thenReturn(null)
+        whenever(pages.findBySlug("no-link")).thenReturn(null)
+        whenever(pages.save(any<PublishedPageEntity>())).thenAnswer { inv ->
+            (inv.arguments[0] as PublishedPageEntity).apply { id = UUID.randomUUID() }
+        }
+        whenever(highlights.findByUserIdAndCreatedAtBetweenOrderByCreatedAtDesc(any(), any(), any()))
+            .thenReturn(listOf(highlight()))
+        whenever(articles.findById(any<String>())).thenAnswer { inv ->
+            val id = inv.getArgument<String>(0)
+            Optional.of(
+                ArticleEntity(id = id, feedId = UUID.randomUUID(), guid = id, title = "No Link Title", link = null),
+            )
+        }
+        service.enable(userId, "no-link")
+        val captor = org.mockito.kotlin.argumentCaptor<PublishedPageEntity>()
+        verify(pages).save(captor.capture())
+        assertTrue(captor.firstValue.html.contains("<h2>No Link Title</h2>"))
     }
 
     @Test
