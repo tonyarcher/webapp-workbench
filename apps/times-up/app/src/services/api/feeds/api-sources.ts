@@ -104,6 +104,23 @@ export interface FeedPreviewJson {
 }
 
 /** Discovering a feed behind a page, and previewing what a source yields. */
+export interface AdminStorageResult {
+    objectStoreEnabled: boolean;
+    offloadEnabled: boolean;
+    requirePressure: boolean;
+    databaseBytes: number;
+    dbTriggerBytes: number;
+    backupMinutes: number;
+    backupTriggerMinutes: number;
+    pressureTriggered: boolean;
+    purgeEnabled: boolean;
+    purgeAfterDays: number;
+    articles: number;
+    bodiesInDb: number;
+    excerptsOffloaded: number;
+    articlesPerFeedCap: number;
+}
+
 export interface SourcePolicyResult {
     deniedHosts: string[];
     allowedHosts: string[];
@@ -215,6 +232,10 @@ export class SourcesApi extends ApiDomain {
 
     resolveYoutube(input: string): Promise<YoutubeResolveResult> {
         return this.post('/sources/youtube/resolve', { input });
+    }
+
+    adminStorageStatus(): Promise<AdminStorageResult> {
+        return this.get('/admin/storage/status');
     }
 
     sourcePolicy(): Promise<SourcePolicyResult> {

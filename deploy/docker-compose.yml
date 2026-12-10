@@ -124,6 +124,8 @@ services:
             REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID:-}
             REDDIT_CLIENT_SECRET: ${REDDIT_CLIENT_SECRET:-}
             REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-}
+            # Operator subjects for admin surfaces (comma-separated IdP subs, deploy/.env only).
+            TIMES_UP_ADMIN_SUBJECTS: ${TIMES_UP_ADMIN_SUBJECTS:-}
             # Silo mirror (metadata dual-write on ingest). Token shared with
             # silo-api via SILO_TOKEN in deploy/.env; blank base disables it.
             SILO_BASE_URL: ${SILO_BASE_URL:-}

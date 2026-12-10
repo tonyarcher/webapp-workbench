@@ -10,6 +10,7 @@ import java.time.Instant
 import java.util.UUID
 
 interface ArticleCountQueries {
+
     /** Articles published since the cutoff, grouped for feed health. */
     @Query(
         """
@@ -148,6 +149,9 @@ interface RecentArticleQueries {
         """,
     )
     fun recentArticleIdsByFeed(@Param("since") since: Instant, pageable: Pageable): List<RecentArticleRow>
+
+    /** Articles whose full excerpt lives in the object store (tier count). */
+    fun countByExcerptKeyIsNotNull(): Long
 
     /**
      * Newest `perFeed` articles per requested feed, in one query. The window

@@ -2,7 +2,7 @@ import type { ExportFormat } from '../settings-general-feeds';
 import { button, checkboxField, el, hint, setFocusKey, statusLine } from '../settings-general-dom';
 import { discoverForm } from '../settings-general-discovery';
 import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from './settings-section-base';
+import { SettingsSectionBase } from '../settings-general-dom';
 import '../../scrape-preview/scrape-preview';
 
 function formatSelect(host: SettingsGeneralSectionsHost): HTMLElement {

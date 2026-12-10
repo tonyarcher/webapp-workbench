@@ -7,6 +7,9 @@ import org.springframework.data.repository.query.Param
 import java.time.Instant
 
 interface ArticleBodyRepo : JpaRepository<ArticleBodyEntity, String> {
+    /** Rows whose body text still lives in Postgres (not offloaded/purged). */
+    fun countByContentHtmlIsNotNull(): Long
+
     interface OffloadRow {
         val articleId: String
         val contentHtml: String?

@@ -1,7 +1,7 @@
 import { readingPageApi } from '../../../services/api';
 import { button, el, statusLine } from '../settings-general-dom';
 import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from './settings-section-base';
+import { SettingsSectionBase } from '../settings-general-dom';
 
 /** Weekly picks panel state: the public link token is only shown once. */
 export interface WeeklyPicksUiState {

@@ -3,7 +3,7 @@ import { loadUsageCounts, usageFeatureLabel, USAGE_FEATURES, type UsageFeature }
 import { parseTrends } from '../../../services/storage/trends';
 import { checkboxField, el, hint } from '../settings-general-dom';
 import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from './settings-section-base';
+import { SettingsSectionBase } from '../settings-general-dom';
 
 /** Privacy & usage section: anonymous feature counts and reader trends. */
 export class UsageSection extends SettingsSectionBase<SettingsGeneralSectionsHost> {

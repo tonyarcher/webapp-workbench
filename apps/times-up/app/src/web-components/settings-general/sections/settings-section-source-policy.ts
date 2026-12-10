@@ -1,7 +1,7 @@
 import { sourcesApi, type ConnectorAuditResult } from '../../../services/api';
 import { button, el, statusLine } from '../settings-general-dom';
 import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from './settings-section-base';
+import { SettingsSectionBase } from '../settings-general-dom';
 
 const TEXTAREA_ROWS = 3;
 

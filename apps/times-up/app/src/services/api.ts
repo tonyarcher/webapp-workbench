@@ -41,6 +41,7 @@ export type {
     NewsletterSenderResult,
     ConnectorCapabilitiesResult,
     SourceInfoResult,
+    AdminStorageResult,
     SourcePolicyResult,
     SourcePolicyUpdate,
     ConnectorAuditResult,

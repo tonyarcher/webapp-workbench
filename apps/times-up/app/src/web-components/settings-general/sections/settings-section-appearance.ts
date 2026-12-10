@@ -1,7 +1,7 @@
 import type { Theme } from '../../../packages/core/theme';
 import { el, setFocusKey } from '../settings-general-dom';
 import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from './settings-section-base';
+import { SettingsSectionBase } from '../settings-general-dom';
 
 const THEMES: Array<{ value: Theme; label: string }> = [
     { value: 'light', label: 'Light' },
