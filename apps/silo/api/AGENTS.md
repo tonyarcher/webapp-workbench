@@ -10,7 +10,7 @@ header (`X-Silo-Token`, from the untracked `deploy/.env`).
 - `@Entity` plus `JpaRepository` for tables. Do not write JDBC DAOs.
 - Vertical slices under `siloapi/`: `feeds`, `articles`, `imports`, plus
   `config/`, `db/`, `web/` infrastructure. One class per file.
-- Corpus only: feeds pool + normalized articles. No subscriptions, read
+- Library only: feeds pool + normalized articles. No subscriptions, read
   states, boards, highlights, or interest logic here — that is
   times-up-api product logic reading from Silo.
 - `POST /internal/import` is the only write route. It upserts feed and

@@ -77,8 +77,8 @@ fediverse into a feed the reader cannot audit.
 - **Half.** `client`.
 - **Effort.** `S`.
 - **First test.** Balance fixtures compute exact shares over a mixed
-  multi-software corpus, the nudge copy matches the computed numbers, and
-  a single-server corpus renders the one-line truthful version.
+  multi-software library, the nudge copy matches the computed numbers, and
+  a single-server library renders the one-line truthful version.
 
 ## P4. Duplicate judgement assistance
 
