@@ -7,6 +7,7 @@ import timesupapi.feeds.tryParsePub
 import timesupapi.platform.safeHttpUrl
 
 private const val MAX_SUMMARY_H = 300
+private const val MAX_TITLE_H = 200
 private const val MULTI_CONFIDENCE = 0.85f
 private const val SINGLE_CONFIDENCE = 0.6f
 
@@ -46,10 +47,10 @@ class HFeedListExtractor : PageExtractor {
 
     private fun titleOf(entry: Element, link: Element): String? {
         val named = entry.selectFirst(".p-name")?.text()?.trim()?.ifEmpty { null }
-        if (named != null) return named
+        if (named != null) return named.take(MAX_TITLE_H)
         val fromLink = link.text().trim().ifEmpty { null }
-        if (fromLink != null) return fromLink
-        return entry.selectFirst("h1, h2, h3")?.text()?.trim()?.ifEmpty { null }
+        if (fromLink != null) return fromLink.take(MAX_TITLE_H)
+        return entry.selectFirst("h1, h2, h3")?.text()?.trim()?.take(MAX_TITLE_H)?.ifEmpty { null }
     }
 
     private fun publishedOf(entry: Element): Long? {

@@ -53,6 +53,14 @@ class HFeedListExtractorTest {
     }
 
     @Test
+    fun veryLongTitlesAreCapped() {
+        val longTitle = "x".repeat(500)
+        val html = """<div class="h-feed"><article class="h-entry"><a class="u-url" href="/a">§longTitle</a></article></div>"""
+        val items = extractor.extract(Jsoup.parse(html, HFEED_BASE), HFEED_BASE)
+        assertEquals(200, items[0].title.length)
+    }
+
+    @Test
     fun unparseableDateFallsBackToNull() {
         val html = """<div class="h-feed"><article class="h-entry">
             <a class="u-url" href="/a">A</a>
