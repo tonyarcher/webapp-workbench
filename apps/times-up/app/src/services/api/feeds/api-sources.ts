@@ -104,6 +104,25 @@ export interface FeedPreviewJson {
 }
 
 /** Discovering a feed behind a page, and previewing what a source yields. */
+export interface SourcePolicyResult {
+    deniedHosts: string[];
+    allowedHosts: string[];
+    pausedKinds: string[];
+}
+
+export interface SourcePolicyUpdate {
+    deniedHosts: string[];
+    allowedHosts: string[];
+    pausedKinds: string[];
+}
+
+export interface ConnectorAuditResult {
+    id: string;
+    action: string;
+    detail: string;
+    createdAt: number;
+}
+
 export interface ConnectorCapabilitiesResult {
     supportsPush: boolean;
     supportsAuth: boolean;
@@ -196,6 +215,18 @@ export class SourcesApi extends ApiDomain {
 
     resolveYoutube(input: string): Promise<YoutubeResolveResult> {
         return this.post('/sources/youtube/resolve', { input });
+    }
+
+    sourcePolicy(): Promise<SourcePolicyResult> {
+        return this.get('/source-policies');
+    }
+
+    updateSourcePolicy(body: SourcePolicyUpdate): Promise<SourcePolicyResult> {
+        return this.put('/source-policies', body);
+    }
+
+    auditTrail(limit = 50): Promise<ConnectorAuditResult[]> {
+        return this.get(`/audit?limit=${limit}`);
     }
 
     sourceInfo(feedId: string): Promise<SourceInfoResult> {

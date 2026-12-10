@@ -39,22 +39,21 @@ class ScrapeSourceController(
     private val ingest: IngestService,
     private val pages: PageFetcher,
     private val transactions: TransactionTemplate,
+    private val policies: timesupapi.policy.SourcePolicyService,
+    private val audit: timesupapi.policy.AuditService,
 ) {
     @PostMapping("/sources", headers = ["X-Api-Version=1"])
     fun create(@RequestBody body: CreateScrapeSourceBody): FeedJson {
         val url = safeHttpUrl(body.url)
             ?: throw ApiException(HttpStatus.BAD_REQUEST, "Invalid page URL (must be http/https)")
+        val kind = if (body.browser == true) "browser" else "scrape"
+        policies.checkFollow(user.id, kind, URI(url).host)
         val doc = fetchDoc(url)
         val title = body.title?.trim()?.takeIf { it.isNotEmpty() } ?: doc.title().ifBlank { URI(url).host }
         val selector = body.selector?.trim()?.ifEmpty { null }
         val chosen = selectedCandidates(doc, url, selector, body.urls)
-        lateinit var feed: FeedEntity
-        transactions.executeWithoutResult {
-            feed = findOrCreate(url, title, selector, body.browser == true)
-            subscribe(feed.id!!)
-            sync.ensureRow(feed.id!!)
-            ingest.ingestScrapedCandidates(feed, chosen)
-        }
+        val feed = subscribeNewFeed(url, title, selector, body.browser == true, chosen)
+        audit.record(user.id, "follow.$kind", URI(url).host ?: url)
         return feed.toJson(
             emptyList(),
             0,
@@ -64,6 +63,23 @@ class ScrapeSourceController(
             itemSelector = feed.itemSelector,
             pageUrl = feed.pageUrl,
         )
+    }
+
+    private fun subscribeNewFeed(
+        url: String,
+        title: String,
+        selector: String?,
+        browser: Boolean,
+        chosen: List<ScrapeCandidate>,
+    ): FeedEntity {
+        lateinit var feed: FeedEntity
+        transactions.executeWithoutResult {
+            feed = findOrCreate(url, title, selector, browser)
+            subscribe(feed.id!!)
+            sync.ensureRow(feed.id!!)
+            ingest.ingestScrapedCandidates(feed, chosen)
+        }
+        return feed
     }
 
     private fun selectedCandidates(

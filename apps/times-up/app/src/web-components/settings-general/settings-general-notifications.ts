@@ -27,7 +27,7 @@ import { refreshAppBadge, saveBadgeEnabled } from '../../services/alerts/app-bad
 import { saveNotificationsEnabled } from '../../services/alerts/notifications';
 import { flushUsageNow, saveUsageEnabled } from '../../services/storage/usage';
 import type { BriefingSchedule } from '../../services/brief/briefing-schedule';
-import { button, checkboxField, el, hint, section, setFocusKey, statusLine, timeField } from './settings-general-dom';
+import { button, checkboxField, el, hint, setFocusKey, timeField } from './settings-general-dom';
 
 /** What the notifications section needs from the panel element. */
 export interface SettingsGeneralNotificationsHost {
@@ -56,7 +56,7 @@ export interface SettingsGeneralNotificationsHost {
  * permission rules expect before a second ask. The action button is the only
  * way to trigger a prompt; mounting the panel never asks.
  */
-const STATE_HINT: Record<NotificationState, string> = {
+export const STATE_HINT: Record<NotificationState, string> = {
     unsupported: 'This browser does not support notifications. Alerts stay in the app.',
     default:
         'Times Up can notify you about alerts and briefings. The browser asks only when you press Enable, never on its own.',
@@ -65,7 +65,7 @@ const STATE_HINT: Record<NotificationState, string> = {
     denied: "Notifications are blocked for this site. Allow them in your browser's site settings, then press Recheck.",
 };
 
-function actionFor(host: SettingsGeneralNotificationsHost): HTMLButtonElement | null {
+export function actionFor(host: SettingsGeneralNotificationsHost): HTMLButtonElement | null {
     switch (host.notificationState) {
         case 'default':
             return button('btn primary', 'Enable notifications', host.requestNotifications);
@@ -82,7 +82,7 @@ function actionFor(host: SettingsGeneralNotificationsHost): HTMLButtonElement | 
  * The quiet-hours window is shared with F1 alerts and K4 briefings, so it sits
  * here rather than in each channel. Times are local to this device.
  */
-function buildQuietHours(host: SettingsGeneralNotificationsHost): HTMLElement {
+export function buildQuietHours(host: SettingsGeneralNotificationsHost): HTMLElement {
     const prefs = host.quietHours;
     const root = el('div', 'quiet-hours');
     root.append(checkboxField('Quiet hours', prefs.enabled, (enabled) => host.setQuietHours({ ...prefs, enabled })));
@@ -109,7 +109,7 @@ function buildQuietHours(host: SettingsGeneralNotificationsHost): HTMLElement {
  * evening editions and pushes a count-only notification at these local times.
  * Quiet hours and the master switch still gate delivery.
  */
-function buildBriefingSchedule(host: SettingsGeneralNotificationsHost): HTMLElement {
+export function buildBriefingSchedule(host: SettingsGeneralNotificationsHost): HTMLElement {
     const prefs = host.briefingSchedule;
     const root = el('div', 'briefing-schedule');
     root.append(
@@ -144,7 +144,7 @@ function buildBriefingSchedule(host: SettingsGeneralNotificationsHost): HTMLElem
  * the subscription to the reader's account; alerts and breaking clusters
  * then arrive even with no tab open.
  */
-function buildWebPush(host: SettingsGeneralNotificationsHost): HTMLElement {
+export function buildWebPush(host: SettingsGeneralNotificationsHost): HTMLElement {
     const root = el('div', 'web-push');
     if (host.webPushSubscribed) {
         root.append(
@@ -161,7 +161,7 @@ function buildWebPush(host: SettingsGeneralNotificationsHost): HTMLElement {
 }
 
 /** Install state and the count-only app-icon badge. */
-function buildBrowserSurfaces(host: SettingsGeneralNotificationsHost): HTMLElement {
+export function buildBrowserSurfaces(host: SettingsGeneralNotificationsHost): HTMLElement {
     const root = el('div', 'browser-surfaces');
     root.append(
         checkboxField('Show unread count on the app icon', host.badgeEnabled, (enabled) =>
@@ -179,40 +179,6 @@ function buildBrowserSurfaces(host: SettingsGeneralNotificationsHost): HTMLEleme
     } else {
         root.append(hint('Install from your browser menu when available. Installed apps launch offline.'));
     }
-    return root;
-}
-
-export function buildNotificationsSection(host: SettingsGeneralNotificationsHost): HTMLElement {
-    const root = section('Browser surfaces');
-    root.setAttribute('data-setting', 'notifications');
-    root.append(
-        checkboxField('Notifications', host.notificationsEnabled, (enabled) => host.setNotificationsEnabled(enabled)),
-        hint(
-            'Master switch for alerts and breaking stories on all your devices. Per-alert push toggles and quiet hours still apply on top.',
-        ),
-    );
-    const action = actionFor(host);
-    if (action) {
-        // One stable key across the three states, so a repaint after the prompt
-        // puts keyboard focus back on the same control instead of the body.
-        setFocusKey(action, 'button:notifications');
-        const actions = el('div', 'view-actions');
-        actions.append(action);
-        root.append(actions);
-    }
-    root.append(hint(STATE_HINT[host.notificationState]));
-    if (host.notificationState !== 'unsupported') {
-        root.append(
-            hint(
-                'Notification payloads carry a short label and a count. No article titles, bodies, or account details.',
-            ),
-        );
-    }
-    root.append(buildQuietHours(host));
-    root.append(buildBriefingSchedule(host));
-    if (host.notificationState === 'granted') root.append(buildWebPush(host));
-    root.append(buildBrowserSurfaces(host));
-    if (host.notificationStatus) root.append(statusLine(host.notificationStatus, host.notificationStatusError));
     return root;
 }
 

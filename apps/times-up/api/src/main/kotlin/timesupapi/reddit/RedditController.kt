@@ -39,6 +39,8 @@ class RedditController(
     private val sync: IngestSync,
     private val ingest: IngestService,
     private val transactions: TransactionTemplate,
+    private val policies: timesupapi.policy.SourcePolicyService,
+    private val audit: timesupapi.policy.AuditService,
 ) {
     @PostMapping("/sources/reddit/resolve", headers = ["X-Api-Version=1"])
     fun resolve(@RequestBody body: RedditInputBody): RedditResolveJson {
@@ -48,10 +50,12 @@ class RedditController(
 
     @PostMapping("/sources/reddit", headers = ["X-Api-Version=1"])
     fun follow(@RequestBody body: RedditInputBody): FeedJson {
+        policies.checkFollow(user.id, REDDIT_KIND, "www.reddit.com")
         val target = parseRedditInput(body.input)
         val source = resolveForFollow(target)
         // DB writes only in the transaction; initial ingest fetches remotely.
         val feed = findOrSubscribe(source, target)
+        audit.record(user.id, "follow.reddit", source.name)
         ingest.fetchAndIngest(feed.id!!)
         return feed.toJson(
             emptyList(),

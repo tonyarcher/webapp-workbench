@@ -38,6 +38,8 @@ class NewsletterService(
     private val pendingApply: PendingApply,
     private val bodyStore: BodyStore,
     private val rateLimiter: NewsletterRateLimiter,
+    private val audit: timesupapi.policy.AuditService,
+    private val policies: timesupapi.policy.SourcePolicyService,
 ) {
     private val factory = NewsletterFeedFactory(feeds, subscriptions)
 
@@ -63,10 +65,12 @@ class NewsletterService(
     @Transactional
     fun approve(userId: UUID, senderId: UUID) {
         val sender = ownedSender(userId, senderId)
+        policies.checkFollow(userId, "newsletter", sender.email.substringAfter('@'))
         sender.status = NewsletterSenderEntity.STATUS_APPROVED
         sender.lastSeenAt = clock()
         senders.save(sender)
         factory.subscribe(userId, factory.feedFor(sender))
+        audit.record(userId, "newsletter.approve", sender.email)
     }
 
     @Transactional
@@ -76,16 +80,25 @@ class NewsletterService(
         sender.lastSeenAt = clock()
         senders.save(sender)
         factory.unsubscribe(userId, sender)
+        audit.record(userId, "newsletter.block", sender.email)
     }
 
     private fun route(userId: UUID, mail: InboundMail): InboundResult {
         val email = senderEmailOf(mail)
+        if (policies.isPaused(userId, "newsletter")) {
+            audit.record(userId, "newsletter.paused", email)
+            return InboundResult("paused")
+        }
         val sender = senderFor(userId, mail, email)
-        if (sender.status == NewsletterSenderEntity.STATUS_BLOCKED) return InboundResult("blocked")
+        if (sender.status == NewsletterSenderEntity.STATUS_BLOCKED) {
+            audit.record(userId, "newsletter.blocked", email)
+            return InboundResult("blocked")
+        }
         val feed = factory.feedFor(sender)
         val approved = sender.status == NewsletterSenderEntity.STATUS_APPROVED
         if (approved) factory.subscribe(userId, feed)
         ingest(feed, mail)
+        audit.record(userId, "newsletter.receive", email)
         return InboundResult(if (approved) "ingested" else "pending")
     }
 
