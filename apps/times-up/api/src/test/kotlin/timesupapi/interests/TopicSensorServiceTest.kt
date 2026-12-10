@@ -57,4 +57,53 @@ class TopicSensorServiceTest {
         verify(feeds, never()).save(any<FeedEntity>())
         verify(subs).save(any())
     }
+
+    @Test
+    fun `multi-word labels are quoted in the sensor url`() {
+        val service = TopicSensorService(feeds, subs, flags)
+        val url = service.buildUrl("local news")
+        assertTrue(url.contains("%22local+news%22+when%3A1d"), url)
+        assertTrue(service.buildUrl("energy").contains("q=energy+when%3A1d"))
+    }
+
+    @Test
+    fun `enabled sensors create a feed when none exists yet`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        val saved = FeedEntity(id = UUID.randomUUID(), xmlUrl = "https://news.google.com/rss/search?q=energy")
+        whenever(feeds.findByXmlUrl(any())).thenReturn(null)
+        whenever(feeds.save(any<FeedEntity>())).thenReturn(saved)
+        whenever(subs.existsByUserIdAndFeedId(userId, saved.id!!)).thenReturn(false)
+        val service = TopicSensorService(feeds, subs, flags)
+
+        assertEquals(saved, service.createSensor(userId, "Energy"))
+
+        verify(feeds).save(any<FeedEntity>())
+        verify(subs).save(any())
+    }
+
+    @Test
+    fun `enabled sensors skip the subscription when one already exists`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        val feed = FeedEntity(id = UUID.randomUUID(), xmlUrl = "https://news.google.com/rss/search?q=energy")
+        whenever(feeds.findByXmlUrl(any())).thenReturn(feed)
+        whenever(subs.existsByUserIdAndFeedId(userId, feed.id!!)).thenReturn(true)
+        val service = TopicSensorService(feeds, subs, flags)
+
+        assertEquals(feed, service.createSensor(userId, "Energy"))
+
+        verify(subs, never()).save(any())
+    }
+
+    @Test
+    fun `rotation creates at most five sensors`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        val feed = FeedEntity(id = UUID.randomUUID(), xmlUrl = "https://news.google.com/rss/search?q=a")
+        whenever(feeds.findByXmlUrl(any())).thenReturn(feed)
+        whenever(subs.existsByUserIdAndFeedId(userId, feed.id!!)).thenReturn(true)
+        val service = TopicSensorService(feeds, subs, flags)
+
+        val created = service.rotate(userId, listOf("a", "b", "c", "d", "e", "f"))
+
+        assertEquals(5, created.size)
+    }
 }
