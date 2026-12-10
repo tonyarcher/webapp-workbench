@@ -40,6 +40,7 @@ export interface SettingsGeneralSectionsHost {
     migrating: boolean;
     status: string;
     statusError: boolean;
+    importReportText: string;
     mastodonHost: string;
     shareStatus: string;
     shareStatusError: boolean;
@@ -439,6 +440,11 @@ export function buildFeedsSection(host: SettingsGeneralSectionsHost): HTMLElemen
     if (host.scrapeOpen) root.appendChild(scrapeForm(host));
     if (host.discoverOpen) root.appendChild(discoverForm(host));
     if (host.status) root.append(statusLine(host.status, host.statusError));
+    if (host.importReportText) {
+        const report = el('pre', 'import-report', host.importReportText);
+        report.setAttribute('aria-label', 'Import report');
+        root.appendChild(report);
+    }
     return root;
 }
 

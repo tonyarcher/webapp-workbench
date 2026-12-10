@@ -86,6 +86,7 @@ import {
     openImport,
     openMuteFilters,
     submitAdd,
+    clearMastodonDraft,
     submitMastodon,
     toggleShare,
 } from './settings-general-feeds';
@@ -124,6 +125,7 @@ export class SettingsGeneral extends HTMLElement {
     declare migrating: boolean;
     declare status: string;
     declare statusError: boolean;
+    declare importReportText: string;
     declare mastodonHost: string;
     declare shareStatus: string;
     declare shareStatusError: boolean;
@@ -178,7 +180,7 @@ export class SettingsGeneral extends HTMLElement {
     private updateScheduled = false;
     private updateResolvers: Array<(value: boolean) => void> = [];
     /** Text typed into a field before a paint; restored only while focused. */
-    private mastodonDraft: string | null = null;
+    mastodonDraft: string | null = null;
     private addUrlDraft: string | null = null;
     private scrapeUrlDraft: string | null = null;
     private scrapeSelectorDraft: string | null = null;
@@ -194,6 +196,7 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'exportFormat', 'opml' as ExportFormat);
         defineReactive(this, 'migrating', false);
         defineReactive(this, 'status', '');
+        defineReactive(this, 'importReportText', '');
         defineReactive(this, 'statusError', false);
         defineReactive(this, 'mastodonHost', '');
         defineReactive(this, 'shareStatus', '');
@@ -396,9 +399,7 @@ export class SettingsGeneral extends HTMLElement {
 
     submitMastodonHost = (): void => void submitMastodon(this);
 
-    clearMastodonDraft = (): void => {
-        this.mastodonDraft = null;
-    };
+    clearMastodonDraft = (): void => clearMastodonDraft(this);
 
     toggleHistory = (): void => {
         this.showHistory = !this.showHistory;

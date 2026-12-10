@@ -20,7 +20,7 @@ import {
 import { buildMigratePayload, readIdbForMigration } from '../../services/export/migrate-export';
 import { applySyncedSettings, collectSyncedSettings } from '../../services/syncing/settings-sync';
 import { archiveToText, buildArchive, parseArchive } from '../../services/export/portable-export';
-import { importArchive, isArchiveFile } from '../../services/export/archive-import';
+import { formatImportReport, importArchive, isArchiveFile } from '../../services/export/archive-import';
 import { loadMuteRules, saveMuteRules } from '../../services/filters/mute-rules';
 import { libraryApi } from '../../services/api';
 import { articlesApi } from '../../services/api';
@@ -68,6 +68,8 @@ async function fetchAllStarredArticles() {
 
 /** State the feed and sharing handlers need from the settings panel. */
 export interface FeedsHost {
+    mastodonDraft: string | null;
+    importReportText: string;
     adding: boolean;
     busy: boolean;
     migrating: boolean;
@@ -90,6 +92,11 @@ export function toggleShare(host: FeedsHost, target: ShareTarget, checked: boole
     saveShareTargets(next);
     host.shareTargets = next;
     window.dispatchEvent(new CustomEvent('share-settings-changed'));
+}
+
+/** Drop the in-progress Mastodon host edit. */
+export function clearMastodonDraft(host: FeedsHost): void {
+    host.mastodonDraft = null;
 }
 
 export async function submitMastodon(host: FeedsHost): Promise<void> {
@@ -155,6 +162,7 @@ export async function importFile(host: FeedsHost, event: Event): Promise<void> {
     host.busy = true;
     host.status = '';
     host.statusError = false;
+    host.importReportText = '';
     try {
         const text = await file.text();
         const report = parseInterestReport(text);
@@ -197,6 +205,7 @@ export async function importFile(host: FeedsHost, event: Event): Promise<void> {
                     ? `, ${result.interestConflicts.length} local interest conflicts kept`
                     : '';
             host.status = `Imported ${result.folders} folders, ${result.feeds} feeds, ${result.searches} searches, ${result.rules} mute rules, ${result.starred} stars, ${result.boards} boards, ${result.settings} settings${interests}${conflicts}${skipped}. Syncing articles.`;
+            host.importReportText = formatImportReport(result);
             await syncAllFeeds((done: number, total: number) => {
                 host.status = `Syncing ${done + 1}/${total}.`;
             });
