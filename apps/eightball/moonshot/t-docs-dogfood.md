@@ -55,22 +55,22 @@ a map instead of becoming a museum.
 - **Why.** Every provider in this app talks to servers it does not control,
   at versions it cannot enumerate. The repo's smoke-test pattern — pure
   mappers exercised against shaped fixtures — is the only honest defence,
-  and it only works if the fixture corpus covers the wild shapes: old
+  and it only works if the fixture library covers the wild shapes: old
   Lemmy versions, PieFed alpha drift, Mastodon forks, hostile payloads.
-- **What.** A maintained fixture corpus per provider and generation
+- **What.** A maintained fixture library per provider and generation
   (C6, B7), sanitized and credential-free: recorded-shape payloads for
   timelines, threads, accounts, notifications, and errors, plus the
   hostile set from E2 and N1. Fixtures carry provenance comments (software,
   version, captured shape class) and are added whenever a real instance
   surprises a mapper — the surprise is the tuition, the fixture is the
-  receipt. The corpus runs in the existing smoke entry points
+  receipt. The library runs in the existing smoke entry points
   (`scripts/smoke*.ts` per provider, as today) and in the DOM suites for
   rendering shapes. A mapper change that alters output on a fixture must
   argue why in the change, not regenerate silently.
 - **Half.** `client` and `shared`.
 - **Effort.** `M`.
-- **First test.** Corpus completeness test: every provider method has at
-  least one happy-path and one error-path fixture, and the corpus runs
+- **First test.** Library completeness test: every provider method has at
+  least one happy-path and one error-path fixture, and the library runs
   green in the workspace test entry point as written.
 
 ## T4. Release notes in the app

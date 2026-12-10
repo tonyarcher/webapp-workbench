@@ -40,6 +40,7 @@ class NewsletterService(
     private val rateLimiter: NewsletterRateLimiter,
     private val audit: timesupapi.policy.AuditService,
     private val policies: timesupapi.policy.SourcePolicyService,
+    private val mirror: timesupapi.silo.SiloMirror,
 ) {
     private val factory = NewsletterFeedFactory(feeds, subscriptions)
 
@@ -104,7 +105,7 @@ class NewsletterService(
 
     private fun ingest(feed: FeedEntity, mail: InboundMail) {
         val item = mailToItem(mail, clock().toEpochMilli())
-        saveFeedItems(feed, listOf(item), articles, maintenance, pendingApply, bodyStore)
+        saveFeedItems(feed, listOf(item), articles, maintenance, pendingApply, bodyStore, mirror)
     }
 
     private fun senderFor(userId: UUID, mail: InboundMail, email: String): NewsletterSenderEntity {

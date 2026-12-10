@@ -12,19 +12,19 @@ export interface SimilarResult {
     reasons: string[];
 }
 
-/** Rank local corpus rows by word overlap, shared feed, and syndication. */
+/** Rank local library rows by word overlap, shared feed, and syndication. */
 export function similarArticles(
     target: Article,
-    corpus: Article[],
+    library: Article[],
     feeds: Feed[],
     wordMap: Record<string, number>,
     limit = 20,
 ): SimilarResult[] {
     const targetWords = keywordWeights(target, wordMap);
-    const clusters = syndicationClusters(corpus);
+    const clusters = syndicationClusters(library);
     const feedTitles = new Map(feeds.map((feed) => [feed.id, feed.title]));
     const results: SimilarResult[] = [];
-    for (const article of corpus) {
+    for (const article of library) {
         if (article.id === target.id) continue;
         const words = keywordWeights(article, wordMap);
         const shared = [...words.keys()].filter((word) => targetWords.has(word));
@@ -61,9 +61,9 @@ function keywordWeights(article: Article, wordMap: Record<string, number>): Map<
     );
 }
 
-function syndicationClusters(corpus: Article[]): Map<string, number> {
+function syndicationClusters(library: Article[]): Map<string, number> {
     const feedsByLink = new Map<string, Set<string>>();
-    for (const article of corpus) {
+    for (const article of library) {
         if (!article.link) continue;
         const key = normalizeLink(article.link);
         const feeds = feedsByLink.get(key) ?? new Set<string>();

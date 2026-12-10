@@ -24,6 +24,12 @@ class FetchBeans {
         PinnedAtprotocolFetcher(settingsFromEnv(System.getenv()).allowLocalFetch)
 
     @Bean
+    fun siloMirror(): timesupapi.silo.SiloMirror = timesupapi.silo.HttpSiloMirror(
+        baseUrl = System.getenv("SILO_BASE_URL"),
+        token = System.getenv("SILO_TOKEN"),
+    )
+
+    @Bean
     fun redditClient(): RedditClient = PinnedRedditClient(
         allowLocal = settingsFromEnv(System.getenv()).allowLocalFetch,
         clientId = System.getenv("REDDIT_CLIENT_ID"),

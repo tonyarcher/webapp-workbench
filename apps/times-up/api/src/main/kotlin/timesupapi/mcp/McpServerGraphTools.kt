@@ -94,7 +94,7 @@ class McpServerGraphTools(
         return serverResult(mapper, detail)
     }
 
-    @McpTool(name = "story_coverage", description = "How the reader's corpus covers one article.")
+    @McpTool(name = "story_coverage", description = "How the reader's library covers one article.")
     fun storyCoverage(@McpToolParam(description = "Article id.", required = true) articleId: String): CallToolOutcome {
         val principal = principals.current()
         val article = articles.findById(articleId).orElseThrow {
@@ -118,7 +118,7 @@ class McpServerGraphTools(
         )
     }
 
-    @McpTool(name = "entity_dossier", description = "Corpus dossier for one recurring author or topic.")
+    @McpTool(name = "entity_dossier", description = "Library dossier for one recurring author or topic.")
     fun entityDossier(@McpToolParam(description = "Entity key.", required = true) key: String): CallToolOutcome {
         val principal = principals.current()
         return serverResult(mapper, entityService.dossier(principal.userId, key))
@@ -168,7 +168,7 @@ class McpServerGraphTools(
     /**
      * Persists an agent-composed paper in the same Edition shape the web
      * client renders. The sections JSON carries agent prose over cited
-     * corpus rows; every cited id must belong to the reader's library.
+     * library rows; every cited id must belong to the reader's library.
      */
     @McpTool(
         name = "publish_newspaper",

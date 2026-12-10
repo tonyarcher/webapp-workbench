@@ -80,6 +80,7 @@ class IngestService(
     private val activity: ActivityPubIngestService,
     private val atprotocol: AtprotocolIngestService,
     private val reddit: RedditIngestService,
+    private val mirror: timesupapi.silo.SiloMirror,
 ) {
     @CacheEvict(cacheNames = [ARTICLE_EXCERPT_CACHE], allEntries = true)
     fun fetchAndIngest(feedId: UUID) {
@@ -187,7 +188,7 @@ class IngestService(
     }
 
     private fun saveScrapedItems(feed: FeedEntity, items: List<ParsedItem>): Int =
-        saveFeedItems(feed, items, articles, maintenance, pending, bodyStore)
+        saveFeedItems(feed, items, articles, maintenance, pending, bodyStore, mirror)
 
     @CacheEvict(cacheNames = [ARTICLE_EXCERPT_CACHE], allEntries = true)
     @Transactional
@@ -197,7 +198,7 @@ class IngestService(
         sync.maybeRename(feed, parsed.title)
         sync.maybeUpdateMeta(feed, parsed.siteUrl, parsed.icon)
         val items = parsed.items.sortedByDescending { it.published }.take(MAX_ARTICLES_PER_FEED)
-        saveFeedItems(feed, items, articles, maintenance, pending, bodyStore)
+        saveFeedItems(feed, items, articles, maintenance, pending, bodyStore, mirror)
     }
 
     private fun applyResult(

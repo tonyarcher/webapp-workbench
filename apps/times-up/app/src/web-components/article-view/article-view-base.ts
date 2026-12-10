@@ -46,7 +46,7 @@ export abstract class ArticleViewBase extends HTMLElement {
     similarOpen = false;
     similarFeedsOpen = false;
     protected similarFeedsViewEl: HTMLElement | null = null;
-    relatedCorpus: Article[] = [];
+    relatedLibrary: Article[] = [];
     boardPickerOpen = false;
     boards: Board[] = [];
     boardMembership = new Set<string>();

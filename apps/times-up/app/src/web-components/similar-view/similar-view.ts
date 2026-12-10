@@ -6,7 +6,7 @@ import styles from './similar-view.css?inline';
 
 export class SimilarView extends HTMLElement {
     private article: Article | null = null;
-    private corpus: Article[] = [];
+    private library: Article[] = [];
     private results: SimilarResult[] = [];
     private loading = false;
     private generation = 0;
@@ -35,10 +35,10 @@ export class SimilarView extends HTMLElement {
         this.generation++;
     }
 
-    setSeed(article: Article, corpus: Article[]): void {
+    setSeed(article: Article, library: Article[]): void {
         if (this.article?.id !== article.id) this.loadedArticleId = null;
         this.article = article;
-        this.corpus = corpus;
+        this.library = library;
     }
 
     private async load(): Promise<void> {
@@ -50,8 +50,8 @@ export class SimilarView extends HTMLElement {
         try {
             const [stored, feeds] = await Promise.all([getAllArticles(), getFeeds()]);
             if (gen !== this.generation || !this.isConnected) return;
-            const corpus = [...new Map([...stored, ...this.corpus].map((item) => [item.id, item])).values()];
-            this.results = similarArticles(article, corpus, feeds, loadWordMap());
+            const library = [...new Map([...stored, ...this.library].map((item) => [item.id, item])).values()];
+            this.results = similarArticles(article, library, feeds, loadWordMap());
             this.loadedArticleId = article.id;
         } catch {
             if (gen === this.generation && this.isConnected) this.results = [];
@@ -82,7 +82,7 @@ export class SimilarView extends HTMLElement {
         if (this.loading) {
             body.appendChild(text('p', 'empty', 'Finding related stories…'));
         } else if (!this.results.length) {
-            body.appendChild(text('p', 'empty', 'No related stories in your local corpus yet.'));
+            body.appendChild(text('p', 'empty', 'No related stories in your local library yet.'));
         } else {
             const list = document.createElement('ul');
             list.className = 'results';

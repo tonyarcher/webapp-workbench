@@ -30,6 +30,7 @@ class AtprotocolIngestService(
     private val bodyStore: BodyStore,
     private val sync: IngestSync,
     private val transactions: TransactionTemplate,
+    private val mirror: timesupapi.silo.SiloMirror,
 ) {
     @CacheEvict(cacheNames = [ARTICLE_EXCERPT_CACHE], allEntries = true)
     fun ingest(feed: FeedEntity) {
@@ -48,7 +49,7 @@ class AtprotocolIngestService(
         val did = didOf(feed.xmlUrl)
         val items = normalizeAuthorFeed(authorFeedText(did), System.currentTimeMillis())
         transactions.executeWithoutResult {
-            saveFeedItems(feed, items, articles, maintenance, pending, bodyStore)
+            saveFeedItems(feed, items, articles, maintenance, pending, bodyStore, mirror)
             feed.lastScrapeAt = Instant.now()
             feeds.save(feed)
             sync.saveOk(feed.id!!, null, null)

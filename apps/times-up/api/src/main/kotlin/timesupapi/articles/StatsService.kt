@@ -14,7 +14,7 @@ private const val WORDS_PER_MINUTE: Double = 265.0
 /**
  * Private mastery aggregates for one reader. Computed from server state
  * (the authoritative read flags) so the stats screen works even though the
- * client IndexedDB corpus is no longer populated by feed ingest. All reads
+ * client IndexedDB library is no longer populated by feed ingest. All reads
  * go through projection joins on the state table: a reader's read history
  * can exceed the bind-parameter limit of an `IN` list.
  */

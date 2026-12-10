@@ -2,8 +2,6 @@ package siloapi.feeds
 
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
-import jakarta.persistence.GeneratedValue
-import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import java.time.Instant
@@ -12,8 +10,10 @@ import java.util.UUID
 @Entity
 @Table(name = "feeds")
 class FeedEntity(
+    // No @GeneratedValue: ids are assigned by the importer (Times Up owns
+    // feed identity). Hibernate merge-on-new-row with a generated UUID
+    // throws optimistic-lock failures; assigned ids persist/merge cleanly.
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     var id: UUID? = null,
     @Column(name = "xml_url", nullable = false)
     var xmlUrl: String = "",

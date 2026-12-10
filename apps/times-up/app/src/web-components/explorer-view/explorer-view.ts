@@ -146,7 +146,7 @@ export class ExplorerView extends HTMLElement {
         back.textContent = '← All articles';
         back.addEventListener('click', () => navigate({ kind: 'all' }));
         const heading = document.createElement('h2');
-        heading.textContent = 'Explore the corpus';
+        heading.textContent = 'Explore the library';
         bar.append(back, heading);
         return bar;
     }

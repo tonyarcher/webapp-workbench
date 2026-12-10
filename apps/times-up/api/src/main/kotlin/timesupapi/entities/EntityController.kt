@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RestController
 import timesupapi.feeds.OkBody
 import timesupapi.platform.IdentityUser
 
-/** Entity dossier index and detail over the reader's corpus (M2). */
+/** Entity dossier index and detail over the reader's library (M2). */
 @RestController
 class EntityController(private val user: IdentityUser, private val entities: EntityService) {
     @GetMapping("/entities", headers = ["X-Api-Version=1"])
