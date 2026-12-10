@@ -163,6 +163,37 @@ class WorkspaceDiscoveryTest(unittest.TestCase):
 
 
 @unittest.skipUnless(gradle_available(), "gradle is not available")
+class SharedDetektConfigTest(unittest.TestCase):
+    """Every API module reads the one repo-root Detekt config."""
+
+    def api_build_files(self) -> list[pathlib.Path]:
+        return sorted(ROOT.glob("apps/*/api/build.gradle.kts"))
+
+    def test_root_detekt_config_exists(self) -> None:
+        self.assertTrue((ROOT / "detekt.yml").is_file())
+
+    def test_every_api_uses_the_shared_config(self) -> None:
+        referenced = 0
+        for path in self.api_build_files():
+            text = path.read_text(encoding="utf-8")
+            if "detekt" not in text:
+                continue
+            referenced += 1
+            self.assertIn(
+                '"$rootDir/detekt.yml"',
+                text,
+                f"{path.relative_to(ROOT)} must read the shared root config",
+            )
+        self.assertGreater(referenced, 0)
+
+    def test_no_per_module_detekt_copies(self) -> None:
+        for path in self.api_build_files():
+            self.assertFalse(
+                (path.parent / "detekt.yml").exists(),
+                f"{path.parent} must not carry its own detekt.yml copy",
+            )
+
+
 class BuildNodeTaskGraphTest(unittest.TestCase):
     def test_api_only_selection_skips_npm_install(self) -> None:
         # The positive assertion first: it fails if the task-list format ever

@@ -97,22 +97,141 @@ fun Project.resolveDockerHost(): String? {
     }
 }
 
-fun Project.composeArgsFor(services: List<String>): List<String> {
-    val extras = deployPassthrough()
+fun Project.composeArgsFor(services: List<String>): List<String> = composePhasesFor(services).single()
+
+/**
+ * The compose phases for a deploy. A selected deploy runs in two phases:
+ * `build` only the named services, then `up --no-build` them (their
+ * dependencies start from already-built images). One combined
+ * `up --build` would build the whole dependency closure — the gateway
+ * depends_on every API, so selecting the gateway alone needed every jar.
+ * Unselected deploys, `no-build`, `down`, `status`, and `build-only`
+ * keep the single-phase shapes. Passthrough extras ride the final phase.
+ */
+fun Project.composePhasesFor(services: List<String>): List<List<String>> {
+    val action = when {
+        deployHas("down") -> "down"
+        deployHas("status") -> "status"
+        deployHas("build-only") -> "build-only"
+        else -> "up"
+    }
+    return composePhases(services, deployPassthrough(), action, deployHas("no-build"))
+}
+
+/** Pure phase split for [composePhasesFor]; see its documentation. */
+internal fun composePhases(
+    services: List<String>,
+    extras: List<String>,
+    action: String,
+    noBuild: Boolean,
+): List<List<String>> {
     val up = mutableListOf("up", "-d")
-    if (!deployHas("no-build")) up.add("--build")
+    if (!noBuild) up.add("--build")
     // A compose service removed from the file otherwise leaves its container
     // running as an orphan: `up` never touches services the file no longer
     // names (this is how calendar-sync's old UI container outlived its
     // removal). --remove-orphans prunes them in the same step.
     up.add("--remove-orphans")
-    val base = when {
-        deployHas("down") -> listOf("down")
-        deployHas("status") -> listOf("ps") + services
-        deployHas("build-only") -> listOf("build") + services
+    val single = when (action) {
+        "down" -> listOf("down")
+        "status" -> listOf("ps") + services
+        "build-only" -> listOf("build") + services
         else -> up + services
     }
-    return base + extras
+    val twoPhase = action == "up" && !noBuild && services.isNotEmpty()
+    if (!twoPhase) return listOf(single + extras)
+    val (buildExtras, upExtras) = partitionPassthrough(extras)
+    return listOf(
+        listOf("build") + services + buildExtras,
+        listOf("up", "-d", "--no-build", "--remove-orphans") + services + upExtras,
+    )
+}
+
+/**
+ * Split passthrough extras for the two-phase deploy: build-only flags
+ * (--no-cache, --pull, --build-arg) ride the build phase, everything else
+ * rides up. Sending a build flag to up --no-build makes compose reject
+ * the whole deploy.
+ */
+internal fun partitionPassthrough(extras: List<String>): Pair<List<String>, List<String>> {
+    val buildFlags = extras.filter { extra ->
+        extra == "--no-cache" || extra == "--pull" ||
+            extra == "--build-arg" || extra.startsWith("--build-arg=")
+    }
+    val upFlags = extras - buildFlags.toSet()
+    return buildFlags to upFlags
+}
+
+/**
+ * Direct depends_on entries of one service in compose YAML text.
+ *
+ * Line scan scoped to this repo compose shape: service names at four
+ * spaces, depends_on at eight, short-syntax list items at twelve.
+ * Long-syntax depends_on (maps with condition) is not used in this file;
+ * if it ever is, this returns what it can see and the deploy still works,
+ * just without the missing-image expansion.
+ */
+internal fun composeDependencies(text: String, service: String): Set<String> {
+    val lines = text.lineSequence().toList()
+    val start = lines.indexOfFirst { it == "    $service:" }
+    if (start < 0) return emptySet()
+    val deps = mutableSetOf<String>()
+    var inDependsOn = false
+    for (index in start + 1 until lines.size) {
+        val line = lines[index]
+        if (line.isNotBlank() && !line.startsWith("        ")) break
+        val trimmed = line.trim()
+        if (trimmed == "depends_on:") {
+            inDependsOn = true
+            continue
+        }
+        if (inDependsOn) {
+            if (trimmed.startsWith("- ")) {
+                deps.add(trimmed.removePrefix("- ").trim())
+            } else if (trimmed.isNotEmpty() && !trimmed.startsWith("-")) {
+                inDependsOn = false
+            }
+        }
+    }
+    return deps
+}
+
+/**
+ * Services in compose YAML text that carry a build section. Image-only
+ * services (gitea) are excluded: the missing-image expansion must never
+ * try to build them.
+ */
+fun composeBuildableServices(text: String): Set<String> {
+    val buildable = mutableSetOf<String>()
+    var current: String? = null
+    for (line in text.lineSequence()) {
+        val serviceHeader = Regex("^    (\\S[^:]*):$").matchEntire(line)
+        if (serviceHeader != null) {
+            current = serviceHeader.groupValues[1]
+            continue
+        }
+        if (current != null && line.startsWith("        build:")) {
+            buildable.add(current)
+        }
+    }
+    return buildable
+}
+
+/** Transitive depends_on closure of [roots] in compose YAML text. */
+fun dependencyClosure(text: String, roots: List<String>): Set<String> {
+    val seen = mutableSetOf<String>()
+    val queue = ArrayDeque(roots)
+    val queued = roots.toMutableSet()
+    while (queue.isNotEmpty()) {
+        val next = queue.removeFirst()
+        for (dep in composeDependencies(text, next)) {
+            if (queued.add(dep)) {
+                seen.add(dep)
+                queue.add(dep)
+            }
+        }
+    }
+    return seen
 }
 
 /** `--progress` is global. `up --progress` is an unknown flag on Compose v5. */

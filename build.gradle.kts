@@ -28,9 +28,12 @@ import workbench.S3_SEED_KEYS
 import workbench.apiJars
 import workbench.appFilter
 import workbench.appMappings
-import workbench.composeArgsFor
+import workbench.composeBuildableServices
 import workbench.composeCommand
+import workbench.composeFile
 import workbench.composeLine
+import workbench.composePhasesFor
+import workbench.dependencyClosure
 import workbench.deployHas
 import workbench.deployHelp
 import workbench.deployServices
@@ -274,13 +277,39 @@ tasks.register("deploy") {
         // Thread the S3/asset-origin seed through to compose so the process
         // environment overrides deploy/.env uniformly.
         for (key in S3_SEED_KEYS) seedEnv[key]?.let { env[key] = it }
-        val args = composeArgsFor(services)
         val compose = composeCommand()
-        val command = composeLine(compose, args)
         val label = if (dockerHost.isNullOrEmpty()) "local Docker" else "remote Docker ($dockerHost)"
         println("==> Using $label")
-        println("==> ${command.joinToString(" ")}")
-        val (code, _) = runProcess(command, env = env, inherit = true)
-        if (code != 0) error("docker compose failed with code $code")
+        // Selected deploys run build-then-up-no-build so only the named
+        // services' images build; dependencies reuse existing images.
+        // A dependency whose image is missing entirely (first deploy on a
+        // clean engine) gets one build phase of its own before up.
+        val phases = composePhasesFor(services)
+        for ((index, args) in phases.withIndex()) {
+            val command = composeLine(compose, args)
+            println("==> ${command.joinToString(" ")}")
+            val (code, _) = runProcess(command, env = env, inherit = true)
+            if (code != 0) error("docker compose failed with code $code")
+            if (index == 0 && phases.size > 1) {
+                val composeText = file(project.composeFile).readText()
+                val closure = dependencyClosure(composeText, services)
+                val buildable = composeBuildableServices(composeText)
+                val missing = closure.minus(services.toSet())
+                    .filter { it in buildable }
+                    .filter { dep ->
+                        val (imagesCode, imagesOut) = runProcess(
+                            compose + listOf("-f", project.composeFile, "images", "-q", dep),
+                            env = env,
+                        )
+                        imagesCode != 0 || imagesOut.isBlank()
+                    }
+                if (missing.isNotEmpty()) {
+                    val buildMissing = composeLine(compose, listOf("build") + missing)
+                    println("==> ${buildMissing.joinToString(" ")}")
+                    val (missingCode, _) = runProcess(buildMissing, env = env, inherit = true)
+                    if (missingCode != 0) error("docker compose failed with code $missingCode")
+                }
+            }
+        }
     }
 }

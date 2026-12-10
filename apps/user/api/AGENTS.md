@@ -37,7 +37,9 @@ Kotlin.
   token, and never link by username alone.
 - JSON stdout logs carry `service` = `user-api`. **Never log a password or a
   session token.**
-- Detekt floors live in `detekt.yml`. Line length is deliberately not one of
+- Detekt floors live in the repo-root `detekt.yml`, shared by every API
+  module (copy it along when cloning this service out). Line length is
+  deliberately not one of
   them: ktlint owns 120 from `.editorconfig`, and detekt's `MaxLineLength` is
   inactive so the two cannot disagree. Split a method rather than suppress.
 
