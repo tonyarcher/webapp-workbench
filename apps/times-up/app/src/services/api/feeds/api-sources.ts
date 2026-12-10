@@ -104,6 +104,26 @@ export interface FeedPreviewJson {
 }
 
 /** Discovering a feed behind a page, and previewing what a source yields. */
+export interface ConnectorCapabilitiesResult {
+    supportsPush: boolean;
+    supportsAuth: boolean;
+    supportsIncremental: boolean;
+    bestEffort: boolean;
+}
+
+/** Server-side source bookkeeping for one feed (P12 source-info endpoint). */
+export interface SourceInfoResult {
+    feedId: string;
+    connectorId?: string | null;
+    connectorVersion?: string | null;
+    sourceKind: string;
+    lastRunAt?: string | null;
+    lastError?: string | null;
+    nextAttemptAt?: string | null;
+    consecutiveFailures: number;
+    capabilities: ConnectorCapabilitiesResult;
+}
+
 export interface NewsletterAddressResult {
     enabled: boolean;
     inboundPath?: string | null;
@@ -176,6 +196,10 @@ export class SourcesApi extends ApiDomain {
 
     resolveYoutube(input: string): Promise<YoutubeResolveResult> {
         return this.post('/sources/youtube/resolve', { input });
+    }
+
+    sourceInfo(feedId: string): Promise<SourceInfoResult> {
+        return this.get(`/feeds/${feedId}/source`);
     }
 
     followYoutube(input: string): Promise<Feed> {

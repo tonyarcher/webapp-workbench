@@ -34,6 +34,8 @@ export type {
     YoutubeResolveResult,
     NewsletterAddressResult,
     NewsletterSenderResult,
+    ConnectorCapabilitiesResult,
+    SourceInfoResult,
     DiscoveredFeed,
     DiscoveryResult,
     ScrapeCandidate,

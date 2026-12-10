@@ -2,6 +2,7 @@ import type { ArticleKeyword } from '../../../../services/discover/keywords';
 import type { Article, ArticleHighlight, AskResult, Board, RowHighlight } from '../../../../packages/core/types';
 import type { HighlightAnchor } from '../../../../services/highlights/highlight-anchor';
 import { type ArticleProvenance } from '../../../../services/api/articles/api-provenance';
+import type { SourceInfoResult } from '../../../../services/api';
 import type { GlossaryHit } from '../../../../services/discover/glossary';
 import type { ReadingDepth, ReadingDepthSettings } from '../../../../services/content/reading-depth';
 import type { ArticleClusterState } from '../../content/article-view-cluster';
@@ -34,6 +35,7 @@ export interface ArticleViewActionsHost {
     highlightBarOpen: boolean;
     provenance: ArticleProvenance | null;
     provenanceLoading: boolean;
+    sourceInfo: SourceInfoResult | null;
     companionOpen: boolean;
     companionLoading: boolean;
     companionResults: AskResult[] | null;
