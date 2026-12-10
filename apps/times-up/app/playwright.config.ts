@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
+const DEFAULT_WORKERS = 4;
+
 export default defineConfig({
     testDir: './e2e',
     timeout: 30000,
@@ -7,7 +9,7 @@ export default defineConfig({
     retries: 0,
     // Default cap: the scroll-budget spec measures long tasks, which
     // false-fail when 11 workers oversubscribe the machine.
-    workers: Number(process.env['PLAYWRIGHT_WORKERS'] ?? 4),
+    workers: Number(process.env['PLAYWRIGHT_WORKERS'] ?? DEFAULT_WORKERS),
     reporter: 'list',
     use: {
         baseURL: 'http://localhost:5202',
