@@ -1,8 +1,9 @@
-import { applyTheme, getTheme, type Theme } from '../../packages/core/theme';
+import { getTheme, type Theme } from '../../packages/core/theme';
 import { loadReaderMode, selectReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
 import {
+    cancelDiscoverPanel,
     discoverSite as discoverSiteHost,
-    resetFinderState,
+    openDiscoverPanel,
     subscribeToFeed as subscribeToFeedHost,
 } from './settings-general-discovery';
 import {
@@ -75,6 +76,7 @@ import {
     openScrapePanel,
     previewPage,
     toggleCandidate,
+    toggleScrapeBrowserPanel,
 } from './settings-general-scrape';
 import {
     cancelAdd,
@@ -89,8 +91,14 @@ import {
     clearMastodonDraft,
     submitMastodon,
     toggleShare,
+    disableWeeklyPicks as disableWeeklyPicksHost,
+    enableWeeklyPicks as enableWeeklyPicksHost,
+    freshWeeklyPicksState,
+    loadWeeklyPicks as loadWeeklyPicksHost,
+    regenerateWeeklyPicks as regenerateWeeklyPicksHost,
+    type WeeklyPicksUiState,
 } from './settings-general-feeds';
-import { el } from './settings-general-dom';
+import { applyThemeClick, el } from './settings-general-dom';
 import styles from './settings-general.css?inline';
 
 /** Install a reactive accessor. Assignments request the same batched paint Lit used to. */
@@ -126,6 +134,7 @@ export class SettingsGeneral extends HTMLElement {
     declare status: string;
     declare statusError: boolean;
     declare importReportText: string;
+    declare wk: WeeklyPicksUiState;
     declare mastodonHost: string;
     declare shareStatus: string;
     declare shareStatusError: boolean;
@@ -197,6 +206,7 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'migrating', false);
         defineReactive(this, 'status', '');
         defineReactive(this, 'importReportText', '');
+        defineReactive(this, 'wk', freshWeeklyPicksState());
         defineReactive(this, 'statusError', false);
         defineReactive(this, 'mastodonHost', '');
         defineReactive(this, 'shareStatus', '');
@@ -467,15 +477,9 @@ export class SettingsGeneral extends HTMLElement {
         this.scrapeSelectorDraft = null;
     };
 
-    openDiscover = (): void => {
-        this.discoverOpen = true;
-        resetFinderState(this);
-    };
+    openDiscover = (): void => openDiscoverPanel(this);
 
-    cancelDiscover = (): void => {
-        this.discoverOpen = false;
-        resetFinderState(this);
-    };
+    cancelDiscover = (): void => cancelDiscoverPanel(this);
 
     resolveActivityPub = (): void => void resolveActivityPubHost(this);
 
@@ -494,6 +498,10 @@ export class SettingsGeneral extends HTMLElement {
     disableNewsletter = (): void => void disableNewsletterHost(this);
     approveNewsletterSender = (id: string): void => void approveNewsletterSenderHost(this, id);
     blockNewsletterSender = (id: string): void => void blockNewsletterSenderHost(this, id);
+    loadWeeklyPicks = (): void => void loadWeeklyPicksHost(this);
+    enableWeeklyPicks = (): void => void enableWeeklyPicksHost(this);
+    disableWeeklyPicks = (): void => void disableWeeklyPicksHost(this);
+    regenerateWeeklyPicks = (): void => void regenerateWeeklyPicksHost(this);
 
     discoverSite = (): void => void discoverSiteHost(this);
 
@@ -509,23 +517,13 @@ export class SettingsGeneral extends HTMLElement {
 
     toggleScrapeCandidate = (url: string, checked: boolean): void => toggleCandidate(this, url, checked);
 
-    toggleScrapeBrowser = (checked: boolean): void => {
-        this.scrapeBrowser = checked;
-    };
+    toggleScrapeBrowser = (checked: boolean): void => toggleScrapeBrowserPanel(this, checked);
 
     followScrapePage = (): void => {
         void followPage(this);
     };
 
-    onThemeClick = (event: Event): void => {
-        const theme = (event.currentTarget as HTMLElement).dataset['theme'] as Theme | undefined;
-        if (theme) this.setTheme(theme);
-    };
-
-    private setTheme(theme: Theme): void {
-        this.theme = theme;
-        applyTheme(theme);
-    }
+    onThemeClick = (event: Event): void => applyThemeClick(this, event);
 
     cancelAdd = (): void => cancelAdd(this);
 
