@@ -79,6 +79,30 @@ class HFeedListExtractorTest {
     }
 
     @Test
+    fun titleFallsBackToHeadingWhenLinkTextEmpty() {
+        val html = """<div class="h-feed"><article class="h-entry">
+            <h2>Heading Title</h2><a class="u-url" href="/a"></a></article></div>"""
+        val items = extractor.extract(Jsoup.parse(html, HFEED_BASE), HFEED_BASE)
+        assertEquals("Heading Title", items[0].title)
+    }
+
+    @Test
+    fun emptyPNameFallsBackToLinkText() {
+        val html = """<div class="h-feed"><article class="h-entry">
+            <span class="p-name"></span><a class="u-url" href="/a">Link Title</a></article></div>"""
+        val items = extractor.extract(Jsoup.parse(html, HFEED_BASE), HFEED_BASE)
+        assertEquals("Link Title", items[0].title)
+    }
+
+    @Test
+    fun publishedFallsBackToTimeDatetime() {
+        val html = """<div class="h-feed"><article class="h-entry">
+            <a class="u-url" href="/a">A</a><time datetime="2026-10-01T09:00:00Z">Oct</time></article></div>"""
+        val items = extractor.extract(Jsoup.parse(html, HFEED_BASE), HFEED_BASE)
+        assertTrue(items[0].published!! > 0)
+    }
+
+    @Test
     fun registeredAsStrategyForPolling() {
         val doc = Jsoup.parse(HFEED_HTML, HFEED_BASE)
         assertEquals("h-feed", ScrapeExtraction.best(doc, "strategy:h-feed").id)
