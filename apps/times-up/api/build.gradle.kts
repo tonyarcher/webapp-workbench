@@ -163,8 +163,6 @@ val jacocoExcludes = listOf(
     "timesupapi/interests/ResolutionCacheEntity*",
     // CandidateService runs feed discovery; tracked as follow-up for R4.
     "timesupapi/interests/CandidateService*",
-    // TopicSensorService needs feed/subscription slice tests; tracked as follow-up for R5.
-    "timesupapi/interests/TopicSensorService*",
     // InterestMatcher needs a topic-repo slice test; tracked as follow-up for R6.
     "timesupapi/interests/InterestMatcher*",
     // ImportanceService wraps AiService; tracked as follow-up for R7.
