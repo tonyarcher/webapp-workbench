@@ -1,3 +1,6 @@
+# Shared Detekt floors for every Kotlin API module in this repo.
+# When cloning one API into its own repo, copy this file beside its
+# build.gradle.kts and point config.setFrom at files("detekt.yml").
 complexity:
     LargeClass:
         # Shared 500-line budget across the toolchain (matches oxlint

@@ -112,7 +112,7 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
 }
 
 detekt {
-    config.setFrom(files("detekt.yml"))
+    config.setFrom(files("$rootDir/detekt.yml"))
     buildUponDefaultConfig = true
 }
 

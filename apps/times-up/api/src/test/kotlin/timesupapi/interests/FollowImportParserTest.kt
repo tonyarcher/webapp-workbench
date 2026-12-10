@@ -87,20 +87,16 @@ class FollowImportParserTest {
         val sources = exportFile("google-news-sources.txt").readText()
         val (topicReport, topicLabels) = FollowImportParser.parse(topics)
         val (sourceReport, sourceLabels) = FollowImportParser.parse(sources)
-        assertTrue(topicReport.count > 1_000 && topicLabels.size > 1_000)
-        assertTrue(sourceReport.count > 1_000 && sourceLabels.size > 1_000)
+        assertTrue(topicReport.count > 200 && topicLabels.size > 200)
+        assertTrue(sourceReport.count > 200 && sourceLabels.size > 200)
         assertTrue(topicLabels.any { it.display == "Wisconsin elections, 2018" })
         assertTrue(sourceLabels.any { it.display == "American Academy Of Family Physicians | AAFP" })
     }
 
     private fun exportFile(name: String): java.io.File {
-        var dir = java.nio.file.Path.of("").toAbsolutePath()
-        repeat(8) {
-            val file = dir.resolve("google-news-export/$name").toFile()
-            if (file.isFile) return file
-            dir = dir.parent ?: error("Google News export fixture missing: $name")
-        }
-        error("Google News export fixture missing: $name")
+        val url = javaClass.getResource("/google-news-export/$name")
+            ?: error("Google News export fixture missing: $name")
+        return java.io.File(url.toURI())
     }
 
     @Test

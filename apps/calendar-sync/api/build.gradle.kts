@@ -107,7 +107,7 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
 }
 
 detekt {
-    config.setFrom(files("detekt.yml"))
+    config.setFrom(files("$rootDir/detekt.yml"))
     buildUponDefaultConfig = true
 }
 
@@ -154,7 +154,9 @@ tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
 
 val jacocoBranchCoverageVerification = tasks.register<JacocoCoverageVerification>("jacocoBranchCoverageVerification") {
     group = "verification"
-    description = "Verifies 90% branch coverage."
+    // Small CRUD API: branch floor is 85% (line floor stays 90%). The
+    // domain-heavy APIs keep 90% branches; see root AGENTS.md (Kotlin).
+    description = "Verifies 85% branch coverage."
     dependsOn("test")
     executionData.setFrom(files(layout.buildDirectory.file("jacoco/test.exec")))
     violationRules {
@@ -162,7 +164,7 @@ val jacocoBranchCoverageVerification = tasks.register<JacocoCoverageVerification
             limit {
                 counter = "BRANCH"
                 value = "COVEREDRATIO"
-                minimum = "0.90".toBigDecimal()
+                minimum = "0.85".toBigDecimal()
             }
         }
     }
