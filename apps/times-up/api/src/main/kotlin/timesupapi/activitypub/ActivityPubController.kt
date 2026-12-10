@@ -38,6 +38,8 @@ internal class ActivityPubController(
     private val sync: IngestSync,
     private val ingest: IngestService,
     private val transactions: TransactionTemplate,
+    private val policies: timesupapi.policy.SourcePolicyService,
+    private val audit: timesupapi.policy.AuditService,
 ) {
     @PostMapping("/sources/activitypub/resolve", headers = ["X-Api-Version=1"])
     fun resolve(@RequestBody body: ActivityPubHandleBody): ActorResolveJson {
@@ -54,10 +56,13 @@ internal class ActivityPubController(
 
     @PostMapping("/sources/activitypub", headers = ["X-Api-Version=1"])
     fun follow(@RequestBody body: ActivityPubHandleBody): FeedJson {
+        val handleHost = body.handle?.takeIf { it.contains('@') }?.substringAfterLast('@')
+        policies.checkFollow(user.id, AP_KIND, handleHost)
         val actor = resolver.resolve(body.handle)
         // DB writes only in the transaction; the initial ingest does remote
         // fetches and must not hold a connection open across network I/O.
         val feed = findOrSubscribe(actor)
+        audit.record(user.id, "follow.activitypub", actor.handle)
         ingest.fetchAndIngest(feed.id!!)
         return feed.toJson(
             emptyList(),

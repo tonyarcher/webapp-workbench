@@ -37,6 +37,7 @@ class NewsletterServiceTest {
     private val userId: UUID = UUID.randomUUID()
     private val feedId: UUID = UUID.randomUUID()
     private val now: Instant = Instant.parse("2026-12-01T10:00:00Z")
+    private val policies: timesupapi.policy.SourcePolicyService = mock()
     private val service = NewsletterService(
         addresses,
         senders,
@@ -47,6 +48,8 @@ class NewsletterServiceTest {
         pendingApply,
         bodyStore,
         NewsletterRateLimiter(),
+        mock(),
+        policies,
     ).apply { clock = { now } }
     private val addressService = NewsletterAddressService(addresses, senders).apply { clock = { now } }
 
@@ -81,6 +84,15 @@ class NewsletterServiceTest {
     private fun stubArticleSave() {
         whenever(articles.findByFeedIdAndGuid(any(), any())).thenReturn(null)
         whenever(articles.save(any<ArticleEntity>())).thenAnswer { inv -> inv.arguments[0] }
+    }
+
+    @Test
+    fun pausedNewsletterKindDropsMail() {
+        address()
+        whenever(policies.isPaused(userId, "newsletter")).thenReturn(true)
+        val result = service.receive("tok123", mail())
+        assertEquals("paused", result.status)
+        verify(articles, never()).save(any<ArticleEntity>())
     }
 
     @Test

@@ -31,12 +31,15 @@ class FeedController(
     private val syncRows: FeedSyncRepo,
     private val subs: SubscriptionRepo,
     private val membershipService: MembershipService,
+    private val policies: timesupapi.policy.SourcePolicyService,
+    private val audit: timesupapi.policy.AuditService,
 ) {
     @PostMapping("/feeds", headers = ["X-Api-Version=1"])
     fun create(@RequestBody body: CreateFeedBody, request: HttpServletRequest): FeedJson {
         val url = body.url ?: throw ApiException(HttpStatus.BAD_REQUEST, "url is required")
         val validated =
             safeHttpUrl(url) ?: throw ApiException(HttpStatus.BAD_REQUEST, "Invalid feed URL (must be http/https)")
+        policies.checkFollow(user.id, "rss", URI(validated).host)
         val folderIds = parseFolderIds(body.folderIds ?: emptyList())
         requireOwnedFolders(folderIds)
         val title = URI(validated).toURL().host
@@ -44,6 +47,7 @@ class FeedController(
         ensureSubscribed(feed.id!!)
         folderIds.forEach { membershipService.addMembership(it, feed.id!!) }
         sync.ensureRow(feed.id!!)
+        audit.record(user.id, "follow.rss", URI(validated).host ?: validated)
         poller.queue(listOf(feed.id!!), currentRequestIds(request))
         return loadedFeed(feed.id!!)
     }

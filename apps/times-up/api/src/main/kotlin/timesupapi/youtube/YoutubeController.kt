@@ -39,6 +39,8 @@ class YoutubeController(
     private val sync: IngestSync,
     private val ingest: IngestService,
     private val transactions: TransactionTemplate,
+    private val policies: timesupapi.policy.SourcePolicyService,
+    private val audit: timesupapi.policy.AuditService,
 ) {
     @PostMapping("/sources/youtube/resolve", headers = ["X-Api-Version=1"])
     fun resolve(@RequestBody body: YoutubeInputBody): YoutubeResolveJson {
@@ -56,9 +58,11 @@ class YoutubeController(
 
     @PostMapping("/sources/youtube", headers = ["X-Api-Version=1"])
     fun follow(@RequestBody body: YoutubeInputBody): FeedJson {
+        policies.checkFollow(user.id, YT_KIND, "www.youtube.com")
         val source = resolver.resolve(body.input)
         // DB writes only in the transaction; initial ingest fetches remotely.
         val feed = findOrSubscribe(source)
+        audit.record(user.id, "follow.youtube", source.handle ?: source.channelId ?: source.playlistId ?: "youtube")
         ingest.fetchAndIngest(feed.id!!)
         return feed.toJson(
             emptyList(),

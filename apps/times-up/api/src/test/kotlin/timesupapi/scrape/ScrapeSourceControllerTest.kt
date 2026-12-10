@@ -66,6 +66,12 @@ class ScrapeSourceControllerTest {
     @MockitoBean
     lateinit var transactionManager: PlatformTransactionManager
 
+    @MockitoBean
+    lateinit var policies: timesupapi.policy.SourcePolicyService
+
+    @MockitoBean
+    lateinit var audit: timesupapi.policy.AuditService
+
     @BeforeEach
     fun stubTransactions() {
         whenever(transactionManager.getTransaction(any())).thenReturn(SimpleTransactionStatus())

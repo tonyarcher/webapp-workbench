@@ -208,6 +208,12 @@ class SharedPoolTest {
     @MockitoBean
     lateinit var membershipService: MembershipService
 
+    @MockitoBean
+    lateinit var policies: timesupapi.policy.SourcePolicyService
+
+    @MockitoBean
+    lateinit var audit: timesupapi.policy.AuditService
+
     private fun asUser(sub: String, id: UUID) {
         whenever(decoder.decode(any())).thenReturn(jwt(sub, sub))
         whenever(users.findBySubject(sub)).thenReturn(UserEntity(id = id, subject = sub))

@@ -31,16 +31,9 @@ import {
     notificationState as readNotificationState,
     type NotificationState,
 } from '../../services/alerts/notifications';
-import {
-    buildAboutSection,
-    buildAppearanceSection,
-    buildReaderSection,
-    buildSharingSection,
-    buildUsageSection,
-} from './settings-general-sections';
+import { SETTINGS_SECTIONS } from './settings-general-sections';
 import {
     askForNotificationsImpl,
-    buildNotificationsSection,
     disableWebPushNowImpl,
     enableWebPushNowImpl,
     refreshNotificationStateImpl,
@@ -91,13 +84,21 @@ import {
     clearMastodonDraft,
     submitMastodon,
     toggleShare,
+} from './settings-general-feeds';
+import {
     disableWeeklyPicks as disableWeeklyPicksHost,
     enableWeeklyPicks as enableWeeklyPicksHost,
     freshWeeklyPicksState,
     loadWeeklyPicks as loadWeeklyPicksHost,
     regenerateWeeklyPicks as regenerateWeeklyPicksHost,
     type WeeklyPicksUiState,
-} from './settings-general-feeds';
+} from './sections/settings-section-weekly-picks';
+import {
+    freshSourcePolicyState,
+    loadSourcePolicy as loadSourcePolicyHost,
+    saveSourcePolicy as saveSourcePolicyHost,
+    type SourcePolicyUiState,
+} from './sections/settings-section-source-policy';
 import { applyThemeClick, el } from './settings-general-dom';
 import styles from './settings-general.css?inline';
 
@@ -135,6 +136,7 @@ export class SettingsGeneral extends HTMLElement {
     declare statusError: boolean;
     declare importReportText: string;
     declare wk: WeeklyPicksUiState;
+    declare sp: SourcePolicyUiState;
     declare mastodonHost: string;
     declare shareStatus: string;
     declare shareStatusError: boolean;
@@ -207,6 +209,7 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'status', '');
         defineReactive(this, 'importReportText', '');
         defineReactive(this, 'wk', freshWeeklyPicksState());
+        defineReactive(this, 'sp', freshSourcePolicyState());
         defineReactive(this, 'statusError', false);
         defineReactive(this, 'mastodonHost', '');
         defineReactive(this, 'shareStatus', '');
@@ -320,14 +323,7 @@ export class SettingsGeneral extends HTMLElement {
         if (!this.bodyEl) return;
         const focusKey = this.focusedKey();
         this.captureDrafts();
-        this.bodyEl.replaceChildren(
-            buildAppearanceSection(this),
-            buildReaderSection(this),
-            buildSharingSection(this),
-            buildUsageSection(this),
-            buildNotificationsSection(this),
-            buildAboutSection(this),
-        );
+        this.bodyEl.replaceChildren(...SETTINGS_SECTIONS.map((section) => section.build(this)));
         this.restoreDrafts();
         this.restoreFocus(focusKey);
     }
@@ -502,16 +498,14 @@ export class SettingsGeneral extends HTMLElement {
     enableWeeklyPicks = (): void => void enableWeeklyPicksHost(this);
     disableWeeklyPicks = (): void => void disableWeeklyPicksHost(this);
     regenerateWeeklyPicks = (): void => void regenerateWeeklyPicksHost(this);
+    loadSourcePolicy = (): void => void loadSourcePolicyHost(this);
+    saveSourcePolicy = (): void => void saveSourcePolicyHost(this);
 
     discoverSite = (): void => void discoverSiteHost(this);
 
-    subscribeToFeed = (feed: DiscoveredFeed): void => {
-        void subscribeToFeedHost(this, feed);
-    };
+    subscribeToFeed = (feed: DiscoveredFeed): void => void subscribeToFeedHost(this, feed);
 
-    previewScrapePage = (): void => {
-        void previewPage(this);
-    };
+    previewScrapePage = (): void => void previewPage(this);
 
     selectScrapeStrategy = (id: string): void => chooseStrategy(this, id);
 
@@ -519,9 +513,7 @@ export class SettingsGeneral extends HTMLElement {
 
     toggleScrapeBrowser = (checked: boolean): void => toggleScrapeBrowserPanel(this, checked);
 
-    followScrapePage = (): void => {
-        void followPage(this);
-    };
+    followScrapePage = (): void => void followPage(this);
 
     onThemeClick = (event: Event): void => applyThemeClick(this, event);
 

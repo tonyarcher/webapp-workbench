@@ -37,6 +37,8 @@ class AtprotocolController(
     private val sync: IngestSync,
     private val ingest: IngestService,
     private val transactions: TransactionTemplate,
+    private val policies: timesupapi.policy.SourcePolicyService,
+    private val audit: timesupapi.policy.AuditService,
 ) {
     @PostMapping("/sources/atprotocol/resolve", headers = ["X-Api-Version=1"])
     fun resolve(@RequestBody body: AtprotocolHandleBody): AtprotocolResolveJson {
@@ -46,10 +48,13 @@ class AtprotocolController(
 
     @PostMapping("/sources/atprotocol", headers = ["X-Api-Version=1"])
     fun follow(@RequestBody body: AtprotocolHandleBody): FeedJson {
+        val handleHost = body.handle?.substringAfter('@', body.handle)?.takeIf { it.contains('.') }
+        policies.checkFollow(user.id, AT_KIND, handleHost)
         val actor = resolver.resolve(body.handle)
         // DB writes only in the transaction; initial ingest does remote fetches
         // and must not hold a connection open across network I/O.
         val feed = findOrSubscribe(actor)
+        audit.record(user.id, "follow.atprotocol", actor.handle)
         ingest.fetchAndIngest(feed.id!!)
         return feed.toJson(
             emptyList(),

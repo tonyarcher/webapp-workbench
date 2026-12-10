@@ -25,6 +25,7 @@ class WeeklyPicksService(
     private val pages: PublishedPageRepo,
     private val highlights: ArticleHighlightRepo,
     private val articles: ArticleRepo,
+    private val audit: timesupapi.policy.AuditService,
 ) {
     private val builder = WeeklyPicksBuilder(highlights, articles)
 
@@ -77,6 +78,7 @@ class WeeklyPicksService(
         settings.enabled = true
         settings.nextBuildAt = clock().plusSeconds(WINDOW_DAYS * SECONDS_PER_DAY)
         settingsRepo.save(settings)
+        audit.record(userId, "weekly.enable", slug)
         return WeeklyPicksJson(enabled = true, slug = slug, token = token, path = weeklyPublicPath(slug, token))
     }
 
@@ -89,6 +91,7 @@ class WeeklyPicksService(
         pages.findBySlug(settings.slug)?.let { page ->
             if (page.userId == userId) pages.delete(page)
         }
+        audit.record(userId, "weekly.disable", settings.slug)
     }
 
     @Transactional
@@ -98,6 +101,7 @@ class WeeklyPicksService(
         val token = newWeeklyToken()
         page.tokenHash = sha256Hex(token)
         pages.save(page)
+        audit.record(userId, "weekly.regenerate", settings.slug)
         return WeeklyPicksJson(
             enabled = true,
             slug = settings.slug,
