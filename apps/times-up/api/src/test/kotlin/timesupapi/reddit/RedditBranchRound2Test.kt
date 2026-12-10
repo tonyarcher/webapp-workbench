@@ -229,11 +229,12 @@ class RedditNormalizeEdgeTest {
     @Test
     fun previewVariants() {
         val noSource =
-            """{"data":{"children":[{"kind":"t3","data":{"id":"a","name":"t3_a","title":"T","permalink":"/r/x/1","thumbnail":"self",""" +
-                """preview":{"images":[]}}}]}}"""
+            """{"data":{"children":[{"kind":"t3","data":{"id":"a","name":"t3_a","title":"T","""" +
+                """permalink":"/r/x/1","thumbnail":"self","preview":{"images":[]}}}]}}"""
         assertNull(normalizeListing(noSource, now)[0].media)
         val badSource =
-            """{"data":{"children":[{"kind":"t3","data":{"id":"a","name":"t3_a","title":"T","permalink":"/r/x/1","thumbnail":"self",""" +
+            """{"data":{"children":[{"kind":"t3","data":{"id":"a","name":"t3_a","title":"T","""" +
+                """permalink":"/r/x/1","thumbnail":"self","""" +
                 """preview":{"images":[{"source":{"url":"javascript:x"}}]}}}]}}"""
         assertNull(normalizeListing(badSource, now)[0].media)
     }
