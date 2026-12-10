@@ -12,20 +12,19 @@ import type { Advancement } from '../play/notation';
 import { DEFAULT_AWAY_LINEUP, DEFAULT_HOME_LINEUP } from '../play/default-lineups';
 import { SCOREBOOK_BASE_POINTS, advancementArcPoints, basePathEdges } from '../box-score/scorebook-path';
 import type { DiamondEdge } from '../box-score/scorebook-path';
-import { AT_BAT_EVENT_TYPES } from './rulebook.fixtures';
+import { AT_BAT_EVENT_TYPES, mulberry32 } from './rulebook.fixtures';
 
-const THIRD_INNING = 3;
-const CELLS_PER_GAME = 30;
-const SEED_MULTIPLIER = 7919;
-const OUTS_PER_INNING = 3;
-const THIRD_BASE = 3;
-const HOME_BASE = 4;
-const UINT32_MODULUS = 4294967296;
-const MULBERRY32_ADDEND = 0x6d2b79f5;
+const THIRD_INNING = 3,
+    CELLS_PER_GAME = 30;
+const SEED_MULTIPLIER = 7919,
+    TEST_TIMEOUT_MS = 30_000;
+const OUTS_PER_INNING = 3,
+    THIRD_BASE = 3,
+    HOME_BASE = 4;
 const DOUBLE_PLAY_PROBABILITY = 0.3;
 const THREE_BASES = 3;
-const RIGHT_FIELD_POSITION = 9;
-const CENTER_FIELD_POSITION = 8;
+const RIGHT_FIELD_POSITION = 9,
+    CENTER_FIELD_POSITION = 8;
 const LEFT_FIELD_POSITION = 7;
 const SHORTSTOP_POSITION = 6;
 const THIRD_BASE_POSITION = 5;
@@ -238,18 +237,6 @@ function expectedEdgesForEvent(event: ScoringEvent): DiamondEdge[] {
     }
 }
 
-// mulberry32 — deterministic PRNG so the suite is reproducible.
-function mulberry32(seed: number): () => number {
-    let state = seed >>> 0;
-    return () => {
-        state = (state + MULBERRY32_ADDEND) >>> 0;
-        let t = state;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / UINT32_MODULUS;
-    };
-}
-
 // An independent model of the batting side: which runner (slot) stands on which
 // base, which inning he reached base in, and which advancement arcs the engine
 // must have written into his origin cell so far.
@@ -447,66 +434,61 @@ function assertRunnerStateMatches(game: EngineGameState, model: ScorebookModel, 
     expect(game.runnerInnings, `${context}: runnerInnings`).toEqual(expectedInnings);
 }
 
-// 250 simulated games of pure reducer work; the 5s default is too tight on slow machines.
-const TEST_TIMEOUT_MS = 30_000;
-
 describe('rulebook: base-path line rendering over many games', () => {
-    it(
-        'fills in correct base-path edges and advancement arcs across hundreds of games',
-        { timeout: TEST_TIMEOUT_MS },
-        () => {
-            const GAMES = 250;
-            const MAX_EVENTS = 300;
-            let cellsChecked = 0;
-            let gamesPlayed = 0;
+    it('fills in correct base-path edges and advancement arcs across hundreds of games', {
+        timeout: TEST_TIMEOUT_MS,
+    }, () => {
+        const GAMES = 250;
+        const MAX_EVENTS = 300;
+        let cellsChecked = 0;
+        let gamesPlayed = 0;
 
-            for (let gameSeed = 1; gameSeed <= GAMES; gameSeed++) {
-                const random = mulberry32(gameSeed * SEED_MULTIPLIER);
-                let game = createDefaultGame();
-                const model = createScorebookModel();
-                let eventsApplied = 0;
+        for (let gameSeed = 1; gameSeed <= GAMES; gameSeed++) {
+            const random = mulberry32(gameSeed * SEED_MULTIPLIER);
+            let game = createDefaultGame();
+            const model = createScorebookModel();
+            let eventsApplied = 0;
 
-                while (!game.over && eventsApplied < MAX_EVENTS) {
-                    const event = randomEvent(random);
-                    const pre = game;
-                    const preHalf = pre.half;
-                    const preBatterIdx = preHalf === 'TOP' ? pre.awayBatterIdx : pre.homeBatterIdx;
-                    const preInning = pre.inning;
-                    const preScore = preHalf === 'TOP' ? pre.awayScore : pre.homeScore;
+            while (!game.over && eventsApplied < MAX_EVENTS) {
+                const event = randomEvent(random);
+                const pre = game;
+                const preHalf = pre.half;
+                const preBatterIdx = preHalf === 'TOP' ? pre.awayBatterIdx : pre.homeBatterIdx;
+                const preInning = pre.inning;
+                const preScore = preHalf === 'TOP' ? pre.awayScore : pre.homeScore;
 
-                    const expected = expectedCell(pre, event);
-                    const expectedEdges = expectedEdgesForEvent(event);
-                    const modelResult = applyModelEvent(
-                        model,
-                        event,
-                        preHalf === 'TOP' ? pre.awayLineup.rows.length : pre.homeLineup.rows.length,
-                    );
+                const expected = expectedCell(pre, event);
+                const expectedEdges = expectedEdgesForEvent(event);
+                const modelResult = applyModelEvent(
+                    model,
+                    event,
+                    preHalf === 'TOP' ? pre.awayLineup.rows.length : pre.homeLineup.rows.length,
+                );
 
-                    game = reduceGame(pre, event);
-                    eventsApplied++;
+                game = reduceGame(pre, event);
+                eventsApplied++;
 
-                    const cell = cellForBatter(game, preHalf, preBatterIdx, preInning);
-                    const context = `game ${gameSeed} event ${eventsApplied} (${event.type})`;
+                const cell = cellForBatter(game, preHalf, preBatterIdx, preInning);
+                const context = `game ${gameSeed} event ${eventsApplied} (${event.type})`;
 
-                    assertCellMatches(cell, expected, context);
-                    assertLinesConsistent(cell, expectedEdges, context);
+                assertCellMatches(cell, expected, context);
+                assertLinesConsistent(cell, expectedEdges, context);
 
-                    const delta = (preHalf === 'TOP' ? game.awayScore : game.homeScore) - preScore;
-                    expect(delta, `${context}: score delta`).toBe(cell.rbiCount ?? 0);
-                    expect(delta, `${context}: scored runners match delta`).toBe(modelResult.runs);
+                const delta = (preHalf === 'TOP' ? game.awayScore : game.homeScore) - preScore;
+                expect(delta, `${context}: score delta`).toBe(cell.rbiCount ?? 0);
+                expect(delta, `${context}: scored runners match delta`).toBe(modelResult.runs);
 
-                    assertRunnerStateMatches(game, model, context);
-                    cellsChecked += assertModelCells(game, model, context, modelResult.touched);
-                }
-
-                gamesPlayed++;
-                expect(game.over, `game ${gameSeed} reached a final state`).toBe(true);
+                assertRunnerStateMatches(game, model, context);
+                cellsChecked += assertModelCells(game, model, context, modelResult.touched);
             }
 
-            expect(gamesPlayed).toBe(GAMES);
-            expect(cellsChecked).toBeGreaterThan(GAMES * CELLS_PER_GAME);
-        },
-    );
+            gamesPlayed++;
+            expect(game.over, `game ${gameSeed} reached a final state`).toBe(true);
+        }
+
+        expect(gamesPlayed).toBe(GAMES);
+        expect(cellsChecked).toBeGreaterThan(GAMES * CELLS_PER_GAME);
+    });
 });
 
 describe('rulebook: known advancement scenarios', () => {
