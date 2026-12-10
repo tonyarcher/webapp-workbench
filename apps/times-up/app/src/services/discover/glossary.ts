@@ -108,7 +108,7 @@ function classifySentence(sentence: string, term: string): GlossaryHitKind | nul
 }
 
 /**
- * Cited definition candidates for a term from the reader's own corpus.
+ * Cited definition candidates for a term from the reader's own library.
  * Acronym expansions and defining sentences rank above mere mentions;
  * the article being explained is excluded so answers come from elsewhere.
  */

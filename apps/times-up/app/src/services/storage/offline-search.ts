@@ -4,11 +4,11 @@ import { searchArticles } from '../discover/search';
 import type { Article, Feed, Folder } from '../../packages/core/types';
 
 /**
- * Offline search over the cached IndexedDB corpus (H1). Used when the
+ * Offline search over the cached IndexedDB library (H1). Used when the
  * network search fails or the browser is offline; ranking and operators
  * come from the same pure engine the command palette uses.
  */
-export async function searchLocalCorpus(query: string): Promise<Article[]> {
+export async function searchLocalLibrary(query: string): Promise<Article[]> {
     const [articles, feeds, folders] = await Promise.all([
         getAllArticles(),
         getFeeds().catch(() => [] as Feed[]),

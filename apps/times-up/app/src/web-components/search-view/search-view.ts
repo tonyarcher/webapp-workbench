@@ -1,4 +1,4 @@
-import { searchLocalCorpus } from '../../services/storage/offline-search';
+import { searchLocalLibrary } from '../../services/storage/offline-search';
 import type { Article } from '../../packages/core/types';
 import styles from './search-view.css?inline';
 import { articlesApi } from '../../services/api';
@@ -37,7 +37,7 @@ export class SearchView extends HTMLElement {
             this.results = page.items;
         } catch {
             try {
-                this.results = (await searchLocalCorpus(q)).slice(0, MAX_SEARCH_RESULTS);
+                this.results = (await searchLocalLibrary(q)).slice(0, MAX_SEARCH_RESULTS);
             } catch {
                 this.results = [];
             }

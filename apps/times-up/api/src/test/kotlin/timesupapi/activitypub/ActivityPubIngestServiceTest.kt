@@ -38,7 +38,7 @@ class ActivityPubIngestServiceTest {
     private val bodyStore: BodyStore = mock()
     private val sync: IngestSync = mock()
     private val service = ActivityPubIngestService(
-        resolver, fetcher, feeds, articles, maintenance, pending, bodyStore, sync, testTransactionTemplate(),
+        resolver, fetcher, feeds, articles, maintenance, pending, bodyStore, sync, testTransactionTemplate(), mock(),
     )
     private val feed = FeedEntity(id = UUID.randomUUID(), xmlUrl = ACTOR_URL, sourceKind = "activitypub")
     private val actor = ActorDoc(

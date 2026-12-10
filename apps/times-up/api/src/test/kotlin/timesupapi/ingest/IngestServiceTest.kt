@@ -3,6 +3,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -59,6 +60,7 @@ class IngestServiceTest {
     private val bodyStore: BodyStore = mock()
     private val activity: ActivityPubIngestService = mock()
     private val reddit: RedditIngestService = mock()
+    private val mirror: timesupapi.silo.SiloMirror = mock()
     private val ingest = IngestService(
         feeds,
         articles,
@@ -73,6 +75,7 @@ class IngestServiceTest {
         activity,
         mock(),
         reddit,
+        mirror,
     )
 
     private val rss = """
@@ -305,6 +308,32 @@ class IngestServiceTest {
     }
 
     @Test
+    fun ingestMirrorsSavedArticlesToSilo() {
+        val feed = FeedEntity(id = UUID.randomUUID(), xmlUrl = "https://example.com/rss", title = "t")
+        val xml = "<rss version=\"2.0\"><channel><title>t</title>" +
+            "<item><title>Story</title><link>https://example.com/one</link><guid>g1</guid></item></channel></rss>"
+        whenever(articles.save(any<ArticleEntity>())).thenAnswer { it.getArgument(0) }
+        whenever(articles.findByFeedIdAndGuid(any(), any())).thenReturn(null)
+        ingest.ingestXml(feed, xml)
+        val captor = argumentCaptor<List<ArticleEntity>>()
+        verify(mirror).mirror(eq(feed), captor.capture())
+        assertEquals(1, captor.firstValue.size)
+        assertEquals("Story", captor.firstValue.first().title)
+    }
+
+    @Test
+    fun mirrorFailureNeverFailsIngest() {
+        val feed = FeedEntity(id = UUID.randomUUID(), xmlUrl = "https://example.com/rss", title = "t")
+        val xml = "<rss version=\"2.0\"><channel><title>t</title>" +
+            "<item><title>Story</title><link>https://example.com/one</link><guid>g1</guid></item></channel></rss>"
+        whenever(articles.save(any<ArticleEntity>())).thenAnswer { it.getArgument(0) }
+        whenever(articles.findByFeedIdAndGuid(any(), any())).thenReturn(null)
+        whenever(mirror.mirror(any(), any())).thenThrow(IllegalStateException("silo down"))
+        ingest.ingestXml(feed, xml)
+        verify(articles).save(any<ArticleEntity>())
+    }
+
+    @Test
     fun ingestsJsonFeedText() {
         val feed = FeedEntity(id = UUID.randomUUID(), xmlUrl = "https://example.com/feed.json", title = "t")
         val json = """
@@ -397,6 +426,7 @@ class IngestServiceTest {
         pages,
         bodyStore,
         testTransactionTemplate(),
+        mock(),
         mock(),
         mock(),
         mock(),

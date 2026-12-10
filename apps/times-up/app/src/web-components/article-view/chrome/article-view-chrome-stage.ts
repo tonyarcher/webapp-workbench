@@ -149,7 +149,7 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
         }
         if (this.similarOpen) {
             const similar = this.relatedView();
-            similar.setSeed(a, this.relatedCorpus);
+            similar.setSeed(a, this.relatedLibrary);
             nodes.push(similar);
         }
         nodes.push(

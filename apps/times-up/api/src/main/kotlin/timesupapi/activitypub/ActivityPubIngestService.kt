@@ -35,6 +35,7 @@ class ActivityPubIngestService(
     private val bodyStore: BodyStore,
     private val sync: IngestSync,
     private val transactions: TransactionTemplate,
+    private val mirror: timesupapi.silo.SiloMirror,
 ) {
     @CacheEvict(cacheNames = [ARTICLE_EXCERPT_CACHE], allEntries = true)
     fun ingest(feed: FeedEntity) {
@@ -66,7 +67,7 @@ class ActivityPubIngestService(
         val items = normalizeOutbox(pageText, { url -> noteText(url) }, actor.handle, System.currentTimeMillis())
         transactions.executeWithoutResult {
             sync.maybeRename(feed, actor.displayName)
-            saveFeedItems(feed, items, articles, maintenance, pending, bodyStore)
+            saveFeedItems(feed, items, articles, maintenance, pending, bodyStore, mirror)
             feed.lastScrapeAt = Instant.now()
             feeds.save(feed)
             sync.saveOk(feed.id!!, outbox.etag, outbox.lastModified)

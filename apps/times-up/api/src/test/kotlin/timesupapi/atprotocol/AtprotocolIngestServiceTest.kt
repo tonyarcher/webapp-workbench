@@ -39,6 +39,7 @@ class AtprotocolIngestServiceTest {
         bodyStore,
         sync,
         testTransactionTemplate(),
+        mock(),
     )
     private val feed = FeedEntity(id = UUID.randomUUID(), xmlUrl = "at://$DID", sourceKind = "atprotocol")
 

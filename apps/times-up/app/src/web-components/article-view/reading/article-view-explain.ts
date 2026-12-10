@@ -1,6 +1,6 @@
 import { findDefinitions, type GlossaryHit } from '../../../services/discover/glossary';
 import { saveGlossaryEntry } from '../../../services/discover/glossary-store';
-import { searchLocalCorpus } from '../../../services/storage/offline-search';
+import { searchLocalLibrary } from '../../../services/storage/offline-search';
 import { getFeeds, getFolders } from '../../../db/db';
 import { toastInfo } from '../../../services/platform/toast';
 import type { Article } from '../../../packages/core/types';
@@ -78,9 +78,9 @@ export async function explainTerm(host: TermActionsHost, term: string): Promise<
     host.paint();
     host.shadowRoot?.querySelector('.terms-section')?.scrollIntoView({ block: 'nearest' });
     try {
-        const corpus = await searchLocalCorpus(term);
+        const library = await searchLocalLibrary(term);
         if (host.article?.id !== articleId || host.explainedTerm !== term) return;
-        host.termHits = findDefinitions(term, corpus, articleId ?? undefined);
+        host.termHits = findDefinitions(term, library, articleId ?? undefined);
     } catch {
         host.termHits = [];
     }

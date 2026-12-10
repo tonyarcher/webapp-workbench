@@ -50,6 +50,7 @@ class NewsletterServiceTest {
         NewsletterRateLimiter(),
         mock(),
         policies,
+        mock(),
     ).apply { clock = { now } }
     private val addressService = NewsletterAddressService(addresses, senders).apply { clock = { now } }
 

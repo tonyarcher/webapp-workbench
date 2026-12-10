@@ -133,7 +133,7 @@ export function parseDossier(value: unknown): Dossier | null {
     };
 }
 
-/** Entity index and dossiers compiled from the reader's own corpus. */
+/** Entity index and dossiers compiled from the reader's own library. */
 export class EntitiesApi extends ApiDomain {
     async index(limit = 50): Promise<EntityIndexEntry[]> {
         const res = await this.get(`/entities?limit=${limit}`);

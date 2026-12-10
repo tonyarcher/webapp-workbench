@@ -44,7 +44,7 @@ export async function stashBackgroundToken(): Promise<void> {
 
 /**
  * Merge a worker-fetched unread payload into IndexedDB. Only articles the
- * corpus does not have yet are stored; the normal foreground sync still
+ * library does not have yet are stored; the normal foreground sync still
  * owns freshness for everything else.
  */
 export async function drainBackgroundUnread(): Promise<number> {
