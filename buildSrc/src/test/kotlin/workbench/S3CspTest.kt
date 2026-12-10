@@ -87,7 +87,10 @@ class S3CspTest {
             apiBase = "https://gateway/times-up/api",
         )
         val header = requireNotNull(cspHeader(app))
-        assertTrue("frame-src https://www.youtube-nocookie.com" in header, "youtube facade: $header")
+        assertTrue(
+            "frame-src 'self' https://www.youtube-nocookie.com" in header,
+            "youtube facade + self srcdoc frames: $header",
+        )
         assertTrue("https://player.vimeo.com" in header, "vimeo facade: $header")
         assertTrue("https://www.dailymotion.com" in header, "dailymotion facade: $header")
         assertTrue("https://player.twitch.tv" in header, "twitch facade: $header")

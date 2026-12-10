@@ -1,6 +1,7 @@
 import { areHighlightsEnabled } from '../../services/content/highlights';
 import type { ArticleKeyword } from '../../services/discover/keywords';
 import type { ArticleProvenance } from '../../services/api/articles/api-provenance';
+import type { SourceInfoResult } from '../../services/api';
 import type { GlossaryHit } from '../../services/discover/glossary';
 import type { Article, ArticleHighlight, AskResult, Board, RowHighlight } from '../../packages/core/types';
 import type { HighlightAnchor } from '../../services/highlights/highlight-anchor';
@@ -61,6 +62,8 @@ export abstract class ArticleViewBase extends HTMLElement {
     /** Extractive evidence for the open article; loaded on article change. */
     provenance: ArticleProvenance | null = null;
     provenanceLoading = false;
+    /** Connector bookkeeping for the open article's feed (source-info). */
+    sourceInfo: SourceInfoResult | null = null;
     companionOpen = false;
     companionLoading = false;
     companionResults: AskResult[] | null = null;

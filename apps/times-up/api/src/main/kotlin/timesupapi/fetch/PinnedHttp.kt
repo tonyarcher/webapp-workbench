@@ -21,7 +21,7 @@ internal class InvalidHttpResponseException(message: String) : IOException(messa
 private const val NANOS_PER_MILLI = 1_000_000L
 private const val ROUNDING_NANOS = 999_999L
 
-internal data class PinnedResponse(val status: Int, val headers: Map<String, List<String>>, val body: ByteArray)
+data class PinnedResponse(val status: Int, val headers: Map<String, List<String>>, val body: ByteArray)
 
 internal data class HttpTarget(
     val host: String,
@@ -173,19 +173,7 @@ private fun remainingNanos(deadlineNanos: Long): Long {
 }
 
 private fun writeRequest(socket: Socket, target: HttpTarget, requestHeaders: Map<String, String>) {
-    val lines = mutableListOf(
-        "GET ${target.requestTarget} HTTP/1.1",
-        "Host: ${target.authority}",
-        "Connection: close",
-        "Accept-Encoding: identity",
-    )
-    requestHeaders.forEach { (name, value) ->
-        require(!name.contains('\r') && !name.contains('\n') && !value.contains('\r') && !value.contains('\n')) {
-            "Invalid request header"
-        }
-        if (!lines.any { it.startsWith("$name:", ignoreCase = true) }) lines.add("$name: $value")
-    }
-    val bytes = (lines.joinToString("\r\n", postfix = "\r\n\r\n")).toByteArray(Charsets.ISO_8859_1)
+    val bytes = requestHead("GET", target, requestHeaders).toByteArray(Charsets.ISO_8859_1)
     val output = socket.getOutputStream()
     output.write(bytes)
     output.flush()

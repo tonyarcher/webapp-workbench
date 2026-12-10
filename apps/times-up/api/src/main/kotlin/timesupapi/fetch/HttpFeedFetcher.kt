@@ -12,8 +12,17 @@ private const val NOT_MODIFIED = 304
 private const val HTTP_OK = 200
 private const val HTTP_MOVED_PERMANENTLY = 301
 private const val HTTP_PERMANENT_REDIRECT = 308
+private const val TOO_MANY_REQUESTS = 429
+private const val SERVICE_UNAVAILABLE = 503
+private const val MILLIS_PER_SECOND = 1000L
+private const val MAX_RETRY_AFTER_SECONDS = 604_800L
 
-class HttpFeedFetcher(private val allowLocal: Boolean, private val robots: RobotsGate? = null) : FeedFetcher {
+class HttpFeedFetcher(
+    private val allowLocal: Boolean,
+    private val robots: RobotsGate? = null,
+    private val transport: PinnedTransport = SocketPinnedTransport,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+) : FeedFetcher {
     private val resolver = PublicDnsResolver(allowLocal)
 
     override fun fetch(url: String, etag: String?, lastModified: String?): FetchResult {
@@ -49,7 +58,7 @@ class HttpFeedFetcher(private val allowLocal: Boolean, private val robots: Robot
     }
 
     private fun send(url: String, headers: Map<String, String>): PinnedResponse = try {
-        sendPinned(url, resolver, FETCH_TIMEOUT_MS, headers, MAX_FEED_BYTES)
+        transport.get(url, resolver, FETCH_TIMEOUT_MS, headers, MAX_FEED_BYTES)
     } catch (err: IllegalArgumentException) {
         throw err
     } catch (err: IOException) {
@@ -70,8 +79,38 @@ class HttpFeedFetcher(private val allowLocal: Boolean, private val robots: Robot
                 movedPermanently = movedPermanently,
             )
         }
+        if (resp.status == TOO_MANY_REQUESTS || resp.status == SERVICE_UNAVAILABLE) {
+            return retryAfterResult(resp, etag, lastMod, finalUrl, movedPermanently)
+        }
         if (resp.status !in 200..299) throw IllegalStateException("HTTP ${resp.status}")
         return FetchResult(HTTP_OK, String(resp.body, Charsets.UTF_8), etag, lastMod, finalUrl, movedPermanently)
+    }
+
+    private fun retryAfterResult(
+        resp: PinnedResponse,
+        etag: String?,
+        lastMod: String?,
+        finalUrl: String,
+        movedPermanently: Boolean,
+    ): FetchResult = FetchResult(
+        resp.status,
+        etag = etag,
+        lastModified = lastMod,
+        finalUrl = finalUrl,
+        movedPermanently = movedPermanently,
+        retryAfterSeconds = parseRetryAfter(resp.headers["retry-after"]?.firstOrNull()),
+    )
+
+    /** Retry-After as delta-seconds or HTTP-date, clamped to [0, MAX_RETRY_AFTER_SECONDS]. */
+    private fun parseRetryAfter(raw: String?): Long? {
+        val value = raw?.trim().orEmpty()
+        if (value.isEmpty()) return null
+        value.toLongOrNull()?.let { return it.coerceIn(0L, MAX_RETRY_AFTER_SECONDS) }
+        val at = runCatching {
+            java.time.OffsetDateTime.parse(value, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+        }.getOrNull() ?: return null
+        val seconds = (at.toInstant().toEpochMilli() - nowMs()) / MILLIS_PER_SECOND
+        return seconds.coerceIn(0L, MAX_RETRY_AFTER_SECONDS)
     }
 
     private fun wrapFetch(err: IOException): IllegalStateException {

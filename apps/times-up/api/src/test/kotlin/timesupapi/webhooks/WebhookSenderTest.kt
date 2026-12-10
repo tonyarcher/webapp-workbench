@@ -1,53 +1,82 @@
 package timesupapi.webhooks
 
-import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import timesupapi.fetch.PinnedResponse
+import timesupapi.fetch.PinnedTransport
 import timesupapi.fetch.PublicDnsResolver
-import java.net.InetAddress
-import java.net.InetSocketAddress
+import java.io.IOException
 
-class WebhookSenderTest {
-    private class Capture {
-        var signature: String? = null
-        var eventId: String? = null
-        var body: String = ""
+/** Records the last request and answers canned statuses; no sockets. */
+private class FakeTransport(var status: Int = 202, var failWith: Throwable? = null) : PinnedTransport {
+    var url: String? = null
+    var headers: Map<String, String> = emptyMap()
+    var body: ByteArray = ByteArray(0)
+    var contentType: String? = null
+
+    override fun post(
+        url: String,
+        resolver: PublicDnsResolver,
+        timeoutMs: Long,
+        headers: Map<String, String>,
+        body: ByteArray,
+        maxBytes: Int,
+        contentType: String,
+    ): PinnedResponse {
+        this.url = url
+        this.headers = headers
+        this.body = body
+        this.contentType = contentType
+        failWith?.let { throw it }
+        return PinnedResponse(status, emptyMap(), ByteArray(0))
     }
 
-    private fun serve(capture: Capture): HttpServer {
-        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/hook") { exchange ->
-            capture.signature = exchange.requestHeaders.getFirst("X-TimesUp-Signature")
-            capture.eventId = exchange.requestHeaders.getFirst("X-TimesUp-Event-Id")
-            capture.body = exchange.requestBody.readBytes().decodeToString()
-            exchange.sendResponseHeaders(202, -1)
-            exchange.close()
-        }
-        server.start()
-        return server
+    override fun get(
+        url: String,
+        resolver: PublicDnsResolver,
+        timeoutMs: Long,
+        headers: Map<String, String>,
+        maxBytes: Int,
+    ): PinnedResponse = throw UnsupportedOperationException("GET unused")
+}
+
+class WebhookSenderTest {
+    @Test
+    fun postsSignedBody() {
+        val transport = FakeTransport(status = 202)
+        val sender = WebhookSender(transport = transport)
+        val status = sender.post(
+            "https://hooks.example.com/hook",
+            """{"event":"board.entry_added"}""",
+            "abc123",
+            "evt-1",
+        )
+        assertEquals(202, status)
+        assertEquals("abc123", transport.headers["X-TimesUp-Signature"])
+        assertEquals("evt-1", transport.headers["X-TimesUp-Event-Id"])
+        assertTrue(transport.body.decodeToString().contains("board.entry_added"), transport.body.decodeToString())
     }
 
     @Test
-    fun postsSignedBodyToLocalServer() {
-        val capture = Capture()
-        val server = serve(capture)
+    fun postFormUsesFormContentTypeAndNoSignatureHeaders() {
+        val transport = FakeTransport(status = 204)
+        val sender = WebhookSender(transport = transport)
+        val status = sender.postForm("https://hub.example.com/push", "hub.mode=subscribe&hub.topic=x")
+        assertEquals(204, status)
+        assertEquals("application/x-www-form-urlencoded", transport.contentType)
+        assertTrue(transport.headers.isEmpty(), transport.headers.toString())
+    }
+
+    @Test
+    fun transportFailurePropagates() {
+        val transport = FakeTransport(failWith = IOException("down"))
+        val sender = WebhookSender(transport = transport)
         try {
-            val resolver =
-                PublicDnsResolver(allowLocal = true, resolve = { arrayOf(InetAddress.getByName("127.0.0.1")) })
-            val sender = WebhookSender(resolver = resolver)
-            val status = sender.post(
-                "http://127.0.0.1:${server.address.port}/hook",
-                """{"event":"board.entry_added"}""",
-                "abc123",
-                "evt-1",
-            )
-            assertEquals(202, status)
-            assertEquals("abc123", capture.signature)
-            assertEquals("evt-1", capture.eventId)
-            assertTrue(capture.body.contains("board.entry_added"), capture.body)
-        } finally {
-            server.stop(0)
+            sender.post("https://hooks.example.com/hook", "{}", "s", "e")
+            kotlin.test.assertTrue(false, "expected IOException")
+        } catch (err: IOException) {
+            assertEquals("down", err.message)
         }
     }
 }

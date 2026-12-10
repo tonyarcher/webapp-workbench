@@ -75,6 +75,7 @@ class FeedController(
             "ok",
             fresh.sourceKind,
             fresh.itemSelector,
+            fresh.pageUrl,
             st?.movedToUrl,
         )
     }

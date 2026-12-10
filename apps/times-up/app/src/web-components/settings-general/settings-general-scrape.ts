@@ -5,6 +5,7 @@ import { sourcesApi } from '../../services/api';
 /** State and setters the scrape picker needs from the settings panel. */
 export interface ScrapeHost {
     scrapeOpen: boolean;
+    scrapeBrowser: boolean;
     scrapeBusy: boolean;
     scrapeStatus: string;
     scrapeStatusError: boolean;
@@ -27,6 +28,24 @@ function fields(host: ScrapeHost): { url: string; selector: string } {
 function fail(host: ScrapeHost, message: string): void {
     host.scrapeStatus = message;
     host.scrapeStatusError = true;
+}
+
+/** Close the watched-page form and clear every panel field it owns. */
+export function cancelScrapePanel(host: ScrapeHost): void {
+    host.scrapeOpen = false;
+    host.scrapeStatus = '';
+    host.scrapeCandidates = [];
+    host.scrapeSelected = [];
+    host.scrapePreview = null;
+    host.scrapeStrategyId = '';
+    host.scrapeBrowser = false;
+}
+
+/** Open the watched-page form with a clean status and candidate list. */
+export function openScrapePanel(host: ScrapeHost): void {
+    host.scrapeOpen = true;
+    host.scrapeStatus = '';
+    host.scrapeCandidates = [];
 }
 
 function applyStrategy(host: ScrapeHost, id: string): void {
@@ -86,7 +105,7 @@ export async function followPage(host: ScrapeHost): Promise<void> {
     host.scrapeBusy = true;
     try {
         const strategy = host.scrapePreview?.strategies.find((entry) => entry.id === host.scrapeStrategyId);
-        await sourcesApi.add(url, strategy?.selector ?? selector, host.scrapeSelected);
+        await sourcesApi.add(url, strategy?.selector ?? selector, host.scrapeSelected, host.scrapeBrowser);
         await invalidateLibrary();
         host.cancelScrape();
         host.status = `Following ${url}.`;

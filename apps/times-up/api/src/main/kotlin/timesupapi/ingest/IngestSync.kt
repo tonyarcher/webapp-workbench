@@ -8,6 +8,11 @@ import timesupapi.poller.PollingBackoff
 import java.time.Instant
 import java.util.UUID
 
+private fun shouldRename(current: String, title: String): Boolean {
+    if (title.isEmpty() || title == "Untitled feed") return false
+    return current == "Untitled feed" || current.isEmpty()
+}
+
 @Component
 class IngestSync(private val feeds: FeedRepo, private val sync: FeedSyncRepo) {
     fun maybeRename(feed: FeedEntity, title: String) {
@@ -29,17 +34,14 @@ class IngestSync(private val feeds: FeedRepo, private val sync: FeedSyncRepo) {
         if (changed) feeds.save(feed)
     }
 
-    private fun shouldRename(current: String, title: String): Boolean {
-        if (title.isEmpty() || title == "Untitled feed") return false
-        return current == "Untitled feed" || current.isEmpty()
-    }
+    fun saveError(feedId: UUID, message: String) = saveError(feedId, message, null)
 
-    fun saveError(feedId: UUID, message: String) {
+    fun saveError(feedId: UUID, message: String, retryAfterSeconds: Long?) {
         val row = sync.findById(feedId).orElseGet { FeedSyncEntity(feedId = feedId) }
         row.lastFetchedAt = Instant.now()
         row.lastError = message
         row.consecutiveFailures += 1
-        row.nextAttemptAt = PollingBackoff.nextAttempt(row.consecutiveFailures, Instant.now())
+        row.nextAttemptAt = PollingBackoff.nextAttempt(row.consecutiveFailures, Instant.now(), retryAfterSeconds)
         sync.save(row)
     }
 

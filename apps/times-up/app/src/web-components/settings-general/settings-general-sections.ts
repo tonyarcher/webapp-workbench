@@ -1,11 +1,22 @@
 import { ALL_SHARE_TARGETS } from '../../services/export/share-settings';
-import type { DiscoveredFeed, ScrapeCandidate, ScrapePreview } from '../../services/api';
+import type {
+    ActorResolveResult,
+    AtprotocolResolveResult,
+    DiscoveredFeed,
+    RedditResolveResult,
+    NewsletterAddressResult,
+    NewsletterSenderResult,
+    YoutubeResolveResult,
+    ScrapeCandidate,
+    ScrapePreview,
+} from '../../services/api';
 import type { ExportFormat } from './settings-general-feeds';
 import '../scrape-preview/scrape-preview';
 import type { ReaderFont, ReaderLine, ReaderMode, ReaderSize, ReaderWidth } from '../../services/reading/reader-mode';
 import type { ShareTarget } from '../../services/export/share';
 import type { Theme } from '../../packages/core/theme';
 import { APP_COMMIT, APP_VERSION, BUILD_TIME, VERSION_HISTORY } from '../../generated/version-history';
+import { discoverForm } from './settings-general-discovery';
 import { loadUsageCounts, usageFeatureLabel, USAGE_FEATURES, type UsageFeature } from '../../services/storage/usage';
 import { parseTrends } from '../../services/storage/trends';
 import { authedFetch } from '../../services/api/api-client';
@@ -29,6 +40,7 @@ export interface SettingsGeneralSectionsHost {
     migrating: boolean;
     status: string;
     statusError: boolean;
+    importReportText: string;
     mastodonHost: string;
     shareStatus: string;
     shareStatusError: boolean;
@@ -44,11 +56,33 @@ export interface SettingsGeneralSectionsHost {
     scrapeSelected: string[];
     scrapePreview: ScrapePreview | null;
     scrapeStrategyId: string;
+    scrapeBrowser: boolean;
     discoverOpen: boolean;
     discoverBusy: boolean;
     discoverStatus: string;
     discoverStatusError: boolean;
     discovered: DiscoveredFeed[];
+    apBusy: boolean;
+    apStatus: string;
+    apStatusError: boolean;
+    apActor: ActorResolveResult | null;
+    atpBusy: boolean;
+    atpStatus: string;
+    atpStatusError: boolean;
+    atpActor: AtprotocolResolveResult | null;
+    ytBusy: boolean;
+    ytStatus: string;
+    ytStatusError: boolean;
+    ytSource: YoutubeResolveResult | null;
+    rdBusy: boolean;
+    rdStatus: string;
+    rdStatusError: boolean;
+    rdSource: RedditResolveResult | null;
+    nlBusy: boolean;
+    nlStatus: string;
+    nlStatusError: boolean;
+    nlAddress: NewsletterAddressResult | null;
+    nlSenders: NewsletterSenderResult[];
     onThemeClick: (event: Event) => void;
     setReaderMode: (mode: ReaderMode) => void;
     toggleShareTarget: (target: ShareTarget, checked: boolean) => void;
@@ -71,10 +105,24 @@ export interface SettingsGeneralSectionsHost {
     followScrapePage: () => void;
     toggleScrapeCandidate: (url: string, checked: boolean) => void;
     selectScrapeStrategy: (id: string) => void;
+    toggleScrapeBrowser: (checked: boolean) => void;
     openDiscover: () => void;
     cancelDiscover: () => void;
     discoverSite: () => void;
     subscribeToFeed: (feed: DiscoveredFeed) => void;
+    resolveActivityPub: () => void;
+    followActivityPub: () => void;
+    resolveAtprotocol: () => void;
+    followAtprotocol: () => void;
+    resolveYoutube: () => void;
+    followYoutube: () => void;
+    resolveReddit: () => void;
+    followReddit: () => void;
+    loadNewsletter: () => void;
+    regenerateNewsletter: () => void;
+    disableNewsletter: () => void;
+    approveNewsletterSender: (id: string) => void;
+    blockNewsletterSender: (id: string) => void;
 }
 
 const THEMES: Array<{ value: Theme; label: string }> = [
@@ -298,38 +346,6 @@ function pagePreview(host: SettingsGeneralSectionsHost): HTMLElement {
     return holder;
 }
 
-function discoveredList(host: SettingsGeneralSectionsHost): HTMLElement {
-    const list = el('ul', 'discovered-list');
-    for (const feed of host.discovered) {
-        const item = el('li', 'discovered-item');
-        const info = el('div', 'discovered-info');
-        info.append(el('div', 'discovered-title', feed.title));
-        info.append(el('div', 'discovered-meta', `${feed.type} | ${feed.source}`));
-        for (const title of feed.recentTitles) info.append(el('div', 'discovered-story', title));
-        const follow = button('btn primary', 'Subscribe', () => void host.subscribeToFeed(feed));
-        follow.disabled = host.discoverBusy;
-        item.append(info, follow);
-        list.appendChild(item);
-    }
-    return list;
-}
-
-function discoverForm(host: SettingsGeneralSectionsHost): HTMLElement {
-    const form = el('div', 'discover-form');
-    const url = el('input');
-    url.type = 'url';
-    url.placeholder = 'https://example.com';
-    url.setAttribute('data-discover-url', '');
-    url.setAttribute('aria-label', 'Site address');
-    const find = button('btn', 'Find feeds', () => void host.discoverSite());
-    const cancel = button('btn', 'Cancel', host.cancelDiscover);
-    find.disabled = host.discoverBusy;
-    form.append(url, find, cancel);
-    if (host.discoverStatus) form.append(statusLine(host.discoverStatus, host.discoverStatusError));
-    if (host.discovered.length) form.appendChild(discoveredList(host));
-    return form;
-}
-
 function scrapeForm(host: SettingsGeneralSectionsHost): HTMLElement {
     const form = el('div', 'scrape-form');
     const url = el('input');
@@ -347,7 +363,10 @@ function scrapeForm(host: SettingsGeneralSectionsHost): HTMLElement {
     const cancel = button('btn', 'Cancel', host.cancelScrape);
     preview.disabled = host.scrapeBusy;
     follow.disabled = host.scrapeBusy;
-    form.append(url, selector, preview, follow, cancel);
+    const browser = checkboxField('Heavier page: render it in my browser (slower)', host.scrapeBrowser, (checked) =>
+        host.toggleScrapeBrowser(checked),
+    );
+    form.append(url, selector, browser, preview, follow, cancel);
     if (host.scrapeStatus) form.append(statusLine(host.scrapeStatus, host.scrapeStatusError));
     if (host.scrapePreview) {
         form.append(strategyPicker(host), pagePreview(host));
@@ -421,6 +440,11 @@ export function buildFeedsSection(host: SettingsGeneralSectionsHost): HTMLElemen
     if (host.scrapeOpen) root.appendChild(scrapeForm(host));
     if (host.discoverOpen) root.appendChild(discoverForm(host));
     if (host.status) root.append(statusLine(host.status, host.statusError));
+    if (host.importReportText) {
+        const report = el('pre', 'import-report', host.importReportText);
+        report.setAttribute('aria-label', 'Import report');
+        root.appendChild(report);
+    }
     return root;
 }
 

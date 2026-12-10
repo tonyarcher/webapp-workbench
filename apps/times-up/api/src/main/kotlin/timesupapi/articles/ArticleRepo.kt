@@ -149,17 +149,27 @@ interface RecentArticleQueries {
     )
     fun recentArticleIdsByFeed(@Param("since") since: Instant, pageable: Pageable): List<RecentArticleRow>
 
+    /**
+     * Newest `perFeed` articles per requested feed, in one query. The window
+     * function bounds each feed inside SQL; a plain LIMIT page ordered by
+     * feed would let the first feed starve every later candidate.
+     */
     @Query(
-        """
-        select a.feedId as feedId, a.id as articleId from ArticleEntity a
-        where a.feedId in :feedIds and a.publishedAt >= :since
-        order by a.feedId asc, a.publishedAt desc
+        value = """
+        SELECT ranked.feed_id AS "feedId", ranked.id AS "articleId" FROM (
+            SELECT id, feed_id,
+                   ROW_NUMBER() OVER (PARTITION BY feed_id ORDER BY published_at DESC) AS rn
+              FROM articles
+             WHERE feed_id IN (:feedIds) AND published_at >= CAST(:since AS timestamptz)
+        ) ranked
+         WHERE ranked.rn <= :perFeed
         """,
+        nativeQuery = true,
     )
     fun recentArticleIdsByFeedPerFeed(
         @Param("feedIds") feedIds: Collection<UUID>,
         @Param("since") since: Instant,
-        pageable: Pageable,
+        @Param("perFeed") perFeed: Int,
     ): List<RecentArticleRow>
 }
 

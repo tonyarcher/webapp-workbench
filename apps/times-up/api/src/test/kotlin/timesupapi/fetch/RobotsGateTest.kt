@@ -31,6 +31,18 @@ class RobotsGateTest {
     }
 
     @Test
+    fun `youtube feed path is exempt from robots disallow`() {
+        val gate = gate(
+            """
+            User-agent: *
+            Disallow: /
+            """.trimIndent(),
+        )
+        assertTrue(gate.beforeRequest("https://www.youtube.com/feeds/videos.xml?channel_id=UC12345678901234567890ab"))
+        assertFalse(gate.beforeRequest("https://www.youtube.com/watch?v=abc"))
+    }
+
+    @Test
     fun `specific user agent overrides wildcard rules`() {
         val gate = gate(
             """

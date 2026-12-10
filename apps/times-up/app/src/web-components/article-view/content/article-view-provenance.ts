@@ -6,11 +6,13 @@ import type {
 } from '../../../services/api/articles/api-provenance';
 import { formatNumberValue, parseNumbers } from '../../../services/filters/numbers';
 import type { Board } from '../../../packages/core/types';
+import type { SourceInfoResult } from '../../../services/api';
 import { el } from '../chrome/article-view-dom';
 
 export interface ProvenanceHost {
     provenance: ArticleProvenance | null;
     provenanceLoading: boolean;
+    sourceInfo: SourceInfoResult | null;
     /** Evidence id whose board picker is open, if any. */
     evidencePickerFor: string | null;
     evidenceBoards: Board[];
@@ -37,11 +39,48 @@ export function buildProvenance(host: ProvenanceHost): Node[] {
 
     const origin = data.source.sourceKind ?? data.source.connectorId;
     section.appendChild(el('p', 'provenance-source', `${data.source.feedTitle}${origin ? ` · ${origin}` : ''}`));
+    appendSourceInfo(section, host.sourceInfo);
     appendEntities(section, data.entities);
     appendOtherSources(section, data.otherSources);
     appendList(section, host, 'Quotes', data.quotes, 'No quotes found for this article.');
     appendList(section, host, 'Figures', data.figures, 'No figures found for this article.');
     return [section];
+}
+
+/** Connector bookkeeping for the article's feed: what ran, when, and what it can do. */
+function appendSourceInfo(section: HTMLElement, info: SourceInfoResult | null): void {
+    if (!info) return;
+    section.appendChild(el('h3', 'provenance-label', 'Source'));
+    const connector = info.connectorId
+        ? `Connector ${info.connectorId}${info.connectorVersion ? ` v${info.connectorVersion}` : ''}`
+        : `Kind ${info.sourceKind}`;
+    section.appendChild(el('p', 'provenance-empty', connector));
+    const caps = capabilityWords(info);
+    if (caps) section.appendChild(el('p', 'provenance-empty', caps));
+    const ran = formatWhen(info.lastRunAt);
+    if (ran) section.appendChild(el('p', 'provenance-empty', `Last fetched ${ran}`));
+    const next = formatWhen(info.nextAttemptAt);
+    if (next) section.appendChild(el('p', 'provenance-empty', `Next attempt ${next}`));
+    if (info.consecutiveFailures > 0) {
+        section.appendChild(el('p', 'provenance-empty', `${info.consecutiveFailures} consecutive failures`));
+    }
+    if (info.lastError) section.appendChild(el('p', 'provenance-empty', `Last error: ${info.lastError}`));
+}
+
+function capabilityWords(info: SourceInfoResult): string {
+    const caps = info.capabilities;
+    const words: string[] = [];
+    if (caps.supportsPush) words.push('push');
+    if (caps.supportsAuth) words.push('authenticated API');
+    if (caps.supportsIncremental) words.push('incremental');
+    if (caps.bestEffort) words.push('best-effort');
+    return words.join(' · ');
+}
+
+function formatWhen(iso: string | null | undefined): string {
+    if (!iso) return '';
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
 }
 
 /** Dossier links for this row. The key matches the M2 entity index. */

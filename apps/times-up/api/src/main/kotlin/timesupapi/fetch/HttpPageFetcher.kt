@@ -16,6 +16,7 @@ class HttpPageFetcher(
     private val allowLocal: Boolean,
     private val timeoutMs: Long = FETCH_TIMEOUT_MS,
     private val robots: RobotsGate? = null,
+    private val transport: PinnedTransport = SocketPinnedTransport,
 ) : PageFetcher {
     private val resolver = PublicDnsResolver(allowLocal)
 
@@ -59,7 +60,7 @@ class HttpPageFetcher(
     }
 
     private fun send(url: String, headers: Map<String, String>, timeout: Long): PinnedResponse = try {
-        sendPinned(url, resolver, timeout, headers, MAX_FEED_BYTES)
+        transport.get(url, resolver, timeout, headers, MAX_FEED_BYTES)
     } catch (err: IllegalArgumentException) {
         throw IllegalStateException(err.message ?: "fetch failed", err)
     } catch (err: IOException) {

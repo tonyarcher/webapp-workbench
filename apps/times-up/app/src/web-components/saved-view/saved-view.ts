@@ -73,6 +73,11 @@ export class SavedView extends HTMLElement {
         exportBtn.textContent = 'Export to markdown';
         exportBtn.addEventListener('click', () => void this.exportNotes().catch(() => undefined));
         toolbar.appendChild(exportBtn);
+        const vaultBtn = document.createElement('button');
+        vaultBtn.className = 'btn';
+        vaultBtn.textContent = 'Export vault (.zip)';
+        vaultBtn.addEventListener('click', () => void this.exportVault().catch(() => undefined));
+        toolbar.appendChild(vaultBtn);
         toolbar.appendChild(this.packButton());
         if (this.packing) {
             const pauseBtn = document.createElement('button');
@@ -267,6 +272,18 @@ export class SavedView extends HTMLElement {
     }
 
     private async exportNotes() {
+        const articles = await this.collectExportArticles();
+        const m = await import('../../services/export/notes-export');
+        m.downloadNotesExport(articles, 'obsidian');
+    }
+
+    private async exportVault() {
+        const articles = await this.collectExportArticles();
+        const m = await import('../../services/export/notes-export');
+        m.downloadNotesArchive(articles, 'obsidian');
+    }
+
+    private async collectExportArticles(): Promise<Article[]> {
         const items = this.items;
         const articles: Article[] = [];
         for (let i = 0; i < items.length; i += ITEMS_PER_BATCH) {
@@ -286,9 +303,7 @@ export class SavedView extends HTMLElement {
             );
             articles.push(...batch);
         }
-        // dynamic import to avoid circular dep
-        const m = await import('../../services/export/notes-export');
-        m.downloadNotesExport(articles, 'obsidian');
+        return articles;
     }
 }
 

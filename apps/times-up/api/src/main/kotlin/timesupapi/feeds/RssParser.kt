@@ -10,7 +10,23 @@ internal object RssParser : FeedParser {
         val title = channel.childText("title").ifEmpty { "Untitled feed" }
         val siteUrl = channel.childText("link").ifEmpty { null }
         val items = doc.documentElement.descendants("item").map { item(it, fallbackPublished, title) }
-        return ParsedFeed(title, siteUrl, items, iconOf(channelIcon(channel)))
+        return ParsedFeed(
+            title,
+            siteUrl,
+            items,
+            iconOf(channelIcon(channel)),
+            hubUrl = channelLink(channel, "hub"),
+            selfUrl = channelLink(channel, "self"),
+        )
+    }
+
+    private fun channelLink(channel: Element, rel: String): String? {
+        for (node in channel.childNodes.elements()) {
+            if (node.local() != "link" || node.getAttribute("rel") != rel) continue
+            val href = safeHttpUrl(node.getAttribute("href"))
+            if (href != null) return href
+        }
+        return null
     }
 
     private fun channelIcon(channel: Element): String? {

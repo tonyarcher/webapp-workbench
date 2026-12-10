@@ -42,12 +42,10 @@ class SimilarFeedsServiceTest {
 
     private fun stubGraph() {
         whenever(subscriptions.findFeedIdsByUserId(uid)).thenReturn(listOf(feedA, feedB))
-        whenever(subscriptions.coSubscriptionCounts(listOf(feedA, feedB))).thenReturn(
+        whenever(subscriptions.coReaderCountsFor(eq(feedA), any())).thenReturn(
             listOf(
-                FakePairRow(feedA, feedC, 12),
-                FakePairRow(feedB, feedC, 3),
-                FakePairRow(feedA, feedD, 1),
-                FakePairRow(feedB, feedD, 9),
+                FakePairRow(feedC, feedA, 12),
+                FakePairRow(feedD, feedA, 1),
             ),
         )
         whenever(
@@ -115,7 +113,7 @@ class SimilarFeedsServiceTest {
     @Test
     fun emptyGraphReturnsNoRecommendations() {
         whenever(subscriptions.findFeedIdsByUserId(uid)).thenReturn(listOf(feedA))
-        whenever(subscriptions.coSubscriptionCounts(listOf(feedA))).thenReturn(emptyList())
+        whenever(subscriptions.coReaderCountsFor(eq(feedA), any())).thenReturn(emptyList())
         whenever(articles.recentArticleIdsByFeed(any(), any())).thenReturn(emptyList())
 
         val result = service.similar(uid, feedA, now)
@@ -126,7 +124,7 @@ class SimilarFeedsServiceTest {
     @Test
     fun topicOnlyCandidateAppearsWithZeroCoReaders() {
         whenever(subscriptions.findFeedIdsByUserId(uid)).thenReturn(listOf(feedA))
-        whenever(subscriptions.coSubscriptionCounts(listOf(feedA))).thenReturn(emptyList())
+        whenever(subscriptions.coReaderCountsFor(eq(feedA), any())).thenReturn(emptyList())
         whenever(articles.recentArticleIdsByFeed(any(), any())).thenReturn(listOf(FakeRecentRow(feedC, "c1")))
         whenever(articles.recentArticleIdsByFeedPerFeed(any(), any(), any())).thenReturn(
             listOf(FakeRecentRow(feedA, "a1"), FakeRecentRow(feedC, "c1")),
@@ -153,11 +151,8 @@ class SimilarFeedsServiceTest {
     @Test
     fun missingFeedRowIsSkippedAndSourceTitleFallsBack() {
         whenever(subscriptions.findFeedIdsByUserId(uid)).thenReturn(listOf(feedA))
-        whenever(subscriptions.coSubscriptionCounts(listOf(feedA))).thenReturn(
-            listOf(
-                FakePairRow(feedC, feedA, 7),
-                FakePairRow(feedC, feedD, 99),
-            ),
+        whenever(subscriptions.coReaderCountsFor(eq(feedA), any())).thenReturn(
+            listOf(FakePairRow(feedC, feedA, 7)),
         )
         whenever(articles.recentArticleIdsByFeedPerFeed(any(), any(), any())).thenReturn(emptyList())
         whenever(feedsRepo.findAllById(listOf(feedC))).thenReturn(emptyList())
@@ -171,11 +166,10 @@ class SimilarFeedsServiceTest {
 
     private fun stubOwnedCandidates() {
         whenever(subscriptions.findFeedIdsByUserId(uid)).thenReturn(listOf(feedA, feedB))
-        whenever(subscriptions.coSubscriptionCounts(listOf(feedA, feedB))).thenReturn(
+        whenever(subscriptions.coReaderCountsFor(eq(feedA), any())).thenReturn(
             listOf(
-                FakePairRow(feedA, feedB, 50),
-                FakePairRow(feedA, feedC, 5),
-                FakePairRow(feedA, feedA, 99),
+                FakePairRow(feedB, feedA, 50),
+                FakePairRow(feedC, feedA, 5),
             ),
         )
         whenever(articles.recentArticleIdsByFeed(any(), any())).thenReturn(
@@ -212,20 +206,16 @@ class SimilarFeedsServiceTest {
 
     private fun stubLaterSubscriptions() {
         whenever(subscriptions.findFeedIdsByUserId(uid)).thenReturn(listOf(feedA))
-        whenever(subscriptions.coSubscriptionCounts(listOf(feedA))).thenReturn(
-            listOf(FakePairRow(feedA, feedC, 2), FakePairRow(feedA, feedD, 1)),
+        whenever(subscriptions.coReaderCountsFor(eq(feedA), any())).thenReturn(
+            listOf(FakePairRow(feedC, feedA, 2), FakePairRow(feedD, feedA, 1)),
         )
     }
 
     private fun stubLaterArticles() {
-        whenever(articles.recentArticleIdsByFeedPerFeed(eq(listOf(feedA)), any(), any())).thenReturn(
-            listOf(FakeRecentRow(feedA, "a1")),
-        )
         whenever(articles.recentArticleIdsByFeedPerFeed(any(), any(), any())).thenAnswer { invocation ->
             val ids = invocation.getArgument<Collection<UUID>>(0)
-            // Simulate the old global page: only the first feed's rows survive.
-            ids.firstOrNull()?.let { fid -> (1..40).map { i -> FakeRecentRow(fid, "art-$fid-$i") } }
-                ?: emptyList<FakeRecentRow>()
+            // Partitioned semantics: every requested feed contributes rows.
+            ids.flatMap { fid -> listOf(FakeRecentRow(fid, "art-$fid-1"), FakeRecentRow(fid, "art-$fid-2")) }
         }
     }
 

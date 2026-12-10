@@ -14,6 +14,8 @@ import java.util.UUID
 private const val CANDIDATE_FEEDS: Int = 10
 private const val RECENT_ARTICLES_PER_FEED: Int = 20
 private const val RECOMMENDATION_LIMIT: Int = 5
+private const val CO_READER_CANDIDATES: Int = 50
+private const val MAX_TOPIC_SCAN_ROWS: Int = 2_000
 private const val RECENT_WINDOW_DAYS: Long = 30
 private const val SECONDS_PER_DAY: Long = 86_400L
 
@@ -33,7 +35,7 @@ class SimilarFeedsService(
     fun similar(userId: UUID, feedId: UUID, now: Instant): SimilarFeedsJson {
         val ownedFeedIds = subscriptions.findFeedIdsByUserId(userId)
         if (feedId !in ownedFeedIds) throw ApiException(HttpStatus.NOT_FOUND, "feed not found")
-        val coReaders = coReaderCounts(ownedFeedIds, feedId)
+        val coReaders = coReaderCounts(feedId)
         val sourceTopics = feedTopics(listOf(feedId), now)[feedId].orEmpty()
         val candidateIds = candidateIds(ownedFeedIds, feedId, coReaders.keys, sourceTopics, now)
         val candidateTopics = feedTopics(candidateIds, now)
@@ -65,22 +67,14 @@ class SimilarFeedsService(
         .distinct()
         .take(CANDIDATE_FEEDS)
 
-    private fun coReaderCounts(ownedFeedIds: List<UUID>, feedId: UUID): Map<UUID, Long> {
-        if (ownedFeedIds.isEmpty()) return emptyMap()
-        return subscriptions.coSubscriptionCounts(ownedFeedIds)
-            .filter { it.feedA == feedId || it.feedB == feedId }
-            .associate { row -> (if (row.feedA == feedId) row.feedB else row.feedA) to row.readerCount }
-    }
+    private fun coReaderCounts(feedId: UUID): Map<UUID, Long> =
+        subscriptions.coReaderCountsFor(feedId, PageRequest.of(0, CO_READER_CANDIDATES))
+            .associate { it.feedA to it.readerCount }
 
     private fun candidateFeedsByTopic(sourceTopics: Set<String>, now: Instant): List<UUID> {
         if (sourceTopics.isEmpty()) return emptyList()
-        val rows = articles.recentArticleIdsByFeed(
-            windowStart(now),
-            PageRequest.of(
-                0,
-                sourceTopics.size * RECENT_ARTICLES_PER_FEED,
-            ),
-        )
+        val scanRows = minOf(sourceTopics.size * RECENT_ARTICLES_PER_FEED, MAX_TOPIC_SCAN_ROWS)
+        val rows = articles.recentArticleIdsByFeed(windowStart(now), PageRequest.of(0, scanRows))
         val articleIds = rows.map { it.articleId }
         if (articleIds.isEmpty()) return emptyList()
         val feedByArticle = rows.associate { it.articleId to it.feedId }
@@ -95,15 +89,14 @@ class SimilarFeedsService(
 
     private fun feedTopics(feedIds: List<UUID>, now: Instant): Map<UUID, Set<String>> {
         if (feedIds.isEmpty()) return emptyMap()
-        // One bounded query per feed: a single global page ordered by feedId
-        // would let the first feed starve every later candidate of rows.
-        val rows = feedIds.flatMap { feedId ->
-            articles.recentArticleIdsByFeedPerFeed(
-                listOf(feedId),
-                windowStart(now),
-                PageRequest.of(0, RECENT_ARTICLES_PER_FEED),
-            )
-        }
+        // One partitioned query: ROW_NUMBER bounds each feed inside SQL, so a
+        // prolific feed cannot starve later candidates (the old per-feed loop
+        // cost ~11 round trips per request).
+        val rows = articles.recentArticleIdsByFeedPerFeed(
+            feedIds,
+            windowStart(now),
+            RECENT_ARTICLES_PER_FEED,
+        )
         val byArticle = topics.findByArticleIdIn(rows.map { it.articleId })
             .groupBy({ it.articleId }, { it.topicKey })
         return rows.groupBy({ it.feedId }, { byArticle[it.articleId].orEmpty() })

@@ -24,6 +24,18 @@ export interface ScrapePreview {
     strategies: ScrapeStrategy[];
 }
 
+export interface RawHtmlResult {
+    html: string;
+    finalUrl: string;
+}
+
+export interface ClientSubmitItem {
+    title: string;
+    link: string;
+    summary?: string | undefined;
+    content?: string | undefined;
+}
+
 export interface DiscoveredFeed {
     url: string;
     title: string;
@@ -46,6 +58,41 @@ export interface FeedPreviewItemJson {
     link?: string | null;
 }
 
+export interface ActorResolveResult {
+    actorId: string;
+    handle: string;
+    name: string;
+    url: string;
+    outbox: string;
+    iconUrl?: string | null;
+}
+
+export interface AtprotocolResolveResult {
+    did: string;
+    handle: string;
+    name: string;
+    url: string;
+    avatarUrl?: string | null;
+}
+
+export interface YoutubeResolveResult {
+    kind: string;
+    channelId?: string | null;
+    playlistId?: string | null;
+    handle?: string | null;
+    title: string;
+    url: string;
+    avatarUrl?: string | null;
+}
+
+export interface RedditResolveResult {
+    kind: string;
+    name: string;
+    title: string;
+    url: string;
+    iconUrl?: string | null;
+}
+
 export interface FeedPreviewJson {
     url: string;
     title: string;
@@ -57,6 +104,42 @@ export interface FeedPreviewJson {
 }
 
 /** Discovering a feed behind a page, and previewing what a source yields. */
+export interface ConnectorCapabilitiesResult {
+    supportsPush: boolean;
+    supportsAuth: boolean;
+    supportsIncremental: boolean;
+    bestEffort: boolean;
+}
+
+/** Server-side source bookkeeping for one feed (P12 source-info endpoint). */
+export interface SourceInfoResult {
+    feedId: string;
+    connectorId?: string | null;
+    connectorVersion?: string | null;
+    sourceKind: string;
+    lastRunAt?: string | null;
+    lastError?: string | null;
+    nextAttemptAt?: string | null;
+    consecutiveFailures: number;
+    capabilities: ConnectorCapabilitiesResult;
+}
+
+export interface NewsletterAddressResult {
+    enabled: boolean;
+    inboundPath?: string | null;
+    token?: string | null;
+    pendingCount: number;
+}
+
+export interface NewsletterSenderResult {
+    id: string;
+    email: string;
+    displayName?: string | null;
+    status: string;
+    firstSeenAt: string;
+    lastSeenAt: string;
+}
+
 export class SourcesApi extends ApiDomain {
     previewFeed(url: string): Promise<FeedPreviewJson> {
         return this.post('/feeds/preview', { url });
@@ -70,8 +153,81 @@ export class SourcesApi extends ApiDomain {
         return this.post('/sources/preview', { url, ...(selector ? { selector } : {}) });
     }
 
-    add(url: string, selector?: string, urls?: string[]): Promise<Feed> {
-        return this.post('/sources', { url, ...(selector ? { selector } : {}), ...(urls ? { urls } : {}) });
+    add(url: string, selector?: string, urls?: string[], browser?: boolean): Promise<Feed> {
+        return this.post('/sources', {
+            url,
+            ...(selector ? { selector } : {}),
+            ...(urls ? { urls } : {}),
+            ...(browser ? { browser: true } : {}),
+        });
+    }
+
+    rawHtml(url: string): Promise<RawHtmlResult> {
+        return this.post('/sources/raw-html', { url });
+    }
+
+    submitClientItems(feedId: string, items: ClientSubmitItem[]): Promise<{ saved: number }> {
+        return this.post(`/feeds/${feedId}/client-items`, { items });
+    }
+
+    resolveActivityPub(handle: string): Promise<ActorResolveResult> {
+        return this.post('/sources/activitypub/resolve', { handle });
+    }
+
+    followActivityPub(handle: string): Promise<Feed> {
+        return this.post('/sources/activitypub', { handle });
+    }
+
+    resolveAtprotocol(handle: string): Promise<AtprotocolResolveResult> {
+        return this.post('/sources/atprotocol/resolve', { handle });
+    }
+
+    followAtprotocol(handle: string): Promise<Feed> {
+        return this.post('/sources/atprotocol', { handle });
+    }
+
+    resolveReddit(input: string): Promise<RedditResolveResult> {
+        return this.post('/sources/reddit/resolve', { input });
+    }
+
+    followReddit(input: string): Promise<Feed> {
+        return this.post('/sources/reddit', { input });
+    }
+
+    resolveYoutube(input: string): Promise<YoutubeResolveResult> {
+        return this.post('/sources/youtube/resolve', { input });
+    }
+
+    sourceInfo(feedId: string): Promise<SourceInfoResult> {
+        return this.get(`/feeds/${feedId}/source`);
+    }
+
+    followYoutube(input: string): Promise<Feed> {
+        return this.post('/sources/youtube', { input });
+    }
+
+    newsletterAddress(): Promise<NewsletterAddressResult> {
+        return this.get('/newsletter/address');
+    }
+
+    regenerateNewsletterAddress(): Promise<NewsletterAddressResult> {
+        return this.post('/newsletter/address/regenerate', {});
+    }
+
+    disableNewsletterAddress(): Promise<void> {
+        return this.post('/newsletter/address/disable', {});
+    }
+
+    newsletterSenders(): Promise<NewsletterSenderResult[]> {
+        return this.get('/newsletter/senders');
+    }
+
+    approveNewsletterSender(id: string): Promise<void> {
+        return this.post(`/newsletter/senders/${id}/approve`, {});
+    }
+
+    blockNewsletterSender(id: string): Promise<void> {
+        return this.post(`/newsletter/senders/${id}/block`, {});
     }
 }
 

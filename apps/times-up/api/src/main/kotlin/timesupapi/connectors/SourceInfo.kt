@@ -9,5 +9,7 @@ data class SourceInfo(
     val sourceKind: String,
     val lastRunAt: Instant?,
     val lastError: String?,
+    val nextAttemptAt: Instant? = null,
+    val consecutiveFailures: Int = 0,
     val capabilities: ConnectorCapabilities,
 )

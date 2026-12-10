@@ -28,6 +28,14 @@ export type { ArticlePageParams, ArticleStateUpdate } from './api/articles/api-a
 export type { FeedDuplicateFeedJson, FeedDuplicateGroupJson, FeedMergeJson } from './api/feeds/api-feeds';
 export type { FeedPreviewItemJson, FeedPreviewJson } from './api/feeds/api-sources';
 export type {
+    ActorResolveResult,
+    AtprotocolResolveResult,
+    RedditResolveResult,
+    YoutubeResolveResult,
+    NewsletterAddressResult,
+    NewsletterSenderResult,
+    ConnectorCapabilitiesResult,
+    SourceInfoResult,
     DiscoveredFeed,
     DiscoveryResult,
     ScrapeCandidate,

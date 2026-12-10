@@ -5,6 +5,7 @@ import timesupapi.feeds.ParsedItem
 object ScrapeExtraction {
     fun all(doc: Document): List<PageExtractor> = listOf(
         JsonLdListExtractor(),
+        HFeedListExtractor(),
         SemanticListExtractor(),
     ).filter { it.confidence(doc) > 0f }
 

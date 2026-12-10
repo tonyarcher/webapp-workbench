@@ -1,8 +1,31 @@
 import { applyTheme, getTheme, type Theme } from '../../packages/core/theme';
-import { applyReaderMode, loadReaderMode, saveReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
-import { discoverSite as discoverSiteHost, subscribeToFeed as subscribeToFeedHost } from './settings-general-discovery';
+import { loadReaderMode, selectReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
+import {
+    discoverSite as discoverSiteHost,
+    resetFinderState,
+    subscribeToFeed as subscribeToFeedHost,
+} from './settings-general-discovery';
+import {
+    resolveActivityPub as resolveActivityPubHost,
+    followActivityPub as followActivityPubHost,
+} from './settings-general-activitypub';
+import {
+    resolveAtprotocol as resolveAtprotocolHost,
+    followAtprotocol as followAtprotocolHost,
+    resolveYoutube as resolveYoutubeHost,
+    followYoutube as followYoutubeHost,
+    resolveReddit as resolveRedditHost,
+    followReddit as followRedditHost,
+} from './settings-general-activitypub';
+import {
+    approveNewsletterSender as approveNewsletterSenderHost,
+    blockNewsletterSender as blockNewsletterSenderHost,
+    disableNewsletter as disableNewsletterHost,
+    loadNewsletter as loadNewsletterHost,
+    regenerateNewsletter as regenerateNewsletterHost,
+} from './settings-general-newsletter';
 import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
-import { flushUsageNow, loadUsageEnabled, recordUsage, saveUsageEnabled } from '../../services/storage/usage';
+import { loadUsageEnabled, recordUsage } from '../../services/storage/usage';
 import {
     notificationState as readNotificationState,
     type NotificationState,
@@ -19,21 +42,40 @@ import {
     buildNotificationsSection,
     disableWebPushNowImpl,
     enableWebPushNowImpl,
+    refreshNotificationStateImpl,
     refreshWebPushStateImpl,
+    runInstallApp as runInstallAppHost,
     sendTestNotificationImpl,
+    setBadgeEnabledImpl,
+    setBriefingScheduleImpl,
+    setNotificationsEnabledImpl,
+    setQuietHoursImpl,
+    setUsageEnabledImpl,
 } from './settings-general-notifications';
-import { loadQuietHours, saveQuietHours, type QuietHours } from '../../services/alerts/quiet-hours';
-import {
-    loadBriefingSchedule,
-    saveBriefingSchedule,
-    type BriefingSchedule,
-} from '../../services/brief/briefing-schedule';
-import { badgeEnabled, refreshAppBadge, saveBadgeEnabled } from '../../services/alerts/app-badge';
-import { loadNotificationsEnabled, saveNotificationsEnabled } from '../../services/alerts/notifications';
-import { promptInstall } from '../../services/platform/pwa-install';
-import type { DiscoveredFeed, ScrapeCandidate, ScrapePreview } from '../../services/api';
+import { loadQuietHours, type QuietHours } from '../../services/alerts/quiet-hours';
+import { loadBriefingSchedule, type BriefingSchedule } from '../../services/brief/briefing-schedule';
+import { badgeEnabled } from '../../services/alerts/app-badge';
+import { loadNotificationsEnabled } from '../../services/alerts/notifications';
+import type {
+    ActorResolveResult,
+    AtprotocolResolveResult,
+    DiscoveredFeed,
+    RedditResolveResult,
+    NewsletterAddressResult,
+    NewsletterSenderResult,
+    YoutubeResolveResult,
+    ScrapeCandidate,
+    ScrapePreview,
+} from '../../services/api';
 import type { ShareTarget } from '../../services/export/share';
-import { chooseStrategy, followPage, previewPage, toggleCandidate } from './settings-general-scrape';
+import {
+    cancelScrapePanel,
+    chooseStrategy,
+    followPage,
+    openScrapePanel,
+    previewPage,
+    toggleCandidate,
+} from './settings-general-scrape';
 import {
     cancelAdd,
     exportFile,
@@ -44,6 +86,7 @@ import {
     openImport,
     openMuteFilters,
     submitAdd,
+    clearMastodonDraft,
     submitMastodon,
     toggleShare,
 } from './settings-general-feeds';
@@ -82,6 +125,7 @@ export class SettingsGeneral extends HTMLElement {
     declare migrating: boolean;
     declare status: string;
     declare statusError: boolean;
+    declare importReportText: string;
     declare mastodonHost: string;
     declare shareStatus: string;
     declare shareStatusError: boolean;
@@ -96,11 +140,33 @@ export class SettingsGeneral extends HTMLElement {
     declare scrapeSelected: string[];
     declare scrapePreview: ScrapePreview | null;
     declare scrapeStrategyId: string;
+    declare scrapeBrowser: boolean;
     declare discoverOpen: boolean;
     declare discoverBusy: boolean;
     declare discoverStatus: string;
     declare discoverStatusError: boolean;
     declare discovered: DiscoveredFeed[];
+    declare apBusy: boolean;
+    declare apStatus: string;
+    declare apStatusError: boolean;
+    declare apActor: ActorResolveResult | null;
+    declare atpBusy: boolean;
+    declare atpStatus: string;
+    declare atpStatusError: boolean;
+    declare atpActor: AtprotocolResolveResult | null;
+    declare ytBusy: boolean;
+    declare ytStatus: string;
+    declare ytStatusError: boolean;
+    declare ytSource: YoutubeResolveResult | null;
+    declare rdBusy: boolean;
+    declare rdStatus: string;
+    declare rdStatusError: boolean;
+    declare rdSource: RedditResolveResult | null;
+    declare nlBusy: boolean;
+    declare nlStatus: string;
+    declare nlStatusError: boolean;
+    declare nlAddress: NewsletterAddressResult | null;
+    declare nlSenders: NewsletterSenderResult[];
     declare notificationState: NotificationState;
     declare notificationStatus: string;
     declare notificationStatusError: boolean;
@@ -114,7 +180,7 @@ export class SettingsGeneral extends HTMLElement {
     private updateScheduled = false;
     private updateResolvers: Array<(value: boolean) => void> = [];
     /** Text typed into a field before a paint; restored only while focused. */
-    private mastodonDraft: string | null = null;
+    mastodonDraft: string | null = null;
     private addUrlDraft: string | null = null;
     private scrapeUrlDraft: string | null = null;
     private scrapeSelectorDraft: string | null = null;
@@ -130,6 +196,7 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'exportFormat', 'opml' as ExportFormat);
         defineReactive(this, 'migrating', false);
         defineReactive(this, 'status', '');
+        defineReactive(this, 'importReportText', '');
         defineReactive(this, 'statusError', false);
         defineReactive(this, 'mastodonHost', '');
         defineReactive(this, 'shareStatus', '');
@@ -145,11 +212,33 @@ export class SettingsGeneral extends HTMLElement {
         defineReactive(this, 'scrapeSelected', [] as string[]);
         defineReactive(this, 'scrapePreview', null as ScrapePreview | null);
         defineReactive(this, 'scrapeStrategyId', '');
+        defineReactive(this, 'scrapeBrowser', false);
         defineReactive(this, 'discoverOpen', false);
         defineReactive(this, 'discoverBusy', false);
         defineReactive(this, 'discoverStatus', '');
         defineReactive(this, 'discoverStatusError', false);
         defineReactive(this, 'discovered', [] as DiscoveredFeed[]);
+        defineReactive(this, 'apBusy', false);
+        defineReactive(this, 'apStatus', '');
+        defineReactive(this, 'apStatusError', false);
+        defineReactive(this, 'apActor', null as ActorResolveResult | null);
+        defineReactive(this, 'atpBusy', false);
+        defineReactive(this, 'atpStatus', '');
+        defineReactive(this, 'atpStatusError', false);
+        defineReactive(this, 'atpActor', null as AtprotocolResolveResult | null);
+        defineReactive(this, 'ytBusy', false);
+        defineReactive(this, 'ytStatus', '');
+        defineReactive(this, 'ytStatusError', false);
+        defineReactive(this, 'ytSource', null as YoutubeResolveResult | null);
+        defineReactive(this, 'rdBusy', false);
+        defineReactive(this, 'rdStatus', '');
+        defineReactive(this, 'rdStatusError', false);
+        defineReactive(this, 'rdSource', null as RedditResolveResult | null);
+        defineReactive(this, 'nlBusy', false);
+        defineReactive(this, 'nlStatus', '');
+        defineReactive(this, 'nlStatusError', false);
+        defineReactive(this, 'nlAddress', null as NewsletterAddressResult | null);
+        defineReactive(this, 'nlSenders', [] as NewsletterSenderResult[]);
         defineReactive(this, 'notificationState', 'unsupported' as NotificationState);
         defineReactive(this, 'notificationStatus', '');
         defineReactive(this, 'notificationStatusError', false);
@@ -304,31 +393,19 @@ export class SettingsGeneral extends HTMLElement {
         this.notificationsEnabled = loadNotificationsEnabled();
     }
 
-    setReaderMode = (mode: ReaderMode): void => {
-        this.readerMode = mode;
-        saveReaderMode(mode);
-        applyReaderMode(mode);
-    };
+    setReaderMode = (mode: ReaderMode): void => selectReaderMode(this, mode);
 
     toggleShareTarget = (target: ShareTarget, checked: boolean): void => toggleShare(this, target, checked);
 
-    submitMastodonHost = (): void => {
-        void submitMastodon(this);
-    };
+    submitMastodonHost = (): void => void submitMastodon(this);
 
-    clearMastodonDraft = (): void => {
-        this.mastodonDraft = null;
-    };
+    clearMastodonDraft = (): void => clearMastodonDraft(this);
 
     toggleHistory = (): void => {
         this.showHistory = !this.showHistory;
     };
 
-    setUsageEnabled = (enabled: boolean): void => {
-        this.usageEnabled = enabled;
-        saveUsageEnabled(enabled);
-        if (enabled) void flushUsageNow();
-    };
+    setUsageEnabled = (enabled: boolean): void => setUsageEnabledImpl(this, enabled);
 
     requestNotifications = (): void => {
         void this.askForNotifications();
@@ -368,87 +445,57 @@ export class SettingsGeneral extends HTMLElement {
     }
 
     /** Browsers cannot re-prompt after a denial; re-read the state instead. */
-    refreshNotificationState = (): void => {
-        this.notificationState = readNotificationState();
-        this.notificationStatus =
-            this.notificationState === 'denied'
-                ? "Still blocked. Allow notifications in this browser's site settings."
-                : '';
-        this.notificationStatusError = this.notificationState === 'denied';
-    };
+    refreshNotificationState = (): void => refreshNotificationStateImpl(this);
 
     /** The shared preference F1 alerts and K4 briefings read before notifying. */
-    setQuietHours = (next: QuietHours): void => {
-        this.quietHours = next;
-        saveQuietHours(next);
-    };
+    setQuietHours = (next: QuietHours): void => setQuietHoursImpl(this, next);
 
     /** K4 scheduled briefings: opt-in morning/evening slots in the reader's zone. */
-    setBriefingSchedule = (next: BriefingSchedule): void => {
-        this.briefingSchedule = next;
-        saveBriefingSchedule(next);
-    };
+    setBriefingSchedule = (next: BriefingSchedule): void => setBriefingScheduleImpl(this, next);
 
-    setBadgeEnabled = (enabled: boolean): void => {
-        this.badgeEnabled = enabled;
-        saveBadgeEnabled(enabled);
-        refreshAppBadge();
-    };
+    setBadgeEnabled = (enabled: boolean): void => setBadgeEnabledImpl(this, enabled);
 
-    setNotificationsEnabled = (enabled: boolean): void => {
-        this.notificationsEnabled = enabled;
-        saveNotificationsEnabled(enabled);
-    };
+    setNotificationsEnabled = (enabled: boolean): void => setNotificationsEnabledImpl(this, enabled);
 
-    installApp = (): void => {
-        void promptInstall()
-            .then((result) => {
-                this.notificationStatus =
-                    result === 'accepted'
-                        ? 'Times Up installed.'
-                        : result === 'dismissed'
-                          ? 'Install dismissed. You can install later from your browser menu.'
-                          : 'Install is unavailable in this browser.';
-                this.notificationStatusError = false;
-            })
-            .catch(() => {
-                this.notificationStatus = 'Install could not start.';
-                this.notificationStatusError = true;
-            });
-    };
+    installApp = (): void => void runInstallAppHost(this);
 
-    openScrape = (): void => {
-        this.scrapeOpen = true;
-        this.scrapeStatus = '';
-        this.scrapeCandidates = [];
-    };
+    openScrape = (): void => openScrapePanel(this);
 
     cancelScrape = (): void => {
-        this.scrapeOpen = false;
-        this.scrapeStatus = '';
-        this.scrapeCandidates = [];
-        this.scrapeSelected = [];
-        this.scrapePreview = null;
-        this.scrapeStrategyId = '';
+        cancelScrapePanel(this);
         this.scrapeUrlDraft = null;
         this.scrapeSelectorDraft = null;
     };
 
     openDiscover = (): void => {
         this.discoverOpen = true;
-        this.discoverStatus = '';
-        this.discovered = [];
+        resetFinderState(this);
     };
 
     cancelDiscover = (): void => {
         this.discoverOpen = false;
-        this.discoverStatus = '';
-        this.discovered = [];
+        resetFinderState(this);
     };
 
-    discoverSite = (): void => {
-        void discoverSiteHost(this);
-    };
+    resolveActivityPub = (): void => void resolveActivityPubHost(this);
+
+    followActivityPub = (): void => void followActivityPubHost(this);
+
+    resolveAtprotocol = (): void => void resolveAtprotocolHost(this);
+
+    followAtprotocol = (): void => void followAtprotocolHost(this);
+
+    resolveYoutube = (): void => void resolveYoutubeHost(this);
+    followYoutube = (): void => void followYoutubeHost(this);
+    resolveReddit = (): void => void resolveRedditHost(this);
+    followReddit = (): void => void followRedditHost(this);
+    loadNewsletter = (): void => void loadNewsletterHost(this);
+    regenerateNewsletter = (): void => void regenerateNewsletterHost(this);
+    disableNewsletter = (): void => void disableNewsletterHost(this);
+    approveNewsletterSender = (id: string): void => void approveNewsletterSenderHost(this, id);
+    blockNewsletterSender = (id: string): void => void blockNewsletterSenderHost(this, id);
+
+    discoverSite = (): void => void discoverSiteHost(this);
 
     subscribeToFeed = (feed: DiscoveredFeed): void => {
         void subscribeToFeedHost(this, feed);
@@ -461,6 +508,10 @@ export class SettingsGeneral extends HTMLElement {
     selectScrapeStrategy = (id: string): void => chooseStrategy(this, id);
 
     toggleScrapeCandidate = (url: string, checked: boolean): void => toggleCandidate(this, url, checked);
+
+    toggleScrapeBrowser = (checked: boolean): void => {
+        this.scrapeBrowser = checked;
+    };
 
     followScrapePage = (): void => {
         void followPage(this);

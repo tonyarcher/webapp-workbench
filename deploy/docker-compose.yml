@@ -62,6 +62,7 @@ services:
             - radio-api
             - football
             - fitness-api
+            - silo-api
             - user-web
             - user-api
             - gitea
@@ -114,6 +115,15 @@ services:
             # origin and cannot leave a service advertising a stale host. The
             # fallback keeps plain-HTTP localhost working with no .env at all.
             OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
+            # WebSub hub callbacks (P3): hubs must reach /websub/callback/**
+            # through the gateway, so the base carries the /times-up/api prefix
+            # the gateway strips. Blank disables hub subscriptions (polling only).
+            WEBSUB_CALLBACK_BASE_URL: ${WEBSUB_CALLBACK_BASE_URL:-${PUBLIC_ORIGIN:-http://localhost}/times-up/api}
+            # Reddit app-only OAuth (P10): register an app to enable ingestion;
+            # unset means follows record a not-configured error instead of fetching.
+            REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID:-}
+            REDDIT_CLIENT_SECRET: ${REDDIT_CLIENT_SECRET:-}
+            REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-}
             # Server AI summarization (optional). Empty AI_PROVIDER disables the
             # /ai backend. Secrets stay in the untracked deploy/.env; compose only
             # passes them through at run, never into the image.
@@ -289,6 +299,27 @@ services:
             # Cross-origin client (assets on their own S3-backed origin) calling
             # the API. Empty = same-origin only, the current gateway deployment.
             CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+        depends_on:
+            postgres:
+                condition: service_healthy
+        restart: unless-stopped
+        networks:
+            - workbench
+
+    silo-api:
+        logging: *bounded-logs
+        build:
+            context: ..
+            dockerfile: deploy/silo-api/Dockerfile
+        stop_grace_period: 30s
+        environment:
+            SPRING_PROFILES_ACTIVE: prod
+            LOG_LEVEL: ${LOG_LEVEL:-info}
+            PORT: 3000
+            DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/silo
+            # Import writes require this token (X-Silo-Token). Real value stays
+            # in the untracked deploy/.env; empty disables writes.
+            SILO_TOKEN: ${SILO_TOKEN:-}
         depends_on:
             postgres:
                 condition: service_healthy

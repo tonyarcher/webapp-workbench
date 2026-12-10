@@ -1,15 +1,28 @@
 package timesupapi.push
 
-import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.Test
 import java.math.BigInteger
-import java.net.InetSocketAddress
+import java.net.Authenticator
+import java.net.ProxySelector
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpHeaders
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
+import java.time.Duration
 import java.util.Base64
+import java.util.Optional
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLParameters
+import javax.net.ssl.SSLSession
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -61,23 +74,93 @@ class PushSenderTest {
     }
 
     private fun serve(capture: Capture, block: (PushSender, String) -> PushSendResult): PushSendResult {
-        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/push") { exchange ->
-            capture.authHeader = exchange.requestHeaders.getFirst("Authorization")
-            capture.encoding = exchange.requestHeaders.getFirst("Content-Encoding")
-            capture.urgency = exchange.requestHeaders.getFirst("Urgency")
-            capture.bodyBytes = exchange.requestBody.readBytes()
+        val client = FakeHttpClient(capture)
+        return block(HttpWebPushSender(vapid(), client), "https://push.example.com/push")
+    }
+
+    /** Records the request and answers a canned status; no sockets. */
+    private class FakeHttpClient(private val capture: Capture, private val failWith: Throwable? = null) :
+        HttpClient() {
+        private fun publisherBytes(request: HttpRequest): ByteArray {
+            val publisher = request.bodyPublisher().orElseGet { HttpRequest.BodyPublishers.noBody() }
+            val collector = CollectingSubscriber()
+            publisher.subscribe(collector)
+            collector.awaitDone()
+            return collector.bytes()
+        }
+
+        /** Collects a request body publisher's buffers; in-memory only. */
+        private class CollectingSubscriber : java.util.concurrent.Flow.Subscriber<java.nio.ByteBuffer> {
+            private val latch = java.util.concurrent.CountDownLatch(1)
+            private val chunks = java.util.concurrent.CopyOnWriteArrayList<ByteArray>()
+
+            override fun onSubscribe(subscription: java.util.concurrent.Flow.Subscription) {
+                subscription.request(Long.MAX_VALUE)
+            }
+
+            override fun onNext(item: java.nio.ByteBuffer) {
+                val copy = ByteArray(item.remaining())
+                item.get(copy)
+                chunks.add(copy)
+            }
+
+            override fun onError(throwable: Throwable?) {
+                latch.countDown()
+            }
+
+            override fun onComplete() {
+                latch.countDown()
+            }
+
+            fun awaitDone() {
+                latch.await()
+            }
+
+            fun bytes(): ByteArray = chunks.fold(ByteArray(0)) { acc, chunk -> acc + chunk }
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        override fun <T> send(request: HttpRequest, handler: HttpResponse.BodyHandler<T>): HttpResponse<T> {
+            failWith?.let { throw it }
+            capture.authHeader = request.headers().firstValue("Authorization").orElse(null)
+            capture.encoding = request.headers().firstValue("Content-Encoding").orElse(null)
+            capture.urgency = request.headers().firstValue("Urgency").orElse(null)
+            capture.bodyBytes = publisherBytes(request)
             capture.bodySize = capture.bodyBytes.size
-            exchange.sendResponseHeaders(capture.status, -1)
-            exchange.close()
+            return FakeResponse(capture.status, request) as HttpResponse<T>
         }
-        server.start()
-        return try {
-            val endpoint = "http://127.0.0.1:" + server.address.port + "/push"
-            block(HttpWebPushSender(vapid()), endpoint)
-        } finally {
-            server.stop(0)
-        }
+
+        override fun <T> sendAsync(
+            request: HttpRequest,
+            handler: HttpResponse.BodyHandler<T>,
+        ): CompletableFuture<HttpResponse<T>> = CompletableFuture.failedFuture(UnsupportedOperationException())
+
+        override fun <T> sendAsync(
+            request: HttpRequest,
+            handler: HttpResponse.BodyHandler<T>,
+            pushPromiseHandler: HttpResponse.PushPromiseHandler<T>?,
+        ): CompletableFuture<HttpResponse<T>> = CompletableFuture.failedFuture(UnsupportedOperationException())
+
+        override fun cookieHandler(): Optional<java.net.CookieHandler> = Optional.empty()
+        override fun connectTimeout(): Optional<Duration> = Optional.empty()
+        override fun followRedirects(): Redirect = Redirect.NORMAL
+        override fun proxy(): Optional<ProxySelector> = Optional.empty()
+        override fun authenticator(): Optional<Authenticator> = Optional.empty()
+        override fun sslContext(): SSLContext = SSLContext.getDefault()
+        override fun sslParameters(): SSLParameters = SSLParameters()
+        override fun version(): HttpClient.Version = HttpClient.Version.HTTP_2
+        override fun executor(): Optional<Executor> = Optional.of(Executors.newVirtualThreadPerTaskExecutor())
+    }
+
+    private class FakeResponse(private val status: Int, private val request: HttpRequest) : HttpResponse<Void> {
+        override fun statusCode(): Int = status
+        override fun body(): Void? = null
+        override fun headers(): HttpHeaders = HttpHeaders.of(emptyMap()) { _, _ -> true }
+        override fun request(): HttpRequest = request
+        override fun version(): HttpClient.Version = HttpClient.Version.HTTP_2
+        override fun uri(): URI = request.uri()
+        override fun sslSession(): Optional<SSLSession> = Optional.empty()
+        override fun previousResponse(): Optional<HttpResponse<Void>> = Optional.empty()
     }
 
     @Test
@@ -196,9 +279,9 @@ class PushSenderTest {
 
     @Test
     fun unreachablePushServiceAnswersFailed() {
-        val sender = HttpWebPushSender(vapid())
-        val refused = subscription("http://127.0.0.1:1/push")
-        assertEquals(PushSendResult.FAILED, sender.send(refused, "{}"))
+        val client = FakeHttpClient(Capture(), failWith = java.net.ConnectException("refused"))
+        val sender = HttpWebPushSender(vapid(), client)
+        assertEquals(PushSendResult.FAILED, sender.send(subscription("https://push.example.com/push"), "{}"))
     }
 
     @Test

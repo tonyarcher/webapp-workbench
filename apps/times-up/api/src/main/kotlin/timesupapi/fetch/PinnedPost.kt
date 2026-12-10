@@ -17,13 +17,14 @@ internal fun sendPinnedPost(
     requestHeaders: Map<String, String>,
     body: ByteArray,
     maxBytes: Int,
+    contentType: String = "application/json",
 ): PinnedResponse {
     val target = targetOf(rawUrl, resolver.allowLocal)
     val deadline = System.nanoTime() + timeoutMs * NANOS_PER_MILLI_POST
     var lastError: IOException? = null
     for (address in resolver.lookup(target.host)) {
         try {
-            return exchangePost(target, requestHeaders, body, timeoutMs, maxBytes, address, deadline)
+            return exchangePost(target, requestHeaders, body, timeoutMs, maxBytes, address, deadline, contentType)
         } catch (err: IOException) {
             lastError = err
         }
@@ -39,6 +40,7 @@ private fun exchangePost(
     maxBytes: Int,
     address: java.net.InetAddress,
     deadlineNanos: Long,
+    contentType: String,
 ): PinnedResponse {
     val raw = Socket()
     try {
@@ -54,7 +56,7 @@ private fun exchangePost(
         try {
             val input = DeadlineInputStream(BufferedInputStream(socket.getInputStream()), socket, deadlineNanos)
             armTimeout(socket, deadlineNanos)
-            writePostRequest(socket, target, requestHeaders, body)
+            writePostRequest(socket, target, requestHeaders, body, contentType)
             return readResponse(input, maxBytes)
         } finally {
             closeQuietly(socket)
@@ -64,22 +66,19 @@ private fun exchangePost(
     }
 }
 
-private fun writePostRequest(socket: Socket, target: HttpTarget, requestHeaders: Map<String, String>, body: ByteArray) {
-    val lines = mutableListOf(
-        "POST ${target.requestTarget} HTTP/1.1",
-        "Host: ${target.authority}",
-        "Connection: close",
-        "Accept-Encoding: identity",
-        "Content-Type: application/json",
-        "Content-Length: ${body.size}",
-    )
-    requestHeaders.forEach { (name, value) ->
-        require(!name.contains('\r') && !name.contains('\n') && !value.contains('\r') && !value.contains('\n')) {
-            "Invalid request header"
-        }
-        if (!lines.any { it.startsWith("$name:", ignoreCase = true) }) lines.add("$name: $value")
-    }
-    val head = (lines.joinToString("\r\n", postfix = "\r\n\r\n")).toByteArray(Charsets.ISO_8859_1)
+private fun writePostRequest(
+    socket: Socket,
+    target: HttpTarget,
+    requestHeaders: Map<String, String>,
+    body: ByteArray,
+    contentType: String,
+) {
+    val head = requestHead(
+        "POST",
+        target,
+        requestHeaders,
+        listOf("Content-Type: $contentType", "Content-Length: ${body.size}"),
+    ).toByteArray(Charsets.ISO_8859_1)
     val output = socket.getOutputStream()
     output.write(head)
     output.write(body)

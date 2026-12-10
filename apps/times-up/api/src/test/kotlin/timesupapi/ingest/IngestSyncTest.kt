@@ -47,6 +47,17 @@ class IngestSyncTest {
     }
 
     @Test
+    fun saveErrorFloorsNextAttemptAtRetryAfter() {
+        val row = FeedSyncEntity(feedId = feedId)
+        whenever(sync.findById(feedId)).thenReturn(Optional.of(row))
+        val before = java.time.Instant.now()
+        ingest.saveError(feedId, "HTTP 429", 7_200L)
+        val next = row.nextAttemptAt!!
+        assertTrue(!next.isBefore(before.plusSeconds(7_200)))
+        assertEquals(1, row.consecutiveFailures)
+    }
+
+    @Test
     fun saveErrorCreatesRow() {
         whenever(sync.findById(feedId)).thenReturn(Optional.empty())
         ingest.saveError(feedId, "boom")

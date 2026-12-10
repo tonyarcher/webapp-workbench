@@ -11,6 +11,8 @@ import timesupapi.feeds.FeedSyncRepo
 import timesupapi.ingest.FeedBackoff
 import timesupapi.ingest.IngestService
 import timesupapi.ingest.IngestSync
+import timesupapi.websub.WebsubRepo
+import timesupapi.websub.WebsubService
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,7 +22,13 @@ class FeedPollerTest {
     private val syncRows = mock(FeedSyncRepo::class.java)
     private val sync = mock(IngestSync::class.java)
 
-    private fun poller(): FeedPoller = FeedPoller(ingest, syncRows, sync, FeedBackoff(syncRows))
+    private fun poller(): FeedPoller = FeedPoller(
+        ingest,
+        syncRows,
+        sync,
+        FeedBackoff(syncRows),
+        WebsubService(mock(WebsubRepo::class.java)),
+    )
 
     @Test
     fun dueRowsFillTheBatch() {

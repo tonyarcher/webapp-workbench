@@ -1,7 +1,12 @@
 // D3 smoke: JSON/text archive parsing and import remap old folder/feed ids to
 // the ids created in the destination account.
 import { assert } from '../smoke-assert';
-import { importArchive, isArchiveFile, type ArchiveImportDeps } from '../../src/services/export/archive-import';
+import {
+    formatImportReport,
+    importArchive,
+    isArchiveFile,
+    type ArchiveImportDeps,
+} from '../../src/services/export/archive-import';
 import { archiveToText, buildArchive, parseArchive } from '../../src/services/export/portable-export';
 import type { Feed, Folder, SavedSearch } from '../../src/packages/core/types';
 import type { InterestImportReport } from '../../src/services/api/system/api-interests';
@@ -196,5 +201,19 @@ assert(
     malformedResult.searches === 1 && malformedResult.rules === 1,
     'valid entries still import after malformed ones',
 );
+assert(
+    malformedResult.details.map((d) => d.kind).join(',') === 'saved search,mute rule,interest report',
+    'malformed skips carry per-item kinds',
+);
+assert(malformedResult.details[0]?.reason === 'invalid saved search entry', 'malformed search skip carries its reason');
+assert(
+    legacyResult.details.map((d) => d.kind).join(',') === 'saved search,mute rule',
+    'legacy scope skips name their kinds',
+);
+assert(legacyResult.details[0]?.reason === 'scope was not imported', 'legacy search skip explains the scope');
+const malformedReport = formatImportReport(malformedResult);
+assert(malformedReport.includes('Skipped 3 items:'), 'report lists the skip count');
+assert(malformedReport.includes('- [mute rule] (mute rule) — invalid mute rule'), 'report lists per-item skip lines');
+assert(formatImportReport(result).includes('Imported 2 folders, 1 feeds'), 'clean import report leads with counts');
 
 console.log('ok: portable archive parsing and id remapping');

@@ -94,9 +94,12 @@ private val S3_CSP: Map<String, CspPolicy> = mapOf(
     // time) and the identity token endpoint on the document origin ('self').
     // Card video headers play YouTube/Vimeo behind a click-to-play facade, so
     // the player origins join frame-src; direct mp4 enclosures join media-src.
+    // 'self' also admits the sandboxed srcdoc frames the client-side renderer
+    // uses for JS-heavy watched pages (opaque origin; items return by postMessage).
     "times-up" to CspPolicy.Emit(
         connectSrc = listOf("'self'"),
         frameSrc = listOf(
+            "'self'",
             "https://www.youtube-nocookie.com",
             "https://www.youtube.com",
             "https://player.vimeo.com",
