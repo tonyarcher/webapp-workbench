@@ -27,10 +27,11 @@ import { refreshAppBadge, saveBadgeEnabled } from '../../services/alerts/app-bad
 import { saveNotificationsEnabled } from '../../services/alerts/notifications';
 import { flushUsageNow, saveUsageEnabled } from '../../services/storage/usage';
 import type { BriefingSchedule } from '../../services/brief/briefing-schedule';
-import { button, checkboxField, el, hint, setFocusKey, timeField } from './settings-general-dom';
+import { button, checkboxField, el, hint, setFocusKey, timeField } from './dom';
+import { PanelBase } from './base';
 
 /** What the notifications section needs from the panel element. */
-export interface SettingsGeneralNotificationsHost {
+export interface NotificationsHost {
     notificationState: NotificationState;
     notificationStatus: string;
     notificationStatusError: boolean;
@@ -65,7 +66,7 @@ export const STATE_HINT: Record<NotificationState, string> = {
     denied: "Notifications are blocked for this site. Allow them in your browser's site settings, then press Recheck.",
 };
 
-export function actionFor(host: SettingsGeneralNotificationsHost): HTMLButtonElement | null {
+export function actionFor(host: NotificationsHost): HTMLButtonElement | null {
     switch (host.notificationState) {
         case 'default':
             return button('btn primary', 'Enable notifications', host.requestNotifications);
@@ -82,7 +83,7 @@ export function actionFor(host: SettingsGeneralNotificationsHost): HTMLButtonEle
  * The quiet-hours window is shared with F1 alerts and K4 briefings, so it sits
  * here rather than in each channel. Times are local to this device.
  */
-export function buildQuietHours(host: SettingsGeneralNotificationsHost): HTMLElement {
+export function buildQuietHours(host: NotificationsHost): HTMLElement {
     const prefs = host.quietHours;
     const root = el('div', 'quiet-hours');
     root.append(checkboxField('Quiet hours', prefs.enabled, (enabled) => host.setQuietHours({ ...prefs, enabled })));
@@ -109,7 +110,7 @@ export function buildQuietHours(host: SettingsGeneralNotificationsHost): HTMLEle
  * evening editions and pushes a count-only notification at these local times.
  * Quiet hours and the master switch still gate delivery.
  */
-export function buildBriefingSchedule(host: SettingsGeneralNotificationsHost): HTMLElement {
+export function buildBriefingSchedule(host: NotificationsHost): HTMLElement {
     const prefs = host.briefingSchedule;
     const root = el('div', 'briefing-schedule');
     root.append(
@@ -144,7 +145,7 @@ export function buildBriefingSchedule(host: SettingsGeneralNotificationsHost): H
  * the subscription to the reader's account; alerts and breaking clusters
  * then arrive even with no tab open.
  */
-export function buildWebPush(host: SettingsGeneralNotificationsHost): HTMLElement {
+export function buildWebPush(host: NotificationsHost): HTMLElement {
     const root = el('div', 'web-push');
     if (host.webPushSubscribed) {
         root.append(
@@ -161,7 +162,7 @@ export function buildWebPush(host: SettingsGeneralNotificationsHost): HTMLElemen
 }
 
 /** Install state and the count-only app-icon badge. */
-export function buildBrowserSurfaces(host: SettingsGeneralNotificationsHost): HTMLElement {
+export function buildBrowserSurfaces(host: NotificationsHost): HTMLElement {
     const root = el('div', 'browser-surfaces');
     root.append(
         checkboxField('Show unread count on the app icon', host.badgeEnabled, (enabled) =>
@@ -261,7 +262,7 @@ function notificationResultText(state: NotificationState): string {
 }
 
 /** Run the PWA install prompt and record the outcome on the panel status. */
-export async function runInstallApp(host: SettingsGeneralNotificationsHost): Promise<void> {
+export async function runInstallApp(host: NotificationsHost): Promise<void> {
     try {
         const result = await promptInstall();
         host.notificationStatus =
@@ -287,23 +288,23 @@ export function refreshNotificationStateImpl(host: PushPanelHost): void {
     host.notificationStatusError = host.notificationState === 'denied';
 }
 
-export function setQuietHoursImpl(host: SettingsGeneralNotificationsHost, next: QuietHours): void {
+export function setQuietHoursImpl(host: NotificationsHost, next: QuietHours): void {
     host.quietHours = next;
     saveQuietHours(next);
 }
 
-export function setBriefingScheduleImpl(host: SettingsGeneralNotificationsHost, next: BriefingSchedule): void {
+export function setBriefingScheduleImpl(host: NotificationsHost, next: BriefingSchedule): void {
     host.briefingSchedule = next;
     saveBriefingSchedule(next);
 }
 
-export function setBadgeEnabledImpl(host: SettingsGeneralNotificationsHost, enabled: boolean): void {
+export function setBadgeEnabledImpl(host: NotificationsHost, enabled: boolean): void {
     host.badgeEnabled = enabled;
     saveBadgeEnabled(enabled);
     refreshAppBadge();
 }
 
-export function setNotificationsEnabledImpl(host: SettingsGeneralNotificationsHost, enabled: boolean): void {
+export function setNotificationsEnabledImpl(host: NotificationsHost, enabled: boolean): void {
     host.notificationsEnabled = enabled;
     saveNotificationsEnabled(enabled);
 }
@@ -317,4 +318,64 @@ export function setUsageEnabledImpl(host: UsagePanelHost, enabled: boolean): voi
     host.usageEnabled = enabled;
     saveUsageEnabled(enabled);
     if (enabled) void flushUsageNow();
+}
+
+/** Notification/push delegates, layered on the settings base. */
+export abstract class NotificationsPanel extends PanelBase {
+    protected webPushOpRef = { current: 0 };
+
+    protected override onConnected(): void {
+        // The reader may have changed the site permission in browser settings
+        // while another panel was open, so read it again on every mount.
+        this.notificationState = readNotificationState();
+        this.refreshWebPushState();
+    }
+
+    private refreshWebPushState(): void {
+        refreshWebPushStateImpl(this, this.webPushOpRef);
+    }
+
+    requestNotifications = (): void => void this.askForNotifications();
+
+    /**
+     * The permission prompt needs the click that led here; this only runs from
+     * the panel's button. State is re-read after the await, and the element may
+     * have left the page while the browser prompt was open.
+     */
+    private async askForNotifications(): Promise<void> {
+        await askForNotificationsImpl(this);
+    }
+
+    sendTest = (): void => void this.sendTestNotification();
+
+    enableWebPush = (): void => void this.enableWebPushNow();
+
+    private async enableWebPushNow(): Promise<void> {
+        await enableWebPushNowImpl(this, this.webPushOpRef);
+    }
+
+    disableWebPush = (): void => void this.disableWebPushNow();
+
+    private async disableWebPushNow(): Promise<void> {
+        await disableWebPushNowImpl(this, this.webPushOpRef);
+    }
+
+    private async sendTestNotification(): Promise<void> {
+        await sendTestNotificationImpl(this);
+    }
+
+    /** Browsers cannot re-prompt after a denial; re-read the state instead. */
+    refreshNotificationState = (): void => refreshNotificationStateImpl(this);
+
+    /** The shared preference F1 alerts and K4 briefings read before notifying. */
+    setQuietHours = (next: QuietHours): void => setQuietHoursImpl(this, next);
+
+    /** K4 scheduled briefings: opt-in morning/evening slots in the reader's zone. */
+    setBriefingSchedule = (next: BriefingSchedule): void => setBriefingScheduleImpl(this, next);
+
+    setBadgeEnabled = (enabled: boolean): void => setBadgeEnabledImpl(this, enabled);
+
+    setNotificationsEnabled = (enabled: boolean): void => setNotificationsEnabledImpl(this, enabled);
+
+    installApp = (): void => void runInstallApp(this);
 }

@@ -1,7 +1,7 @@
 import type { ReaderFont, ReaderLine, ReaderSize, ReaderWidth } from '../../../services/reading/reader-mode';
-import { el, hint, selectField, type SelectOption } from '../settings-general-dom';
-import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from '../settings-general-dom';
+import { el, hint, selectField, type SelectOption } from '../dom';
+import type { PanelHost } from '../sections';
+import { SettingsSectionBase } from '../dom';
 
 const FONT_OPTIONS: SelectOption[] = [
     { value: 'sans', label: 'Sans' },
@@ -27,7 +27,7 @@ const WIDTH_OPTIONS: SelectOption[] = [
     { value: 'wide', label: 'Wide' },
 ];
 
-function readerModeFields(host: SettingsGeneralSectionsHost): HTMLElement {
+function readerModeFields(host: PanelHost): HTMLElement {
     const mode = host.readerMode;
     const grid = el('div', 'view-defaults');
     grid.append(
@@ -48,10 +48,10 @@ function readerModeFields(host: SettingsGeneralSectionsHost): HTMLElement {
 }
 
 /** Reader section: article typography defaults. */
-export class ReaderSection extends SettingsSectionBase<SettingsGeneralSectionsHost> {
+export class ReaderSection extends SettingsSectionBase<PanelHost> {
     protected readonly title = 'Reader';
 
-    protected buildBody(host: SettingsGeneralSectionsHost): Node[] {
+    protected buildBody(host: PanelHost): Node[] {
         return [
             readerModeFields(host),
             hint('Text size, font and width for the article reader. List layout lives in the list toolbar.'),

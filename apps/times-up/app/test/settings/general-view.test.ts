@@ -3,15 +3,15 @@
 // keeps only article-reader typography. This pins that boundary.
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import '../../src/web-components/settings-general/settings-general';
-import type { SettingsGeneral } from '../../src/web-components/settings-general/settings-general';
+import '../../src/web-components/settings/general-view';
+import type { GeneralView } from '../../src/web-components/settings/general-view';
 
-function sectionTitles(el: SettingsGeneral): string[] {
+function sectionTitles(el: GeneralView): string[] {
     const panel = el.shadowRoot!.querySelector('.panel')!;
     return Array.from(panel.querySelectorAll<HTMLElement>('.section h3')).map((h) => h.textContent ?? '');
 }
 
-function readerSection(el: SettingsGeneral): HTMLElement {
+function readerSection(el: GeneralView): HTMLElement {
     const panel = el.shadowRoot!.querySelector('.panel')!;
     const section = Array.from(panel.querySelectorAll<HTMLElement>('.section')).find(
         (s) => s.querySelector('h3')?.textContent === 'Reader',
@@ -20,15 +20,15 @@ function readerSection(el: SettingsGeneral): HTMLElement {
     return section;
 }
 
-async function mount(): Promise<SettingsGeneral> {
-    const el = document.createElement('settings-general') as SettingsGeneral;
+async function mount(): Promise<GeneralView> {
+    const el = document.createElement('general-view') as GeneralView;
     document.body.append(el);
     await el.updateComplete;
     return el;
 }
 
-describe('settings-general reader section', () => {
-    let el: SettingsGeneral | undefined;
+describe('general-view reader section', () => {
+    let el: GeneralView | undefined;
 
     beforeEach(() => {
         localStorage.clear();

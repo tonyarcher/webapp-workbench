@@ -1,4 +1,4 @@
-import { checkboxField, el, hint, setFocusKey, statusLine } from '../settings-general-dom';
+import { checkboxField, el, hint, setFocusKey, statusLine } from '../dom';
 import {
     STATE_HINT,
     actionFor,
@@ -6,12 +6,12 @@ import {
     buildBrowserSurfaces,
     buildQuietHours,
     buildWebPush,
-} from '../settings-general-notifications';
-import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from '../settings-general-dom';
+} from '../notifications';
+import type { PanelHost } from '../sections';
+import { SettingsSectionBase } from '../dom';
 
 /** Browser surfaces section: notifications, quiet hours, briefings, push, install. */
-export class NotificationsSection extends SettingsSectionBase<SettingsGeneralSectionsHost> {
+export class NotificationsSection extends SettingsSectionBase<PanelHost> {
     // host satisfies the narrower notifications host structurally
     protected readonly title = 'Browser surfaces';
 
@@ -19,7 +19,7 @@ export class NotificationsSection extends SettingsSectionBase<SettingsGeneralSec
         root.setAttribute('data-setting', 'notifications');
     }
 
-    protected buildBody(host: SettingsGeneralSectionsHost): Node[] {
+    protected buildBody(host: PanelHost): Node[] {
         const nodes: Node[] = [
             checkboxField('Notifications', host.notificationsEnabled, (enabled) =>
                 host.setNotificationsEnabled(enabled),

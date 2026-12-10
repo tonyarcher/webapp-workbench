@@ -26,4 +26,6 @@ interface FeatureUsageRepo : JpaRepository<FeatureUsageEntity, FeatureUsageId> {
     fun deleteOlderThan(@Param("cutoff") cutoff: LocalDate): Int
 
     fun findByDayBetweenOrderByDayAscFeatureAsc(from: LocalDate, to: LocalDate): List<FeatureUsageEntity>
+
+    fun countByDayLessThan(day: LocalDate): Long
 }

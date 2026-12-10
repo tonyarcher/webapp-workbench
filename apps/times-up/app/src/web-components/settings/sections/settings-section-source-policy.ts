@@ -1,7 +1,7 @@
 import { sourcesApi, type ConnectorAuditResult } from '../../../services/api';
-import { button, el, statusLine } from '../settings-general-dom';
-import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from '../settings-general-dom';
+import { button, el, statusLine } from '../dom';
+import type { PanelHost } from '../sections';
+import { SettingsSectionBase } from '../dom';
 
 const TEXTAREA_ROWS = 3;
 
@@ -110,7 +110,7 @@ function hostField(labelText: string, selector: string, value: string): HTMLElem
     return wrap;
 }
 
-function sourcePolicyForm(host: SettingsGeneralSectionsHost): HTMLElement {
+function sourcePolicyForm(host: PanelHost): HTMLElement {
     const wrap = el('div', 'source-policy-form');
     const label = el('p');
     label.textContent =
@@ -151,10 +151,10 @@ function sourcePolicyForm(host: SettingsGeneralSectionsHost): HTMLElement {
 }
 
 /** Source policy section: domain lists, paused connector kinds, audit trail. */
-export class SourcePolicySection extends SettingsSectionBase<SettingsGeneralSectionsHost> {
+export class SourcePolicySection extends SettingsSectionBase<PanelHost> {
     protected readonly title = 'Source policy';
 
-    protected buildBody(host: SettingsGeneralSectionsHost): Node[] {
+    protected buildBody(host: PanelHost): Node[] {
         return [sourcePolicyForm(host)];
     }
 }

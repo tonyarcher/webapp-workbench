@@ -153,6 +153,33 @@ interface RecentArticleQueries {
     /** Articles whose full excerpt lives in the object store (tier count). */
     fun countByExcerptKeyIsNotNull(): Long
 
+    fun findByExcerptKeyIn(excerptKeys: Collection<String>): List<ArticleEntity>
+
+    fun countByExcerptKey(@Param("excerptKey") excerptKey: String): Long
+
+    @Query(value = "select pg_advisory_xact_lock(hashtextextended(:storageKey, 0))", nativeQuery = true)
+    fun lockStorageKey(@Param("storageKey") storageKey: String)
+
+    /** Total articles beyond the per-feed cap across all feeds (retention preview). */
+    @Query(
+        value = """
+        SELECT COALESCE(SUM(cnt - :cap), 0) FROM (
+            SELECT COUNT(*) AS cnt FROM articles GROUP BY feed_id HAVING COUNT(*) > :cap
+        ) overflow
+        """,
+        nativeQuery = true,
+    )
+    fun countOverflowBeyond(@Param("cap") cap: Int): Long
+
+    /** Feeds currently over the per-feed cap, worst first (retention sweep). */
+    @Query(
+        value = """
+        SELECT feed_id FROM articles GROUP BY feed_id HAVING COUNT(*) > :cap ORDER BY COUNT(*) DESC
+        """,
+        nativeQuery = true,
+    )
+    fun feedIdsOverflowing(@Param("cap") cap: Int, pageable: Pageable): List<UUID>
+
     /**
      * Newest `perFeed` articles per requested feed, in one query. The window
      * function bounds each feed inside SQL; a plain LIMIT page ordered by

@@ -33,18 +33,23 @@ class ExcerptOffloadService(
 
     @Scheduled(fixedDelayString = "\${TIMES_UP_EXCERPT_OFFLOAD_MS:60000}")
     @Transactional
-    fun runBatch() {
-        if (stopped || !config.enabled() || !config.excerptOffloadEnabled) return
+    fun runBatch(): Int {
+        if (stopped || !config.enabled() || !config.excerptOffloadEnabled) return 0
         val rows = articles.excerptOffloadCandidates(PageRequest.of(0, BATCH_SIZE))
-        if (rows.isEmpty()) return
+        if (rows.isEmpty()) return 0
         val moved = rows.count { offloadOne(it) }
         if (moved > 0) log("times-up-api", "info", "excerpt offload batch", mapOf("moved" to moved))
+        return moved
     }
 
     private fun offloadOne(row: ArticleRepo.ExcerptRow): Boolean {
         val text = row.excerpt.takeIf { it.isNotBlank() } ?: return false
         val bytes = GzipTextCodec.encode(text)
         val key = objectKey(text.toByteArray(Charsets.UTF_8))
+        // Same advisory lock the purge/orphan paths take: while this batch
+        // transaction holds it, no deleter can remove the object between
+        // the put and the pointer commit at batch end.
+        articles.lockStorageKey(key)
         if (!runCatching { objectClient.put(key, bytes) }.isSuccess) return false
         return articles.markExcerptOffloaded(row.id, key, bytes.size.toLong(), head(text), text) > 0
     }

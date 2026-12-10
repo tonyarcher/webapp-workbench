@@ -27,6 +27,7 @@ import { articlesApi } from '../../services/api';
 import { migrateApi } from '../../services/api';
 import { boardsApi } from '../../services/api';
 import { interestsApi } from '../../services/api/system/api-interests';
+import { NotificationsPanel } from './notifications';
 
 const MAX_STARRED_PAGES = 20;
 const KB_BYTES = 1024;
@@ -334,4 +335,33 @@ export async function migrateLibraryData(host: FeedsHost): Promise<void> {
     } finally {
         host.migrating = false;
     }
+}
+
+/** Feed/import/export delegates, layered on the notifications subclass. */
+export abstract class FeedsPanel extends NotificationsPanel {
+    toggleShareTarget = (target: ShareTarget, checked: boolean): void => toggleShare(this, target, checked);
+
+    submitMastodonHost = (): void => void submitMastodon(this);
+
+    clearMastodonDraft = (): void => clearMastodonDraft(this);
+
+    openAdd = (): void => openAdd(this);
+
+    cancelAdd = (): void => cancelAdd(this);
+
+    submitAdd = (): void => void submitAdd(this);
+
+    openMuteFilters = (): void => openMuteFilters();
+
+    onImportClick = (): void => openImport(this);
+
+    onImportFile = (event: Event): void => void importFile(this, event);
+
+    onExport = (): void => void exportFile(this, this.exportFormat);
+
+    onExportFormat = (format: ExportFormat): void => {
+        this.exportFormat = format;
+    };
+
+    onMigrate = (): void => void migrateLibraryData(this);
 }

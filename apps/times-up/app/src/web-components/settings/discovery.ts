@@ -7,10 +7,20 @@ import {
 } from '../../services/api';
 import { invalidateLibrary } from '../../packages/data/query';
 import { feedsApi, sourcesApi } from '../../services/api';
-import { activityPubForm, atprotocolForm, redditForm, youtubeForm } from './settings-general-activitypub-form';
-import { newsletterForm } from './settings-general-newsletter';
-import { button, el, statusLine } from './settings-general-dom';
-import type { SettingsGeneralSectionsHost } from './settings-general-sections';
+import { activityPubForm, atprotocolForm, redditForm, youtubeForm } from './forms/activitypub-form';
+import { newsletterForm } from './forms/newsletter';
+import { FeedsPanel } from './feeds';
+import {
+    cancelScrapePanel,
+    chooseStrategy,
+    followPage,
+    openScrapePanel,
+    previewPage,
+    toggleCandidate,
+    toggleScrapeBrowserPanel,
+} from './forms/scrape';
+import { button, el, statusLine } from './dom';
+import type { PanelHost } from './sections';
 
 /** State and setters the discovery handlers need from the settings panel. */
 export interface DiscoveryHost {
@@ -121,7 +131,7 @@ export async function subscribeToFeed(host: DiscoveryHost, feed: DiscoveredFeed)
     }
 }
 
-function discoveredList(host: SettingsGeneralSectionsHost): HTMLElement {
+function discoveredList(host: PanelHost): HTMLElement {
     const list = el('ul', 'discovered-list');
     for (const feed of host.discovered) {
         const item = el('li', 'discovered-item');
@@ -137,7 +147,7 @@ function discoveredList(host: SettingsGeneralSectionsHost): HTMLElement {
     return list;
 }
 
-export function discoverForm(host: SettingsGeneralSectionsHost): HTMLElement {
+export function discoverForm(host: PanelHost): HTMLElement {
     const form = el('div', 'discover-form');
     const url = el('input');
     url.type = 'url';
@@ -156,4 +166,33 @@ export function discoverForm(host: SettingsGeneralSectionsHost): HTMLElement {
     form.appendChild(redditForm(host));
     form.appendChild(newsletterForm(host));
     return form;
+}
+
+/** Scrape/discovery delegates, layered on the feeds subclass. */
+export abstract class DiscoveryPanel extends FeedsPanel {
+    openScrape = (): void => openScrapePanel(this);
+
+    cancelScrape = (): void => {
+        cancelScrapePanel(this);
+        this.scrapeUrlDraft = null;
+        this.scrapeSelectorDraft = null;
+    };
+
+    previewScrapePage = (): void => void previewPage(this);
+
+    followScrapePage = (): void => void followPage(this);
+
+    toggleScrapeCandidate = (url: string, checked: boolean): void => toggleCandidate(this, url, checked);
+
+    selectScrapeStrategy = (id: string): void => chooseStrategy(this, id);
+
+    toggleScrapeBrowser = (checked: boolean): void => toggleScrapeBrowserPanel(this, checked);
+
+    openDiscover = (): void => openDiscoverPanel(this);
+
+    cancelDiscover = (): void => cancelDiscoverPanel(this);
+
+    discoverSite = (): void => void discoverSite(this);
+
+    subscribeToFeed = (feed: DiscoveredFeed): void => void subscribeToFeed(this, feed);
 }

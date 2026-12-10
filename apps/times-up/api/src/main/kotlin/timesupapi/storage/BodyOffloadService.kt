@@ -35,12 +35,13 @@ class BodyOffloadService(
     }
 
     @Scheduled(fixedDelayString = "\${BODY_OFFLOAD_MS:60000}")
-    fun runBatch() {
-        if (!canRun()) return
+    fun runBatch(): Int {
+        if (!canRun()) return 0
         val rows = bodies.offloadCandidates(cutoff(), PageRequest.of(0, BATCH_SIZE))
-        if (rows.isEmpty()) return
+        if (rows.isEmpty()) return 0
         val moved = rows.count { offloadOne(it.articleId, it.contentHtml) }
         if (moved > 0) log("times-up-api", "info", "body offload batch", mapOf("moved" to moved))
+        return moved
     }
 
     /** Zero days means everything already fetched, not a one-day floor. */

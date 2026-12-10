@@ -32,6 +32,17 @@ class S3BodyObjectClient(private val s3: S3Client, private val bucket: String) :
         if (err.statusCode() == NOT_FOUND) null else throw err
     }
 
+    override fun listKeys(prefix: String, maxKeys: Int): List<String> {
+        val response = s3.listObjectsV2(
+            software.amazon.awssdk.services.s3.model.ListObjectsV2Request.builder()
+                .bucket(bucket)
+                .prefix(prefix)
+                .maxKeys(maxKeys)
+                .build(),
+        )
+        return response.contents().map { it.key() }
+    }
+
     override fun delete(key: String) {
         try {
             s3.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build())

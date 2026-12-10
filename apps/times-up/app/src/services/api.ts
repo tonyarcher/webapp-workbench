@@ -42,6 +42,8 @@ export type {
     ConnectorCapabilitiesResult,
     SourceInfoResult,
     AdminStorageResult,
+    AdminPruneApplyResult,
+    AdminPrunePreviewResult,
     SourcePolicyResult,
     SourcePolicyUpdate,
     ConnectorAuditResult,

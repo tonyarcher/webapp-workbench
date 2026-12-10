@@ -1,7 +1,7 @@
-import { type NewsletterAddressResult, type NewsletterSenderResult, sourcesApi } from '../../services/api';
-import { invalidateLibrary } from '../../packages/data/query';
-import { button, el, statusLine } from './settings-general-dom';
-import type { SettingsGeneralSectionsHost } from './settings-general-sections';
+import { type NewsletterAddressResult, type NewsletterSenderResult, sourcesApi } from '../../../services/api';
+import { invalidateLibrary } from '../../../packages/data/query';
+import { button, el, statusLine } from '../dom';
+import type { PanelHost } from '../sections';
 
 /** State and setters the newsletter handlers need from the settings panel. */
 export interface NewsletterHost {
@@ -92,7 +92,7 @@ export async function blockNewsletterSender(host: NewsletterHost, id: string): P
     await decideSender(host, id, false);
 }
 
-function senderRow(host: SettingsGeneralSectionsHost, sender: NewsletterSenderResult): HTMLElement {
+function senderRow(host: PanelHost, sender: NewsletterSenderResult): HTMLElement {
     const row = el('div', 'newsletter-sender');
     const label = el('span');
     const name = sender.displayName ? sender.displayName + ' <' + sender.email + '>' : sender.email;
@@ -110,7 +110,7 @@ function senderRow(host: SettingsGeneralSectionsHost, sender: NewsletterSenderRe
 }
 
 /** Forwarding-address controls plus the sender approval list. */
-export function newsletterForm(host: SettingsGeneralSectionsHost): HTMLElement {
+export function newsletterForm(host: PanelHost): HTMLElement {
     const wrap = el('div', 'newsletter-form');
     const label = el('p');
     label.textContent = 'Forward newsletter mail to your address. New senders need approval first.';

@@ -1,7 +1,7 @@
 import { sourcesApi, type AdminStorageResult } from '../../../services/api';
-import { button, el, statusLine } from '../settings-general-dom';
-import type { SettingsGeneralSectionsHost } from '../settings-general-sections';
-import { SettingsSectionBase } from '../settings-general-dom';
+import { button, el, statusLine } from '../dom';
+import type { PanelHost } from '../sections';
+import { SettingsSectionBase } from '../dom';
 
 /** Admin storage panel state (operator accounts only). */
 export interface AdminStorageUiState {
@@ -11,6 +11,7 @@ export interface AdminStorageUiState {
     status: string;
     statusError: boolean;
     data: AdminStorageResult | null;
+    pruneResults: Record<string, string>;
 }
 
 export function freshAdminStorageState(): AdminStorageUiState {
@@ -21,6 +22,7 @@ export function freshAdminStorageState(): AdminStorageUiState {
         status: '',
         statusError: false,
         data: null,
+        pruneResults: {},
     };
     return state;
 }
@@ -56,6 +58,56 @@ export async function loadAdminStorage(host: AdminStorageHost): Promise<void> {
     }
 }
 
+const PRUNE_ACTIONS: Array<[string, string]> = [
+    ['bodies', 'Purge cold bodies'],
+    ['offload', 'Offload bodies'],
+    ['excerpts', 'Offload excerpts'],
+    ['usage', 'Prune usage counters'],
+    ['retention', 'Sweep feed overflow'],
+    ['orphans', 'Delete orphan objects'],
+];
+
+/** Dry-run one prune action and show its candidate count. */
+export async function previewPruneAction(host: AdminStorageHost, action: string): Promise<void> {
+    host.admin = { ...host.admin, busy: true };
+    try {
+        const preview = await sourcesApi.adminPrunePreview(action);
+        const note = preview.candidates + ' candidate(s)' + (preview.truncated ? ' (page capped)' : '');
+        host.admin.pruneResults = { ...host.admin.pruneResults, [action]: note };
+    } catch (err) {
+        host.admin.pruneResults = {
+            ...host.admin.pruneResults,
+            [action]: err instanceof Error ? err.message : 'preview failed',
+        };
+    } finally {
+        host.admin = { ...host.admin, busy: false };
+    }
+}
+
+/** Apply one prune action after an explicit confirm. */
+export async function applyPruneAction(host: AdminStorageHost, action: string): Promise<void> {
+    if (!window.confirm('Apply ' + action + ' now? This cannot be undone.')) return;
+    host.admin = { ...host.admin, busy: true };
+    try {
+        const applied = await sourcesApi.adminPruneApply(action);
+        host.admin.pruneResults = { ...host.admin.pruneResults, [action]: 'applied ' + applied.applied };
+        // The apply already happened and is audit-logged; a failed status
+        // refresh must not re-report it as a failure the operator retries.
+        try {
+            host.admin.data = await sourcesApi.adminStorageStatus();
+        } catch {
+            // Keep the applied result; the next manual refresh picks up counts.
+        }
+    } catch (err) {
+        host.admin.pruneResults = {
+            ...host.admin.pruneResults,
+            [action]: err instanceof Error ? err.message : 'apply failed',
+        };
+    } finally {
+        host.admin = { ...host.admin, busy: false };
+    }
+}
+
 const BYTES_PER_MB = 1_000_000;
 
 function mb(bytes: number): string {
@@ -83,7 +135,7 @@ function storageLines(data: AdminStorageResult): string[] {
     return lines;
 }
 
-function adminStorageForm(host: SettingsGeneralSectionsHost): HTMLElement {
+function adminStorageForm(host: PanelHost): HTMLElement {
     const wrap = el('div', 'admin-storage-form');
     const label = el('p');
     label.textContent = 'Operator storage status. Counts only; individual articles are never shown here.';
@@ -96,20 +148,32 @@ function adminStorageForm(host: SettingsGeneralSectionsHost): HTMLElement {
         for (const line of storageLines(host.admin.data)) list.appendChild(el('li', undefined, line));
         wrap.appendChild(list);
     }
+    for (const [action, title] of PRUNE_ACTIONS) {
+        const row = el('div');
+        const name = el('span', undefined, title);
+        const preview = button('btn', 'Preview', () => void previewPruneAction(host, action));
+        preview.disabled = host.admin.busy;
+        const apply = button('btn', 'Apply', () => void applyPruneAction(host, action));
+        apply.disabled = host.admin.busy;
+        row.append(name, preview, apply);
+        const result = host.admin.pruneResults[action];
+        if (result) row.appendChild(el('span', undefined, result));
+        wrap.appendChild(row);
+    }
     if (host.admin.status) wrap.appendChild(statusLine(host.admin.status, host.admin.statusError));
     return wrap;
 }
 
 /** Admin storage section: operator-only pressure and tier counts. */
-export class AdminStorageSection extends SettingsSectionBase<SettingsGeneralSectionsHost> {
+export class AdminStorageSection extends SettingsSectionBase<PanelHost> {
     protected readonly title = 'Admin storage';
 
     /** Hidden until the probe confirms an operator account (404 = not admin). */
-    override isVisible(host: SettingsGeneralSectionsHost): boolean {
+    override isVisible(host: PanelHost): boolean {
         return host.admin.isAdmin;
     }
 
-    protected buildBody(host: SettingsGeneralSectionsHost): Node[] {
+    protected buildBody(host: PanelHost): Node[] {
         return [adminStorageForm(host)];
     }
 }

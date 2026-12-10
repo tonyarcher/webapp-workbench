@@ -15,7 +15,7 @@ import type { ShareTarget } from '../../services/export/share';
 import type { NotificationState } from '../../services/alerts/notifications';
 import type { QuietHours } from '../../services/alerts/quiet-hours';
 import type { BriefingSchedule } from '../../services/brief/briefing-schedule';
-import type { ExportFormat } from './settings-general-feeds';
+import type { ExportFormat } from './feeds';
 import type { SourcePolicyUiState } from './sections/settings-section-source-policy';
 import type { WeeklyPicksUiState } from './sections/settings-section-weekly-picks';
 import { AboutSection } from './sections/settings-section-about';
@@ -28,10 +28,10 @@ import { UsageSection } from './sections/settings-section-usage';
 import { AdminStorageSection } from './sections/settings-section-admin-storage';
 import type { AdminStorageUiState } from './sections/settings-section-admin-storage';
 import { WeeklyPicksSection } from './sections/settings-section-weekly-picks';
-import { SettingsSectionBase } from './settings-general-dom';
+import { SettingsSectionBase } from './dom';
 
 /** The element's public surface, as the section builders need it. */
-export interface SettingsGeneralSectionsHost {
+export interface PanelHost {
     theme: Theme;
     adding: boolean;
     busy: boolean;
@@ -129,6 +129,8 @@ export interface SettingsGeneralSectionsHost {
     loadSourcePolicy: () => void;
     admin: AdminStorageUiState;
     loadAdminStorage: () => void;
+    previewPruneAction: (action: string) => void;
+    applyPruneAction: (action: string) => void;
     saveSourcePolicy: () => void;
     notificationState: NotificationState;
     notificationStatus: string;
@@ -156,7 +158,7 @@ export interface SettingsGeneralSectionsHost {
  * class under sections/; FeedsSection lives there too but is deliberately
  * not registered — feed controls moved to the Organize view.
  */
-export const SETTINGS_SECTIONS: Array<SettingsSectionBase<SettingsGeneralSectionsHost>> = [
+export const SETTINGS_SECTIONS: Array<SettingsSectionBase<PanelHost>> = [
     new AppearanceSection(),
     new ReaderSection(),
     new SharingSection(),
