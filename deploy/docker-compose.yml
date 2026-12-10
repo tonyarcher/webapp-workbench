@@ -124,6 +124,8 @@ services:
             REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID:-}
             REDDIT_CLIENT_SECRET: ${REDDIT_CLIENT_SECRET:-}
             REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-}
+            # Operator subjects for admin surfaces (comma-separated IdP subs, deploy/.env only).
+            TIMES_UP_ADMIN_SUBJECTS: ${TIMES_UP_ADMIN_SUBJECTS:-}
             # Server AI summarization (optional). Empty AI_PROVIDER disables the
             # /ai backend. Secrets stay in the untracked deploy/.env; compose only
             # passes them through at run, never into the image.
@@ -320,8 +322,6 @@ services:
             # Import writes require this token (X-Silo-Token). Real value stays
             # in the untracked deploy/.env; empty disables writes.
             SILO_TOKEN: ${SILO_TOKEN:-}
-            # Operator subjects for /admin/** (comma-separated IdP subs, deploy/.env only).
-            TIMES_UP_ADMIN_SUBJECTS: ${TIMES_UP_ADMIN_SUBJECTS:-}
         depends_on:
             postgres:
                 condition: service_healthy
