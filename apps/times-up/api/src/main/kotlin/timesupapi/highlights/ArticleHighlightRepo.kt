@@ -11,6 +11,12 @@ interface ArticleHighlightRepo : JpaRepository<ArticleHighlightEntity, UUID> {
 
     fun findByUserIdAndArticleIdOrderByCreatedAtAsc(userId: UUID, articleId: String): List<ArticleHighlightEntity>
 
+    fun findByUserIdAndCreatedAtBetweenOrderByCreatedAtDesc(
+        userId: UUID,
+        from: Instant,
+        to: Instant,
+    ): List<ArticleHighlightEntity>
+
     interface NoteRow {
         val highlightId: UUID
         val articleId: String

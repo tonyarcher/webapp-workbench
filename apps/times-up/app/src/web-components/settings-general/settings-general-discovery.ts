@@ -40,6 +40,18 @@ export interface FinderResetHost extends DiscoveryHost {
     rdStatusError: boolean;
 }
 
+/** Open the finder with every finder row reset. */
+export function openDiscoverPanel(host: FinderResetHost & { discoverOpen: boolean }): void {
+    host.discoverOpen = true;
+    resetFinderState(host);
+}
+
+/** Close the finder, dropping anything found in it. */
+export function cancelDiscoverPanel(host: FinderResetHost & { discoverOpen: boolean }): void {
+    host.discoverOpen = false;
+    resetFinderState(host);
+}
+
 export function resetFinderState(host: FinderResetHost): void {
     host.discoverStatus = '';
     host.discovered = [];

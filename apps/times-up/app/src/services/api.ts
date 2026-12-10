@@ -10,7 +10,12 @@ export { highlightsApi } from './api/highlights/api-highlights';
 export { discoverApi } from './api/discover/api-discover';
 export type { CreateHighlightInput, UpdateHighlightInput } from './api/highlights/api-highlights';
 export { readingPageApi } from './api/reading/api-reading-page';
-export type { PublishPageInput, PublishPageResult, PublishedPageMine } from './api/reading/api-reading-page';
+export type {
+    PublishPageInput,
+    PublishPageResult,
+    PublishedPageMine,
+    WeeklyPicksResult,
+} from './api/reading/api-reading-page';
 export { syncApi } from './api/system/api-sync';
 export { opmlApi } from './api/feeds/api-opml';
 export { savedApi } from './api/boards/api-saved';

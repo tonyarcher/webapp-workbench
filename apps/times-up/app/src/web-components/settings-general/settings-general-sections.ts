@@ -10,12 +10,13 @@ import type {
     ScrapeCandidate,
     ScrapePreview,
 } from '../../services/api';
-import type { ExportFormat } from './settings-general-feeds';
+import { weeklyPicksForm } from './settings-general-feeds';
+import type { ExportFormat, WeeklyPicksUiState } from './settings-general-feeds';
 import '../scrape-preview/scrape-preview';
 import type { ReaderFont, ReaderLine, ReaderMode, ReaderSize, ReaderWidth } from '../../services/reading/reader-mode';
 import type { ShareTarget } from '../../services/export/share';
 import type { Theme } from '../../packages/core/theme';
-import { APP_COMMIT, APP_VERSION, BUILD_TIME, VERSION_HISTORY } from '../../generated/version-history';
+import { APP_COMMIT, APP_VERSION, BUILD_TIME } from '../../generated/version-history';
 import { discoverForm } from './settings-general-discovery';
 import { loadUsageCounts, usageFeatureLabel, USAGE_FEATURES, type UsageFeature } from '../../services/storage/usage';
 import { parseTrends } from '../../services/storage/trends';
@@ -24,6 +25,7 @@ import {
     button,
     checkboxField,
     el,
+    historyList,
     hint,
     section,
     selectField,
@@ -41,6 +43,7 @@ export interface SettingsGeneralSectionsHost {
     status: string;
     statusError: boolean;
     importReportText: string;
+    wk: WeeklyPicksUiState;
     mastodonHost: string;
     shareStatus: string;
     shareStatusError: boolean;
@@ -122,6 +125,10 @@ export interface SettingsGeneralSectionsHost {
     regenerateNewsletter: () => void;
     disableNewsletter: () => void;
     approveNewsletterSender: (id: string) => void;
+    loadWeeklyPicks: () => void;
+    enableWeeklyPicks: () => void;
+    disableWeeklyPicks: () => void;
+    regenerateWeeklyPicks: () => void;
     blockNewsletterSender: (id: string) => void;
 }
 
@@ -439,6 +446,7 @@ export function buildFeedsSection(host: SettingsGeneralSectionsHost): HTMLElemen
     root.append(feedActions(host), opmlFileInput(host));
     if (host.scrapeOpen) root.appendChild(scrapeForm(host));
     if (host.discoverOpen) root.appendChild(discoverForm(host));
+    root.appendChild(weeklyPicksForm(host));
     if (host.status) root.append(statusLine(host.status, host.statusError));
     if (host.importReportText) {
         const report = el('pre', 'import-report', host.importReportText);
@@ -446,19 +454,6 @@ export function buildFeedsSection(host: SettingsGeneralSectionsHost): HTMLElemen
         root.appendChild(report);
     }
     return root;
-}
-
-function historyList(): HTMLElement {
-    if (VERSION_HISTORY.length === 0) return hint('No version history available.');
-    const list = el('ul', 'history-list');
-    for (const entry of VERSION_HISTORY) {
-        const item = el('li', 'history-item');
-        const date = el('div', 'history-date', entry.date);
-        date.append(document.createTextNode(' '), el('span', 'history-id', entry.id));
-        item.append(date, el('div', 'history-summary', entry.summary));
-        list.append(item);
-    }
-    return list;
 }
 
 export function buildUsageSection(host: SettingsGeneralSectionsHost): HTMLElement {

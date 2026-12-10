@@ -41,6 +41,11 @@ export function cancelScrapePanel(host: ScrapeHost): void {
     host.scrapeBrowser = false;
 }
 
+/** Switch watched-page fetching between server and browser rendering. */
+export function toggleScrapeBrowserPanel(host: ScrapeHost, checked: boolean): void {
+    host.scrapeBrowser = checked;
+}
+
 /** Open the watched-page form with a clean status and candidate list. */
 export function openScrapePanel(host: ScrapeHost): void {
     host.scrapeOpen = true;

@@ -14,6 +14,37 @@ export function el<K extends keyof HTMLElementTagNameMap>(
     return node;
 }
 
+import { applyTheme, type Theme } from '../../packages/core/theme';
+
+/** Theme surface a click handler needs. */
+export interface ThemeHost {
+    theme: Theme;
+}
+
+/** Apply the theme named by the clicked control's data-theme, if any. */
+export function applyThemeClick(host: ThemeHost, event: Event): void {
+    const theme = (event.currentTarget as HTMLElement).dataset['theme'] as Theme | undefined;
+    if (!theme) return;
+    host.theme = theme;
+    applyTheme(theme);
+}
+
+import { VERSION_HISTORY } from '../../generated/version-history';
+
+/** Release history list for the About section. */
+export function historyList(): HTMLElement {
+    if (VERSION_HISTORY.length === 0) return hint('No version history available.');
+    const list = el('ul', 'history-list');
+    for (const entry of VERSION_HISTORY) {
+        const item = el('li', 'history-item');
+        const date = el('div', 'history-date', entry.date);
+        date.append(document.createTextNode(' '), el('span', 'history-id', entry.id));
+        item.append(date, el('div', 'history-summary', entry.summary));
+        list.append(item);
+    }
+    return list;
+}
+
 /**
  * Stable identity for a control, so a repaint can put keyboard focus back on
  * the same field. Labels are unique within the panel.
