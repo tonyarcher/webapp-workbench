@@ -24,15 +24,36 @@ private const val MAX_DISCOVERED = 8
 private const val EXPLICIT_CONFIDENCE = 0.9f
 private const val LINKED_CONFIDENCE = 0.6f
 
+private const val HFEED_CONFIDENCE = 0.85f
+
 /** Reads the feeds a page advertises through link tags or ordinary links. */
 object FeedDiscovery {
-    fun candidates(doc: Document, baseUrl: String): List<FeedCandidate> = doc
-        .select("link[rel~=(?i)alternate][href], a[href]")
-        .mapNotNull(::candidate)
-        .filter { it.url != baseUrl }
-        .distinctBy { it.url }
-        .sortedByDescending { it.confidence }
-        .take(MAX_DISCOVERED)
+    fun candidates(doc: Document, baseUrl: String): List<FeedCandidate> {
+        val linked = doc.select("link[rel~=(?i)alternate][href], a[href]")
+            .mapNotNull(::candidate)
+            .filter { it.url != baseUrl }
+        val hFeed = hFeedCandidate(doc, baseUrl)
+        val all = if (hFeed != null) linked + hFeed else linked
+        return all.distinctBy { it.url }
+            .sortedByDescending { it.confidence }
+            .take(MAX_DISCOVERED)
+    }
+
+    /** A Microformats2 h-feed is its own candidate: the page URL is the feed. */
+    private fun hFeedCandidate(doc: Document, baseUrl: String): FeedCandidate? {
+        val feed = doc.selectFirst(".h-feed") ?: return null
+        // Candidacy requires at least one extractable entry, matching confidence.
+        if (HFeedListExtractor().extract(doc, baseUrl).isEmpty()) return null
+        val name = feed.selectFirst(":scope > .p-name, .p-name")?.text()?.trim()?.ifEmpty { null }
+        val title = name ?: doc.title().ifBlank { URI(baseUrl).host }
+        return FeedCandidate(
+            url = baseUrl,
+            title = title,
+            type = "h-feed",
+            source = "microformats",
+            confidence = HFEED_CONFIDENCE,
+        )
+    }
 
     private fun candidate(element: org.jsoup.nodes.Element): FeedCandidate? {
         val type = element.attr("type").lowercase()

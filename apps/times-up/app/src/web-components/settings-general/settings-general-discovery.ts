@@ -93,7 +93,11 @@ export async function discoverSite(host: DiscoveryHost): Promise<void> {
 export async function subscribeToFeed(host: DiscoveryHost, feed: DiscoveredFeed): Promise<void> {
     host.discoverBusy = true;
     try {
-        await feedsApi.add(feed.url);
+        if (feed.type === 'h-feed') {
+            await sourcesApi.add(feed.url, 'strategy:h-feed');
+        } else {
+            await feedsApi.add(feed.url);
+        }
         await invalidateLibrary();
         host.status = `Following ${feed.title}.`;
         host.statusError = false;
