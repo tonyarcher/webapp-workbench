@@ -5,7 +5,9 @@ export default defineConfig({
     timeout: 30000,
     fullyParallel: true,
     retries: 0,
-    ...(process.env['PLAYWRIGHT_WORKERS'] ? { workers: Number(process.env['PLAYWRIGHT_WORKERS']) } : {}),
+    // Default cap: the scroll-budget spec measures long tasks, which
+    // false-fail when 11 workers oversubscribe the machine.
+    workers: Number(process.env['PLAYWRIGHT_WORKERS'] ?? 4),
     reporter: 'list',
     use: {
         baseURL: 'http://localhost:5202',
