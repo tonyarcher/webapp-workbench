@@ -98,7 +98,7 @@ data class FrontPageArticle(
     val excerpt: String,
 )
 
-/** One agent-composed section to persist. Titles and summaries are agent prose over cited corpus rows. */
+/** One agent-composed section to persist. Titles and summaries are agent prose over cited library rows. */
 data class PublishedSection(
     val title: String,
     val topic: String? = null,

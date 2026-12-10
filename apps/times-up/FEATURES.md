@@ -21,7 +21,7 @@ This document records shipped behavior. Open work is tracked in GitHub issues la
 
 | ID  | Shipped behavior                                                                                                         | Trace                                                                     |
 | --- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| K1  | Three briefing tiers (minute, five-minute, deep) assembled from cited corpus excerpts.                                   | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/143) |
+| K1  | Three briefing tiers (minute, five-minute, deep) assembled from cited library excerpts.                                  | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/143) |
 | K2  | Overnight deltas for new and growing topic clusters.                                                                     | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/144) |
 | K3  | Briefing sections drill down into source article rows.                                                                   | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/145) |
 | N1  | Extractive row highlights and why-this-row signals in the panel and detailed/headline lists.                             | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/146) |

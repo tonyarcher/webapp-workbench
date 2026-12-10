@@ -20,9 +20,9 @@ private const val RECENT_LIMIT = 20
 
 /**
  * Entity dossiers (M2): recurring authors and headline topics compiled
- * from the reader's subscribed corpus only. Mute hides an entity from the
+ * from the reader's subscribed library only. Mute hides an entity from the
  * index; forget additionally makes its dossier unavailable. No external
- * knowledge is consulted — every fact links back to corpus rows.
+ * knowledge is consulted — every fact links back to library rows.
  * Pure assembly helpers live in EntityDossierParts.kt.
  */
 @Service

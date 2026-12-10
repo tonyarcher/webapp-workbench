@@ -52,7 +52,7 @@ export function parseFacetResponse(value: unknown): FacetResponse | null {
     };
 }
 
-/** Facet counts for a free-text query over the reader's whole corpus. */
+/** Facet counts for a free-text query over the reader's whole library. */
 export class FacetsApi extends ApiDomain {
     async facets(query: string): Promise<FacetResponse | null> {
         const res = await this.get(`/articles/facets?q=${encodeURIComponent(query)}`);

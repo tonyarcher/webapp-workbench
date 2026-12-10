@@ -31,7 +31,7 @@ what the reader's servers will and will not let a client filter.
   mirrors.
 - **Effort.** `L`.
 - **First test.** Rule fixtures per scope: test-drive counts are exact
-  against a fixture corpus, a Mastodon mirror round-trips, a Lemmy rule is
+  against a fixture library, a Mastodon mirror round-trips, a Lemmy rule is
   labelled client-only, and undo restores hidden items.
 
 ## J2. Structural filters: media, language, and source quality

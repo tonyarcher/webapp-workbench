@@ -5,7 +5,7 @@ import { scheduleSettingsPush } from '../alerts/settings-push';
  * Reading depth for the article panel: how much assembled material to show
  * around the article. Skim = top key line + summary, body collapsed;
  * standard = all key lines + body; deep = standard plus the companion's
- * cited corpus context opened. Stored as one synced settings value:
+ * cited library context opened. Stored as one synced settings value:
  * a global default plus remembered per-folder defaults.
  */
 export type ReadingDepth = 'skim' | 'standard' | 'deep';

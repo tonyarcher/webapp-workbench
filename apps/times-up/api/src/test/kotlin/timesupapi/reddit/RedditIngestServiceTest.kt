@@ -37,6 +37,7 @@ class RedditIngestServiceTest {
         bodyStore,
         sync,
         testTransactionTemplate(),
+        mock(),
     )
     private val feed = FeedEntity(
         id = UUID.randomUUID(),

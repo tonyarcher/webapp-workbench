@@ -29,7 +29,7 @@ export interface SearchResult {
     feedTitle?: string | undefined;
 }
 
-export interface SearchCorpus {
+export interface SearchLibrary {
     articles: Article[];
     feeds: Feed[];
     folders?: Folder[] | undefined;
@@ -243,7 +243,7 @@ export interface SearchArticlesResult {
  * score desc then published desc then id. If there are only operators and no
  * text tokens, all operator-matching articles are returned (score 0, newest first).
  */
-export function searchArticlesWithMeta(query: string, corpus: SearchCorpus): SearchArticlesResult {
+export function searchArticlesWithMeta(query: string, library: SearchLibrary): SearchArticlesResult {
     const parsed = parseSearchInput(query);
     const { tokens, operators } = parsed;
     const hasOps =
@@ -258,13 +258,13 @@ export function searchArticlesWithMeta(query: string, corpus: SearchCorpus): Sea
         operators.isRead === true ||
         operators.minReadMinutes !== undefined;
     if (tokens.length === 0 && !hasOps) return { results: [], mutedHidden: 0 };
-    const feedById = new Map(corpus.feeds.map((f) => [f.id, f] as const));
-    const allowed = corpus.folderFeedIds === undefined ? null : new Set(corpus.folderFeedIds);
+    const feedById = new Map(library.feeds.map((f) => [f.id, f] as const));
+    const allowed = library.folderFeedIds === undefined ? null : new Set(library.folderFeedIds);
     const results: SearchResult[] = [];
-    for (const article of corpus.articles) {
+    for (const article of library.articles) {
         if (allowed && !allowed.has(article.feedId)) continue;
         const feed = feedById.get(article.feedId);
-        if (!matchesOperators(article, feed, corpus.folders, operators)) continue;
+        if (!matchesOperators(article, feed, library.folders, operators)) continue;
         const feedTitle = feed?.title;
         if (tokens.length === 0) {
             results.push({ article, score: 0, feedTitle });
@@ -295,7 +295,7 @@ export function searchArticlesWithMeta(query: string, corpus: SearchCorpus): Sea
             b.article.published - a.article.published ||
             (a.article.id < b.article.id ? -1 : a.article.id > b.article.id ? 1 : 0),
     );
-    const feedFolderLookup = Object.fromEntries(corpus.feeds.map((f) => [f.id, f.folderIds]));
+    const feedFolderLookup = Object.fromEntries(library.feeds.map((f) => [f.id, f.folderIds]));
     const muted = new Set(
         filterMutedArticles(
             results.map((r) => r.article),
@@ -308,8 +308,8 @@ export function searchArticlesWithMeta(query: string, corpus: SearchCorpus): Sea
 }
 
 /** Back-compat wrapper returning only visible results. */
-export function searchArticles(query: string, corpus: SearchCorpus): SearchResult[] {
-    return searchArticlesWithMeta(query, corpus).results;
+export function searchArticles(query: string, library: SearchLibrary): SearchResult[] {
+    return searchArticlesWithMeta(query, library).results;
 }
 
 export function loadRecentSearches(): string[] {

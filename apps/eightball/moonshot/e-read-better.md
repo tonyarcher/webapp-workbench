@@ -46,7 +46,7 @@ the server they happen to be visiting.
   sized images with shortcode alt text. Linkification never invents targets:
   a mention or hashtag becomes navigation only when the target resolves,
   otherwise it stays text. The security policy behind this renderer
-  (allow-list, scheme stripping, hostile corpus) is N1's; E2 owns how the
+  (allow-list, scheme stripping, hostile library) is N1's; E2 owns how the
   sanitized result reads.
 - **Half.** `client` and `shared`, where the renderer belongs with the
   shared component's embed and media utilities if a second consumer needs it.

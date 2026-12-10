@@ -7,7 +7,7 @@ import timesupapi.articles.ArticleEntity
 import java.time.Instant
 import java.util.UUID
 
-/** Corpus aggregations for entity dossiers (M2), kept out of ArticleRepo. */
+/** Library aggregations for entity dossiers (M2), kept out of ArticleRepo. */
 interface EntityArticleRepo : JpaRepository<ArticleEntity, String> {
     interface AuthorStats {
         val cnt: Long

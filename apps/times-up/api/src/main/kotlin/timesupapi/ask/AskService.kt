@@ -29,7 +29,7 @@ private const val MIN_TOKEN_CHARS = 3
 private data class Candidate(val row: ArticleListRow, val text: String, val localScore: Double)
 
 /**
- * Scoped ask-your-feeds: retrieve from the reader's own corpus, then let the
+ * Scoped ask-your-feeds: retrieve from the reader's own library, then let the
  * decision model select which retrieved excerpts answer the question. Every
  * result cites its source row with the verbatim excerpt; no prose is ever
  * generated. When the decision provider is unavailable the local token

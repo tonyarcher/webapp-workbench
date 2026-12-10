@@ -124,6 +124,10 @@ services:
             REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID:-}
             REDDIT_CLIENT_SECRET: ${REDDIT_CLIENT_SECRET:-}
             REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-}
+            # Silo mirror (metadata dual-write on ingest). Token shared with
+            # silo-api via SILO_TOKEN in deploy/.env; blank base disables it.
+            SILO_BASE_URL: ${SILO_BASE_URL:-}
+            SILO_TOKEN: ${SILO_TOKEN:-}
             # Server AI summarization (optional). Empty AI_PROVIDER disables the
             # /ai backend. Secrets stay in the untracked deploy/.env; compose only
             # passes them through at run, never into the image.

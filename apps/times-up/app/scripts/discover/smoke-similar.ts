@@ -31,7 +31,7 @@ const sameFeed = article('a2', 'f1', 'Unrelated hardware note', 'https://example
 const syndicated = article('a3', 'f3', 'Wire story', 'https://www.example.com/original?utm_source=wire');
 const syndicatedCopy = article('a4', 'f4', 'Another wire', 'https://example.com/original');
 const noise = article('a5', 'f5', 'Gardening advice', 'https://garden.example/news');
-const corpus = [target, wordMatch, sameFeed, syndicated, syndicatedCopy, noise];
+const library = [target, wordMatch, sameFeed, syndicated, syndicatedCopy, noise];
 const feeds = [
     feed('f1', 'Energy'),
     feed('f2', 'Policy'),
@@ -40,7 +40,7 @@ const feeds = [
     feed('f5', 'Home'),
 ];
 
-const results = similarArticles(target, corpus, feeds, { battery: 8, grid: 6 });
+const results = similarArticles(target, library, feeds, { battery: 8, grid: 6 });
 assert(results[0]?.article.id === 'a1', 'word overlap ranks related stories first');
 assert(
     results.some(

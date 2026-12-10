@@ -52,7 +52,7 @@ class EditionTieringTest {
     }
 
     @Test
-    fun `five orders excerpts by Jev score while deep keeps corpus order`() {
+    fun `five orders excerpts by Jev score while deep keeps library order`() {
         val sections = listOf(section("a", 9.0, 4))
         val candidates = sections[0].excerpts.take(3)
         val scores = mapOf(candidates[0] to 0.1, candidates[1] to 0.9, candidates[2] to 0.5)

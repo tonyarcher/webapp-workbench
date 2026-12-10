@@ -15,9 +15,9 @@ import kotlin.test.assertNotNull
 
 class ImportServiceTest {
     private fun assertSavedFeed(feedId: UUID) {
-        val captor = org.mockito.kotlin.argumentCaptor<Iterable<FeedEntity>>()
-        verify(feeds).saveAll(captor.capture())
-        val saved = captor.firstValue.first()
+        val captor = org.mockito.kotlin.argumentCaptor<FeedEntity>()
+        verify(em).persist(captor.capture())
+        val saved = captor.firstValue
         assertEquals(feedId, saved.id)
         assertEquals("rss", saved.sourceKind)
         assertNotNull(saved.addedAt)
@@ -39,7 +39,8 @@ class ImportServiceTest {
 
     private val feeds: FeedRepo = mock()
     private val articles: ArticleRepo = mock()
-    private val service = ImportService(feeds, articles)
+    private val em: jakarta.persistence.EntityManager = mock()
+    private val service = ImportService(feeds, articles, em)
 
     @Test
     fun appliesFeedsAndArticlesWithDefaults() {
@@ -107,7 +108,7 @@ class ImportServiceTest {
         val result = service.apply(ImportBody())
         assertEquals(0, result.feeds)
         assertEquals(0, result.articles)
-        verify(feeds).saveAll(any<Iterable<FeedEntity>>())
+        verify(em, org.mockito.kotlin.never()).persist(any<FeedEntity>())
         verify(articles).saveAll(any<Iterable<ArticleEntity>>())
     }
 }
