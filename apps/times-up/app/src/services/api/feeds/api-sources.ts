@@ -141,6 +141,40 @@ export interface AdminJobActionResult {
     ranCount?: number | null;
 }
 
+export interface AdminFeedOpsRow {
+    feedId: string;
+    title: string;
+    host: string;
+    lastFetchedAt: number | null;
+    lastError: string | null;
+    consecutiveFailures: number;
+    nextAttemptAt: number | null;
+    hasEtag: boolean;
+    hasLastModified: boolean;
+    paused: boolean;
+    movedToUrlPresent: boolean;
+    articleCount: number;
+}
+
+export interface AdminFeedOpsPage {
+    feeds: AdminFeedOpsRow[];
+}
+
+export interface AdminFeedSummary {
+    totalFeeds: number;
+    pausedCount: number;
+    failingCount: number;
+    movedCount: number;
+    stalest: AdminFeedOpsRow[];
+}
+
+export interface AdminBulkRemovePreview {
+    feedCount: number;
+    subscriptionCount: number;
+    articleCount: number;
+    confirmToken: string;
+}
+
 export interface AdminStorageResult {
     objectStoreEnabled: boolean;
     offloadEnabled: boolean;
@@ -293,6 +327,44 @@ export class SourcesApi extends ApiDomain {
 
     adminJobRunNow(jobId: string): Promise<AdminJobActionResult> {
         return this.post(`/admin/jobs/${jobId}/run-now`, {});
+    }
+
+    adminFeedOps(ids?: string[]): Promise<AdminFeedOpsPage> {
+        const query = ids && ids.length > 0 ? `?ids=${ids.map(encodeURIComponent).join(',')}` : '';
+        return this.get(`/admin/feeds/ops${query}`);
+    }
+
+    adminFeedSummary(limit?: number): Promise<AdminFeedSummary> {
+        const query = limit === undefined ? '' : `?limit=${limit}`;
+        return this.get(`/admin/feeds/ops/summary${query}`);
+    }
+
+    adminFeedPause(feedId: string): Promise<void> {
+        return this.post(`/admin/feeds/${feedId}/pause`, {});
+    }
+
+    adminFeedResume(feedId: string): Promise<void> {
+        return this.post(`/admin/feeds/${feedId}/resume`, {});
+    }
+
+    adminFeedRefetch(feedId: string): Promise<void> {
+        return this.post(`/admin/feeds/${feedId}/refetch`, {});
+    }
+
+    adminFeedMovedAccept(feedId: string): Promise<void> {
+        return this.post(`/admin/feeds/${feedId}/moved/accept`, {});
+    }
+
+    adminFeedMovedSkip(feedId: string): Promise<void> {
+        return this.post(`/admin/feeds/${feedId}/moved/skip`, {});
+    }
+
+    adminFeedsBulkPreview(ids: string[]): Promise<AdminBulkRemovePreview> {
+        return this.post('/admin/feeds/bulk-remove/preview', { ids });
+    }
+
+    adminFeedsBulkApply(ids: string[], confirmToken: string): Promise<void> {
+        return this.post('/admin/feeds/bulk-remove/apply', { ids, confirmToken });
     }
 
     adminStorageStatus(): Promise<AdminStorageResult> {
