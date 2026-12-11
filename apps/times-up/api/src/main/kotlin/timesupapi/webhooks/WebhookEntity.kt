@@ -24,7 +24,7 @@ class WebhookEntity(
     @Column(nullable = false)
     var events: String = "",
     @Column(name = "board_id")
-    var boardId: String? = null,
+    var boardId: UUID? = null,
     @Column(nullable = false)
     var enabled: Boolean = true,
     @Column(name = "created_at")

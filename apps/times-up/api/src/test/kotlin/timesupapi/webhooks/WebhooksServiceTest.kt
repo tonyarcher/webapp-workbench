@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import timesupapi.boards.BoardRepo
 import timesupapi.platform.ApiException
 import java.time.Instant
 import java.util.UUID
@@ -15,7 +16,8 @@ class WebhooksServiceTest {
     private val hooks: WebhookRepo = mock()
     private val deliveries: WebhookDeliveryRepo = mock()
     private val dispatcher: WebhookDispatcher = mock()
-    private val service = WebhooksService(hooks, deliveries)
+    private val boards: BoardRepo = mock()
+    private val service = WebhooksService(hooks, deliveries, boards)
     private val firing = WebhookFiringService(hooks, deliveries, dispatcher)
 
     private val uid: UUID = UUID.randomUUID()
@@ -39,6 +41,32 @@ class WebhooksServiceTest {
         )
         assertEquals("https://hooks.example.com/x", created.webhook.url)
         assertEquals(64, created.secret.length)
+    }
+
+    @Test
+    fun createRejectsInvalidOrUnownedBoardId() {
+        val badUuid = assertThrows(ApiException::class.java) {
+            service.create(
+                uid,
+                CreateWebhookBody(
+                    url = "https://hooks.example.com/x",
+                    events = listOf("board.entry_added"),
+                    boardId = "b1",
+                ),
+            )
+        }
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, badUuid.status)
+        val unowned = assertThrows(ApiException::class.java) {
+            service.create(
+                uid,
+                CreateWebhookBody(
+                    url = "https://hooks.example.com/x",
+                    events = listOf("board.entry_added"),
+                    boardId = UUID.randomUUID().toString(),
+                ),
+            )
+        }
+        assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, unowned.status)
     }
 
     @Test
