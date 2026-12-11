@@ -28,7 +28,7 @@ class ExcerptOffloadServiceTest {
 
     @Test
     fun storesTheFullExcerptAndKeepsABoundedHead() {
-        whenever(articles.excerptOffloadCandidates(any())).thenReturn(listOf(row()))
+        whenever(articles.excerptOffloadCandidates(any(), any())).thenReturn(listOf(row()))
         whenever(articles.markExcerptOffloaded(any(), any(), any(), any(), any())).thenReturn(1)
 
         service.runBatch()
@@ -41,26 +41,26 @@ class ExcerptOffloadServiceTest {
     fun disabledDoesNothing() {
         val off = ExcerptOffloadService(articles, client, BodyObjectStoreConfig(bucket = "b"))
         off.runBatch()
-        verify(articles, never()).excerptOffloadCandidates(any())
+        verify(articles, never()).excerptOffloadCandidates(any(), any())
     }
 
     @Test
     fun missingBucketDoesNothing() {
         val off = ExcerptOffloadService(articles, client, BodyObjectStoreConfig(excerptOffloadEnabled = true))
         off.runBatch()
-        verify(articles, never()).excerptOffloadCandidates(any())
+        verify(articles, never()).excerptOffloadCandidates(any(), any())
     }
 
     @Test
     fun stopPreventsRun() {
         service.stop()
         service.runBatch()
-        verify(articles, never()).excerptOffloadCandidates(any())
+        verify(articles, never()).excerptOffloadCandidates(any(), any())
     }
 
     @Test
     fun uploadFailureLeavesTheRowAlone() {
-        whenever(articles.excerptOffloadCandidates(any())).thenReturn(listOf(row()))
+        whenever(articles.excerptOffloadCandidates(any(), any())).thenReturn(listOf(row()))
         whenever(client.put(any(), any())).thenThrow(RuntimeException("boom"))
 
         service.runBatch()
@@ -70,7 +70,7 @@ class ExcerptOffloadServiceTest {
 
     @Test
     fun blankExcerptIsSkipped() {
-        whenever(articles.excerptOffloadCandidates(any())).thenReturn(listOf(row(text = "  ")))
+        whenever(articles.excerptOffloadCandidates(any(), any())).thenReturn(listOf(row(text = "  ")))
 
         service.runBatch()
 
@@ -107,7 +107,7 @@ class ExcerptOffloadServiceTest {
 
     @Test
     fun candidateFailureCountsAsNothingMoved() {
-        whenever(articles.excerptOffloadCandidates(any())).thenReturn(listOf(row()))
+        whenever(articles.excerptOffloadCandidates(any(), any())).thenReturn(listOf(row()))
         whenever(articles.markExcerptOffloaded(any(), any(), any(), any(), any())).thenReturn(0)
 
         service.runBatch()
@@ -117,7 +117,7 @@ class ExcerptOffloadServiceTest {
 
     @Test
     fun emptyBatchStopsEarly() {
-        whenever(articles.excerptOffloadCandidates(any())).thenReturn(emptyList())
+        whenever(articles.excerptOffloadCandidates(any(), any())).thenReturn(emptyList())
         service.runBatch()
         verify(client, never()).put(any(), any())
     }

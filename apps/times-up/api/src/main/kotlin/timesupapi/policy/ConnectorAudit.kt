@@ -38,4 +38,9 @@ class ConnectorAuditEntity(
 
 interface ConnectorAuditRepo : JpaRepository<ConnectorAuditEntity, UUID> {
     fun findByUserIdOrderByCreatedAtDesc(userId: UUID, pageable: Pageable): List<ConnectorAuditEntity>
+
+    @org.springframework.transaction.annotation.Transactional
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("delete from ConnectorAuditEntity a where a.createdAt < :cutoff")
+    fun deleteOlderThan(@org.springframework.data.repository.query.Param("cutoff") cutoff: java.time.Instant): Int
 }

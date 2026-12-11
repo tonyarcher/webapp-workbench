@@ -91,7 +91,7 @@ class AdminPruneServiceTest {
 
     @Test
     fun previewsAndAppliesExcerpts() {
-        whenever(articles.excerptOffloadCandidates(any<Pageable>())).thenReturn(
+        whenever(articles.excerptOffloadCandidates(any(), any<Pageable>())).thenReturn(
             listOf(FakeExcerptRow("a", "12345"), FakeExcerptRow("b", "123")),
         )
         val preview = service.previewExcerpts()
@@ -183,7 +183,7 @@ class AdminPruneServiceTest {
         whenever(bodies.offloadCandidates(any(), any<Pageable>())).thenReturn(
             listOf(FakeOffloadRow("a", null)) + List(999) { index -> FakeOffloadRow("b$index", "x") },
         )
-        whenever(articles.excerptOffloadCandidates(any<Pageable>())).thenReturn(
+        whenever(articles.excerptOffloadCandidates(any(), any<Pageable>())).thenReturn(
             List(1_000) { index -> FakeExcerptRow("e$index", "x") },
         )
         assertTrue(service.previewBodies().truncated)

@@ -256,12 +256,13 @@ interface ArticleRepo :
         """
         select a.id as id, a.excerpt as excerpt from ArticleEntity a
         where a.excerptKey is null
+          and a.fetchedAt >= :cutoff
           and a.excerpt is not null
           and length(a.excerpt) > 0
         order by a.fetchedAt asc
         """,
     )
-    fun excerptOffloadCandidates(page: Pageable): List<ExcerptRow>
+    fun excerptOffloadCandidates(cutoff: Instant, page: Pageable): List<ExcerptRow>
 
     /** Store the pointer and trim the local copy in one write, if the text did not change meanwhile. */
     @Modifying
