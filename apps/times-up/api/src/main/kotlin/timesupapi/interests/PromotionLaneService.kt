@@ -20,6 +20,7 @@ data class LaneRow(
     val sourceLabel: String? = null,
     val interestKey: String? = null,
     val interestLabel: String? = null,
+    val highlight: String? = null,
 )
 
 data class LaneResult(val builtAt: Long, val rows: List<LaneRow>)
@@ -40,6 +41,7 @@ class PromotionLaneService(
     private val mutes: MuteService,
     private val folderFeeds: FolderFeedRepo,
     private val importance: ImportanceService,
+    private val highlights: InterestHighlightService,
 ) {
     internal var clock: Clock = Clock.systemUTC()
     private val cache = mutableMapOf<String, LaneResult>()
@@ -153,6 +155,7 @@ class PromotionLaneService(
             else -> "matched interest"
         }
         val score = score(article, sourceLabel != null, now, since)
+        val highlight = highlightFor(article, matchedInterest)
         return LaneRow(
             article.id,
             article.title,
@@ -161,7 +164,15 @@ class PromotionLaneService(
             sourceLabel,
             matchedInterest?.key,
             matchedInterest?.label,
+            highlight,
         )
+    }
+
+    /** R9: extractive highlight from the article head text for the matched interest. */
+    private fun highlightFor(article: ArticleEntity, matched: InterestEntity?): String? {
+        if (matched == null) return null
+        val text = article.excerpt?.takeIf { it.isNotBlank() } ?: article.summary.orEmpty()
+        return highlights.extract(text, matched.label)
     }
 
     private fun score(article: ArticleEntity, fromSource: Boolean, now: Instant, since: Instant): Double {
