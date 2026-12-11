@@ -62,6 +62,8 @@ MAX_FILE_LINES = _configs_mod.MAX_FILE_LINES
 MAX_FILES_PER_FOLDER = _configs_mod.MAX_FILES_PER_FOLDER
 overfull_folders = _configs_mod.overfull_folders
 test_sleep_violations = _configs_mod.test_sleep_violations
+load_return_html_baseline = _configs_mod.load_return_html_baseline
+return_html_violations = _configs_mod.return_html_violations
 SOURCE_SUFFIXES = _configs_mod.SOURCE_SUFFIXES
 JSONC = _configs_mod.JSONC
 LINT_CONFIGS = _configs_mod.LINT_CONFIGS
@@ -222,6 +224,26 @@ def check_test_sleep(root: Path, sources: list[Path]) -> str | None:
     return None
 
 
+def check_return_html(root: Path, sources: list[Path]) -> str | None:
+    try:
+        baseline = load_return_html_baseline(root)
+    except (TypeError, ValueError) as error:
+        print(f"FAIL return-html-baseline ({error})")
+        return "return-html-baseline"
+    mismatched = return_html_violations(root, sources, baseline)
+    if mismatched:
+        print("FAIL return-html-baseline (return html differs from baseline)")
+        for path, count, allowed in mismatched:
+            if count > allowed:
+                print(f"  {count:5d} > {allowed:5d}  {path}")
+            else:
+                print(f"  baseline {allowed:5d} > actual {count:5d}  {path}")
+        print("  Convert returns to named locals and shrink the baseline.")
+        return "return-html-baseline"
+    print("PASS return-html-baseline (no file over its baseline)")
+    return None
+
+
 def check_oxlint_config(root: Path, sources: list[Path]) -> str | None:
     broken = lint_config_errors(root, sources)
     if broken:
@@ -242,6 +264,7 @@ def run_checks(
         check_max_lines(sources),
         check_max_files(root, sources),
         check_test_sleep(root, sources),
+        check_return_html(root, sources),
         check_oxlint_config(root, sources),
     ):
         if label is not None:

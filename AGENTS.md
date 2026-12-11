@@ -399,6 +399,9 @@ fetchers cannot send custom headers.
   the selected files and affected npm workspaces; they omit repo-wide secret and dependency
   scans. Do not run bare `python tools/verify.py` unless the user asks for a repository-wide
   scan. Tools come from the `ops-scripts` installers.
+- `verify.py` ratchets `return html` counts against `tools/return_html_baseline.json`:
+  no file may exceed its baseline. Convert returns to named locals and shrink the
+  baseline in the same change; never raise it.
 - A doc-rot guard runs with the script tests. It checks the claim shapes that rot most
   often here — a backticked path, an `npm run` script, a Gradle task, and an app or
   package count — against whatever derives each one, so a stale claim fails instead of
