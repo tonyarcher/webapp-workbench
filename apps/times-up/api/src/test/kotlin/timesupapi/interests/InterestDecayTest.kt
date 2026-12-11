@@ -20,7 +20,7 @@ class InterestDecayTest {
 
     private val userId = UUID.randomUUID()
     private val service: InterestService by lazy {
-        InterestService(repo, mock(), mock(), mock())
+        InterestService(repo, mock(), mock(), mock(), mock(), mock())
     }
 
     private fun row(weight: Double, daysAgo: Long): InterestEntity = InterestEntity(

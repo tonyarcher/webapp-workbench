@@ -21,7 +21,16 @@ class ImportanceServiceTest {
     lateinit var ai: AiService
 
     private val userId = UUID.randomUUID()
-    private val service by lazy { ImportanceService(ai) }
+
+    @Mock
+    lateinit var flags: InterestFlagsService
+
+    private val service by lazy { ImportanceService(ai, flags) }
+
+    @org.junit.jupiter.api.BeforeEach
+    fun stubDefaultFlags() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+    }
 
     private fun input(title: String = "Energy story") = ImportanceInput(
         articleId = "a1",
@@ -92,5 +101,20 @@ class ImportanceServiceTest {
         val scored = service.score(userId, listOf(bare)).single()
         assertEquals(0.0, scored.score, 1e-9)
         assertEquals(null, scored.matchedInterest)
+    }
+
+    @Test
+    fun `model budget exhaustion falls back without another model call`() {
+        stubAi("0.9")
+        whenever(flags.flags()).thenReturn(
+            InterestFlags(true, true, true, true, maxImportanceCallsPerDay = 1),
+        )
+        val first = service.score(userId, listOf(input())).single()
+        val secondInput = ImportanceInput("a2", "Cooking show", "recipes", listOf("Energy"))
+        val second = service.score(userId, listOf(secondInput)).single()
+
+        assertEquals(0.9, first.score, 1e-9)
+        assertEquals(0.0, second.score, 1e-9)
+        verify(ai, times(1)).summarize(eq(userId), anyOrNull(), any(), eq(SummaryLength.BRIEF))
     }
 }

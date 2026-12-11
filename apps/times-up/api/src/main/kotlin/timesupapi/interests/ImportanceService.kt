@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service
 import timesupapi.ai.AiService
 import timesupapi.ai.SummaryLength
 import java.security.MessageDigest
+import java.time.Clock
 import java.util.UUID
 
 private const val FRACTION_TOP = 10.0
@@ -15,12 +16,20 @@ data class ImportanceInput(val articleId: String, val title: String, val excerpt
 data class ImportanceResult(val articleId: String, val score: Double, val matchedInterest: String?)
 
 @Service
-class ImportanceService(private val ai: AiService) {
+class ImportanceService(private val ai: AiService, private val flags: InterestFlagsService) {
+    internal var clock: Clock = Clock.systemUTC()
+
     // Global fingerprint cache (article + interest set, not per-user): a hit
     // shares one model call across users and skips per-user AI accounting.
     // Unbounded by design at this scale; the lane calls it at most `limit`
     // rows per user-day and fingerprints repeat across days.
     private val cache = mutableMapOf<String, ImportanceResult>()
+
+    // R18 model-call budget: actual summarize invocations per UTC day.
+    // Cache hits are free; over-budget inputs take the deterministic
+    // fallback. Guarded by score()'s synchronization.
+    private var callDay: String? = null
+    private var callsToday = 0
 
     /** Fingerprint cache is instance state; lane builds may overlap per user. */
     @Synchronized
@@ -41,6 +50,7 @@ class ImportanceService(private val ai: AiService) {
     }
 
     private fun scoreOne(userId: UUID, inp: ImportanceInput): ImportanceResult {
+        if (!tryConsumeCall()) return fallback(inp)
         val joined = inp.interests.joinToString(", ")
         val prompt = buildPrompt(joined, inp)
         return try {
@@ -52,12 +62,30 @@ class ImportanceService(private val ai: AiService) {
             }
             ImportanceResult(inp.articleId, score, matched)
         } catch (_: Exception) {
-            val hay = (inp.title + " " + inp.excerpt).lowercase()
-            val hits = inp.interests.count { hay.contains(it.lowercase()) }
-            val score = if (inp.interests.isEmpty()) 0.0 else hits.toDouble() / inp.interests.size
-            val matched = inp.interests.firstOrNull { hay.contains(it.lowercase()) }
-            ImportanceResult(inp.articleId, score, matched)
+            fallback(inp)
         }
+    }
+
+    /** Deterministic interest-hit scoring used on model failure or budget exhaustion. */
+    private fun fallback(inp: ImportanceInput): ImportanceResult {
+        val hay = (inp.title + " " + inp.excerpt).lowercase()
+        val hits = inp.interests.count { hay.contains(it.lowercase()) }
+        val score = if (inp.interests.isEmpty()) 0.0 else hits.toDouble() / inp.interests.size
+        val matched = inp.interests.firstOrNull { hay.contains(it.lowercase()) }
+        return ImportanceResult(inp.articleId, score, matched)
+    }
+
+    /** Consume one model call from today's budget; 0 budget means unlimited. */
+    private fun tryConsumeCall(): Boolean {
+        val today = clock.instant().toString().take(10)
+        if (today != callDay) {
+            callDay = today
+            callsToday = 0
+        }
+        val budget = flags.flags().maxImportanceCallsPerDay
+        if (budget > 0 && callsToday >= budget) return false
+        callsToday++
+        return true
     }
 
     private fun buildPrompt(joined: String, inp: ImportanceInput): String {
