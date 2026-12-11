@@ -161,6 +161,17 @@ export function buildWebPush(host: NotificationsHost): HTMLElement {
     return root;
 }
 
+/** Manual install instructions for browsers without a native prompt (iOS Safari, Firefox). */
+export function installHintText(): string {
+    const agent = navigator.userAgent;
+    // iPadOS reports a Macintosh desktop UA; touch points disambiguate it.
+    const iosLike = /iphone|ipad|ipod/i.test(agent) || (/macintosh/i.test(agent) && navigator.maxTouchPoints > 1);
+    if (iosLike) {
+        return 'Install from your browser menu when available: on iPhone and iPad, tap Share, then Add to Home Screen.';
+    }
+    return 'Install from your browser menu when available: use the install icon in the address bar or the Install app menu entry. Installed apps launch offline.';
+}
+
 /** Install state and the count-only app-icon badge. */
 export function buildBrowserSurfaces(host: NotificationsHost): HTMLElement {
     const root = el('div', 'browser-surfaces');
@@ -178,7 +189,7 @@ export function buildBrowserSurfaces(host: NotificationsHost): HTMLElement {
         setFocusKey(install, 'button:install');
         root.append(install, hint('Install for a standalone window and offline launch. No store or account required.'));
     } else {
-        root.append(hint('Install from your browser menu when available. Installed apps launch offline.'));
+        root.append(hint(installHintText()));
     }
     return root;
 }

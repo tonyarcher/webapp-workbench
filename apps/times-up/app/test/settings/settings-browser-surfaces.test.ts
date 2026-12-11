@@ -6,6 +6,7 @@ import '../../src/web-components/settings/general-view';
 import type { GeneralView } from '../../src/web-components/settings/general-view';
 import { badgeEnabled, saveBadgeEnabled } from '../../src/services/alerts/app-badge';
 import { captureInstallPrompt } from '../../src/services/platform/pwa-install';
+import { installHintText } from '../../src/web-components/settings/notifications';
 
 captureInstallPrompt();
 
@@ -90,5 +91,29 @@ describe('settings browser surfaces', () => {
             (button) => button.textContent,
         );
         expect(labels.some((label) => label?.includes('Install Times Up'))).to.equal(false);
+    });
+});
+function stubUserAgent(agent: string): void {
+    Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => agent });
+}
+
+describe('manual install hint', () => {
+    const originalUserAgent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
+
+    afterEach(() => {
+        if (originalUserAgent) {
+            Object.defineProperty(navigator, 'userAgent', originalUserAgent);
+        } else {
+            delete (navigator as { userAgent?: unknown }).userAgent;
+        }
+    });
+    it('gives iOS home-screen steps on iPhone Safari', () => {
+        stubUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15');
+        expect(installHintText()).to.include('Add to Home Screen');
+    });
+
+    it('points desktop browsers at the address-bar install icon', () => {
+        stubUserAgent('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0');
+        expect(installHintText()).to.include('install icon in the address bar');
     });
 });
