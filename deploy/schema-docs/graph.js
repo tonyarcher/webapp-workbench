@@ -9,6 +9,17 @@ const HEAD_H = 26;
 const LINE_H = 15;
 const PAD = 10;
 const ROW_GAP = 16;
+const FOCUS_STROKE = 3;
+const EDGE_STROKE = 2;
+const TITLE_DY = 18;
+const COL_DROP = 4;
+const LABEL_DY = 3;
+const MAX_SCALE = 3;
+const MIN_SCALE = 0.25;
+const ZOOM_STEP = 1.25;
+const WHEEL_IN = 1.1;
+const WHEEL_OUT = 0.9;
+const MAX_DEPTH = 8;
 
 const data = JSON.parse(document.getElementById('graph-data').textContent);
 const tables = new Map(Object.entries(data.tables));
@@ -105,7 +116,7 @@ function drawBox(group, name, at, isFocus) {
             rx: 6,
             fill: '#23272f',
             stroke,
-            'stroke-width': isFocus ? 3 : 2,
+            'stroke-width': isFocus ? FOCUS_STROKE : EDGE_STROKE,
         }),
     );
     group.appendChild(
@@ -113,7 +124,7 @@ function drawBox(group, name, at, isFocus) {
             'text',
             {
                 x: at.x + PAD,
-                y: at.y + 18,
+                y: at.y + TITLE_DY,
                 fill: '#e8eaed',
                 'font-size': 13,
                 'font-weight': 'bold',
@@ -128,7 +139,7 @@ function drawBox(group, name, at, isFocus) {
                 'text',
                 {
                     x: at.x + PAD,
-                    y: at.y + HEAD_H + PAD + (i + 1) * LINE_H - 4,
+                    y: at.y + HEAD_H + PAD + (i + 1) * LINE_H - COL_DROP,
                     fill: '#c9d1d9',
                     'font-size': 11,
                 },
@@ -174,7 +185,7 @@ function drawEdges(pos) {
                 'text',
                 {
                     x: mid,
-                    y: Math.min(y1, y2) - 3,
+                    y: Math.min(y1, y2) - LABEL_DY,
                     fill: '#9aa3b2',
                     'font-size': 10,
                     'text-anchor': 'middle',
@@ -211,11 +222,11 @@ function setFocus(name) {
 }
 
 document.getElementById('zoom-in').addEventListener('click', () => {
-    scale = Math.min(3, scale * 1.25);
+    scale = Math.min(MAX_SCALE, scale * ZOOM_STEP);
     render();
 });
 document.getElementById('zoom-out').addEventListener('click', () => {
-    scale = Math.max(0.25, scale / 1.25);
+    scale = Math.max(MIN_SCALE, scale / ZOOM_STEP);
     render();
 });
 document.getElementById('zoom-reset').addEventListener('click', () => {
@@ -224,7 +235,7 @@ document.getElementById('zoom-reset').addEventListener('click', () => {
     viewport.scrollTo({ left: 0, top: 0 });
 });
 document.getElementById('depth-in').addEventListener('click', () => {
-    depth = Math.min(8, depth + 1);
+    depth = Math.min(MAX_DEPTH, depth + 1);
     render();
 });
 document.getElementById('depth-out').addEventListener('click', () => {
@@ -236,7 +247,8 @@ viewport.addEventListener(
     (event) => {
         if (!event.ctrlKey && !event.metaKey) return;
         event.preventDefault();
-        scale = Math.min(3, Math.max(0.25, scale * (event.deltaY < 0 ? 1.1 : 0.9)));
+        const factor = event.deltaY < 0 ? WHEEL_IN : WHEEL_OUT;
+        scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * factor));
         render();
     },
     { passive: false },

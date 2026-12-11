@@ -153,3 +153,5 @@ deploy/schema-docs/**
 !deploy/schema-docs/Dockerfile
 !deploy/schema-docs/run.py
 !deploy/schema-docs/render.py
+!deploy/schema-docs/graph.js
+!deploy/schema-docs/graphview.py
