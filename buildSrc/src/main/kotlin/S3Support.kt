@@ -311,17 +311,19 @@ fun Project.s3Apps(env: Map<String, String>, only: Set<String>? = null): List<S3
  * One proxying `location` block: the match pattern, the upstream, the rewrite
  * that maps the public path onto it, and any `add_header` lines.
  */
-private fun proxyLocation(
+internal fun proxyLocation(
     match: String,
     varName: String,
     upstream: String,
     rewrite: String,
     headers: List<String>,
+    extra: List<String> = emptyList(),
 ): List<String> = buildList {
     add("    location $match {")
     add("        set \$$varName $upstream;")
     add("        rewrite $rewrite break;")
     add("        proxy_pass \$$varName;")
+    extra.forEach { add("        $it") }
     add("        proxy_http_version 1.1;")
     add("        proxy_set_header Host \$host;")
     add("        proxy_set_header X-Real-IP \$remote_addr;")

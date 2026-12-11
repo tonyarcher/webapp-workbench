@@ -235,5 +235,6 @@ server {
         client_max_body_size 512m;
     }
     @@APP_LOCATIONS@@
+    @@SCHEMA_DOCS@@
 }
 @@ASSET_SERVER@@

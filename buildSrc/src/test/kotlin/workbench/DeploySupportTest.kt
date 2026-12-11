@@ -5,6 +5,30 @@ import kotlin.test.assertEquals
 
 class DeploySupportTest {
     @Test
+    fun schemaDocsAutoRunNeedsBucketAndApiService() {
+        val bucket = mapOf("S3_BUCKET" to "b")
+        val apis = setOf("user-api")
+        assertEquals(false, schemaDocsAutoRun(listOf("user-api"), apis, emptyMap()))
+        assertEquals(false, schemaDocsAutoRun(listOf("user-api"), apis, bucket + ("SCHEMA_DOCS_AUTO" to "0")))
+        assertEquals(true, schemaDocsAutoRun(listOf("user-api"), apis, bucket))
+        assertEquals(true, schemaDocsAutoRun(emptyList(), apis, bucket))
+        assertEquals(false, schemaDocsAutoRun(listOf("football"), apis, bucket))
+    }
+
+    @Test
+    fun schemaDocsEndpointRewritesLoopbackToTheComposeNetwork() {
+        assertEquals(
+            "http://seaweedfs:8333",
+            schemaDocsEndpoint(mapOf("S3_ENDPOINT" to "http://127.0.0.1:9000")),
+        )
+        assertEquals(
+            "https://s3.example.com",
+            schemaDocsEndpoint(mapOf("S3_ENDPOINT" to "https://s3.example.com")),
+        )
+        assertEquals("", schemaDocsEndpoint(emptyMap()))
+    }
+
+    @Test
     fun dotenvLineStripsABomSoTheFirstKeySurvives() {
         // PowerShell's Set-Content writes a UTF-8 BOM. Without stripping it the
         // first key parses as "\uFEFFPUBLIC_ORIGIN" and vanishes, which left

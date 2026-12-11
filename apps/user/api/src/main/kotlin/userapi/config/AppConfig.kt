@@ -6,11 +6,13 @@ import org.springframework.context.annotation.Configuration
 import userapi.Settings
 import userapi.accounts.AccountServices
 import userapi.accounts.AccountStore
+import userapi.accounts.AppAccessStore
 import userapi.accounts.FediverseClient
 import userapi.accounts.FediverseService
 import userapi.accounts.FediverseStore
 import userapi.accounts.JdkFediverseClient
 import userapi.accounts.JpaAccountStore
+import userapi.accounts.JpaAppAccessStore
 import userapi.accounts.JpaChallengeStore
 import userapi.accounts.JpaFediverseStore
 import userapi.accounts.JpaOAuthStore
@@ -30,6 +32,7 @@ import userapi.db.dataSource
 import userapi.db.ensureDatabase
 import userapi.http.RateLimitCounter
 import userapi.http.RateLimiter
+import userapi.persist.AppAccessRepo
 import userapi.persist.AuthCodeRepo
 import userapi.persist.BackupCodeRepo
 import userapi.persist.FediverseIdentityRepo
@@ -86,6 +89,10 @@ class StoreConfig {
         JpaAccountStore(userRepo, sessionRepo)
 
     @Bean
+    fun appAccessStore(appAccessRepo: AppAccessRepo, userRepo: UserRepo): AppAccessStore =
+        JpaAppAccessStore(appAccessRepo, userRepo)
+
+    @Bean
     fun totpStore(userRepo: UserRepo, challengeRepo: LoginChallengeRepo, backupRepo: BackupCodeRepo): TotpStore =
         JpaTotpStore(userRepo, challengeRepo, backupRepo)
 
@@ -123,6 +130,7 @@ class StoreConfig {
     @Bean
     fun accountServices(
         accountStore: AccountStore,
+        appAccessStore: AppAccessStore,
         totpStore: TotpStore,
         passkeyService: PasskeyService,
         oauthService: OAuthService,
@@ -139,6 +147,7 @@ class StoreConfig {
         passkeys = passkeyService,
         oauth = oauthService,
         fediverse = fediverse,
+        appAccess = appAccessStore,
     )
 }
 

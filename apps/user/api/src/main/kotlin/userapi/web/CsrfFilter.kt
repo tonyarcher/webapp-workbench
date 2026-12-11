@@ -18,8 +18,19 @@ class CsrfFilter(private val mapper: ObjectMapper) : OncePerRequestFilter() {
         chain.doFilter(request, response)
     }
 
-    private fun needsCsrf(request: HttpServletRequest): Boolean =
-        request.method == "POST" && request.requestURI != "/oauth/token"
+    /**
+     * POSTs always need the pair. Other mutating methods need it under /admin/
+     * only: the MCP client routes (DELETE/PATCH) predate this rule and their
+     * browser caller sends the token on POST alone, so widening further waits
+     * on that client. The admin surface is new and its caller already sends
+     * the header on every mutation.
+     */
+    private fun needsCsrf(request: HttpServletRequest): Boolean {
+        if (request.requestURI == "/oauth/token") return false
+        if (request.method == "POST") return true
+        val mutating = request.method == "DELETE" || request.method == "PUT" || request.method == "PATCH"
+        return mutating && request.requestURI.startsWith("/admin/")
+    }
 
     private fun csrfOk(request: HttpServletRequest): Boolean {
         val cookie = request.cookieValue(CSRF_COOKIE).orEmpty()

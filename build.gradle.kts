@@ -47,6 +47,7 @@ import workbench.publishAppAssets
 import workbench.requireBuiltAssetsFitBase
 import workbench.resolveDockerHost
 import workbench.runProcess
+import workbench.runSchemaDocsAfterDeploy
 import workbench.s3Apps
 import workbench.selectedApps
 
@@ -310,6 +311,12 @@ tasks.register("deploy") {
                     if (missingCode != 0) error("docker compose failed with code $missingCode")
                 }
             }
+        }
+        // Docs track migrations: after an API deploy, regenerate the schema
+        // pages so a Flyway update is reflected at /schemas/ without a manual
+        // run. Derived view: failures warn, never fail the deploy.
+        if (!skipBuild && !deployHas("build-only")) {
+            runSchemaDocsAfterDeploy(services, env, seedEnv)
         }
     }
 }
