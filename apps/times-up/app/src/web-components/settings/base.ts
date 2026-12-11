@@ -19,6 +19,7 @@ import {
     freshAdminStorageState,
     type AdminStorageUiState,
 } from './sections/settings-section-admin-storage';
+import { ensureJobsProbed, freshAdminJobsState, type AdminJobsUiState } from './forms/settings-section-admin-jobs';
 import { SETTINGS_SECTIONS, type PanelHost } from './sections';
 import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
 import { loadUsageEnabled, recordUsage } from '../../services/storage/usage';
@@ -69,6 +70,7 @@ export abstract class PanelBase extends HTMLElement {
     declare wk: WeeklyPicksUiState;
     declare sp: SourcePolicyUiState;
     declare admin: AdminStorageUiState;
+    declare jobs: AdminJobsUiState;
     declare mastodonHost: string;
     declare shareStatus: string;
     declare shareStatusError: boolean;
@@ -142,6 +144,7 @@ export abstract class PanelBase extends HTMLElement {
         defineReactive(this, 'wk', freshWeeklyPicksState());
         defineReactive(this, 'sp', freshSourcePolicyState());
         defineReactive(this, 'admin', freshAdminStorageState());
+        defineReactive(this, 'jobs', freshAdminJobsState());
         defineReactive(this, 'mastodonHost', '');
         defineReactive(this, 'shareStatus', '');
         defineReactive(this, 'shareStatusError', false);
@@ -252,6 +255,7 @@ export abstract class PanelBase extends HTMLElement {
         this.captureDrafts();
         const host = this as unknown as PanelHost;
         ensureAdminProbed(host);
+        ensureJobsProbed(host);
         this.bodyEl.replaceChildren(
             ...SETTINGS_SECTIONS.filter((section) => section.isVisible(host)).map((section) => section.build(host)),
         );

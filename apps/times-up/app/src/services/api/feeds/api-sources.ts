@@ -118,6 +118,29 @@ export interface AdminPruneApplyResult {
     detail: string;
 }
 
+export interface AdminJobStatus {
+    jobId: string;
+    label: string;
+    schedule: string;
+    state: string;
+    lastFinishedAt: number | null;
+    lastDurationMs: number | null;
+    lastError: string | null;
+    consecutiveFailures: number;
+    paused: boolean;
+    runNowAvailable: boolean;
+}
+
+export interface AdminJobsResult {
+    jobs: AdminJobStatus[];
+}
+
+export interface AdminJobActionResult {
+    jobId: string;
+    paused?: boolean | null;
+    ranCount?: number | null;
+}
+
 export interface AdminStorageResult {
     objectStoreEnabled: boolean;
     offloadEnabled: boolean;
@@ -254,6 +277,22 @@ export class SourcesApi extends ApiDomain {
 
     adminPruneApply(action: string): Promise<AdminPruneApplyResult> {
         return this.post(`/admin/storage/prune/${action}/apply`, {});
+    }
+
+    adminJobs(): Promise<AdminJobsResult> {
+        return this.get('/admin/jobs');
+    }
+
+    adminJobPause(jobId: string): Promise<AdminJobActionResult> {
+        return this.post(`/admin/jobs/${jobId}/pause`, {});
+    }
+
+    adminJobResume(jobId: string): Promise<AdminJobActionResult> {
+        return this.post(`/admin/jobs/${jobId}/resume`, {});
+    }
+
+    adminJobRunNow(jobId: string): Promise<AdminJobActionResult> {
+        return this.post(`/admin/jobs/${jobId}/run-now`, {});
     }
 
     adminStorageStatus(): Promise<AdminStorageResult> {
