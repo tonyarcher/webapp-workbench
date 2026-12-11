@@ -4,6 +4,9 @@ import { button, el, statusLine } from '../dom';
 import type { PanelHost } from '../sections';
 import { SettingsSectionBase } from '../dom';
 
+/** user-api answers 404 (not 403) for a non-admin caller; see AdminJobsHost. */
+const HTTP_NOT_FOUND = 404;
+
 /** Admin jobs panel state (operator accounts only). */
 export interface AdminJobsUiState {
     checked: boolean;
@@ -54,7 +57,7 @@ async function reloadJobsData(host: AdminJobsHost): Promise<string | null> {
         host.jobs.isAdmin = true;
         return null;
     } catch (err) {
-        if (err instanceof HttpStatusError && err.status === 404) {
+        if (err instanceof HttpStatusError && err.status === HTTP_NOT_FOUND) {
             host.jobs.checked = true;
             host.jobs.isAdmin = false;
             return null;
