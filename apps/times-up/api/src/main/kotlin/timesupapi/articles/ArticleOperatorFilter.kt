@@ -25,6 +25,7 @@ internal fun operatorPredicates(
         addAll(folderPredicates(ops, userId, root, query, cb))
         addAll(flagPredicates(ops, userId, root, query, cb))
         addAll(topicPredicates(ops, root, query, cb))
+        addAll(interestPredicates(ops, userId, root, query, cb))
         addAll(lengthPredicates(ops, root, cb))
     }
 }
