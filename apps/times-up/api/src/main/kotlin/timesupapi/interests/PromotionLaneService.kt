@@ -11,6 +11,7 @@ import java.util.Locale
 import java.util.UUID
 
 private const val NANOS_PER_MILLI = 1_000_000L
+private const val GENERAL_PERSPECTIVE = "general"
 
 data class LaneRow(
     val articleId: String,
@@ -42,6 +43,7 @@ class PromotionLaneService(
     private val folderFeeds: FolderFeedRepo,
     private val importance: ImportanceService,
     private val highlights: InterestHighlightService,
+    private val coverage: CoverageGuard,
 ) {
     internal var clock: Clock = Clock.systemUTC()
     private val cache = mutableMapOf<String, LaneResult>()
@@ -86,29 +88,24 @@ class PromotionLaneService(
         since: Instant,
         limit: Int,
     ): List<LaneRow> {
-        val perSource = mutableMapOf<String, Int>()
         val articleRows = articles.findAllById(candidates.ids)
         val folders = folderFeeds.findByFeedIdIn(articleRows.map { it.feedId }.distinct())
             .groupBy({ it.feedId }, { it.folderId })
             .mapValues { (_, ids) -> ids.toSet() }
-        val ranked = articleRows.asSequence()
+        val rows = articleRows.asSequence()
             .filter { article -> !isMuted(userId, article, folders[article.feedId].orEmpty()) }
             .sortedByDescending { it.publishedAt }
             .mapNotNull { laneRow(it, candidates, now, since) }
-            .filter { row ->
-                val label = row.sourceLabel ?: return@filter true
-                val count = perSource[label] ?: 0
-                if (count >= MAX_PER_SOURCE) {
-                    false
-                } else {
-                    perSource[label] = count + 1
-                    true
-                }
-            }
-            .sortedByDescending { it.score }
-            .take(limit.coerceAtLeast(0))
             .toList()
-        return withImportance(userId, ranked, articleRows, candidates.interests.map { it.label })
+        val articlesById = articleRows.associateBy { it.id }
+        val items = rows.map { row -> toGuarded(row, articlesById[row.articleId]) }
+        val keptIds = coverage
+            .apply(items, MAX_PER_SOURCE, MAX_PER_HOST_FAMILY, MAX_PER_PERSPECTIVE, limit.coerceAtLeast(0))
+            .kept
+            .map { it.id }
+            .toSet()
+        val kept = rows.filter { it.articleId in keptIds }
+        return withImportance(userId, kept, articleRows, candidates.interests.map { it.label })
     }
 
     /**
@@ -193,6 +190,13 @@ class PromotionLaneService(
     private companion object {
         const val MAX_CANDIDATES = 200
         const val MAX_PER_SOURCE = 3
+
+        // Heuristic caps for a ~20-row lane: at most five rows per host family
+        // keeps one domain from filling the lane. Perspective has no signal
+        // on articles yet (R11 scope is source/host), so its cap is reserved
+        // unlimited rather than guessed from the matched interest.
+        const val MAX_PER_HOST_FAMILY = 5
+        const val MAX_PER_PERSPECTIVE = Int.MAX_VALUE
         const val HOT_SCALE = 10_000.0
         const val HOT_WEIGHT = 0.1
         const val SOURCE_WEIGHT = 0.2
@@ -202,3 +206,25 @@ class PromotionLaneService(
 }
 
 private fun elapsedMillis(started: Long): Long = (System.nanoTime() - started) / NANOS_PER_MILLI
+
+/**
+ * R11 coverage keying: source is the followed-source label, falling
+ * back to the article feed then domain; perspective is the matched
+ * interest (the viewpoint the row was promoted for), else the source
+ * label, else general. Heuristics by design — no perspective data
+ * exists on articles.
+ */
+private fun toGuarded(row: LaneRow, article: ArticleEntity?): GuardedItem = GuardedItem(
+    id = row.articleId,
+    source = row.sourceLabel ?: article?.feedId?.toString() ?: article?.domain ?: row.articleId,
+    hostFamily = hostFamily(article?.domain, article?.feedId?.toString() ?: row.articleId),
+    perspective = row.interestLabel ?: row.sourceLabel ?: GENERAL_PERSPECTIVE,
+    score = row.score,
+)
+
+/** Last two domain labels (www stripped); co.uk-style suffixes over-merge, accepted heuristic. Blank domain falls back to the feed so unrelated feeds never share a family. */
+private fun hostFamily(domain: String?, feedKey: String): String {
+    val host = domain?.trim()?.lowercase()?.removePrefix("www.").orEmpty()
+    if (host.isEmpty()) return feedKey
+    return host.split('.').takeLast(2).joinToString(".")
+}
