@@ -1,7 +1,9 @@
 package timesupapi.interests
 
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import timesupapi.platform.ApiException
 import java.security.MessageDigest
 import java.time.Clock
 import java.time.Instant
@@ -16,6 +18,8 @@ class InterestService(
     private val sourceService: SourceService,
     private val batches: ImportBatchService,
     private val importJob: InterestImportJob,
+    private val flags: InterestFlagsService,
+    private val batchRepo: ImportBatchRepo,
 ) {
     internal var clock: Clock = Clock.systemUTC()
 
@@ -36,6 +40,7 @@ class InterestService(
             existing.id?.let(importJob::enqueue)
             return preview.copy(batchId = existing.id)
         }
+        requireImportBudget(userId)
         val (_, topicLabels) = FollowImportParser.parse(topics)
         val (_, sourceLabels) = FollowImportParser.parse(sources)
         val batch = batches.start(userId, preview.fingerprint, topicLabels.size + sourceLabels.size, topics, sources)
@@ -70,6 +75,23 @@ class InterestService(
             updated++
         }
         return updated
+    }
+
+    /** R18: refuse new imports past the per-day budget (resumes of an
+     *  existing batch return earlier and never reach this check). */
+    private fun requireImportBudget(userId: UUID) {
+        val budget = flags.flags().maxImportsPerDay
+        if (budget <= 0) return
+        if (importsToday(userId) >= budget) {
+            throw ApiException(HttpStatus.TOO_MANY_REQUESTS, "daily import budget reached")
+        }
+    }
+
+    /** Batches started today (UTC) for the R18 import budget. */
+    private fun importsToday(userId: UUID): Long {
+        val startOfDay = clock.instant().atZone(java.time.ZoneOffset.UTC).toLocalDate()
+            .atStartOfDay(java.time.ZoneOffset.UTC).toInstant()
+        return batchRepo.countByUserIdAndCreatedAtAfter(userId, startOfDay)
     }
 
     private fun sha256(s: String): String {
