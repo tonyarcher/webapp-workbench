@@ -49,6 +49,13 @@ class SchemaDocsTest {
     }
 
     @Test
+    fun schemaDocsTokenAllowsTheGraphScriptOnly() {
+        val block = schemaDocsToken(mapOf("S3_BUCKET" to "bucket"))
+        assertTrue(block.contains("script-src 'self';"), block)
+        assertFalse(block.contains("script-src 'unsafe-inline'"), block)
+    }
+
+    @Test
     fun schemaDocsTokenOmitsPrefixWhenUnset() {
         val block = schemaDocsToken(mapOf("S3_BUCKET" to "bucket"))
         assertTrue(block.contains("/bucket/schema-docs/index.html"), block)

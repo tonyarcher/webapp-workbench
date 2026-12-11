@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import html
+import json
 from typing import Any
 
 STYLE = """
@@ -37,6 +38,10 @@ pre { background: #14161b; padding: 1rem; overflow-x: auto; border-radius: 8px; 
 img.diagram { max-width: 100%; background: #fff; border-radius: 8px; }
 svg.relations { max-width: 100%; height: auto; }
 .muted { color: #9aa3b2; }
+#viewport { overflow: auto; max-height: 72vh; border: 1px solid #3a3f4a;
+  border-radius: 8px; background: #14161b; cursor: grab; }
+#viewport:active { cursor: grabbing; }
+.graph-controls .logout { margin-bottom: 4px; }
 """.strip()
 
 BOX_W = 230
@@ -141,11 +146,20 @@ def relation_maps(
     """Index relations by child (their parents) and by parent (their children)."""
     parents: dict[str, list[dict[str, Any]]] = {}
     children: dict[str, list[dict[str, Any]]] = {}
+    qualified_by_bare: dict[str, str] = {}
+    for table in schema.get("tables") or []:
+        qualified_by_bare.setdefault(str(table.get("name", "")), qname(table))
+
+    def normalize(name: str) -> str:
+        """Map a relation endpoint to its qualified form when bare."""
+        return qualified_by_bare.get(name, name)
+
     for relation in schema.get("relations") or []:
-        child = str(relation.get("table", ""))
-        parent = str(relation.get("parent_table", ""))
-        parents.setdefault(child, []).append(relation)
-        children.setdefault(parent, []).append(relation)
+        child = normalize(str(relation.get("table", "")))
+        parent = normalize(str(relation.get("parent_table", "")))
+        normalized = {**relation, "table": child, "parent_table": parent}
+        parents.setdefault(child, []).append(normalized)
+        children.setdefault(parent, []).append(normalized)
     return parents, children
 
 
@@ -223,6 +237,7 @@ def database_page(
     if schema.get("desc"):
         lines.append(f"<p>{esc(schema['desc'])}</p>")
     lines.append(database_diagram(name, diagram))
+    lines.append(f'<p><a href="{esc(name)}--graph.html">Open graph explorer</a></p>')
     overview_rows: list[str] = []
     for table in tables:
         qualified = qname(table)
@@ -433,6 +448,8 @@ def table_page(
     lines.append(f'<p class="muted">{esc(table.get("type", ""))}</p>')
     if parents or children:
         lines.append("<h2>Relations picture</h2>")
+        explorer = f"{esc(database)}--graph.html#{esc(qualified)}"
+        lines.append(f'<p><a href="{explorer}">Open in graph explorer</a></p>')
         lines.append(relations_svg(database, table, parents, children, by_qname))
     lines.append(relation_links(parents, database, True))
     lines.append(relation_links(children, database, False))
@@ -447,6 +464,71 @@ def table_page(
         lines.append("<h3>Indexes</h3>")
         lines.append(indexes)
     return page(f"{qualified} · {database}", "\n".join(lines))
+
+
+def graph_data(schema: dict[str, Any]) -> dict[str, Any]:
+    """The explorer's JSON: tables with columns, and FK edges between them."""
+    tables: dict[str, Any] = {}
+    for table in schema.get("tables") or []:
+        constraints = table.get("constraints") or []
+        pk_columns = key_columns(constraints, "PRIMARY KEY")
+        fk_columns = key_columns(constraints, "FOREIGN KEY")
+        tables[qname(table)] = {
+            "columns": [
+                {
+                    "name": str(c.get("name", "")),
+                    "type": str(c.get("type", "")),
+                    "pk": str(c.get("name", "")) in pk_columns,
+                    "fk": str(c.get("name", "")) in fk_columns,
+                }
+                for c in table.get("columns") or []
+            ]
+        }
+    edges = [
+        {
+            "child": str(r.get("table", "")),
+            "columns": [str(c) for c in r.get("columns") or []],
+            "parent": str(r.get("parent_table", "")),
+            "parentColumns": [str(c) for c in r.get("parent_columns") or []],
+        }
+        for r in schema.get("relations") or []
+    ]
+    first = next(iter(tables), "")
+    return {"tables": tables, "edges": edges, "first": first}
+
+
+def graph_page(database: str, schema: dict[str, Any]) -> str:
+    """Render the interactive explorer shell; graph.js does the drawing."""
+    controls = "".join(
+        f'<button type="button" class="logout" id="{bid}">{label}</button>'
+        for bid, label in [
+            ("depth-out", "Fewer steps"),
+            ("depth-in", "More steps"),
+            ("zoom-out", "Zoom out"),
+            ("zoom-in", "Zoom in"),
+            ("zoom-reset", "Reset view"),
+        ]
+    )
+    payload = json.dumps(graph_data(schema), ensure_ascii=True).replace("<", "\\u003c")
+    body = "\n".join(
+        [
+            (
+                '<nav class="crumb"><a href="index.html">All databases</a> / '
+                f'<a href="{esc(database)}.html">{esc(database)}</a> / graph</nav>'
+            ),
+            f"<h1>{esc(database)} relations graph</h1>",
+            (
+                '<p class="muted">Click a table to centre the graph on it. '
+                "Drag to pan, Ctrl+wheel to zoom.</p>"
+            ),
+            f'<p class="graph-controls">{controls}</p>',
+            '<p class="muted" id="status" role="status"></p>',
+            '<div id="viewport"><svg id="graph" role="img"></svg></div>',
+            f'<script type="application/json" id="graph-data">{payload}</script>',
+            '<script src="graph.js"></script>',
+        ]
+    )
+    return page(f"{database} graph · Schema docs", body)
 
 
 def index_page(names: list[str], counts: dict[str, int], generated_at: str) -> str:
@@ -482,6 +564,7 @@ def render_site(
     for name, schema in schemas.items():
         counts[name] = len(schema.get("tables") or [])
         pages[f"{name}.html"] = database_page(name, schema, diagrams.get(name) or {})
+        pages[f"{name}--graph.html"] = graph_page(name, schema)
         parents, children = relation_maps(schema)
         by_qname = tables_by_qname(schema)
         for table in schema.get("tables") or []:

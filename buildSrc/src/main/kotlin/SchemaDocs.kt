@@ -44,7 +44,7 @@ internal fun schemaDocsToken(env: Map<String, String>): String {
     val storePath = s3StorePath(bucket, prefix, "/schema-docs/")
     val headers = listOf(
         "add_header Cache-Control \"no-cache\";",
-        "add_header Content-Security-Policy \"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'\";",
+        "add_header Content-Security-Policy \"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'\";",
         "add_header X-Content-Type-Options \"nosniff\" always;",
         "add_header X-Frame-Options \"SAMEORIGIN\" always;",
         "add_header Referrer-Policy \"strict-origin-when-cross-origin\" always;",

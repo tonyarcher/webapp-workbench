@@ -171,6 +171,17 @@ class RenderSiteTest(unittest.TestCase):
         self.assertIn("account_id", table_page)
         self.assertIn('href="users--public.accounts.html"', pages["users.html"])
 
+    def test_graph_page_embeds_data_and_script(self) -> None:
+        pages = render.render_site({"users": SAMPLE}, "2026-12-11T00:00:00Z")
+        graph = pages["users--graph.html"]
+        self.assertIn('<script src="graph.js"></script>', graph)
+        self.assertIn('id="graph-data"', graph)
+        self.assertIn("public.accounts", graph)
+        self.assertIn('href="users--graph.html"', pages["users.html"])
+        self.assertIn(
+            "users--graph.html#public.accounts", pages["users--public.accounts.html"]
+        )
+
     def test_empty_schema_does_not_crash(self) -> None:
         pages = render.render_site(
             {"empty": {"name": "empty", "tables": []}}, "2026-12-11T00:00:00Z"

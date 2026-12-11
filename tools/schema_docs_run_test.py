@@ -101,6 +101,7 @@ class ContentTypeTest(unittest.TestCase):
     def test_content_types_by_suffix(self) -> None:
         self.assertEqual(run.content_type_for("users.svg"), "image/svg+xml")
         self.assertEqual(run.content_type_for("users.json"), "application/json")
+        self.assertEqual(run.content_type_for("graph.js"), "application/javascript")
         self.assertEqual(run.content_type_for("users.html"), "text/html; charset=utf-8")
 
 

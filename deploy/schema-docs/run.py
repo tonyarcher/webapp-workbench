@@ -274,6 +274,8 @@ def content_type_for(name: str) -> str:
         return "image/svg+xml"
     if name.endswith(".json"):
         return "application/json"
+    if name.endswith(".js"):
+        return "application/javascript"
     return "text/html; charset=utf-8"
 
 
@@ -333,6 +335,8 @@ def build_files(config: Config) -> tuple[dict[str, bytes], list[str]]:
         files[name] = text.encode()
     for database, schema in schemas.items():
         files[f"{database}.json"] = json.dumps(schema, indent=2).encode()
+    # One shared explorer script for every graph page (loaded with src=).
+    files["graph.js"] = (Path(__file__).resolve().parent / "graph.js").read_bytes()
     return files, failed
 
 

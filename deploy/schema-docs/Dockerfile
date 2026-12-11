@@ -7,6 +7,6 @@
 # binary cannot exec on musl.
 FROM python:3.13-slim
 COPY --from=ghcr.io/k1low/tbls:v1.97.0 /usr/bin/tbls /usr/local/bin/tbls
-COPY deploy/schema-docs/run.py deploy/schema-docs/render.py /app/
+COPY deploy/schema-docs/run.py deploy/schema-docs/render.py deploy/schema-docs/graph.js /app/
 WORKDIR /app
 ENTRYPOINT ["python3", "run.py"]
