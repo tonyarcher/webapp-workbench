@@ -1,0 +1,63 @@
+name: CodeQL
+
+# Advanced setup, replacing the default setup. The default setup dropped
+# java-kotlin (its autobuild could not compile this multi-module Gradle
+# build), leaving every Kotlin API unscanned. java-kotlin therefore builds
+# manually below; the interpreted languages keep build-mode: none.
+
+on:
+    push:
+        branches: [develop]
+    pull_request:
+        branches: [develop]
+    schedule:
+        - cron: "23 5 * * 1"
+
+permissions:
+    contents: read
+
+jobs:
+    analyze:
+        name: Analyze (${{ matrix.language }})
+        runs-on: ubuntu-26.04
+        permissions:
+            security-events: write
+            packages: read
+            actions: read
+            contents: read
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - language: javascript-typescript
+                      build-mode: none
+                    - language: python
+                      build-mode: none
+                    - language: actions
+                      build-mode: none
+                    - language: java-kotlin
+                      build-mode: manual
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+            - name: Initialize CodeQL
+              uses: github/codeql-action/init@v4
+              with:
+                  languages: ${{ matrix.language }}
+                  build-mode: ${{ matrix.build-mode }}
+            - name: Set up Java for the manual Kotlin build
+              if: matrix.language == 'java-kotlin'
+              uses: actions/setup-java@v6
+              with:
+                  distribution: temurin
+                  java-version: "27"
+            - name: Cache Gradle for the manual Kotlin build
+              if: matrix.language == 'java-kotlin'
+              uses: gradle/actions/setup-gradle@v6
+            - name: Build the Kotlin modules for CodeQL extraction
+              if: matrix.language == 'java-kotlin'
+              run: ./gradlew classes testClasses --no-daemon
+            - name: Perform CodeQL Analysis
+              uses: github/codeql-action/analyze@v4
+              with:
+                  category: "/language:${{ matrix.language }}"
