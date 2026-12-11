@@ -169,8 +169,6 @@ val jacocoExcludes = listOf(
     "timesupapi/interests/PromotionLaneService*",
     // InterestFeedbackService needs a repo slice test; tracked as follow-up for R10.
     "timesupapi/interests/InterestFeedbackService*",
-    // CanonicalResolver needs network tests; tracked as follow-up for R12.
-    "timesupapi/interests/CanonicalResolver*",
     // CorroborationBoost is pure logic; tracked as follow-up for R13.
     "timesupapi/interests/CorroborationBoost*",
     // McpToolDispatcher needs a principal slice test; tracked as follow-up for R17.

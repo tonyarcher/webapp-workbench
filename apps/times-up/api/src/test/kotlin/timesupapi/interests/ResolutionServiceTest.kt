@@ -9,9 +9,11 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import timesupapi.fetch.FakePinnedTransport
 import timesupapi.fetch.FeedFetcher
 import timesupapi.fetch.FetchResult
 import timesupapi.fetch.PageFetcher
+import timesupapi.fetch.PinnedResponse
 import timesupapi.scrape.DiscoveryResult
 import timesupapi.scrape.FeedDiscoveryService
 import java.time.Clock
@@ -37,6 +39,9 @@ class ResolutionServiceTest {
             it.minDelayMs = 0L
             it.limiter = ResolutionRateLimiter({ now }, 0L, 1_000L, 10)
             it.sleeper = {}
+            it.canonical = CanonicalResolver(
+                transport = FakePinnedTransport { _, _ -> PinnedResponse(200, emptyMap(), ByteArray(0)) },
+            )
         }
 
     @Test

@@ -50,6 +50,7 @@ internal object ResolutionFeedUrls {
 @Service
 class ResolutionService(private val cache: ResolutionCacheRepo, private val feeds: FeedFetcher, pages: PageFetcher) {
     internal var clock: Clock = Clock.systemUTC()
+    internal var canonical: CanonicalResolver = CanonicalResolver()
     internal var minDelayMs: Long = resolutionEnvLong("SOURCE_RESOLUTION_MIN_DELAY_MS", 200L).coerceAtLeast(0L)
     internal var hourlyLimit: Int = resolutionEnvInt("SOURCE_RESOLUTION_HOURLY_MAX", 600).coerceAtLeast(1)
     internal var sleeper: (Long) -> Unit = Thread::sleep
@@ -127,7 +128,12 @@ class ResolutionService(private val cache: ResolutionCacheRepo, private val feed
     }
 
     private fun discoverFeeds(host: String, now: Instant): ResolutionFeedOutcome = try {
-        val urls = discovery.discover("https://" + host).feeds.map { it.url }.distinct()
+        // R12: canonicalize discovered feed URLs (redirects resolved via
+        // the pinned seam) so cache rows store final links; failures keep
+        // the discovered URL.
+        val urls = discovery.discover("https://" + host).feeds
+            .map { found -> canonical.resolve(found.url) ?: found.url }
+            .distinct()
         if (urls.isEmpty()) {
             ResolutionFeedOutcome(emptyList(), now.plus(EMPTY_RESULT_BACKOFF))
         } else {
