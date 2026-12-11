@@ -1,10 +1,10 @@
 package timesupapi.clusters
-
 import jakarta.annotation.PreDestroy
 import org.springframework.data.domain.PageRequest
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
+import timesupapi.jobs.runJob
 import timesupapi.platform.log.log
 import java.time.Duration
 import java.time.Instant
@@ -19,6 +19,7 @@ class TopicClusterRebuilder(
     private val clusters: TopicClusterRepo,
     private val members: TopicClusterMemberRepo,
     private val aliases: TopicClusterAliasRepo,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
 ) {
     @Volatile private var stopped = false
 
@@ -29,7 +30,9 @@ class TopicClusterRebuilder(
 
     @Scheduled(fixedDelayString = "\${TOPIC_CLUSTER_MS:900000}")
     @Transactional
-    fun rebuild() = rebuild(Instant.now())
+    fun rebuild() {
+        recorder.runJob("topic-cluster-rebuild") { rebuild(Instant.now()) }
+    }
 
     internal fun rebuild(now: Instant) {
         if (stopped) return

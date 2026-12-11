@@ -5,6 +5,7 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import timesupapi.articles.ArticleRepo
+import timesupapi.jobs.runJob
 import timesupapi.platform.log.log
 import java.security.MessageDigest
 
@@ -23,6 +24,7 @@ class ExcerptOffloadService(
     private val articles: ArticleRepo,
     private val objectClient: BodyObjectClient,
     private val config: BodyObjectStoreConfig,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
 ) {
     @Volatile private var stopped = false
 
@@ -34,6 +36,16 @@ class ExcerptOffloadService(
     @Scheduled(fixedDelayString = "\${TIMES_UP_EXCERPT_OFFLOAD_MS:60000}")
     @Transactional
     fun runBatch(): Int {
+        var moved = 0
+        recorder.runJob("excerpt-offload") { moved = runBatchInternal() }
+        return moved
+    }
+
+    /** Admin run-now entry: same bounded batch, bypassing the pause flag. */
+    @Transactional
+    fun runBatchNow(): Int = runBatchInternal()
+
+    private fun runBatchInternal(): Int {
         if (stopped || !config.enabled() || !config.excerptOffloadEnabled) return 0
         val rows = articles.excerptOffloadCandidates(
             config.excerptCutoff(java.time.Instant.now()),

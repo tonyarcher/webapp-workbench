@@ -4,6 +4,7 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
+import timesupapi.jobs.runJob
 import timesupapi.platform.log.log
 import timesupapi.storage.ArticleBodyRepo
 import java.time.Duration
@@ -25,6 +26,7 @@ class BodyPurgeService(
     private val transactions: TransactionTemplate,
     private val articles: timesupapi.articles.ArticleRepo,
     private val excerpts: timesupapi.articles.ArticleExcerptRepo,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
 ) {
     @Volatile private var stopped = false
 
@@ -35,7 +37,7 @@ class BodyPurgeService(
 
     @Scheduled(fixedDelayString = "\${BODY_PURGE_MS:3600000}")
     fun scheduledPurge() {
-        purgeOld()
+        recorder.runJob("body-purge") { purgeOld() }
     }
 
     fun purgeOld(): Int {

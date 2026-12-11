@@ -1,15 +1,18 @@
 package timesupapi.webhooks
-
 import jakarta.annotation.PreDestroy
 import org.springframework.dao.DataAccessException
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import timesupapi.jobs.runJob
 import timesupapi.platform.log.log
 import java.time.Instant
 
 /** Periodic retry pass over due webhook deliveries (backoff owned by the dispatcher). */
 @Component
-class WebhookRetryScheduler(private val service: WebhookFiringService) {
+class WebhookRetryScheduler(
+    private val service: WebhookFiringService,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
+) {
     @Volatile private var stopped = false
 
     @PreDestroy
@@ -18,7 +21,9 @@ class WebhookRetryScheduler(private val service: WebhookFiringService) {
     }
 
     @Scheduled(fixedDelayString = "\${WEBHOOK_RETRY_TICK_MS:60000}")
-    fun tick() = tick(Instant.now())
+    fun tick() {
+        recorder.runJob("webhook-retry") { tick(Instant.now()) }
+    }
 
     internal fun tick(now: Instant) {
         if (stopped) return

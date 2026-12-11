@@ -1,9 +1,9 @@
 package timesupapi.interests
-
 import jakarta.annotation.PreDestroy
 import org.springframework.dao.DataAccessException
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import timesupapi.jobs.runJob
 import timesupapi.platform.log.log
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -19,6 +19,7 @@ class InterestDecayJob(
     private val interests: InterestService,
     private val repo: InterestRepo,
     private val flags: InterestFlagsService,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
 ) {
     @Volatile private var stopped = false
     private val running = AtomicBoolean(false)
@@ -30,7 +31,7 @@ class InterestDecayJob(
 
     @Scheduled(fixedDelayString = "\${INTERESTS_DECAY_TICK_MS:86400000}", initialDelay = 120_000)
     fun scheduledTick() {
-        tick()
+        recorder.runJob("interest-decay") { tick() }
     }
 
     /** One decay pass over all users with enabled interests. Returns rows decayed. */

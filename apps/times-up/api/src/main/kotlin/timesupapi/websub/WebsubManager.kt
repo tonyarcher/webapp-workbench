@@ -1,8 +1,8 @@
 package timesupapi.websub
-
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import timesupapi.jobs.runJob
 import java.time.Instant
 import java.util.UUID
 
@@ -13,9 +13,14 @@ class WebsubManager(
     private val hubs: WebsubHubClient,
     private val subs: WebsubService,
     @Value("\${WEBSUB_CALLBACK_BASE_URL:}") private val baseUrl: String,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
 ) {
     @Scheduled(fixedDelayString = "\${WEBHUB_TICK_MS:300000}")
     fun tick() {
+        recorder.runJob("websub") { tickInternal() }
+    }
+
+    private fun tickInternal() {
         if (baseUrl.isBlank()) return
         val now = Instant.now()
         for (row in subs.dueRows(now)) subscribeRow(row, now)
