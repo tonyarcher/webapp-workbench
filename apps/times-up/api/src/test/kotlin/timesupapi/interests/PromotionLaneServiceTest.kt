@@ -65,7 +65,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
@@ -101,7 +101,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
@@ -117,7 +117,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
         service.build(userId)
@@ -145,7 +145,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
         val lane = service.build(userId)
@@ -170,11 +170,39 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
         val lane = service.build(userId)
         assertEquals("Energy prices surged after the announcement.", lane.rows.single().highlight)
+    }
+
+    @Test
+    fun `host family cap holds back same-domain stories beyond five`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(interests.findByUserIdAndEnabled(userId, true)).thenReturn(
+            listOf(InterestEntity(userId = userId, label = "Energy", key = "energy")),
+        )
+        val ids = (1..7).map { "a$it" }
+        whenever(matcher.matchingArticles(setOf("energy"), now.minus(Duration.ofDays(7)).toEpochMilli()))
+            .thenReturn(ids)
+        whenever(sourcePicks.picks(userId, 200)).thenReturn(emptyList())
+        val stories = ids.map { id ->
+            val story = article(id, "Energy $id", 1)
+            story.domain = "news.example.com"
+            story
+        }
+        whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(stories)
+        val service =
+            PromotionLaneService(
+                interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
+            )
+        service.clock = Clock.fixed(now, ZoneOffset.UTC)
+
+        val lane = service.build(userId)
+
+        assertEquals(5, lane.rows.size)
     }
 
     @Test
@@ -192,7 +220,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
         val lane = service.build(userId)
@@ -221,7 +249,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
         val started = System.nanoTime()
@@ -239,7 +267,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
@@ -262,7 +290,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
