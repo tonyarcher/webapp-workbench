@@ -5,7 +5,7 @@ name: CI
 
 on:
     push:
-        branches: [main]
+        branches: [develop]
     pull_request:
 
 # Cancels an in-progress run when the same ref is pushed again.
@@ -342,19 +342,19 @@ jobs:
               run: python tools/verify.py --strict
 
     codeql-gate:
-        name: CodeQL gate (no open alerts on main)
+        name: CodeQL gate (no open alerts on develop)
         # No checkout: this job only queries the API, so there is nothing to check out.
         if: github.event_name == 'push'
         runs-on: ubuntu-26.04
         permissions:
             security-events: read
         steps:
-            - name: Fail when open CodeQL alerts remain on main
+            - name: Fail when open CodeQL alerts remain on develop
               # The post-merge CodeQL rescan is what closes fixed alerts, so this
               # gate may need one rerun after a fix lands before the count is zero.
               env:
                   GH_TOKEN: ${{ github.token }}
               run: |
-                  count=$(gh api "repos/${{ github.repository }}/code-scanning/alerts?state=open&ref=refs/heads/main&per_page=100" --jq 'length')
-                  echo "open CodeQL alerts on main: $count"
+                  count=$(gh api "repos/${{ github.repository }}/code-scanning/alerts?state=open&ref=refs/heads/develop&per_page=100" --jq 'length')
+                  echo "open CodeQL alerts on develop: $count"
                   test "$count" = "0"
