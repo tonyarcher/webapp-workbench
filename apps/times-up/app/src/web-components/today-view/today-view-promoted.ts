@@ -91,6 +91,7 @@ function promotedRow(row: LaneRow, open: (row: LaneRow) => void, dismiss: (id: s
     title.addEventListener('click', () => open(row));
     copy.appendChild(title);
     copy.appendChild(element('span', 'promoted-reason', row.reason));
+    if (row.highlight) copy.appendChild(element('span', 'promoted-highlight', row.highlight));
     item.appendChild(copy);
     const button = element('button', 'promoted-dismiss', 'Dismiss');
     button.type = 'button';

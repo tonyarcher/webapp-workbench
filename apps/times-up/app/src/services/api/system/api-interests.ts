@@ -130,6 +130,7 @@ export interface LaneRow {
     sourceLabel?: string | null | undefined;
     interestKey?: string | null | undefined;
     interestLabel?: string | null | undefined;
+    highlight?: string | null | undefined;
 }
 
 export interface LaneResult {
