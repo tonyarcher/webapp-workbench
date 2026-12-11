@@ -24,9 +24,10 @@ interface FeedSyncRepo : JpaRepository<FeedSyncEntity, UUID> {
                        WHERE sub.feed_id = s.feed_id
                    ) AS last_seen
             FROM feed_sync s
-            WHERE (s.next_attempt_at IS NULL
+            WHERE NOT s.paused
+              AND ((s.next_attempt_at IS NULL
                    AND (s.last_fetched_at IS NULL OR s.last_fetched_at < CAST(:cutoff AS timestamptz)))
-               OR s.next_attempt_at <= CAST(:now AS timestamptz)
+               OR s.next_attempt_at <= CAST(:now AS timestamptz))
         )
         SELECT * FROM due
         WHERE last_seen IS NULL
@@ -49,4 +50,14 @@ interface FeedSyncRepo : JpaRepository<FeedSyncEntity, UUID> {
         nativeQuery = true,
     )
     fun findDue(@Param("cutoff") cutoff: Instant, @Param("now") now: Instant, page: Pageable): List<FeedSyncEntity>
+
+    fun countByPausedTrue(): Long
+
+    fun countByConsecutiveFailuresGreaterThan(threshold: Int): Long
+
+    fun countByMovedToUrlIsNotNull(): Long
+
+    fun findAllByOrderByLastFetchedAtAsc(page: Pageable): List<FeedSyncEntity>
+
+    fun findByMovedToUrlIsNotNull(page: Pageable): List<FeedSyncEntity>
 }

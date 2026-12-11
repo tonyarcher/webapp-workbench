@@ -131,4 +131,15 @@ class AdminJobsServiceTest {
         assertEquals(7, service.runNow(userId, "excerpt-offload"))
         assertEquals(8, service.runNow(userId, "resolution"))
     }
+
+    @Test
+    fun setPausedAuditsPauseAndResume() {
+        service.setPaused(userId, "feed-poller", true)
+        service.setPaused(userId, "feed-poller", false)
+
+        verify(recorder).setPaused("feed-poller", true)
+        verify(recorder).setPaused("feed-poller", false)
+        verify(audit).record(eq(userId), eq("admin.jobs.pause"), eq("job=feed-poller"))
+        verify(audit).record(eq(userId), eq("admin.jobs.resume"), eq("job=feed-poller"))
+    }
 }

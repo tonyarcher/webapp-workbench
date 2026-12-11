@@ -24,6 +24,12 @@ interface SubscriptionRepo : JpaRepository<SubscriptionEntity, SubscriptionId> {
     fun deleteByUserIdAndFeedId(userId: UUID, feedId: UUID)
     fun countByFeedId(feedId: UUID): Long
 
+    fun findByFeedId(feedId: UUID): List<SubscriptionEntity>
+
+    @org.springframework.transaction.annotation.Transactional
+    @org.springframework.data.jpa.repository.Modifying
+    fun deleteByFeedId(feedId: UUID)
+
     interface PairRow {
         val feedA: UUID
         val feedB: UUID

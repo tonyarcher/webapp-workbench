@@ -25,4 +25,6 @@ class FeedSyncEntity(
     var nextAttemptAt: Instant? = null,
     @Column(name = "moved_to_url")
     var movedToUrl: String? = null,
+    @Column(nullable = false)
+    var paused: Boolean = false,
 )
