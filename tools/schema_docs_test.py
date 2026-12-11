@@ -116,6 +116,61 @@ class RenderSiteTest(unittest.TestCase):
         pages = render.render_site({"users": SAMPLE}, "2026-12-11T00:00:00Z")
         self.assertIn("PK", pages["users.html"])
 
+    def test_table_page_has_relations_picture(self) -> None:
+        schema = {
+            "name": "users",
+            "tables": SAMPLE["tables"]
+            + [
+                {
+                    "name": "sessions",
+                    "schema": "public",
+                    "type": "BASE TABLE",
+                    "comment": "",
+                    "columns": [
+                        {
+                            "name": "id",
+                            "type": "bigint",
+                            "nullable": False,
+                            "default": None,
+                            "comment": "",
+                        },
+                        {
+                            "name": "account_id",
+                            "type": "bigint",
+                            "nullable": False,
+                            "default": None,
+                            "comment": "",
+                        },
+                    ],
+                    "constraints": [
+                        {
+                            "name": "sessions_account_fk",
+                            "type": "FOREIGN KEY",
+                            "def": "FK",
+                            "table": "sessions",
+                            "columns": ["account_id"],
+                        },
+                    ],
+                    "indexes": [],
+                }
+            ],
+            "relations": [
+                {
+                    "table": "public.sessions",
+                    "columns": ["account_id"],
+                    "parent_table": "public.accounts",
+                    "parent_columns": ["id"],
+                }
+            ],
+        }
+        pages = render.render_site({"users": schema}, "2026-12-11T00:00:00Z")
+        table_page = pages["users--public.accounts.html"]
+        self.assertIn("Relations picture", table_page)
+        self.assertIn("<svg", table_page)
+        self.assertIn('href="users--public.sessions.html"', table_page)
+        self.assertIn("account_id", table_page)
+        self.assertIn('href="users--public.accounts.html"', pages["users.html"])
+
     def test_empty_schema_does_not_crash(self) -> None:
         pages = render.render_site(
             {"empty": {"name": "empty", "tables": []}}, "2026-12-11T00:00:00Z"

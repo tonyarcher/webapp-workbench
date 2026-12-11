@@ -77,6 +77,7 @@ class StaleKeysTest(unittest.TestCase):
             "apps/schema-docs/users.html",
             "apps/schema-docs/users.json",
             "apps/schema-docs/users.svg",
+            "apps/schema-docs/users--public.accounts.html",
         ]
         stale = run.stale_keys(
             existing, {"index.html": b"x"}, ["users"], "apps/schema-docs/"

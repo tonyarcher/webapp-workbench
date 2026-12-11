@@ -285,7 +285,14 @@ def stale_keys(
     for database in failed:
         for suffix in (".html", ".svg", ".json"):
             keep.add(f"{prefix}{database}{suffix}")
-    return [key for key in existing if key.startswith(prefix) and key not in keep]
+    preserved_prefixes = tuple(f"{prefix}{database}--" for database in failed)
+    return [
+        key
+        for key in existing
+        if key.startswith(prefix)
+        and key not in keep
+        and not key.startswith(preserved_prefixes)
+    ]
 
 
 def sync_site(config: Config, files: dict[str, bytes], failed: list[str]) -> None:
