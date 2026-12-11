@@ -1,8 +1,10 @@
-"""Config-file validation helpers: JSONC stripping, oxlint config checks."""
+"""Config-file validation helpers: JSONC stripping, oxlint config checks,
+and the no-test-sleep freeze check."""
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 JSONC = (".oxlintrc.json", ".oxlintrc.jsonc")
@@ -32,6 +34,58 @@ def overlong(files: list[Path], limit: int = MAX_FILE_LINES) -> list[tuple[str, 
         if path.suffix.lower() in SOURCE_SUFFIXES
     ]
     return sorted((x for x in tall if x[1] > limit), key=lambda x: -x[1])
+
+
+_TS_SLEEP = re.compile(r"waitForTimeout\s*\(|await\s+sleep\s*\(")
+TEST_SLEEP_PATTERNS: dict[str, re.Pattern[str]] = {
+    ".kt": re.compile(r"Thread\.sleep\s*\("),
+    ".java": re.compile(r"Thread\.sleep\s*\("),
+    ".ts": _TS_SLEEP,
+    ".tsx": _TS_SLEEP,
+    ".js": _TS_SLEEP,
+    ".mjs": _TS_SLEEP,
+    ".cjs": _TS_SLEEP,
+    ".py": re.compile(r"time\.sleep\s*\("),
+}
+
+
+def _is_test_path(relative: str) -> bool:
+    lowered = relative.lower()
+    parts = lowered.split("/")
+    name = parts[-1]
+    return (
+        any(part in ("test", "tests", "e2e") for part in parts)
+        or ".test." in name
+        or ".spec." in name
+        or name.endswith(("test.kt", "tests.kt", "_test.py"))
+        or name.startswith("test_")
+    )
+
+
+def test_sleep_violations(root: Path, files: list[Path]) -> list[tuple[str, int]]:
+    """Sleep calls in test files: frozen at zero (issue #552 follow-up).
+
+    Sleeps make suites slow and flaky; tests must wait on events, latches,
+    or conditions instead. Main-source sleeps are not judged here. Returns
+    (relative path, count) sorted by path.
+    """
+    resolved_root = root.resolve()
+    violations: list[tuple[str, int]] = []
+    for path in files:
+        pattern = TEST_SLEEP_PATTERNS.get(path.suffix.lower())
+        if pattern is None:
+            continue
+        try:
+            relative = path.resolve().relative_to(resolved_root).as_posix()
+        except ValueError:
+            continue
+        if not _is_test_path(relative):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        count = len(pattern.findall(text))
+        if count:
+            violations.append((relative, count))
+    return sorted(violations)
 
 
 MAX_FILES_PER_FOLDER = 10

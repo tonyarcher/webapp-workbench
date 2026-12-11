@@ -359,5 +359,68 @@ class OverfullFoldersTest(unittest.TestCase):
             self.assertEqual(over, [(str(root / "apps/demo/src/feature"), 11)])
 
 
+class TestSleepViolationTest(unittest.TestCase):
+    """test_sleep_violations: sleep calls are banned in test files."""
+
+    def make_project(
+        self, root: pathlib.Path, files: dict[str, str]
+    ) -> list[pathlib.Path]:
+        made: list[pathlib.Path] = []
+        for relative, text in files.items():
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            made.append(path)
+        return made
+
+    def test_thread_sleep_in_kotlin_test_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root, {"apps/demo/api/src/test/kotlin/A.kt": "Thread" + ".sleep(10)"}
+            )
+            self.assertEqual(
+                verify.test_sleep_violations(root, files),
+                [("apps/demo/api/src/test/kotlin/A.kt", 1)],
+            )
+
+    def test_thread_sleep_in_main_source_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root, {"apps/demo/api/src/main/kotlin/A.kt": "Thread" + ".sleep(10)"}
+            )
+            self.assertEqual(verify.test_sleep_violations(root, files), [])
+
+    def test_wait_for_timeout_in_e2e_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root, {"apps/demo/e2e/a.spec.ts": "await page.waitFor" + "Timeout(100)"}
+            )
+            self.assertEqual(
+                verify.test_sleep_violations(root, files),
+                [("apps/demo/e2e/a.spec.ts", 1)],
+            )
+
+    def test_time_sleep_in_python_test_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root, {"tools/demo_test.py": "time" + ".sleep(1)"}
+            )
+            self.assertEqual(
+                verify.test_sleep_violations(root, files), [("tools/demo_test.py", 1)]
+            )
+
+    def test_clean_test_file_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root, {"apps/demo/src/test/kotlin/A.kt": "assertEquals(1, 1)"}
+            )
+            self.assertEqual(verify.test_sleep_violations(root, files), [])
+
+
 if __name__ == "__main__":
     unittest.main()

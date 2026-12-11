@@ -44,10 +44,29 @@ test('picking a clip in the sidebar keeps that clip on screen', async ({ page })
             };
         });
 
-    // Give the debounced progress save and any in-flight oEmbed probe time to
-    // finish: the bug was a delayed snap back to slide zero, not an immediate one.
+    // Stability window, polled: the bug was a delayed snap back to slide
+    // zero after the debounced progress save (localStorage, no network) and
+    // the in-flight oEmbed probe settled. Network idle alone cannot cover
+    // the debounce, so require the full state to hold unchanged for the
+    // whole settle window before asserting.
     const SETTLE_MS = 700;
-    await page.waitForTimeout(SETTLE_MS);
+    const POLL_BUFFER_MS = 5000;
+    const settledAt = Date.now();
+    const first = await state();
+    await expect
+        .poll(
+            async () => {
+                const now = await state();
+                return (
+                    now.active === first.active &&
+                    now.label === first.label &&
+                    now.scrollTop === first.scrollTop &&
+                    Date.now() - settledAt >= SETTLE_MS
+                );
+            },
+            { timeout: SETTLE_MS + POLL_BUFFER_MS },
+        )
+        .toBe(true);
     const result = await state();
     expect(result.active, 'viewport stays on the clicked clip').toBe(2);
     expect(result.scrollTop, 'the scroller did not snap back').toBeGreaterThan(0);

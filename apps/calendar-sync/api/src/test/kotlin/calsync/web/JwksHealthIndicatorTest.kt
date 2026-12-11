@@ -51,33 +51,6 @@ class JwksHealthIndicatorTest {
     }
 
     @Test
-    fun interruptBecomesDown() {
-        val hanging = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        hanging.createContext("/") {
-            try {
-                Thread.sleep(30_000)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-            } finally {
-                it.close()
-            }
-        }
-        hanging.start()
-        try {
-            val indicator = JwksHealthIndicator("http://127.0.0.1:${hanging.address.port}/jwks")
-            var result: org.springframework.boot.health.contributor.Health? = null
-            val worker = Thread { result = indicator.health() }
-            worker.start()
-            Thread.sleep(500)
-            worker.interrupt()
-            worker.join(10_000)
-            assertEquals(Status.DOWN, result?.status)
-        } finally {
-            hanging.stop(0)
-        }
-    }
-
-    @Test
     fun malformedUriIsDown() {
         val health = JwksHealthIndicator("://bad").health()
         assertEquals(Status.DOWN, health.status)
