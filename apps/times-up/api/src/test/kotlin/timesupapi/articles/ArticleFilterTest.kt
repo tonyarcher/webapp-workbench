@@ -176,4 +176,19 @@ class ArticleFilterTest {
         )
         assertNotNull(spec.toPredicate(root, query, cb))
     }
+
+    @Test
+    fun interestOperatorBuildsAnExistsPredicate() {
+        val spec = DefaultArticleFilter.spec(
+            userId,
+            ArticleScope.All,
+            false,
+            ArticleSort.NEWEST,
+            null,
+            null,
+            parseSearchQueryText("interest:Energy"),
+        )
+        assertNotNull(spec.toPredicate(root, query, cb))
+        verify(cb).exists(any())
+    }
 }
