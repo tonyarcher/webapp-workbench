@@ -31,6 +31,8 @@ internal fun schemaDocsAutoRun(
  * [schemaDocsAutoRun]). The docs are a derived view, so a failure warns
  * loudly but never fails the deploy that already succeeded.
  */
+private val DONE_CLEAN = Regex("\"msg\": \"done\"[^\n]*\"failed\": \"\"")
+
 fun Project.runSchemaDocsAfterDeploy(services: List<String>, env: Map<String, String>, seedEnv: Map<String, String>) {
     if (!schemaDocsAutoRun(services, apiJars.paths.keys, seedEnv)) {
         println("==> schema-docs skipped (no API service deployed, no bucket, or SCHEMA_DOCS_AUTO=0)")
@@ -41,11 +43,16 @@ fun Project.runSchemaDocsAfterDeploy(services: List<String>, env: Map<String, St
     runEnv["S3_ENDPOINT"] = endpoint
     val command = composeLine(
         composeCommand(),
-        listOf("--profile", "tools", "run", "--rm", "-e", "S3_ENDPOINT=$endpoint", "schema-docs"),
+        listOf("--profile", "tools", "run", "--rm", "-T", "-e", "S3_ENDPOINT=$endpoint", "schema-docs"),
     )
     println("==> regenerating schema docs")
-    val (code, _) = runProcess(command, env = runEnv, inherit = true, timeoutSeconds = 600)
-    if (code != 0) {
+    // Captured, not inherited: compose can exit non-zero after a clean runner
+    // exit (bake/attach quirks under a non-TTY parent), so success is the
+    // runner's own done line with no failed databases, not the exit code alone.
+    val (code, output) = runProcess(command, env = runEnv, timeoutSeconds = 600)
+    output.lines().forEach { println(it) }
+    val regenerated = code == 0 || DONE_CLEAN.containsMatchIn(output)
+    if (!regenerated) {
         println(
             "WARNING: schema-docs regeneration failed (code $code); docs may be stale. " +
                 "Re-run manually: docker compose --profile tools run --rm schema-docs",
