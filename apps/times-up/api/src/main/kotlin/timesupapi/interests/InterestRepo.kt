@@ -12,4 +12,7 @@ interface InterestRepo : JpaRepository<InterestEntity, UUID> {
 
     @Query("select distinct i.userId from InterestEntity i where i.kind = :kind and i.enabled = true")
     fun findUserIdsWithEnabledKind(@Param("kind") kind: String): List<UUID>
+
+    @Query("select distinct i.userId from InterestEntity i where i.enabled = true")
+    fun findUserIdsWithEnabled(): List<UUID>
 }
