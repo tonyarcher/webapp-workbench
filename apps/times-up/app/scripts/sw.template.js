@@ -190,6 +190,16 @@ async function cacheArticleImages(items, cache) {
  * to drain into IndexedDB on next open. Best-effort; page sync stays the
  * source of truth.
  */
+/** Push-wake fetch only with no open tab; an open tab owns sync (see handleBackgroundSync). */
+async function fetchWhenClosed() {
+    try {
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        if (!windows.length) await backgroundFetchUnread();
+    } catch {
+        // Best-effort only; the foreground loop remains authoritative.
+    }
+}
+
 async function backgroundFetchUnread() {
     try {
         const authCache = await caches.open(BG_AUTH_CACHE);
@@ -265,8 +275,15 @@ self.addEventListener('push', (event) => {
         { action: 'open', title: 'Open' },
         { action: 'dismiss', title: 'Dismiss' },
     ];
+    // S6: a push wake is also the best closed-tab refresh chance — the
+    // stashed access token is usually expired by periodic-sync time, but a
+    // push often arrives soon after a session, while it may still be fresh.
+    // backgroundFetchUnread is token-gated internally and never throws.
     event.waitUntil(
-        self.registration.showNotification(title, { body, tag, data: { route }, icon, badge: icon, actions }),
+        Promise.allSettled([
+            self.registration.showNotification(title, { body, tag, data: { route }, icon, badge: icon, actions }),
+            fetchWhenClosed(),
+        ]),
     );
 });
 

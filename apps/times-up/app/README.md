@@ -45,6 +45,13 @@ Notes:
   fresh installs work fully offline on the first relaunch.
 - Offline you get the app shell plus everything already stored in IndexedDB; feed
   syncing and article images still need a network.
+- **Platform limits.** iOS Safari has no install prompt: use Share → Add to Home
+  Screen, and web push only works in the installed home-screen app (iOS 16.4+).
+  The app-icon badge needs the Badge API (Chromium); elsewhere Times Up draws
+  the count over the favicon. Periodic background sync needs browser permission
+  and only runs about every 12 hours; because sign-in access tokens live
+  15 minutes, closed-tab refresh usually happens on a push wake shortly after
+  a session instead — the open tab's foreground sync loop stays authoritative.
 - If you change the icon design, update the glyph geometry in `scripts/make-icons.ps1`
   and re-run `powershell -File scripts/make-icons.ps1`.
 
