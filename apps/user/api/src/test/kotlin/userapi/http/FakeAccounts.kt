@@ -1,6 +1,8 @@
 package userapi.http
 
 import userapi.accounts.AccountStore
+import userapi.accounts.AppAccessStore
+import userapi.accounts.StoredAppAccess
 import userapi.accounts.StoredSession
 import userapi.accounts.StoredUser
 import userapi.domain.LockoutState
@@ -57,5 +59,32 @@ class FakeAccountStore : AccountStore {
     fun setTotpEnabled(id: UUID, enabled: Boolean) {
         val user = users[id] ?: return
         users[id] = user.copy(totpEnabled = enabled)
+    }
+}
+
+class FakeAppAccessStore(private val userIdOf: (String) -> UUID?) : AppAccessStore {
+    private val rows = ConcurrentHashMap<Pair<UUID, String>, StoredAppAccess>()
+
+    override fun findByUserAndApp(userId: UUID, app: String): StoredAppAccess? = rows[userId to app]
+
+    override fun listAll(): List<StoredAppAccess> = rows.values.sortedWith(compareBy({ it.app }, { it.username }))
+
+    override fun grant(username: String, app: String, role: String): StoredAppAccess? {
+        val userId = userIdOf(username) ?: return null
+        val stored = rows[userId to app]?.copy(role = role)
+            ?: StoredAppAccess(UUID.randomUUID(), username, app, role)
+        rows[userId to app] = stored
+        return stored
+    }
+
+    override fun revoke(id: UUID): Boolean {
+        val key = rows.entries.firstOrNull { it.value.id == id }?.key ?: return false
+        rows.remove(key)
+        return true
+    }
+
+    /** Seed one grant directly, for grants the test user already holds. */
+    fun put(userId: UUID, username: String, app: String, role: String) {
+        rows[userId to app] = StoredAppAccess(UUID.randomUUID(), username, app, role)
     }
 }

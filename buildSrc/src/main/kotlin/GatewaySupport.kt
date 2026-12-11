@@ -73,6 +73,9 @@ fun Project.gatewayTokens(hosts: List<String>): Map<String, String> {
         // gone; this is the only path that serves them, which is why an unset
         // S3_BUCKET is a deploy error rather than a silent 404 (see deployValidate).
         "APP_LOCATIONS" to appLocationsToken(s3Apps(env), env),
+        // Schema-docs pages live under one store prefix, not a dist/ publish, so
+        // they get their own token rather than an entry in the per-app set.
+        "SCHEMA_DOCS" to schemaDocsToken(env),
     )
 }
 

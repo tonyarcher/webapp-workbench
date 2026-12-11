@@ -148,3 +148,8 @@ deploy/grafana/**
 !deploy/grafana/Dockerfile
 !deploy/grafana/provisioning
 !deploy/grafana/provisioning/**
+!deploy/schema-docs
+deploy/schema-docs/**
+!deploy/schema-docs/Dockerfile
+!deploy/schema-docs/run.py
+!deploy/schema-docs/render.py

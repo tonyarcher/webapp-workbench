@@ -543,6 +543,43 @@ services:
             victoria-logs:
                 condition: service_started
 
+    # Schema documentation runner (one-shot, profile "tools"): tbls reads
+    # every database's catalog, the runner renders one static page per database
+    # and syncs it to the object store under <S3_PREFIX>/schema-docs/. The
+    # gateway serves it at /schemas/ (see S3Support.schemaDocsToken). Run with:
+    #   docker compose --profile tools run --rm schema-docs
+    # It never runs as part of a normal deploy: the pages are a derived view,
+    # and a stale generation only means re-running this one command.
+    schema-docs:
+        logging: *bounded-logs
+        profiles: ["tools"]
+        build:
+            context: ..
+            dockerfile: deploy/schema-docs/Dockerfile
+        environment:
+            POSTGRES_HOST: postgres
+            POSTGRES_PORT: "5432"
+            POSTGRES_USER: ${POSTGRES_USER:-rss}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rss}
+            # One entry per DATABASE_URL in this file, plus gitea. The first
+            # entry follows POSTGRES_DB so a renamed reader database still docs.
+            SCHEMA_DOCS_DATABASES: ${SCHEMA_DOCS_DATABASES:-${POSTGRES_DB:-times_up},stock,calendar,radio,silo,fitness,users,gitea}
+            # Inside the compose network the store is seaweedfs:8333. An empty
+            # S3_ENDPOINT means real AWS (virtual-host style URLs).
+            S3_ENDPOINT: ${S3_ENDPOINT-http://seaweedfs:8333}
+            S3_BUCKET: ${S3_BUCKET:-}
+            S3_PREFIX: ${S3_PREFIX:-}
+            S3_REGION: ${S3_REGION:-us-east-1}
+            S3_ACCESS_KEY: ${S3_ACCESS_KEY:-workbench}
+            S3_SECRET_KEY: ${S3_SECRET_KEY:-workbench-secret}
+        depends_on:
+            postgres:
+                condition: service_healthy
+            seaweedfs:
+                condition: service_healthy
+        networks:
+            - workbench
+
     # Local S3-compatible object store (SeaweedFS, replacing the dead MinIO --
     # its images no longer pull). The gateway's asset-origin server block fronts
     # it for /assets/*, and the host's AWS CLI publishes to it over a loopback-
