@@ -259,7 +259,15 @@ self.addEventListener('push', (event) => {
     const body = typeof payload.body === 'string' ? payload.body : '';
     const tag = typeof payload.tag === 'string' ? payload.tag : 'times-up-push';
     const icon = new URL('icon-192.png', self.registration.scope).href;
-    event.waitUntil(self.registration.showNotification(title, { body, tag, data: { route }, icon, badge: icon }));
+    // Same Open/Dismiss actions locally shown notifications carry; a browser
+    // without action support ignores them and the body click still routes.
+    const actions = [
+        { action: 'open', title: 'Open' },
+        { action: 'dismiss', title: 'Dismiss' },
+    ];
+    event.waitUntil(
+        self.registration.showNotification(title, { body, tag, data: { route }, icon, badge: icon, actions }),
+    );
 });
 
 self.addEventListener('notificationclick', (event) => {
@@ -289,3 +297,8 @@ self.addEventListener('notificationclick', (event) => {
         })(),
     );
 });
+
+// Dismissal needs no server acknowledgement: payloads are count-only and
+// nothing is recorded per notification. The handler exists so the close
+// event has a defined path if per-notification reporting is ever added.
+self.addEventListener('notificationclose', () => {});

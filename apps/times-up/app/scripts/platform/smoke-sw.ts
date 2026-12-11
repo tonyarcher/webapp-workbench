@@ -35,6 +35,8 @@ let cacheLookups = 0;
 const fetchCalls: string[] = [];
 let fetchImpl: (input: unknown, init?: unknown) => Promise<Response> = async () => new Response('network');
 let clientsList: Array<{ postMessage?: () => void }> = [];
+const shownNotifications: Array<{ title: string; options: { actions?: Array<{ action: string; title: string }> } }> =
+    [];
 
 function keyOf(req: unknown): string {
     if (typeof req === 'string') return req;
@@ -84,7 +86,15 @@ runInNewContext(source, {
     },
     self: {
         location: { origin },
-        registration: { scope: `${origin}/times-up/` },
+        registration: {
+            scope: `${origin}/times-up/`,
+            showNotification: async (
+                title: string,
+                options: { actions?: Array<{ action: string; title: string }> },
+            ) => {
+                shownNotifications.push({ title, options });
+            },
+        },
         clients: {
             claim: async () => undefined,
             matchAll: async () => clientsList,
@@ -250,3 +260,26 @@ await authCache.put(
 fetchCalls.length = 0;
 await dispatchSync('times-up-sync');
 assert(!fetchCalls.some((u) => u.includes('/articles?')), 'expired stashed token skips the background fetch');
+// ---- push notifications carry Open/Dismiss actions (S5) ----
+const pushHandler = syncHandlers.get('push') as unknown as
+    | ((event: { data: { json(): unknown }; waitUntil(p: Promise<unknown>): void }) => void)
+    | undefined;
+assert(pushHandler !== undefined, 'service worker installs a push handler');
+pushHandler!({
+    data: { json: () => ({ title: 'Times Up', body: '2 new stories', data: { route: '/today' } }) },
+    waitUntil: () => undefined,
+});
+assert(shownNotifications.length === 1, 'push shows exactly one notification');
+const actions = shownNotifications[0]!.options.actions;
+assert(actions !== undefined, 'push notification declares actions');
+assert(
+    JSON.stringify(actions) ===
+        JSON.stringify([
+            { action: 'open', title: 'Open' },
+            { action: 'dismiss', title: 'Dismiss' },
+        ]),
+    'push actions are Open and Dismiss',
+);
+assert(syncHandlers.has('notificationclose'), 'service worker installs a notificationclose handler');
+const closeHandler = syncHandlers.get('notificationclose') as unknown as (() => void) | undefined;
+closeHandler!();
