@@ -13,6 +13,7 @@ from tools.pre_push import (
     all_tool_test_modules,
     api_services_for_files,
     build_inputs_changed,
+    kotlin_test_classes,
     ordered_workspaces,
     ref_range,
     tool_test_modules,
@@ -114,3 +115,32 @@ class RefRangeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class KotlinTestClassesTest(unittest.TestCase):
+    def test_changed_test_file_maps_to_its_class(self) -> None:
+        result = kotlin_test_classes(
+            [
+                "apps/times-up/api/src/test/kotlin/timesupapi/interests/InterestDecayTest.kt"
+            ],
+            "times-up-api",
+        )
+        self.assertEqual(result, ["timesupapi.interests.InterestDecayTest"])
+
+    def test_changed_main_file_finds_referencing_tests(self) -> None:
+        result = kotlin_test_classes(
+            [
+                "apps/times-up/api/src/main/kotlin/timesupapi/interests/InterestService.kt"
+            ],
+            "times-up-api",
+        )
+        self.assertIn("timesupapi.interests.InterestDecayTest", result)
+
+    def test_non_kotlin_change_scopes_to_nothing(self) -> None:
+        result = kotlin_test_classes(
+            [
+                "apps/times-up/api/src/main/resources/db/migration/V68__interest_decay_anchor.sql"
+            ],
+            "times-up-api",
+        )
+        self.assertEqual(result, [])

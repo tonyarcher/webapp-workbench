@@ -6,9 +6,10 @@ Only stdlib is used (json, os, pathlib, shutil, subprocess, sys).
 Fail-fast order:
   1. git diff --check over the pushed range
   2. python tools/verify.py --changed over the exact pushed files
-  3. npm run build / test / test:e2e for each changed npm workspace
+  3. npm typecheck/build/test per changed workspace; e2e only if e2e changed
   4. only the unittest modules that cover changed tool sources
-  5. ./gradlew :<api>:check for each changed Kotlin API
+  5. gradlew detekt + tests covering changed Kotlin files per changed API
+     (full :check incl. coverage stays with CI)
 
 Changed means pushed by this push (from the hook's ref range), so an Times
 Up-only push never pays for baseball's browser suite. When the range cannot be
@@ -74,9 +75,12 @@ def push_ranges() -> list[tuple[str, str]]:
         if local == ZERO:
             continue  # deleted ref: nothing to test
         if remote == ZERO:
-            base = merge_base(local, "origin/main") or merge_base(
-                local, "origin/master"
-            )
+            # New branch: diff against the integration line merges target.
+            base = None
+            for candidate in ("origin/develop", "origin/main", "origin/master"):
+                base = merge_base(local, candidate)
+                if base:
+                    break
             if base:
                 ranges.append((base, local))
         else:
@@ -285,6 +289,50 @@ def api_services_for_files(files: list[str]) -> list[str]:
     return sorted(services)
 
 
+def kotlin_test_classes(files: list[str], service: str) -> list[str]:
+    """Test classes covering the changed Kotlin files of one API service.
+
+    Changed test files contribute their own class; changed main files
+    contribute every test class whose source references the changed
+    class name. Empty when nothing Kotlin changed under the service.
+    """
+    try:
+        catalog = json.loads((ROOT / "apps.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    jar = (
+        catalog.get("apiJars", {}).get(service)
+        if isinstance(catalog.get("apiJars"), dict)
+        else None
+    )
+    if not isinstance(jar, str):
+        return []
+    prefix = jar.split("/build/", 1)[0] + "/"
+    classes: set[str] = set()
+    stems: set[str] = set()
+    for name in files:
+        if not name.startswith(prefix) or not name.endswith(".kt"):
+            continue
+        marker = "/src/test/kotlin/"
+        main_marker = "/src/main/kotlin/"
+        if marker in f"/{name}" and name.split(marker, 1)[1]:
+            rel = name.split(marker, 1)[1]
+            classes.add(rel.removesuffix(".kt").replace("/", "."))
+        elif main_marker in f"/{name}":
+            stems.add(pathlib.Path(name).stem)
+    if stems:
+        test_root = ROOT / prefix / "src/test"
+        for test_file in test_root.rglob("*.kt"):
+            try:
+                text = test_file.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if any(re.search(rf"\b{re.escape(stem)}\b", text) for stem in stems):
+                rel = test_file.relative_to(ROOT / prefix / "src/test/kotlin")
+                classes.add(rel.with_suffix("").as_posix().replace("/", "."))
+    return sorted(classes)
+
+
 def gradlew() -> list[str]:
     """Cross-platform invocation of the committed Gradle wrapper."""
     if os.name == "nt":
@@ -340,8 +388,10 @@ def main() -> int:
     if build_inputs:
         steps.append(("./gradlew checkAll", [*gradlew(), "checkAll"], ROOT, None))
 
+    e2e_changed = any("/e2e/" in f"/{name}" for name in files)
+    ws_scripts = ("typecheck", "build", "test") + (("test:e2e",) if e2e_changed else ())
     for ws_name in ordered_workspaces(set(workspaces)):
-        for script in ("typecheck", "build", "test", "test:e2e"):
+        for script in ws_scripts:
             steps.append(
                 (
                     f"npm run {script} -w {ws_name} (if present)",
@@ -351,14 +401,29 @@ def main() -> int:
                 )
             )
     for service in apis:
+        # Scoped: detekt always (fast, file-level findings), tests only for
+        # classes covering changed files. Full :check (all tests + coverage
+        # verification) stays with CI; a changed main file with no
+        # referencing test falls back to the service's full test suite.
         steps.append(
             (
-                f"./gradlew :{service}:check",
-                [*gradlew(), f":{service}:check"],
+                f"./gradlew :{service}:detekt",
+                [*gradlew(), f":{service}:detekt"],
                 ROOT,
                 None,
             )
         )
+        classes = kotlin_test_classes(files, service)
+        test_argv = [*gradlew(), f":{service}:test"]
+        if classes:
+            for cls in classes:
+                test_argv.extend(["--tests", cls])
+            label = f"./gradlew :{service}:test ({len(classes)} changed-file classes)"
+        else:
+            label = (
+                f"./gradlew :{service}:test (full, changed files have no scoped tests)"
+            )
+        steps.append((label, test_argv, ROOT, None))
 
     for label, argv, cwd, env in steps:
         print(f"pre-push: {label}")
