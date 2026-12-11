@@ -7,6 +7,11 @@ import {
     previewPruneAction as previewPruneActionHost,
 } from './sections/settings-section-admin-storage';
 import {
+    loadAdminJobs as loadAdminJobsHost,
+    runJobNow as runJobNowHost,
+    setJobPaused as setJobPausedHost,
+} from './forms/settings-section-admin-jobs';
+import {
     loadSourcePolicy as loadSourcePolicyHost,
     saveSourcePolicy as saveSourcePolicyHost,
 } from './sections/settings-section-source-policy';
@@ -45,6 +50,9 @@ export class GeneralView extends ConnectorsPanel {
     loadSourcePolicy = (): void => void loadSourcePolicyHost(this);
     saveSourcePolicy = (): void => void saveSourcePolicyHost(this);
     loadAdminStorage = (): void => void loadAdminStorageHost(this);
+    loadAdminJobs = (): void => void loadAdminJobsHost(this);
+    setJobPaused = (jobId: string, paused: boolean): void => void setJobPausedHost(this, jobId, paused);
+    runJobNow = (jobId: string): void => void runJobNowHost(this, jobId);
     previewPruneAction = (action: string): void => void previewPruneActionHost(this, action);
     applyPruneAction = (action: string): void => void applyPruneActionHost(this, action);
 }

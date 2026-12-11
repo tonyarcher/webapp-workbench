@@ -26,6 +26,7 @@ import { SharingSection } from './sections/settings-section-sharing';
 import { SourcePolicySection } from './sections/settings-section-source-policy';
 import { UsageSection } from './sections/settings-section-usage';
 import { AdminStorageSection } from './sections/settings-section-admin-storage';
+import { AdminJobsSection, type AdminJobsUiState } from './forms/settings-section-admin-jobs';
 import type { AdminStorageUiState } from './sections/settings-section-admin-storage';
 import { WeeklyPicksSection } from './sections/settings-section-weekly-picks';
 import { SettingsSectionBase } from './dom';
@@ -128,7 +129,11 @@ export interface PanelHost {
     regenerateWeeklyPicks: () => void;
     loadSourcePolicy: () => void;
     admin: AdminStorageUiState;
+    jobs: AdminJobsUiState;
     loadAdminStorage: () => void;
+    loadAdminJobs: () => void;
+    setJobPaused: (jobId: string, paused: boolean) => void;
+    runJobNow: (jobId: string) => void;
     previewPruneAction: (action: string) => void;
     applyPruneAction: (action: string) => void;
     saveSourcePolicy: () => void;
@@ -166,6 +171,7 @@ export const SETTINGS_SECTIONS: Array<SettingsSectionBase<PanelHost>> = [
     new UsageSection(),
     new SourcePolicySection(),
     new AdminStorageSection(),
+    new AdminJobsSection(),
     new NotificationsSection(),
     new AboutSection(),
 ];
