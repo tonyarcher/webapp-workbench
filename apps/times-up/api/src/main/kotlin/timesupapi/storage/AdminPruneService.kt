@@ -51,7 +51,10 @@ class AdminPruneService(
     }
 
     fun previewExcerpts(): PrunePreviewJson {
-        val rows = articles.excerptOffloadCandidates(PageRequest.of(0, PREVIEW_MAX))
+        val rows = articles.excerptOffloadCandidates(
+            config.excerptCutoff(Instant.now()),
+            PageRequest.of(0, PREVIEW_MAX),
+        )
         val bytes = rows.sumOf { it.excerpt.length.toLong() }
         return PrunePreviewJson("excerpts", rows.size.toLong(), estBytes = bytes, truncated = rows.size >= PREVIEW_MAX)
     }

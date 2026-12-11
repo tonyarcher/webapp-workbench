@@ -30,8 +30,14 @@ data class BodyObjectStoreConfig(
     val backupMinutes: Long = 0,
     val purgeEnabled: Boolean = false,
     val purgeAfterDays: Int = DEFAULT_PURGE_AFTER_DAYS,
+    /** Full excerpts in the object store purge on this age (head stays in PG). */
+    val excerptPurgeAfterDays: Int = DEFAULT_PURGE_AFTER_DAYS,
 ) {
     fun enabled(): Boolean = bucket.isNotBlank()
+
+    /** Excerpts fetched before this instant are purge-aged: never (re-)offload them. */
+    fun excerptCutoff(now: java.time.Instant): java.time.Instant =
+        now.minus(java.time.Duration.ofDays(excerptPurgeAfterDays.toLong().coerceAtLeast(1)))
 
     override fun toString(): String =
         "BodyObjectStoreConfig(endpoint=$endpoint, region=$region, bucket=$bucket, prefix=$prefix, " +
@@ -59,6 +65,7 @@ fun bodyObjectStoreConfigFromEnv(env: Map<String, String> = System.getenv()): Bo
         backupMinutes = envLong(env, "TIMES_UP_BACKUP_DURATION_MINUTES", 0),
         purgeEnabled = envBool(env, "TIMES_UP_BODY_PURGE_ENABLED", false),
         purgeAfterDays = envInt(env, "TIMES_UP_BODY_PURGE_AFTER_DAYS", DEFAULT_PURGE_AFTER_DAYS),
+        excerptPurgeAfterDays = envInt(env, "TIMES_UP_EXCERPT_PURGE_AFTER_DAYS", DEFAULT_PURGE_AFTER_DAYS),
     )
 
 private fun envValue(env: Map<String, String>, key: String): String? = env[key] ?: env[key.replace("TIMES_UP_", "RSS_")]

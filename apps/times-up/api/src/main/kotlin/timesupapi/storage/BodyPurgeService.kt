@@ -23,6 +23,8 @@ class BodyPurgeService(
     private val objectClient: BodyObjectClient,
     private val config: BodyObjectStoreConfig,
     private val transactions: TransactionTemplate,
+    private val articles: timesupapi.articles.ArticleRepo,
+    private val excerpts: timesupapi.articles.ArticleExcerptRepo,
 ) {
     @Volatile private var stopped = false
 
@@ -42,7 +44,31 @@ class BodyPurgeService(
         val rows = bodies.purgeCandidates(cutoff, PageRequest.of(0, BATCH_SIZE))
         val deleted = rows.takeWhile { !stopped }.sumOf { purgeOne(it) }
         if (deleted > 0) log("times-up-api", "info", "cold body purge", mapOf("purged" to deleted))
+        return deleted + purgeExcerpts()
+    }
+
+    /** Full excerpts past their own age threshold: clear pointer, delete object if unreferenced. Head text stays. */
+    private fun purgeExcerpts(): Int {
+        val cutoff = Instant.now().minus(Duration.ofDays(config.excerptPurgeAfterDays.toLong().coerceAtLeast(1)))
+        val rows = excerpts.excerptPurgeCandidates(cutoff, PageRequest.of(0, BATCH_SIZE))
+        val deleted = rows.takeWhile { !stopped }.sumOf { purgeExcerptOne(it) }
+        if (deleted > 0) log("times-up-api", "info", "excerpt purge", mapOf("purged" to deleted))
         return deleted
+    }
+
+    private fun purgeExcerptOne(row: timesupapi.articles.ArticleExcerptRepo.ExcerptPurgeRow): Int {
+        var purged = false
+        transactions.executeWithoutResult {
+            articles.lockStorageKey(row.excerptKey)
+            if (excerpts.clearExcerptOffloaded(row.id, row.excerptKey) == 0) return@executeWithoutResult
+            purged = true
+            if (articles.countByExcerptKey(row.excerptKey) == 0L) {
+                try {
+                    objectClient.delete(row.excerptKey)
+                } catch (_: Exception) {}
+            }
+        }
+        return if (purged) 1 else 0
     }
 
     private fun purgeOne(row: ArticleBodyRepo.ColdRow): Int {

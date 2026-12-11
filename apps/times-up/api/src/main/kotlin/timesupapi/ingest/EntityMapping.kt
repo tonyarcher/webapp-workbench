@@ -27,7 +27,7 @@ internal fun toEntity(feed: FeedEntity, item: ParsedItem, html: String, link: St
         normLink = norm,
         domain = link?.let { domainOf(it) }?.ifEmpty { null },
         author = item.author,
-        summary = item.summary,
+        summary = timesupapi.articles.summaryOf(item.summary),
         excerpt = excerptOf(html),
         image = firstImageUrl(html, link),
         comments = item.comments,

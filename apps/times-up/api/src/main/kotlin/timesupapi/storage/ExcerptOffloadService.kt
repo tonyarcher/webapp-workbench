@@ -35,7 +35,10 @@ class ExcerptOffloadService(
     @Transactional
     fun runBatch(): Int {
         if (stopped || !config.enabled() || !config.excerptOffloadEnabled) return 0
-        val rows = articles.excerptOffloadCandidates(PageRequest.of(0, BATCH_SIZE))
+        val rows = articles.excerptOffloadCandidates(
+            config.excerptCutoff(java.time.Instant.now()),
+            PageRequest.of(0, BATCH_SIZE),
+        )
         if (rows.isEmpty()) return 0
         val moved = rows.count { offloadOne(it) }
         if (moved > 0) log("times-up-api", "info", "excerpt offload batch", mapOf("moved" to moved))
