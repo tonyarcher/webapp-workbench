@@ -22,7 +22,7 @@ class CorroborationBoost {
         val raw = inp.crossPostCount * crossPostWeight +
             inp.clusterGrowth * growthWeight +
             (inp.clusterSize - 1) * clusterWeight
-        val capped = raw.coerceAtMost(maxBoost)
+        val capped = raw.coerceIn(0.0, maxBoost)
         val reason = when {
             inp.crossPostCount > 1 -> "corroborated by ${inp.crossPostCount} sources"
             inp.clusterGrowth > 0.5 -> "developing story"

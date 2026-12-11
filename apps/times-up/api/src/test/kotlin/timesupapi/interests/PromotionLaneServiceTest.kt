@@ -65,7 +65,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(), CorroborationBoost(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
@@ -101,7 +101,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(), CorroborationBoost(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
@@ -117,7 +117,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(), CorroborationBoost(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
         service.build(userId)
@@ -145,7 +145,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(), CorroborationBoost(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
         val lane = service.build(userId)
@@ -170,7 +170,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(), CorroborationBoost(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
         val lane = service.build(userId)
@@ -196,13 +196,61 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(), CorroborationBoost(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
         val lane = service.build(userId)
 
         assertEquals(5, lane.rows.size)
+    }
+
+    @Test
+    fun `cross-posted stories corroborate each other in the lane`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(interests.findByUserIdAndEnabled(userId, true)).thenReturn(
+            listOf(InterestEntity(userId = userId, label = "Energy", key = "energy")),
+        )
+        whenever(matcher.matchingArticles(setOf("energy"), now.minus(Duration.ofDays(7)).toEpochMilli()))
+            .thenReturn(listOf("a1", "a2", "a3"))
+        whenever(sourcePicks.picks(userId, 200)).thenReturn(emptyList())
+        whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(crossPostedStories())
+        val service =
+            PromotionLaneService(
+                interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(), CorroborationBoost(),
+            )
+        service.clock = Clock.fixed(now, ZoneOffset.UTC)
+
+        val lane = service.build(userId)
+
+        val byId = lane.rows.associateBy { it.articleId }
+        assertTrue(byId.getValue("a1").score > byId.getValue("a3").score)
+        assertTrue(byId.getValue("a1").reason.contains("corroborated by 2 sources"))
+        assertFalse(byId.getValue("a3").reason.contains("corroborated"))
+    }
+
+    @Test
+    fun `blank norm links fall back to canonical urls for corroboration`() {
+        whenever(flags.flags()).thenReturn(InterestFlags(true, true, true, true))
+        whenever(interests.findByUserIdAndEnabled(userId, true)).thenReturn(
+            listOf(InterestEntity(userId = userId, label = "Energy", key = "energy")),
+        )
+        whenever(matcher.matchingArticles(setOf("energy"), now.minus(Duration.ofDays(7)).toEpochMilli()))
+            .thenReturn(listOf("a1", "a2"))
+        whenever(sourcePicks.picks(userId, 200)).thenReturn(emptyList())
+        whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(canonicalFallbackStories())
+        val service =
+            PromotionLaneService(
+                interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(), CorroborationBoost(),
+            )
+        service.clock = Clock.fixed(now, ZoneOffset.UTC)
+
+        val lane = service.build(userId)
+
+        assertEquals(2, lane.rows.size)
+        assertTrue(lane.rows.all { it.reason.contains("corroborated") })
     }
 
     @Test
@@ -220,7 +268,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(), CorroborationBoost(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
         val lane = service.build(userId)
@@ -249,7 +297,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(), CorroborationBoost(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
         val started = System.nanoTime()
@@ -267,7 +315,7 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(), CorroborationBoost(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
@@ -290,11 +338,30 @@ class PromotionLaneServiceTest {
         val service =
             PromotionLaneService(
                 interests, matcher, sourcePicks, articles, flags, actionLog, mutes,
-                folderFeeds, importance, InterestHighlightService(), CoverageGuard(),
+                folderFeeds, importance, InterestHighlightService(), CoverageGuard(), CorroborationBoost(),
             )
         service.clock = Clock.fixed(now, ZoneOffset.UTC)
 
         assertTrue(service.build(userId, 0).rows.isEmpty())
+    }
+
+    private fun canonicalFallbackStories(): List<ArticleEntity> {
+        val first = article("a1", "Energy one", 1).apply {
+            normLink = ""
+            canonicalUrl = "https://example.com/shared"
+        }
+        val second = article("a2", "Energy two", 1).apply {
+            normLink = "https://example.com/shared"
+            canonicalUrl = "https://example.com/shared"
+        }
+        return listOf(first, second)
+    }
+
+    private fun crossPostedStories(): List<ArticleEntity> {
+        val first = article("a1", "Energy one", 1).apply { normLink = "https://example.com/story" }
+        val second = article("a2", "Energy two", 1).apply { normLink = "https://example.com/story" }
+        val solo = article("a3", "Energy solo", 1).apply { normLink = "https://example.com/solo" }
+        return listOf(first, second, solo)
     }
 
     private fun stubLane() {

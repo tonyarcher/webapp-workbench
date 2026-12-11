@@ -12,6 +12,8 @@ import java.util.UUID
 
 private const val NANOS_PER_MILLI = 1_000_000L
 private const val GENERAL_PERSPECTIVE = "general"
+private const val RECENT_HOURS = 24L
+private const val SINGLE_SOURCE_REASON = "single source"
 
 data class LaneRow(
     val articleId: String,
@@ -44,6 +46,7 @@ class PromotionLaneService(
     private val importance: ImportanceService,
     private val highlights: InterestHighlightService,
     private val coverage: CoverageGuard,
+    private val corroboration: CorroborationBoost,
 ) {
     internal var clock: Clock = Clock.systemUTC()
     private val cache = mutableMapOf<String, LaneResult>()
@@ -98,13 +101,14 @@ class PromotionLaneService(
             .mapNotNull { laneRow(it, candidates, now, since) }
             .toList()
         val articlesById = articleRows.associateBy { it.id }
-        val items = rows.map { row -> toGuarded(row, articlesById[row.articleId]) }
+        val boosted = corroborate(corroboration, rows, articlesById, now)
+        val items = boosted.map { row -> toGuarded(row, articlesById[row.articleId]) }
         val keptIds = coverage
             .apply(items, MAX_PER_SOURCE, MAX_PER_HOST_FAMILY, MAX_PER_PERSPECTIVE, limit.coerceAtLeast(0))
             .kept
             .map { it.id }
             .toSet()
-        val kept = rows.filter { it.articleId in keptIds }
+        val kept = boosted.filter { it.articleId in keptIds }
         return withImportance(userId, kept, articleRows, candidates.interests.map { it.label })
     }
 
@@ -227,4 +231,45 @@ private fun hostFamily(domain: String?, feedKey: String): String {
     val host = domain?.trim()?.lowercase()?.removePrefix("www.").orEmpty()
     if (host.isEmpty()) return feedKey
     return host.split('.').takeLast(2).joinToString(".")
+}
+
+private fun corroborate(
+    boost: CorroborationBoost,
+    rows: List<LaneRow>,
+    articlesById: Map<String, ArticleEntity>,
+    now: Instant,
+): List<LaneRow> {
+    if (rows.size < 2) return rows
+    val groups = rows.groupBy { row -> canonicalKey(row, articlesById[row.articleId]) }
+    val inputs = rows.mapNotNull { row ->
+        corroborationInput(row, groups[canonicalKey(row, articlesById[row.articleId])].orEmpty(), articlesById, now)
+    }
+    if (inputs.isEmpty()) return rows
+    val byId = boost.boost(inputs).associateBy { it.articleId }
+    return rows.map { row -> applyBoost(row, byId[row.articleId]) }
+}
+
+private fun canonicalKey(row: LaneRow, article: ArticleEntity?): String = article?.normLink?.takeIf { it.isNotBlank() }
+    ?: article?.canonicalUrl?.takeIf { it.isNotBlank() }
+    ?: row.title.lowercase(Locale.ROOT)
+
+private fun corroborationInput(
+    row: LaneRow,
+    group: List<LaneRow>,
+    articlesById: Map<String, ArticleEntity>,
+    now: Instant,
+): CorroborationInput? {
+    if (group.size < 2) return null
+    val feeds = group.mapNotNull { articlesById[it.articleId]?.feedId }.distinct().size
+    val recent = group.count { member ->
+        val published = articlesById[member.articleId]?.publishedAt ?: return@count false
+        Duration.between(published, now).toHours() < RECENT_HOURS
+    }
+    return CorroborationInput(row.articleId, group.size, feeds, recent.toDouble() / group.size)
+}
+
+private fun applyBoost(row: LaneRow, scored: CorroborationResult?): LaneRow {
+    if (scored == null || scored.boost <= 0.0) return row
+    if (scored.reason == SINGLE_SOURCE_REASON) return row.copy(score = row.score + scored.boost)
+    return row.copy(score = row.score + scored.boost, reason = row.reason + "; " + scored.reason)
 }
