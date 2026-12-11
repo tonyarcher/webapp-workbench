@@ -12,6 +12,15 @@ import {
     setJobPaused as setJobPausedHost,
 } from './forms/settings-section-admin-jobs';
 import {
+    acceptFeedMoved as acceptFeedMovedHost,
+    applyFeedBulkRemove as applyFeedBulkRemoveHost,
+    loadAdminFeedOps as loadAdminFeedOpsHost,
+    previewFeedBulkRemove as previewFeedBulkRemoveHost,
+    refetchFeed as refetchFeedHost,
+    setFeedPaused as setFeedPausedHost,
+    skipFeedMoved as skipFeedMovedHost,
+} from './forms/settings-section-admin-feed-ops';
+import {
     loadSourcePolicy as loadSourcePolicyHost,
     saveSourcePolicy as saveSourcePolicyHost,
 } from './sections/settings-section-source-policy';
@@ -51,6 +60,13 @@ export class GeneralView extends ConnectorsPanel {
     saveSourcePolicy = (): void => void saveSourcePolicyHost(this);
     loadAdminStorage = (): void => void loadAdminStorageHost(this);
     loadAdminJobs = (): void => void loadAdminJobsHost(this);
+    loadAdminFeedOps = (): void => void loadAdminFeedOpsHost(this);
+    setFeedPaused = (feedId: string, paused: boolean): void => void setFeedPausedHost(this, feedId, paused);
+    refetchFeed = (feedId: string): void => void refetchFeedHost(this, feedId);
+    acceptFeedMoved = (feedId: string): void => void acceptFeedMovedHost(this, feedId);
+    skipFeedMoved = (feedId: string): void => void skipFeedMovedHost(this, feedId);
+    previewFeedBulkRemove = (): void => void previewFeedBulkRemoveHost(this);
+    applyFeedBulkRemove = (): void => void applyFeedBulkRemoveHost(this);
     setJobPaused = (jobId: string, paused: boolean): void => void setJobPausedHost(this, jobId, paused);
     runJobNow = (jobId: string): void => void runJobNowHost(this, jobId);
     previewPruneAction = (action: string): void => void previewPruneActionHost(this, action);

@@ -27,6 +27,7 @@ import { SourcePolicySection } from './sections/settings-section-source-policy';
 import { UsageSection } from './sections/settings-section-usage';
 import { AdminStorageSection } from './sections/settings-section-admin-storage';
 import { AdminJobsSection, type AdminJobsUiState } from './forms/settings-section-admin-jobs';
+import { AdminFeedOpsSection, type AdminFeedOpsUiState } from './forms/settings-section-admin-feed-ops';
 import type { AdminStorageUiState } from './sections/settings-section-admin-storage';
 import { WeeklyPicksSection } from './sections/settings-section-weekly-picks';
 import { SettingsSectionBase } from './dom';
@@ -130,8 +131,16 @@ export interface PanelHost {
     loadSourcePolicy: () => void;
     admin: AdminStorageUiState;
     jobs: AdminJobsUiState;
+    feedOps: AdminFeedOpsUiState;
     loadAdminStorage: () => void;
     loadAdminJobs: () => void;
+    loadAdminFeedOps: () => void;
+    setFeedPaused: (feedId: string, paused: boolean) => void;
+    refetchFeed: (feedId: string) => void;
+    acceptFeedMoved: (feedId: string) => void;
+    skipFeedMoved: (feedId: string) => void;
+    previewFeedBulkRemove: () => void;
+    applyFeedBulkRemove: () => void;
     setJobPaused: (jobId: string, paused: boolean) => void;
     runJobNow: (jobId: string) => void;
     previewPruneAction: (action: string) => void;
@@ -172,6 +181,7 @@ export const SETTINGS_SECTIONS: Array<SettingsSectionBase<PanelHost>> = [
     new SourcePolicySection(),
     new AdminStorageSection(),
     new AdminJobsSection(),
+    new AdminFeedOpsSection(),
     new NotificationsSection(),
     new AboutSection(),
 ];
