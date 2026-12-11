@@ -4,6 +4,9 @@ import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import timesupapi.boards.BoardRepo
+import timesupapi.boards.boardId
+import timesupapi.boards.ownedBoard
 import timesupapi.platform.ApiException
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -15,7 +18,7 @@ private const val MAX_HTML_CHARS: Int = 2_000_000
 private const val TOKEN_BYTES: Int = 32
 
 @Service
-class ReadingPageService(private val pages: PublishedPageRepo) {
+class ReadingPageService(private val pages: PublishedPageRepo, private val boards: BoardRepo) {
     @Transactional
     fun publish(userId: UUID, body: PublishBody): PublishResult {
         val slug = validatedSlug(body.slug)
@@ -29,7 +32,7 @@ class ReadingPageService(private val pages: PublishedPageRepo) {
                     slug = slug,
                     title = body.title.trim(),
                     html = body.html,
-                    boardId = body.boardId,
+                    boardId = validatedBoardId(userId, body.boardId),
                     tokenHash = sha256Hex(token),
                     createdAt = Instant.now(),
                 ),
@@ -38,6 +41,11 @@ class ReadingPageService(private val pages: PublishedPageRepo) {
             throw ApiException(HttpStatus.CONFLICT, "slug is taken", e)
         }
         return PublishResult(slug = slug, token = token)
+    }
+
+    private fun validatedBoardId(userId: UUID, raw: String?): UUID? {
+        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return ownedBoard(boards, userId, boardId(trimmed)).id
     }
 
     private fun validatedSlug(raw: String): String {
@@ -59,7 +67,7 @@ class ReadingPageService(private val pages: PublishedPageRepo) {
         PublishedPageJson(
             slug = it.slug,
             title = it.title,
-            boardId = it.boardId,
+            boardId = it.boardId?.toString(),
             createdAt = it.createdAt.toEpochMilli(),
         )
     }

@@ -18,7 +18,7 @@ class WebhookFiringServiceTest {
 
     private val now: Instant = Instant.parse("2026-12-08T12:00:00Z")
 
-    private fun hook(boardId: String? = null, enabled: Boolean = true) = WebhookEntity(
+    private fun hook(boardId: UUID? = null, enabled: Boolean = true) = WebhookEntity(
         id = UUID.randomUUID(),
         userId = UUID.randomUUID(),
         url = "https://hooks.example.com/x",
@@ -30,16 +30,17 @@ class WebhookFiringServiceTest {
 
     @Test
     fun fireFiltersByEventSubscriptionAndBoardScope() {
-        val wanted = hook(boardId = "b1")
-        val otherBoard = hook(boardId = "b2")
+        val wantedBoard = UUID.randomUUID()
+        val wanted = hook(boardId = wantedBoard)
+        val otherBoard = hook(boardId = UUID.randomUUID())
         val unscoped = hook(boardId = null)
-        val wrongEvent = hook(boardId = "b1").apply { events = "alert.matched" }
+        val wrongEvent = hook(boardId = wantedBoard).apply { events = "alert.matched" }
         whenever(hooks.findByEnabledTrueAndEventsContaining("board.entry_added"))
             .thenReturn(listOf(wanted, otherBoard, unscoped, wrongEvent))
         whenever(dispatcher.dispatch(any(), any(), any(), any())).thenReturn(DispatchResult(1, true, 200, null))
         whenever(deliveries.save(any<WebhookDeliveryEntity>())).thenAnswer { it.getArgument<WebhookDeliveryEntity>(0) }
 
-        firing.fire("board.entry_added", "{}", boardId = "b1", now = now)
+        firing.fire("board.entry_added", "{}", boardId = wantedBoard.toString(), now = now)
 
         verify(dispatcher).dispatch(eq(wanted), any(), any(), any())
         verify(dispatcher).dispatch(eq(unscoped), any(), any(), any())

@@ -21,7 +21,7 @@ class WebhookFiringService(
     fun fire(event: String, payloadJson: String, boardId: String? = null, now: Instant = Instant.now()) {
         val targets = hooks.findByEnabledTrueAndEventsContaining(event)
             .filter { it.events.split(',').contains(event) }
-            .filter { boardId == null || it.boardId == null || it.boardId == boardId }
+            .filter { boardId == null || it.boardId == null || it.boardId.toString() == boardId }
         for (hook in targets) {
             val hookId = hook.id ?: continue
             // One bad hook must never abort the event (or the board write

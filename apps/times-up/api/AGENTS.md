@@ -14,6 +14,19 @@ Do not put Times Up tables in `user-api`. Do not add Node `pg` here.
   small and focused — one class per file, short functions. Do not reintroduce
   shared technical layers named for web, persist, or domain.
 - `@Entity` plus `JpaRepository` for tables. Do not write JDBC DAOs.
+- **Every `*_id` column that references a row in this database must be a real
+  foreign key in the same Flyway migration** (`REFERENCES <table> (id) ON
+  DELETE CASCADE` for owned rows, `SET NULL` for optional links), with the
+  same SQL type as the target primary key (`uuid` for `boards.id`, never
+  `varchar`). A plain `@Column` UUID/String field creates no FK, and
+  `ddl-auto: validate` does not check FKs — that gap is why V30–V67 shipped
+  reference columns with no constraint. Validate client-supplied ids in the
+  service (`404` when missing or not owned) before insert; let the FK be the
+  backstop, not the error the user sees. The only exceptions are documented
+  snapshots (`saved_articles`, `board_entries`, `board_evidence_pins`) and the
+  polymorphic `saved_searches.scope_id` — name the exception in the migration
+  comment and the entity KDoc when you use one.
+- Prefer Jakarta EE APIs over Spring equivalents wherever a Jakarta analog exists; use Spring types only where no Jakarta analog exists (DI, scheduling, Security, Spring MVC) or Spring Data repositories, which sit on JPA.
 - **Feeds are one global pool: one row per URL, fetched once.** Per-user reading
   state lives in subscriptions, folders, states, and affinity — do not
   re-fetch per reader.

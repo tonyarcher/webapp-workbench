@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
+import timesupapi.articles.ArticleRepo
 import timesupapi.feeds.UserEntity
 import timesupapi.feeds.UserRepo
 import timesupapi.platform.IdentityUser
@@ -45,6 +46,8 @@ class NoteControllerTest {
     @MockitoBean lateinit var users: UserRepo
 
     @MockitoBean lateinit var notes: UserNoteRepo
+
+    @MockitoBean lateinit var articles: ArticleRepo
 
     private val uid = UUID.randomUUID()
 
@@ -100,6 +103,7 @@ class NoteControllerTest {
     fun putCreatesAndUpdatesNote() {
         auth()
         whenever(notes.findByUserIdAndArticleId(uid, "a1")).thenReturn(null)
+        whenever(articles.existsById("a1")).thenReturn(true)
         whenever(notes.save(any<UserNoteEntity>())).thenAnswer { it.arguments[0] }
 
         mvc.put("/notes/a1") {
@@ -221,10 +225,25 @@ class NoteControllerTest {
     }
 
     @Test
+    fun putForMissingArticleAnswers404() {
+        auth()
+        whenever(notes.findByUserIdAndArticleId(uid, "a1")).thenReturn(null)
+        whenever(articles.existsById("a1")).thenReturn(false)
+
+        mvc.put("/notes/a1") {
+            authHeaders().forEach { header(it.first, it.second) }
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"body":"orphan"}"""
+        }.andExpect { status { isNotFound() } }
+        verify(notes, never()).save(any())
+    }
+
+    @Test
     fun putWithMatchingBaseSucceeds() {
         auth()
         val existing = row("a1", "old")
         whenever(notes.findByUserIdAndArticleId(uid, "a1")).thenReturn(existing)
+        whenever(articles.existsById("a1")).thenReturn(true)
         whenever(notes.save(any<UserNoteEntity>())).thenAnswer { it.arguments[0] }
 
         mvc.put("/notes/a1") {

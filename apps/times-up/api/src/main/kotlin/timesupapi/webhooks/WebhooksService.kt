@@ -3,6 +3,9 @@ package timesupapi.webhooks
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import timesupapi.boards.BoardRepo
+import timesupapi.boards.boardId
+import timesupapi.boards.ownedBoard
 import timesupapi.platform.ApiException
 import java.security.SecureRandom
 import java.util.UUID
@@ -22,7 +25,11 @@ private const val SECRET_BYTES: Int = 32
  * WebhookDispatcher and retry from WebhookRetryScheduler.
  */
 @Service
-class WebhooksService(private val hooks: WebhookRepo, private val deliveries: WebhookDeliveryRepo) {
+class WebhooksService(
+    private val hooks: WebhookRepo,
+    private val deliveries: WebhookDeliveryRepo,
+    private val boards: BoardRepo,
+) {
     fun list(userId: UUID): List<WebhookJson> =
         hooks.findByUserIdOrderByCreatedAtDesc(userId).map { it.toWebhookJson() }
 
@@ -37,7 +44,7 @@ class WebhooksService(private val hooks: WebhookRepo, private val deliveries: We
                 url = url,
                 secret = secret,
                 events = events.joinToString(","),
-                boardId = body.boardId,
+                boardId = validatedBoardId(userId, body.boardId),
             ),
         )
         return WebhookCreatedJson(saved.toWebhookJson(), secret)
@@ -48,7 +55,7 @@ class WebhooksService(private val hooks: WebhookRepo, private val deliveries: We
         val hook = owned(userId, id)
         body.url?.let { hook.url = validatedUrl(it) }
         body.events?.let { hook.events = validatedEvents(it).joinToString(",") }
-        body.boardId?.let { hook.boardId = it.ifBlank { null } }
+        body.boardId?.let { hook.boardId = validatedBoardId(userId, it) }
         body.enabled?.let { hook.enabled = it }
         return hooks.save(hook).toWebhookJson()
     }
@@ -67,6 +74,11 @@ class WebhooksService(private val hooks: WebhookRepo, private val deliveries: We
 
     internal fun owned(userId: UUID, id: UUID): WebhookEntity =
         hooks.findByUserIdAndId(userId, id) ?: throw ApiException(HttpStatus.NOT_FOUND, "webhook not found")
+
+    private fun validatedBoardId(userId: UUID, raw: String?): UUID? {
+        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return ownedBoard(boards, userId, boardId(trimmed)).id
+    }
 
     private fun validatedUrl(raw: String): String {
         val url = raw.trim()
@@ -97,7 +109,7 @@ internal fun WebhookEntity.toWebhookJson(): WebhookJson = WebhookJson(
     id = id?.toString() ?: "",
     url = url,
     events = events.split(',').filter { it.isNotBlank() },
-    boardId = boardId,
+    boardId = boardId?.toString(),
     enabled = enabled,
     createdAt = createdAt.toEpochMilli(),
 )

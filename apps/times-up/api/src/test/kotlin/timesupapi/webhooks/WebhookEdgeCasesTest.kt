@@ -10,6 +10,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import timesupapi.boards.BoardEntity
 import timesupapi.boards.BoardEntryEntity
+import timesupapi.boards.BoardRepo
 import timesupapi.boards.BoardWebhookEvents
 import timesupapi.platform.ApiException
 import java.time.Instant
@@ -22,7 +23,8 @@ class WebhookEdgeCasesTest {
     private val hooks: WebhookRepo = mock()
     private val deliveries: WebhookDeliveryRepo = mock()
     private val firing = WebhookFiringService(hooks, deliveries, dispatcherMock)
-    private val service = WebhooksService(hooks, deliveries)
+    private val boards: BoardRepo = mock()
+    private val service = WebhooksService(hooks, deliveries, boards)
 
     private val uid: UUID = UUID.randomUUID()
     private val now: Instant = Instant.parse("2026-12-08T12:00:00Z")
@@ -118,6 +120,10 @@ class WebhookEdgeCasesTest {
 
     @Test
     fun serviceUpdateAllFields() {
+        val boardId = UUID.randomUUID()
+        whenever(
+            boards.findByUserIdAndId(uid, boardId),
+        ).thenReturn(BoardEntity(id = boardId, userId = uid, title = "B"))
         val stored = stubOwnedHook()
         val updated = service.update(
             uid,
@@ -125,14 +131,14 @@ class WebhookEdgeCasesTest {
             UpdateWebhookBody(
                 url = "https://new.example/y",
                 events = listOf("board.entry_added"),
-                boardId = "b9",
+                boardId = boardId.toString(),
                 enabled = false,
             ),
         )
 
         assertEquals("https://new.example/y", updated.url)
         assertEquals(listOf("board.entry_added"), updated.events)
-        assertEquals("b9", updated.boardId)
+        assertEquals(boardId.toString(), updated.boardId)
         assertEquals(false, updated.enabled)
     }
 
@@ -222,6 +228,7 @@ class WebhookEdgeCasesTest {
     @Test
     fun updateWithNoFieldsKeepsStoredValues() {
         val id = UUID.randomUUID()
+        val boardId = UUID.randomUUID()
         val stored =
             WebhookEntity(
                 id = id,
@@ -229,7 +236,7 @@ class WebhookEdgeCasesTest {
                 url = "https://old.example/x",
                 secret = "old",
                 events = "alert.matched",
-                boardId = "b1",
+                boardId = boardId,
                 enabled = true,
             )
         whenever(hooks.findByUserIdAndId(uid, id)).thenReturn(stored)
@@ -238,7 +245,7 @@ class WebhookEdgeCasesTest {
         val updated = service.update(uid, id, UpdateWebhookBody())
 
         assertEquals("https://old.example/x", updated.url)
-        assertEquals("b1", updated.boardId)
+        assertEquals(boardId.toString(), updated.boardId)
         assertEquals(true, updated.enabled)
     }
 
