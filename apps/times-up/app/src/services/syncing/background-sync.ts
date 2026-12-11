@@ -3,6 +3,11 @@
 // may fetch the unread head using the access token stashed below (only
 // while it is fresh) and cache payload + images for the next open to drain
 // into IndexedDB. No refresh token crosses into the worker.
+//
+// Platform ceiling (S8): access tokens live 15 minutes, so the 12-hour
+// periodic sync almost never finds a fresh stash after the last tab
+// closes. Push wakes are the practical closed-tab refresh chance: they
+// often arrive soon after a session while the stash may still be valid.
 
 const SYNC_TAG = 'times-up-sync';
 const PERIODIC_TAG = 'times-up-periodic';

@@ -283,3 +283,36 @@ assert(
 assert(syncHandlers.has('notificationclose'), 'service worker installs a notificationclose handler');
 const closeHandler = syncHandlers.get('notificationclose') as unknown as (() => void) | undefined;
 closeHandler!();
+// ---- push wake also refreshes the unread head when the token is fresh (S6) ----
+await authCache.put(
+    stashUrl,
+    new Response(JSON.stringify({ access: makeJwt(futureExp), apiBase: `${origin}/times-up/api` })),
+);
+fetchCalls.length = 0;
+let pushWaited: Promise<unknown> | undefined;
+pushHandler!({
+    data: { json: () => ({ title: 'Times Up', body: '2 new stories', data: { route: '/alerts' } }) },
+    waitUntil: (promise) => {
+        pushWaited = promise;
+    },
+});
+await pushWaited;
+assert(
+    fetchCalls.some((u) => u.includes('/articles?unreadOnly=1')),
+    'push wake fetches the unread head while the stashed token is fresh',
+);
+// With a tab open, the push wake must not fetch in the worker (S6 policy).
+clientsList = [{}];
+fetchCalls.length = 0;
+pushHandler!({
+    data: { json: () => ({ title: 'Times Up', body: '1 new story', data: { route: '/alerts' } }) },
+    waitUntil: (promise) => {
+        pushWaited = promise;
+    },
+});
+await pushWaited;
+assert(
+    !fetchCalls.some((u) => u.includes('/articles?unreadOnly=1')),
+    'push wake with an open tab leaves fetching to the tab',
+);
+clientsList = [];
