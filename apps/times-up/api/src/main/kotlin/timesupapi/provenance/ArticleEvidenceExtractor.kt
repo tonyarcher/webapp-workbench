@@ -1,10 +1,10 @@
 package timesupapi.provenance
-
 import jakarta.annotation.PreDestroy
 import org.springframework.data.domain.PageRequest
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
+import timesupapi.jobs.runJob
 import timesupapi.platform.log.log
 import timesupapi.storage.BodyStore
 import java.time.Instant
@@ -21,6 +21,7 @@ class ArticleEvidenceExtractor(
     private val articles: EvidenceArticleRepo,
     private val evidence: ArticleEvidenceRepo,
     private val bodyStore: BodyStore,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
 ) {
     @Volatile private var stopped = false
 
@@ -32,6 +33,10 @@ class ArticleEvidenceExtractor(
     @Scheduled(fixedDelayString = "\${ARTICLE_EVIDENCE_MS:60000}")
     @Transactional
     fun runBatch() {
+        recorder.runJob("article-evidence-extractor") { runBatchInternal() }
+    }
+
+    private fun runBatchInternal() {
         if (stopped) return
         val batch = articles.candidates(PageRequest.of(0, BATCH_SIZE))
         if (batch.isEmpty()) return

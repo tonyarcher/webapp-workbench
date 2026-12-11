@@ -1,10 +1,10 @@
 package timesupapi.clusters
-
 import jakarta.annotation.PreDestroy
 import org.springframework.data.domain.PageRequest
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
+import timesupapi.jobs.runJob
 import timesupapi.platform.log.log
 import java.time.Instant
 
@@ -16,7 +16,11 @@ private const val BATCH_SIZE = 200
  * article's headline, body or excerpt.
  */
 @Component
-class ArticleTopicExtractor(private val articles: TopicArticleRepo, private val topics: ArticleTopicRepo) {
+class ArticleTopicExtractor(
+    private val articles: TopicArticleRepo,
+    private val topics: ArticleTopicRepo,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
+) {
     @Volatile private var stopped = false
 
     @PreDestroy
@@ -27,6 +31,10 @@ class ArticleTopicExtractor(private val articles: TopicArticleRepo, private val 
     @Scheduled(fixedDelayString = "\${ARTICLE_TOPIC_MS:60000}")
     @Transactional
     fun runBatch() {
+        recorder.runJob("article-topic-extractor") { runBatchInternal() }
+    }
+
+    private fun runBatchInternal() {
         if (stopped) return
         val batch = articles.candidates(PageRequest.of(0, BATCH_SIZE))
         if (batch.isEmpty()) return

@@ -1,7 +1,7 @@
 package timesupapi.policy
-
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import timesupapi.jobs.runJob
 import timesupapi.platform.log.log
 import java.time.Clock
 import java.time.Duration
@@ -14,7 +14,7 @@ private const val DEFAULT_AUDIT_RETENTION_DAYS = 180L
  * retention trades history depth for storage, per the minimization pass.
  */
 @Component
-class AuditPruner(private val repo: ConnectorAuditRepo) {
+class AuditPruner(private val repo: ConnectorAuditRepo, private val recorder: timesupapi.jobs.JobRunRecorder? = null) {
     internal var clock: Clock = Clock.systemUTC()
     internal var retentionDays: Long =
         (System.getenv("TIMES_UP_AUDIT_RETENTION_DAYS")?.toLongOrNull() ?: DEFAULT_AUDIT_RETENTION_DAYS)
@@ -22,7 +22,7 @@ class AuditPruner(private val repo: ConnectorAuditRepo) {
 
     @Scheduled(fixedDelayString = "\${AUDIT_PRUNE_MS:86400000}")
     fun scheduledPrune() {
-        prune()
+        recorder.runJob("audit-prune") { prune() }
     }
 
     /** Delete audit rows older than the retention window. Returns rows removed. */

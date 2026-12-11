@@ -1,9 +1,9 @@
 package timesupapi.interests
-
 import jakarta.annotation.PreDestroy
 import org.springframework.dao.DataAccessException
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import timesupapi.jobs.runJob
 import timesupapi.platform.log.log
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -20,6 +20,7 @@ class TopicSensorJob(
     private val interests: InterestRepo,
     private val sensors: TopicSensorService,
     private val flags: InterestFlagsService,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
 ) {
     @Volatile private var stopped = false
     private val running = AtomicBoolean(false)
@@ -31,7 +32,7 @@ class TopicSensorJob(
 
     @Scheduled(fixedDelayString = "\${INTERESTS_SENSOR_TICK_MS:3600000}", initialDelay = 60_000)
     fun scheduledTick() {
-        tick()
+        recorder.runJob("topic-sensors") { tick() }
     }
 
     /** One rotation pass over every user with enabled topics. Returns sensors ensured. */
