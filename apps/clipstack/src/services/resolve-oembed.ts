@@ -6,6 +6,8 @@ export interface OEmbedInfo {
     title?: string;
     pageUrl?: string;
     thumbnailUrl?: string;
+    /** Posted date (`YYYY-MM-DD`) from the source's create time, when present. */
+    date?: string;
 }
 
 /**
@@ -17,6 +19,7 @@ export interface OEmbedInfo {
  * and the client reads the same fields out of its rehydration JSON.
  */
 const OEMBED_TIMEOUT_MS = 8_000;
+const MS_PER_SECOND = 1_000;
 
 function combinedSignal(signal: AbortSignal | undefined): AbortSignal {
     const timeout = AbortSignal.timeout(OEMBED_TIMEOUT_MS);
@@ -35,6 +38,14 @@ function extractString(data: Record<string, unknown>, key: string): string | und
 
 function safeString(raw: unknown): string | undefined {
     return typeof raw === 'string' ? (safeUrl(raw) ?? undefined) : undefined;
+}
+
+/** Posted date (`createTime` / `create_time`, unix seconds) as `YYYY-MM-DD` (UTC). */
+function postedDate(raw: unknown): string | undefined {
+    const seconds = typeof raw === 'string' || typeof raw === 'number' ? Number(raw) : Number.NaN;
+    if (!Number.isFinite(seconds) || seconds <= 0) return undefined;
+    const date = new Date(seconds * MS_PER_SECOND).toISOString().slice(0, 10);
+    return date;
 }
 
 function firstUrl(cover: Record<string, unknown> | null): string | undefined {
@@ -87,6 +98,7 @@ export function playerInfoFromPayload(id: string, payload: unknown): OEmbedInfo 
         ['title', extractString(item, 'desc')],
         ['pageUrl', pageUrlFor(id, author)],
         ['thumbnailUrl', firstUrl(cover)],
+        ['date', postedDate(item['create_time'] ?? item['createTime'])],
     ]);
 }
 
@@ -137,6 +149,7 @@ export function videoDetailInfoFromPage(id: string, html: string): OEmbedInfo | 
         ['title', extractString(itemStruct, 'desc')],
         ['pageUrl', pageUrlFor(id, author)],
         ['thumbnailUrl', cover],
+        ['date', postedDate(itemStruct['createTime'])],
     ]);
     return info;
 }

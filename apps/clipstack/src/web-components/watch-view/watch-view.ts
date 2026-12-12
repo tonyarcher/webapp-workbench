@@ -105,7 +105,7 @@ export class WatchView extends ClipElement {
     private shouldResolve(link: ClipLink | undefined): boolean {
         return (
             !!link &&
-            !link.pageUrl &&
+            (!link.pageUrl || !link.date) &&
             link.provider !== 'instagram' &&
             !this.resolving.has(link.id) &&
             (this.resolveAttempts.get(link.id) ?? 0) < MAX_OEMBED_ATTEMPTS
@@ -126,6 +126,7 @@ export class WatchView extends ClipElement {
         if (info.author !== undefined) next.author = info.author;
         if (info.authorName !== undefined) next.authorName = info.authorName;
         if (info.title !== undefined) next.title = info.title;
+        if (info.date !== undefined) next.date = info.date;
         if (info.pageUrl !== undefined) next.pageUrl = info.pageUrl;
         if (info.thumbnailUrl !== undefined) next.thumbnailUrl = info.thumbnailUrl;
         const links = this.links.slice();

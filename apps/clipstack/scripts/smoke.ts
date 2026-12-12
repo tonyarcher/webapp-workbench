@@ -403,6 +403,7 @@ function assert(cond: unknown, msg: string): void {
                     itemInfo: {
                         itemStruct: {
                             desc: 'answers the biggest #economics questions',
+                            createTime: '1734609730',
                             author: { uniqueId: 'bloombergopinion', nickname: 'Bloomberg Opinion' },
                             video: {
                                 cover: 'https://p19-common-sign.tiktokcdn-us.com/cover.jpg',
@@ -421,6 +422,7 @@ function assert(cond: unknown, msg: string): void {
     assert(info?.title === 'answers the biggest #economics questions', 'page info description');
     assert(info?.pageUrl === `https://www.tiktok.com/@bloombergopinion/video/${id}`, 'page info page url');
     assert(info?.thumbnailUrl?.includes('p16-common-sign'), 'page info prefers origin cover');
+    assert(info?.date === '2024-12-19', 'page info posted date from createTime');
     assert(videoDetailInfoFromPage(id, '<html>no payload</html>') === null, 'page info missing payload');
     assert(videoDetailInfoFromPage(id, '') === null, 'page info empty page');
 }
