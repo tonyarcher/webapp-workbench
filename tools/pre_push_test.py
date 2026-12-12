@@ -16,6 +16,7 @@ from tools.pre_push import (
     api_services_for_files,
     build_inputs_changed,
     cap_scoped_classes,
+    execute_steps,
     kotlin_test_classes,
     ordered_workspaces,
     ref_range,
@@ -306,3 +307,45 @@ class ParallelStepsTest(unittest.TestCase):
             raise AssertionError("runner must not be called for empty steps")
 
         self.assertIsNone(run_steps_parallel([], runner=runner))
+
+
+class ExecuteStepsTest(unittest.TestCase):
+    def test_prefix_steps_print_durations_and_total(self) -> None:
+        calls: list[str] = []
+
+        def runner(argv: list[str], cwd: Path, env: dict[str, str] | None) -> int:
+            calls.append(argv[0])
+            return 0
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = execute_steps(
+                [("seq", ["seq"], ROOT, None)],
+                [[("par", ["par"], ROOT, None)]],
+                runner=runner,
+            )
+        self.assertEqual(rc, 0)
+        self.assertEqual(calls, ["seq", "par"])
+        output = out.getvalue()
+        self.assertIn("seq (0.0s, exit 0)", output)
+        self.assertIn("fastest first", output)
+        self.assertIn("total", output)
+        self.assertIn("all gates passed", output)
+
+    def test_prefix_failure_skips_parallel_tail(self) -> None:
+        calls: list[str] = []
+
+        def runner(argv: list[str], cwd: Path, env: dict[str, str] | None) -> int:
+            calls.append(argv[0])
+            return 1
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = execute_steps(
+                [("seq", ["seq"], ROOT, None)],
+                [[("par", ["par"], ROOT, None)]],
+                runner=runner,
+            )
+        self.assertEqual(rc, 1)
+        self.assertEqual(calls, ["seq"])
+        self.assertIn("FAILED: seq", out.getvalue())

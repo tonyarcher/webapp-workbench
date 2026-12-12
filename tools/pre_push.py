@@ -429,19 +429,34 @@ def gradlew() -> list[str]:
     return [str(ROOT / "gradlew")]
 
 
-def execute_steps(steps: list[Step], chains: list[list[Step]]) -> int:
-    """Run gated steps in order: sequential prefix, then the parallel tail."""
+def execute_steps(
+    steps: list[Step], chains: list[list[Step]], runner: StepRunner = run
+) -> int:
+    """Run gated steps in order: sequential prefix, then the parallel tail.
+
+    Every step prints its duration as it finishes (the parallel tail also
+    prints a fastest-first summary), and the total prints at the end, so a
+    slow push shows where its minutes went instead of going silent.
+    """
+    total_started = time.monotonic()
     for label, argv, cwd, env in steps:
-        print(f"pre-push: {label}")
-        if run(argv, cwd, env) != 0:
+        print(f"pre-push: {label}", flush=True)
+        started = time.monotonic()
+        rc = runner(argv, cwd, env)
+        print(
+            f"pre-push: {label} ({time.monotonic() - started:.1f}s, exit {rc})",
+            flush=True,
+        )
+        if rc != 0:
             print(f"pre-push: FAILED: {label}")
             print("pre-push: fix it, or bypass once with `git push --no-verify`")
             return 1
-    failed = run_steps_parallel(chains)
+    failed = run_steps_parallel(chains, runner=runner)
     if failed is not None:
         print(f"pre-push: FAILED: {failed}")
         print("pre-push: fix it, or bypass once with `git push --no-verify`")
         return 1
+    print(f"pre-push: total {time.monotonic() - total_started:.1f}s")
     print("pre-push: all gates passed")
     return 0
 
