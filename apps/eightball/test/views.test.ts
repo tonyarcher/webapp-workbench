@@ -100,6 +100,41 @@ describe('eb-account-button', () => {
         expect(shadow(button, '.account-error')?.textContent).to.equal('Enter your username and password.');
         button.remove();
     });
+
+    it('shows the workbench sign-in chip when signed out of Eightball identity', async () => {
+        localStorage.removeItem('eightball.auth.tokens');
+        const button = document.createElement('eb-account-button') as any;
+        button.instance = 'example.com';
+        button.software = 'lemmy';
+        document.body.appendChild(button);
+        await settle();
+        const signIn = shadow(button, '.wb-signin') as HTMLButtonElement;
+        expect(signIn).to.exist;
+        expect(signIn.textContent).to.equal('Sign in to Eightball');
+        expect(shadow(button, '.wb-signout')).to.equal(null);
+        button.remove();
+    });
+
+    it('shows the workbench account name and sign-out when signed in', async () => {
+        const payload = btoa(JSON.stringify({ preferred_username: 'tony' }))
+            .replaceAll('+', '-')
+            .replaceAll('/', '_')
+            .replace(/=+$/, '');
+        localStorage.setItem(
+            'eightball.auth.tokens',
+            JSON.stringify({ access: 'h.' + payload + '.s', refresh: 'rt', exp: 9999999999 }),
+        );
+        const button = document.createElement('eb-account-button') as any;
+        button.instance = 'example.com';
+        button.software = 'lemmy';
+        document.body.appendChild(button);
+        await settle();
+        expect(shadow(button, '.wb-name')?.textContent).to.equal('tony');
+        expect(shadow(button, '.wb-signout')).to.exist;
+        expect(shadow(button, '.wb-signin')).to.equal(null);
+        button.remove();
+        localStorage.removeItem('eightball.auth.tokens');
+    });
 });
 
 describe('eb-settings-view', () => {

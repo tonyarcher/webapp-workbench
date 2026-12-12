@@ -68,7 +68,7 @@
         },
         {
             "id": "eightball",
-            "workspaces": ["vertical-scroll-component", "fediverse-client", "eightball"],
+            "workspaces": ["vertical-scroll-component", "fediverse-client", "user-client", "eightball"],
             "services": ["eightball"],
             "containerless": true,
             "basePath": "/eightball/",

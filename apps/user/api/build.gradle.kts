@@ -179,6 +179,7 @@ tasks.withType<Test> {
     } else {
         exclude("**/RateLimitStoreTest.class")
         exclude("**/TimesUpClientMigrationPostgresTest.class")
+        exclude("**/EightballClientMigrationPostgresTest.class")
     }
 }
 

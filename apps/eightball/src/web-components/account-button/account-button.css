@@ -99,6 +99,50 @@
     overflow-wrap: anywhere;
 }
 
+.wb-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wb-name {
+    font-size: 12px;
+    color: var(--text-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wb-signin,
+.wb-signout {
+    padding: 5px 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--text-dim);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.wb-signin:hover:not(:disabled),
+.wb-signout:hover {
+    color: var(--text);
+    border-color: var(--accent);
+}
+
+.wb-signin:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.wb-error {
+    font-size: 12px;
+    color: var(--downvote);
+    overflow-wrap: anywhere;
+}
+
 .account-error {
     margin: 0;
     font-size: 12px;

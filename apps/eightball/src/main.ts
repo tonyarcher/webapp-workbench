@@ -1,6 +1,31 @@
 import './web-components/app-shell/app-shell';
 import './styles/global.css';
 import { completeMastodonCallback } from './mutations';
+import { parseAppConfig, setAppConfig } from './services/workbench/config';
+import {
+    browserWorkbenchDeps,
+    finishWorkbenchLoginFromCallback,
+    saveWorkbenchError,
+} from './services/workbench/workbench-auth';
+
+// Runtime config (identity origin) rendered into the document at publish.
+setAppConfig(parseAppConfig(document.getElementById('app-config')?.textContent));
+
+// A workbench sign-in round trip (S8) lands back here with ?code=&state=.
+// Consume it before the shell mounts; failures are recorded for the account
+// button to surface once, and the callback params leave the URL either way.
+const workbenchDeps = browserWorkbenchDeps();
+const callbackUrl = location.pathname + location.hash;
+try {
+    const finished = await finishWorkbenchLoginFromCallback(workbenchDeps, location.search);
+    const params = new URLSearchParams(location.search);
+    if (finished || params.has('code') || params.has('error')) {
+        history.replaceState(null, '', callbackUrl);
+    }
+} catch (error) {
+    saveWorkbenchError(workbenchDeps, error instanceof Error ? error.message : String(error));
+    history.replaceState(null, '', callbackUrl);
+}
 
 // A Mastodon OAuth round trip lands back here via oauth-callback.html,
 // which records code/state in sessionStorage and returns to this root.

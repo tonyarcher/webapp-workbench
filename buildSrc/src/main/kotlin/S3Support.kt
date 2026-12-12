@@ -265,7 +265,7 @@ internal fun apiBaseFromEnv(appId: String, env: Map<String, String>): String {
  * `connect-src` for an app that never calls the identity service.
  */
 internal fun identityBaseEnvKey(appId: String): String? = when (appId) {
-    "times-up", "stock-game", "calendar-sync" -> "OAUTH_PUBLIC_BASE"
+    "times-up", "stock-game", "calendar-sync", "eightball" -> "OAUTH_PUBLIC_BASE"
     else -> null
 }
 
