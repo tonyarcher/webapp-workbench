@@ -26,6 +26,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ZERO = "0" * 40
@@ -42,6 +46,91 @@ def run(argv: list[str], cwd: pathlib.Path, env: dict[str, str] | None = None) -
         merged.update(env)
     proc = subprocess.run([resolved, *argv[1:]], cwd=cwd, env=merged, check=False)
     return proc.returncode
+
+
+# Bounded concurrency for independent gate steps: gradle/npm steps are
+# CPU+IO heavy, and unbounded parallelism thrashes this box (and was the
+# practical cause of multi-10-minute pushes timing out interactive sessions).
+PARALLEL_WORKERS = 4
+
+# Sentinel exit for steps skipped after a failure: distinct from any real
+# failure code so a skip can never be reported as the failing gate.
+SKIPPED_EXIT = -1
+
+Step = tuple[str, list[str], pathlib.Path, dict[str, str] | None]
+StepRunner = Callable[[list[str], pathlib.Path, dict[str, str] | None], int]
+
+
+def _run_timed(
+    label: str,
+    argv: list[str],
+    cwd: pathlib.Path,
+    env: dict[str, str] | None,
+    runner: StepRunner,
+    failed: threading.Event,
+) -> tuple[int, float]:
+    """Run one step, printing its label up front and its duration after.
+
+    A step that starts after a failure was observed never invokes the
+    runner: the shared event is set by the failing worker itself, before
+    it can pick up the next task, so pending steps reliably skip.
+    """
+    if failed.is_set():
+        return SKIPPED_EXIT, 0.0
+    print(f"pre-push: {label}", flush=True)
+    started = time.monotonic()
+    rc = runner(argv, cwd, env)
+    if rc != 0:
+        failed.set()
+    elapsed = time.monotonic() - started
+    print(f"pre-push: {label} ({elapsed:.1f}s, exit {rc})", flush=True)
+    return rc, elapsed
+
+
+def run_steps_parallel(
+    steps: list[Step], runner: StepRunner = run, workers: int = PARALLEL_WORKERS
+) -> str | None:
+    """Run independent steps concurrently; return the first failing label in step order.
+
+    Pending steps are cancelled once a failure is observed; steps already
+    running drain to completion before reporting, so the first failing
+    label in step order is accurate even when a later step fails first.
+    Returns None when every step passes.
+    """
+    if not steps:
+        return None
+    results: dict[int, int] = {}
+    durations: dict[int, float] = {}
+    failed = threading.Event()
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        futures = {
+            pool.submit(_run_timed, label, argv, cwd, env, runner, failed): idx
+            for idx, (label, argv, cwd, env) in enumerate(steps)
+        }
+        # Drain every future before reporting: a later step can fail (and a
+        # sibling skip) before an earlier slow failure lands, and only the
+        # drained set makes first-in-step-order selection truthful. The pool
+        # shutdown on exit waits for running steps either way.
+        for future in as_completed(futures):
+            idx = futures[future]
+            if future.cancelled():
+                results[idx] = SKIPPED_EXIT
+                continue
+            rc, elapsed = future.result()
+            results[idx] = rc
+            if rc >= 0:
+                durations[idx] = elapsed
+            if rc > 0:
+                for pending in futures:
+                    pending.cancel()
+    if durations:
+        print("pre-push: parallel steps fastest first:")
+        for idx in sorted(durations, key=lambda i: durations[i]):
+            print(f"pre-push:   {steps[idx][0]} ({durations[idx]:.1f}s)")
+    for idx in sorted(results):
+        if results[idx] > 0:
+            return steps[idx][0]
+    return None
 
 
 def ref_range() -> list[tuple[str, str]]:
@@ -341,6 +430,23 @@ def gradlew() -> list[str]:
     return [str(ROOT / "gradlew")]
 
 
+def execute_steps(steps: list[Step], parallel_from: int) -> int:
+    """Run gated steps in order: sequential prefix, then the parallel tail."""
+    for label, argv, cwd, env in steps[:parallel_from]:
+        print(f"pre-push: {label}")
+        if run(argv, cwd, env) != 0:
+            print(f"pre-push: FAILED: {label}")
+            print("pre-push: fix it, or bypass once with `git push --no-verify`")
+            return 1
+    failed = run_steps_parallel(steps[parallel_from:])
+    if failed is not None:
+        print(f"pre-push: FAILED: {failed}")
+        print("pre-push: fix it, or bypass once with `git push --no-verify`")
+        return 1
+    print("pre-push: all gates passed")
+    return 0
+
+
 def main() -> int:
     ranges = push_ranges()
     files = changed_files(ranges)
@@ -404,6 +510,7 @@ def main() -> int:
 
     e2e_changed = any("/e2e/" in f"/{name}" for name in files)
     ws_scripts = ("typecheck", "build", "test") + (("test:e2e",) if e2e_changed else ())
+    parallel_from = len(steps)
     for ws_name in ordered_workspaces(set(workspaces)):
         for script in ws_scripts:
             steps.append(
@@ -440,14 +547,7 @@ def main() -> int:
         steps.append((label, test_argv, ROOT, None))
 
     try:
-        for label, argv, cwd, env in steps:
-            print(f"pre-push: {label}")
-            if run(argv, cwd, env) != 0:
-                print(f"pre-push: FAILED: {label}")
-                print("pre-push: fix it, or bypass once with `git push --no-verify`")
-                return 1
-        print("pre-push: all gates passed")
-        return 0
+        return execute_steps(steps, parallel_from)
     finally:
         if changed_path is not None:
             changed_path.unlink(missing_ok=True)

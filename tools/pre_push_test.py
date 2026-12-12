@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 import sys
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -16,6 +18,7 @@ from tools.pre_push import (
     kotlin_test_classes,
     ordered_workspaces,
     ref_range,
+    run_steps_parallel,
     tool_test_modules,
     workspace_of,
 )
@@ -144,3 +147,79 @@ class KotlinTestClassesTest(unittest.TestCase):
             "times-up-api",
         )
         self.assertEqual(result, [])
+
+
+class ParallelStepsTest(unittest.TestCase):
+    """Bounded concurrency, ordered failure, pending steps cancelled."""
+
+    def _steps(
+        self, labels: list[str]
+    ) -> list[tuple[str, list[str], Path, dict[str, str] | None]]:
+        return [(label, [label], ROOT, None) for label in labels]
+
+    def test_all_succeed_within_worker_bound(self) -> None:
+        active = [0]
+        peak = [0]
+        done: list[str] = []
+        lock = threading.Lock()
+        barrier = threading.Barrier(2)
+
+        def runner(argv: list[str], cwd: Path, env: dict[str, str] | None) -> int:
+            with lock:
+                active[0] += 1
+                peak[0] = max(peak[0], active[0])
+            barrier.wait(timeout=5)
+            with lock:
+                active[0] -= 1
+                done.append(argv[0])
+            return 0
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            failed = run_steps_parallel(
+                self._steps(["a", "b", "c", "d"]), runner=runner, workers=2
+            )
+        self.assertIsNone(failed)
+        self.assertIn("fastest first", out.getvalue())
+        self.assertEqual(sorted(done), ["a", "b", "c", "d"])
+        self.assertLessEqual(peak[0], 2)
+        self.assertGreaterEqual(peak[0], 2)
+
+    def test_failure_cancels_pending_steps(self) -> None:
+        calls: list[str] = []
+
+        def runner(argv: list[str], cwd: Path, env: dict[str, str] | None) -> int:
+            calls.append(argv[0])
+            return 1 if argv[0] == "b" else 0
+
+        failed = run_steps_parallel(
+            self._steps(["a", "b", "c", "d"]), runner=runner, workers=1
+        )
+        self.assertEqual(failed, "b")
+        self.assertEqual(calls, ["a", "b"])
+
+    def test_slow_first_failure_beats_skipped_sibling(self) -> None:
+        release = threading.Event()
+        calls: list[str] = []
+
+        def runner(argv: list[str], cwd: Path, env: dict[str, str] | None) -> int:
+            label = argv[0]
+            calls.append(label)
+            if label == "slow-first":
+                release.wait(timeout=5)
+                return 1
+            if label == "fast-second":
+                return 1
+            return 0
+
+        threading.Timer(0.3, release.set).start()
+        steps = self._steps(["slow-first", "fast-second", "skipped"])
+        failed = run_steps_parallel(steps, runner=runner, workers=2)
+        self.assertEqual(failed, "slow-first")
+        self.assertNotIn("skipped", calls)
+
+    def test_empty_steps_pass(self) -> None:
+        def runner(argv: list[str], cwd: Path, env: dict[str, str] | None) -> int:
+            raise AssertionError("runner must not be called for empty steps")
+
+        self.assertIsNone(run_steps_parallel([], runner=runner))
