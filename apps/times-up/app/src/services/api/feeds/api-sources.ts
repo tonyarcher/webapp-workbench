@@ -141,6 +141,61 @@ export interface AdminJobActionResult {
     ranCount?: number | null;
 }
 
+export interface AdminFeedOpsRow {
+    feedId: string;
+    title: string;
+    host: string;
+    lastFetchedAt: number | null;
+    lastError: string | null;
+    consecutiveFailures: number;
+    nextAttemptAt: number | null;
+    hasEtag: boolean;
+    hasLastModified: boolean;
+    paused: boolean;
+    movedToUrlPresent: boolean;
+    articleCount: number;
+}
+
+export interface AdminFeedOpsPage {
+    feeds: AdminFeedOpsRow[];
+}
+
+export interface AdminFeedSummary {
+    totalFeeds: number;
+    pausedCount: number;
+    failingCount: number;
+    movedCount: number;
+    stalest: AdminFeedOpsRow[];
+}
+
+export interface AdminBulkRemovePreview {
+    feedCount: number;
+    subscriptionCount: number;
+    articleCount: number;
+    confirmToken: string;
+}
+
+export interface AdminBackupObservation {
+    recordedAt: number;
+    durationMinutes: number;
+    ageMinutes: number;
+    recordedBy: string;
+}
+
+export interface AdminDrillRun {
+    ranAt: number;
+    result: string;
+    detail: string | null;
+    ranBy: string;
+}
+
+export interface AdminBackupResult {
+    latestObservation: AdminBackupObservation | null;
+    recentObservations: AdminBackupObservation[];
+    lastDrill: AdminDrillRun | null;
+    envBackupMinutes: number;
+}
+
 export interface AdminStorageResult {
     objectStoreEnabled: boolean;
     offloadEnabled: boolean;
@@ -293,6 +348,60 @@ export class SourcesApi extends ApiDomain {
 
     adminJobRunNow(jobId: string): Promise<AdminJobActionResult> {
         return this.post(`/admin/jobs/${jobId}/run-now`, {});
+    }
+
+    adminFeedOps(ids?: string[]): Promise<AdminFeedOpsPage> {
+        const query = ids && ids.length > 0 ? `?ids=${ids.map(encodeURIComponent).join(',')}` : '';
+        return this.get(`/admin/feeds/ops${query}`);
+    }
+
+    adminFeedSummary(limit?: number): Promise<AdminFeedSummary> {
+        const query = limit === undefined ? '' : `?limit=${limit}`;
+        return this.get(`/admin/feeds/ops/summary${query}`);
+    }
+
+    adminFeedPause(feedId: string): Promise<void> {
+        return this.post(`/admin/feeds/${feedId}/pause`, {});
+    }
+
+    adminFeedResume(feedId: string): Promise<void> {
+        return this.post(`/admin/feeds/${feedId}/resume`, {});
+    }
+
+    adminFeedRefetch(feedId: string): Promise<void> {
+        return this.post(`/admin/feeds/${feedId}/refetch`, {});
+    }
+
+    adminFeedMovedAccept(feedId: string): Promise<void> {
+        return this.post(`/admin/feeds/${feedId}/moved/accept`, {});
+    }
+
+    adminFeedMovedSkip(feedId: string): Promise<void> {
+        return this.post(`/admin/feeds/${feedId}/moved/skip`, {});
+    }
+
+    adminFeedsBulkPreview(ids: string[]): Promise<AdminBulkRemovePreview> {
+        return this.post('/admin/feeds/bulk-remove/preview', { ids });
+    }
+
+    adminFeedsBulkApply(ids: string[], confirmToken: string): Promise<void> {
+        return this.post('/admin/feeds/bulk-remove/apply', { ids, confirmToken });
+    }
+
+    adminBackup(): Promise<AdminBackupResult> {
+        return this.get('/admin/backup');
+    }
+
+    adminBackupObserve(durationMinutes: number, ageMinutes: number): Promise<AdminBackupObservation> {
+        return this.post('/admin/backup/observations', { durationMinutes, ageMinutes });
+    }
+
+    adminBackupDrillRun(): Promise<AdminDrillRun> {
+        return this.post('/admin/backup/drill/run', {});
+    }
+
+    adminBackupChecklist(step: string, done: boolean): Promise<void> {
+        return this.post('/admin/backup/checklist', { step, done });
     }
 
     adminStorageStatus(): Promise<AdminStorageResult> {
