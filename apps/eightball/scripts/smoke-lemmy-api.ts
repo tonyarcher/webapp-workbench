@@ -6,9 +6,9 @@ import {
     fetchCommunity,
     fetchCommunityPosts,
     fetchPosts,
-    fetchSite,
     normalizeInstanceUrl,
 } from '../src/services/lemmy';
+import { fetchSite } from '../src/services/probe';
 import {
     assert,
     assertRejects,

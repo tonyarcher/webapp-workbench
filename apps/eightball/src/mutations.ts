@@ -9,6 +9,7 @@ import type {
     AuthSession,
     CommunitySort,
     FeedType,
+    InstanceCapabilities,
     NsfwFilter,
     PostFeedType,
     PostSort,
@@ -115,7 +116,12 @@ export async function clearCaches(): Promise<void> {
  * lastUsedAt) and refreshes the servers query. The app auto-remembers every
  * validated server so the switcher reflects "servers I've used".
  */
-export async function rememberServer(host: string, name: string, software: Software): Promise<void> {
+export async function rememberServer(
+    host: string,
+    name: string,
+    software: Software,
+    capabilities?: InstanceCapabilities,
+): Promise<void> {
     const now = Date.now();
     const existing = await getServer(host).catch(() => undefined);
     const record: ServerRecord = {
@@ -125,6 +131,8 @@ export async function rememberServer(host: string, name: string, software: Softw
         addedAt: existing?.addedAt ?? now,
         lastUsedAt: now,
     };
+    const knownCapabilities = capabilities ?? existing?.capabilities;
+    if (knownCapabilities) record.capabilities = knownCapabilities;
     await putServer(record);
     queryClient.setQueryData<ServerRecord[]>(serversKey, (old) => {
         const list = old ? old.filter((server) => server.host !== host) : [];
@@ -134,7 +142,7 @@ export async function rememberServer(host: string, name: string, software: Softw
 
 /** Switches to a known server: bumps its last-used time and activates it. */
 export function activateServer(server: ServerRecord): void {
-    void rememberServer(server.host, server.name, server.software).catch((error) =>
+    void rememberServer(server.host, server.name, server.software, server.capabilities).catch((error) =>
         console.error('rememberServer failed', error),
     );
     setInstance(server.host);

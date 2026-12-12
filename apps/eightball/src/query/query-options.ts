@@ -35,7 +35,8 @@ import {
 import { fetchCommunitiesPage, fetchCommunityPostsPage, fetchPostPage, nextPostPage } from './query-fetch';
 import type { PostsQueryParams } from './query-fetch';
 import { fetchRegistryPopular, mergePopular, POPULAR_SERVERS, REGISTRY_TTL_MS } from '../services/registry';
-import { fetchCommunity, fetchSite } from '../services/lemmy';
+import { fetchCommunity } from '../services/lemmy';
+import { probeInstanceSite } from '../services/probe';
 import { fetchPiefedCommunity } from '../services/piefed';
 
 const SITE_STALE_TIME_MS = 300_000;
@@ -47,7 +48,7 @@ export function settingsQuery(): QueryObserverOptions<Settings> {
 }
 
 export function siteQuery(instance: string): QueryObserverOptions<SiteResult> {
-    return { queryKey: siteKey(instance), queryFn: () => fetchSite(instance), staleTime: SITE_STALE_TIME_MS };
+    return { queryKey: siteKey(instance), queryFn: () => probeInstanceSite(instance), staleTime: SITE_STALE_TIME_MS };
 }
 
 /** Per-instance login session; null when anonymous. Sessions never expire in cache. */

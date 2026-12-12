@@ -20,6 +20,7 @@ import {
 } from './smoke-lemmy-api';
 import { runEmbedProviderTests, runPostMediaTests, runYoutubeEmbedTests } from './smoke-media';
 import { runPiefedTests } from './smoke-piefed-api';
+import { runProbeTests } from './probe/smoke-probe';
 
 runInstanceUrlTests();
 
@@ -29,6 +30,8 @@ void (async () => {
     await runSiteCommunityTests();
 
     await runPiefedTests();
+
+    await runProbeTests();
 
     await runCommunityByIdTests();
 

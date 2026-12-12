@@ -1,8 +1,9 @@
 import { VanillaElement, append, element as make } from '../vanilla-element';
 import { activateServer, clearCaches, rememberServer, removeServer, setInstance } from '../../mutations';
 import { popularServersQuery, QueryController, serversQuery } from '../../query/query';
-import { fetchSite, normalizeInstanceUrl } from '../../services/lemmy';
-import type { LemmySite, PopularServer, ServerRecord, Settings, Software } from '../../types';
+import { normalizeInstanceUrl } from '../../services/lemmy';
+import { probeInstanceSite } from '../../services/probe';
+import type { InstanceCapabilities, LemmySite, PopularServer, ServerRecord, Settings, Software } from '../../types';
 import styles from './settings-view.css?inline';
 
 export class SettingsView extends VanillaElement {
@@ -86,9 +87,9 @@ export class SettingsView extends VanillaElement {
         }
         this.beginValidation();
         try {
-            const { site, software } = await fetchSite(host);
+            const { site, software, capabilities } = await probeInstanceSite(host);
             this.warnForSoftware(host, software);
-            await this.persistSite(host, site, software);
+            await this.persistSite(host, site, software, capabilities);
         } catch (e) {
             this.error = e instanceof Error ? e.message : String(e);
         } finally {
@@ -98,7 +99,9 @@ export class SettingsView extends VanillaElement {
     }
 
     private warnForSoftware(host: string, software: Software): void {
-        if (software === 'piefed') this.warning = `${host} runs PieFed — feeds will use PieFed's own API.`;
+        if (software === 'mastodon') {
+            this.warning = `${host} runs Mastodon — it is saved, but Mastodon timelines are not supported yet.`;
+        } else if (software === 'piefed') this.warning = `${host} runs PieFed — feeds will use PieFed's own API.`;
         else if (software === 'unknown') {
             this.warning =
                 `${host} responds, but reports no compatible API version. ` +
@@ -106,9 +109,14 @@ export class SettingsView extends VanillaElement {
         }
     }
 
-    private async persistSite(host: string, site: LemmySite, software: Software): Promise<void> {
+    private async persistSite(
+        host: string,
+        site: LemmySite,
+        software: Software,
+        capabilities: InstanceCapabilities,
+    ): Promise<void> {
         this.site = site;
-        await rememberServer(host, site.name || host, software);
+        await rememberServer(host, site.name || host, software, capabilities);
         setInstance(host);
         this.saved = true;
     }
@@ -120,9 +128,9 @@ export class SettingsView extends VanillaElement {
         this.saved = false;
         this.requestUpdate('form', null);
         try {
-            const { site, software } = await fetchSite(server.host);
+            const { site, software, capabilities } = await probeInstanceSite(server.host);
             this.site = site;
-            await rememberServer(server.host, site.name || server.name, software);
+            await rememberServer(server.host, site.name || server.name, software, capabilities);
             setInstance(server.host);
             this.saved = true;
         } catch (e) {

@@ -4,13 +4,10 @@ import type {
     FeedType,
     LemmyCommunity,
     LemmyPost,
-    LemmySite,
     NsfwFilter,
     PostFeedType,
     PostPage,
     PostSort,
-    SiteResult,
-    Software,
 } from '../types';
 import { classifyPost, extractImageUrls } from './post-media';
 const HTTP_OK = 200;
@@ -207,7 +204,7 @@ export async function apiPost(
 }
 
 /** Shared guard against 200 responses whose JSON does not match the endpoint shape. */
-function unexpectedResponse(instance: string, path: string): ApiError {
+export function unexpectedResponse(instance: string, path: string): ApiError {
     return new ApiError(`Unexpected response from ${instance} for ${path}`, HTTP_OK);
 }
 
@@ -223,12 +220,6 @@ function assertCommunities(data: unknown, instance: string, path: string): { com
         throw unexpectedResponse(instance, path);
     }
     return data as { communities: RawCommunityView[] };
-}
-
-function assertSite(data: unknown, instance: string): { site_view: { site: RawLemmySite }; version?: string } {
-    const siteView = (data as { site_view?: { site?: RawLemmySite } } | null)?.site_view;
-    if (!siteView?.site) throw unexpectedResponse(instance, '/api/v3/site');
-    return data as { site_view: { site: RawLemmySite }; version?: string };
 }
 
 function assertCommunityView(data: unknown, instance: string, path: string): { community_view: RawCommunityView } {
@@ -378,74 +369,6 @@ function loginJwt(data: { jwt?: string | { jwt: string } | null }): string {
 }
 
 // ---- api calls ----
-
-export async function fetchSite(instance: string, fetchImpl: FetchImpl = fetch): Promise<SiteResult> {
-    const data = assertSite(await apiGet(instance, '/api/v3/site', {}, fetchImpl), instance);
-
-    // Step 1: legacy Lemmy (≤0.19.18) puts the version on site_view.site
-    const legacyVersion = data.site_view.site.version ?? '';
-    if (legacyVersion) return { site: mapSite(data.site_view.site), software: 'lemmy' };
-
-    // Step 2: PieFed's own API is the only definitive software probe
-    const detected = await detectSoftware(instance, fetchImpl);
-    if (detected.software === 'piefed') {
-        return { site: { ...mapSite(data.site_view.site), version: detected.version }, software: 'piefed' };
-    }
-
-    // Step 3: modern Lemmy (0.19.19+) and PieFed compat both expose the version
-    // at the top level of the GetSite response; discriminate by version prefix
-    // (Lemmy 0.x, PieFed 1.x).
-    const topLevelVersion = typeof data.version === 'string' && data.version ? data.version : '';
-    if (topLevelVersion.startsWith('0.')) {
-        return { site: { ...mapSite(data.site_view.site), version: topLevelVersion }, software: 'lemmy' };
-    }
-    if (topLevelVersion.startsWith('1.')) {
-        return { site: { ...mapSite(data.site_view.site), version: topLevelVersion }, software: 'piefed' };
-    }
-
-    return { site: { ...mapSite(data.site_view.site), version: topLevelVersion }, software: 'unknown' };
-}
-
-/**
- * Probe PieFed's own API endpoint — the only definitive software check.
- * Modern Lemmy and PieFed compat both expose a top-level version at
- * /api/v3/site, so the caller discriminates by version prefix after
- * this probe returns "unknown".
- */
-async function detectSoftware(
-    instance: string,
-    fetchImpl: FetchImpl,
-): Promise<{ software: Software; version: string }> {
-    try {
-        const data = (await apiGet(instance, '/api/alpha/site/version', {}, fetchImpl, null)) as {
-            version?: string;
-        } | null;
-        if (data && typeof data.version === 'string' && data.version) {
-            return { software: 'piefed', version: data.version };
-        }
-    } catch {
-        // fall through
-    }
-    return { software: 'unknown', version: '' };
-}
-
-interface RawLemmySite {
-    name: string;
-    actor_id: string;
-    version: string;
-    icon: string | null;
-    description: string | null;
-}
-
-function mapSite(site: RawLemmySite): LemmySite {
-    return {
-        name: site.name,
-        actorId: site.actor_id,
-        version: site.version,
-        icon: site.icon,
-        description: site.description,
-    };
-}
 
 export interface PostsQuery {
     instance: string;

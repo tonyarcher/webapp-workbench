@@ -218,6 +218,17 @@ export async function fetchPiefedSite(instance: string, fetchImpl: typeof fetch 
             description: data.site.description,
         },
         software: 'piefed',
+        capabilities: {
+            softwareName: 'PieFed',
+            softwareVersion: data.version ?? '',
+            streamingApiUrl: null,
+            registrationOpen: null,
+            approvalRequired: null,
+            maxPostCharacters: null,
+            maxMediaAttachments: null,
+            maxPollOptions: null,
+            probedEndpoints: ['/api/alpha/site'],
+        },
     };
 }
 
