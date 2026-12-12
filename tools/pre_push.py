@@ -48,15 +48,11 @@ def run(argv: list[str], cwd: pathlib.Path, env: dict[str, str] | None = None) -
     return proc.returncode
 
 
-# Bounded concurrency for independent gate steps: gradle/npm steps are
-# CPU+IO heavy, and unbounded parallelism thrashes this box (and was the
-# practical cause of multi-10-minute pushes timing out interactive sessions).
+# Bounded pool: gate steps are CPU+IO heavy on this box.
 PARALLEL_WORKERS = 4
 
-# Past this many scoped test classes, per-class --tests args overflow the
-# Windows command-line limit (CreateProcess caps the whole line near 32k
-# chars; a 238-class scope failed instantly with "command line is too
-# long"). The full suite for that service runs instead.
+# Past this many scoped classes, --tests args overflow the Windows
+# command-line limit; the full suite runs instead (238-class case failed).
 MAX_SCOPED_TEST_CLASSES = 100
 
 Step = tuple[str, list[str], pathlib.Path, dict[str, str] | None]
@@ -68,11 +64,8 @@ def _run_chain(
 ) -> tuple[tuple[int, str] | None, list[tuple[str, float]]]:
     """Run one chain sequentially, stopping at its first failure.
 
-    Steps inside a chain share outputs (one workspace's typecheck, build,
-    and test all touch the same tsbuildinfo and dist), so they must never
-    race each other; parallelism lives between chains, never within one.
-    A chain that reaches a step after a failure was observed stops without
-    invoking the runner for the remaining steps.
+    Steps inside a chain share outputs and must never race each other;
+    parallelism lives between chains, never within one.
     """
     durations: list[tuple[str, float]] = []
     for step_idx, (label, argv, cwd, env) in enumerate(chain):
@@ -95,8 +88,7 @@ def run_steps_parallel(
 ) -> str | None:
     """Run independent chains concurrently; return the first failing label.
 
-    Pending chains cancel on failure; running chains drain before reporting,
-    so first-in-order failure selection stays accurate. None when all pass.
+    Pending chains cancel on failure; running chains drain before reporting.
     """
     if not chains:
         return None
@@ -432,12 +424,7 @@ def gradlew() -> list[str]:
 def execute_steps(
     steps: list[Step], chains: list[list[Step]], runner: StepRunner = run
 ) -> int:
-    """Run gated steps in order: sequential prefix, then the parallel tail.
-
-    Every step prints its duration as it finishes (the parallel tail also
-    prints a fastest-first summary), and the total prints at the end, so a
-    slow push shows where its minutes went instead of going silent.
-    """
+    """Run gated steps in order: sequential prefix, then the parallel tail."""
     total_started = time.monotonic()
     for label, argv, cwd, env in steps:
         print(f"pre-push: {label}", flush=True)
