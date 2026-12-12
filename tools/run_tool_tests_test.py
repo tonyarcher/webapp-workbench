@@ -18,7 +18,10 @@ class ChangedFilesTest(unittest.TestCase):
 
     def test_reads_json_list_from_env(self) -> None:
         value = json.dumps(["tools/pre_push.py", "package-lock.json"])
-        with patch.dict("os.environ", {"VERIFY_CHANGED_FILES": value}):
+        with patch.dict(
+            "os.environ",
+            {"VERIFY_CHANGED_FILES": value, "VERIFY_CHANGED_FILES_FILE": ""},
+        ):
             self.assertEqual(
                 changed_files(), ["tools/pre_push.py", "package-lock.json"]
             )
@@ -33,7 +36,10 @@ class ChangedFilesTest(unittest.TestCase):
                 self.assertEqual(changed_files(), ["tools/pre_push.py"])
 
     def test_ignores_malformed_env(self) -> None:
-        with patch.dict("os.environ", {"VERIFY_CHANGED_FILES": "not json"}):
+        with patch.dict(
+            "os.environ",
+            {"VERIFY_CHANGED_FILES": "not json", "VERIFY_CHANGED_FILES_FILE": ""},
+        ):
             self.assertEqual(changed_files(), [])
 
 
