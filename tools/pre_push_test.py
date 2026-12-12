@@ -154,8 +154,8 @@ class ParallelStepsTest(unittest.TestCase):
 
     def _steps(
         self, labels: list[str]
-    ) -> list[tuple[str, list[str], Path, dict[str, str] | None]]:
-        return [(label, [label], ROOT, None) for label in labels]
+    ) -> list[list[tuple[str, list[str], Path, dict[str, str] | None]]]:
+        return [[(label, [label], ROOT, None)] for label in labels]
 
     def test_all_succeed_within_worker_bound(self) -> None:
         active = [0]
@@ -217,6 +217,78 @@ class ParallelStepsTest(unittest.TestCase):
         failed = run_steps_parallel(steps, runner=runner, workers=2)
         self.assertEqual(failed, "slow-first")
         self.assertNotIn("skipped", calls)
+
+    def test_chain_steps_run_sequentially(self) -> None:
+        events: list[tuple[str, str]] = []
+        lock = threading.Lock()
+
+        def runner(argv: list[str], cwd: Path, env: dict[str, str] | None) -> int:
+            with lock:
+                events.append(("start", argv[0]))
+            with lock:
+                events.append(("end", argv[0]))
+            return 0
+
+        chains: list[list[tuple[str, list[str], Path, dict[str, str] | None]]] = [
+            [
+                ("ws-build", ["ws-build"], ROOT, None),
+                ("ws-test", ["ws-test"], ROOT, None),
+            ],
+            [("other", ["other"], ROOT, None)],
+        ]
+        failed = run_steps_parallel(chains, runner=runner, workers=2)
+        self.assertIsNone(failed)
+        self.assertLess(
+            events.index(("end", "ws-build")), events.index(("start", "ws-test"))
+        )
+
+    def test_chain_stops_at_its_first_failure(self) -> None:
+        calls: list[str] = []
+
+        def runner(argv: list[str], cwd: Path, env: dict[str, str] | None) -> int:
+            calls.append(argv[0])
+            return 1 if argv[0] == "fail" else 0
+
+        chains: list[list[tuple[str, list[str], Path, dict[str, str] | None]]] = [
+            [
+                ("ok", ["ok"], ROOT, None),
+                ("fail", ["fail"], ROOT, None),
+                ("must-not-run", ["must-not-run"], ROOT, None),
+            ]
+        ]
+        failed = run_steps_parallel(chains, runner=runner, workers=1)
+        self.assertEqual(failed, "fail")
+        self.assertEqual(calls, ["ok", "fail"])
+
+    def test_running_chain_skips_remaining_steps_after_sibling_failure(self) -> None:
+        release_b = threading.Event()
+        b_started = threading.Event()
+        calls: list[str] = []
+
+        def runner(argv: list[str], cwd: Path, env: dict[str, str] | None) -> int:
+            label = argv[0]
+            calls.append(label)
+            if label == "b-first":
+                b_started.set()
+                release_b.wait(timeout=5)
+                return 0
+            if label == "a-fail":
+                b_started.wait(timeout=5)
+                return 1
+            return 0
+
+        threading.Timer(0.3, release_b.set).start()
+        chains: list[list[tuple[str, list[str], Path, dict[str, str] | None]]] = [
+            [("a-fail", ["a-fail"], ROOT, None)],
+            [
+                ("b-first", ["b-first"], ROOT, None),
+                ("b-second", ["b-second"], ROOT, None),
+            ],
+        ]
+        failed = run_steps_parallel(chains, runner=runner, workers=2)
+        self.assertEqual(failed, "a-fail")
+        self.assertIn("b-first", calls)
+        self.assertNotIn("b-second", calls)
 
     def test_empty_steps_pass(self) -> None:
         def runner(argv: list[str], cwd: Path, env: dict[str, str] | None) -> int:

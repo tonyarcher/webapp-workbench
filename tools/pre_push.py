@@ -53,84 +53,75 @@ def run(argv: list[str], cwd: pathlib.Path, env: dict[str, str] | None = None) -
 # practical cause of multi-10-minute pushes timing out interactive sessions).
 PARALLEL_WORKERS = 4
 
-# Sentinel exit for steps skipped after a failure: distinct from any real
-# failure code so a skip can never be reported as the failing gate.
-SKIPPED_EXIT = -1
-
 Step = tuple[str, list[str], pathlib.Path, dict[str, str] | None]
 StepRunner = Callable[[list[str], pathlib.Path, dict[str, str] | None], int]
 
 
-def _run_timed(
-    label: str,
-    argv: list[str],
-    cwd: pathlib.Path,
-    env: dict[str, str] | None,
-    runner: StepRunner,
-    failed: threading.Event,
-) -> tuple[int, float]:
-    """Run one step, printing its label up front and its duration after.
+def _run_chain(
+    chain: list[Step], runner: StepRunner, failed: threading.Event
+) -> tuple[tuple[int, str] | None, list[tuple[str, float]]]:
+    """Run one chain sequentially, stopping at its first failure.
 
-    A step that starts after a failure was observed never invokes the
-    runner: the shared event is set by the failing worker itself, before
-    it can pick up the next task, so pending steps reliably skip.
+    Steps inside a chain share outputs (one workspace's typecheck, build,
+    and test all touch the same tsbuildinfo and dist), so they must never
+    race each other; parallelism lives between chains, never within one.
+    A chain that reaches a step after a failure was observed stops without
+    invoking the runner for the remaining steps.
     """
-    if failed.is_set():
-        return SKIPPED_EXIT, 0.0
-    print(f"pre-push: {label}", flush=True)
-    started = time.monotonic()
-    rc = runner(argv, cwd, env)
-    if rc != 0:
-        failed.set()
-    elapsed = time.monotonic() - started
-    print(f"pre-push: {label} ({elapsed:.1f}s, exit {rc})", flush=True)
-    return rc, elapsed
+    durations: list[tuple[str, float]] = []
+    for step_idx, (label, argv, cwd, env) in enumerate(chain):
+        if failed.is_set():
+            break
+        print(f"pre-push: {label}", flush=True)
+        started = time.monotonic()
+        rc = runner(argv, cwd, env)
+        elapsed = time.monotonic() - started
+        print(f"pre-push: {label} ({elapsed:.1f}s, exit {rc})", flush=True)
+        durations.append((label, elapsed))
+        if rc != 0:
+            failed.set()
+            return (step_idx, label), durations
+    return None, durations
 
 
 def run_steps_parallel(
-    steps: list[Step], runner: StepRunner = run, workers: int = PARALLEL_WORKERS
+    chains: list[list[Step]], runner: StepRunner = run, workers: int = PARALLEL_WORKERS
 ) -> str | None:
-    """Run independent steps concurrently; return the first failing label in step order.
+    """Run independent chains concurrently; return the first failing label.
 
-    Pending steps are cancelled once a failure is observed; steps already
-    running drain to completion before reporting, so the first failing
-    label in step order is accurate even when a later step fails first.
-    Returns None when every step passes.
+    First means smallest (chain, step) position, selected after draining:
+    a later chain can fail (and siblings skip) before an earlier slow chain
+    lands its failure, and only the drained set makes that selection
+    truthful. Pending chains are cancelled once a failure is observed;
+    running chains drain on pool exit either way.
     """
-    if not steps:
+    if not chains:
         return None
-    results: dict[int, int] = {}
-    durations: dict[int, float] = {}
     failed = threading.Event()
+    candidates: list[tuple[int, int, str]] = []
+    durations: list[tuple[str, float]] = []
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         futures = {
-            pool.submit(_run_timed, label, argv, cwd, env, runner, failed): idx
-            for idx, (label, argv, cwd, env) in enumerate(steps)
+            pool.submit(_run_chain, chain, runner, failed): idx
+            for idx, chain in enumerate(chains)
         }
-        # Drain every future before reporting: a later step can fail (and a
-        # sibling skip) before an earlier slow failure lands, and only the
-        # drained set makes first-in-step-order selection truthful. The pool
-        # shutdown on exit waits for running steps either way.
         for future in as_completed(futures):
-            idx = futures[future]
             if future.cancelled():
-                results[idx] = SKIPPED_EXIT
                 continue
-            rc, elapsed = future.result()
-            results[idx] = rc
-            if rc >= 0:
-                durations[idx] = elapsed
-            if rc > 0:
+            failure, chain_durations = future.result()
+            durations.extend(chain_durations)
+            if failure is not None:
+                candidates.append((futures[future], failure[0], failure[1]))
                 for pending in futures:
                     pending.cancel()
     if durations:
         print("pre-push: parallel steps fastest first:")
-        for idx in sorted(durations, key=lambda i: durations[i]):
-            print(f"pre-push:   {steps[idx][0]} ({durations[idx]:.1f}s)")
-    for idx in sorted(results):
-        if results[idx] > 0:
-            return steps[idx][0]
-    return None
+        for label, elapsed in sorted(durations, key=lambda item: item[1]):
+            print(f"pre-push:   {label} ({elapsed:.1f}s)")
+    if not candidates:
+        return None
+    candidates.sort()
+    return candidates[0][2]
 
 
 def ref_range() -> list[tuple[str, str]]:
@@ -430,15 +421,15 @@ def gradlew() -> list[str]:
     return [str(ROOT / "gradlew")]
 
 
-def execute_steps(steps: list[Step], parallel_from: int) -> int:
+def execute_steps(steps: list[Step], chains: list[list[Step]]) -> int:
     """Run gated steps in order: sequential prefix, then the parallel tail."""
-    for label, argv, cwd, env in steps[:parallel_from]:
+    for label, argv, cwd, env in steps:
         print(f"pre-push: {label}")
         if run(argv, cwd, env) != 0:
             print(f"pre-push: FAILED: {label}")
             print("pre-push: fix it, or bypass once with `git push --no-verify`")
             return 1
-    failed = run_steps_parallel(steps[parallel_from:])
+    failed = run_steps_parallel(chains)
     if failed is not None:
         print(f"pre-push: FAILED: {failed}")
         print("pre-push: fix it, or bypass once with `git push --no-verify`")
@@ -510,10 +501,11 @@ def main() -> int:
 
     e2e_changed = any("/e2e/" in f"/{name}" for name in files)
     ws_scripts = ("typecheck", "build", "test") + (("test:e2e",) if e2e_changed else ())
-    parallel_from = len(steps)
+    chains: list[list[Step]] = []
     for ws_name in ordered_workspaces(set(workspaces)):
+        chain: list[Step] = []
         for script in ws_scripts:
-            steps.append(
+            chain.append(
                 (
                     f"npm run {script} -w {ws_name} (if present)",
                     ["npm", "run", script, "--workspace", ws_name, "--if-present"],
@@ -521,19 +513,20 @@ def main() -> int:
                     None,
                 )
             )
+        chains.append(chain)
     for service in apis:
         # Scoped: detekt always (fast, file-level findings), tests only for
         # classes covering changed files. Full :check (all tests + coverage
         # verification) stays with CI; a changed main file with no
         # referencing test falls back to the service's full test suite.
-        steps.append(
+        chain = [
             (
                 f"./gradlew :{service}:detekt",
                 [*gradlew(), f":{service}:detekt"],
                 ROOT,
                 None,
             )
-        )
+        ]
         classes = kotlin_test_classes(files, service)
         test_argv = [*gradlew(), f":{service}:test"]
         if classes:
@@ -544,10 +537,11 @@ def main() -> int:
             label = (
                 f"./gradlew :{service}:test (full, changed files have no scoped tests)"
             )
-        steps.append((label, test_argv, ROOT, None))
+        chain.append((label, test_argv, ROOT, None))
+        chains.append(chain)
 
     try:
-        return execute_steps(steps, parallel_from)
+        return execute_steps(steps, chains)
     finally:
         if changed_path is not None:
             changed_path.unlink(missing_ok=True)
