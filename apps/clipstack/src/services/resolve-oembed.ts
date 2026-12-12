@@ -20,6 +20,8 @@ export interface OEmbedInfo {
  */
 const OEMBED_TIMEOUT_MS = 8_000;
 const MS_PER_SECOND = 1_000;
+/** Latest plausible TikTok create time (2100-01-01 UTC); larger values are not seconds. */
+const MAX_PLAUSIBLE_SECONDS = 4_102_444_800;
 
 function combinedSignal(signal: AbortSignal | undefined): AbortSignal {
     const timeout = AbortSignal.timeout(OEMBED_TIMEOUT_MS);
@@ -43,8 +45,10 @@ function safeString(raw: unknown): string | undefined {
 /** Posted date (`createTime` / `create_time`, unix seconds) as `YYYY-MM-DD` (UTC). */
 function postedDate(raw: unknown): string | undefined {
     const seconds = typeof raw === 'string' || typeof raw === 'number' ? Number(raw) : Number.NaN;
-    if (!Number.isFinite(seconds) || seconds <= 0) return undefined;
-    const date = new Date(seconds * MS_PER_SECOND).toISOString().slice(0, 10);
+    if (!Number.isFinite(seconds) || seconds <= 0 || seconds > MAX_PLAUSIBLE_SECONDS) return undefined;
+    const parsed = new Date(seconds * MS_PER_SECOND);
+    if (!Number.isFinite(parsed.getTime())) return undefined;
+    const date = parsed.toISOString().slice(0, 10);
     return date;
 }
 
@@ -191,5 +195,10 @@ async function oembedInfo(id: string, signal: AbortSignal | undefined): Promise<
 
 export async function resolveTiktokOEmbed(id: string, signal?: AbortSignal): Promise<OEmbedInfo | null> {
     const info = await oembedInfo(id, signal);
-    return info ?? resolveTiktokMeta(id, signal);
+    if (info?.date) return info;
+    const meta = await resolveTiktokMeta(id, signal);
+    if (!meta) return info;
+    if (!info) return meta;
+    const merged: OEmbedInfo = { ...meta, ...info };
+    return merged;
 }

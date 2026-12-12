@@ -342,6 +342,7 @@ function assert(cond: unknown, msg: string): void {
             {
                 author_info: { unique_id: 'scout2015', nickname: 'Scout, Suki & Stella' },
                 desc: 'Scramble up ur name',
+                create_time: 1734609730,
                 video_info: {
                     origin_cover: { url_list: ['https://p16-common-sign.tiktokcdn-us.com/a.jpg'] },
                     cover: { url_list: ['https://p19-common-sign.tiktokcdn-us.com/b.jpg'] },
@@ -354,6 +355,7 @@ function assert(cond: unknown, msg: string): void {
     assert(info?.title === 'Scramble up ur name', 'player info description');
     assert(info?.pageUrl === `https://www.tiktok.com/@scout2015/video/${id}`, 'player info page url');
     assert(info?.thumbnailUrl?.includes('p16-common-sign'), 'player info prefers origin cover');
+    assert(info?.date === '2024-12-19', 'player info posted date from create_time');
 }
 
 // player payload shapes that carry nothing usable stay null

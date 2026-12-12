@@ -117,7 +117,6 @@ export class WatchView extends ClipElement {
             this.resolveAttempts.set(linkId, (this.resolveAttempts.get(linkId) ?? 0) + 1);
             return;
         }
-        this.resolveAttempts.delete(linkId);
         const itemIndex = this.links.findIndex((item) => item.id === linkId);
         if (itemIndex < 0) return;
         const current = this.links[itemIndex];
@@ -129,6 +128,12 @@ export class WatchView extends ClipElement {
         if (info.date !== undefined) next.date = info.date;
         if (info.pageUrl !== undefined) next.pageUrl = info.pageUrl;
         if (info.thumbnailUrl !== undefined) next.thumbnailUrl = info.thumbnailUrl;
+        const complete = next.pageUrl !== undefined && next.date !== undefined;
+        if (complete) {
+            this.resolveAttempts.delete(linkId);
+        } else {
+            this.resolveAttempts.set(linkId, (this.resolveAttempts.get(linkId) ?? 0) + 1);
+        }
         const links = this.links.slice();
         links[itemIndex] = next;
         this.links = links;
