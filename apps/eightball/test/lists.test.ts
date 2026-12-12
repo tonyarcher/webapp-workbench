@@ -3,12 +3,15 @@ import { expect } from '@esm-bundle/chai';
 import '../src/web-components/post-list/post-list';
 import '../src/web-components/community-list/community-list';
 import { queryClient } from '../src/query/query-client';
+import { InfiniteQueryController } from '../src/query/query';
 import { communitiesKey, postsKey } from '../src/query/query-keys';
 import { community, post, settle, shadow, shadowAll } from './helpers';
 
 const MAX_RENDER_ATTEMPTS = 20;
 const POLL_INTERVAL_MS = 25;
 const RENDER_WAIT_MS = 30;
+const CALLS_AFTER_AUTO_LIMIT = 4;
+const CALLS_AFTER_FORCED_FETCH = 5;
 
 function seedPosts(): void {
     // Fresh dataUpdatedAt keeps the seeded page inside staleTime (30s), so the
@@ -113,5 +116,43 @@ describe('eb-community-list', () => {
         expect(shadow(list, '.search-input')?.getAttribute('placeholder')).to.equal('Search communities');
         expect(shadowAll(list, 'eb-community-card').length).to.be.greaterThan(0);
         list.remove();
+    });
+});
+
+describe('InfiniteQueryController paging brake', () => {
+    it('stops auto-fetching after three pages until forced', async () => {
+        let calls = 0;
+        const key = ['brake-test'];
+        queryClient.removeQueries({ queryKey: key });
+        const host = { addController: () => {}, requestUpdate: () => {} };
+        const controller = new InfiniteQueryController<any, Error, number>(host as any, () => ({
+            queryKey: key,
+            initialPageParam: 1,
+            queryFn: async ({ pageParam }: any) => {
+                calls++;
+                return { page: pageParam as number };
+            },
+            getNextPageParam: (last: any) => (last.page as number) + 1,
+        }));
+        controller.hostConnected();
+        await settle();
+        await settle();
+        expect(calls).to.equal(1);
+        controller.fetchNextPage();
+        await settle();
+        controller.fetchNextPage();
+        await settle();
+        controller.fetchNextPage();
+        await settle();
+        expect(calls).to.equal(CALLS_AFTER_AUTO_LIMIT);
+        expect(controller.reachedAutoLimit).to.equal(true);
+        controller.fetchNextPage();
+        await settle();
+        expect(calls).to.equal(CALLS_AFTER_AUTO_LIMIT);
+        controller.fetchNextPage(true);
+        await settle();
+        expect(calls).to.equal(CALLS_AFTER_FORCED_FETCH);
+        expect(controller.reachedAutoLimit).to.equal(true);
+        queryClient.removeQueries({ queryKey: key });
     });
 });

@@ -81,6 +81,15 @@ export class QueryController<TFnData, TData = TFnData, TError = Error> implement
     }
 }
 
+/**
+ * Automatic pages fetched beyond the first before paging needs an explicit
+ * tap. Instance APIs rate-limit aggressive paging, and an endless auto-scroll
+ * can get an account throttled or banned; three automatic pages (60 items
+ * at the shared page size) is plenty before a deliberate Load more.
+ * Derived from the query's own pageParams, so it resets per query key.
+ */
+const AUTO_PAGE_LIMIT = 3;
+
 export class InfiniteQueryController<TFnData, TError = Error, TPageParam = number> extends QueryController<
     TFnData,
     InfiniteData<TFnData, TPageParam>,
@@ -129,7 +138,7 @@ export class InfiniteQueryController<TFnData, TError = Error, TPageParam = numbe
         );
     }
 
-    fetchNextPage(): void {
+    fetchNextPage(force = false): void {
         const observer = this.observer as InfiniteQueryObserver<
             TFnData,
             TError,
@@ -137,7 +146,19 @@ export class InfiniteQueryController<TFnData, TError = Error, TPageParam = numbe
             QueryKey,
             TPageParam
         > | null;
-        void observer?.fetchNextPage();
+        if (!observer) return;
+        if (observer.getCurrentResult().isFetchingNextPage) return;
+        if (!force && this.fetchedAutoPages >= AUTO_PAGE_LIMIT) return;
+        void observer.fetchNextPage();
+    }
+
+    private get fetchedAutoPages(): number {
+        return (this.value.data?.pageParams.length ?? 1) - 1;
+    }
+
+    /** True when automatic paging is braked and only an explicit tap proceeds. */
+    get reachedAutoLimit(): boolean {
+        return this.hasNextPage && this.fetchedAutoPages >= AUTO_PAGE_LIMIT;
     }
 
     get hasNextPage(): boolean {

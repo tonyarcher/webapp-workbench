@@ -1,4 +1,4 @@
-import { VanillaElement } from '../vanilla-element';
+import { VanillaElement, element as make } from '../vanilla-element';
 import { toScrollItem } from '../../services/scroll-item';
 import {
     communityPostsInfiniteQuery,
@@ -48,6 +48,7 @@ export class ScrollFeed extends VanillaElement {
     private prevParams = '';
     private lastData: unknown = null;
     private viewport: ScrollViewport | null = null;
+    private loadMoreRow: HTMLDivElement | null = null;
 
     get instance(): string {
         return this._instance;
@@ -161,6 +162,14 @@ export class ScrollFeed extends VanillaElement {
             viewport.addEventListener('retry', this.onRetry);
             this.viewport = viewport;
             this.renderRoot.appendChild(viewport);
+            const row = make('div', 'scroll-more');
+            row.hidden = true;
+            const loadMore = make('button', 'scroll-more-button', 'Load more');
+            loadMore.type = 'button';
+            loadMore.addEventListener('click', () => this.query.fetchNextPage(true));
+            row.appendChild(loadMore);
+            this.renderRoot.appendChild(row);
+            this.loadMoreRow = row;
         }
         const viewport = this.viewport;
         // The viewport invalidates even for identical values, and re-applies
@@ -169,6 +178,14 @@ export class ScrollFeed extends VanillaElement {
         if (viewport.loading !== this.loading) viewport.loading = this.loading;
         if (viewport.error !== this.error) viewport.error = this.error;
         if (viewport.resetKey !== this.resetKey) viewport.resetKey = this.resetKey;
+        if (this.loadMoreRow) {
+            this.loadMoreRow.hidden = !(
+                this.query.reachedAutoLimit &&
+                !this.query.isFetchingNextPage &&
+                !this.loading &&
+                !this.error
+            );
+        }
     }
 }
 

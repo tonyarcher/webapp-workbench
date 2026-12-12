@@ -276,6 +276,10 @@ export class CommunityList extends VanillaElement {
                     : String(this.query.value.error);
             more.appendChild(make('span', 'end-hint', detail));
             more.appendChild(this.retryNode('Retry'));
+        } else if (this.query.reachedAutoLimit) {
+            const loadMore = make('button', 'retry-button', 'Load more');
+            loadMore.addEventListener('click', () => this.query.fetchNextPage(true));
+            more.appendChild(loadMore);
         } else {
             more.appendChild(make('span', 'more-hint'));
         }
