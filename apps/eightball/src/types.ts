@@ -179,43 +179,9 @@ export interface CanonicalItem {
     extras: Record<string, unknown>;
 }
 
-/** Mastodon status wire shape (subset the canonical adapter reads). */
-export interface MastodonStatusWire {
-    id: string;
-    uri?: string;
-    url?: string;
-    content: string;
-    created_at: string;
-    edited_at?: string | null;
-    visibility?: string;
-    sensitive?: boolean;
-    spoiler_text?: string;
-    language?: string | null;
-    replies_count?: number;
-    favourites_count?: number;
-    reblogs_count?: number;
-    account: {
-        username: string;
-        acct: string;
-        url: string;
-        display_name?: string | null;
-        avatar?: string | null;
-    };
-    media_attachments?: {
-        type?: string | null;
-        url?: string | null;
-        description?: string | null;
-    }[];
-    poll?: {
-        expires_at?: string | null;
-        multiple?: boolean;
-        own_votes?: number[] | null;
-        options?: { title?: string; votes_count?: number }[];
-    } | null;
-    card?: { url?: string | null; title?: string | null } | null;
-    /** Set when this status is a boost wrapper around another status. */
-    reblog?: MastodonStatusWire | null;
-}
+/** Mastodon-API status wire shape; defined by fediverse-client and re-exported here. */
+export type { MastodonStatusWire } from 'fediverse-client';
+
 export interface LemmySite {
     name: string;
     actorId: string;
@@ -283,6 +249,13 @@ export interface AuthSession {
     jwt: string;
     username: string;
 }
+
+/**
+ * Per-instance Mastodon OAuth app registration (B3). Defined by
+ * fediverse-client; Eightball stores it in its local auth store beside
+ * the session it mints. The client secret is never exported or logged.
+ */
+export type { MastodonAppRegistration } from 'fediverse-client';
 
 // ---- servers ----
 

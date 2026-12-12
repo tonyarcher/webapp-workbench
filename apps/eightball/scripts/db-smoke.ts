@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { getAuth, putAuth, deleteAuth } from '../src/db/auth';
+import { getOAuthApp, putOAuthApp, deleteOAuthApp } from '../src/db/oauth';
 import { getRegistryCache, putRegistryCache } from '../src/db/registry';
 import { getDB } from '../src/db/schema';
 import { deleteServer, getServer, listServers, putServer } from '../src/db/servers';
@@ -90,6 +91,7 @@ void (async () => {
     assert(db.objectStoreNames.contains('auth'), 'v3 schema adds the auth store');
     assert(db.objectStoreNames.contains('servers'), 'v3 schema adds the servers store');
     assert(db.objectStoreNames.contains('registry'), 'v3 schema adds the registry store');
+    assert(db.objectStoreNames.contains('oauthApps'), 'v4 schema adds the oauthApps store');
 
     // ---- settings ----
 
@@ -152,6 +154,31 @@ void (async () => {
     await putAuth('other.instance', { jwt: 'jwtC', username: 'alice' });
     assert((await getAuth('other.instance'))?.username === 'alice', 'auth is per instance');
     await deleteAuth('other.instance');
+
+    // ---- Mastodon OAuth app registrations (B3) ----
+
+    assert((await getOAuthApp('mast.example')) === null, 'oauth app starts empty');
+    await putOAuthApp({
+        instance: 'mast.example',
+        clientId: 'client-1',
+        clientSecret: 'secret-1',
+        redirectUri: 'https://app.example/eightball/oauth-callback.html',
+        registeredAt: 7,
+    });
+    const registration = await getOAuthApp('mast.example');
+    assert(registration?.clientId === 'client-1' && registration.clientSecret === 'secret-1', 'oauth app roundtrip');
+    assert(registration?.instance === 'mast.example', 'oauth app keyed by instance');
+    await putOAuthApp({
+        instance: 'mast.example',
+        clientId: 'client-2',
+        clientSecret: 'secret-2',
+        redirectUri: 'https://app.example/eightball/oauth-callback.html',
+        registeredAt: 8,
+    });
+    assert((await getOAuthApp('mast.example'))?.clientId === 'client-2', 'oauth app overwrites per instance');
+    assert((await getOAuthApp('other.example')) === null, 'oauth app is per instance');
+    await deleteOAuthApp('mast.example');
+    assert((await getOAuthApp('mast.example')) === null, 'oauth app deletes');
 
     // ---- servers ----
 

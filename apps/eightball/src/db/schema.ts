@@ -1,6 +1,12 @@
 import type { DBSchema } from 'idb';
 import { openDB } from 'idb';
-import type { CommunitiesCacheEntry, PopularServer, PostsCacheEntry, ServerRecord } from '../types';
+import type {
+    CommunitiesCacheEntry,
+    MastodonAppRegistration,
+    PopularServer,
+    PostsCacheEntry,
+    ServerRecord,
+} from '../types';
 
 export interface EightballDB extends DBSchema {
     settings: {
@@ -10,6 +16,10 @@ export interface EightballDB extends DBSchema {
     auth: {
         key: string;
         value: { key: string; jwt: string; username: string };
+    };
+    oauthApps: {
+        key: string;
+        value: { key: string } & MastodonAppRegistration;
     };
     servers: {
         key: string;
@@ -37,7 +47,7 @@ export function getDB(): Promise<import('idb').IDBPDatabase<EightballDB>> {
 }
 
 function openEightballDb(): Promise<import('idb').IDBPDatabase<EightballDB>> {
-    const DB_VERSION = 3;
+    const DB_VERSION = 4;
     // The database name keeps its pre-rename value on purpose: renaming
     // the database would strand existing installs without their settings
     // and sessions. Product name changed; storage identity did not.
@@ -53,7 +63,7 @@ function openEightballDb(): Promise<import('idb').IDBPDatabase<EightballDB>> {
 }
 
 function upgradeEightball(db: import('idb').IDBPDatabase<EightballDB>): void {
-    // guards make the upgrade idempotent for v1 → v2 → v3 migrations
+    // guards make the upgrade idempotent for v1 → v4 migrations
     ensureCore(db);
     ensureAccounts(db);
 }
@@ -79,5 +89,8 @@ function ensureAccounts(db: import('idb').IDBPDatabase<EightballDB>): void {
     }
     if (!db.objectStoreNames.contains('registry')) {
         db.createObjectStore('registry', { keyPath: 'key' });
+    }
+    if (!db.objectStoreNames.contains('oauthApps')) {
+        db.createObjectStore('oauthApps', { keyPath: 'key' });
     }
 }

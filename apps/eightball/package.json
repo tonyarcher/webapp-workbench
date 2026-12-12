@@ -16,6 +16,7 @@
         "@tanstack/history": "1.162.5",
         "@tanstack/query-core": "^5.108.6",
         "@tanstack/virtual-core": "^3.19.17",
+        "fediverse-client": "*",
         "idb": "^8.0.4",
         "vertical-scroll-component": "*"
     },

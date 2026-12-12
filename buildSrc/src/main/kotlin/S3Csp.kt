@@ -36,7 +36,7 @@ internal val S3_PWA_FILES: Map<String, PwaFiles> = mapOf(
         PwaFiles(
             "manifest.webmanifest",
             true,
-            listOf("favicon.svg", "favicon.png", "icon.svg", "icon-192.png", "icon-512.png"),
+            listOf("favicon.svg", "favicon.png", "icon.svg", "icon-192.png", "icon-512.png", "oauth-callback.html"),
         ),
     "clipstack" to PwaFiles("manifest.webmanifest", true, listOf("icon.svg")),
     "calendar-sync" to PwaFiles("manifest.webmanifest", true, listOf("icon.svg")),

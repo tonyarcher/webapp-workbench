@@ -1,5 +1,7 @@
 import { VanillaElement, append, element as make } from '../vanilla-element';
-import { login as commitLogin, logout as commitLogout } from '../../mutations';
+import { beginMastodonLogin, login as commitLogin, logout as commitLogout } from '../../mutations';
+import { clearOAuthError, loadOAuthError } from '../../db/oauth';
+import { oauthRedirectUri } from 'fediverse-client';
 import { authQuery, QueryController } from '../../query/query';
 import { login as loginRequest } from '../../services/auth';
 import type { AuthSession, Software } from '../../types';
@@ -48,6 +50,13 @@ export class AccountButton extends VanillaElement {
     override connectedCallback(): void {
         super.connectedCallback();
         document.addEventListener('pointerdown', this.onDocumentPointerDown);
+        // A finished Mastodon OAuth round trip reports its outcome here.
+        const oauthError = loadOAuthError();
+        if (oauthError) {
+            clearOAuthError();
+            this.error = oauthError;
+            this.open = true;
+        }
     }
 
     override disconnectedCallback(): void {
@@ -122,6 +131,24 @@ export class AccountButton extends VanillaElement {
         void this.performLogin(username);
     };
 
+    /** Mastodon sign-in (B3): register once, then open the instance authorize page. */
+    private readonly onMastodonLogin = (): void => {
+        if (this.busy) return;
+        this.busy = true;
+        this.error = '';
+        this.requestUpdate('busy', false);
+        void (async (): Promise<void> => {
+            try {
+                const authorizeUrl = await beginMastodonLogin(this._instance, oauthRedirectUri(location.href));
+                location.assign(authorizeUrl);
+            } catch (e) {
+                this.error = e instanceof Error ? e.message : String(e);
+                this.busy = false;
+                this.requestUpdate('busy', false);
+            }
+        })();
+    };
+
     private readonly onLogout = (): void => {
         void commitLogout(this._instance);
         this.open = false;
@@ -167,7 +194,14 @@ export class AccountButton extends VanillaElement {
                 this.errorEl.hidden = !this.error;
             }
             if (this.submitEl) {
-                this.submitEl.textContent = this.busy ? 'Logging in…' : 'Log in';
+                this.submitEl.textContent =
+                    this._software === 'mastodon'
+                        ? this.busy
+                            ? 'Opening sign-in…'
+                            : 'Continue to sign in'
+                        : this.busy
+                          ? 'Logging in…'
+                          : 'Log in';
                 this.submitEl.disabled = this.busy;
             }
         }
@@ -186,6 +220,28 @@ export class AccountButton extends VanillaElement {
     private buildDropdown(): void {
         const form = make('form', 'login-dropdown');
         form.addEventListener('submit', this.onSubmit);
+        if (this._software === 'mastodon') {
+            // Mastodon sign-in (B3): no password field exists in this flow.
+            form.addEventListener('submit', (event) => event.preventDefault());
+            const hint = make(
+                'p',
+                'account-hint',
+                'Mastodon signs you in on the instance itself. Eightball never sees your password.',
+            );
+            const error = make('p', 'account-error', this.error);
+            error.hidden = !this.error;
+            form.appendChild(error);
+            this.errorEl = error;
+            const submit = make('button', 'login-submit', this.busy ? 'Opening sign-in…' : 'Continue to sign in');
+            submit.type = 'button';
+            submit.disabled = this.busy;
+            submit.addEventListener('click', this.onMastodonLogin);
+            append(form, hint, submit);
+            this.submitEl = submit;
+            this.host.appendChild(form);
+            this.dropdown = form;
+            return;
+        }
         const username = make('input', 'account-username');
         username.type = 'text';
         username.placeholder = 'Username or email';

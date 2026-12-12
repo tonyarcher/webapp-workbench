@@ -102,7 +102,7 @@ export class SettingsView extends VanillaElement {
     private warnForSoftware(host: string, software: Software, capabilities?: InstanceCapabilities): void {
         const name = softwareDisplayName(software, capabilities);
         if (software === 'mastodon') {
-            this.warning = `${host} runs ${name} — it is saved, but Mastodon timelines are not supported yet.`;
+            this.warning = `${host} runs ${name} — sign in with the Mastodon button in the top bar; no password is needed.`;
         } else if (software === 'piefed') this.warning = `${host} runs ${name} — feeds will use PieFed's own API.`;
         else if (software === 'unknown') {
             this.warning =
@@ -259,7 +259,7 @@ export class SettingsView extends VanillaElement {
 
         const account = this.section(
             'Account',
-            'Use the Log in button in the top bar to unlock Subscribed, Suggested, and Moderator feeds. Each server keeps its own session; you are logged into one at a time.',
+            'Use the Log in button in the top bar to unlock Subscribed, Suggested, and Moderator feeds. Lemmy and PieFed sign in with a password that is never stored; Mastodon signs in on the instance itself and Eightball keeps only the session token it issues. Each server keeps its own session; you are logged into one at a time.',
         );
 
         append(page, servers, popular, storage, account);

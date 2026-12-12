@@ -1,4 +1,20 @@
-import { deleteAuth, putAuth } from './db/auth';
+import { deleteAuth, putAuth, getAuth } from './db/auth';
+import {
+    clearOAuthCallback,
+    clearOAuthError,
+    clearPendingOAuthLogin,
+    deleteOAuthApp,
+    getOAuthApp,
+    loadOAuthCallback,
+    loadPendingOAuthLogin,
+    putOAuthApp,
+    saveOAuthError,
+    savePendingOAuthLogin,
+} from './db/oauth';
+import { beginMastodonOAuth, completeMastodonOAuth, oauthDenialMessage, revokeMastodonToken } from 'fediverse-client';
+
+const MASTODON_APP_NAME = 'Eightball';
+const MASTODON_APP_WEBSITE = 'https://github.com/tonyarcher/webapp-workbench';
 import type { StoredAuthSession } from './db/auth';
 import { deleteServer, getServer, listServers, putServer } from './db/servers';
 import { loadSettings, saveSettings } from './db/settings';
@@ -61,8 +77,81 @@ export function login(instance: string, session: AuthSession): void {
     dropFeedState();
 }
 
+/**
+ * Starts a Mastodon OAuth sign-in for one instance: registers the app once
+ * (cached beside the sessions), records the pending round trip, and
+ * returns the authorize URL the caller opens. No password is involved.
+ */
+export async function beginMastodonLogin(instance: string, redirectUri: string): Promise<string> {
+    const cached = await getOAuthApp(instance).catch(() => null);
+    const begun = await beginMastodonOAuth(instance, redirectUri, MASTODON_APP_NAME, MASTODON_APP_WEBSITE, cached);
+    if (!cached) {
+        // Persist before redirecting: without the stored registration the
+        // callback cannot exchange the code, so a write failure must stop
+        // the sign-in here instead of stranding the user after consent.
+        await putOAuthApp(begun.registration);
+    }
+    savePendingOAuthLogin({ instance, state: begun.state, redirectUri });
+    clearOAuthError();
+    return begun.authorizeUrl;
+}
+
+/**
+ * Completes a Mastodon OAuth callback recorded by oauth-callback.html.
+ * Returns true when a pending sign-in was consumed (success or handled
+ * error); false when no callback is waiting. On any failure no session
+ * is saved and the reason is kept for the account button to show.
+ */
+export async function completeMastodonCallback(): Promise<boolean> {
+    const callback = loadOAuthCallback();
+    if (!callback) return false;
+    clearOAuthCallback();
+    const pending = loadPendingOAuthLogin();
+    clearPendingOAuthLogin();
+    if (!pending) {
+        saveOAuthError(
+            'Sign-in could not be completed: no pending sign-in was found in this tab. Try signing in again.',
+        );
+        return true;
+    }
+    if (callback.error) {
+        saveOAuthError(oauthDenialMessage(pending.instance, callback.error));
+        return true;
+    }
+    if (!callback.code || !callback.state || callback.state !== pending.state) {
+        saveOAuthError(
+            `Sign-in on ${pending.instance} could not be verified. No session was saved — try signing in again.`,
+        );
+        return true;
+    }
+    try {
+        const registration = await getOAuthApp(pending.instance);
+        if (!registration) throw new Error(`No OAuth app registration is stored for ${pending.instance}.`);
+        const mastodonSession = await completeMastodonOAuth(registration, callback.code);
+        const session: AuthSession = { jwt: mastodonSession.accessToken, username: mastodonSession.username };
+        login(pending.instance, session);
+    } catch (error) {
+        saveOAuthError(error instanceof Error ? error.message : String(error));
+    }
+    return true;
+}
+
+/** Revokes a Mastodon token server-side when supported; always best-effort. */
+async function revokeMastodonSession(instance: string): Promise<void> {
+    try {
+        const server = await getServer(instance).catch(() => undefined);
+        if (server?.software !== 'mastodon') return;
+        const [registration, session] = await Promise.all([getOAuthApp(instance), getAuth(instance)]);
+        if (!registration || !session) return;
+        await revokeMastodonToken(registration, session.jwt);
+    } catch {
+        // Revocation is best-effort: some instances do not support it, and
+        // the local copy is deleted regardless.
+    }
+}
 /** Removes the session; resets logged-in-only feed types back to All. */
 export async function logout(instance: string): Promise<void> {
+    await revokeMastodonSession(instance);
     void deleteAuth(instance).catch((error) => console.error('deleteAuth failed', error));
     queryClient.setQueryData<AuthSession | null>(authKey(instance), null);
     patchAuthSessions(instance, null);
@@ -152,6 +241,7 @@ export function activateServer(server: ServerRecord): void {
 export async function removeServer(host: string): Promise<void> {
     await deleteServer(host);
     await deleteAuth(host);
+    await deleteOAuthApp(host).catch(() => {});
     queryClient.removeQueries({
         predicate: (query) =>
             (query.queryKey[0] === 'site' || query.queryKey[0] === 'auth') && query.queryKey[1] === host,

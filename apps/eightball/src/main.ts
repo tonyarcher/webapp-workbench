@@ -1,5 +1,16 @@
 import './web-components/app-shell/app-shell';
 import './styles/global.css';
+import { completeMastodonCallback } from './mutations';
+
+// A Mastodon OAuth round trip lands back here via oauth-callback.html,
+// which records code/state in sessionStorage and returns to this root.
+// Consume it before the shell mounts so feeds load under the new session
+// and a failure is already recorded when the account button first reads it.
+try {
+    await completeMastodonCallback();
+} catch (error) {
+    console.error('OAuth callback completion failed', error);
+}
 
 const root = document.getElementById('app');
 if (root) {

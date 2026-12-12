@@ -38,7 +38,7 @@
         },
         {
             "id": "times-up",
-            "workspaces": ["user-client", "times-up"],
+            "workspaces": ["user-client", "fediverse-client", "times-up"],
             "services": ["times-up"],
             "containerless": true,
             "basePath": "/times-up/",
@@ -66,7 +66,7 @@
         },
         {
             "id": "eightball",
-            "workspaces": ["vertical-scroll-component", "eightball"],
+            "workspaces": ["vertical-scroll-component", "fediverse-client", "eightball"],
             "services": ["eightball"],
             "containerless": true,
             "basePath": "/eightball/",

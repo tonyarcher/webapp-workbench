@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Eightball — signing you in</title>
+        <style>
+            html {
+                background: #0f1115;
+                color: #e8eaed;
+                color-scheme: dark;
+                font: 16px system-ui, sans-serif;
+            }
+            body {
+                display: grid;
+                place-items: center;
+                min-height: 100vh;
+                margin: 0;
+            }
+        </style>
+    </head>
+    <body>
+        <p>Finishing sign-in…</p>
+        <!--
+          Mastodon OAuth callback bridge (B3). The instance redirects here
+          with ?code=&state= (or ?error= on denial). This static page only
+          records those parameters for the app shell in this tab's
+          sessionStorage, then returns to the app root, where main.ts
+          completes the exchange through services/mastodon-oauth.ts.
+          No token exchange happens here and nothing is persisted beyond
+          the tab.
+        -->
+        <script>
+            const params = new URLSearchParams(location.search);
+            try {
+                sessionStorage.setItem(
+                    'eightball-oauth-callback',
+                    JSON.stringify({
+                        code: params.get('code'),
+                        state: params.get('state'),
+                        error: params.get('error'),
+                    }),
+                );
+            } catch {
+                // Blocked storage: nothing is recorded, and the app root
+                // reports the missing pending sign-in. Still leave here.
+            }
+            location.replace('./');
+        </script>
+    </body>
+</html>
