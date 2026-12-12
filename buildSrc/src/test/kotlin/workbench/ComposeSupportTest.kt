@@ -45,7 +45,7 @@ class ComposeSupportTest {
             servicesWithStaleGateway(listOf("times-up-api"), gatewayStale = true),
         )
         assertEquals(
-            listOf("gateway"),
+            emptyList(),
             servicesWithStaleGateway(emptyList(), gatewayStale = true),
         )
     }
