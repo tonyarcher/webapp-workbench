@@ -37,6 +37,36 @@ class ComposeSupportTest {
     }
 
     @Test
+    fun staleGatewayIsAppendedToSelectedServices() {
+        // The gateway image bakes the rendered config and certs. An app-scoped
+        // deploy that never names it leaves a stale config serving in prod.
+        assertEquals(
+            listOf("times-up-api", "gateway"),
+            servicesWithStaleGateway(listOf("times-up-api"), gatewayStale = true),
+        )
+        assertEquals(
+            listOf("gateway"),
+            servicesWithStaleGateway(emptyList(), gatewayStale = true),
+        )
+    }
+
+    @Test
+    fun freshGatewayLeavesSelectedServicesUntouched() {
+        assertEquals(
+            listOf("gateway"),
+            servicesWithStaleGateway(listOf("gateway"), gatewayStale = true),
+        )
+        assertEquals(
+            listOf("times-up-api"),
+            servicesWithStaleGateway(listOf("times-up-api"), gatewayStale = false),
+        )
+        assertEquals(
+            emptyList(),
+            servicesWithStaleGateway(emptyList(), gatewayStale = false),
+        )
+    }
+
+    @Test
     fun noBuildFlagStaysSinglePhaseWithoutBuildFlag() {
         val phases = composePhases(
             services = listOf("gateway"),

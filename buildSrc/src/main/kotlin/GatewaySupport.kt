@@ -144,8 +144,8 @@ fun renderLines(template: String, values: Map<String, String>): List<String> = t
     value.takeIf { it.isNotEmpty() }
 }
 
-/** Render deploy/nginx/default.conf from its template (idempotent). */
-fun Project.renderGateway() {
+/** Render deploy/nginx/default.conf from its template; true when the content changed. */
+fun Project.renderGateway(): Boolean {
     val env = gatewayEnv()
     val template = file("deploy/nginx/default.conf.template").readText()
     val hosts = splitHosts(env["TLS_HOSTS"] ?: "")
@@ -172,10 +172,13 @@ fun Project.renderGateway() {
                 stray.value.trim(),
         )
     }
-    file("deploy/nginx/default.conf").writeText(rendered)
+    val outputFile = file("deploy/nginx/default.conf")
+    val changed = !outputFile.exists() || outputFile.readText() != rendered
+    outputFile.writeText(rendered)
     if (hosts.isNotEmpty()) {
         println("==> gateway TLS on for: ${hosts.joinToString(", ")}")
     } else {
         println("==> gateway plain HTTP (TLS_HOSTS empty)")
     }
+    return changed
 }

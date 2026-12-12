@@ -491,18 +491,23 @@ fun Project.ensureGatewayCerts(): Boolean {
     return changed
 }
 
-/** Render the gateway and refresh certs; warns when a rebuild would pick them up. */
-fun Project.prepareGateway(services: List<String>) {
-    renderGateway()
+/**
+ * Render the gateway and refresh certs. Returns true when a baked gateway
+ * input changed (rendered config or certs), so the caller can rebuild it.
+ */
+fun Project.prepareGateway(services: List<String>): Boolean {
+    val confChanged = renderGateway()
     // The gateway image copies this directory. Leftovers must not survive a matched pair.
     sweepCertLeftovers(file("deploy/gateway/certs"))
-    if (deployHas("down") || deployHas("status")) return
+    if (deployHas("down") || deployHas("status")) return false
     val env = gatewayEnv()
     val hosts = certHostsOf(env, splitHosts(env["TLS_HOSTS"] ?: ""))
-    if (hosts.isEmpty()) return
+    if (hosts.isEmpty()) return confChanged
     val changed = ensureGatewayCerts()
     val gatewayStale = deployHas("no-build") || (services.isNotEmpty() && "gateway" !in services)
     if (changed && gatewayStale) {
         println("==> certs changed: rebuild the gateway (include it in this deploy) to pick them up")
     }
+    val stale = confChanged || changed
+    return stale
 }
