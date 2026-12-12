@@ -175,6 +175,27 @@ export interface AdminBulkRemovePreview {
     confirmToken: string;
 }
 
+export interface AdminBackupObservation {
+    recordedAt: number;
+    durationMinutes: number;
+    ageMinutes: number;
+    recordedBy: string;
+}
+
+export interface AdminDrillRun {
+    ranAt: number;
+    result: string;
+    detail: string | null;
+    ranBy: string;
+}
+
+export interface AdminBackupResult {
+    latestObservation: AdminBackupObservation | null;
+    recentObservations: AdminBackupObservation[];
+    lastDrill: AdminDrillRun | null;
+    envBackupMinutes: number;
+}
+
 export interface AdminStorageResult {
     objectStoreEnabled: boolean;
     offloadEnabled: boolean;
@@ -365,6 +386,22 @@ export class SourcesApi extends ApiDomain {
 
     adminFeedsBulkApply(ids: string[], confirmToken: string): Promise<void> {
         return this.post('/admin/feeds/bulk-remove/apply', { ids, confirmToken });
+    }
+
+    adminBackup(): Promise<AdminBackupResult> {
+        return this.get('/admin/backup');
+    }
+
+    adminBackupObserve(durationMinutes: number, ageMinutes: number): Promise<AdminBackupObservation> {
+        return this.post('/admin/backup/observations', { durationMinutes, ageMinutes });
+    }
+
+    adminBackupDrillRun(): Promise<AdminDrillRun> {
+        return this.post('/admin/backup/drill/run', {});
+    }
+
+    adminBackupChecklist(step: string, done: boolean): Promise<void> {
+        return this.post('/admin/backup/checklist', { step, done });
     }
 
     adminStorageStatus(): Promise<AdminStorageResult> {

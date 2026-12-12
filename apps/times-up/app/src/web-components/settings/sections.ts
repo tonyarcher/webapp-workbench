@@ -28,6 +28,7 @@ import { UsageSection } from './sections/settings-section-usage';
 import { AdminStorageSection } from './sections/settings-section-admin-storage';
 import { AdminJobsSection, type AdminJobsUiState } from './forms/settings-section-admin-jobs';
 import { AdminFeedOpsSection, type AdminFeedOpsUiState } from './forms/settings-section-admin-feed-ops';
+import { AdminBackupSection, type AdminBackupUiState } from './forms/settings-section-admin-backup';
 import type { AdminStorageUiState } from './sections/settings-section-admin-storage';
 import { WeeklyPicksSection } from './sections/settings-section-weekly-picks';
 import { SettingsSectionBase } from './dom';
@@ -132,6 +133,7 @@ export interface PanelHost {
     admin: AdminStorageUiState;
     jobs: AdminJobsUiState;
     feedOps: AdminFeedOpsUiState;
+    backup: AdminBackupUiState;
     loadAdminStorage: () => void;
     loadAdminJobs: () => void;
     loadAdminFeedOps: () => void;
@@ -141,6 +143,10 @@ export interface PanelHost {
     skipFeedMoved: (feedId: string) => void;
     previewFeedBulkRemove: () => void;
     applyFeedBulkRemove: () => void;
+    loadAdminBackup: () => void;
+    recordBackupObservation: (durationMinutes: number, ageMinutes: number) => void;
+    runBackupDrill: () => void;
+    setChecklistStep: (step: string, done: boolean) => void;
     setJobPaused: (jobId: string, paused: boolean) => void;
     runJobNow: (jobId: string) => void;
     previewPruneAction: (action: string) => void;
@@ -182,6 +188,7 @@ export const SETTINGS_SECTIONS: Array<SettingsSectionBase<PanelHost>> = [
     new AdminStorageSection(),
     new AdminJobsSection(),
     new AdminFeedOpsSection(),
+    new AdminBackupSection(),
     new NotificationsSection(),
     new AboutSection(),
 ];

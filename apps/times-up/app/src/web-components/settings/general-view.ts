@@ -21,6 +21,12 @@ import {
     skipFeedMoved as skipFeedMovedHost,
 } from './forms/settings-section-admin-feed-ops';
 import {
+    loadAdminBackup as loadAdminBackupHost,
+    recordBackupObservation as recordBackupObservationHost,
+    runBackupDrill as runBackupDrillHost,
+    setChecklistStep as setChecklistStepHost,
+} from './forms/settings-section-admin-backup';
+import {
     loadSourcePolicy as loadSourcePolicyHost,
     saveSourcePolicy as saveSourcePolicyHost,
 } from './sections/settings-section-source-policy';
@@ -67,6 +73,11 @@ export class GeneralView extends ConnectorsPanel {
     skipFeedMoved = (feedId: string): void => void skipFeedMovedHost(this, feedId);
     previewFeedBulkRemove = (): void => void previewFeedBulkRemoveHost(this);
     applyFeedBulkRemove = (): void => void applyFeedBulkRemoveHost(this);
+    loadAdminBackup = (): void => void loadAdminBackupHost(this);
+    recordBackupObservation = (durationMinutes: number, ageMinutes: number): void =>
+        void recordBackupObservationHost(this, durationMinutes, ageMinutes);
+    runBackupDrill = (): void => void runBackupDrillHost(this);
+    setChecklistStep = (step: string, done: boolean): void => void setChecklistStepHost(this, step, done);
     setJobPaused = (jobId: string, paused: boolean): void => void setJobPausedHost(this, jobId, paused);
     runJobNow = (jobId: string): void => void runJobNowHost(this, jobId);
     previewPruneAction = (action: string): void => void previewPruneActionHost(this, action);

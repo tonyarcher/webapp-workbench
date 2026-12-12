@@ -25,6 +25,11 @@ import {
     freshAdminFeedOpsState,
     type AdminFeedOpsUiState,
 } from './forms/settings-section-admin-feed-ops';
+import {
+    ensureBackupProbed,
+    freshAdminBackupState,
+    type AdminBackupUiState,
+} from './forms/settings-section-admin-backup';
 import { SETTINGS_SECTIONS, type PanelHost } from './sections';
 import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
 import { loadUsageEnabled, recordUsage } from '../../services/storage/usage';
@@ -77,6 +82,7 @@ export abstract class PanelBase extends HTMLElement {
     declare admin: AdminStorageUiState;
     declare jobs: AdminJobsUiState;
     declare feedOps: AdminFeedOpsUiState;
+    declare backup: AdminBackupUiState;
     declare mastodonHost: string;
     declare shareStatus: string;
     declare shareStatusError: boolean;
@@ -152,6 +158,7 @@ export abstract class PanelBase extends HTMLElement {
         defineReactive(this, 'admin', freshAdminStorageState());
         defineReactive(this, 'jobs', freshAdminJobsState());
         defineReactive(this, 'feedOps', freshAdminFeedOpsState());
+        defineReactive(this, 'backup', freshAdminBackupState());
         defineReactive(this, 'mastodonHost', '');
         defineReactive(this, 'shareStatus', '');
         defineReactive(this, 'shareStatusError', false);
@@ -264,6 +271,7 @@ export abstract class PanelBase extends HTMLElement {
         ensureAdminProbed(host);
         ensureJobsProbed(host);
         ensureFeedOpsProbed(host);
+        ensureBackupProbed(host);
         this.bodyEl.replaceChildren(
             ...SETTINGS_SECTIONS.filter((section) => section.isVisible(host)).map((section) => section.build(host)),
         );
