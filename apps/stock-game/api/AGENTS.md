@@ -6,6 +6,7 @@ lives in `apps/stock-game` — see its `AGENTS.md`. Do not add Node `pg` here.
 ## Rules
 
 - `@Entity` plus `JpaRepository` for tables. Do not write JDBC DAOs.
+- Prefer Jakarta EE APIs over Spring equivalents wherever a Jakarta analog exists; use Spring types only where no Jakarta analog exists (DI, scheduling, Security, Spring MVC) or Spring Data repositories, which sit on JPA.
 - Domain logic (fills, NYSE hours, positions, cash) stays out of controllers
   and out of the JPA entities. Price fetching is behind `provider/`, so a
   provider can be swapped or stubbed without touching trading logic.

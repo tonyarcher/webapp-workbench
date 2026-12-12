@@ -1,13 +1,11 @@
 import { createShellRoot, renderShell } from './app-shell-render';
 import { fediverseLanding, loadFediverse, submitFediverse } from './app-shell-fediverse';
-import { loadAccessAdmin } from './app-shell-admin';
-import { mutateJson } from './app-shell-mutate';
-import type { AppAccessGrant } from './app-shell-admin';
 import '../login-form/login-form';
 import '../totp-form/totp-form';
 import {
     API_VERSION_HEADERS,
     csrfUrl,
+    isCsrfError,
     isHealthOk,
     healthzUrl,
     loginTotpUrl,
@@ -32,6 +30,7 @@ import {
 import { returnPathFromSearch } from '../../services/return-path';
 
 const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
 import { credentialToJson, decodeCreateOptions, decodeRequestOptions } from '../../services/webauthn';
 
 type View = 'loading' | 'form' | 'totp' | 'home' | 'enroll' | 'backups';
@@ -74,9 +73,6 @@ export class AppShell extends HTMLElement {
     enrollSecret = '';
     enrollOtpauth = '';
     backupCodes: string[] = [];
-    isAdmin = false;
-    adminGrants: AppAccessGrant[] = [];
-    adminError = '';
 
     abort: AbortController | null = null;
     csrf = '';
@@ -156,8 +152,6 @@ export class AppShell extends HTMLElement {
         this.passkeyCount = passkeyCount;
         this.view = 'home';
         this.render();
-        const signal = this.abort?.signal;
-        if (signal) void loadAccessAdmin(this, signal).catch(() => {});
     }
 
     private async ping(signal: AbortSignal): Promise<void> {
@@ -173,7 +167,7 @@ export class AppShell extends HTMLElement {
         this.render();
     }
 
-    async loadCsrf(signal: AbortSignal): Promise<string | null> {
+    private async loadCsrf(signal: AbortSignal): Promise<string | null> {
         try {
             const response = await fetch(csrfUrl(), {
                 signal,
@@ -497,12 +491,24 @@ export class AppShell extends HTMLElement {
      * is what makes the retry safe. `payload` is undefined for a bodyless POST.
      */
     async postJson(url: string, payload: unknown, signal: AbortSignal): Promise<{ ok: boolean; body: unknown }> {
-        return mutateJson(this, 'POST', url, payload, signal);
+        const first = await this.postOnce(url, payload, signal);
+        const firstBody: unknown = await first.json().catch(() => null);
+        if (first.status !== HTTP_FORBIDDEN || !isCsrfError(firstBody)) return { ok: first.ok, body: firstBody };
+        const token = await this.loadCsrf(signal);
+        if (!token || !this.isConnected) return { ok: first.ok, body: firstBody };
+        this.csrf = token;
+        const retry = await this.postOnce(url, payload, signal);
+        return { ok: retry.ok, body: await retry.json().catch(() => null) };
     }
 
-    /** DELETE twin of postJson, with the same CSRF retry (grant revocation). */
-    async deleteJson(url: string, signal: AbortSignal): Promise<{ ok: boolean; body: unknown }> {
-        return mutateJson(this, 'DELETE', url, undefined, signal);
+    private postOnce(url: string, payload: unknown, signal: AbortSignal): Promise<Response> {
+        const headers: Record<string, string> = { ...API_VERSION_HEADERS, 'X-CSRF-Token': this.csrf };
+        const init: RequestInit = { method: 'POST', signal, credentials: 'include', headers };
+        if (payload !== undefined) {
+            headers['Content-Type'] = 'application/json';
+            init.body = JSON.stringify(payload);
+        }
+        return fetch(url, init);
     }
 
     onBrandClick = (): void => {

@@ -356,6 +356,7 @@ or a shared logging workspace until a second language needs the same code.
 ## Kotlin
 
 - `allWarningsAsErrors` on every API module. Fix the warning instead of suppressing it.
+- Prefer Jakarta EE APIs over Spring equivalents wherever a Jakarta analog exists; use Spring types only where no Jakarta analog exists (DI, scheduling, Security, Spring MVC) or Spring Data repositories, which sit on JPA.
 - Explicit types on `const val` declarations. No `explicitApi()` on internal services.
 - `-Xjsr305=strict` plus progressive mode on every API module.
 - Detekt floors live in each API's `detekt.yml`. Split rather than suppress.

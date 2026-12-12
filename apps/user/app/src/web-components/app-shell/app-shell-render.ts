@@ -1,5 +1,4 @@
 import styles from './app-shell.css?inline';
-import { adminSection, removeAdminGrant, submitAdminGrant } from './app-shell-admin';
 
 export function createShellRoot(shell: HTMLElement): ShadowRoot {
     const root = shell.attachShadow({ mode: 'open' });
@@ -123,17 +122,6 @@ function homeBody(shell: any): HTMLElement {
         err.className = 'lead';
         err.textContent = shell.error;
         wrap.appendChild(err);
-    }
-    if (shell.isAdmin) {
-        const onAdd = (username: string, app: string, role: string): void => {
-            const signal = shell.abort?.signal;
-            if (signal) void submitAdminGrant(shell, username, app, role, signal).catch(() => {});
-        };
-        const onRemove = (id: string): void => {
-            const signal = shell.abort?.signal;
-            if (signal) void removeAdminGrant(shell, id, signal).catch(() => {});
-        };
-        wrap.appendChild(adminSection(shell.adminGrants, shell.adminError, onAdd, onRemove));
     }
     return wrap;
 }

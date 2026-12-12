@@ -64,48 +64,6 @@
     color: var(--text);
 }
 
-.admin {
-    margin-top: 24px;
-}
-
-.admin h2 {
-    font-size: 1.1rem;
-    margin: 0 0 8px;
-}
-
-.admin-grants {
-    margin: 0 0 16px;
-    padding-left: 20px;
-}
-
-.admin-grants li {
-    margin-bottom: 8px;
-}
-
-.admin-grants .logout {
-    margin-left: 8px;
-}
-
-.admin-form div {
-    margin-bottom: 8px;
-}
-
-.admin-form label {
-    display: block;
-    margin-bottom: 4px;
-    color: var(--text-soft);
-}
-
-.admin-form input {
-    width: 100%;
-    padding: 8px 12px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
-}
-
 .codes {
     font-family: ui-monospace, monospace;
     color: var(--text);
