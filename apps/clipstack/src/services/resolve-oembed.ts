@@ -196,7 +196,13 @@ async function oembedInfo(id: string, signal: AbortSignal | undefined): Promise<
 export async function resolveTiktokOEmbed(id: string, signal?: AbortSignal): Promise<OEmbedInfo | null> {
     const info = await oembedInfo(id, signal);
     if (info?.date) return info;
-    const meta = await resolveTiktokMeta(id, signal);
+    let meta: OEmbedInfo | null = null;
+    try {
+        meta = await resolveTiktokMeta(id, signal);
+    } catch (err) {
+        if (signal?.aborted) throw err;
+        return info;
+    }
     if (!meta) return info;
     if (!info) return meta;
     const merged: OEmbedInfo = { ...meta, ...info };

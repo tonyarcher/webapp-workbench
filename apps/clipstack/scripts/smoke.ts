@@ -358,6 +358,37 @@ function assert(cond: unknown, msg: string): void {
     assert(info?.date === '2024-12-19', 'player info posted date from create_time');
 }
 
+// postedDate bounds: millisecond epochs and out-of-range values carry no date
+{
+    const withCreateTime = (createTime: unknown): unknown => ({
+        items: [{ desc: 'clip', create_time: createTime }],
+    });
+    assert(playerInfoFromPayload('1', withCreateTime('1734609730000'))?.date === undefined, 'ms epoch has no date');
+    assert(playerInfoFromPayload('1', withCreateTime('9999999999999'))?.date === undefined, 'over-max has no date');
+    assert(playerInfoFromPayload('1', withCreateTime('not-a-number'))?.date === undefined, 'text has no date');
+    assert(playerInfoFromPayload('1', withCreateTime('1734609730'))?.date === '2024-12-19', 'seconds date kept');
+}
+
+// oEmbed partial (no date) merges with meta instead of returning early
+{
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        const body = url.includes('/oembed?')
+            ? { author_unique_id: 'alice', title: 'A clip' }
+            : { items: [{ desc: 'meta desc', create_time: 1734609730, author_info: { unique_id: 'alice' } }] };
+        return new Response(JSON.stringify(body), { status: 200 });
+    }) as typeof fetch;
+    try {
+        const info = await resolveTiktokOEmbed('1234567890');
+        assert(info?.title === 'A clip', 'merge keeps oembed title');
+        assert(info?.author === 'alice', 'merge keeps oembed author');
+        assert(info?.date === '2024-12-19', 'merge fills date from meta');
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+}
+
 // player payload shapes that carry nothing usable stay null
 {
     assert(playerInfoFromPayload('1', null) === null, 'player info null payload');
