@@ -285,6 +285,18 @@ function assert(cond: unknown, msg: string): void {
     );
     assert(item.metaLine === '1 of 1 · 2026-06-07 01:25:56 UTC', 'date in metaLine');
     assert(item.originalUrl === 'https://www.tiktokv.com/share/video/191919/', 'original is imported share url');
+    const posted = toScrollItem(
+        {
+            id: '191919',
+            url: 'https://www.tiktokv.com/share/video/191919/',
+            date: '2026-06-07 01:25:56 UTC',
+            postedDate: '2024-12-19',
+        },
+        0,
+        1,
+    );
+    assert(posted.metaLine === '1 of 1 · 2024-12-19', 'top line prefers posted date');
+    assert(posted.date === '2024-12-19', 'overlay date is posted date');
 }
 
 // originalUrl keeps the imported link; pageUrl drives playback/navigation
@@ -355,7 +367,7 @@ function assert(cond: unknown, msg: string): void {
     assert(info?.title === 'Scramble up ur name', 'player info description');
     assert(info?.pageUrl === `https://www.tiktok.com/@scout2015/video/${id}`, 'player info page url');
     assert(info?.thumbnailUrl?.includes('p16-common-sign'), 'player info prefers origin cover');
-    assert(info?.date === '2024-12-19', 'player info posted date from create_time');
+    assert(info?.postedDate === '2024-12-19', 'player info posted date from create_time');
 }
 
 // postedDate bounds: millisecond epochs and out-of-range values carry no date
@@ -363,10 +375,16 @@ function assert(cond: unknown, msg: string): void {
     const withCreateTime = (createTime: unknown): unknown => ({
         items: [{ desc: 'clip', create_time: createTime }],
     });
-    assert(playerInfoFromPayload('1', withCreateTime('1734609730000'))?.date === undefined, 'ms epoch has no date');
-    assert(playerInfoFromPayload('1', withCreateTime('9999999999999'))?.date === undefined, 'over-max has no date');
-    assert(playerInfoFromPayload('1', withCreateTime('not-a-number'))?.date === undefined, 'text has no date');
-    assert(playerInfoFromPayload('1', withCreateTime('1734609730'))?.date === '2024-12-19', 'seconds date kept');
+    assert(
+        playerInfoFromPayload('1', withCreateTime('1734609730000'))?.postedDate === undefined,
+        'ms epoch has no date',
+    );
+    assert(
+        playerInfoFromPayload('1', withCreateTime('9999999999999'))?.postedDate === undefined,
+        'over-max has no date',
+    );
+    assert(playerInfoFromPayload('1', withCreateTime('not-a-number'))?.postedDate === undefined, 'text has no date');
+    assert(playerInfoFromPayload('1', withCreateTime('1734609730'))?.postedDate === '2024-12-19', 'seconds date kept');
 }
 
 // oEmbed partial (no date) merges with meta instead of returning early
@@ -383,7 +401,7 @@ function assert(cond: unknown, msg: string): void {
         const info = await resolveTiktokOEmbed('1234567890');
         assert(info?.title === 'A clip', 'merge keeps oembed title');
         assert(info?.author === 'alice', 'merge keeps oembed author');
-        assert(info?.date === '2024-12-19', 'merge fills date from meta');
+        assert(info?.postedDate === '2024-12-19', 'merge fills date from meta');
     } finally {
         globalThis.fetch = realFetch;
     }
@@ -455,7 +473,7 @@ function assert(cond: unknown, msg: string): void {
     assert(info?.title === 'answers the biggest #economics questions', 'page info description');
     assert(info?.pageUrl === `https://www.tiktok.com/@bloombergopinion/video/${id}`, 'page info page url');
     assert(info?.thumbnailUrl?.includes('p16-common-sign'), 'page info prefers origin cover');
-    assert(info?.date === '2024-12-19', 'page info posted date from createTime');
+    assert(info?.postedDate === '2024-12-19', 'page info posted date from createTime');
     assert(videoDetailInfoFromPage(id, '<html>no payload</html>') === null, 'page info missing payload');
     assert(videoDetailInfoFromPage(id, '') === null, 'page info empty page');
 }

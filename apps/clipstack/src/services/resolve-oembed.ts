@@ -7,7 +7,7 @@ export interface OEmbedInfo {
     pageUrl?: string;
     thumbnailUrl?: string;
     /** Posted date (`YYYY-MM-DD`) from the source's create time, when present. */
-    date?: string;
+    postedDate?: string;
 }
 
 /**
@@ -102,7 +102,7 @@ export function playerInfoFromPayload(id: string, payload: unknown): OEmbedInfo 
         ['title', extractString(item, 'desc')],
         ['pageUrl', pageUrlFor(id, author)],
         ['thumbnailUrl', firstUrl(cover)],
-        ['date', postedDate(item['create_time'] ?? item['createTime'])],
+        ['postedDate', postedDate(item['create_time'] ?? item['createTime'])],
     ]);
 }
 
@@ -153,7 +153,7 @@ export function videoDetailInfoFromPage(id: string, html: string): OEmbedInfo | 
         ['title', extractString(itemStruct, 'desc')],
         ['pageUrl', pageUrlFor(id, author)],
         ['thumbnailUrl', cover],
-        ['date', postedDate(itemStruct['createTime'])],
+        ['postedDate', postedDate(itemStruct['createTime'])],
     ]);
     return info;
 }
@@ -195,7 +195,7 @@ async function oembedInfo(id: string, signal: AbortSignal | undefined): Promise<
 
 export async function resolveTiktokOEmbed(id: string, signal?: AbortSignal): Promise<OEmbedInfo | null> {
     const info = await oembedInfo(id, signal);
-    if (info?.date) return info;
+    if (info?.postedDate) return info;
     let meta: OEmbedInfo | null = null;
     try {
         meta = await resolveTiktokMeta(id, signal);

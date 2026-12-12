@@ -261,7 +261,7 @@ describe('clipstack services', () => {
         expect(info?.title).to.equal('clip desc');
         expect(info?.author).to.equal('alice');
         expect(info?.thumbnailUrl).to.equal('https://example.com/cover.jpg');
-        expect(info?.date).to.equal('2024-12-19');
+        expect(info?.postedDate).to.equal('2024-12-19');
         expect(videoDetailInfoFromPage('1234567890', '<html></html>')).to.equal(null);
         expect(videoDetailInfoFromPage('1234567890', '__UNIVERSAL_DATA_FOR_REHYDRATION__ no braces')).to.equal(null);
         expect(
