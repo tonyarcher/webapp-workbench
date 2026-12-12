@@ -8,9 +8,6 @@ logging:
         root: WARN
         org.springframework: WARN
         org.hibernate: WARN
-        # Migration outcome (success or failure) must ship to Grafana; it is
-        # the only record of which Flyway version a boot applied.
-        org.flywaydb: INFO
 
 server:
     compression:
