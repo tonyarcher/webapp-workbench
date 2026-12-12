@@ -111,11 +111,31 @@ export interface LemmySite {
 }
 
 /** Which fediverse software an instance runs, determined by probing its API. */
-export type Software = 'lemmy' | 'piefed' | 'unknown';
+export type Software = 'lemmy' | 'piefed' | 'mastodon' | 'unknown';
+
+/**
+ * What a probe learned about one instance. Fields are null when the
+ * instance did not report them: absence is recorded as absence, never
+ * invented, so callers can show honest "not reported" states.
+ */
+export interface InstanceCapabilities {
+    /** Software name as reported by the instance (verbatim for nodeinfo). */
+    softwareName: string;
+    softwareVersion: string;
+    streamingApiUrl: string | null;
+    registrationOpen: boolean | null;
+    approvalRequired: boolean | null;
+    maxPostCharacters: number | null;
+    maxMediaAttachments: number | null;
+    maxPollOptions: number | null;
+    /** Endpoint paths that answered during probing, in probe order. */
+    probedEndpoints: string[];
+}
 
 export interface SiteResult {
     site: LemmySite;
     software: Software;
+    capabilities: InstanceCapabilities;
 }
 
 // ---- api responses ----
@@ -157,6 +177,8 @@ export interface ServerRecord {
     host: string;
     name: string;
     software: Software;
+    /** Probe capabilities persisted at add/refresh time; absent on legacy records. */
+    capabilities?: InstanceCapabilities;
     addedAt: number;
     lastUsedAt: number;
 }
@@ -245,6 +267,49 @@ export function postSortsFor(software: Software): PostSort[] {
 
 export function communitySortsFor(software: Software): CommunitySort[] {
     return software === 'piefed' ? PIEFED_COMMUNITY_SORTS : COMMUNITY_SORTS;
+}
+
+/** Wire shape of Lemmy's site payload (the subset this app renders). */
+export interface RawLemmySite {
+    name: string;
+    actor_id: string;
+    version: string;
+    icon: string | null;
+    description: string | null;
+    /** Lemmy registration mode ('Open' | 'RequireApplication' | 'Closed') when reported. */
+    registration_mode?: string | null;
+}
+
+export function mapLemmySite(site: RawLemmySite): LemmySite {
+    const mapped: LemmySite = {
+        name: site.name,
+        actorId: site.actor_id,
+        version: site.version,
+        icon: site.icon,
+        description: site.description,
+    };
+    return mapped;
+}
+
+/** Capabilities for the Lemmy/PieFed leg; fields the site payload lacks stay null. */
+export function lemmyCapabilities(
+    softwareName: string,
+    version: string,
+    registrationMode: string | null | undefined,
+    probedEndpoints: string[],
+): InstanceCapabilities {
+    const capabilities: InstanceCapabilities = {
+        softwareName,
+        softwareVersion: version,
+        streamingApiUrl: null,
+        registrationOpen: registrationMode ? registrationMode !== 'Closed' : null,
+        approvalRequired: registrationMode ? registrationMode === 'RequireApplication' : null,
+        maxPostCharacters: null,
+        maxMediaAttachments: null,
+        maxPollOptions: null,
+        probedEndpoints,
+    };
+    return capabilities;
 }
 
 export const DEFAULT_SETTINGS: Settings = {

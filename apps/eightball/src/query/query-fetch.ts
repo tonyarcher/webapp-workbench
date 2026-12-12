@@ -12,7 +12,7 @@ import type {
 } from '../types';
 import { putCommunitiesCache, putPostsCache } from '../db/posts-cache';
 import { communitiesCacheKey, communityPostsCacheKey, postsCacheKey } from './query-keys';
-import { fetchCommunities, fetchCommunityPosts, fetchPosts } from '../services/lemmy';
+import { ApiError, fetchCommunities, fetchCommunityPosts, fetchPosts } from '../services/lemmy';
 import {
     fetchPiefedCommunities,
     fetchPiefedCommunityPosts,
@@ -46,8 +46,16 @@ export interface PostsQueryParams {
     auth: string;
 }
 
+/** Mastodon timelines arrive with the B2 provider; until then fail honestly. */
+function assertFeedSoftware(software: Software, instance: string): void {
+    if (software === 'mastodon') {
+        throw new ApiError(`${instance} is a Mastodon instance; Mastodon timelines are not supported yet`);
+    }
+}
+
 export async function fetchPostPage(params: PostsQueryParams, pageParam: number): Promise<FilteredPostPage> {
     const { instance, feedType, sort, software, nsfwFilter, auth } = params;
+    assertFeedSoftware(software, instance);
     const page =
         software === 'piefed'
             ? await fetchPiefedPosts({ instance, feedType, sort, page: pageParam, limit: PAGE_SIZE, nsfwFilter, auth })
@@ -101,6 +109,7 @@ export async function fetchCommunityPostsPage(
     auth: string,
     pageParam: number,
 ): Promise<FilteredPostPage> {
+    assertFeedSoftware(software, instance);
     const load = { instance, communityId, sort, software, nsfwFilter, auth, pageParam };
     const page = await loadCommunityPosts(load);
     const filtered = clientFilterPosts(page.posts, nsfwFilter);
@@ -158,6 +167,7 @@ export async function fetchCommunitiesPage(
     auth: string,
     pageParam: number,
 ): Promise<CommunityPage> {
+    assertFeedSoftware(software, instance);
     const load = { instance, type, sort, search, software, nsfwFilter, auth, pageParam };
     if (software === 'piefed') {
         return fetchPiefedCommunitiesPage(load);
