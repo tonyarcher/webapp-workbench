@@ -98,7 +98,7 @@ describe('clipstack services', () => {
         expect(parseSession(JSON.stringify({ version: 2, items: [link('111111')] }))).to.equal(null);
         const session = {
             version: 1 as const,
-            items: [link('111111', { author: 'alice' })],
+            items: [link('111111', { author: 'alice', postedDate: '2024-12-19' })],
             skipped: [{ url: 'https://vm.tiktok.com/ZMxxxx/', reason: 'short-link' as const }],
             activeIndex: 1,
             maxSeen: 2,
@@ -106,6 +106,7 @@ describe('clipstack services', () => {
         expect(serializeSession(session)).to.contain('"author":"alice"');
         saveSession(session);
         expect(loadSession()?.activeIndex).to.equal(1);
+        expect(loadSession()?.items[0]?.postedDate).to.equal('2024-12-19');
         saveProgress(0, 0);
         expect(loadSession()?.maxSeen).to.equal(0);
         saveSessionItems([link('111111', { title: 'Enriched' })]);

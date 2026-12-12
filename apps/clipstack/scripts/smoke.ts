@@ -487,6 +487,7 @@ function assert(cond: unknown, msg: string): void {
                 id: '1',
                 url: 'https://www.tiktokv.com/share/video/1/',
                 date: '2026-01-01',
+                postedDate: '2024-12-19',
                 thumbnailUrl: 'https://example.com/t.jpg',
             },
         ],
@@ -498,6 +499,7 @@ function assert(cond: unknown, msg: string): void {
     assert(roundTrip !== null, 'session parses');
     assert(roundTrip?.items[0]!.id === '1', 'session item id');
     assert(roundTrip?.items[0]!.date === '2026-01-01', 'session date kept');
+    assert(roundTrip?.items[0]!.postedDate === '2024-12-19', 'session posted date kept');
     assert(roundTrip?.items[0]!.thumbnailUrl === 'https://example.com/t.jpg', 'thumbnail kept');
     assert(roundTrip?.activeIndex === EXPECTED_SESSION_INDEX, 'session index');
     assert(roundTrip?.skipped[0]!.reason === 'short-link', 'session skipped');
