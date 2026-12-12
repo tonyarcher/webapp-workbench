@@ -697,7 +697,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "msg:request | stats by (service) quantile(0.50, duration_ms) as p50",
+          "expr": "service:user-api AND msg:request | stats quantile(0.50, duration_ms) as p50",
           "legendFormat": "p50",
           "queryType": "range",
           "refId": "A"
@@ -707,7 +707,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "msg:request | stats by (service) quantile(0.95, duration_ms) as p95",
+          "expr": "service:user-api AND msg:request | stats quantile(0.95, duration_ms) as p95",
           "legendFormat": "p95",
           "queryType": "range",
           "refId": "B"
@@ -717,7 +717,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "msg:request | stats by (service) quantile(0.99, duration_ms) as p99",
+          "expr": "service:user-api AND msg:request | stats quantile(0.99, duration_ms) as p99",
           "legendFormat": "p99",
           "queryType": "range",
           "refId": "C"
