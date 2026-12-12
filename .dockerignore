@@ -34,6 +34,12 @@ apps/calendar-sync/api/build/**
 apps/eightball/**
 !apps/eightball/dist
 !apps/eightball/dist/**
+!apps/eightball/api
+apps/eightball/api/**
+!apps/eightball/api/build
+apps/eightball/api/build/**
+!apps/eightball/api/build/libs
+!apps/eightball/api/build/libs/**
 !apps/radio-station
 apps/radio-station/**
 !apps/radio-station/dist
