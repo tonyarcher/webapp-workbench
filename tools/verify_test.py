@@ -200,6 +200,7 @@ class ChangedFilesTest(unittest.TestCase):
     def test_collects_working_tree_changes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ):
             os.environ.pop("VERIFY_CHANGED_FILES", None)
+            os.environ.pop("VERIFY_CHANGED_FILES_FILE", None)
             for key in [k for k in os.environ if k.startswith("GIT_")]:
                 os.environ.pop(key)
             root = pathlib.Path(tmp)
@@ -230,6 +231,24 @@ class ChangedFilesTest(unittest.TestCase):
             }
 
             self.assertEqual(changed, {"apps/demo/src/a.ts", "apps/demo/src/new.ts"})
+
+    def test_reads_explicit_file_list(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ):
+            root = pathlib.Path(tmp)
+            tracked = root / "apps/demo/src/a.ts"
+            tracked.parent.mkdir(parents=True)
+            tracked.write_text("x", encoding="utf-8")
+            listed = root / "changed.json"
+            listed.write_text(
+                json.dumps(["apps/demo/src/a.ts", "apps/demo/src/missing.ts"]),
+                encoding="utf-8",
+            )
+            os.environ["VERIFY_CHANGED_FILES_FILE"] = str(listed)
+            os.environ.pop("VERIFY_CHANGED_FILES", None)
+            changed = {
+                path.relative_to(root).as_posix() for path in verify.changed_files(root)
+            }
+            self.assertEqual(changed, {"apps/demo/src/a.ts"})
 
 
 class ScopedSpecsTest(unittest.TestCase):

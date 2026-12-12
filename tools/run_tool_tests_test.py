@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from tools.run_tool_tests import changed_files
@@ -20,6 +22,15 @@ class ChangedFilesTest(unittest.TestCase):
             self.assertEqual(
                 changed_files(), ["tools/pre_push.py", "package-lock.json"]
             )
+
+    def test_reads_json_list_from_file_env(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "changed.json"
+            path.write_text(json.dumps(["tools/pre_push.py"]), encoding="utf-8")
+            with patch.dict(
+                "os.environ", {"VERIFY_CHANGED_FILES_FILE": str(path)}, clear=True
+            ):
+                self.assertEqual(changed_files(), ["tools/pre_push.py"])
 
     def test_ignores_malformed_env(self) -> None:
         with patch.dict("os.environ", {"VERIFY_CHANGED_FILES": "not json"}):

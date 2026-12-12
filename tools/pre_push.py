@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ZERO = "0" * 40
@@ -367,7 +368,20 @@ def main() -> int:
     else:
         steps.append(("git diff --check", ["git", "diff", "--check", "--"], ROOT, None))
 
-    scoped_env = {"VERIFY_CHANGED_FILES": json.dumps(files)} if ranges else None
+    # The pushed-range file list rides in a temp file, not the environment:
+    # a few hundred paths JSON-encoded overflow the Windows env block when
+    # spawning the steps below, which failed the whole gate on large pushes.
+    changed_path: pathlib.Path | None = None
+    if files:
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".json", delete=False, encoding="utf-8"
+        ) as handle:
+            json.dump(files, handle)
+            changed_path = pathlib.Path(handle.name)
+    file_env = (
+        {"VERIFY_CHANGED_FILES_FILE": str(changed_path)} if changed_path else None
+    )
+    scoped_env = file_env if ranges else None
     steps.append(
         (
             "tools/verify.py --changed",
@@ -382,7 +396,7 @@ def main() -> int:
             "npm run test:scripts:changed",
             ["npm", "run", "test:scripts:changed"],
             ROOT,
-            {"VERIFY_CHANGED_FILES": json.dumps(files)},
+            file_env,
         )
     )
     if build_inputs:
@@ -425,14 +439,18 @@ def main() -> int:
             )
         steps.append((label, test_argv, ROOT, None))
 
-    for label, argv, cwd, env in steps:
-        print(f"pre-push: {label}")
-        if run(argv, cwd, env) != 0:
-            print(f"pre-push: FAILED: {label}")
-            print("pre-push: fix it, or bypass once with `git push --no-verify`")
-            return 1
-    print("pre-push: all gates passed")
-    return 0
+    try:
+        for label, argv, cwd, env in steps:
+            print(f"pre-push: {label}")
+            if run(argv, cwd, env) != 0:
+                print(f"pre-push: FAILED: {label}")
+                print("pre-push: fix it, or bypass once with `git push --no-verify`")
+                return 1
+        print("pre-push: all gates passed")
+        return 0
+    finally:
+        if changed_path is not None:
+            changed_path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

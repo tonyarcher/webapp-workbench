@@ -29,7 +29,15 @@ def changed_files(root: Path, skip_dirs: frozenset[str]) -> list[Path]:
     paths in VERIFY_CHANGED_FILES so the same scoped check covers a pushed range,
     not just the working tree.
     """
-    explicit = os.environ.get("VERIFY_CHANGED_FILES")
+    file_env = os.environ.get("VERIFY_CHANGED_FILES_FILE")
+    explicit = None
+    if file_env:
+        try:
+            explicit = Path(file_env).read_text(encoding="utf-8")
+        except OSError:
+            explicit = None
+    if explicit is None:
+        explicit = os.environ.get("VERIFY_CHANGED_FILES")
     if explicit:
         try:
             names = json.loads(explicit)
