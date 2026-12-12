@@ -6,7 +6,7 @@
 // they refine display names today and gate rows as providers learn to
 // probe endpoints tomorrow. Unsupported is a first-class state with a
 // human reason, never a silent absence.
-import type { InstanceCapabilities, Software } from '../types';
+import type { InstanceCapabilities, Software } from '../../types';
 
 export type CapabilityVerb =
     | 'vote-up'

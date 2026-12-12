@@ -2,7 +2,7 @@ import { VanillaElement, append, element as make } from '../vanilla-element';
 import { activateServer, clearCaches, rememberServer, removeServer, setInstance } from '../../mutations';
 import { popularServersQuery, QueryController, serversQuery } from '../../query/query';
 import { normalizeInstanceUrl } from '../../services/lemmy';
-import { softwareDisplayName } from '../../services/capabilities';
+import { softwareDisplayName } from '../../services/canonical/capabilities';
 import { probeInstanceSite } from '../../services/probe';
 import type { InstanceCapabilities, LemmySite, PopularServer, ServerRecord, Settings, Software } from '../../types';
 import styles from './settings-view.css?inline';

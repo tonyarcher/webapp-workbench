@@ -8,6 +8,7 @@ import {
     runRegistryTests,
     runRouterTests,
     runCapabilityMatrixTests,
+    runCanonicalItemTests,
     runSortsTests,
     runUrlSafetyTests,
 } from './smoke-client';
@@ -63,6 +64,8 @@ void (async () => {
     runSortsTests();
 
     runCapabilityMatrixTests();
+
+    runCanonicalItemTests();
 
     console.log('smoke.ts: all assertions passed');
 })().catch((e) => {

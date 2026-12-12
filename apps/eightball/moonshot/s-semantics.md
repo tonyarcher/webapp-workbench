@@ -150,3 +150,42 @@ so in the reader's face rather than approximating in silence.
   date, confirming the follow executes once against the right account,
   an unconfirmed suggestion executes nothing, and a Lemmy pointer-only
   move renders as text with a working resolver path.
+
+## S7. Bolt-on companion API: loose coupling by design
+
+- **Why.** A few jobs genuinely want a server: decision-model keys must
+  never ship to the browser (P2), settings and lanes want cross-device
+  sync (K6), and push that survives a closed tab is easier with somewhere
+  always-on to send from. But a required backend would also break what
+  makes this client valuable: it works against any instance, self-hosted
+  or public, with nothing of ours in the middle. The answer is a bolt-on,
+  not a foundation: an optional companion API the client detects, uses
+  when present, and never needs.
+- **What.** A first-party companion service (its own codebase, its own
+  database per the repo's database-per-service rule, authenticated through
+  user-api as an OAuth client, `X-Api-Version: 1` on its data routes) that
+  the client discovers the same way B1 discovers instances: a capability
+  probe returns endpoint groups and a version, and every feature negotiates
+  against that record. When the companion is present, P2 scoring runs
+  server-side with keys that never reach the browser, K6 settings sync
+  upgrades from file transfer to account sync, and push can relay through
+  it. When it is absent, version-mismatched, or down, each feature falls
+  back to its deterministic local behavior (the P2 floor, file export,
+  badge-on-open) and the UI says which mode it is in. Hard boundaries:
+  the companion never stores instance passwords or tokens (instance auth
+  stays client-direct in the browser's own auth store), never becomes a
+  required proxy for instance APIs, and only receives what a feature
+  explicitly sends (bounded scoring candidates the reader opted into,
+  sync payloads the reader chose to sync). Times Up data is not shared
+  into it: the companion holds Eightball settings and queue state only,
+  and Times Up keeps its own service and database.
+- **Half.** `client` and a new `api` service, decided as its own slice
+  with its own sequencing entry; this item is the contract the client
+  side is built against either way.
+- **Effort.** `XL`.
+- **First test.** Negotiation fixtures: companion absent, present, and
+  version-mismatched each land the client on the documented feature state
+  (floor/local vs server), the probe sends no credentials beyond the
+  workbench session, and a contract test asserts no instance token,
+  password, or credential-shaped field can appear in any companion
+  payload the client sends.

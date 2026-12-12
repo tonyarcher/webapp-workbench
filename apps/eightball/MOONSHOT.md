@@ -252,10 +252,12 @@ to other people's servers:
   in code, quotas respected, keys server-side only, deterministic local
   fallback always. No model writes prose in this app. No key ever ships
   to the browser.
-- **No new server by default.** This moonshot is a client. It adds no
-  Postgres service, no first-party API, and no relay; a slice that truly
-  needs one says so in its issue and earns the decision in sequencing
-  rather than smuggling infrastructure into a feature.
+- **No required server.** This moonshot is a client first: it works fully
+  direct-to-instance with no first-party backend. A companion API may bolt
+  on loosely (S7) behind capability detection — features degrade to local
+  behavior when it is absent, and it never holds instance credentials. A
+  slice that needs one earns the decision in sequencing rather than
+  smuggling infrastructure into a feature.
 
 ## Sources, opinions, and optional analysis
 
@@ -322,9 +324,9 @@ slices:
 - Local-first organization (boards, saved searches, mutes with mirrors
   labelled) beats server-side settings the reader cannot export. The
   reader's structure is the reader's property (theme K).
-- No first-party server in this moonshot. If a slice ever needs one, it
-  earns a sequencing decision in daylight rather than arriving as
-  infrastructure smuggled inside a feature.
+- No required server. The client is complete on its own; a companion API
+  may bolt on loosely (S7) for sync and scoring, earned in sequencing
+  rather than smuggled into a feature.
 
 ### Optional analysis, bounded
 
@@ -395,9 +397,11 @@ away from the app readers already trust.
 What this moonshot deliberately will not copy from other clients, stated
 once so no slice re-litigates it:
 
-- **No server of our own.** The app does not host ActivityPub actors, run
-  a relay, or federate on the reader's behalf. Identity lives on the
-  reader's instances; the client visits, it does not reside.
+- **No required server, no federation hosting.** The app does not host
+  ActivityPub actors, run a relay, or federate on the reader's behalf.
+  Identity lives on the reader's instances; the client visits, it does not
+  reside. An optional companion API (S7) is a bolt-on for sync and scoring
+  only — never required, never a credential holder.
 - **No identity merging by resemblance.** Same username on two hosts stays
   two accounts unless an ActivityPub id proves otherwise (S4). No social
   graph stitching, no "this is probably you" suggestions.

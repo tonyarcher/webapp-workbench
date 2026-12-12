@@ -102,6 +102,118 @@ export interface LemmyPost {
     linkUrl: string | null;
 }
 
+// ---- canonical item model (S1) ----
+// One lossless item shape across software: a small canonical core plus an
+// extras bag that preserves every software-specific field the core does
+// not unify. Adapters in services/canonical-item.ts are the only place
+// wire shapes become canonical items.
+
+export type MediaRefKind = 'image' | 'video' | 'audio' | 'embed' | 'link' | 'poll';
+
+export interface CanonicalPoll {
+    options: { title: string; votes: number }[];
+    expiresAt: string | null;
+    /** Indices into options the reader voted for; empty when not voted. */
+    votedIndices: number[];
+    multiple: boolean;
+}
+
+export interface MediaRef {
+    kind: MediaRefKind;
+    url: string | null;
+    urls: string[];
+    altText: string | null;
+    sensitive: boolean;
+    poll: CanonicalPoll | null;
+}
+
+export interface CanonicalAuthor {
+    /** ActivityPub actor id (canonical identity). */
+    actorId: string;
+    /** Display address: acct on Mastodon, actor URL on Lemmy-family. */
+    address: string;
+    /** Short username on the home instance. */
+    name: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+}
+
+export interface CanonicalGroup {
+    actorId: string;
+    name: string;
+    title: string | null;
+    iconUrl: string | null;
+}
+
+export interface CanonicalCounts {
+    upvotes: number | null;
+    downvotes: number | null;
+    favourites: number | null;
+    boosts: number | null;
+    /** Null when the software did not report a reply/comment count. */
+    replies: number | null;
+}
+
+export interface CanonicalItem {
+    /** ActivityPub id where the software provides one, else canonical URL. */
+    canonicalId: string;
+    canonicalUrl: string;
+    software: Software;
+    /** Instance the item was loaded through (its counts are read from here). */
+    instanceHost: string;
+    author: CanonicalAuthor;
+    group: CanonicalGroup | null;
+    title: string | null;
+    bodyText: string | null;
+    bodyHtml: string | null;
+    contentWarning: string | null;
+    sensitive: boolean;
+    language: string | null;
+    publishedAt: string;
+    editedAt: string | null;
+    visibility: string | null;
+    media: MediaRef[];
+    counts: CanonicalCounts;
+    linkUrl: string | null;
+    /** Software-specific fields the core does not unify, preserved verbatim. */
+    extras: Record<string, unknown>;
+}
+
+/** Mastodon status wire shape (subset the canonical adapter reads). */
+export interface MastodonStatusWire {
+    id: string;
+    uri?: string;
+    url?: string;
+    content: string;
+    created_at: string;
+    edited_at?: string | null;
+    visibility?: string;
+    sensitive?: boolean;
+    spoiler_text?: string;
+    language?: string | null;
+    replies_count?: number;
+    favourites_count?: number;
+    reblogs_count?: number;
+    account: {
+        username: string;
+        acct: string;
+        url: string;
+        display_name?: string | null;
+        avatar?: string | null;
+    };
+    media_attachments?: {
+        type?: string | null;
+        url?: string | null;
+        description?: string | null;
+    }[];
+    poll?: {
+        expires_at?: string | null;
+        multiple?: boolean;
+        own_votes?: number[] | null;
+        options?: { title?: string; votes_count?: number }[];
+    } | null;
+    card?: { url?: string | null; title?: string | null } | null;
+}
 export interface LemmySite {
     name: string;
     actorId: string;
