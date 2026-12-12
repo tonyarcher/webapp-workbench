@@ -67,6 +67,35 @@ class CsrfFilterBranchTest {
     }
 
     @Test
+    fun mutatingAdminWithoutCsrfRejected() {
+        val chain = mock<FilterChain>()
+        val (res, _) = response()
+        filter.doFilter(request("DELETE", "/admin/app-access/x", null, null), res, chain)
+        filter.doFilter(request("PUT", "/admin/app-access/x", null, null), res, chain)
+        filter.doFilter(request("PATCH", "/admin/app-access/x", null, null), res, chain)
+        verify(chain, never()).doFilter(org.mockito.kotlin.any(), org.mockito.kotlin.any())
+        verify(res, org.mockito.kotlin.times(3)).status = 403
+    }
+
+    @Test
+    fun mutatingAdminWithCsrfPasses() {
+        val chain = mock<FilterChain>()
+        filter.doFilter(
+            request("DELETE", "/admin/app-access/x", "tok123", "tok123"),
+            mock<HttpServletResponse>(),
+            chain,
+        )
+        verify(chain).doFilter(org.mockito.kotlin.any(), org.mockito.kotlin.any())
+    }
+
+    @Test
+    fun deleteOutsideAdminPassesWithoutCsrf() {
+        val chain = mock<FilterChain>()
+        filter.doFilter(request("DELETE", "/oauth/mcp/clients/x", null, null), mock<HttpServletResponse>(), chain)
+        verify(chain).doFilter(org.mockito.kotlin.any(), org.mockito.kotlin.any())
+    }
+
+    @Test
     fun matchingTokensPass() {
         val chain = mock<FilterChain>()
         val res = mock<HttpServletResponse>()
