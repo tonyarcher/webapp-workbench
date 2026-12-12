@@ -165,6 +165,100 @@ describe('eb-post-card', () => {
         expect(shadowAll(card, '.stat').length).to.equal(2);
         card.remove();
     });
+
+    it('collapses a content-warned status behind its warning line', async () => {
+        const card = document.createElement('eb-post-card') as any;
+        card.post = fromMastodonStatus(
+            {
+                id: '43',
+                content: '<p>secret plot twist</p>',
+                created_at: '2026-11-29T10:00:00Z',
+                edited_at: '2026-11-29T11:00:00Z',
+                visibility: 'unlisted',
+                spoiler_text: 'Spoiler ahead',
+                sensitive: true,
+                account: {
+                    username: 'alice',
+                    acct: 'alice@mast.example',
+                    url: 'https://mast.example/@alice',
+                },
+                media_attachments: [
+                    { type: 'image', url: 'https://mast.example/secret.png', description: 'spoiler image' },
+                ],
+            },
+            'mast.example',
+        );
+        document.body.appendChild(card);
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+        expect(shadow(card, '.warning-label')?.textContent).to.equal('Spoiler ahead');
+        expect(shadow(card, '.card-text')).to.equal(null);
+        expect(shadow(card, '.card-meta')?.textContent).to.contain('edited');
+        expect(shadow(card, '.card-meta')?.textContent).to.contain('unlisted');
+        const toggle = shadow(card, '.warning-toggle') as HTMLButtonElement;
+        expect(toggle.getAttribute('aria-expanded')).to.equal('false');
+        toggle.click();
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        expect(shadow(card, '.card-text')?.textContent).to.equal('secret plot twist');
+        const thumb = shadow(card, '.card-thumb') as HTMLImageElement;
+        expect(thumb.classList.contains('sensitive-blur')).to.equal(true);
+        (shadow(card, '.thumb-button') as HTMLButtonElement).click();
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        expect((shadow(card, '.card-thumb') as HTMLImageElement).classList.contains('sensitive-blur')).to.equal(false);
+        card.remove();
+    });
+
+    it('renders emoji, chips, poll, and link card on a rich status', async () => {
+        const card = document.createElement('eb-post-card') as any;
+        card.post = fromMastodonStatus(
+            {
+                id: '44',
+                content: '<p>hi :wave: @bob #fediverse</p>',
+                created_at: '2026-11-29T10:00:00Z',
+                account: {
+                    username: 'alice',
+                    acct: 'alice@mast.example',
+                    url: 'https://mast.example/@alice',
+                },
+                media_attachments: [],
+                emojis: [{ shortcode: 'wave', url: 'https://mast.example/wave.png' }],
+                mentions: [{ acct: 'bob@mast.example', url: 'https://mast.example/@bob' }],
+                tags: [{ name: 'fediverse', url: 'https://mast.example/tags/fediverse' }],
+                poll: {
+                    options: [
+                        { title: 'Yes', votes_count: 3 },
+                        { title: 'No', votes_count: 1 },
+                    ],
+                    multiple: false,
+                    own_votes: [0],
+                },
+                card: {
+                    url: 'https://example.com/article',
+                    title: 'Linked article',
+                    description: 'A description',
+                    image: 'https://example.com/card.png',
+                },
+            } as never,
+            'mast.example',
+        );
+        document.body.appendChild(card);
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+        const emoji = shadow(card, '.emoji-img') as HTMLImageElement;
+        expect(emoji?.getAttribute('alt')).to.equal(':wave:');
+        const chips = shadowAll(card, '.chip');
+        expect(chips.length).to.equal(2);
+        expect((chips[0] as HTMLAnchorElement).getAttribute('href')).to.equal('https://mast.example/@bob');
+        expect(shadow(card, '.poll-label')?.textContent).to.equal('✓ Yes');
+        expect(shadow(card, '.poll-value')?.textContent).to.equal('75%');
+        const linkCard = shadow(card, '.link-card') as HTMLAnchorElement;
+        expect(linkCard?.getAttribute('href')).to.equal('https://example.com/article');
+        expect(shadow(card, '.link-card-title')?.textContent).to.equal('Linked article');
+        card.remove();
+    });
 });
 
 describe('eb-community-card', () => {

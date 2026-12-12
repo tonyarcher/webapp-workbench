@@ -1,4 +1,4 @@
-export type { ScrollItem, ScrollMediaKind } from './types';
+export type { ScrollChip, ScrollEmoji, ScrollItem, ScrollMediaKind, ScrollPoll } from './types';
 export { safeUrl } from './util/url';
 export { timeAgo, compactNumber } from './util/format';
 export {

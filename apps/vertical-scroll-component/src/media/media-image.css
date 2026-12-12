@@ -99,3 +99,17 @@
 .dot.active {
     background: #fff;
 }
+
+.media-stage.sensitive-blur .media-img {
+    filter: blur(28px);
+}
+
+.media-stage.sensitive-blur {
+    cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .media-stage.sensitive-blur .media-img {
+        filter: blur(28px) saturate(0.4);
+    }
+}
