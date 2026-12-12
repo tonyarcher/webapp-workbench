@@ -15,6 +15,7 @@ from tools.pre_push import (
     all_tool_test_modules,
     api_services_for_files,
     build_inputs_changed,
+    cap_scoped_classes,
     kotlin_test_classes,
     ordered_workspaces,
     ref_range,
@@ -147,6 +148,16 @@ class KotlinTestClassesTest(unittest.TestCase):
             "times-up-api",
         )
         self.assertEqual(result, [])
+
+
+class ScopedClassCapTest(unittest.TestCase):
+    def test_at_cap_is_preserved(self) -> None:
+        classes = [f"com.example.T{i}" for i in range(100)]
+        self.assertEqual(cap_scoped_classes(classes), classes)
+
+    def test_over_cap_falls_back_to_full_suite(self) -> None:
+        classes = [f"com.example.T{i}" for i in range(101)]
+        self.assertEqual(cap_scoped_classes(classes), [])
 
 
 class ParallelStepsTest(unittest.TestCase):

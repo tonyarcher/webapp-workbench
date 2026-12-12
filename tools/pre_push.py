@@ -53,6 +53,12 @@ def run(argv: list[str], cwd: pathlib.Path, env: dict[str, str] | None = None) -
 # practical cause of multi-10-minute pushes timing out interactive sessions).
 PARALLEL_WORKERS = 4
 
+# Past this many scoped test classes, per-class --tests args overflow the
+# Windows command-line limit (CreateProcess caps the whole line near 32k
+# chars; a 238-class scope failed instantly with "command line is too
+# long"). The full suite for that service runs instead.
+MAX_SCOPED_TEST_CLASSES = 100
+
 Step = tuple[str, list[str], pathlib.Path, dict[str, str] | None]
 StepRunner = Callable[[list[str], pathlib.Path, dict[str, str] | None], int]
 
@@ -89,11 +95,8 @@ def run_steps_parallel(
 ) -> str | None:
     """Run independent chains concurrently; return the first failing label.
 
-    First means smallest (chain, step) position, selected after draining:
-    a later chain can fail (and siblings skip) before an earlier slow chain
-    lands its failure, and only the drained set makes that selection
-    truthful. Pending chains are cancelled once a failure is observed;
-    running chains drain on pool exit either way.
+    Pending chains cancel on failure; running chains drain before reporting,
+    so first-in-order failure selection stays accurate. None when all pass.
     """
     if not chains:
         return None
@@ -122,6 +125,11 @@ def run_steps_parallel(
         return None
     candidates.sort()
     return candidates[0][2]
+
+
+def cap_scoped_classes(classes: list[str]) -> list[str]:
+    """Drop the scoped class list past the command-line cap (full suite runs)."""
+    return classes if len(classes) <= MAX_SCOPED_TEST_CLASSES else []
 
 
 def ref_range() -> list[tuple[str, str]]:
@@ -438,6 +446,34 @@ def execute_steps(steps: list[Step], chains: list[list[Step]]) -> int:
     return 0
 
 
+def build_api_chain(service: str, files: list[str]) -> list[Step]:
+    """Detekt plus scoped tests for one API; full suite when unscoped or capped."""
+    chain: list[Step] = [
+        (
+            f"./gradlew :{service}:detekt",
+            [*gradlew(), f":{service}:detekt"],
+            ROOT,
+            None,
+        )
+    ]
+    raw_classes = kotlin_test_classes(files, service)
+    classes = cap_scoped_classes(raw_classes)
+    test_argv = [*gradlew(), f":{service}:test"]
+    if classes:
+        for cls in classes:
+            test_argv.extend(["--tests", cls])
+        label = f"./gradlew :{service}:test ({len(classes)} changed-file classes)"
+    else:
+        reason = (
+            f"{len(raw_classes)} scoped classes over cap {MAX_SCOPED_TEST_CLASSES}"
+            if raw_classes
+            else "changed files have no scoped tests"
+        )
+        label = f"./gradlew :{service}:test (full, {reason})"
+    chain.append((label, test_argv, ROOT, None))
+    return chain
+
+
 def main() -> int:
     ranges = push_ranges()
     files = changed_files(ranges)
@@ -515,30 +551,9 @@ def main() -> int:
             )
         chains.append(chain)
     for service in apis:
-        # Scoped: detekt always (fast, file-level findings), tests only for
-        # classes covering changed files. Full :check (all tests + coverage
-        # verification) stays with CI; a changed main file with no
-        # referencing test falls back to the service's full test suite.
-        chain = [
-            (
-                f"./gradlew :{service}:detekt",
-                [*gradlew(), f":{service}:detekt"],
-                ROOT,
-                None,
-            )
-        ]
-        classes = kotlin_test_classes(files, service)
-        test_argv = [*gradlew(), f":{service}:test"]
-        if classes:
-            for cls in classes:
-                test_argv.extend(["--tests", cls])
-            label = f"./gradlew :{service}:test ({len(classes)} changed-file classes)"
-        else:
-            label = (
-                f"./gradlew :{service}:test (full, changed files have no scoped tests)"
-            )
-        chain.append((label, test_argv, ROOT, None))
-        chains.append(chain)
+        # Scoped per service: detekt always, tests scoped to changed files
+        # (full suite when unscoped or past the command-line cap).
+        chains.append(build_api_chain(service, files))
 
     try:
         return execute_steps(steps, chains)
