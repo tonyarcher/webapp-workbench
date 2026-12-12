@@ -51,6 +51,10 @@ fun Project.gatewayTokens(hosts: List<String>): Map<String, String> {
     return mapOf(
         "HTTP_LISTEN" to if (redirect) "" else "    listen 80;",
         "TLS_LISTEN" to if (tls) "    listen 443 ssl;" else "",
+        // The main server is the explicit 443 default so per-host vhosts
+        // (mirrors) may sit anywhere in the file without swallowing
+        // thinkpad.lan requests.
+        "TLS_LISTEN_DEFAULT" to if (tls) "    listen 443 ssl default_server;" else "",
         "TLS_CERTS" to if (tls) {
             (
                 listOf(

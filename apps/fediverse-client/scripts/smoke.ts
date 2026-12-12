@@ -44,7 +44,12 @@ function routedFetch(seen: SeenRequest[], options: RouteOptions = {}): typeof fe
         const parsed = new URL(url);
         const method = init?.method ?? 'GET';
         let body: Record<string, unknown> = {};
-        if (init?.body) body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        if (init?.body) {
+            const rawBody = String(init.body);
+            body = rawBody.startsWith('{')
+                ? (JSON.parse(rawBody) as Record<string, unknown>)
+                : Object.fromEntries(new URLSearchParams(rawBody));
+        }
         const headers = new Headers(init?.headers as Record<string, string> | undefined);
         seen.push({ url, authorize: headers.get('Authorization'), method, body });
         let payload: unknown = {};

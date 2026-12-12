@@ -79,3 +79,24 @@ export async function mastodonPost(
     if (auth) headers['Authorization'] = `Bearer ${auth}`;
     return send(instance, path, { method: 'POST', headers, body: JSON.stringify(body) }, fetchImpl);
 }
+
+/**
+ * POST form-encoded data. Mastodon's OAuth endpoints (/api/v1/apps,
+ * /oauth/token, /oauth/revoke) reject JSON bodies — verified live:
+ * mastodon.social answers 400 to JSON registration and 200 to form.
+ */
+export async function mastodonPostForm(
+    instance: string,
+    path: string,
+    fields: Record<string, string>,
+    fetchImpl: FetchImpl = fetch,
+): Promise<unknown> {
+    const body = new URLSearchParams(fields);
+    const result = await send(
+        instance,
+        path,
+        { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() },
+        fetchImpl,
+    );
+    return result;
+}

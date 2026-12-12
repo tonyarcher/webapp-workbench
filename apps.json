@@ -5,7 +5,9 @@
         "hello": "gateway",
         "logs": "grafana",
         "logstore": "victoria-logs",
-        "logship": "alloy"
+        "logship": "alloy",
+        "gts": "gotosocial",
+        "lemmy-mirror": "lemmy"
     },
     "apiJars": {
         "user-api": "apps/user/api/build/libs/user-api-0.1.0.jar",

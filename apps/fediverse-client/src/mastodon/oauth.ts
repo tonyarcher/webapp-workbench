@@ -4,7 +4,7 @@
 // GoToSocial, ...). Pure network helpers — storage and navigation belong
 // to the consuming app. No password is ever sent; tokens never appear in
 // error messages.
-import { HTTP_OK_STATUS, MastodonApiError, mastodonGet, mastodonPost } from './http';
+import { HTTP_OK_STATUS, MastodonApiError, mastodonGet, mastodonPostForm } from './http';
 import type { FetchImpl } from './http';
 import type { MastodonAppRegistration } from './types';
 
@@ -85,7 +85,7 @@ export async function registerMastodonApp(
     website: string,
     fetchImpl: FetchImpl = fetch,
 ): Promise<MastodonAppRegistration> {
-    const data = await mastodonPost(
+    const data = await mastodonPostForm(
         instance,
         APPS_PATH,
         {
@@ -143,7 +143,7 @@ export async function exchangeMastodonCode(
     code: string,
     fetchImpl: FetchImpl = fetch,
 ): Promise<string> {
-    const data = await mastodonPost(
+    const data = await mastodonPostForm(
         registration.instance,
         TOKEN_PATH,
         {
@@ -209,7 +209,7 @@ export async function revokeMastodonToken(
     accessToken: string,
     fetchImpl: FetchImpl = fetch,
 ): Promise<void> {
-    await mastodonPost(
+    await mastodonPostForm(
         registration.instance,
         REVOKE_PATH,
         {

@@ -66,6 +66,8 @@ services:
             - user-web
             - user-api
             - gitea
+            - gotosocial
+            - lemmy
         restart: unless-stopped
         networks:
             - workbench
@@ -674,6 +676,70 @@ services:
         networks:
             - workbench
 
+    # Low-storage fediverse test mirrors (B3 live OAuth evidence): a
+    # GoToSocial instance (Mastodon API, SQLite, no federation) and a Lemmy
+    # instance (shared Postgres `lemmy` database, federation off, no pictrs)
+    # with test accounts. Canonical hostnames gts.thinkpad.lan and
+    # lemmy.thinkpad.lan on the gateway; HTTP redirects to HTTPS there.
+    gotosocial:
+        logging: *bounded-logs
+        image: superseriousbusiness/gotosocial:0.22.6
+        environment:
+            GTS_HOST: gts.thinkpad.lan
+            GTS_PORT: "8080"
+            GTS_BIND_ADDRESS: 0.0.0.0
+            # The release image has no SQLite build tag; use the shared
+            # Postgres (own gotosocial database) instead of a second server.
+            GTS_DB_TYPE: postgres
+            GTS_DB_ADDRESS: postgres
+            GTS_DB_PORT: "5432"
+            GTS_DB_USER: ${POSTGRES_USER:-rss}
+            GTS_DB_PASSWORD: ${POSTGRES_PASSWORD:-rss}
+            GTS_DB_NAME: gotosocial
+            GTS_LETSENCRYPT_ENABLED: "false"
+            GTS_STORAGE_BACKEND: local
+            GTS_STORAGE_LOCAL_BASE_PATH: /data/storage
+            # Test mirror only: federate with nobody, keep the disk tiny.
+            GTS_FEDERATION_MODE: allowlist
+        volumes:
+            - gtsdata:/data
+        depends_on:
+            - postgres
+        restart: unless-stopped
+        networks:
+            - workbench
+
+    lemmy:
+        logging: *bounded-logs
+        image: dessalines/lemmy:0.19.22
+        environment:
+            LEMMY_HOSTNAME: lemmy.thinkpad.lan
+            LEMMY_DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/lemmy
+            LEMMY_CONFIG_DIR: /config
+        configs:
+            - source: lemmy_config
+              target: /config/config.hjson
+        depends_on:
+            - postgres
+        restart: unless-stopped
+        networks:
+            - workbench
+
+configs:
+    lemmy_config:
+        content: |
+            {
+              hostname: "lemmy.thinkpad.lan"
+              federation: {
+                enabled: false
+              }
+              setup: {
+                site_name: "Eightball mirror"
+                admin_username: "eightball"
+                admin_password: "${LEMMY_ADMIN_PASSWORD:?set LEMMY_ADMIN_PASSWORD in deploy/.env}"
+                admin_email: "eightball@thinkpad.lan"
+              }
+            }
 networks:
     workbench:
         driver: bridge
@@ -685,3 +751,4 @@ volumes:
     grafana-data:
     alloy-data:
     seaweedfs-data:
+    gtsdata:
