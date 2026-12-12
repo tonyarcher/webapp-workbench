@@ -301,3 +301,26 @@ GitHub repos for fast browsing.
    `ssh://git@<vpn-host>:2222/<user>/<repo>.git` from the VPN.
 5. Back up both the `gitea-data` volume (repos, wiki, attachments) and a
    `pg_dump` of the `gitea` database. One without the other cannot restore.
+
+## Logs in Grafana
+
+Alloy tails every container's json-file log on the homelab host and ships it
+to VictoriaLogs; Grafana's default datasource is VictoriaLogs (uid
+`victorialogs`). The compose `x-logging` anchor stamps the container name on
+every line, which Alloy lifts to a `container` label. JSON log lines from the
+Kotlin APIs keep their fields (`ts`, `level`, `msg`, `service`, plus event
+fields such as `path`, `status`, `duration_ms`, `request_id`) — VictoriaLogs
+extracts them, so LogsQL field queries work across services, not just user-api:
+
+- Everything from one service: `service:times-up-api`
+- Errors and warnings only: `service:times-up-api AND level:error` (or `level:warn`)
+- One request across the stack: `request_id:<uuid from the gateway or API line>`
+- Request latency by path: `service:times-up-api AND msg:request | stats by (path) quantile(0.95, duration_ms) as p95`
+- Flyway migrations on boot: `service:times-up-api AND _msg:Flyway` — application-prod.yml
+  sets `org.flywaydb: INFO` so migration lines (including failures) ship; the
+  framework root stays WARN in prod.
+- Boot proof for a new container: `service:times-up-api AND msg:ready`
+
+Without the tunnel/Grafana, the same lines are on the host via
+`docker logs deploy-times-up-api-1 --tail 200` (swap the service name), bounded
+by the `x-logging` anchor at 10m x 3 files per container.

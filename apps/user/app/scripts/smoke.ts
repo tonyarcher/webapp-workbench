@@ -15,6 +15,10 @@ import {
     readErr,
     readFediverseConfig,
     readFediverseStart,
+    adminAppAccessUrl,
+    appAccessUrl,
+    readAdminGrants,
+    readAppAccess,
     readMe,
     readPasskeyBegin,
     readTotpBegin,
@@ -55,6 +59,16 @@ assert(readCsrf({ csrf: '' }) === null, 'empty csrf');
 assert(readMe({ id: '1', username: 'alice' })?.username === 'alice', 'me body');
 assert(readMe({ id: '1', username: 'alice', totpEnabled: true })?.totpEnabled === true, 'me totp');
 assert(readMe({ ok: true }) === null, 'me rejects health');
+assert(appAccessUrl('schema-docs') === '/user-api/me/access?app=schema-docs', 'access url');
+assert(adminAppAccessUrl() === '/user-api/admin/app-access', 'admin url');
+assert(readAppAccess({ app: 'schema-docs', role: 'viewer' })?.role === 'viewer', 'access body');
+assert(readAppAccess({ app: 'schema-docs' }) === null, 'access rejects partial');
+assert(
+    readAdminGrants([{ id: '1', username: 'alice', app: 'schema-docs', role: 'admin' }])?.length === 1,
+    'grants body',
+);
+assert(readAdminGrants([{ id: '1', username: 'alice' }]) === null, 'grants rejects partial row');
+assert(readAdminGrants({}) === null, 'grants rejects non-array');
 assert(totpRequired({ totpRequired: true }), 'totp required flag');
 assert(loginTotpUrl() === '/user-api/login/totp', 'login totp url');
 assert(totpBeginUrl() === '/user-api/totp/begin', 'totp begin url');

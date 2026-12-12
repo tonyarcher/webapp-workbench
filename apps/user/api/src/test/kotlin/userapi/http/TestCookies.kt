@@ -7,6 +7,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import userapi.web.CSRF_COOKIE
@@ -60,6 +61,19 @@ fun MockMvc.postJson(
     builder.contentType(MediaType.APPLICATION_JSON)
     headers.forEach { (name, value) -> builder.header(name, value) }
     if (json != null) builder.content(json)
+    return perform(builder).andReturn().also { cookies.capture(it) }
+}
+
+fun MockMvc.deleteWithCookies(
+    cookies: TestCookies,
+    path: String,
+    csrf: Boolean,
+    vararg headers: Pair<String, String>,
+): MvcResult {
+    val builder = cookies.apply(delete(path))
+    builder.header(API_VERSION_HEADER, API_VERSION)
+    if (csrf) builder.header(CSRF_HEADER, cookies.csrf())
+    headers.forEach { (name, value) -> builder.header(name, value) }
     return perform(builder).andReturn().also { cookies.capture(it) }
 }
 

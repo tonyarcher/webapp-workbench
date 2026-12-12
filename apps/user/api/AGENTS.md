@@ -19,6 +19,8 @@ Kotlin.
 - **Do not invent a hasher.** Passwords are Argon2id via password4j.
 - `domain/` is pure Kotlin — usernames, password rules, lockout, tokens, return
   paths. No Spring types and no `@Entity` there.
+- Prefer Jakarta EE APIs over Spring equivalents wherever a Jakarta analog exists (
+  `jakarta.persistence`, Bean Validation, transactions); Spring types only where none exists.
 - `persist/` holds `@Entity` rows and their `JpaRepository` stores. Keep the
   boundary: a rule belongs in `domain/`, a query belongs in `persist/`.
 - Session cookie `wb_session` is HttpOnly, SameSite=Lax, Path=/, and `Secure`
@@ -29,14 +31,19 @@ Kotlin.
   the replica count, so two containers would allow twice the attempts before
   blocking. The increment and the window reset must stay in one statement, or
   two replicas interleave a read and a write and each allow a request.
-- CSRF is the `wb_csrf` cookie plus an `X-CSRF-Token` header on POSTs, enforced by
-  a Spring Security filter chain. Do not bypass the chain per route.
+- CSRF is the `wb_csrf` cookie plus an `X-CSRF-Token` header on POSTs (and on
+  mutating methods under `/admin/`), enforced by a Spring Security filter
+  chain. Do not bypass the chain per route.
 - Fediverse sign-in is a login connection, not a second issuer: the instance is
   validated once per sign-in and forgotten. Identity is keyed on
   `(host, remote_account_id)` in `fediverse_identities`; never store a fediverse
   token, and never link by username alone.
 - JSON stdout logs carry `service` = `user-api`. **Never log a password or a
   session token.**
+- Per-app access is data, not code: `app_access` rows (user, app, role) answer
+  "may this user use this app" through `GET /me/access?app=...` and are managed
+  through `/admin/app-access`, which itself requires the `admin` role on the
+  `user-web` app. New apps add grant rows, never endpoints.
 - Detekt floors live in the repo-root `detekt.yml`, shared by every API
   module (copy it along when cloning this service out). Line length is
   deliberately not one of

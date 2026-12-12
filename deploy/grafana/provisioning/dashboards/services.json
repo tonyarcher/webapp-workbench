@@ -245,7 +245,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "service:user-api AND msg:request | stats by (service, path) count() as c",
+          "expr": "msg:request | stats by (service, path) count() as c",
           "legendFormat": "{{status}}",
           "queryType": "instant",
           "refId": "A"
