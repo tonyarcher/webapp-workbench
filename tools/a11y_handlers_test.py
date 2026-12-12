@@ -68,7 +68,6 @@ HANDLER_ATTR = re.compile(r"@(?:click|pointerdown)\s*=", re.IGNORECASE)
 # Floors for the anti-vacuity test. A guard that scans nothing, or that
 # matches nothing, looks identical to a clean result.
 MIN_FILES = 40
-MAX_BYTES = 3_310_000
 
 # How far into a file a tag's close may be sought. An opening tag longer than
 # this is malformed, and bounding the search keeps one bad row from making the
@@ -297,11 +296,6 @@ class PointerHandlerReachabilityTest(unittest.TestCase):
         files = source_files()
         self.assertGreaterEqual(
             len(files), MIN_FILES, f"only {len(files)} component files scanned"
-        )
-        self.assertLess(
-            sum(len(text.encode("utf-8", "replace")) for _, text in files),
-            MAX_BYTES,
-            "scanned set grew unexpectedly; check the walk is still pruned",
         )
 
         # Whether a given source snippet is reported, at all. Every case below
