@@ -5,21 +5,11 @@ plugins {
 group = "userapi"
 
 dependencies {
-    implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("io.micrometer:micrometer-registry-prometheus")
-    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-hateoas")
-    implementation("org.springframework.boot:spring-boot-starter-flyway")
-    // Boot 4 serializes HTTP with Jackson 3. Call sites still construct the
-    // Jackson 2 ObjectMapper, so keep this module on the managed BOM line.
-    implementation("org.springframework.boot:spring-boot-jackson2")
-    implementation("tools.jackson.module:jackson-module-kotlin")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
-    implementation("org.flywaydb:flyway-database-postgresql")
-    implementation("org.postgresql:postgresql")
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("com.password4j:password4j:1.8.4")
     implementation("com.eatthepath:java-otp:1.0.0")
@@ -33,9 +23,7 @@ dependencies {
         implementation("org.bouncycastle:bcpg-jdk18on:1.87")
     }
 
-    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testImplementation("org.mockito.kotlin:mockito-kotlin:6.4.0")
     // @DataJpaTest for the rate limiter, which is deliberately a single upsert
     // statement: its correctness under concurrency cannot be faked. Boot 4 ships
@@ -63,25 +51,6 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     if (System.getenv("WEBAUTHN_ORIGINS") == null) {
         environment("WEBAUTHN_ORIGINS", "http://localhost,http://127.0.0.1")
     }
-}
-
-detekt {
-    config.setFrom(files("$rootDir/detekt.yml"))
-    buildUponDefaultConfig = true
-}
-
-// Detekt 2.0.0-alpha.7 embeds a Kotlin 2.4 compiler, which rejects the
-// project's JVM 27 target and Kotlin 2.5 language/API versions. Pin the
-// analysis compiler options to the newest values it accepts; analysis
-// only, built artifacts still target JVM 27.
-tasks.withType<dev.detekt.gradle.Detekt> {
-    jvmTarget.set("26")
-    languageVersion.set("2.4")
-    apiVersion.set("2.4")
-}
-
-tasks.named("check") {
-    dependsOn("detekt", "jacocoTestCoverageVerification", "jacocoBranchCoverageVerification")
 }
 
 /**
@@ -226,72 +195,13 @@ if (integrationProfile.get()) {
 // self-healing rather than silent: the leading `rm -f` above clears it on the
 // next run. Gradle offers no way to finalise a task that never executed.
 
-val jacocoExcludes = listOf(
-    "userapi/persist/**",
-    "userapi/accounts/Jpa*",
-    "userapi/db/**",
-    "userapi/config/StoreConfig*",
-    "userapi/UserApiApplicationKt*",
+extra.set(
+    "jacocoExcludes",
+    listOf(
+        "userapi/persist/**",
+        "userapi/accounts/Jpa*",
+        "userapi/db/**",
+        "userapi/config/StoreConfig*",
+        "userapi/UserApiApplicationKt*",
+    ),
 )
-
-tasks.named<JacocoReport>("jacocoTestReport") {
-    dependsOn("test")
-    reports {
-        xml.required.set(true)
-        html.required.set(true)
-    }
-}
-
-tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
-    dependsOn("test")
-    violationRules {
-        rule {
-            limit {
-                counter = "LINE"
-                value = "COVEREDRATIO"
-                minimum = "0.90".toBigDecimal()
-            }
-        }
-    }
-}
-
-val jacocoBranchCoverageVerification = tasks.register<JacocoCoverageVerification>("jacocoBranchCoverageVerification") {
-    group = "verification"
-    description = "Verifies 90% branch coverage."
-    dependsOn("test")
-    executionData.setFrom(files(layout.buildDirectory.file("jacoco/test.exec")))
-    violationRules {
-        rule {
-            limit {
-                counter = "BRANCH"
-                value = "COVEREDRATIO"
-                minimum = "0.90".toBigDecimal()
-            }
-        }
-    }
-}
-
-afterEvaluate {
-    tasks.named<JacocoReport>("jacocoTestReport") {
-        classDirectories.setFrom(
-            files(classDirectories.files.map { dir -> fileTree(dir) { exclude(jacocoExcludes) } }),
-        )
-    }
-    tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
-        classDirectories.setFrom(
-            files(classDirectories.files.map { dir -> fileTree(dir) { exclude(jacocoExcludes) } }),
-        )
-    }
-    val lineDirs = tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification").get().classDirectories
-    jacocoBranchCoverageVerification.configure {
-        classDirectories.setFrom(lineDirs)
-    }
-}
-
-configurations.matching { it.name == "detekt" }.configureEach {
-    resolutionStrategy.eachDependency {
-        if (requested.group == "org.jetbrains.kotlin") {
-            useVersion("2.4.10")
-        }
-    }
-}
