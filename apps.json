@@ -14,7 +14,8 @@
         "times-up-api": "apps/times-up/api/build/libs/times-up-api-0.1.0.jar",
         "stock-game-api": "apps/stock-game/api/build/libs/stock-game-api-0.1.0.jar",
         "radio-api": "apps/radio-station/api/build/libs/radio-api-0.1.0.jar",
-        "calendar-sync-api": "apps/calendar-sync/api/build/libs/calendar-sync-api-0.1.0.jar"
+        "calendar-sync-api": "apps/calendar-sync/api/build/libs/calendar-sync-api-0.1.0.jar",
+        "eightball-api": "apps/eightball/api/build/libs/eightball-api-0.1.0.jar"
     },
     "apiRoutes": {
         "times-up-api": { "path": "/times-up/api/", "readTimeout": "120s" },
@@ -23,6 +24,7 @@
         "radio-api": { "path": "/radio-station/api/" },
         "fitness-api": { "path": "/fitness/api/" },
         "silo-api": { "path": "/silo/api/" },
+        "eightball-api": { "path": "/eightball/api/" },
         "user-api": { "path": "/user-api/" }
     },
     "apps": [
@@ -134,6 +136,12 @@
             "workspaces": ["silo-api"],
             "services": ["silo-api"],
             "aliases": ["silo", "apps/silo/api"]
+        },
+        {
+            "id": "eightball-api",
+            "workspaces": ["eightball-api"],
+            "services": ["eightball-api"],
+            "aliases": ["apps/eightball/api"]
         },
         {
             "id": "fitness-api",

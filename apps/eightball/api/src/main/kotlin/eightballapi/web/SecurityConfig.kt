@@ -1,0 +1,101 @@
+package eightballapi.web
+
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.core.env.Environment
+import org.springframework.http.HttpMethod
+import org.springframework.security.config.annotation.web.builders.HttpSecurity
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
+import org.springframework.security.config.annotation.web.invoke
+import org.springframework.security.config.http.SessionCreationPolicy
+import org.springframework.security.core.AuthenticationException
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
+import org.springframework.security.oauth2.core.OAuth2Error
+import org.springframework.security.oauth2.core.OAuth2TokenValidator
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
+import org.springframework.security.web.AuthenticationEntryPoint
+import org.springframework.security.web.SecurityFilterChain
+import org.springframework.web.cors.CorsConfigurationSource
+
+/** Unauthenticated request handling for the resource server. */
+private const val HTTP_UNAUTHORIZED = 401
+
+@Configuration
+@EnableWebSecurity
+class SecurityConfig(private val env: Environment) {
+    @Bean
+    fun filterChain(http: HttpSecurity): SecurityFilterChain {
+        http {
+            csrf { disable() }
+            cors { }
+            sessionManagement { sessionCreationPolicy = SessionCreationPolicy.STATELESS }
+            authorizeHttpRequests {
+                authorize(HttpMethod.GET, "/healthz", permitAll)
+                authorize(HttpMethod.GET, "/readyz", permitAll)
+                authorize(HttpMethod.GET, "/", permitAll)
+                authorize(HttpMethod.GET, "/capabilities", permitAll)
+                // Actuator stays internal: the gateway does not route /actuator/**,
+                // and only health, info, metrics, and prometheus are exposed.
+                authorize(HttpMethod.GET, "/actuator/**", permitAll)
+                authorize(anyRequest, authenticated)
+            }
+            oauth2ResourceServer {
+                jwt { }
+            }
+            exceptionHandling {
+                authenticationEntryPoint = unauthorizedEntryPoint()
+            }
+        }
+        return http.build()
+    }
+
+    private fun unauthorizedEntryPoint(): AuthenticationEntryPoint =
+        AuthenticationEntryPoint { _: HttpServletRequest, response: HttpServletResponse, _: AuthenticationException? ->
+            response.status = HTTP_UNAUTHORIZED
+            response.contentType = "application/json"
+            response.writer.write("""{"error":"unauthorized"}""")
+        }
+
+    @Bean
+    fun jwtDecoder(): JwtDecoder {
+        val jwksUri = env.getRequiredProperty("OAUTH_JWKS_URI")
+        val issuer = env.getRequiredProperty("OAUTH_ISSUER")
+        val audience = env.getProperty("EIGHTBALL_CLIENT_ID") ?: "eightball"
+        val decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri).jwsAlgorithm(SignatureAlgorithm.ES256).build()
+        decoder.setJwtValidator(
+            DelegatingOAuth2TokenValidator(
+                JwtTimestampValidator(),
+                JwtIssuerValidator(issuer),
+                audienceValidator(audience),
+            ),
+        )
+        return decoder
+    }
+
+    /** Health contributor: probe the JWKS endpoint so a down user-api is visible. */
+    @Bean
+    @ConditionalOnProperty("OAUTH_JWKS_URI")
+    fun jwksHealthIndicator(): JwksHealthIndicator = JwksHealthIndicator(env.getRequiredProperty("OAUTH_JWKS_URI"))
+
+    @Bean
+    fun corsConfigurationSource(): CorsConfigurationSource =
+        corsSourceFor(parseAllowedOrigins(env.getProperty("CORS_ALLOWED_ORIGINS")))
+}
+
+internal fun audienceValidator(audience: String): OAuth2TokenValidator<Jwt> = OAuth2TokenValidator { token: Jwt ->
+    val aud = token.audience ?: emptyList()
+    if (aud.contains(audience)) {
+        OAuth2TokenValidatorResult.success()
+    } else {
+        OAuth2TokenValidatorResult.failure(OAuth2Error("invalid_token", "bad audience", null))
+    }
+}
