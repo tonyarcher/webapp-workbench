@@ -197,8 +197,11 @@ function drawEdges(pos) {
     return edges;
 }
 
+let lastLayout = null;
+
 function render() {
     const { pos, width, height } = layout();
+    lastLayout = { pos, width, height };
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.setAttribute('width', String(Math.round(width * scale)));
     svg.setAttribute('height', String(Math.round(height * scale)));
@@ -218,7 +221,15 @@ function setFocus(name) {
     focus = name;
     history.replaceState(null, '', `#${encodeURIComponent(name)}`);
     render();
-    viewport.scrollTo({ left: 0, top: 0 });
+    centreFocus();
+}
+
+/** Scroll so the focus box sits in the middle of the viewport. */
+function centreFocus() {
+    const at = lastLayout?.pos.get(focus);
+    if (!at) return;
+    viewport.scrollLeft = Math.max(0, (at.x + BOX_W / 2) * scale - viewport.clientWidth / 2);
+    viewport.scrollTop = Math.max(0, (at.y + at.h / 2) * scale - viewport.clientHeight / 2);
 }
 
 document.getElementById('zoom-in').addEventListener('click', () => {
@@ -232,7 +243,7 @@ document.getElementById('zoom-out').addEventListener('click', () => {
 document.getElementById('zoom-reset').addEventListener('click', () => {
     scale = 1;
     render();
-    viewport.scrollTo({ left: 0, top: 0 });
+    centreFocus();
 });
 document.getElementById('depth-in').addEventListener('click', () => {
     depth = Math.min(MAX_DEPTH, depth + 1);
@@ -270,3 +281,4 @@ viewport.addEventListener('pointerup', () => {
 
 if (!tables.has(focus)) focus = data.first || '';
 render();
+centreFocus();
