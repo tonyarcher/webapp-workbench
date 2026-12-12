@@ -12,6 +12,19 @@ import {
     savePendingOAuthLogin,
 } from './db/oauth';
 import { beginMastodonOAuth, completeMastodonOAuth, oauthDenialMessage, revokeMastodonToken } from 'fediverse-client';
+import {
+    fetchSyncedSettings,
+    hasSettingsSync,
+    probeCompanion,
+    putSyncedSettings,
+} from './services/workbench/companion';
+import type { CompanionDeps } from './services/workbench/companion';
+import { appConfig } from './services/workbench/config';
+import {
+    browserWorkbenchDeps,
+    getWorkbenchAccessToken,
+    hasWorkbenchSession,
+} from './services/workbench/workbench-auth';
 
 const MASTODON_APP_NAME = 'Eightball';
 const MASTODON_APP_WEBSITE = 'https://github.com/tonyarcher/webapp-workbench';
@@ -35,9 +48,96 @@ import type {
     ViewMode,
 } from './types';
 
+// ---- companion settings sync (S7 settings-sync slice) ----
+// Bolt-on only: when there is no workbench session, no companion, or no
+// settings-sync feature, every local behavior below is exactly as before.
+
+export type CompanionSyncState = 'off' | 'signed-out' | 'on';
+
+let companionState: CompanionSyncState = 'off';
+let settingsPushTimer: ReturnType<typeof setTimeout> | null = null;
+
+const SETTINGS_PUSH_DEBOUNCE_MS = 800;
+
+/**
+ * Current companion sync mode for the settings UI. An in-session workbench
+ * sign-out downgrades 'on' to 'signed-out' on read (pushes already no-op
+ * without a token); sign-in always reloads through the OAuth redirect, so
+ * boot negotiation re-runs on return.
+ */
+export function companionSyncState(): CompanionSyncState {
+    if (companionState === 'on' && !hasWorkbenchSession(browserWorkbenchDeps())) return 'signed-out';
+    return companionState;
+}
+
+function companionDeps(): CompanionDeps {
+    const base = appConfig().apiBase || (typeof location === 'undefined' ? '' : `${location.origin}/eightball/api`);
+    const deps: CompanionDeps = { base };
+    return deps;
+}
+
+async function pushSettingsNow(): Promise<void> {
+    if (companionState !== 'on') return;
+    const token = await getWorkbenchAccessToken(browserWorkbenchDeps()).catch(() => null);
+    if (!token) return;
+    const current = queryClient.getQueryData<Settings>(settingsKey) ?? (await loadSettings().catch(() => null));
+    if (!current) return;
+    await putSyncedSettings(companionDeps(), token, current);
+}
+
+function scheduleSettingsPush(): void {
+    if (companionState !== 'on') return;
+    if (settingsPushTimer) clearTimeout(settingsPushTimer);
+    settingsPushTimer = setTimeout(() => {
+        settingsPushTimer = null;
+        void pushSettingsNow().catch((error) => console.error('settings sync push failed', error));
+    }, SETTINGS_PUSH_DEBOUNCE_MS);
+}
+
+/**
+ * Boot-time sync: probe the companion, and when signed in with the
+ * settings-sync feature present, pull the account document (server wins on
+ * boot) over local settings. Never throws; local settings stay untouched on
+ * any failure. Returns true when the companion negotiated sync.
+ */
+export async function syncSettingsFromCompanion(): Promise<boolean> {
+    try {
+        const deps = companionDeps();
+        if (!deps.base) return false;
+        const probe = await probeCompanion(deps);
+        if (!hasSettingsSync(probe)) {
+            companionState = 'off';
+            return false;
+        }
+        const token = await getWorkbenchAccessToken(browserWorkbenchDeps()).catch(() => null);
+        if (!token) {
+            companionState = 'signed-out';
+            return true;
+        }
+        const remote = await fetchSyncedSettings(deps, token);
+        if (remote) {
+            // Compare against stored settings (the query cache is empty at
+            // boot), then apply WITHOUT patchSettings: the remote document
+            // must never echo back as a push. An instance change still gets
+            // the normal switch cleanup (feed queries + idb caches dropped).
+            const before = queryClient.getQueryData<Settings>(settingsKey) ?? (await loadSettings().catch(() => null));
+            await saveSettings(remote).catch((error) => console.error('synced settings save failed', error));
+            queryClient.setQueryData<Settings>(settingsKey, remote);
+            if (before && before.instance !== remote.instance) dropFeedState();
+        }
+        companionState = 'on';
+        return true;
+    } catch (error) {
+        console.error('settings sync failed', error);
+        companionState = 'off';
+        return false;
+    }
+}
+
 function patchSettings(patch: Partial<Settings>): void {
     void saveSettings(patch).catch((error) => console.error('saveSettings failed', error));
     queryClient.setQueryData<Settings>(settingsKey, (old) => (old ? { ...old, ...patch } : undefined));
+    scheduleSettingsPush();
 }
 
 /** Drops every non-settings, non-auth query and wipes the idb post/community caches. */

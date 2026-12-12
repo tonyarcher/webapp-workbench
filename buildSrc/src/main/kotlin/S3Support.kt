@@ -244,6 +244,7 @@ internal fun apiBaseEnvKey(appId: String): String? = when (appId) {
     "fitness" -> "FITNESS_API_BASE"
     "radio-station" -> "RADIO_API_BASE"
     "calendar-sync" -> "CALENDAR_SYNC_API_BASE"
+    "eightball" -> "EIGHTBALL_API_BASE"
     else -> null
 }
 

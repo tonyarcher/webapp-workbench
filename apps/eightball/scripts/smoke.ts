@@ -25,6 +25,7 @@ import { runPiefedTests } from './smoke-piefed-api';
 import { runProbeTests } from './probe/smoke-probe';
 import { runMastodonTests } from './probe/smoke-mastodon';
 import { runWorkbenchAuthTests } from './probe/smoke-workbench-auth';
+import { runCompanionTests } from './probe/smoke-companion';
 
 runInstanceUrlTests();
 
@@ -40,6 +41,8 @@ void (async () => {
     await runMastodonTests();
 
     await runWorkbenchAuthTests();
+
+    await runCompanionTests();
 
     await runCommunityByIdTests();
 

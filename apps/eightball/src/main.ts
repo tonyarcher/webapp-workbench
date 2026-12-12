@@ -1,6 +1,6 @@
 import './web-components/app-shell/app-shell';
 import './styles/global.css';
-import { completeMastodonCallback } from './mutations';
+import { completeMastodonCallback, syncSettingsFromCompanion } from './mutations';
 import { parseAppConfig, setAppConfig } from './services/workbench/config';
 import {
     browserWorkbenchDeps,
@@ -36,6 +36,10 @@ try {
 } catch (error) {
     console.error('OAuth callback completion failed', error);
 }
+
+// Companion settings sync (S7): never blocks sign-in state; local settings
+// remain authoritative whenever the companion is absent or unreachable.
+await syncSettingsFromCompanion().catch((error) => console.error('settings sync failed', error));
 
 const root = document.getElementById('app');
 if (root) {

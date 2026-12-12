@@ -1,0 +1,142 @@
+// Companion negotiation smoke (S7 settings-sync): absent / present /
+// feature-mismatched probes land on the documented states, settings
+// fetch/put carry the workbench token + version header, and the payload
+// contract holds — only Settings fields ever leave the client, and synced
+// documents are sanitized down to those fields on the way in.
+// Run via `tsx scripts/smoke.ts`.
+import {
+    fetchSyncedSettings,
+    hasSettingsSync,
+    probeCompanion,
+    putSyncedSettings,
+    sanitizeSyncedSettings,
+    settingsPayload,
+} from '../../src/services/workbench/companion';
+import { DEFAULT_SETTINGS } from '../../src/types';
+import { assert } from '../smoke-helpers';
+
+const HTTP_OK_STATUS = 200;
+const TOKEN = 'workbench-token-value';
+const BASE = 'https://thinkpad.lan/eightball/api';
+
+interface Seen {
+    url: string;
+    headers: Headers;
+    method: string;
+    body: string;
+}
+
+function routedFetch(seen: Seen[], route: (url: URL) => { status: number; body: unknown }): typeof fetch {
+    const impl = async (input: unknown, init?: RequestInit): Promise<Response> => {
+        const url = new URL(String(input));
+        seen.push({
+            url: String(input),
+            headers: new Headers(init?.headers as Record<string, string> | undefined),
+            method: init?.method ?? 'GET',
+            body: init?.body ? String(init.body) : '',
+        });
+        const { status, body } = route(url);
+        return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    };
+    return impl as unknown as typeof fetch;
+}
+
+const failingFetch = (async (): Promise<Response> => {
+    throw new TypeError('network down');
+}) as unknown as typeof fetch;
+
+export async function runCompanionTests(): Promise<void> {
+    // absent companion: probe reports unavailable, never throws
+    const absent = await probeCompanion({ base: BASE, fetchImpl: failingFetch });
+    assert(absent.available === false, 'absent companion probes unavailable');
+    assert(hasSettingsSync(absent) === false, 'absent companion has no settings sync');
+
+    // present but feature-mismatched (older companion): no sync
+    const seenMismatch: Seen[] = [];
+    const mismatchFetch = routedFetch(seenMismatch, () => ({
+        status: HTTP_OK_STATUS,
+        body: { service: 'eightball-api', version: '0.0.1', features: [] },
+    }));
+    const mismatch = await probeCompanion({ base: BASE, fetchImpl: mismatchFetch });
+    assert(mismatch.available === true, 'mismatched companion is reachable');
+    assert(mismatch.version === '0.0.1', 'probe reports the companion version');
+    assert(hasSettingsSync(mismatch) === false, 'feature-mismatched companion does not enable sync');
+    assert(seenMismatch[0]?.url === `${BASE}/capabilities`, 'probe hits the capabilities endpoint');
+    assert(seenMismatch[0]?.headers.get('Authorization') === null, 'probe sends no credentials');
+
+    // present with settings-sync
+    const seenProbe: Seen[] = [];
+    const probeFetch = routedFetch(seenProbe, () => ({
+        status: HTTP_OK_STATUS,
+        body: { service: 'eightball-api', version: '0.1.0', features: ['settings-sync'] },
+    }));
+    const present = await probeCompanion({ base: BASE, fetchImpl: probeFetch });
+    assert(hasSettingsSync(present) === true, 'settings-sync feature enables sync');
+
+    // payload contract: only Settings fields, never credential-shaped extras
+    const payload = settingsPayload({ ...DEFAULT_SETTINGS, instance: 'lemmy.ml' });
+    assert(
+        Object.keys(payload).sort().join(',') ===
+            'communitySort,communityType,feedType,instance,nsfwFilter,postSort,viewMode',
+        'payload carries exactly the Settings fields',
+    );
+    assert(!JSON.stringify(payload).includes(TOKEN), 'payload never contains the workbench token');
+
+    // sanitize: unknown keys dropped, bad types fall back to defaults
+    const sanitized = sanitizeSyncedSettings({
+        instance: 'piefed.social',
+        feedType: 'Local',
+        jwt: 'should-not-survive',
+        password: 'should-not-survive',
+        postSort: 42,
+        viewMode: 'scroll',
+    });
+    assert(sanitized.instance === 'piefed.social', 'valid synced instance survives');
+    assert(sanitized.feedType === 'Local', 'valid synced feed type survives');
+    assert(sanitized.postSort === DEFAULT_SETTINGS.postSort, 'non-string synced field falls back to default');
+    assert(sanitized.viewMode === 'scroll', 'valid synced view mode survives');
+    assert(!('jwt' in sanitized), 'credential-shaped keys never enter local settings');
+
+    // fetch: null document -> null; document -> sanitized settings; auth+version headers sent
+    const seenGet: Seen[] = [];
+    const emptyFetch = routedFetch(seenGet, () => ({
+        status: HTTP_OK_STATUS,
+        body: { settings: null, updatedAt: null },
+    }));
+    assert(
+        (await fetchSyncedSettings({ base: BASE, fetchImpl: emptyFetch }, TOKEN)) === null,
+        'empty account document fetches null',
+    );
+    assert(
+        seenGet[0]?.headers.get('Authorization') === `Bearer ${TOKEN}`,
+        'settings fetch carries the workbench token',
+    );
+    assert(seenGet[0]?.headers.get('X-Api-Version') === '1', 'settings fetch carries the API version header');
+
+    const docFetch = routedFetch([], () => ({
+        status: HTTP_OK_STATUS,
+        body: {
+            settings: { instance: 'lemmy.world', viewMode: 'scroll', token: 'x' },
+            updatedAt: '2026-01-01T00:00:00Z',
+        },
+    }));
+    const remote = await fetchSyncedSettings({ base: BASE, fetchImpl: docFetch }, TOKEN);
+    assert(remote?.instance === 'lemmy.world', 'synced document instance lands');
+    assert(remote?.viewMode === 'scroll', 'synced document view mode lands');
+    assert(!('token' in (remote ?? {})), 'synced document is sanitized on entry');
+
+    // put: body is {settings: payload} only; failure returns false, never throws
+    const seenPut: Seen[] = [];
+    const putFetch = routedFetch(seenPut, () => ({
+        status: HTTP_OK_STATUS,
+        body: { settings: payload, updatedAt: null },
+    }));
+    const putOk = await putSyncedSettings({ base: BASE, fetchImpl: putFetch }, TOKEN, DEFAULT_SETTINGS);
+    assert(putOk === true, 'settings put succeeds against a healthy companion');
+    const putBody = JSON.parse(seenPut[0]?.body ?? '{}') as Record<string, unknown>;
+    assert(Object.keys(putBody).join(',') === 'settings', 'put body wraps only the settings document');
+    assert(
+        (await putSyncedSettings({ base: BASE, fetchImpl: failingFetch }, TOKEN, DEFAULT_SETTINGS)) === false,
+        'put failure returns false instead of throwing',
+    );
+}

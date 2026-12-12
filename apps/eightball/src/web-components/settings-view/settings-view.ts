@@ -1,5 +1,12 @@
 import { VanillaElement, append, element as make } from '../vanilla-element';
-import { activateServer, clearCaches, rememberServer, removeServer, setInstance } from '../../mutations';
+import {
+    activateServer,
+    clearCaches,
+    companionSyncState,
+    rememberServer,
+    removeServer,
+    setInstance,
+} from '../../mutations';
 import { popularServersQuery, QueryController, serversQuery } from '../../query/query';
 import { normalizeInstanceUrl } from '../../services/lemmy';
 import { softwareDisplayName } from '../../services/canonical/capabilities';
@@ -32,6 +39,7 @@ export class SettingsView extends VanillaElement {
     private serverList!: HTMLDivElement;
     private popularHost!: HTMLDivElement;
     private connectedHint!: HTMLParagraphElement;
+    private syncHint: HTMLParagraphElement | null = null;
     private clearButton!: HTMLButtonElement;
 
     get settings(): Settings {
@@ -262,6 +270,7 @@ export class SettingsView extends VanillaElement {
             'Use the Log in button in the top bar to unlock Subscribed, Suggested, and Moderator feeds. Lemmy and PieFed sign in with a password that is never stored; Mastodon signs in on the instance itself and Eightball keeps only the session token it issues. Each server keeps its own session; you are logged into one at a time.',
         );
 
+        this.syncHint = account.querySelector('.section-hint');
         append(page, servers, popular, storage, account);
         this.renderRoot.appendChild(page);
         this.rendered = true;
@@ -269,6 +278,15 @@ export class SettingsView extends VanillaElement {
 
     override render(): void {
         if (!this.rendered) this.build();
+        if (this.syncHint) {
+            const syncState = companionSyncState();
+            this.syncHint.textContent =
+                syncState === 'on'
+                    ? 'Settings sync is on for this Eightball account (companion API). Per-instance logins stay in this browser only.'
+                    : syncState === 'signed-out'
+                      ? 'Sign in to Eightball in the top bar to sync these settings across devices. Until then they live on this device only.'
+                      : 'No companion API reachable — these settings stay on this device (local only). Sign-in to instances works either way.';
+        }
         if (this.renderRoot.activeElement !== this.instanceInput && this.instanceInput.value !== this.input) {
             this.instanceInput.value = this.input;
         }
