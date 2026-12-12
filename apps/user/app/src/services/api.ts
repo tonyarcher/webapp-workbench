@@ -119,37 +119,6 @@ export function readMe(
     return { id: body.id, username: body.username, totpEnabled, passkeyCount };
 }
 
-export function appAccessUrl(app: string): string {
-    return `${USER_API_PREFIX}/me/access?app=${encodeURIComponent(app)}`;
-}
-
-export function adminAppAccessUrl(): string {
-    return `${USER_API_PREFIX}/admin/app-access`;
-}
-
-export function readAppAccess(body: unknown): { app: string; role: string } | null {
-    if (typeof body !== 'object' || body === null) return null;
-    if (!('app' in body) || !('role' in body)) return null;
-    if (typeof body.app !== 'string' || typeof body.role !== 'string') return null;
-    return { app: body.app, role: body.role };
-}
-
-export function readAdminGrants(
-    body: unknown,
-): Array<{ id: string; username: string; app: string; role: string }> | null {
-    if (!Array.isArray(body)) return null;
-    const grants: Array<{ id: string; username: string; app: string; role: string }> = [];
-    for (const item of body) {
-        if (typeof item !== 'object' || item === null) return null;
-        if (!('id' in item) || !('username' in item) || !('app' in item) || !('role' in item)) return null;
-        const { id, username, app, role } = item;
-        if (typeof id !== 'string' || typeof username !== 'string') return null;
-        if (typeof app !== 'string' || typeof role !== 'string') return null;
-        grants.push({ id, username, app, role });
-    }
-    return grants;
-}
-
 export function readPasskeyBegin(body: unknown): { requestId: string; options: unknown } | null {
     if (typeof body !== 'object' || body === null) return null;
     if (!('requestId' in body) || !('options' in body)) return null;
