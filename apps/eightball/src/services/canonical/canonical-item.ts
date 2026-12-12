@@ -20,6 +20,8 @@ const HTML_TAG_PATTERN = /<[^>]*>/g;
 const HTML_SPACING_PATTERN = /<br\s*\/?>|<\/(?:p|div|li|tr|h[1-6])>/gi;
 const HTML_NUMERIC_ENTITY_PATTERN = /&#(\d+);/g;
 const DECIMAL_RADIX = 10;
+const HASH_MULTIPLIER = 31;
+const FALLBACK_TITLE_MAX_LENGTH = 120;
 const MAX_CODE_POINT = 0x10ffff;
 
 // Named entities beyond the core five, decoded for the plain-text projection.
@@ -296,4 +298,67 @@ export function fromMastodonStatus(status: MastodonStatusWire, instanceHost: str
         extras,
     };
     return item;
+}
+
+function numericIdFromCanonical(canonicalId: string): number {
+    const tail = canonicalId.split('/').pop() ?? '';
+    if (/^\d+$/.test(tail)) {
+        const parsed = Number(tail);
+        if (Number.isSafeInteger(parsed)) return parsed;
+    }
+    let hash = 0;
+    for (const char of canonicalId) {
+        hash = (hash * HASH_MULTIPLIER + (char.codePointAt(0) ?? 0)) | 0;
+    }
+    return Math.abs(hash);
+}
+
+/**
+ * Interim LemmyPost-shaped projection of a canonical item, so existing
+ * cards render Mastodon content until S1b switches consumers to the
+ * canonical model. Software-specific counts map onto the closest Lemmy
+ * nouns (Mastodon favourites display as the up count); S1b deletes this.
+ */
+export function toLemmyPostView(item: CanonicalItem): LemmyPost {
+    const imageRefs = item.media.filter((ref) => ref.kind === 'image');
+    const videoRef = item.media.find((ref) => ref.kind === 'video' || ref.kind === 'embed');
+    const linkRef = item.media.find((ref) => ref.kind === 'link');
+    const isMastodon = item.software === 'mastodon';
+    const view: LemmyPost = {
+        id: numericIdFromCanonical(item.canonicalId),
+        name:
+            item.title ??
+            item.contentWarning ??
+            item.bodyText?.slice(0, FALLBACK_TITLE_MAX_LENGTH) ??
+            item.canonicalUrl,
+        url: item.linkUrl ?? videoRef?.url ?? imageRefs[0]?.url ?? null,
+        body: item.bodyHtml ?? item.bodyText,
+        thumbnailUrl: imageRefs[0]?.url ?? null,
+        nsfw: item.sensitive,
+        pinnedLocal: false,
+        pinnedCommunity: false,
+        published: item.publishedAt,
+        communityId: 0,
+        communityName: item.group?.name ?? item.instanceHost,
+        communityActorId: item.group?.actorId ?? '',
+        communityTitle: item.group?.title ?? item.instanceHost,
+        communityIcon: item.group?.iconUrl ?? null,
+        creatorActorId: item.author.actorId,
+        creatorName: item.author.name,
+        creatorDisplayName: item.author.displayName,
+        creatorAvatar: item.author.avatarUrl,
+        score: isMastodon
+            ? (item.counts.favourites ?? 0) + (item.counts.boosts ?? 0)
+            : (item.counts.upvotes ?? 0) - (item.counts.downvotes ?? 0),
+        upvotes: isMastodon ? (item.counts.favourites ?? 0) : (item.counts.upvotes ?? 0),
+        downvotes: item.counts.downvotes ?? 0,
+        comments: item.counts.replies ?? 0,
+        myVote: item.extras['favourited'] === true ? 1 : null,
+        postUrl: item.canonicalId,
+        postType: imageRefs.length > 0 ? 'Image' : videoRef ? 'Video' : linkRef ? 'Link' : null,
+        imageUrls: imageRefs.flatMap((ref) => (ref.urls.length > 0 ? ref.urls : ref.url ? [ref.url] : [])),
+        videoUrl: videoRef?.url ?? null,
+        linkUrl: item.linkUrl ?? linkRef?.url ?? null,
+    };
+    return view;
 }

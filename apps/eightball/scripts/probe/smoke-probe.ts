@@ -336,14 +336,14 @@ export async function runProbeTests(): Promise<void> {
     );
     assert(serverErrorSeen.paths.length === 1, 'no fallthrough probes after a lemmy-leg 5xx');
 
-    // Mastodon feeds are an honest guard error until the B2 provider lands,
-    // never a Lemmy-shaped request at a Mastodon host.
+    // Anonymous Mastodon home is an honest sign-in error (B2 provider,
+    // B3 login), never a Lemmy-shaped request at a Mastodon host.
     await assertRejects(
         () =>
             fetchPostPage(
                 {
                     instance: 'mast.example',
-                    feedType: 'All',
+                    feedType: 'Subscribed',
                     sort: 'Hot',
                     software: 'mastodon',
                     nsfwFilter: 'Include',
@@ -351,8 +351,8 @@ export async function runProbeTests(): Promise<void> {
                 },
                 1,
             ),
-        (e) => e instanceof ApiError && e.message.includes('not supported yet'),
-        'mastodon feed fetch is guarded until B2',
+        (e) => e instanceof ApiError && e.message.includes('sign-in'),
+        'anonymous mastodon home explains sign-in is required',
     );
 
     console.log('probe.ts: all assertions passed');

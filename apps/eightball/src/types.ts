@@ -213,6 +213,8 @@ export interface MastodonStatusWire {
         options?: { title?: string; votes_count?: number }[];
     } | null;
     card?: { url?: string | null; title?: string | null } | null;
+    /** Set when this status is a boost wrapper around another status. */
+    reblog?: MastodonStatusWire | null;
 }
 export interface LemmySite {
     name: string;

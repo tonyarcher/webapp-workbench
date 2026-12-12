@@ -81,22 +81,28 @@ export class QueryController<TFnData, TData = TFnData, TError = Error> implement
     }
 }
 
-export class InfiniteQueryController<TFnData, TError = Error> extends QueryController<
+export class InfiniteQueryController<TFnData, TError = Error, TPageParam = number> extends QueryController<
     TFnData,
-    InfiniteData<TFnData, number>,
+    InfiniteData<TFnData, TPageParam>,
     TError
 > {
     constructor(
         host: ReactiveControllerHost,
-        factory: () => InfiniteQueryObserverOptions<TFnData, TError, InfiniteData<TFnData, number>, QueryKey, number>,
+        factory: () => InfiniteQueryObserverOptions<
+            TFnData,
+            TError,
+            InfiniteData<TFnData, TPageParam>,
+            QueryKey,
+            TPageParam
+        >,
     ) {
         super(
             host,
             factory as () => QueryObserverOptions<
                 TFnData,
                 TError,
-                InfiniteData<TFnData, number>,
-                InfiniteData<TFnData, number>,
+                InfiniteData<TFnData, TPageParam>,
+                InfiniteData<TFnData, TPageParam>,
                 QueryKey
             >,
         );
@@ -106,14 +112,20 @@ export class InfiniteQueryController<TFnData, TError = Error> extends QueryContr
         opts: QueryObserverOptions<
             TFnData,
             TError,
-            InfiniteData<TFnData, number>,
-            InfiniteData<TFnData, number>,
+            InfiniteData<TFnData, TPageParam>,
+            InfiniteData<TFnData, TPageParam>,
             QueryKey
         >,
-    ): QueryObserver<TFnData, TError, InfiniteData<TFnData, number>, InfiniteData<TFnData, number>, QueryKey> {
-        return new InfiniteQueryObserver<TFnData, TError, InfiniteData<TFnData, number>, QueryKey, number>(
+    ): QueryObserver<TFnData, TError, InfiniteData<TFnData, TPageParam>, InfiniteData<TFnData, TPageParam>, QueryKey> {
+        return new InfiniteQueryObserver<TFnData, TError, InfiniteData<TFnData, TPageParam>, QueryKey, TPageParam>(
             queryClient,
-            opts as InfiniteQueryObserverOptions<TFnData, TError, InfiniteData<TFnData, number>, QueryKey, number>,
+            opts as InfiniteQueryObserverOptions<
+                TFnData,
+                TError,
+                InfiniteData<TFnData, TPageParam>,
+                QueryKey,
+                TPageParam
+            >,
         );
     }
 
@@ -121,20 +133,20 @@ export class InfiniteQueryController<TFnData, TError = Error> extends QueryContr
         const observer = this.observer as InfiniteQueryObserver<
             TFnData,
             TError,
-            InfiniteData<TFnData, number>,
+            InfiniteData<TFnData, TPageParam>,
             QueryKey,
-            number
+            TPageParam
         > | null;
         void observer?.fetchNextPage();
     }
 
     get hasNextPage(): boolean {
-        const result = this.value as unknown as InfiniteQueryObserverResult<InfiniteData<TFnData, number>, TError>;
+        const result = this.value as unknown as InfiniteQueryObserverResult<InfiniteData<TFnData, TPageParam>, TError>;
         return !!result.hasNextPage;
     }
 
     get isFetchingNextPage(): boolean {
-        const result = this.value as unknown as InfiniteQueryObserverResult<InfiniteData<TFnData, number>, TError>;
+        const result = this.value as unknown as InfiniteQueryObserverResult<InfiniteData<TFnData, TPageParam>, TError>;
         return !!result.isFetchingNextPage;
     }
 }

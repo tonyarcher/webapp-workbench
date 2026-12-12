@@ -23,6 +23,7 @@ import {
 import { runEmbedProviderTests, runPostMediaTests, runYoutubeEmbedTests } from './smoke-media';
 import { runPiefedTests } from './smoke-piefed-api';
 import { runProbeTests } from './probe/smoke-probe';
+import { runMastodonTests } from './probe/smoke-mastodon';
 
 runInstanceUrlTests();
 
@@ -34,6 +35,8 @@ void (async () => {
     await runPiefedTests();
 
     await runProbeTests();
+
+    await runMastodonTests();
 
     await runCommunityByIdTests();
 

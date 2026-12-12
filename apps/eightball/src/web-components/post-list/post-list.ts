@@ -23,7 +23,7 @@ export class PostList extends VanillaElement {
     private _auth = '';
     private _communityId: number | null = null;
 
-    private readonly query = new InfiniteQueryController<PostPage>(this, () =>
+    private readonly query = new InfiniteQueryController<PostPage, Error, number | string>(this, () =>
         this._communityId === null
             ? postsInfiniteQuery(
                   this._instance,

@@ -13,6 +13,9 @@ import type {
 import { putCommunitiesCache, putPostsCache } from '../db/posts-cache';
 import { communitiesCacheKey, communityPostsCacheKey, postsCacheKey } from './query-keys';
 import { ApiError, fetchCommunities, fetchCommunityPosts, fetchPosts } from '../services/lemmy';
+import { fetchMastodonTimeline } from '../services/mastodon';
+import type { MastodonTimelineKind } from '../services/mastodon';
+import { toLemmyPostView } from '../services/canonical/canonical-item';
 import {
     fetchPiefedCommunities,
     fetchPiefedCommunityPosts,
@@ -32,9 +35,11 @@ export function clientFilterPosts(posts: LemmyPost[], nsfwFilter: NsfwFilter): L
     return posts;
 }
 
-/** Extended PostPage that carries the raw page size for pagination decisions. */
-interface FilteredPostPage extends PostPage {
+/** Extended PostPage that carries pagination state for both paging schemes. */
+export interface FilteredPostPage extends PostPage {
     rawCount: number;
+    /** Mastodon cursor for the next page; absent on numeric-page providers. */
+    nextCursor?: string | null;
 }
 
 export interface PostsQueryParams {
@@ -46,24 +51,71 @@ export interface PostsQueryParams {
     auth: string;
 }
 
-/** Mastodon timelines arrive with the B2 provider; until then fail honestly. */
+/** Mastodon community surfaces arrive in a later slice; fail honestly until then. */
 function assertFeedSoftware(software: Software, instance: string): void {
     if (software === 'mastodon') {
-        throw new ApiError(`${instance} is a Mastodon instance; Mastodon timelines are not supported yet`);
+        throw new ApiError(`${instance} is a Mastodon instance; Mastodon communities are not supported yet`);
     }
 }
 
-export async function fetchPostPage(params: PostsQueryParams, pageParam: number): Promise<FilteredPostPage> {
+function mastodonTimelineKind(feedType: PostFeedType, instance: string): MastodonTimelineKind {
+    if (feedType === 'Local') return 'local';
+    if (feedType === 'Subscribed') return 'home';
+    if (feedType === 'All') return 'public';
+    throw new ApiError(`${instance} Mastodon timelines do not offer the ${feedType} feed`);
+}
+
+async function fetchMastodonPostPage(params: PostsQueryParams, pageParam: number | string): Promise<FilteredPostPage> {
+    const { instance, feedType, nsfwFilter, auth } = params;
+    const kind = mastodonTimelineKind(feedType, instance);
+    if (kind === 'home' && !auth) {
+        throw new ApiError(
+            `${instance} home timeline needs a Mastodon sign-in; sign-in arrives with the Mastodon login slice`,
+        );
+    }
+    const cursor = typeof pageParam === 'string' && pageParam ? pageParam : undefined;
+    const page = await fetchMastodonTimeline({
+        instance,
+        kind,
+        limit: PAGE_SIZE,
+        maxId: cursor ?? null,
+        auth: auth ? auth : null,
+    });
+    const projected = page.items.map(toLemmyPostView);
+    const filtered = clientFilterPosts(projected, nsfwFilter);
+    // Mastodon pages are cursor-keyed and deliberately skip the IndexedDB
+    // page cache (numeric Lemmy page keys cannot address them); TanStack
+    // memory cache carries the session.
+    const result: FilteredPostPage = {
+        posts: filtered,
+        page: 1,
+        rawCount: projected.length,
+        nextCursor: page.nextMaxId,
+    };
+    return result;
+}
+
+export async function fetchPostPage(params: PostsQueryParams, pageParam: number | string): Promise<FilteredPostPage> {
     const { instance, feedType, sort, software, nsfwFilter, auth } = params;
-    assertFeedSoftware(software, instance);
+    if (software === 'mastodon') return fetchMastodonPostPage(params, pageParam);
+    const numericPage = typeof pageParam === 'number' ? pageParam : 1;
     const page =
         software === 'piefed'
-            ? await fetchPiefedPosts({ instance, feedType, sort, page: pageParam, limit: PAGE_SIZE, nsfwFilter, auth })
-            : await fetchPosts({ instance, feedType, sort, page: pageParam, limit: PAGE_SIZE, nsfwFilter, auth });
+            ? await fetchPiefedPosts({
+                  instance,
+                  feedType,
+                  sort,
+                  page: numericPage,
+                  limit: PAGE_SIZE,
+                  nsfwFilter,
+                  auth,
+              })
+            : await fetchPosts({ instance, feedType, sort, page: numericPage, limit: PAGE_SIZE, nsfwFilter, auth });
     const filtered = clientFilterPosts(page.posts, nsfwFilter);
-    void putPostsCache(postsCacheKey(instance, feedType, sort, nsfwFilter, software, auth, pageParam), filtered).catch(
-        () => {},
-    );
+    void putPostsCache(
+        postsCacheKey(instance, feedType, sort, nsfwFilter, software, auth, numericPage),
+        filtered,
+    ).catch(() => {});
     return { posts: filtered, page: page.page, rawCount: page.posts.length };
 }
 
