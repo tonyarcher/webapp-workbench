@@ -2,6 +2,7 @@ import { VanillaElement, append, element as make } from '../vanilla-element';
 import { activateServer, clearCaches, rememberServer, removeServer, setInstance } from '../../mutations';
 import { popularServersQuery, QueryController, serversQuery } from '../../query/query';
 import { normalizeInstanceUrl } from '../../services/lemmy';
+import { softwareDisplayName } from '../../services/capabilities';
 import { probeInstanceSite } from '../../services/probe';
 import type { InstanceCapabilities, LemmySite, PopularServer, ServerRecord, Settings, Software } from '../../types';
 import styles from './settings-view.css?inline';
@@ -88,7 +89,7 @@ export class SettingsView extends VanillaElement {
         this.beginValidation();
         try {
             const { site, software, capabilities } = await probeInstanceSite(host);
-            this.warnForSoftware(host, software);
+            this.warnForSoftware(host, software, capabilities);
             await this.persistSite(host, site, software, capabilities);
         } catch (e) {
             this.error = e instanceof Error ? e.message : String(e);
@@ -98,10 +99,11 @@ export class SettingsView extends VanillaElement {
         this.requestUpdate('form', null);
     }
 
-    private warnForSoftware(host: string, software: Software): void {
+    private warnForSoftware(host: string, software: Software, capabilities?: InstanceCapabilities): void {
+        const name = softwareDisplayName(software, capabilities);
         if (software === 'mastodon') {
-            this.warning = `${host} runs Mastodon — it is saved, but Mastodon timelines are not supported yet.`;
-        } else if (software === 'piefed') this.warning = `${host} runs PieFed — feeds will use PieFed's own API.`;
+            this.warning = `${host} runs ${name} — it is saved, but Mastodon timelines are not supported yet.`;
+        } else if (software === 'piefed') this.warning = `${host} runs ${name} — feeds will use PieFed's own API.`;
         else if (software === 'unknown') {
             this.warning =
                 `${host} responds, but reports no compatible API version. ` +
@@ -150,15 +152,20 @@ export class SettingsView extends VanillaElement {
     };
 
     private softwareLabel(): string | null {
-        if (this._software === 'piefed') return 'PieFed';
-        if (this._software === 'lemmy') return 'Lemmy';
-        return null;
+        if (this._software === 'unknown') {
+            const active = this.serversController.value.data?.find(
+                (server) => server.host === this._settings?.instance,
+            );
+            return active?.capabilities ? softwareDisplayName(active.software, active.capabilities) : null;
+        }
+        return softwareDisplayName(this._software);
     }
 
     private renderServerRow(server: ServerRecord): HTMLElement {
         const active = server.host === this._settings.instance;
-        const softwareLabel =
-            server.software === 'piefed' ? 'PieFed' : server.software === 'lemmy' ? 'Lemmy' : 'Unknown';
+        const baseLabel = softwareDisplayName(server.software, server.capabilities);
+        const versionSuffix = server.capabilities?.softwareVersion ? ` ${server.capabilities.softwareVersion}` : '';
+        const softwareLabel = `${baseLabel}${versionSuffix}`;
         const row = make('div', `server-row${active ? ' active' : ''}`);
         const main = make('span', 'server-main');
         append(
@@ -276,14 +283,15 @@ export class SettingsView extends VanillaElement {
         if (this.saved) this.messages.appendChild(make('p', 'form-ok', 'Connected. Feeds will reload.'));
 
         const siteName = this._site?.name ?? this._settings.instance;
+        const servers = this.serversController.value.data ?? [];
+        const activeServer = servers.find((server) => server.host === this._settings.instance);
         const label = this.softwareLabel();
-        const version = this._site?.version;
+        const version = this._site?.version ?? activeServer?.capabilities?.softwareVersion;
         this.connectedHint.replaceChildren(document.createTextNode('Connected to '));
         const strong = make('strong', null, siteName);
         this.connectedHint.appendChild(strong);
         if (label && version) this.connectedHint.appendChild(document.createTextNode(` · ${label} ${version}`));
 
-        const servers = this.serversController.value.data ?? [];
         this.serverList.replaceChildren(...servers.map((server) => this.renderServerRow(server)));
         this.syncPopular(this.popularController.value.data ?? []);
     }

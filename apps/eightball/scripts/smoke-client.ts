@@ -5,6 +5,7 @@ import { clientFilterPosts } from '../src/query/query';
 import { compactNumber, timeAgo } from '../src/services/format';
 import { safeUrl } from '../src/services/url';
 import { parseView, viewToPath } from '../src/router';
+import { capabilityFor, capabilityMatrix, CAPABILITY_VERBS, softwareDisplayName } from '../src/services/capabilities';
 import { POST_SORTS, PIEFED_POST_SORTS, postSortsFor } from '../src/types';
 import type { LemmyPost } from '../src/types';
 import { assert, makePost } from './smoke-helpers';
@@ -139,4 +140,73 @@ export function runSortsTests(): void {
         'piefed sort filtering',
     );
     assert(postSortsFor('lemmy').length === POST_SORTS.length, 'lemmy keeps full sort list');
+}
+// ---- capability matrix (S2) ----
+
+const EXPECTED_VERB_COUNT = 16;
+
+export function runCapabilityMatrixTests(): void {
+    assert(CAPABILITY_VERBS.length === EXPECTED_VERB_COUNT, 'matrix covers every verb row');
+    const expectedSupported: Record<string, string[]> = {
+        lemmy: [
+            'vote-up',
+            'vote-down',
+            'save',
+            'reply',
+            'edit',
+            'delete',
+            'report',
+            'block',
+            'subscribe',
+            'media-upload',
+        ],
+        piefed: ['vote-up', 'vote-down', 'save', 'reply', 'report', 'block', 'subscribe'],
+        mastodon: [
+            'favourite',
+            'boost',
+            'bookmark',
+            'reply',
+            'edit',
+            'delete',
+            'report',
+            'block',
+            'mute',
+            'follow',
+            'poll-vote',
+            'media-upload',
+        ],
+        unknown: [],
+    };
+    for (const [software, supported] of Object.entries(expectedSupported)) {
+        const matrix = capabilityMatrix(software as never);
+        for (const verb of CAPABILITY_VERBS) {
+            const state = matrix[verb];
+            assert(state !== undefined, `${software}/${verb} has a matrix state`);
+            assert(
+                state.supported === supported.includes(verb),
+                `${software}/${verb} supported=${supported.includes(verb)}`,
+            );
+            assert(
+                state.supported || (state.reason !== null && state.reason.length > 0),
+                `${software}/${verb} unsupported carries a reason`,
+            );
+            assert(!state.supported || state.reason === null, `${software}/${verb} supported carries no reason`);
+            assert(
+                capabilityFor(software as never, verb).supported === state.supported,
+                `${software}/${verb} capabilityFor agrees with the matrix`,
+            );
+        }
+    }
+    const mastodonVote = capabilityFor('mastodon', 'vote-down');
+    assert(mastodonVote.reason?.includes('no voting') === true, 'mastodon vote-down reason explains the gap');
+    const lemmyFavourite = capabilityFor('lemmy', 'favourite');
+    assert(lemmyFavourite.reason?.includes('votes') === true, 'lemmy favourite reason points at votes');
+    assert(capabilityFor('unknown', 'reply').supported === false, 'unknown software supports no verbs');
+    assert(softwareDisplayName('mastodon') === 'Mastodon', 'mastodon display name');
+    assert(softwareDisplayName('lemmy') === 'Lemmy', 'lemmy display name');
+    assert(softwareDisplayName('unknown') === 'Unknown', 'unknown display name without capabilities');
+    assert(
+        softwareDisplayName('unknown', { softwareName: 'sharkey' } as never) === 'sharkey',
+        'capabilities name wins for unknown software',
+    );
 }

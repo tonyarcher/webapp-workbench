@@ -7,6 +7,7 @@ import {
     runNsfwFilterTests,
     runRegistryTests,
     runRouterTests,
+    runCapabilityMatrixTests,
     runSortsTests,
     runUrlSafetyTests,
 } from './smoke-client';
@@ -60,6 +61,8 @@ void (async () => {
     await runCommunityNsfwTests();
 
     runSortsTests();
+
+    runCapabilityMatrixTests();
 
     console.log('smoke.ts: all assertions passed');
 })().catch((e) => {
