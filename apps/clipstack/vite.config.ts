@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite';
 import { execSync } from 'node:child_process';
 
-/** The metadata query the deployed gateway sends to TikTok's player items API. */
-const TIKTOK_ITEMS = '/player/api/v1/items?aid=1284&app_name=tiktok_web&device_platform=web_pc';
+/** A dummy-author watch page: TikTok resolves it to the real clip. */
+const TIKTOK_PAGE = '/@x/video/';
 
 function gitBuildNumber(): string {
     try {
@@ -16,16 +16,17 @@ export default defineConfig({
         __BUILD_NUMBER__: JSON.stringify(gitBuildNumber()),
     },
     base: './',
-    // The gateway proxies this path in deploy (see deploy/nginx/default.conf
-    // .template); mirror it in dev so slide metadata renders locally. TikTok
-    // still serves the items API to a plain request, only without CORS.
+    // The gateway proxies this path in deploy (see S3_META_PROXY in
+    // buildSrc/src/main/kotlin/S3Support.kt); mirror it in dev so slide
+    // metadata renders locally. TikTok serves the watch page to a plain
+    // request, only without CORS.
     server: {
         proxy: {
             '/meta/': {
                 target: 'https://www.tiktok.com',
                 changeOrigin: true,
                 headers: { Referer: 'https://www.tiktok.com/' },
-                rewrite: (path) => `${TIKTOK_ITEMS}&item_ids=${path.slice('/meta/'.length)}`,
+                rewrite: (path) => `${TIKTOK_PAGE}${path.slice('/meta/'.length)}`,
             },
         },
     },

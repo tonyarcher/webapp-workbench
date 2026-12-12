@@ -359,5 +359,179 @@ class OverfullFoldersTest(unittest.TestCase):
             self.assertEqual(over, [(str(root / "apps/demo/src/feature"), 11)])
 
 
+class TestSleepViolationTest(unittest.TestCase):
+    """test_sleep_violations: sleep calls are banned in test files."""
+
+    def make_project(
+        self, root: pathlib.Path, files: dict[str, str]
+    ) -> list[pathlib.Path]:
+        made: list[pathlib.Path] = []
+        for relative, text in files.items():
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            made.append(path)
+        return made
+
+    def test_thread_sleep_in_kotlin_test_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root, {"apps/demo/api/src/test/kotlin/A.kt": "Thread" + ".sleep(10)"}
+            )
+            self.assertEqual(
+                verify.test_sleep_violations(root, files),
+                [("apps/demo/api/src/test/kotlin/A.kt", 1)],
+            )
+
+    def test_thread_sleep_in_main_source_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root, {"apps/demo/api/src/main/kotlin/A.kt": "Thread" + ".sleep(10)"}
+            )
+            self.assertEqual(verify.test_sleep_violations(root, files), [])
+
+    def test_wait_for_timeout_in_e2e_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root, {"apps/demo/e2e/a.spec.ts": "await page.waitFor" + "Timeout(100)"}
+            )
+            self.assertEqual(
+                verify.test_sleep_violations(root, files),
+                [("apps/demo/e2e/a.spec.ts", 1)],
+            )
+
+    def test_time_sleep_in_python_test_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root, {"tools/demo_test.py": "time" + ".sleep(1)"}
+            )
+            self.assertEqual(
+                verify.test_sleep_violations(root, files), [("tools/demo_test.py", 1)]
+            )
+
+    def test_clean_test_file_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root, {"apps/demo/src/test/kotlin/A.kt": "assertEquals(1, 1)"}
+            )
+            self.assertEqual(verify.test_sleep_violations(root, files), [])
+
+
+class ReturnHtmlBaselineTest(unittest.TestCase):
+    """Return-html ratchet: no file may grow its `return html` count."""
+
+    def make_project(
+        self, root: pathlib.Path, baseline: dict[str, int], files: dict[str, str]
+    ) -> list[pathlib.Path]:
+        tools = root / "tools"
+        tools.mkdir(parents=True, exist_ok=True)
+        (tools / "return_html_baseline.json").write_text(
+            json.dumps(baseline), encoding="utf-8"
+        )
+        made: list[pathlib.Path] = []
+        for relative, text in files.items():
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            made.append(path)
+        return made
+
+    def violations(
+        self, root: pathlib.Path, files: list[pathlib.Path]
+    ) -> list[tuple[str, int, int]]:
+        baseline = verify.load_return_html_baseline(root)
+        return verify.return_html_violations(root, files, baseline)
+
+    def test_file_at_baseline_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root,
+                {"apps/demo/src/a.ts": 2},
+                {"apps/demo/src/a.ts": "return html`x`; return html`y`;"},
+            )
+            self.assertEqual(self.violations(root, files), [])
+
+    def test_file_over_baseline_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root,
+                {"apps/demo/src/a.ts": 1},
+                {"apps/demo/src/a.ts": "return html`x`; return html`y`;"},
+            )
+            self.assertEqual(
+                self.violations(root, files), [("apps/demo/src/a.ts", 2, 1)]
+            )
+
+    def test_new_file_starts_at_zero(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root, {}, {"apps/demo/src/new.ts": "return html`x`;"}
+            )
+            self.assertEqual(
+                self.violations(root, files), [("apps/demo/src/new.ts", 1, 0)]
+            )
+
+    def test_deleted_file_baseline_entry_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root,
+                {"apps/demo/src/gone.ts": 2},
+                {"apps/demo/src/a.ts": "const a = 1;"},
+            )
+            self.assertEqual(
+                self.violations(root, files), [("apps/demo/src/gone.ts", 0, 2)]
+            )
+
+    def test_stale_baseline_above_count_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root,
+                {"apps/demo/src/a.ts": 3},
+                {"apps/demo/src/a.ts": "return html`x`; return html`y`;"},
+            )
+            self.assertEqual(
+                self.violations(root, files), [("apps/demo/src/a.ts", 2, 3)]
+            )
+
+    def test_malformed_baseline_raises_value_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            tools = root / "tools"
+            tools.mkdir(parents=True, exist_ok=True)
+            bad = tools / "return_html_baseline.json"
+            bad.write_text('{"apps/demo/src/a.ts": "two"}', encoding="utf-8")
+            with self.assertRaises((TypeError, ValueError)):
+                verify.load_return_html_baseline(root)
+            bad.write_text("[1, 2]", encoding="utf-8")
+            with self.assertRaises((TypeError, ValueError)):
+                verify.load_return_html_baseline(root)
+            bad.write_text("{not json", encoding="utf-8")
+            with self.assertRaises((TypeError, ValueError)):
+                verify.load_return_html_baseline(root)
+
+    def test_non_ts_files_do_not_count(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            files = self.make_project(
+                root, {}, {"apps/demo/src/a.css": "return html`x`;"}
+            )
+            self.assertEqual(self.violations(root, files), [])
+
+    def test_missing_baseline_loads_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            self.assertEqual(verify.load_return_html_baseline(root), {})
+
+
 if __name__ == "__main__":
     unittest.main()

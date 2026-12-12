@@ -9,8 +9,10 @@ import timesupapi.feeds.FeedSyncRepo
 import timesupapi.ingest.FeedBackoff
 import timesupapi.ingest.IngestService
 import timesupapi.ingest.IngestSync
+import timesupapi.jobs.runJob
 import timesupapi.platform.POLL_BATCH
 import timesupapi.platform.RequestIds
+import timesupapi.websub.WebsubService
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -24,6 +26,8 @@ class FeedPoller(
     private val syncRows: FeedSyncRepo,
     private val sync: IngestSync,
     private val backoff: FeedBackoff,
+    private val websub: WebsubService,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
 ) : DisposableBean {
     private val logger = PollerLog()
     private val extra = ConcurrentHashMap.newKeySet<UUID>()
@@ -45,7 +49,7 @@ class FeedPoller(
 
     @Scheduled(fixedDelayString = "\${POLL_TICK_MS:60000}")
     fun scheduledTick() {
-        tick()
+        recorder.runJob("feed-poller") { tick() }
     }
 
     override fun destroy() {
@@ -112,7 +116,8 @@ class FeedPoller(
         val need = POLL_BATCH - forced.size
         if (need <= 0) return forced
         val candidates = syncRows.findDue(cutoff, now, PageRequest.of(0, need))
-        val extraDue = candidates.map { DueFeed(it.feedId, null) }
+        val active = websub.activeFeedIds(now)
+        val extraDue = candidates.map { DueFeed(it.feedId, null) }.filterNot { it.feedId in active }
         return (forced + extraDue).distinctBy { it.feedId }
     }
 

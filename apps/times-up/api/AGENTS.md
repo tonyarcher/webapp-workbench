@@ -14,6 +14,19 @@ Do not put Times Up tables in `user-api`. Do not add Node `pg` here.
   small and focused — one class per file, short functions. Do not reintroduce
   shared technical layers named for web, persist, or domain.
 - `@Entity` plus `JpaRepository` for tables. Do not write JDBC DAOs.
+- **Every `*_id` column that references a row in this database must be a real
+  foreign key in the same Flyway migration** (`REFERENCES <table> (id) ON
+  DELETE CASCADE` for owned rows, `SET NULL` for optional links), with the
+  same SQL type as the target primary key (`uuid` for `boards.id`, never
+  `varchar`). A plain `@Column` UUID/String field creates no FK, and
+  `ddl-auto: validate` does not check FKs — that gap is why V30–V67 shipped
+  reference columns with no constraint. Validate client-supplied ids in the
+  service (`404` when missing or not owned) before insert; let the FK be the
+  backstop, not the error the user sees. The only exceptions are documented
+  snapshots (`saved_articles`, `board_entries`, `board_evidence_pins`) and the
+  polymorphic `saved_searches.scope_id` — name the exception in the migration
+  comment and the entity KDoc when you use one.
+- Prefer Jakarta EE APIs over Spring equivalents wherever a Jakarta analog exists; use Spring types only where no Jakarta analog exists (DI, scheduling, Security, Spring MVC) or Spring Data repositories, which sit on JPA.
 - **Feeds are one global pool: one row per URL, fetched once.** Per-user reading
   state lives in subscriptions, folders, states, and affinity — do not
   re-fetch per reader.
@@ -34,6 +47,8 @@ Do not put Times Up tables in `user-api`. Do not add Node `pg` here.
   answers `401 {"error":"unauthorized"}`.
 - Data routes require `X-Api-Version: 1`. The probes stay unversioned.
 - `GET /reading/{slug}` is the one unauthenticated, unversioned data exemption besides the probes and shared-board reads: the slug's token is the capability (hashed at rest), and revocation stays authenticated and versioned (`DELETE /reading-page/{slug}`).
+- `GET` and `POST /websub/callback/{feedId}` are unauthenticated, unversioned hub callbacks: the per-feed `token` query param plus the `X-Hub-Signature` HMAC are the capability, verified against the stored subscription secret.
+- `POST /newsletter/inbound/{token}` is an unauthenticated, unversioned email-receive surface: the per-user token in the path is the capability (SHA-256 hashed at rest, rotatable/revocable from settings, never logged). It accepts provider JSON webhooks (`application/json`) or raw RFC822 (`message/rfc822`/`text/plain`); mail is MIME-parsed, sanitized, size-capped (2 MB body, 500-char subject), and rate-limited to 30/hour/token. New senders are double-opt-in: their articles land in an unsubscribed synthetic `newsletter:<email>` feed and stay invisible until the user approves the sender in settings; blocked senders are dropped. Management (`/newsletter/address`, `/newsletter/senders`) is authenticated and versioned like other data routes.
 - CORS is off unless `CORS_ALLOWED_ORIGINS` names origins; the Bearer-JWT API
   never sets `allowCredentials` (see `CorsConfig.kt`).
 

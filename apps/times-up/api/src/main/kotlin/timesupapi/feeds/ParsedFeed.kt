@@ -16,6 +16,8 @@ data class ParsedFeed(
     val siteUrl: String? = null,
     val items: List<ParsedItem>,
     val icon: String? = null,
+    val hubUrl: String? = null,
+    val selfUrl: String? = null,
 )
 
 sealed class OpmlNode {

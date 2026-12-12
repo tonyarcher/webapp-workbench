@@ -39,7 +39,7 @@ class EditionKeyExcerptsTest {
         )
         val picked = EditionKeyExcerpts.selectedKeyExcerpts(candidates, answers, max = 2)
         assertEquals(listOf(candidates[1], candidates[2]), picked)
-        assertEquals("second", picked[0].text, "verbatim corpus text, no generated prose")
+        assertEquals("second", picked[0].text, "verbatim library text, no generated prose")
     }
 
     @Test

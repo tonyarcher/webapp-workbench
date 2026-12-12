@@ -32,6 +32,9 @@ export interface Feed {
     consecutiveFailures?: number | undefined;
     status?: 'ok' | 'stale' | 'unreachable' | undefined;
     movedToUrl?: string | undefined;
+    sourceKind?: string | undefined;
+    pageUrl?: string | undefined;
+    itemSelector?: string | undefined;
 }
 
 export type SnapshotSource =
@@ -79,6 +82,43 @@ export interface Article {
     duplicates?: Article[] | undefined;
     /** Server-backed saved/board body to load on open, never on list paint. */
     snapshotSource?: SnapshotSource | undefined;
+}
+
+/** E2 similar-feed recommendation with plain-word reasons. */
+export interface SimilarFeedRecommendation {
+    feedId: string;
+    title: string;
+    xmlUrl: string;
+    coReaders: number;
+    reasons: string[];
+}
+
+export interface SimilarFeedsResponse {
+    feedId: string;
+    feedTitle: string;
+    recommendations: SimilarFeedRecommendation[];
+}
+/** C5 user highlight colors; kept in sync with the API allowlist. */
+export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink';
+
+/** One reader-highlighted passage in an article, anchored by quote + context. */
+export interface ArticleHighlight {
+    id: string;
+    articleId: string;
+    quote: string;
+    prefix: string | null;
+    suffix: string | null;
+    color: HighlightColor;
+    note: string | null;
+    createdAt: number;
+}
+
+/** A highlight with its article/feed context, for the notes view. */
+export interface HighlightNoteEntry extends ArticleHighlight {
+    articleTitle: string;
+    feedId: string;
+    feedTitle: string | null;
+    publishedAt: number;
 }
 
 export type ArticleSort = 'hot' | 'newest' | 'oldest' | 'need';
@@ -218,6 +258,7 @@ export type View =
     | { kind: 'shared'; url?: string | undefined; title?: string | undefined; text?: string | undefined }
     | { kind: 'backgrounder' }
     | { kind: 'listen' }
+    | { kind: 'notes' }
     | { kind: 'coverage' }
     | { kind: 'ask' }
     | { kind: 'health' }

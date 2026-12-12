@@ -61,7 +61,7 @@ audits in `e2e/accessibility.spec.ts`, and the shared component's suites.
 | Q. Pro treatment                         | [moonshot/q-pro.md](moonshot/q-pro.md)                               | Command palette, a complete keyboard map, moderator workbench, bulk actions, deep links and share intents.          |
 | R. Browser-native surface                | [moonshot/r-browser-native.md](moonshot/r-browser-native.md)         | Instance-first onboarding, permission order, badge and notification routing, outbox sync, a truthful limits page.   |
 | S. Cross-software semantics              | [moonshot/s-semantics.md](moonshot/s-semantics.md)                   | A lossless canonical model, the capability matrix, visibility translation, identity rules, moves.                   |
-| T. Documentation, help, and dogfood      | [moonshot/t-docs-dogfood.md](moonshot/t-docs-dogfood.md)             | Per-surface help, onboarding docs, a pinned fixture corpus, release notes, and moonshot maintenance.                |
+| T. Documentation, help, and dogfood      | [moonshot/t-docs-dogfood.md](moonshot/t-docs-dogfood.md)             | Per-surface help, onboarding docs, a pinned fixture library, release notes, and moonshot maintenance.               |
 
 ## The vision: a day in the life
 

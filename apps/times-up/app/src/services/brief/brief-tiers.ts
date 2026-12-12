@@ -62,7 +62,7 @@ function tierSection(section: EditionSection, take: number): BriefTierSection {
 }
 
 /**
- * Builds three depths from one cited corpus. Every excerpt in a shallower tier
+ * Builds three depths from one cited library. Every excerpt in a shallower tier
  * also appears in the deeper tiers, so a source link never changes meaning
  * when the reader switches depth.
  */

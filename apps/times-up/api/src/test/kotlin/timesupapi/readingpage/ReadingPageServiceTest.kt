@@ -9,12 +9,14 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.springframework.http.HttpStatus
+import timesupapi.boards.BoardRepo
 import timesupapi.platform.ApiException
 import java.util.UUID
 
 class ReadingPageServiceTest {
     private val pages: PublishedPageRepo = mock()
-    private val service = ReadingPageService(pages)
+    private val boards: BoardRepo = mock()
+    private val service = ReadingPageService(pages, boards)
 
     private fun stored(slug: String, owner: UUID, tokenHash: String = "hash"): PublishedPageEntity =
         PublishedPageEntity(userId = owner, slug = slug, title = "T", html = "<p>x</p>", tokenHash = tokenHash)
@@ -36,6 +38,22 @@ class ReadingPageServiceTest {
         assertEquals(64, captor.firstValue.tokenHash.length)
         whenever(pages.findBySlug("my-week")).thenReturn(captor.firstValue)
         assertEquals("<p>hi</p>", service.serve("my-week", result.token))
+    }
+
+    @Test
+    fun publishRejectsInvalidOrUnownedBoardId() {
+        val uid = UUID.randomUUID()
+        val badUuid = assertThrows(ApiException::class.java) {
+            service.publish(uid, PublishBody(slug = "my-week", title = "T", html = "<p>x</p>", boardId = "b1"))
+        }
+        assertEquals(HttpStatus.BAD_REQUEST, badUuid.status)
+        val unowned = assertThrows(ApiException::class.java) {
+            service.publish(
+                uid,
+                PublishBody(slug = "my-week", title = "T", html = "<p>x</p>", boardId = UUID.randomUUID().toString()),
+            )
+        }
+        assertEquals(HttpStatus.NOT_FOUND, unowned.status)
     }
 
     @Test

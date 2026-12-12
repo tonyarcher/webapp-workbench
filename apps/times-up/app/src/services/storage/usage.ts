@@ -17,7 +17,9 @@ export type UsageFeature = (typeof USAGE_FEATURES)[number];
 
 const SETTINGS_KEY = 'times-up:usage-enabled';
 const COUNTS_KEY = 'times-up:usage-counts';
-const FLUSH_MS = 30_000;
+const FLUSH_BASE_MS = 30_000;
+/** Delay fuzz: flush timing must not fingerprint a reader's session rhythm. */
+const FLUSH_JITTER_MS = 90_000;
 const MAX_BATCH = 50;
 
 interface UsageCounts {
@@ -90,10 +92,13 @@ let flushing = false;
 function scheduleUsageFlush(): void {
     if (flushTimer !== undefined) return;
     if (typeof window === 'undefined' || typeof window.setTimeout !== 'function') return;
-    flushTimer = window.setTimeout(() => {
-        flushTimer = undefined;
-        void flushUsage().catch(() => undefined);
-    }, FLUSH_MS);
+    flushTimer = window.setTimeout(
+        () => {
+            flushTimer = undefined;
+            void flushUsage().catch(() => undefined);
+        },
+        FLUSH_BASE_MS + Math.floor(Math.random() * FLUSH_JITTER_MS),
+    );
 }
 
 export function flushUsageNow(): Promise<void> {

@@ -10,6 +10,7 @@
     "apiJars": {
         "user-api": "apps/user/api/build/libs/user-api-0.1.0.jar",
         "fitness-api": "apps/fitness/api/build/libs/fitness-api-0.1.0.jar",
+        "silo-api": "apps/silo/api/build/libs/silo-api-0.1.0.jar",
         "times-up-api": "apps/times-up/api/build/libs/times-up-api-0.1.0.jar",
         "stock-game-api": "apps/stock-game/api/build/libs/stock-game-api-0.1.0.jar",
         "radio-api": "apps/radio-station/api/build/libs/radio-api-0.1.0.jar",
@@ -21,6 +22,7 @@
         "calendar-sync-api": { "path": "/calendar-sync/api/" },
         "radio-api": { "path": "/radio-station/api/" },
         "fitness-api": { "path": "/fitness/api/" },
+        "silo-api": { "path": "/silo/api/" },
         "user-api": { "path": "/user-api/" }
     },
     "apps": [
@@ -126,6 +128,12 @@
             "containerless": true,
             "basePath": "/fitness/",
             "aliases": ["apps/fitness/app"]
+        },
+        {
+            "id": "silo-api",
+            "workspaces": ["silo-api"],
+            "services": ["silo-api"],
+            "aliases": ["silo", "apps/silo/api"]
         },
         {
             "id": "fitness-api",

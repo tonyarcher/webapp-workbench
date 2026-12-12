@@ -33,6 +33,7 @@ class RobotsGate(
 
     @Synchronized
     fun beforeRequest(url: String): Boolean {
+        if (isYouTubeFeedUrl(url)) return true
         val origin = originOf(url) ?: return false
         val policy = policy(origin)
         if (!policy.allows(pathOf(url))) return false
@@ -44,6 +45,18 @@ class RobotsGate(
         if (remaining > 0L) sleeper(minOf(remaining, maxSleepMs))
         lastRequest[origin] = clock.instant()
         return true
+    }
+
+    /**
+     * YouTube's videos.xml is its public subscription endpoint, yet robots.txt
+     * disallows /feeds/videos.xml for every crawler agent. Subscription feeds
+     * are the intended machine-readable channel, so this one path is exempt;
+     * every other YouTube path remains gated.
+     */
+    private fun isYouTubeFeedUrl(url: String): Boolean {
+        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+        return uri.host.equals("www.youtube.com", ignoreCase = true) &&
+            uri.path?.startsWith("/feeds/videos.xml") == true
     }
 
     private fun policy(origin: String): RobotsPolicy {
@@ -79,11 +92,14 @@ class RobotsGate(
 }
 
 /** SSRF-safe robots.txt loader used by the production HTTP fetchers. */
-class HttpRobotsFetcher(private val allowLocal: Boolean) : RobotsFetcher {
+class HttpRobotsFetcher(
+    private val allowLocal: Boolean,
+    private val transport: PinnedTransport = SocketPinnedTransport,
+) : RobotsFetcher {
     private val resolver = PublicDnsResolver(allowLocal)
 
     override fun fetch(origin: String): RobotsResponse {
-        val response = sendPinned(
+        val response = transport.get(
             origin.trimEnd('/') + "/robots.txt",
             resolver,
             FETCH_TIMEOUT_MS,

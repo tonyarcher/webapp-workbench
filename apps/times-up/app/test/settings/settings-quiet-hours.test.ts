@@ -2,8 +2,8 @@
 // shared preference the alert check reads.
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import '../../src/web-components/settings-general/settings-general';
-import type { SettingsGeneral } from '../../src/web-components/settings-general/settings-general';
+import '../../src/web-components/settings/general-view';
+import type { GeneralView } from '../../src/web-components/settings/general-view';
 import { QUIET_HOURS_KEY, loadQuietHours } from '../../src/services/alerts/quiet-hours';
 import { NOTIFICATIONS_ENABLED_KEY, loadNotificationsEnabled } from '../../src/services/alerts/notifications';
 
@@ -13,32 +13,32 @@ const QUIET_END_HOUR = 6;
 const QUIET_START_MINUTE = 30;
 const QUIET_START_HOUR = 21;
 
-function notificationsSection(el: SettingsGeneral): HTMLElement {
+function notificationsSection(el: GeneralView): HTMLElement {
     const section = el.shadowRoot?.querySelector<HTMLElement>('[data-setting="notifications"]');
     if (!section) throw new Error('Notifications section missing');
     return section;
 }
 
-function quietToggle(el: SettingsGeneral): HTMLInputElement {
+function quietToggle(el: GeneralView): HTMLInputElement {
     const inputs = [...notificationsSection(el).querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
     const input = inputs.find((candidate) => candidate.closest('label')?.textContent.includes('Quiet hours'));
     if (!input) throw new Error('Quiet hours toggle missing');
     return input;
 }
 
-function notificationsToggle(el: SettingsGeneral): HTMLInputElement {
+function notificationsToggle(el: GeneralView): HTMLInputElement {
     const inputs = [...notificationsSection(el).querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
     const input = inputs.find((candidate) => candidate.closest('label')?.textContent.includes('Notifications'));
     if (!input) throw new Error('Notifications toggle missing');
     return input;
 }
 
-function timeInputs(el: SettingsGeneral): HTMLInputElement[] {
+function timeInputs(el: GeneralView): HTMLInputElement[] {
     return [...notificationsSection(el).querySelectorAll<HTMLInputElement>('input[type="time"]')];
 }
 
-async function mount(): Promise<SettingsGeneral> {
-    const el = document.createElement('settings-general') as SettingsGeneral;
+async function mount(): Promise<GeneralView> {
+    const el = document.createElement('general-view') as GeneralView;
     document.body.append(el);
     await el.updateComplete;
     return el;
@@ -49,7 +49,7 @@ async function change(input: HTMLInputElement): Promise<void> {
 }
 
 describe('settings quiet hours', () => {
-    let el: SettingsGeneral | undefined;
+    let el: GeneralView | undefined;
 
     beforeEach(() => {
         localStorage.removeItem(QUIET_HOURS_KEY);

@@ -4,12 +4,17 @@ import jakarta.annotation.PreDestroy
 import org.springframework.dao.DataAccessException
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import timesupapi.jobs.runJob
 import timesupapi.platform.log.log
 import java.time.Instant
 
 /** Per-minute scheduled-briefing pass over readers with push subscriptions. */
 @Component
-class BriefingScheduler(private val subscriptions: PushSubscriptionRepo, private val dispatcher: BriefingDispatcher) {
+class BriefingScheduler(
+    private val subscriptions: PushSubscriptionRepo,
+    private val dispatcher: BriefingDispatcher,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
+) {
     @Volatile private var stopped = false
 
     @PreDestroy
@@ -18,7 +23,9 @@ class BriefingScheduler(private val subscriptions: PushSubscriptionRepo, private
     }
 
     @Scheduled(fixedDelayString = "\${BRIEFING_TICK_MS:60000}")
-    fun tick() = tick(Instant.now())
+    fun tick() {
+        recorder.runJob("briefings") { tick(Instant.now()) }
+    }
 
     internal fun tick(now: Instant) {
         if (stopped) return

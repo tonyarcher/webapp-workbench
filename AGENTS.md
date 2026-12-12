@@ -94,6 +94,9 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
 ## Workflow
 
 1. Read this file and the workspace `AGENTS.md`. Deploy the affected app(s) to local Docker first (`python deploy.py --local <app...>`), then verify the baseline before changing code.
+   Write code directly with the edit/write tools. Do not write Python, shell,
+   PowerShell, or TypeScript code that writes or edits code (no generator or
+   transform scripts). Scripts that only run tests, builds, or deploys are fine.
 2. Work test-first. Write the failing test, run it, and confirm it fails for the
    expected reason. Then make the smallest change that passes. For refactors that
    must not change behavior, pin the current output with a characterization test
@@ -353,6 +356,7 @@ or a shared logging workspace until a second language needs the same code.
 ## Kotlin
 
 - `allWarningsAsErrors` on every API module. Fix the warning instead of suppressing it.
+- Prefer Jakarta EE APIs over Spring equivalents wherever a Jakarta analog exists; use Spring types only where no Jakarta analog exists (DI, scheduling, Security, Spring MVC) or Spring Data repositories, which sit on JPA.
 - Explicit types on `const val` declarations. No `explicitApi()` on internal services.
 - `-Xjsr305=strict` plus progressive mode on every API module.
 - Detekt floors live in each API's `detekt.yml`. Split rather than suppress.
@@ -360,7 +364,9 @@ or a shared logging workspace until a second language needs the same code.
   behavior that two implementations share and that reads their contract state.
   Keep the default implementation next to the contract. Pure stateless logic
   can stay a top-level function.
-- Coverage floor is **90% lines and 90% branches** on every API module.
+- Coverage floor is **90% lines** on every API module and **90% branches**,
+  except the small CRUD APIs (silo, calendar-sync, radio), whose branch
+  floor is **85%** — read each module's `build.gradle.kts` for its number.
   `check` enforces both (`jacocoTestCoverageVerification` for lines,
   `jacocoBranchCoverageVerification` for branches, each with the same
   class filters); `test:coverage` renders the HTML/XML report without the gate.
@@ -394,6 +400,9 @@ fetchers cannot send custom headers.
   the selected files and affected npm workspaces; they omit repo-wide secret and dependency
   scans. Do not run bare `python tools/verify.py` unless the user asks for a repository-wide
   scan. Tools come from the `ops-scripts` installers.
+- `verify.py` ratchets `return html` counts against `tools/return_html_baseline.json`:
+  no file may exceed its baseline. Convert returns to named locals and shrink the
+  baseline in the same change; never raise it.
 - A doc-rot guard runs with the script tests. It checks the claim shapes that rot most
   often here — a backticked path, an `npm run` script, a Gradle task, and an app or
   package count — against whatever derives each one, so a stale claim fails instead of
@@ -439,8 +448,8 @@ Before commit: staged files must not include `.env` / `.env.*` except `.env.exam
 
 ## Git and monorepo rules
 
-- `main` is the default branch.
-- Create a git worktree at the top level of the project when starting work. Do not work in a hidden system or temp directory. In a fresh worktree run `npm install`, then `python build.py` (or `./gradlew buildAll`) before `python deploy.py`; compose image builds copy app `dist/` dirs and JVM boot jars that are absent until built. For prod deploy, copy `deploy/.env` from the main checkout into the worktree `deploy/.env` (never commit it).
+- Gitflow (lite): `develop` is the default branch, the integration line, and the deploy line — feature branches come off `develop`, PR back into it, and deploys build from `develop`. Do not merge to `main`; it is retired and receives no merges.
+- Work in the main checkout (`C:\Users\tony\projects\webapp-workbench` on this machine); branch there. Do not create git worktrees. On a fresh clone run `npm install`, then `python build.py` (or `./gradlew buildAll`) before `python deploy.py`; compose image builds copy app `dist/` dirs and JVM boot jars that are absent until built. `deploy/.env` stays in the tree, untracked (never commit it).
 - Do not edit root `package.json` workspace globs without checking every app still installs.
 - Do not reintroduce per-app `package-lock.json` files; the root lockfile is authoritative.
 - Keep `deploy/` at the repo root; compose build contexts assume the repo root.

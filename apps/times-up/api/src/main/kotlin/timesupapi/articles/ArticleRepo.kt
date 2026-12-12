@@ -10,6 +10,7 @@ import java.time.Instant
 import java.util.UUID
 
 interface ArticleCountQueries {
+
     /** Articles published since the cutoff, grouped for feed health. */
     @Query(
         """
@@ -133,10 +134,81 @@ interface ArticleCountQueries {
     ): List<ArticleRepo.UnreadCount>
 }
 
+/** Recent-article projections for discovery ranking (E2). Kept separate: ArticleCountQueries is at its function ceiling. */
+interface RecentArticleQueries {
+    interface RecentArticleRow {
+        val feedId: UUID
+        val articleId: String
+    }
+
+    @Query(
+        """
+        select a.feedId as feedId, a.id as articleId from ArticleEntity a
+        where a.publishedAt >= :since
+        order by a.publishedAt desc
+        """,
+    )
+    fun recentArticleIdsByFeed(@Param("since") since: Instant, pageable: Pageable): List<RecentArticleRow>
+
+    /** Articles whose full excerpt lives in the object store (tier count). */
+    fun countByExcerptKeyIsNotNull(): Long
+
+    fun findByExcerptKeyIn(excerptKeys: Collection<String>): List<ArticleEntity>
+
+    fun countByExcerptKey(@Param("excerptKey") excerptKey: String): Long
+
+    @Query(value = "select pg_advisory_xact_lock(hashtextextended(:storageKey, 0))", nativeQuery = true)
+    fun lockStorageKey(@Param("storageKey") storageKey: String)
+
+    /** Total articles beyond the per-feed cap across all feeds (retention preview). */
+    @Query(
+        value = """
+        SELECT COALESCE(SUM(cnt - :cap), 0) FROM (
+            SELECT COUNT(*) AS cnt FROM articles GROUP BY feed_id HAVING COUNT(*) > :cap
+        ) overflow
+        """,
+        nativeQuery = true,
+    )
+    fun countOverflowBeyond(@Param("cap") cap: Int): Long
+
+    /** Feeds currently over the per-feed cap, worst first (retention sweep). */
+    @Query(
+        value = """
+        SELECT feed_id FROM articles GROUP BY feed_id HAVING COUNT(*) > :cap ORDER BY COUNT(*) DESC
+        """,
+        nativeQuery = true,
+    )
+    fun feedIdsOverflowing(@Param("cap") cap: Int, pageable: Pageable): List<UUID>
+
+    /**
+     * Newest `perFeed` articles per requested feed, in one query. The window
+     * function bounds each feed inside SQL; a plain LIMIT page ordered by
+     * feed would let the first feed starve every later candidate.
+     */
+    @Query(
+        value = """
+        SELECT ranked.feed_id AS "feedId", ranked.id AS "articleId" FROM (
+            SELECT id, feed_id,
+                   ROW_NUMBER() OVER (PARTITION BY feed_id ORDER BY published_at DESC) AS rn
+              FROM articles
+             WHERE feed_id IN (:feedIds) AND published_at >= CAST(:since AS timestamptz)
+        ) ranked
+         WHERE ranked.rn <= :perFeed
+        """,
+        nativeQuery = true,
+    )
+    fun recentArticleIdsByFeedPerFeed(
+        @Param("feedIds") feedIds: Collection<UUID>,
+        @Param("since") since: Instant,
+        @Param("perFeed") perFeed: Int,
+    ): List<RecentArticleRow>
+}
+
 interface ArticleRepo :
     JpaRepository<ArticleEntity, String>,
     JpaSpecificationExecutor<ArticleEntity>,
-    ArticleCountQueries {
+    ArticleCountQueries,
+    RecentArticleQueries {
     fun findByFeedIdAndGuid(feedId: UUID, guid: String): ArticleEntity?
     fun findByFeedIdOrderByPublishedAtDesc(feedId: UUID, page: Pageable): List<ArticleEntity>
     fun findByFeedIdAndNormLink(feedId: UUID, normLink: String): ArticleEntity?
@@ -184,12 +256,13 @@ interface ArticleRepo :
         """
         select a.id as id, a.excerpt as excerpt from ArticleEntity a
         where a.excerptKey is null
+          and a.fetchedAt >= :cutoff
           and a.excerpt is not null
           and length(a.excerpt) > 0
         order by a.fetchedAt asc
         """,
     )
-    fun excerptOffloadCandidates(page: Pageable): List<ExcerptRow>
+    fun excerptOffloadCandidates(cutoff: Instant, page: Pageable): List<ExcerptRow>
 
     /** Store the pointer and trim the local copy in one write, if the text did not change meanwhile. */
     @Modifying

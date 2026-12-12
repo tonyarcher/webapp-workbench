@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.core.env.Environment
 import org.springframework.http.HttpMethod
 import org.springframework.security.authorization.AuthorizationManager
+import org.springframework.security.config.annotation.web.AuthorizeHttpRequestsDsl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.config.annotation.web.invoke
@@ -25,6 +26,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.web.AuthenticationEntryPoint
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext
+import org.springframework.security.web.firewall.HttpFirewall
+import org.springframework.security.web.firewall.StrictHttpFirewall
 import org.springframework.web.cors.CorsConfigurationSource
 
 /** Unauthenticated request handling for the resource server. */
@@ -32,10 +35,18 @@ private const val HTTP_UNAUTHORIZED = 401
 
 /**
  * GET routes that need no authentication. Shared board links are bearer
- * capabilities: anyone holding the token may read that one board, and
- * nothing else here is public.
+ * capabilities: anyone holding the token may read that one board.
+ * WebSub callbacks are the other public surface: the per-feed token plus
+ * HMAC signature is the capability there (see timesupapi.websub).
  */
-private val PUBLIC_GET_ROUTES = listOf("/healthz", "/readyz", "/", "/boards/shared/**", "/reading/**")
+private val PUBLIC_GET_ROUTES = listOf(
+    "/healthz",
+    "/readyz",
+    "/",
+    "/boards/shared/**",
+    "/reading/**",
+    "/websub/callback/**",
+)
 
 /**
  * Whether springdoc publishes the API schema and UI. The truthy set matches
@@ -56,10 +67,10 @@ class SecurityConfig(private val env: Environment) {
             sessionManagement { sessionCreationPolicy = SessionCreationPolicy.STATELESS }
             authorizeHttpRequests {
                 PUBLIC_GET_ROUTES.forEach { authorize(HttpMethod.GET, it, permitAll) }
-                // Disabled usage stays indistinguishable from an unknown route.
-                val usageAuth: AuthorizationManager<in RequestAuthorizationContext> =
-                    if (usageRequiresAuth()) authenticated else permitAll
-                authorize(HttpMethod.POST, "/usage", usageAuth)
+                authorize(HttpMethod.POST, "/websub/callback/**", permitAll)
+                // Newsletter inbound: tokenized per-user capability (timesupapi.newsletter).
+                authorize(HttpMethod.POST, "/newsletter/inbound/**", permitAll)
+                permitUsage(usageRequiresAuth())
                 if (swaggerEnabledFromEnv(env)) {
                     swaggerDocPaths().forEach { authorize(HttpMethod.GET, it, permitAll) }
                 }
@@ -80,6 +91,13 @@ class SecurityConfig(private val env: Environment) {
 
     private fun usageRequiresAuth(): Boolean = env.getProperty("USAGE_ENABLED") == "1"
 
+    /** Disabled usage stays indistinguishable from an unknown route. */
+    private fun AuthorizeHttpRequestsDsl.permitUsage(requiresAuth: Boolean) {
+        val usageAuth: AuthorizationManager<in RequestAuthorizationContext> =
+            if (requiresAuth) authenticated else permitAll
+        authorize(HttpMethod.POST, "/usage", usageAuth)
+    }
+
     /** Doc paths, permitted only when springdoc is switched on. */
     private fun swaggerDocPaths(): List<String> =
         listOf("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**", "/webjars/**")
@@ -90,6 +108,16 @@ class SecurityConfig(private val env: Environment) {
             response.contentType = "application/json"
             response.writer.write("""{"error":"unauthorized"}""")
         }
+
+    /** StrictHttpFirewall rejects methods outside its allowlist with an empty 400; QUERY is a safe method we now use for body-carrying queries. */
+    @Bean
+    fun httpFirewall(): HttpFirewall {
+        val firewall = StrictHttpFirewall()
+        firewall.setAllowedHttpMethods(
+            setOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE", "QUERY"),
+        )
+        return firewall
+    }
 
     @Bean
     fun jwtDecoder(): JwtDecoder {

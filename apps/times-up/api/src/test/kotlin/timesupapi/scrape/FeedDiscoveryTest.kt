@@ -49,6 +49,28 @@ class FeedDiscoveryTest {
     }
 
     @Test
+    fun findsHFeedCandidateAlongsideAdvertised() {
+        val html = """<html><head><title>Notes</title>
+            <link rel="alternate" type="application/rss+xml" title="Main feed" href="/feed.xml"></head>
+            <body><div class="h-feed"><span class="p-name">Alice notes</span>
+            <article class="h-entry"><a href="/one">One</a></article></div></body></html>"""
+        val found = FeedDiscovery.candidates(Jsoup.parse(html, SITE), SITE)
+        val hFeed = found.first { it.type == "h-feed" }
+        assertEquals(SITE, hFeed.url)
+        assertEquals("microformats", hFeed.source)
+        assertEquals("Alice notes", hFeed.title)
+        assertEquals("rss", found.first().type)
+    }
+
+    @Test
+    fun hFeedTitleFallsBackToPageTitle() {
+        val html = """<html><head><title>Page Title</title></head><body>
+            <div class="h-feed"><article class="h-entry"><a href="/one">One</a></article></div></body></html>"""
+        val found = FeedDiscovery.candidates(Jsoup.parse(html, SITE), SITE)
+        assertEquals("Page Title", found.first { it.type == "h-feed" }.title)
+    }
+
+    @Test
     fun emptyPageHasNoFeeds() {
         assertTrue(FeedDiscovery.candidates(Jsoup.parse("<p>none</p>", SITE), SITE).isEmpty())
     }

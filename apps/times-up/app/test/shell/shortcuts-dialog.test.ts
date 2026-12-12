@@ -22,7 +22,8 @@ describe('help dialog', () => {
         expect(headings).to.include('Browser surfaces');
         expect(headings).to.include('Article list');
         expect(root?.textContent).to.include('by push on subscribed devices');
-        expect(root?.textContent).to.include('Closed tabs may not refresh');
+        expect(root?.textContent).to.include('Closed tabs refresh only on a push wake');
+        expect(root?.textContent).to.include('Add to Home Screen');
         expect(headings).to.include('Open article');
         expect(root?.querySelector('kbd')?.textContent).to.equal('All');
         expect(root?.querySelectorAll('.row').length).to.be.greaterThan(LIST_SHORTCUTS_HELP.length);

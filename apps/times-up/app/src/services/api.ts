@@ -6,8 +6,16 @@ export { libraryApi } from './api/boards/api-library';
 export { feedsApi } from './api/feeds/api-feeds';
 export { sourcesApi } from './api/feeds/api-sources';
 export { articlesApi } from './api/articles/api-articles';
+export { highlightsApi } from './api/highlights/api-highlights';
+export { discoverApi } from './api/discover/api-discover';
+export type { CreateHighlightInput, UpdateHighlightInput } from './api/highlights/api-highlights';
 export { readingPageApi } from './api/reading/api-reading-page';
-export type { PublishPageInput, PublishPageResult, PublishedPageMine } from './api/reading/api-reading-page';
+export type {
+    PublishPageInput,
+    PublishPageResult,
+    PublishedPageMine,
+    WeeklyPicksResult,
+} from './api/reading/api-reading-page';
 export { syncApi } from './api/system/api-sync';
 export { opmlApi } from './api/feeds/api-opml';
 export { savedApi } from './api/boards/api-saved';
@@ -25,6 +33,30 @@ export type { ArticlePageParams, ArticleStateUpdate } from './api/articles/api-a
 export type { FeedDuplicateFeedJson, FeedDuplicateGroupJson, FeedMergeJson } from './api/feeds/api-feeds';
 export type { FeedPreviewItemJson, FeedPreviewJson } from './api/feeds/api-sources';
 export type {
+    ActorResolveResult,
+    AtprotocolResolveResult,
+    RedditResolveResult,
+    YoutubeResolveResult,
+    NewsletterAddressResult,
+    NewsletterSenderResult,
+    ConnectorCapabilitiesResult,
+    SourceInfoResult,
+    AdminStorageResult,
+    AdminBackupObservation,
+    AdminBackupResult,
+    AdminDrillRun,
+    AdminJobActionResult,
+    AdminJobStatus,
+    AdminJobsResult,
+    AdminBulkRemovePreview,
+    AdminFeedOpsPage,
+    AdminFeedOpsRow,
+    AdminFeedSummary,
+    AdminPruneApplyResult,
+    AdminPrunePreviewResult,
+    SourcePolicyResult,
+    SourcePolicyUpdate,
+    ConnectorAuditResult,
     DiscoveredFeed,
     DiscoveryResult,
     ScrapeCandidate,

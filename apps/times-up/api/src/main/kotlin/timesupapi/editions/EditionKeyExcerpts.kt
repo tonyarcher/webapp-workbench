@@ -14,7 +14,7 @@ data class EditionKeyExcerptResult(val minute: List<EditionExcerptJson>, val sco
 
 /**
  * K1 Jev-scored excerpts. One narrow extractive judgment per candidate
- * ("key line worth surfacing?"), mapped back to verbatim corpus text; no
+ * ("key line worth surfacing?"), mapped back to verbatim library text; no
  * generated prose, no payload logging. Candidates come from the `five`-tier
  * excerpt set, so a pick is always link-parity safe. The same pass scores the
  * `five` tier and selects the minute. Null means unavailable; the caller

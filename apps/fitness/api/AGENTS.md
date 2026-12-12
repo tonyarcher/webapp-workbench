@@ -8,6 +8,7 @@ Do not put fitness tables in `user-api`. Do not add Node `pg` here.
 ## Rules
 
 - `@Entity` plus `JpaRepository` for tables. Do not write JDBC DAOs.
+- Prefer Jakarta EE APIs over Spring equivalents wherever a Jakarta analog exists; use Spring types only where no Jakarta analog exists (DI, scheduling, Security, Spring MVC) or Spring Data repositories, which sit on JPA.
 - `domain/` holds metric aliases, import collection, LTTB downsampling, and
   profile normalisation. It holds no entities and no Spring types.
 - **Without a Bearer token, requests fall back to a legacy local user id** so the

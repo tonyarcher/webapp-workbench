@@ -21,7 +21,7 @@ This document records shipped behavior. Open work is tracked in GitHub issues la
 
 | ID  | Shipped behavior                                                                                                         | Trace                                                                     |
 | --- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| K1  | Three briefing tiers (minute, five-minute, deep) assembled from cited corpus excerpts.                                   | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/143) |
+| K1  | Three briefing tiers (minute, five-minute, deep) assembled from cited library excerpts.                                  | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/143) |
 | K2  | Overnight deltas for new and growing topic clusters.                                                                     | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/144) |
 | K3  | Briefing sections drill down into source article rows.                                                                   | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/145) |
 | N1  | Extractive row highlights and why-this-row signals in the panel and detailed/headline lists.                             | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/146) |
@@ -99,6 +99,7 @@ This document records shipped behavior. Open work is tracked in GitHub issues la
 | S8  | Documented privacy and platform limits.                                                                                  | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/213) |
 | Q1  | Tiered body/excerpt storage, object offload, dynamic reads, purge controls, and restore drill.                           | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/214) |
 | Q2  | Privacy-preserving feature-usage counters and pruning.                                                                   | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/215) |
+| Q3  | Admin storage screen: pressure dashboard, dry-run prune actions with audit, runbook checklist.                           | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/508) |
 | Z   | In-app help, shortcut tables, and product documentation.                                                                 | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/216) |
 
 ## Partial features

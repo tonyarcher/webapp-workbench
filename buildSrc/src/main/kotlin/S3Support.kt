@@ -37,15 +37,17 @@ internal data class MetaProxy(val upstream: String, val apiPath: String, val use
 /**
  * Apps that read slide metadata through a gateway proxy, keyed by app id.
  *
- * TikTok's oEmbed stopped returning the author, title, and thumbnail, and its
- * player items API — the endpoint that still carries them — sends no CORS
- * header, so the browser cannot read it. The route is emitted into both the
- * gateway and the asset-origin server block, because both serve the app.
+ * TikTok's oEmbed stopped returning the author, title, and thumbnail. Its
+ * player items API carried them but now answers an empty 200, and neither it
+ * nor the watch page sends a CORS header, so the browser cannot read either.
+ * The gateway proxies the watch page, whose rehydration JSON still carries
+ * the fields. The route is emitted into both the gateway and the asset-origin
+ * server block, because both serve the app.
  */
 internal val S3_META_PROXY: Map<String, MetaProxy> = mapOf(
     "clipstack" to MetaProxy(
         upstream = "https://www.tiktok.com",
-        apiPath = "/player/api/v1/items?aid=1284&app_name=tiktok_web&device_platform=web_pc&item_ids=",
+        apiPath = "/@x/video/",
         userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
         referer = "https://www.tiktok.com/",
@@ -309,17 +311,19 @@ fun Project.s3Apps(env: Map<String, String>, only: Set<String>? = null): List<S3
  * One proxying `location` block: the match pattern, the upstream, the rewrite
  * that maps the public path onto it, and any `add_header` lines.
  */
-private fun proxyLocation(
+internal fun proxyLocation(
     match: String,
     varName: String,
     upstream: String,
     rewrite: String,
     headers: List<String>,
+    extra: List<String> = emptyList(),
 ): List<String> = buildList {
     add("    location $match {")
     add("        set \$$varName $upstream;")
     add("        rewrite $rewrite break;")
     add("        proxy_pass \$$varName;")
+    extra.forEach { add("        $it") }
     add("        proxy_http_version 1.1;")
     add("        proxy_set_header Host \$host;")
     add("        proxy_set_header X-Real-IP \$remote_addr;")
@@ -396,9 +400,16 @@ private fun metaProxyLocation(basePath: String, proxy: MetaProxy): List<String> 
     "        set \$upstream_meta ${proxy.upstream};",
     "        proxy_pass \$upstream_meta${proxy.apiPath}\$1;",
     "        proxy_ssl_server_name on;",
+    "        proxy_http_version 1.1;",
+    // The watch page's response headers (CSP and friends) exceed the default buffer.
+    "        proxy_buffers 16 32k;",
+    "        proxy_buffer_size 32k;",
+    "        proxy_busy_buffers_size 64k;",
+    "        proxy_set_header Host ${proxy.upstream.removePrefix("https://")};",
+    "        proxy_ssl_name ${proxy.upstream.removePrefix("https://")};",
     "        proxy_set_header User-Agent \"${proxy.userAgent}\";",
     "        proxy_set_header Referer \"${proxy.referer}\";",
-    "        proxy_set_header Accept \"application/json\";",
+    "        proxy_set_header Accept \"text/html,application/json\";",
     "        proxy_set_header X-Request-ID \$request_id;",
     "        add_header Cache-Control \"public, max-age=3600\";",
     "        add_header X-Content-Type-Options \"nosniff\" always;",

@@ -2,20 +2,21 @@
 // app-icon badge toggle, and the existing notification controls.
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import '../../src/web-components/settings-general/settings-general';
-import type { SettingsGeneral } from '../../src/web-components/settings-general/settings-general';
+import '../../src/web-components/settings/general-view';
+import type { GeneralView } from '../../src/web-components/settings/general-view';
 import { badgeEnabled, saveBadgeEnabled } from '../../src/services/alerts/app-badge';
 import { captureInstallPrompt } from '../../src/services/platform/pwa-install';
+import { installHintText } from '../../src/web-components/settings/notifications';
 
 captureInstallPrompt();
 
-function section(el: SettingsGeneral): HTMLElement {
+function section(el: GeneralView): HTMLElement {
     const root = el.shadowRoot?.querySelector<HTMLElement>('[data-setting="notifications"]');
     if (!root) throw new Error('Browser surfaces section missing');
     return root;
 }
 
-function badgeToggle(el: SettingsGeneral): HTMLInputElement {
+function badgeToggle(el: GeneralView): HTMLInputElement {
     const input = [...section(el).querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((candidate) =>
         candidate.parentElement?.textContent?.includes('app icon'),
     );
@@ -23,15 +24,15 @@ function badgeToggle(el: SettingsGeneral): HTMLInputElement {
     return input;
 }
 
-async function mount(): Promise<SettingsGeneral> {
-    const el = document.createElement('settings-general') as SettingsGeneral;
+async function mount(): Promise<GeneralView> {
+    const el = document.createElement('general-view') as GeneralView;
     document.body.append(el);
     await el.updateComplete;
     return el;
 }
 
 describe('settings browser surfaces', () => {
-    let el: SettingsGeneral | undefined;
+    let el: GeneralView | undefined;
 
     beforeEach(() => {
         saveBadgeEnabled(true);
@@ -90,5 +91,29 @@ describe('settings browser surfaces', () => {
             (button) => button.textContent,
         );
         expect(labels.some((label) => label?.includes('Install Times Up'))).to.equal(false);
+    });
+});
+function stubUserAgent(agent: string): void {
+    Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => agent });
+}
+
+describe('manual install hint', () => {
+    const originalUserAgent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
+
+    afterEach(() => {
+        if (originalUserAgent) {
+            Object.defineProperty(navigator, 'userAgent', originalUserAgent);
+        } else {
+            delete (navigator as { userAgent?: unknown }).userAgent;
+        }
+    });
+    it('gives iOS home-screen steps on iPhone Safari', () => {
+        stubUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15');
+        expect(installHintText()).to.include('Add to Home Screen');
+    });
+
+    it('points desktop browsers at the address-bar install icon', () => {
+        stubUserAgent('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0');
+        expect(installHintText()).to.include('install icon in the address bar');
     });
 });

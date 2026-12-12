@@ -1,8 +1,8 @@
 package timesupapi.interests
-
 import org.springframework.beans.factory.DisposableBean
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import timesupapi.jobs.runJob
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -18,6 +18,7 @@ class InterestImportJob(
     private val processor: InterestImportProcessor,
     private val batches: ImportBatchService,
     private val actionLog: InterestActionLogService,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
 ) : DisposableBean {
     internal var worker = Executors.newSingleThreadExecutor()
     private val queued = ConcurrentHashMap.newKeySet<UUID>()
@@ -27,8 +28,10 @@ class InterestImportJob(
 
     @Scheduled(fixedDelay = RESUME_TICK_MS)
     fun resume() {
-        if (stopped) return
-        repo.findByStateOrderByCreatedAtAsc("running").forEach { batch -> batch.id?.let(::enqueue) }
+        recorder.runJob("interest-import") {
+            if (stopped) return@runJob
+            repo.findByStateOrderByCreatedAtAsc("running").forEach { batch -> batch.id?.let(::enqueue) }
+        }
     }
 
     fun enqueue(batchId: UUID) {

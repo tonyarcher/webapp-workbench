@@ -33,7 +33,7 @@ class CoverageGuard {
                 dropped++
             }
         }
-        val gapNote = if (dropped > 0) "$dropped items held back for source diversity" else null
+        val gapNote = if (dropped > 0) "$dropped items held back for coverage" else null
         return GuardResult(kept, dropped, gapNote)
     }
 

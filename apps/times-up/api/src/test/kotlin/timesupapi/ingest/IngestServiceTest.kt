@@ -1,21 +1,26 @@
 package timesupapi.ingest
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import timesupapi.activitypub.ActivityPubIngestService
 import timesupapi.articles.ArticleEntity
 import timesupapi.articles.ArticleMaintenanceRepo
 import timesupapi.articles.ArticleRepo
 import timesupapi.articles.makeArticleId
 import timesupapi.feeds.FeedEntity
 import timesupapi.feeds.FeedRepo
+import timesupapi.feeds.ParsedItem
 import timesupapi.fetch.FeedFetcher
 import timesupapi.fetch.PageFetcher
 import timesupapi.platform.MAX_ARTICLES_PER_FEED
+import timesupapi.reddit.RedditIngestService
 import timesupapi.scrape.SemanticListExtractor
 import timesupapi.storage.BodyStore
 import timesupapi.storage.GzipTextCodec
@@ -53,8 +58,24 @@ class IngestServiceTest {
     private val fetcher: FeedFetcher = mock()
     private val pages: PageFetcher = mock()
     private val bodyStore: BodyStore = mock()
+    private val activity: ActivityPubIngestService = mock()
+    private val reddit: RedditIngestService = mock()
+    private val mirror: timesupapi.silo.SiloMirror = mock()
     private val ingest = IngestService(
-        feeds, articles, maintenance, sync, pending, fetcher, pages, bodyStore, testTransactionTemplate(),
+        feeds,
+        articles,
+        maintenance,
+        sync,
+        pending,
+        fetcher,
+        pages,
+        bodyStore,
+        testTransactionTemplate(),
+        mock(),
+        activity,
+        mock(),
+        reddit,
+        mirror,
     )
 
     private val rss = """
@@ -62,6 +83,34 @@ class IngestServiceTest {
         <item><title>x</title><link>https://example.com/x</link></item>
         </channel></rss>
     """.trimIndent()
+
+    @Test
+    fun redditFeedDelegatesToRedditIngest() {
+        val feed =
+            FeedEntity(
+                id = UUID.randomUUID(),
+                xmlUrl = "https://www.reddit.com/r/programming/hot.json?raw_json=1",
+                sourceKind = "reddit",
+            )
+        whenever(feeds.findById(feed.id!!)).thenReturn(java.util.Optional.of(feed))
+        ingest.fetchAndIngest(feed.id!!)
+        verify(reddit).ingest(feed)
+        verify(fetcher, never()).fetch(any(), any(), any())
+    }
+
+    @Test
+    fun activityPubFeedDelegatesToActivityIngest() {
+        val feed =
+            FeedEntity(
+                id = UUID.randomUUID(),
+                xmlUrl = "https://example.social/users/alice",
+                sourceKind = "activitypub",
+            )
+        whenever(feeds.findById(feed.id!!)).thenReturn(java.util.Optional.of(feed))
+        ingest.fetchAndIngest(feed.id!!)
+        verify(activity).ingest(feed)
+        verify(fetcher, never()).fetch(any(), any(), any())
+    }
 
     @Test
     fun newArticleStoresFeedBodyWithoutPageFetch() {
@@ -259,6 +308,32 @@ class IngestServiceTest {
     }
 
     @Test
+    fun ingestMirrorsSavedArticlesToSilo() {
+        val feed = FeedEntity(id = UUID.randomUUID(), xmlUrl = "https://example.com/rss", title = "t")
+        val xml = "<rss version=\"2.0\"><channel><title>t</title>" +
+            "<item><title>Story</title><link>https://example.com/one</link><guid>g1</guid></item></channel></rss>"
+        whenever(articles.save(any<ArticleEntity>())).thenAnswer { it.getArgument(0) }
+        whenever(articles.findByFeedIdAndGuid(any(), any())).thenReturn(null)
+        ingest.ingestXml(feed, xml)
+        val captor = argumentCaptor<List<ArticleEntity>>()
+        verify(mirror).mirror(eq(feed), captor.capture())
+        assertEquals(1, captor.firstValue.size)
+        assertEquals("Story", captor.firstValue.first().title)
+    }
+
+    @Test
+    fun mirrorFailureNeverFailsIngest() {
+        val feed = FeedEntity(id = UUID.randomUUID(), xmlUrl = "https://example.com/rss", title = "t")
+        val xml = "<rss version=\"2.0\"><channel><title>t</title>" +
+            "<item><title>Story</title><link>https://example.com/one</link><guid>g1</guid></item></channel></rss>"
+        whenever(articles.save(any<ArticleEntity>())).thenAnswer { it.getArgument(0) }
+        whenever(articles.findByFeedIdAndGuid(any(), any())).thenReturn(null)
+        whenever(mirror.mirror(any(), any())).thenThrow(IllegalStateException("silo down"))
+        ingest.ingestXml(feed, xml)
+        verify(articles).save(any<ArticleEntity>())
+    }
+
+    @Test
     fun ingestsJsonFeedText() {
         val feed = FeedEntity(id = UUID.randomUUID(), xmlUrl = "https://example.com/feed.json", title = "t")
         val json = """
@@ -294,6 +369,17 @@ class IngestServiceTest {
         assertEquals("https://example.com/one", captor.allValues[0].link)
         verify(sync).saveOk(feed.id!!, null, null)
         assertTrue(feed.lastScrapeAt != null)
+    }
+
+    @Test
+    fun retryAfterResultRecordsFlooredError() {
+        val feed = FeedEntity(id = UUID.randomUUID(), xmlUrl = "https://example.com/rss", title = "t")
+        whenever(feeds.findById(feed.id!!)).thenReturn(java.util.Optional.of(feed))
+        whenever(sync.meta(feed.id!!)).thenReturn(null to null)
+        whenever(fetcher.fetch(any(), anyOrNull(), anyOrNull()))
+            .thenReturn(timesupapi.fetch.FetchResult(429, retryAfterSeconds = 120L))
+        ingest.fetchAndIngest(feed.id!!)
+        verify(sync).saveError(feed.id!!, "HTTP 429", 120L)
     }
 
     @Test
@@ -340,6 +426,11 @@ class IngestServiceTest {
         pages,
         bodyStore,
         testTransactionTemplate(),
+        mock(),
+        mock(),
+        mock(),
+        mock(),
+        mock(),
     )
 
     private fun watchedFeed() = FeedEntity(
@@ -349,6 +440,52 @@ class IngestServiceTest {
         sourceKind = "scrape",
         pageUrl = PAGE_URL,
     )
+
+    @Test
+    fun clientItemsRunTheScrapeSavePipeline() {
+        val feed = watchedFeed().apply { sourceKind = "browser" }
+        whenever(articles.save(any<ArticleEntity>())).thenAnswer { it.getArgument(0) }
+        val now = System.currentTimeMillis()
+        val items = listOf(
+            ParsedItem(guid = "g1", title = "One", published = now, link = "https://example.com/one"),
+            ParsedItem(guid = "g2", title = "Two", published = now, link = "https://example.com/two"),
+        )
+
+        val saved = ingest.ingestClientItems(feed, items)
+
+        assertEquals(2, saved)
+        val captor = argumentCaptor<ArticleEntity>()
+        verify(articles, times(2)).save(captor.capture())
+        assertEquals("scrape", captor.allValues[0].sourceKind)
+        assertEquals("scrape", captor.allValues[0].fetchMode)
+        verify(sync).saveOk(feed.id!!, null, null)
+        assertTrue(feed.lastScrapeAt != null)
+    }
+
+    @Test
+    fun clientItemsWithNoItemsIsRecorded() {
+        val feed = watchedFeed().apply { sourceKind = "browser" }
+
+        val saved = ingest.ingestClientItems(feed, emptyList())
+
+        assertEquals(0, saved)
+        verify(sync).saveError(feed.id!!, "No articles from browser render")
+        verify(articles, never()).save(any<ArticleEntity>())
+    }
+
+    @Test
+    fun browserFeedFallsBackToServerScrapeFetch() {
+        val feed = watchedFeed().apply { sourceKind = "browser" }
+        whenever(feeds.findById(feed.id!!)).thenReturn(java.util.Optional.of(feed))
+        whenever(pages.fetchHtml(PAGE_URL)).thenReturn(PAGE_HTML)
+        whenever(articles.save(any<ArticleEntity>())).thenAnswer { it.getArgument(0) }
+
+        ingest.fetchAndIngest(feed.id!!)
+
+        verify(pages).fetchHtml(PAGE_URL)
+        verify(fetcher, never()).fetch(any(), any(), any())
+        verify(sync).saveOk(feed.id!!, null, null)
+    }
 
     @Test
     fun popularityRefreshStaysOnIngestedFeed() {

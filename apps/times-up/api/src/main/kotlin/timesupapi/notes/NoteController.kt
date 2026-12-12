@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
+import timesupapi.articles.ArticleRepo
 import timesupapi.feeds.OkBody
 import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
@@ -21,7 +22,11 @@ private const val LIST_LIMIT = 500
  * empty body deletes the note.
  */
 @RestController
-class NoteController(private val user: IdentityUser, private val notes: UserNoteRepo) {
+class NoteController(
+    private val user: IdentityUser,
+    private val notes: UserNoteRepo,
+    private val articles: ArticleRepo,
+) {
     @GetMapping("/notes", headers = ["X-Api-Version=1"])
     fun list(): UserNoteListJson = UserNoteListJson(
         notes.findByUserIdOrderByUpdatedAtDesc(user.id, PageRequest.of(0, LIST_LIMIT)).map { it.toJson() },
@@ -45,6 +50,9 @@ class NoteController(private val user: IdentityUser, private val notes: UserNote
         if (text.isBlank()) {
             notes.findByUserIdAndArticleId(user.id, id)?.let { notes.delete(it) }
             return UserNoteJson(id, "", 0)
+        }
+        if (!articles.existsById(id)) {
+            throw ApiException(HttpStatus.NOT_FOUND, "article not found")
         }
         val row = existing ?: UserNoteEntity(userId = user.id, articleId = id)
         row.body = text

@@ -77,7 +77,16 @@ test('narrow layout gives the reader the full width', async ({ page }) => {
 
     // The sidebar expands as an overlay when hovered, without pushing main.
     await page.locator('source-list').hover();
-    await page.waitForTimeout(RESIZE_SETTLE_DELAY_MS);
+    await expect
+        .poll(
+            () =>
+                page.locator('app-shell').evaluate((shell) => {
+                    const root = shell.shadowRoot!;
+                    return root.querySelector('source-list')!.getBoundingClientRect().width;
+                }),
+            { timeout: RESIZE_SETTLE_DELAY_MS },
+        )
+        .toBeGreaterThan(EXPANDED_SIDEBAR_MIN_WIDTH);
     const hovered = await page.locator('app-shell').evaluate((shell) => {
         const root = shell.shadowRoot!;
         return {

@@ -1,8 +1,8 @@
 package timesupapi.interests
-
 import org.springframework.beans.factory.DisposableBean
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import timesupapi.jobs.runJob
 import java.time.Clock
 import java.time.Instant
 import java.util.concurrent.ExecutorService
@@ -27,6 +27,7 @@ class ResolutionJob(
     private val flags: InterestFlagsService,
     private val batches: ImportBatchService,
     private val actionLog: InterestActionLogService,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
 ) : DisposableBean {
     internal var clock: Clock = Clock.systemUTC()
     internal var batchSize: Int = resolutionJobEnvInt("SOURCE_RESOLUTION_BATCH", DEFAULT_BATCH).coerceAtLeast(1)
@@ -46,7 +47,7 @@ class ResolutionJob(
         try {
             worker.execute {
                 try {
-                    tick()
+                    recorder.runJob("resolution") { tick() }
                 } finally {
                     queued.set(false)
                 }

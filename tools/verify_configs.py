@@ -1,8 +1,10 @@
-"""Config-file validation helpers: JSONC stripping, oxlint config checks."""
+"""Config-file validation helpers: JSONC stripping, oxlint config checks,
+the no-test-sleep freeze check, and the return-html baseline ratchet."""
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 JSONC = (".oxlintrc.json", ".oxlintrc.jsonc")
@@ -32,6 +34,135 @@ def overlong(files: list[Path], limit: int = MAX_FILE_LINES) -> list[tuple[str, 
         if path.suffix.lower() in SOURCE_SUFFIXES
     ]
     return sorted((x for x in tall if x[1] > limit), key=lambda x: -x[1])
+
+
+RETURN_HTML_BASELINE = Path("tools/return_html_baseline.json")
+RETURN_HTML_PATTERN = re.compile(r"return\s+html\b")
+RETURN_HTML_SUFFIXES = frozenset({".ts", ".tsx"})
+
+
+def load_return_html_baseline(root: Path) -> dict[str, int]:
+    """Per-file `return html` allowances; a missing baseline allows none.
+
+    Raises ValueError/TypeError on a malformed baseline (not a JSON
+    object of non-negative integer counts) so callers can fail cleanly.
+    """
+    path = root / RETURN_HTML_BASELINE
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"cannot read return-html baseline {path}: {error}") from error
+    if not isinstance(data, dict):
+        raise TypeError(f"return-html baseline {path} must be a JSON object")
+    baseline: dict[str, int] = {}
+    for key, value in data.items():
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise TypeError(
+                f"return-html baseline {path}: count for {key!r} must be an integer"
+            )
+        if value < 0:
+            raise ValueError(
+                f"return-html baseline {path}: count for {key!r} must be non-negative"
+            )
+        baseline[str(key)] = value
+    return baseline
+
+
+def return_html_violations(
+    root: Path, files: list[Path], baseline: dict[str, int]
+) -> list[tuple[str, int, int]]:
+    """Files whose `return html` count differs from their baseline.
+
+    The rule in AGENTS.md (build the result in a named local, then return
+    the variable) is ratcheted, not banned outright: existing counts are
+    baselined in tools/return_html_baseline.json and may only shrink.
+    Both directions fail: count above allowance is new debt, allowance
+    above count is a stale baseline that must shrink in the same change
+    (otherwise raising an allowance would pass silently). Counts are
+    pattern matches, comments included, so the checker and the baseline
+    always agree. Returns (relative path, count, allowance).
+    """
+    resolved_root = root.resolve()
+    violations: list[tuple[str, int, int]] = []
+    for path in files:
+        if path.suffix.lower() not in RETURN_HTML_SUFFIXES:
+            continue
+        try:
+            relative = path.resolve().relative_to(resolved_root).as_posix()
+        except ValueError:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        count = len(RETURN_HTML_PATTERN.findall(text))
+        allowed = baseline.get(relative, 0)
+        if count != allowed:
+            violations.append((relative, count, allowed))
+    # Baseline entries for files that no longer exist are dead weight:
+    # flag them in any run (existence is scope-independent), unlike the
+    # per-file counts above which only the scanned files can judge.
+    scanned = {
+        path.resolve().relative_to(resolved_root).as_posix()
+        for path in files
+        if path.suffix.lower() in RETURN_HTML_SUFFIXES
+        and path.resolve().is_relative_to(resolved_root)
+    }
+    for relative, allowed in baseline.items():
+        if relative not in scanned and not (root / relative).is_file():
+            violations.append((relative, 0, allowed))
+    return sorted(violations)
+
+
+_TS_SLEEP = re.compile(r"waitForTimeout\s*\(|await\s+sleep\s*\(")
+TEST_SLEEP_PATTERNS: dict[str, re.Pattern[str]] = {
+    ".kt": re.compile(r"Thread\.sleep\s*\("),
+    ".java": re.compile(r"Thread\.sleep\s*\("),
+    ".ts": _TS_SLEEP,
+    ".tsx": _TS_SLEEP,
+    ".js": _TS_SLEEP,
+    ".mjs": _TS_SLEEP,
+    ".cjs": _TS_SLEEP,
+    ".py": re.compile(r"time\.sleep\s*\("),
+}
+
+
+def _is_test_path(relative: str) -> bool:
+    lowered = relative.lower()
+    parts = lowered.split("/")
+    name = parts[-1]
+    return (
+        any(part in ("test", "tests", "e2e") for part in parts)
+        or ".test." in name
+        or ".spec." in name
+        or name.endswith(("test.kt", "tests.kt", "_test.py"))
+        or name.startswith("test_")
+    )
+
+
+def test_sleep_violations(root: Path, files: list[Path]) -> list[tuple[str, int]]:
+    """Sleep calls in test files: frozen at zero (issue #552 follow-up).
+
+    Sleeps make suites slow and flaky; tests must wait on events, latches,
+    or conditions instead. Main-source sleeps are not judged here. Returns
+    (relative path, count) sorted by path.
+    """
+    resolved_root = root.resolve()
+    violations: list[tuple[str, int]] = []
+    for path in files:
+        pattern = TEST_SLEEP_PATTERNS.get(path.suffix.lower())
+        if pattern is None:
+            continue
+        try:
+            relative = path.resolve().relative_to(resolved_root).as_posix()
+        except ValueError:
+            continue
+        if not _is_test_path(relative):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        count = len(pattern.findall(text))
+        if count:
+            violations.append((relative, count))
+    return sorted(violations)
 
 
 MAX_FILES_PER_FOLDER = 10

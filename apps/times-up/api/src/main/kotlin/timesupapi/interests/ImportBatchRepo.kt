@@ -7,4 +7,6 @@ interface ImportBatchRepo : JpaRepository<ImportBatchEntity, UUID> {
     fun findByUserIdOrderByCreatedAtDesc(userId: UUID): List<ImportBatchEntity>
     fun findByUserIdAndFingerprint(userId: UUID, fingerprint: String): ImportBatchEntity?
     fun findByStateOrderByCreatedAtAsc(state: String): List<ImportBatchEntity>
+
+    fun countByUserIdAndCreatedAtAfter(userId: UUID, after: java.time.Instant): Long
 }

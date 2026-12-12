@@ -124,7 +124,7 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
 }
 
 detekt {
-    config.setFrom(files("detekt.yml"))
+    config.setFrom(files("$rootDir/detekt.yml"))
     buildUponDefaultConfig = true
 }
 
@@ -163,22 +163,12 @@ val jacocoExcludes = listOf(
     "timesupapi/interests/ResolutionCacheEntity*",
     // CandidateService runs feed discovery; tracked as follow-up for R4.
     "timesupapi/interests/CandidateService*",
-    // TopicSensorService needs feed/subscription slice tests; tracked as follow-up for R5.
-    "timesupapi/interests/TopicSensorService*",
     // InterestMatcher needs a topic-repo slice test; tracked as follow-up for R6.
     "timesupapi/interests/InterestMatcher*",
-    // ImportanceService wraps AiService; tracked as follow-up for R7.
-    "timesupapi/interests/ImportanceService*",
     // PromotionLaneService orchestrates matcher + importance; tracked as follow-up for R8.
     "timesupapi/interests/PromotionLaneService*",
     // InterestFeedbackService needs a repo slice test; tracked as follow-up for R10.
     "timesupapi/interests/InterestFeedbackService*",
-    // CoverageGuard is pure logic; tracked as follow-up for R11.
-    "timesupapi/interests/CoverageGuard*",
-    // CanonicalResolver needs network tests; tracked as follow-up for R12.
-    "timesupapi/interests/CanonicalResolver*",
-    // CorroborationBoost is pure logic; tracked as follow-up for R13.
-    "timesupapi/interests/CorroborationBoost*",
     // McpToolDispatcher needs a principal slice test; tracked as follow-up for R17.
     "timesupapi/mcp/McpToolDispatcher*",
     // InterestFlagsService reads env; tracked as follow-up for R18.

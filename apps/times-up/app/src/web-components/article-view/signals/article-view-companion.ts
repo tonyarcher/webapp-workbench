@@ -25,7 +25,7 @@ export interface CompanionHost {
 }
 
 /**
- * Reading companion section: related rows from the reader's own corpus via
+ * Reading companion section: related rows from the reader's own library via
  * the ask pipeline. Every item cites its source row; opening one loads that
  * exact article. Correction badges reuse the conservative L5 detector.
  */

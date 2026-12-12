@@ -3,12 +3,17 @@ import jakarta.annotation.PreDestroy
 import org.springframework.dao.DataAccessException
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import timesupapi.jobs.runJob
 import timesupapi.platform.log.log
 import java.time.Instant
 
 /** Periodic delivery pass over readers with at least one subscription. */
 @Component
-class PushScheduler(private val subscriptions: PushSubscriptionRepo, private val dispatcher: PushDispatcher) {
+class PushScheduler(
+    private val subscriptions: PushSubscriptionRepo,
+    private val dispatcher: PushDispatcher,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
+) {
     @Volatile private var stopped = false
 
     @PreDestroy
@@ -17,7 +22,9 @@ class PushScheduler(private val subscriptions: PushSubscriptionRepo, private val
     }
 
     @Scheduled(fixedDelayString = "\${PUSH_TICK_MS:300000}")
-    fun tick() = tick(Instant.now())
+    fun tick() {
+        recorder.runJob("push-dispatch") { tick(Instant.now()) }
+    }
 
     internal fun tick(now: Instant) {
         if (stopped) return

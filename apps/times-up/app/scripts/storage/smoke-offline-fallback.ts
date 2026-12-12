@@ -1,10 +1,10 @@
-// Offline corpus fallback (H1): local search and list paging over the
-// IndexedDB corpus when the network page load fails.
+// Offline library fallback (H1): local search and list paging over the
+// IndexedDB library when the network page load fails.
 import 'fake-indexeddb/auto';
 import { putFeed, putFolder, setArticleRead } from '../../src/db/db';
 import { getAllArticles } from '../../src/db/db-query';
 import { ingestFeed } from '../../src/services/syncing/sync';
-import { searchLocalCorpus } from '../../src/services/storage/offline-search';
+import { searchLocalLibrary } from '../../src/services/storage/offline-search';
 import { loadLocalFallback } from '../../src/web-components/article-list/loading/article-list-offline';
 import type { LoadingHost } from '../../src/web-components/article-list/loading/article-list-loading';
 import type { Feed, ParsedFeed } from '../../src/packages/core/types';
@@ -12,7 +12,7 @@ import { assert, resetDb } from '../db/db-smoke-helpers';
 
 const MARKED_READ_COUNT = 84;
 const READ_MARK_STEP = 3;
-const CORPUS_ARTICLE_COUNT = 250;
+const LIBRARY_ARTICLE_COUNT = 250;
 const THREE_PAGE_ITEM_COUNT = 300;
 const TWO_PAGE_ITEM_COUNT = 200;
 const FIRST_PAGE_ITEM_COUNT = 100;
@@ -84,8 +84,8 @@ try {
     await ingestFeed(feedA, parsedItems('a', FEED_A_ITEM_COUNT, base), feedA, false);
     await ingestFeed(feedB, parsedItems('b', FEED_B_ITEM_COUNT, base - FEED_B_TIME_OFFSET_MS), feedB, false);
 
-    const hits = await searchLocalCorpus('budgetterm');
-    assert(hits.length === 60, 'offline search finds corpus matches without network');
+    const hits = await searchLocalLibrary('budgetterm');
+    assert(hits.length === 60, 'offline search finds library matches without network');
     assert(
         hits.every((a) => a.title.includes('Budgetterm')),
         'offline search only returns matches',
@@ -98,8 +98,8 @@ try {
     assert(await loadLocalFallback(allHost), 'all-view fallback loads a second page');
     assert(allHost.items.length === TWO_PAGE_ITEM_COUNT, 'all-view fallback pages append by offset');
     assert(await loadLocalFallback(allHost), 'all-view fallback loads the final page');
-    assert(allHost.items.length === THREE_PAGE_ITEM_COUNT, 'all-view fallback covers the whole corpus');
-    assert(!allHost.hasMoreSingle, 'all-view fallback ends at corpus end');
+    assert(allHost.items.length === THREE_PAGE_ITEM_COUNT, 'all-view fallback covers the whole library');
+    assert(!allHost.hasMoreSingle, 'all-view fallback ends at library end');
 
     const folderHost = fakeHost({ view: { kind: 'folder', id: 'folder-1' } });
     assert(await loadLocalFallback(folderHost), 'folder fallback loads');
@@ -108,7 +108,7 @@ try {
         'folder fallback only includes folder feeds',
     );
 
-    for (let i = 0; i < CORPUS_ARTICLE_COUNT; i += READ_MARK_STEP) {
+    for (let i = 0; i < LIBRARY_ARTICLE_COUNT; i += READ_MARK_STEP) {
         await setArticleRead(`feed-off-a:a-${i}`, 1);
     }
     const unreadHost = fakeHost({ unreadOnly: true, pageSize: 1000 });
@@ -119,11 +119,11 @@ try {
     );
     assert(unreadHost.items.length > 0, 'unread-only fallback returns unread items');
     const markedRead = (await getAllArticles()).filter((a) => a.read !== 0).length;
-    assert(markedRead === MARKED_READ_COUNT, 'smoke setup actually marked corpus articles read');
+    assert(markedRead === MARKED_READ_COUNT, 'smoke setup actually marked library articles read');
 
     const searchHost = fakeHost({ view: { kind: 'search', q: 'budgetterm' }, pageSize: 100 });
     assert(await loadLocalFallback(searchHost), 'search fallback loads');
-    assert(searchHost.items.length === 60, 'search fallback returns corpus matches');
+    assert(searchHost.items.length === 60, 'search fallback returns library matches');
     assert(!searchHost.hasMoreSingle, 'search fallback ends at match end');
     // Worker background payload drain: only new articles are stored.
     const { drainBackgroundUnread } = await import('../../src/services/syncing/background-sync');
@@ -183,7 +183,7 @@ try {
         );
         const added = await drainBackgroundUnread();
         assert(added === 1, 'background drain stores only new articles');
-        const stored = await searchLocalCorpus('Background new');
+        const stored = await searchLocalLibrary('Background new');
         assert(
             stored.some((a) => a.id === 'feed-off-a:bg-new'),
             'drained article is searchable offline',

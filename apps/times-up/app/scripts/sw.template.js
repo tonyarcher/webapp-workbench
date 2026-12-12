@@ -190,6 +190,16 @@ async function cacheArticleImages(items, cache) {
  * to drain into IndexedDB on next open. Best-effort; page sync stays the
  * source of truth.
  */
+/** Push-wake fetch only with no open tab; an open tab owns sync (see handleBackgroundSync). */
+async function fetchWhenClosed() {
+    try {
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        if (!windows.length) await backgroundFetchUnread();
+    } catch {
+        // Best-effort only; the foreground loop remains authoritative.
+    }
+}
+
 async function backgroundFetchUnread() {
     try {
         const authCache = await caches.open(BG_AUTH_CACHE);
@@ -259,7 +269,22 @@ self.addEventListener('push', (event) => {
     const body = typeof payload.body === 'string' ? payload.body : '';
     const tag = typeof payload.tag === 'string' ? payload.tag : 'times-up-push';
     const icon = new URL('icon-192.png', self.registration.scope).href;
-    event.waitUntil(self.registration.showNotification(title, { body, tag, data: { route }, icon, badge: icon }));
+    // Same Open/Dismiss actions locally shown notifications carry; a browser
+    // without action support ignores them and the body click still routes.
+    const actions = [
+        { action: 'open', title: 'Open' },
+        { action: 'dismiss', title: 'Dismiss' },
+    ];
+    // S6: a push wake is also the best closed-tab refresh chance — the
+    // stashed access token is usually expired by periodic-sync time, but a
+    // push often arrives soon after a session, while it may still be fresh.
+    // backgroundFetchUnread is token-gated internally and never throws.
+    event.waitUntil(
+        Promise.allSettled([
+            self.registration.showNotification(title, { body, tag, data: { route }, icon, badge: icon, actions }),
+            fetchWhenClosed(),
+        ]),
+    );
 });
 
 self.addEventListener('notificationclick', (event) => {
@@ -289,3 +314,8 @@ self.addEventListener('notificationclick', (event) => {
         })(),
     );
 });
+
+// Dismissal needs no server acknowledgement: payloads are count-only and
+// nothing is recorded per notification. The handler exists so the close
+// event has a defined path if per-notification reporting is ever added.
+self.addEventListener('notificationclose', () => {});

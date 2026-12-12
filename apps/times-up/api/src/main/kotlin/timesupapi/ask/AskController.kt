@@ -1,8 +1,9 @@
 package timesupapi.ask
 
 import org.springframework.http.HttpStatus
-import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestMethod
 import org.springframework.web.bind.annotation.RestController
 import timesupapi.articles.ArticleScope
 import timesupapi.articles.parseArticleScope
@@ -33,7 +34,7 @@ data class AskResponse(val question: String, val results: List<AskResult>)
 
 @RestController
 class AskController(private val user: IdentityUser, private val service: AskService) {
-    @PostMapping("/ask", headers = ["X-Api-Version=1"])
+    @RequestMapping("/ask", method = [RequestMethod.QUERY, RequestMethod.POST], headers = ["X-Api-Version=1"])
     fun ask(@RequestBody body: AskRequest): AskResponse {
         val q = body.question.trim()
         if (q.isEmpty()) throw ApiException(HttpStatus.BAD_REQUEST, "question required")

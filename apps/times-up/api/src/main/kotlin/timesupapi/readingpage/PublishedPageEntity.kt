@@ -21,7 +21,7 @@ class PublishedPageEntity(
     var title: String = "",
     var html: String = "",
     @Column(name = "board_id")
-    var boardId: String? = null,
+    var boardId: UUID? = null,
     /** SHA-256 of the share token; the raw token only exists in the owner's link. */
     @Column(name = "token_hash", nullable = false)
     var tokenHash: String = "",

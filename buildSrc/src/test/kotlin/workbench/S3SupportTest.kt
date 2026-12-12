@@ -44,8 +44,15 @@ class S3SupportTest {
             // Digits-only capture: the route is one upstream path, never an open proxy.
             assertTrue(block.contains("location ~ \"^/clipstack/meta/([0-9]{6,32})\$\" {"), block)
             assertTrue(block.contains("set \$upstream_meta https://www.tiktok.com;"), block)
-            assertTrue(block.contains("item_ids=\$1;"), block)
+            assertTrue(block.contains("proxy_pass \$upstream_meta/@x/video/\$1;"), block)
             assertTrue(block.contains("proxy_ssl_server_name on;"), block)
+            // Variable proxy_pass sends no usable Host/SNI by itself; TikTok's edge 502s without them.
+            assertTrue(block.contains("proxy_set_header Host www.tiktok.com;"), block)
+            assertTrue(block.contains("proxy_ssl_name www.tiktok.com;"), block)
+            assertTrue(block.contains("proxy_http_version 1.1;"), block)
+            assertTrue(block.contains("proxy_buffer_size 32k;"), block)
+            assertTrue(block.contains("proxy_buffers 16 32k;"), block)
+            assertTrue(block.contains("proxy_busy_buffers_size 64k;"), block)
         }
     }
 

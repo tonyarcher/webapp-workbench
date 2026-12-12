@@ -14,6 +14,8 @@ export interface ArticleViewToolbarHost {
     overflowOpen: boolean;
     speedReadOpen: boolean;
     similarOpen: boolean;
+    similarFeedsOpen: boolean;
+    openSimilarFeeds(): void;
     openSimilar(): void;
     emitClose: () => void;
     onStar(): Promise<void>;

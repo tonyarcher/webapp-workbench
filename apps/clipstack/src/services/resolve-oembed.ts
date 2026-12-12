@@ -6,16 +6,22 @@ export interface OEmbedInfo {
     title?: string;
     pageUrl?: string;
     thumbnailUrl?: string;
+    /** Posted date (`YYYY-MM-DD`) from the source's create time, when present. */
+    postedDate?: string;
 }
 
 /**
  * TikTok's oEmbed endpoint accepts a dummy `/@x/video/{id}` cite and now
  * returns only the iframe html: `author_unique_id`, `author_name`, `title`,
  * and `thumbnail_url` are gone, so a null result is the common case. The
- * player's own items API still carries them, but it sends no CORS header, so
- * the gateway proxies it under the app's base path (`meta/<id>`).
+ * player's items API carried them but now answers an empty 200, so the
+ * gateway proxies the watch page under the app's base path (`meta/<id>`)
+ * and the client reads the same fields out of its rehydration JSON.
  */
 const OEMBED_TIMEOUT_MS = 8_000;
+const MS_PER_SECOND = 1_000;
+/** Latest plausible TikTok create time (2100-01-01 UTC); larger values are not seconds. */
+const MAX_PLAUSIBLE_SECONDS = 4_102_444_800;
 
 function combinedSignal(signal: AbortSignal | undefined): AbortSignal {
     const timeout = AbortSignal.timeout(OEMBED_TIMEOUT_MS);
@@ -34,6 +40,16 @@ function extractString(data: Record<string, unknown>, key: string): string | und
 
 function safeString(raw: unknown): string | undefined {
     return typeof raw === 'string' ? (safeUrl(raw) ?? undefined) : undefined;
+}
+
+/** Posted date (`createTime` / `create_time`, unix seconds) as `YYYY-MM-DD` (UTC). */
+function postedDate(raw: unknown): string | undefined {
+    const seconds = typeof raw === 'string' || typeof raw === 'number' ? Number(raw) : Number.NaN;
+    if (!Number.isFinite(seconds) || seconds <= 0 || seconds > MAX_PLAUSIBLE_SECONDS) return undefined;
+    const parsed = new Date(seconds * MS_PER_SECOND);
+    if (!Number.isFinite(parsed.getTime())) return undefined;
+    const date = parsed.toISOString().slice(0, 10);
+    return date;
 }
 
 function firstUrl(cover: Record<string, unknown> | null): string | undefined {
@@ -86,6 +102,7 @@ export function playerInfoFromPayload(id: string, payload: unknown): OEmbedInfo 
         ['title', extractString(item, 'desc')],
         ['pageUrl', pageUrlFor(id, author)],
         ['thumbnailUrl', firstUrl(cover)],
+        ['postedDate', postedDate(item['create_time'] ?? item['createTime'])],
     ]);
 }
 
@@ -98,14 +115,69 @@ export function watchedOEmbedIndex(activeIndex: number, length: number): number 
     return activeIndex;
 }
 
-async function fetchJson(url: string, signal: AbortSignal | undefined): Promise<Record<string, unknown> | null> {
-    const response = await fetch(url, { signal: combinedSignal(signal), headers: { Accept: 'application/json' } });
+const REHYDRATION_MARKER = '__UNIVERSAL_DATA_FOR_REHYDRATION__';
+
+function parseJson(text: string): unknown {
+    try {
+        return JSON.parse(text) as unknown;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The watch page's rehydration JSON (`webapp.video-detail.itemInfo.itemStruct`):
+ * `author.uniqueId` / `nickname`, `desc`, and `video.originCover` / `cover`.
+ * A dummy `/@x/video/{id}` cite still resolves to the real clip.
+ */
+export function videoDetailInfoFromPage(id: string, html: string): OEmbedInfo | null {
+    const marker = html.indexOf(REHYDRATION_MARKER);
+    if (marker < 0) return null;
+    const jsonStart = html.indexOf('{', marker);
+    const scriptEnd = jsonStart >= 0 ? html.indexOf('</script>', jsonStart) : -1;
+    if (jsonStart < 0 || scriptEnd < 0) return null;
+    const payload = asRecord(parseJson(html.slice(jsonStart, scriptEnd).trim()));
+    const scope = asRecord(payload?.['__DEFAULT_SCOPE__']);
+    const detail = asRecord(scope?.['webapp.video-detail']);
+    const itemInfo = asRecord(detail?.['itemInfo']);
+    const itemStruct = asRecord(itemInfo?.['itemStruct']);
+    if (!itemStruct) return null;
+    const authorInfo = asRecord(itemStruct['author']);
+    const video = asRecord(itemStruct['video']);
+    const author = authorInfo ? extractString(authorInfo, 'uniqueId') : undefined;
+    const originCover = video ? safeString(video['originCover']) : undefined;
+    const cover = originCover ?? (video ? safeString(video['cover']) : undefined);
+    const info = collectInfo([
+        ['author', author],
+        ['authorName', authorInfo ? extractString(authorInfo, 'nickname') : undefined],
+        ['title', extractString(itemStruct, 'desc')],
+        ['pageUrl', pageUrlFor(id, author)],
+        ['thumbnailUrl', cover],
+        ['postedDate', postedDate(itemStruct['createTime'])],
+    ]);
+    return info;
+}
+
+async function fetchText(url: string, signal: AbortSignal | undefined): Promise<string | null> {
+    const response = await fetch(url, {
+        signal: combinedSignal(signal),
+        headers: { Accept: 'text/html,application/json' },
+    });
     if (!response.ok) return null;
-    return asRecord(await response.json());
+    return response.text();
+}
+
+async function fetchJson(url: string, signal: AbortSignal | undefined): Promise<Record<string, unknown> | null> {
+    const text = await fetchText(url, signal);
+    return text ? asRecord(parseJson(text)) : null;
 }
 
 export async function resolveTiktokMeta(id: string, signal?: AbortSignal): Promise<OEmbedInfo | null> {
-    return playerInfoFromPayload(id, await fetchJson(`meta/${id}`, signal));
+    const text = await fetchText(`meta/${id}`, signal);
+    if (!text) return null;
+    const pageInfo = videoDetailInfoFromPage(id, text);
+    if (pageInfo) return pageInfo;
+    return playerInfoFromPayload(id, parseJson(text.trim()));
 }
 
 async function oembedInfo(id: string, signal: AbortSignal | undefined): Promise<OEmbedInfo | null> {
@@ -123,5 +195,16 @@ async function oembedInfo(id: string, signal: AbortSignal | undefined): Promise<
 
 export async function resolveTiktokOEmbed(id: string, signal?: AbortSignal): Promise<OEmbedInfo | null> {
     const info = await oembedInfo(id, signal);
-    return info ?? resolveTiktokMeta(id, signal);
+    if (info?.postedDate) return info;
+    let meta: OEmbedInfo | null = null;
+    try {
+        meta = await resolveTiktokMeta(id, signal);
+    } catch (err) {
+        if (signal?.aborted) throw err;
+        return info;
+    }
+    if (!meta) return info;
+    if (!info) return meta;
+    const merged: OEmbedInfo = { ...meta, ...info };
+    return merged;
 }

@@ -62,6 +62,7 @@ services:
             - radio-api
             - football
             - fitness-api
+            - silo-api
             - user-web
             - user-api
             - gitea
@@ -114,6 +115,21 @@ services:
             # origin and cannot leave a service advertising a stale host. The
             # fallback keeps plain-HTTP localhost working with no .env at all.
             OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
+            # WebSub hub callbacks (P3): hubs must reach /websub/callback/**
+            # through the gateway, so the base carries the /times-up/api prefix
+            # the gateway strips. Blank disables hub subscriptions (polling only).
+            WEBSUB_CALLBACK_BASE_URL: ${WEBSUB_CALLBACK_BASE_URL:-${PUBLIC_ORIGIN:-http://localhost}/times-up/api}
+            # Reddit app-only OAuth (P10): register an app to enable ingestion;
+            # unset means follows record a not-configured error instead of fetching.
+            REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID:-}
+            REDDIT_CLIENT_SECRET: ${REDDIT_CLIENT_SECRET:-}
+            REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-}
+            # Operator subjects for admin surfaces (comma-separated IdP subs, deploy/.env only).
+            TIMES_UP_ADMIN_SUBJECTS: ${TIMES_UP_ADMIN_SUBJECTS:-}
+            # Silo mirror (metadata dual-write on ingest). Token shared with
+            # silo-api via SILO_TOKEN in deploy/.env; blank base disables it.
+            SILO_BASE_URL: ${SILO_BASE_URL:-}
+            SILO_TOKEN: ${SILO_TOKEN:-}
             # Server AI summarization (optional). Empty AI_PROVIDER disables the
             # /ai backend. Secrets stay in the untracked deploy/.env; compose only
             # passes them through at run, never into the image.
@@ -159,8 +175,11 @@ services:
             TIMES_UP_BODY_DB_SIZE_TRIGGER_GB: ${TIMES_UP_BODY_DB_SIZE_TRIGGER_GB-${RSS_BODY_DB_SIZE_TRIGGER_GB:-2}}
             TIMES_UP_BODY_BACKUP_MINUTES_TRIGGER: ${TIMES_UP_BODY_BACKUP_MINUTES_TRIGGER-${RSS_BODY_BACKUP_MINUTES_TRIGGER:-15}}
             TIMES_UP_BACKUP_DURATION_MINUTES: ${TIMES_UP_BACKUP_DURATION_MINUTES-${RSS_BACKUP_DURATION_MINUTES:-0}}
-            TIMES_UP_BODY_PURGE_ENABLED: ${TIMES_UP_BODY_PURGE_ENABLED-${RSS_BODY_PURGE_ENABLED:-false}}
-            TIMES_UP_BODY_PURGE_AFTER_DAYS: ${TIMES_UP_BODY_PURGE_AFTER_DAYS-${RSS_BODY_PURGE_AFTER_DAYS:-365}}
+            TIMES_UP_BODY_PURGE_ENABLED: ${TIMES_UP_BODY_PURGE_ENABLED-${RSS_BODY_PURGE_ENABLED:-true}}
+            TIMES_UP_BODY_PURGE_AFTER_DAYS: ${TIMES_UP_BODY_PURGE_AFTER_DAYS-${RSS_BODY_PURGE_AFTER_DAYS:-30}}
+            TIMES_UP_EXCERPT_PURGE_AFTER_DAYS: ${TIMES_UP_EXCERPT_PURGE_AFTER_DAYS-${RSS_EXCERPT_PURGE_AFTER_DAYS:-30}}
+            TIMES_UP_AUDIT_RETENTION_DAYS: ${TIMES_UP_AUDIT_RETENTION_DAYS:-180}
+            AUDIT_PRUNE_MS: ${AUDIT_PRUNE_MS:-86400000}
             BODY_PURGE_MS: ${BODY_PURGE_MS:-3600000}
             # Cross-origin client (assets on their own S3-backed origin) calling
             # the API. Empty = same-origin only, the current gateway deployment.
@@ -289,6 +308,27 @@ services:
             # Cross-origin client (assets on their own S3-backed origin) calling
             # the API. Empty = same-origin only, the current gateway deployment.
             CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+        depends_on:
+            postgres:
+                condition: service_healthy
+        restart: unless-stopped
+        networks:
+            - workbench
+
+    silo-api:
+        logging: *bounded-logs
+        build:
+            context: ..
+            dockerfile: deploy/silo-api/Dockerfile
+        stop_grace_period: 30s
+        environment:
+            SPRING_PROFILES_ACTIVE: prod
+            LOG_LEVEL: ${LOG_LEVEL:-info}
+            PORT: 3000
+            DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/silo
+            # Import writes require this token (X-Silo-Token). Real value stays
+            # in the untracked deploy/.env; empty disables writes.
+            SILO_TOKEN: ${SILO_TOKEN:-}
         depends_on:
             postgres:
                 condition: service_healthy
@@ -502,6 +542,43 @@ services:
         depends_on:
             victoria-logs:
                 condition: service_started
+
+    # Schema documentation runner (one-shot, profile "tools"): tbls reads
+    # every database's catalog, the runner renders one static page per database
+    # and syncs it to the object store under <S3_PREFIX>/schema-docs/. The
+    # gateway serves it at /schemas/ (see S3Support.schemaDocsToken). Run with:
+    #   docker compose --profile tools run --rm schema-docs
+    # It never runs as part of a normal deploy: the pages are a derived view,
+    # and a stale generation only means re-running this one command.
+    schema-docs:
+        logging: *bounded-logs
+        profiles: ["tools"]
+        build:
+            context: ..
+            dockerfile: deploy/schema-docs/Dockerfile
+        environment:
+            POSTGRES_HOST: postgres
+            POSTGRES_PORT: "5432"
+            POSTGRES_USER: ${POSTGRES_USER:-rss}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rss}
+            # One entry per DATABASE_URL in this file, plus gitea. The first
+            # entry follows POSTGRES_DB so a renamed reader database still docs.
+            SCHEMA_DOCS_DATABASES: ${SCHEMA_DOCS_DATABASES:-${POSTGRES_DB:-times_up},stock,calendar,radio,silo,fitness,users,gitea}
+            # Inside the compose network the store is seaweedfs:8333. An empty
+            # S3_ENDPOINT means real AWS (virtual-host style URLs).
+            S3_ENDPOINT: ${S3_ENDPOINT-http://seaweedfs:8333}
+            S3_BUCKET: ${S3_BUCKET:-}
+            S3_PREFIX: ${S3_PREFIX:-}
+            S3_REGION: ${S3_REGION:-us-east-1}
+            S3_ACCESS_KEY: ${S3_ACCESS_KEY:-workbench}
+            S3_SECRET_KEY: ${S3_SECRET_KEY:-workbench-secret}
+        depends_on:
+            postgres:
+                condition: service_healthy
+            seaweedfs:
+                condition: service_healthy
+        networks:
+            - workbench
 
     # Local S3-compatible object store (SeaweedFS, replacing the dead MinIO --
     # its images no longer pull). The gateway's asset-origin server block fronts

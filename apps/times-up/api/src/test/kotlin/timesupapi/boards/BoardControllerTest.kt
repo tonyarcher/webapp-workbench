@@ -30,6 +30,7 @@ import timesupapi.platform.RequestIdFilter
 import timesupapi.platform.SecurityConfig
 import timesupapi.storage.BodyStore
 import timesupapi.storage.SnapshotStore
+import timesupapi.webhooks.WebhookFiringService
 import java.time.Instant
 import java.util.Optional
 import java.util.UUID
@@ -63,6 +64,8 @@ class BoardControllerTest {
     @MockitoBean lateinit var bodyStore: BodyStore
 
     @MockitoBean lateinit var snapshots: SnapshotStore
+
+    @MockitoBean lateinit var webhooks: WebhookFiringService
 
     @BeforeEach
     fun emptySummaries() {

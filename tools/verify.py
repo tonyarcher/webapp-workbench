@@ -61,6 +61,9 @@ _strip_jsonc = _configs_mod._strip_jsonc
 MAX_FILE_LINES = _configs_mod.MAX_FILE_LINES
 MAX_FILES_PER_FOLDER = _configs_mod.MAX_FILES_PER_FOLDER
 overfull_folders = _configs_mod.overfull_folders
+test_sleep_violations = _configs_mod.test_sleep_violations
+load_return_html_baseline = _configs_mod.load_return_html_baseline
+return_html_violations = _configs_mod.return_html_violations
 SOURCE_SUFFIXES = _configs_mod.SOURCE_SUFFIXES
 JSONC = _configs_mod.JSONC
 LINT_CONFIGS = _configs_mod.LINT_CONFIGS
@@ -187,35 +190,85 @@ def selected_sources(root: Path, changed: bool, modules: list[Path]) -> list[Pat
     return sources
 
 
+def check_max_lines(sources: list[Path]) -> str | None:
+    long = overlong(sources)
+    if long:
+        print(f"FAIL max-lines (over {MAX_FILE_LINES} lines)")
+        for path, lines in long:
+            print(f"  {lines:5d}  {path}")
+        return "max-lines"
+    print(f"PASS max-lines (nothing over {MAX_FILE_LINES} lines)")
+    return None
+
+
+def check_max_files(root: Path, sources: list[Path]) -> str | None:
+    full = overfull_folders(root, sources)
+    if full:
+        print(f"FAIL max-files-per-folder (over {MAX_FILES_PER_FOLDER} files)")
+        for path, count in full:
+            print(f"  {count:5d}  {path}")
+        return "max-files-per-folder"
+    print(f"PASS max-files-per-folder (nothing over {MAX_FILES_PER_FOLDER} files)")
+    return None
+
+
+def check_test_sleep(root: Path, sources: list[Path]) -> str | None:
+    sleeps = test_sleep_violations(root, sources)
+    if sleeps:
+        print("FAIL no-test-sleep (sleep calls in test files)")
+        for path, count in sleeps:
+            print(f"  {count:5d}  {path}")
+        print("  Wait on events, latches, or conditions instead of sleeping.")
+        return "no-test-sleep"
+    print("PASS no-test-sleep (no sleep calls in test files)")
+    return None
+
+
+def check_return_html(root: Path, sources: list[Path]) -> str | None:
+    try:
+        baseline = load_return_html_baseline(root)
+    except (TypeError, ValueError) as error:
+        print(f"FAIL return-html-baseline ({error})")
+        return "return-html-baseline"
+    mismatched = return_html_violations(root, sources, baseline)
+    if mismatched:
+        print("FAIL return-html-baseline (return html differs from baseline)")
+        for path, count, allowed in mismatched:
+            if count > allowed:
+                print(f"  {count:5d} > {allowed:5d}  {path}")
+            else:
+                print(f"  baseline {allowed:5d} > actual {count:5d}  {path}")
+        print("  Convert returns to named locals and shrink the baseline.")
+        return "return-html-baseline"
+    print("PASS return-html-baseline (no file over its baseline)")
+    return None
+
+
+def check_oxlint_config(root: Path, sources: list[Path]) -> str | None:
+    broken = lint_config_errors(root, sources)
+    if broken:
+        print("FAIL oxlint-config")
+        for path, message in broken:
+            print(f"  {path}: {message}")
+        return "oxlint-config"
+    print("PASS oxlint-config")
+    return None
+
+
 def run_checks(
     root: Path, sources: list[Path], fix: bool, strict: bool, scoped: bool
 ) -> int:
     missing: list[str] = []
     failed: list[str] = []
-    long = overlong(sources)
-    if long:
-        print(f"FAIL max-lines (over {MAX_FILE_LINES} lines)")
-        failed.append("max-lines")
-        for path, lines in long:
-            print(f"  {lines:5d}  {path}")
-    else:
-        print(f"PASS max-lines (nothing over {MAX_FILE_LINES} lines)")
-    full = overfull_folders(root, sources)
-    if full:
-        print(f"FAIL max-files-per-folder (over {MAX_FILES_PER_FOLDER} files)")
-        failed.append("max-files-per-folder")
-        for path, count in full:
-            print(f"  {count:5d}  {path}")
-    else:
-        print(f"PASS max-files-per-folder (nothing over {MAX_FILES_PER_FOLDER} files)")
-    broken = lint_config_errors(root, sources)
-    if broken:
-        print("FAIL oxlint-config")
-        failed.append("oxlint-config")
-        for path, message in broken:
-            print(f"  {path}: {message}")
-    else:
-        print("PASS oxlint-config")
+    for label in (
+        check_max_lines(sources),
+        check_max_files(root, sources),
+        check_test_sleep(root, sources),
+        check_return_html(root, sources),
+        check_oxlint_config(root, sources),
+    ):
+        if label is not None:
+            failed.append(label)
     for label, tool, command in specs(root, sources, fix, scoped):
         if shutil.which(tool) is None:
             print(f"SKIP {label} ({tool} not on PATH)")

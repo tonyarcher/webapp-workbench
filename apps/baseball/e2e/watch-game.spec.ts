@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 const UI_SETTLE_TIMEOUT_MS = 700;
+const POLL_BUFFER_MS = 5000;
 const TEST_TIMEOUT_MS = 60000;
 
 test('generates teams and watches a simulated game', async ({ page }) => {
@@ -26,8 +27,19 @@ test('generates teams and watches a simulated game', async ({ page }) => {
     await page.getByTestId('sim-pause-button').click();
     await expect(page.getByTestId('sim-badge')).toHaveText('PAUSED');
     const pausedCount = await page.getByTestId('event-log-list').locator('li').count();
-    await page.waitForTimeout(UI_SETTLE_TIMEOUT_MS);
-    expect(await page.getByTestId('event-log-list').locator('li').count()).toBe(pausedCount);
+    // Stability is a timed property (no late event after pause), so poll
+    // until the count has held for the whole settle window. Returning true
+    // on the first matching sample would prove nothing.
+    const pausedAt = Date.now();
+    await expect
+        .poll(
+            async () => {
+                const count = await page.getByTestId('event-log-list').locator('li').count();
+                return count === pausedCount && Date.now() - pausedAt >= UI_SETTLE_TIMEOUT_MS;
+            },
+            { timeout: UI_SETTLE_TIMEOUT_MS + POLL_BUFFER_MS },
+        )
+        .toBe(true);
 
     await page.getByTestId('sim-speed-select').selectOption('0');
     await page.getByTestId('sim-play-button').click();

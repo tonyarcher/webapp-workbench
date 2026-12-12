@@ -66,7 +66,7 @@ interface SharedViewElement extends HTMLElement {
 }
 interface ArticleViewElement extends HTMLElement {
     article: Article | null;
-    relatedCorpus: Article[];
+    relatedLibrary: Article[];
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -87,6 +87,7 @@ const VIEW_TAGS: Record<View['kind'], string> = {
     shared: 'shared-view',
     backgrounder: 'backgrounder-view',
     listen: 'listen-view',
+    notes: 'notes-view',
     coverage: 'coverage-view',
     ask: 'ask-view',
     health: 'health-view',
@@ -434,7 +435,7 @@ export class ShellDom {
         if (handle.getAttribute('aria-valuenow') !== String(Math.round(this.host.articleWidth))) {
             handle.setAttribute('aria-valuenow', String(Math.round(this.host.articleWidth)));
         }
-        articleView.relatedCorpus = this.host.readContext?.items ?? [];
+        articleView.relatedLibrary = this.host.readContext?.items ?? [];
         if (articleView.article !== article) articleView.article = article;
     }
 

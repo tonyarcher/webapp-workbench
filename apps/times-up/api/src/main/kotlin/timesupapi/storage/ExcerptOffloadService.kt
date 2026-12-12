@@ -5,6 +5,7 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import timesupapi.articles.ArticleRepo
+import timesupapi.jobs.runJob
 import timesupapi.platform.log.log
 import java.security.MessageDigest
 
@@ -23,6 +24,7 @@ class ExcerptOffloadService(
     private val articles: ArticleRepo,
     private val objectClient: BodyObjectClient,
     private val config: BodyObjectStoreConfig,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
 ) {
     @Volatile private var stopped = false
 
@@ -33,18 +35,36 @@ class ExcerptOffloadService(
 
     @Scheduled(fixedDelayString = "\${TIMES_UP_EXCERPT_OFFLOAD_MS:60000}")
     @Transactional
-    fun runBatch() {
-        if (stopped || !config.enabled() || !config.excerptOffloadEnabled) return
-        val rows = articles.excerptOffloadCandidates(PageRequest.of(0, BATCH_SIZE))
-        if (rows.isEmpty()) return
+    fun runBatch(): Int {
+        var moved = 0
+        recorder.runJob("excerpt-offload") { moved = runBatchInternal() }
+        return moved
+    }
+
+    /** Admin run-now entry: same bounded batch, bypassing the pause flag. */
+    @Transactional
+    fun runBatchNow(): Int = runBatchInternal()
+
+    private fun runBatchInternal(): Int {
+        if (stopped || !config.enabled() || !config.excerptOffloadEnabled) return 0
+        val rows = articles.excerptOffloadCandidates(
+            config.excerptCutoff(java.time.Instant.now()),
+            PageRequest.of(0, BATCH_SIZE),
+        )
+        if (rows.isEmpty()) return 0
         val moved = rows.count { offloadOne(it) }
         if (moved > 0) log("times-up-api", "info", "excerpt offload batch", mapOf("moved" to moved))
+        return moved
     }
 
     private fun offloadOne(row: ArticleRepo.ExcerptRow): Boolean {
         val text = row.excerpt.takeIf { it.isNotBlank() } ?: return false
         val bytes = GzipTextCodec.encode(text)
         val key = objectKey(text.toByteArray(Charsets.UTF_8))
+        // Same advisory lock the purge/orphan paths take: while this batch
+        // transaction holds it, no deleter can remove the object between
+        // the put and the pointer commit at batch end.
+        articles.lockStorageKey(key)
         if (!runCatching { objectClient.put(key, bytes) }.isSuccess) return false
         return articles.markExcerptOffloaded(row.id, key, bytes.size.toLong(), head(text), text) > 0
     }

@@ -6,7 +6,7 @@ import { articleKeywords } from '../../signals/article-view-signals';
 import { copyText } from '../article-view-copy';
 import { provenanceToMarkdown } from '../../../../services/export/provenance-export';
 import { companionSeedQuestion } from '../../signals/article-view-companion';
-import { askApi } from '../../../../services/api';
+import { askApi, sourcesApi } from '../../../../services/api';
 import { provenanceApi } from '../../../../services/api/articles/api-provenance';
 import { boardsApi } from '../../../../services/api';
 import type { ArticleViewActionsHost } from './article-view-actions-host';
@@ -15,11 +15,13 @@ export async function refreshProvenanceAction(host: ArticleViewActionsHost): Pro
     const id = host.article?.id;
     if (!id) return;
     host.provenanceLoading = true;
+    host.sourceInfo = null;
     host.paint();
     try {
         const result = await provenanceApi.article(id);
         if (!host.isConnected || host.article?.id !== id) return;
         host.provenance = result;
+        if (result) void refreshSourceInfo(host, id, result.source.feedId);
     } catch {
         if (!host.isConnected || host.article?.id !== id) return;
         host.provenance = null;
@@ -32,6 +34,18 @@ export async function refreshProvenanceAction(host: ArticleViewActionsHost): Pro
             host.provenanceLoading = false;
             host.paint();
         }
+    }
+}
+
+/** Source bookkeeping is best-effort: provenance renders without it. */
+async function refreshSourceInfo(host: ArticleViewActionsHost, articleId: string, feedId: string): Promise<void> {
+    try {
+        const info = await sourcesApi.sourceInfo(feedId);
+        if (!host.isConnected || host.article?.id !== articleId) return;
+        host.sourceInfo = info;
+        host.paint();
+    } catch {
+        if (host.isConnected && host.article?.id === articleId) host.sourceInfo = null;
     }
 }
 

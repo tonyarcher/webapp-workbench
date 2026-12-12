@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import timesupapi.storage.ArticleBodyRepo
+import java.util.Optional
 class StoragePressureTest {
     private val gb = 1024L * 1024L * 1024L
 
@@ -65,5 +66,29 @@ class StoragePressureTest {
         val bodies: ArticleBodyRepo = mock()
         val service = StoragePressureService(bodies, BodyObjectStoreConfig())
         assertTrue(service.offloadAllowed())
+    }
+
+    @Test
+    fun attestedObservationOverridesEnvBackupMinutes() {
+        val bodies: ArticleBodyRepo = mock()
+        val observations: BackupObservationRepo = mock()
+        whenever(observations.findFirstByOrderByRecordedAtDesc()).thenReturn(
+            Optional.of(BackupObservationEntity(durationMinutes = 20, ageMinutes = 5)),
+        )
+        val service = StoragePressureService(bodies, BodyObjectStoreConfig(backupMinutes = 0), observations)
+
+        assertTrue(service.snapshot().backupTriggered)
+    }
+
+    @Test
+    fun attestedZeroOverridesEnvBackupMinutes() {
+        val bodies: ArticleBodyRepo = mock()
+        val observations: BackupObservationRepo = mock()
+        whenever(observations.findFirstByOrderByRecordedAtDesc()).thenReturn(
+            Optional.of(BackupObservationEntity(durationMinutes = 0, ageMinutes = 5)),
+        )
+        val service = StoragePressureService(bodies, BodyObjectStoreConfig(backupMinutes = 99), observations)
+
+        assertFalse(service.snapshot().backupTriggered)
     }
 }

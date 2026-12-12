@@ -6,7 +6,7 @@ name: Dependency Submission
 
 on:
     push:
-        branches: [main]
+        branches: [develop]
 
 permissions:
     contents: write

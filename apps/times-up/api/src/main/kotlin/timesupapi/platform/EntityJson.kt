@@ -31,6 +31,7 @@ fun FeedEntity.toJson(
     status: String = "ok",
     sourceKind: String = "rss",
     itemSelector: String? = null,
+    pageUrl: String? = null,
     movedToUrl: String? = null,
 ): FeedJson = FeedJson(
     id = id.toString(),
@@ -47,6 +48,7 @@ fun FeedEntity.toJson(
     status = status,
     sourceKind = sourceKind,
     itemSelector = itemSelector,
+    pageUrl = pageUrl,
     movedToUrl = movedToUrl,
 )
 

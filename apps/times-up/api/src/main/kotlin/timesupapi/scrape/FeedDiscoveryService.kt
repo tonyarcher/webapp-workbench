@@ -48,7 +48,11 @@ class FeedDiscoveryService(private val pages: PageFetcher, private val feeds: Fe
             throw err
         }
         val found = FeedDiscovery.candidates(doc, target)
-        val feeds = if (found.isEmpty()) probeCommonFeeds(target) else found.take(MAX_PREVIEWS).map(::peek)
+        val feeds = if (found.isEmpty()) {
+            probeCommonFeeds(target)
+        } else {
+            found.take(MAX_PREVIEWS).map { previewFor(it, doc, target) }
+        }
         if (feeds.isEmpty()) {
             throw ApiException(HttpStatus.valueOf(NO_FEEDS_STATUS), "No feeds found on this site")
         }
@@ -81,6 +85,23 @@ class FeedDiscoveryService(private val pages: PageFetcher, private val feeds: Fe
         )
     } catch (_: Exception) {
         null
+    }
+
+    private fun previewFor(candidate: FeedCandidate, doc: org.jsoup.nodes.Document, target: String): DiscoveredFeed =
+        if (candidate.type == "h-feed") hFeedPreview(candidate, doc, target) else peek(candidate)
+
+    /** h-feed previews come from the already-fetched page; no second fetch. */
+    private fun hFeedPreview(candidate: FeedCandidate, doc: org.jsoup.nodes.Document, target: String): DiscoveredFeed {
+        val items = HFeedListExtractor().extract(doc, target)
+        return DiscoveredFeed(
+            url = candidate.url,
+            title = candidate.title,
+            type = candidate.type,
+            source = candidate.source,
+            confidence = candidate.confidence,
+            recentTitles = items.take(MAX_TITLES).map { it.title },
+            lastPublished = items.firstOrNull()?.published,
+        )
     }
 
     private fun peek(candidate: FeedCandidate): DiscoveredFeed = try {

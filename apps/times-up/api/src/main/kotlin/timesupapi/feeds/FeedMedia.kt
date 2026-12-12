@@ -68,7 +68,7 @@ private fun mediaContentUrl(node: Element): String? {
 private fun isImageType(type: String?): Boolean = type == null || type.startsWith("image/")
 
 internal fun parseAtomMedia(entry: Element): String? =
-    entry.descendants("link").firstNotNullOfOrNull { enclosureHref(it) }
+    entry.descendants("link").firstNotNullOfOrNull { enclosureHref(it) } ?: thumbFrom(entry)
 
 private fun enclosureHref(link: Element): String? {
     if (link.getAttribute("rel") != "enclosure") return null

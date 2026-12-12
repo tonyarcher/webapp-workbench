@@ -86,6 +86,15 @@ export function buildStateButtons(host: ArticleViewToolbarHost, a: Article): Nod
             host.paint();
         });
         menu.appendChild(focus);
+        if (!isSnapshotArticle(a)) {
+            const similarFeeds = el('button', 'btn', '🧭 Similar feeds');
+            similarFeeds.addEventListener('click', () => {
+                host.openSimilarFeeds();
+                host.overflowOpen = false;
+                host.paint();
+            });
+            menu.appendChild(similarFeeds);
+        }
         const similar = el('button', 'btn', '🔗 More like this');
         similar.addEventListener('click', () => host.openSimilar());
         menu.appendChild(similar);

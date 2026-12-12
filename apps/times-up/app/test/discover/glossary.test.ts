@@ -28,7 +28,7 @@ function article(id: string, title: string, content: string, published = 1000): 
 }
 
 describe('findDefinitions', () => {
-    const corpus = [
+    const library = [
         article(
             'a1',
             'Explainer',
@@ -47,24 +47,24 @@ describe('findDefinitions', () => {
     ];
 
     it('ranks acronym expansions above definitions and mentions', () => {
-        const hits = findDefinitions('Fed', corpus, 'current');
+        const hits = findDefinitions('Fed', library, 'current');
         expect(hits[0]?.kind).to.equal('expansion');
         expect(hits[0]?.articleId).to.equal('a1');
     });
 
     it('finds definition sentences for phrases', () => {
-        const hits = findDefinitions('quantitative easing', corpus);
+        const hits = findDefinitions('quantitative easing', library);
         expect(hits[0]?.kind).to.equal('definition');
         expect(hits[0]?.articleId).to.equal('a2');
     });
 
     it('excludes the article being explained', () => {
-        const hits = findDefinitions('Fed', corpus, 'a1');
+        const hits = findDefinitions('Fed', library, 'a1');
         expect(hits.some((h) => h.articleId === 'a1')).to.equal(false);
     });
 
-    it('returns empty when the term is nowhere in the corpus', () => {
-        expect(findDefinitions('nonexistentterm', corpus)).to.deep.equal([]);
+    it('returns empty when the term is nowhere in the library', () => {
+        expect(findDefinitions('nonexistentterm', library)).to.deep.equal([]);
     });
 });
 

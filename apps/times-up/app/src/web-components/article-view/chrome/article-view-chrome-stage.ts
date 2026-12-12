@@ -1,4 +1,5 @@
 import { sanitizeHtml, safeHttpUrl } from '../../../services/feeds/parser';
+import { isSnapshotArticle } from '../../../services/syncing/saved-queue';
 import { articleVideo } from '../../../services/content/video';
 import { persistReadingProgress as persistArticleReadingProgress } from '../reading/article-view-progress';
 import { buildNoteSection } from '../content/article-view-notes';
@@ -9,6 +10,12 @@ import { renderBoardPicker, renderSpeedReadOverlay } from './article-view-overla
 import { FeedFoldersMenu } from '../../feed-folders-menu/feed-folders-menu';
 import { el, appendAll } from './article-view-dom';
 import { buildContentNodes } from '../content/article-view-content';
+import {
+    buildHighlightBar,
+    handleHighlightClick,
+    handleHighlightSelection,
+    wrapArticleHighlights,
+} from '../content/article-view-highlights';
 import { buildProvenance as buildProvenanceNodes } from '../content/article-view-provenance';
 import { buildCompanion as buildCompanionNodes } from '../signals/article-view-companion';
 import { loadFeedFoldersAction } from '../reading/article-view-reading-depth';
@@ -51,6 +58,8 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
         this.addEventListener('keydown', this.onFindKey);
         ensureExplainButtonAction(this as never);
         document.addEventListener('selectionchange', this.onSelectionChange);
+        this.addEventListener('mouseup', this.onHighlightSelection);
+        this.addEventListener('click', this.onHighlightMarkClick);
         void loadFeedFoldersAction(this as never);
         this.paint();
     }
@@ -62,6 +71,8 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
         this.removeEventListener('scroll', this.onScroll);
         this.removeEventListener('keydown', this.onFindKey);
         document.removeEventListener('selectionchange', this.onSelectionChange);
+        this.removeEventListener('mouseup', this.onHighlightSelection);
+        this.removeEventListener('click', this.onHighlightMarkClick);
         this.find.close(false);
         this.focusMode.reset();
         if (this.progressSaveTimer !== null) window.clearTimeout(this.progressSaveTimer);
@@ -105,6 +116,9 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
         appendAll(bodyDiv, buildClusterLine(this.clusterState));
         appendAll(bodyDiv, this.buildKeyLines());
         appendAll(bodyDiv, buildContentNodes(a, body, video, this.bodyLoading, this.readingDepth, this.onShowFullBody));
+        appendAll(bodyDiv, buildHighlightBar(this as never));
+        const contentEl = bodyDiv.querySelector<HTMLElement>('.content');
+        if (contentEl) wrapArticleHighlights(contentEl, this.articleHighlights);
         appendAll(bodyDiv, buildProvenanceNodes(this));
         appendAll(bodyDiv, buildCompanionNodes(this));
         appendAll(bodyDiv, buildNoteSection(this as never, a));
@@ -128,9 +142,14 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
                 a,
             ),
         );
+        if (this.similarFeedsOpen && !isSnapshotArticle(a)) {
+            const similarFeeds = this.similarFeeds();
+            similarFeeds.setFeed(a.feedId);
+            nodes.push(similarFeeds);
+        }
         if (this.similarOpen) {
             const similar = this.relatedView();
-            similar.setSeed(a, this.relatedCorpus);
+            similar.setSeed(a, this.relatedLibrary);
             nodes.push(similar);
         }
         nodes.push(
@@ -163,6 +182,31 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
         }
     }
 
+    private onHighlightSelection = (): void => {
+        handleHighlightSelection(this as never);
+    };
+
+    private onHighlightMarkClick = (event: Event): void => {
+        handleHighlightClick(this as never, event);
+    };
+
+    openSimilarFeeds(): void {
+        this.similarFeedsOpen = true;
+    }
+
+    private similarFeeds(): HTMLElement & { setFeed(feedId: string): void } {
+        if (!this.similarFeedsViewEl) {
+            const view = document.createElement('similar-feeds-view') as HTMLElement & {
+                setFeed(feedId: string): void;
+            };
+            view.addEventListener('close', () => {
+                this.similarFeedsOpen = false;
+                this.paint();
+            });
+            this.similarFeedsViewEl = view;
+        }
+        return this.similarFeedsViewEl as HTMLElement & { setFeed(feedId: string): void };
+    }
     openBoardPicker = (): Promise<void> => openBoardPickerAction(this as never);
 
     private toggleBoardMembership(board: Board, articleId: string): Promise<void> {

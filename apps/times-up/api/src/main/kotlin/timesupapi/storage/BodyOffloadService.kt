@@ -4,6 +4,7 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionTemplate
+import timesupapi.jobs.runJob
 import timesupapi.platform.log.log
 import timesupapi.storage.ArticleBodyRepo
 import java.security.MessageDigest
@@ -26,6 +27,7 @@ class BodyOffloadService(
     private val config: BodyObjectStoreConfig,
     private val pressure: StoragePressureService,
     private val transactions: TransactionTemplate,
+    private val recorder: timesupapi.jobs.JobRunRecorder? = null,
 ) {
     @Volatile private var stopped = false
 
@@ -35,12 +37,17 @@ class BodyOffloadService(
     }
 
     @Scheduled(fixedDelayString = "\${BODY_OFFLOAD_MS:60000}")
-    fun runBatch() {
-        if (!canRun()) return
+    fun scheduledOffload() {
+        recorder.runJob("body-offload") { runBatch() }
+    }
+
+    fun runBatch(): Int {
+        if (!canRun()) return 0
         val rows = bodies.offloadCandidates(cutoff(), PageRequest.of(0, BATCH_SIZE))
-        if (rows.isEmpty()) return
+        if (rows.isEmpty()) return 0
         val moved = rows.count { offloadOne(it.articleId, it.contentHtml) }
         if (moved > 0) log("times-up-api", "info", "body offload batch", mapOf("moved" to moved))
+        return moved
     }
 
     /** Zero days means everything already fetched, not a one-day floor. */

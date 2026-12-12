@@ -105,7 +105,7 @@ export class WatchView extends ClipElement {
     private shouldResolve(link: ClipLink | undefined): boolean {
         return (
             !!link &&
-            !link.pageUrl &&
+            (!link.pageUrl || !link.postedDate) &&
             link.provider !== 'instagram' &&
             !this.resolving.has(link.id) &&
             (this.resolveAttempts.get(link.id) ?? 0) < MAX_OEMBED_ATTEMPTS
@@ -117,7 +117,6 @@ export class WatchView extends ClipElement {
             this.resolveAttempts.set(linkId, (this.resolveAttempts.get(linkId) ?? 0) + 1);
             return;
         }
-        this.resolveAttempts.delete(linkId);
         const itemIndex = this.links.findIndex((item) => item.id === linkId);
         if (itemIndex < 0) return;
         const current = this.links[itemIndex];
@@ -126,8 +125,15 @@ export class WatchView extends ClipElement {
         if (info.author !== undefined) next.author = info.author;
         if (info.authorName !== undefined) next.authorName = info.authorName;
         if (info.title !== undefined) next.title = info.title;
+        if (info.postedDate !== undefined) next.postedDate = info.postedDate;
         if (info.pageUrl !== undefined) next.pageUrl = info.pageUrl;
         if (info.thumbnailUrl !== undefined) next.thumbnailUrl = info.thumbnailUrl;
+        const complete = next.pageUrl !== undefined && next.postedDate !== undefined;
+        if (complete) {
+            this.resolveAttempts.delete(linkId);
+        } else {
+            this.resolveAttempts.set(linkId, (this.resolveAttempts.get(linkId) ?? 0) + 1);
+        }
         const links = this.links.slice();
         links[itemIndex] = next;
         this.links = links;

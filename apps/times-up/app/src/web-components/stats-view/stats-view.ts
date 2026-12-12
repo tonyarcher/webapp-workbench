@@ -63,7 +63,7 @@ export class StatsView extends HTMLElement {
         this.paint();
     }
 
-    /** Server aggregates when reachable; the local corpus is the fallback. */
+    /** Server aggregates when reachable; the local library is the fallback. */
     private get summary(): StatsSummary {
         return this.serverSummary ?? summarizeStats(this.articles, loadFocusStreak().kept);
     }

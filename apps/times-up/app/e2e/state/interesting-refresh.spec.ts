@@ -120,7 +120,9 @@ test('the Interesting view settles while a refresh finishes', async ({ page }) =
     // never a stream. The lower bound fails if the view silently stops
     // fetching; before the fix the tab never yielded, so the liveness probe
     // below is the real freeze detector.
-    await page.waitForTimeout(REFRESH_WAIT_MS);
+    await expect(page.getByRole('button', { name: 'Refreshing…' })).toBeHidden({
+        timeout: REFRESH_WAIT_MS,
+    });
     const batches = interestingRequests - before;
     expect(batches).toBeGreaterThanOrEqual(1);
     expect(batches).toBeLessThan(MAX_REFRESH_BATCHES);

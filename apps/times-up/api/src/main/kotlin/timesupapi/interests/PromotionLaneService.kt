@@ -11,6 +11,9 @@ import java.util.Locale
 import java.util.UUID
 
 private const val NANOS_PER_MILLI = 1_000_000L
+private const val GENERAL_PERSPECTIVE = "general"
+private const val RECENT_HOURS = 24L
+private const val SINGLE_SOURCE_REASON = "single source"
 
 data class LaneRow(
     val articleId: String,
@@ -20,6 +23,7 @@ data class LaneRow(
     val sourceLabel: String? = null,
     val interestKey: String? = null,
     val interestLabel: String? = null,
+    val highlight: String? = null,
 )
 
 data class LaneResult(val builtAt: Long, val rows: List<LaneRow>)
@@ -39,6 +43,10 @@ class PromotionLaneService(
     private val actionLog: InterestActionLogService,
     private val mutes: MuteService,
     private val folderFeeds: FolderFeedRepo,
+    private val importance: ImportanceService,
+    private val highlights: InterestHighlightService,
+    private val coverage: CoverageGuard,
+    private val corroboration: CorroborationBoost,
 ) {
     internal var clock: Clock = Clock.systemUTC()
     private val cache = mutableMapOf<String, LaneResult>()
@@ -83,28 +91,51 @@ class PromotionLaneService(
         since: Instant,
         limit: Int,
     ): List<LaneRow> {
-        val perSource = mutableMapOf<String, Int>()
         val articleRows = articles.findAllById(candidates.ids)
         val folders = folderFeeds.findByFeedIdIn(articleRows.map { it.feedId }.distinct())
             .groupBy({ it.feedId }, { it.folderId })
             .mapValues { (_, ids) -> ids.toSet() }
-        return articleRows.asSequence()
+        val rows = articleRows.asSequence()
             .filter { article -> !isMuted(userId, article, folders[article.feedId].orEmpty()) }
             .sortedByDescending { it.publishedAt }
             .mapNotNull { laneRow(it, candidates, now, since) }
-            .filter { row ->
-                val label = row.sourceLabel ?: return@filter true
-                val count = perSource[label] ?: 0
-                if (count >= MAX_PER_SOURCE) {
-                    false
-                } else {
-                    perSource[label] = count + 1
-                    true
-                }
-            }
-            .sortedByDescending { it.score }
-            .take(limit.coerceAtLeast(0))
             .toList()
+        val articlesById = articleRows.associateBy { it.id }
+        val boosted = corroborate(corroboration, rows, articlesById, now)
+        val items = boosted.map { row -> toGuarded(row, articlesById[row.articleId]) }
+        val keptIds = coverage
+            .apply(items, MAX_PER_SOURCE, MAX_PER_HOST_FAMILY, MAX_PER_PERSPECTIVE, limit.coerceAtLeast(0))
+            .kept
+            .map { it.id }
+            .toSet()
+        val kept = boosted.filter { it.articleId in keptIds }
+        return withImportance(userId, kept, articleRows, candidates.interests.map { it.label })
+    }
+
+    /**
+     * R7: blend batched importance scores into the final top rows only.
+     * Bounding to `limit` rows caps model calls per user-day build; the
+     * lane's own cache plus the importance fingerprint cache contain cost.
+     * Rows the model does not score keep their base score.
+     */
+    private fun withImportance(
+        userId: UUID,
+        rows: List<LaneRow>,
+        articleRows: List<ArticleEntity>,
+        interestLabels: List<String>,
+    ): List<LaneRow> {
+        // Source-only lanes have no interests to rate against: skip the model.
+        if (rows.isEmpty() || interestLabels.isEmpty()) return rows
+        val excerpts = articleRows.associate { it.id to (it.excerpt ?: "") }
+        val inputs = rows.map { row ->
+            ImportanceInput(row.articleId, row.title, excerpts[row.articleId].orEmpty(), interestLabels)
+        }
+        val byId = importance.score(userId, inputs).associateBy { it.articleId }
+        val blended = rows.map { row ->
+            val scored = byId[row.articleId] ?: return@map row
+            row.copy(score = row.score + IMPORTANCE_WEIGHT * scored.score)
+        }
+        return blended.sortedByDescending { it.score }
     }
 
     private fun isMuted(userId: UUID, article: ArticleEntity, folderIds: Set<UUID>): Boolean {
@@ -125,6 +156,7 @@ class PromotionLaneService(
             else -> "matched interest"
         }
         val score = score(article, sourceLabel != null, now, since)
+        val highlight = highlightFor(article, matchedInterest)
         return LaneRow(
             article.id,
             article.title,
@@ -133,7 +165,15 @@ class PromotionLaneService(
             sourceLabel,
             matchedInterest?.key,
             matchedInterest?.label,
+            highlight,
         )
+    }
+
+    /** R9: extractive highlight from the article head text for the matched interest. */
+    private fun highlightFor(article: ArticleEntity, matched: InterestEntity?): String? {
+        if (matched == null) return null
+        val text = article.excerpt?.takeIf { it.isNotBlank() } ?: article.summary.orEmpty()
+        return highlights.extract(text, matched.label)
     }
 
     private fun score(article: ArticleEntity, fromSource: Boolean, now: Instant, since: Instant): Double {
@@ -154,11 +194,82 @@ class PromotionLaneService(
     private companion object {
         const val MAX_CANDIDATES = 200
         const val MAX_PER_SOURCE = 3
+
+        // Heuristic caps for a ~20-row lane: at most five rows per host family
+        // keeps one domain from filling the lane. Perspective has no signal
+        // on articles yet (R11 scope is source/host), so its cap is reserved
+        // unlimited rather than guessed from the matched interest.
+        const val MAX_PER_HOST_FAMILY = 5
+        const val MAX_PER_PERSPECTIVE = Int.MAX_VALUE
         const val HOT_SCALE = 10_000.0
         const val HOT_WEIGHT = 0.1
         const val SOURCE_WEIGHT = 0.2
         const val INTEREST_WEIGHT = 0.1
+        const val IMPORTANCE_WEIGHT = 0.5
     }
 }
 
 private fun elapsedMillis(started: Long): Long = (System.nanoTime() - started) / NANOS_PER_MILLI
+
+/**
+ * R11 coverage keying: source is the followed-source label, falling
+ * back to the article feed then domain; perspective is the matched
+ * interest (the viewpoint the row was promoted for), else the source
+ * label, else general. Heuristics by design — no perspective data
+ * exists on articles.
+ */
+private fun toGuarded(row: LaneRow, article: ArticleEntity?): GuardedItem = GuardedItem(
+    id = row.articleId,
+    source = row.sourceLabel ?: article?.feedId?.toString() ?: article?.domain ?: row.articleId,
+    hostFamily = hostFamily(article?.domain, article?.feedId?.toString() ?: row.articleId),
+    perspective = row.interestLabel ?: row.sourceLabel ?: GENERAL_PERSPECTIVE,
+    score = row.score,
+)
+
+/** Last two domain labels (www stripped); co.uk-style suffixes over-merge, accepted heuristic. Blank domain falls back to the feed so unrelated feeds never share a family. */
+private fun hostFamily(domain: String?, feedKey: String): String {
+    val host = domain?.trim()?.lowercase()?.removePrefix("www.").orEmpty()
+    if (host.isEmpty()) return feedKey
+    return host.split('.').takeLast(2).joinToString(".")
+}
+
+private fun corroborate(
+    boost: CorroborationBoost,
+    rows: List<LaneRow>,
+    articlesById: Map<String, ArticleEntity>,
+    now: Instant,
+): List<LaneRow> {
+    if (rows.size < 2) return rows
+    val groups = rows.groupBy { row -> canonicalKey(row, articlesById[row.articleId]) }
+    val inputs = rows.mapNotNull { row ->
+        corroborationInput(row, groups[canonicalKey(row, articlesById[row.articleId])].orEmpty(), articlesById, now)
+    }
+    if (inputs.isEmpty()) return rows
+    val byId = boost.boost(inputs).associateBy { it.articleId }
+    return rows.map { row -> applyBoost(row, byId[row.articleId]) }
+}
+
+private fun canonicalKey(row: LaneRow, article: ArticleEntity?): String = article?.normLink?.takeIf { it.isNotBlank() }
+    ?: article?.canonicalUrl?.takeIf { it.isNotBlank() }
+    ?: row.title.lowercase(Locale.ROOT)
+
+private fun corroborationInput(
+    row: LaneRow,
+    group: List<LaneRow>,
+    articlesById: Map<String, ArticleEntity>,
+    now: Instant,
+): CorroborationInput? {
+    if (group.size < 2) return null
+    val feeds = group.mapNotNull { articlesById[it.articleId]?.feedId }.distinct().size
+    val recent = group.count { member ->
+        val published = articlesById[member.articleId]?.publishedAt ?: return@count false
+        Duration.between(published, now).toHours() < RECENT_HOURS
+    }
+    return CorroborationInput(row.articleId, group.size, feeds, recent.toDouble() / group.size)
+}
+
+private fun applyBoost(row: LaneRow, scored: CorroborationResult?): LaneRow {
+    if (scored == null || scored.boost <= 0.0) return row
+    if (scored.reason == SINGLE_SOURCE_REASON) return row.copy(score = row.score + scored.boost)
+    return row.copy(score = row.score + scored.boost, reason = row.reason + "; " + scored.reason)
+}

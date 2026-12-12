@@ -16,7 +16,7 @@ const SCOPE_KINDS: Array<{ kind: AskScopeKind; label: string }> = [
 ];
 
 /**
- * Ask-your-feeds (N3): scoped question over the reader's own corpus.
+ * Ask-your-feeds (N3): scoped question over the reader's own library.
  * Results are cited verbatim excerpts; opening one loads the exact row in
  * the article panel. No generated answer text exists on either side.
  */

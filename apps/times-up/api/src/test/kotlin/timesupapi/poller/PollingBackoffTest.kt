@@ -19,6 +19,16 @@ class PollingBackoffTest {
     }
 
     @Test
+    fun retryAfterFloorsTheNextAttempt() {
+        val now = Instant.parse("2026-11-20T10:00:00Z")
+        // Server asks for 2h; backoff step 1 is 30m, so the floor wins.
+        assertEquals(Instant.parse("2026-11-20T12:00:00Z"), PollingBackoff.nextAttempt(1, now, 7_200L))
+        // Server asks for 60s; the backoff step still dominates.
+        assertEquals(Instant.parse("2026-11-20T10:30:00Z"), PollingBackoff.nextAttempt(1, now, 60L))
+        assertEquals(Instant.parse("2026-11-20T10:30:00Z"), PollingBackoff.nextAttempt(1, now, null))
+    }
+
+    @Test
     fun nextAttemptAddsTheDelay() {
         val now = Instant.parse("2026-11-20T10:00:00Z")
         assertEquals(Instant.parse("2026-11-20T10:30:00Z"), PollingBackoff.nextAttempt(1, now))

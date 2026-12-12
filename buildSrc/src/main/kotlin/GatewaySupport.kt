@@ -73,6 +73,9 @@ fun Project.gatewayTokens(hosts: List<String>): Map<String, String> {
         // gone; this is the only path that serves them, which is why an unset
         // S3_BUCKET is a deploy error rather than a silent 404 (see deployValidate).
         "APP_LOCATIONS" to appLocationsToken(s3Apps(env), env),
+        // Schema-docs pages live under one store prefix, not a dist/ publish, so
+        // they get their own token rather than an entry in the per-app set.
+        "SCHEMA_DOCS" to schemaDocsToken(env),
     )
 }
 
@@ -141,8 +144,8 @@ fun renderLines(template: String, values: Map<String, String>): List<String> = t
     value.takeIf { it.isNotEmpty() }
 }
 
-/** Render deploy/nginx/default.conf from its template (idempotent). */
-fun Project.renderGateway() {
+/** Render deploy/nginx/default.conf from its template; true when the content changed. */
+fun Project.renderGateway(): Boolean {
     val env = gatewayEnv()
     val template = file("deploy/nginx/default.conf.template").readText()
     val hosts = splitHosts(env["TLS_HOSTS"] ?: "")
@@ -169,10 +172,13 @@ fun Project.renderGateway() {
                 stray.value.trim(),
         )
     }
-    file("deploy/nginx/default.conf").writeText(rendered)
+    val outputFile = file("deploy/nginx/default.conf")
+    val changed = !outputFile.exists() || outputFile.readText() != rendered
+    outputFile.writeText(rendered)
     if (hosts.isNotEmpty()) {
         println("==> gateway TLS on for: ${hosts.joinToString(", ")}")
     } else {
         println("==> gateway plain HTTP (TLS_HOSTS empty)")
     }
+    return changed
 }

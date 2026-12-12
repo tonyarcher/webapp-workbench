@@ -66,6 +66,12 @@ class ScrapeSourceControllerTest {
     @MockitoBean
     lateinit var transactionManager: PlatformTransactionManager
 
+    @MockitoBean
+    lateinit var policies: timesupapi.policy.SourcePolicyService
+
+    @MockitoBean
+    lateinit var audit: timesupapi.policy.AuditService
+
     @BeforeEach
     fun stubTransactions() {
         whenever(transactionManager.getTransaction(any())).thenReturn(SimpleTransactionStatus())
@@ -128,20 +134,18 @@ class ScrapeSourceControllerTest {
     }
 
     @Test
-    fun doesNotReuseARssFeedAtTheSameUrl() {
+    fun reusesExistingRssFeedAtTheSameUrl() {
         stubAuth()
         val rss = FeedEntity(id = UUID.randomUUID(), xmlUrl = "https://example.com/blog", sourceKind = "rss")
         whenever(pages.fetchHtml(rss.xmlUrl)).thenReturn(PAGE_HTML)
         whenever(feeds.findByXmlUrl(rss.xmlUrl)).thenReturn(rss)
-        whenever(feeds.save(any<FeedEntity>())).thenAnswer {
-            val entity: FeedEntity = it.getArgument(0)
-            entity.id = UUID.randomUUID()
-            entity
-        }
+        // One global row per URL (unique xmlUrl): the existing feed wins over a
+        // new scrape row, and the response reports its actual kind.
         create("""{"url":"${rss.xmlUrl}","selector":"  "}""").andExpect {
             status { isOk() }
-            jsonPath("$.sourceKind") { value("scrape") }
+            jsonPath("$.sourceKind") { value("rss") }
         }
+        verify(feeds, org.mockito.kotlin.never()).save(any<FeedEntity>())
     }
 
     @Test
@@ -262,5 +266,43 @@ class ScrapeSourceControllerTest {
             jsonPath("$.title") { value("Blog") }
         }
         verify(ingest).ingestScrapedCandidates(any(), any())
+    }
+
+    @Test
+    fun browserFlagCreatesBrowserRenderedSource() {
+        stubAuth()
+        val url = "https://example.com/blog"
+        whenever(pages.fetchHtml(url)).thenReturn(PAGE_HTML)
+        whenever(feeds.findByXmlUrl(url)).thenReturn(null)
+        whenever(feeds.save(any<FeedEntity>())).thenAnswer {
+            val entity: FeedEntity = it.getArgument(0)
+            entity.id = UUID.randomUUID()
+            entity
+        }
+
+        create("""{"url":"$url","selector":"article","browser":true}""").andExpect {
+            status { isOk() }
+            jsonPath("$.sourceKind") { value("browser") }
+            jsonPath("$.pageUrl") { value(url) }
+            jsonPath("$.itemSelector") { value("article") }
+        }
+        verify(ingest).ingestScrapedCandidates(any(), any())
+    }
+
+    @Test
+    fun browserSourceReusesExistingFeedWhateverItsKind() {
+        stubAuth()
+        val url = "https://example.com/blog"
+        whenever(pages.fetchHtml(url)).thenReturn(PAGE_HTML)
+        val rss = FeedEntity(id = UUID.randomUUID(), xmlUrl = url, sourceKind = "rss")
+        whenever(feeds.findByXmlUrl(url)).thenReturn(rss)
+
+        // Global pool: one row per URL, so the existing kind wins and no second
+        // row is saved (xmlUrl is unique); the response reports the actual kind.
+        create("""{"url":"$url","browser":true}""").andExpect {
+            status { isOk() }
+            jsonPath("$.sourceKind") { value("rss") }
+        }
+        verify(feeds, org.mockito.kotlin.never()).save(any<FeedEntity>())
     }
 }

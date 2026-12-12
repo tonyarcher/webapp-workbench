@@ -17,7 +17,7 @@ const { toScrollItem } = await import('../src/services/to-scroll-item');
 const { AUTO_ADVANCE_KEY, loadAutoAdvance, parseSession, saveAutoAdvance, serializeSession } = await import(
     '../src/services/session-store'
 );
-const { watchedOEmbedIndex, playerInfoFromPayload, resolveTiktokOEmbed } = await import(
+const { watchedOEmbedIndex, playerInfoFromPayload, videoDetailInfoFromPage, resolveTiktokOEmbed } = await import(
     '../src/services/resolve-oembed'
 );
 
@@ -285,6 +285,18 @@ function assert(cond: unknown, msg: string): void {
     );
     assert(item.metaLine === '1 of 1 · 2026-06-07 01:25:56 UTC', 'date in metaLine');
     assert(item.originalUrl === 'https://www.tiktokv.com/share/video/191919/', 'original is imported share url');
+    const posted = toScrollItem(
+        {
+            id: '191919',
+            url: 'https://www.tiktokv.com/share/video/191919/',
+            date: '2026-06-07 01:25:56 UTC',
+            postedDate: '2024-12-19',
+        },
+        0,
+        1,
+    );
+    assert(posted.metaLine === '1 of 1 · 2024-12-19', 'top line prefers posted date');
+    assert(posted.date === '2024-12-19', 'overlay date is posted date');
 }
 
 // originalUrl keeps the imported link; pageUrl drives playback/navigation
@@ -342,6 +354,7 @@ function assert(cond: unknown, msg: string): void {
             {
                 author_info: { unique_id: 'scout2015', nickname: 'Scout, Suki & Stella' },
                 desc: 'Scramble up ur name',
+                create_time: 1734609730,
                 video_info: {
                     origin_cover: { url_list: ['https://p16-common-sign.tiktokcdn-us.com/a.jpg'] },
                     cover: { url_list: ['https://p19-common-sign.tiktokcdn-us.com/b.jpg'] },
@@ -354,6 +367,44 @@ function assert(cond: unknown, msg: string): void {
     assert(info?.title === 'Scramble up ur name', 'player info description');
     assert(info?.pageUrl === `https://www.tiktok.com/@scout2015/video/${id}`, 'player info page url');
     assert(info?.thumbnailUrl?.includes('p16-common-sign'), 'player info prefers origin cover');
+    assert(info?.postedDate === '2024-12-19', 'player info posted date from create_time');
+}
+
+// postedDate bounds: millisecond epochs and out-of-range values carry no date
+{
+    const withCreateTime = (createTime: unknown): unknown => ({
+        items: [{ desc: 'clip', create_time: createTime }],
+    });
+    assert(
+        playerInfoFromPayload('1', withCreateTime('1734609730000'))?.postedDate === undefined,
+        'ms epoch has no date',
+    );
+    assert(
+        playerInfoFromPayload('1', withCreateTime('9999999999999'))?.postedDate === undefined,
+        'over-max has no date',
+    );
+    assert(playerInfoFromPayload('1', withCreateTime('not-a-number'))?.postedDate === undefined, 'text has no date');
+    assert(playerInfoFromPayload('1', withCreateTime('1734609730'))?.postedDate === '2024-12-19', 'seconds date kept');
+}
+
+// oEmbed partial (no date) merges with meta instead of returning early
+{
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        const body = url.includes('/oembed?')
+            ? { author_unique_id: 'alice', title: 'A clip' }
+            : { items: [{ desc: 'meta desc', create_time: 1734609730, author_info: { unique_id: 'alice' } }] };
+        return new Response(JSON.stringify(body), { status: 200 });
+    }) as typeof fetch;
+    try {
+        const info = await resolveTiktokOEmbed('1234567890');
+        assert(info?.title === 'A clip', 'merge keeps oembed title');
+        assert(info?.author === 'alice', 'merge keeps oembed author');
+        assert(info?.postedDate === '2024-12-19', 'merge fills date from meta');
+    } finally {
+        globalThis.fetch = realFetch;
+    }
 }
 
 // player payload shapes that carry nothing usable stay null
@@ -390,6 +441,43 @@ function assert(cond: unknown, msg: string): void {
     }
 }
 
+// video page SSR payload: the player items API now answers empty, so the
+// gateway proxies the watch page and the client reads its rehydration JSON
+{
+    const id = '7450092027154566446';
+    const page = [
+        '<html><head><script id="tiktok-environment" type="application/json">{}</script>',
+        '<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">',
+        JSON.stringify({
+            __DEFAULT_SCOPE__: {
+                'webapp.video-detail': {
+                    itemInfo: {
+                        itemStruct: {
+                            desc: 'answers the biggest #economics questions',
+                            createTime: '1734609730',
+                            author: { uniqueId: 'bloombergopinion', nickname: 'Bloomberg Opinion' },
+                            video: {
+                                cover: 'https://p19-common-sign.tiktokcdn-us.com/cover.jpg',
+                                originCover: 'https://p16-common-sign.tiktokcdn-us.com/origin.jpg',
+                            },
+                        },
+                    },
+                },
+            },
+        }),
+        '</script></head><body></body></html>',
+    ].join('');
+    const info = videoDetailInfoFromPage(id, page);
+    assert(info?.author === 'bloombergopinion', 'page info handle');
+    assert(info?.authorName === 'Bloomberg Opinion', 'page info display name');
+    assert(info?.title === 'answers the biggest #economics questions', 'page info description');
+    assert(info?.pageUrl === `https://www.tiktok.com/@bloombergopinion/video/${id}`, 'page info page url');
+    assert(info?.thumbnailUrl?.includes('p16-common-sign'), 'page info prefers origin cover');
+    assert(info?.postedDate === '2024-12-19', 'page info posted date from createTime');
+    assert(videoDetailInfoFromPage(id, '<html>no payload</html>') === null, 'page info missing payload');
+    assert(videoDetailInfoFromPage(id, '') === null, 'page info empty page');
+}
+
 // session persist / restore
 {
     const session = {
@@ -399,6 +487,7 @@ function assert(cond: unknown, msg: string): void {
                 id: '1',
                 url: 'https://www.tiktokv.com/share/video/1/',
                 date: '2026-01-01',
+                postedDate: '2024-12-19',
                 thumbnailUrl: 'https://example.com/t.jpg',
             },
         ],
@@ -410,6 +499,7 @@ function assert(cond: unknown, msg: string): void {
     assert(roundTrip !== null, 'session parses');
     assert(roundTrip?.items[0]!.id === '1', 'session item id');
     assert(roundTrip?.items[0]!.date === '2026-01-01', 'session date kept');
+    assert(roundTrip?.items[0]!.postedDate === '2024-12-19', 'session posted date kept');
     assert(roundTrip?.items[0]!.thumbnailUrl === 'https://example.com/t.jpg', 'thumbnail kept');
     assert(roundTrip?.activeIndex === EXPECTED_SESSION_INDEX, 'session index');
     assert(roundTrip?.skipped[0]!.reason === 'short-link', 'session skipped');

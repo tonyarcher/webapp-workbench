@@ -67,6 +67,13 @@ export function saveReaderMode(mode: ReaderMode, storage?: Storage | null): void
     write(KEY, mode, storage);
 }
 
+/** Apply a new reader mode to a host: set its field, persist, then apply. */
+export function selectReaderMode(host: { readerMode: ReaderMode }, mode: ReaderMode): void {
+    host.readerMode = mode;
+    saveReaderMode(mode);
+    applyReaderMode(mode);
+}
+
 export function loadFeedReaderMode(feedId: string, storage?: Storage | null): ReaderMode | null {
     const store = storage === undefined ? safeLocalStorage() : storage;
     const key = `${FEED_PREFIX}${feedId}`;
