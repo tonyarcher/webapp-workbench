@@ -18,6 +18,7 @@ from tools.pre_push import (
     cap_scoped_classes,
     execute_steps,
     kotlin_test_classes,
+    manifest_fields_changed,
     ordered_workspaces,
     ref_range,
     run_steps_parallel,
@@ -69,9 +70,19 @@ class AffectedWorkspacesTest(unittest.TestCase):
         order = ordered_workspaces({"user-client", "times-up"})
         self.assertLess(order.index("user-client"), order.index("times-up"))
 
+    def test_lockfile_alone_seeds_no_workspaces(self) -> None:
+        self.assertEqual(affected_workspaces(["package-lock.json"]), {})
+
     def test_build_inputs_trigger_full_gradle_catalog_checks(self) -> None:
-        self.assertTrue(build_inputs_changed(["apps.json"]))
         self.assertTrue(build_inputs_changed(["buildSrc/src/main/kotlin/Foo.kt"]))
+        self.assertTrue(build_inputs_changed(["settings.gradle.kts"]))
+        self.assertTrue(build_inputs_changed(["build.gradle.kts"]))
+        # Catalog/manifest changes are scoped by their own steps instead:
+        # apps.json gets a cheap projects evaluation, manifest changes are
+        # diffed field-wise in root_manifest_affects_all.
+        self.assertFalse(build_inputs_changed(["apps.json"]))
+        self.assertFalse(build_inputs_changed(["package.json"]))
+        self.assertFalse(build_inputs_changed(["package-lock.json"]))
         self.assertFalse(build_inputs_changed(["apps/times-up/app/src/main.ts"]))
 
     def test_tool_tests_are_scoped_to_changed_tool_sources(self) -> None:
@@ -349,3 +360,24 @@ class ExecuteStepsTest(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertEqual(calls, ["seq"])
         self.assertIn("FAILED: seq", out.getvalue())
+
+
+class ManifestFieldsChangedTest(unittest.TestCase):
+    def test_identical_manifests_do_not_fan_out(self) -> None:
+        manifest = {"dependencies": {"a": "1"}, "scripts": {"test": "x"}}
+        self.assertFalse(manifest_fields_changed(manifest, dict(manifest)))
+
+    def test_description_only_change_does_not_fan_out(self) -> None:
+        old = {"description": "one", "dependencies": {"a": "1"}}
+        new = {"description": "two", "dependencies": {"a": "1"}}
+        self.assertFalse(manifest_fields_changed(old, new))
+
+    def test_dependency_change_fans_out(self) -> None:
+        old = {"dependencies": {"a": "1"}}
+        new = {"dependencies": {"a": "2"}}
+        self.assertTrue(manifest_fields_changed(old, new))
+
+    def test_script_change_fans_out(self) -> None:
+        old = {"scripts": {"test": "x"}}
+        new = {"scripts": {"test": "y"}}
+        self.assertTrue(manifest_fields_changed(old, new))

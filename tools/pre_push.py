@@ -22,101 +22,25 @@ import json
 import os
 import pathlib
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
-import threading
-import time
-from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from collections.abc import Mapping
+from typing import Any
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+# Step execution lives in step_runner.py; re-exported here so existing
+# callers and tests keep importing both names from tools.pre_push.
+sys.path.insert(0, str(ROOT))
+from tools.step_runner import Step, execute_steps, run_steps_parallel  # noqa: E402, F401
+
 ZERO = "0" * 40
 
-
-def run(argv: list[str], cwd: pathlib.Path, env: dict[str, str] | None = None) -> int:
-    """Run argv, streaming output, returning the exit code."""
-    resolved = shutil.which(argv[0])
-    if resolved is None:
-        print(f"pre-push: {argv[0]} not on PATH, cannot gate on it")
-        return 1
-    merged = os.environ.copy()
-    if env:
-        merged.update(env)
-    proc = subprocess.run([resolved, *argv[1:]], cwd=cwd, env=merged, check=False)
-    return proc.returncode
-
-
-# Bounded pool: gate steps are CPU+IO heavy on this box.
-PARALLEL_WORKERS = 4
 
 # Past this many scoped classes, --tests args overflow the Windows
 # command-line limit; the full suite runs instead (238-class case failed).
 MAX_SCOPED_TEST_CLASSES = 100
-
-Step = tuple[str, list[str], pathlib.Path, dict[str, str] | None]
-StepRunner = Callable[[list[str], pathlib.Path, dict[str, str] | None], int]
-
-
-def _run_chain(
-    chain: list[Step], runner: StepRunner, failed: threading.Event
-) -> tuple[tuple[int, str] | None, list[tuple[str, float]]]:
-    """Run one chain sequentially, stopping at its first failure.
-
-    Steps inside a chain share outputs and must never race each other;
-    parallelism lives between chains, never within one.
-    """
-    durations: list[tuple[str, float]] = []
-    for step_idx, (label, argv, cwd, env) in enumerate(chain):
-        if failed.is_set():
-            break
-        print(f"pre-push: {label}", flush=True)
-        started = time.monotonic()
-        rc = runner(argv, cwd, env)
-        elapsed = time.monotonic() - started
-        print(f"pre-push: {label} ({elapsed:.1f}s, exit {rc})", flush=True)
-        durations.append((label, elapsed))
-        if rc != 0:
-            failed.set()
-            return (step_idx, label), durations
-    return None, durations
-
-
-def run_steps_parallel(
-    chains: list[list[Step]], runner: StepRunner = run, workers: int = PARALLEL_WORKERS
-) -> str | None:
-    """Run independent chains concurrently; return the first failing label.
-
-    Pending chains cancel on failure; running chains drain before reporting.
-    """
-    if not chains:
-        return None
-    failed = threading.Event()
-    candidates: list[tuple[int, int, str]] = []
-    durations: list[tuple[str, float]] = []
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        futures = {
-            pool.submit(_run_chain, chain, runner, failed): idx
-            for idx, chain in enumerate(chains)
-        }
-        for future in as_completed(futures):
-            if future.cancelled():
-                continue
-            failure, chain_durations = future.result()
-            durations.extend(chain_durations)
-            if failure is not None:
-                candidates.append((futures[future], failure[0], failure[1]))
-                for pending in futures:
-                    pending.cancel()
-    if durations:
-        print("pre-push: parallel steps fastest first:")
-        for label, elapsed in sorted(durations, key=lambda item: item[1]):
-            print(f"pre-push:   {label} ({elapsed:.1f}s)")
-    if not candidates:
-        return None
-    candidates.sort()
-    return candidates[0][2]
 
 
 def cap_scoped_classes(classes: list[str]) -> list[str]:
@@ -238,15 +162,65 @@ def all_workspaces() -> dict[str, tuple[pathlib.Path, set[str]]]:
     return found
 
 
-def affected_workspaces(changed_names: list[str]) -> dict[str, pathlib.Path]:
-    """Changed workspaces plus every workspace that depends on them."""
+def manifest_fields_changed(old: Mapping[str, Any], new: Mapping[str, Any]) -> bool:
+    """True when root manifest fields that affect every workspace differ."""
+    keys = ("dependencies", "devDependencies", "scripts", "workspaces")
+    return any(old.get(key) != new.get(key) for key in keys)
+
+
+def _manifest_at(ref: str) -> dict[str, Any] | None:
+    proc = subprocess.run(
+        ["git", "show", f"{ref}:package.json"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if proc.returncode != 0:
+        return None
+    try:
+        parsed = json.loads(proc.stdout)
+    except ValueError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def root_manifest_affects_all(ranges: list[tuple[str, str]]) -> bool:
+    """Whether the pushed range changes root manifest deps/scripts/workspaces.
+
+    Falls back to seeding everything when a base manifest cannot be read,
+    so an unreadable range never silently narrows the gate.
+    """
+    try:
+        current = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    bases = [base for base, _tip in ranges] or ["HEAD"]
+    for base in bases:
+        shown = _manifest_at(base)
+        if shown is None or manifest_fields_changed(shown, current):
+            return True
+    return False
+
+
+def affected_workspaces(
+    changed_names: list[str], root_manifest_changed: bool = False
+) -> dict[str, pathlib.Path]:
+    """Changed workspaces plus every workspace that depends on them.
+
+    root_manifest_changed seeds the whole catalog; the caller computes it
+    from the actual manifest diff so a description-only or lockfile-only
+    touch does not fan out to every workspace.
+    """
     catalog = all_workspaces()
     seeds: set[str] = set()
     for name in changed_names:
         found = workspace_of(name)
         if found is not None:
             seeds.add(found[0])
-    if "package.json" in changed_names or "package-lock.json" in changed_names:
+    if root_manifest_changed:
         seeds.update(catalog)
 
     result: dict[str, pathlib.Path] = {}
@@ -336,15 +310,17 @@ def tool_test_modules(files: list[str]) -> list[str]:
 
 
 def build_inputs_changed(files: list[str]) -> bool:
-    """Root build inputs that validate app catalogs and every Gradle module."""
+    """Gradle build-logic inputs whose change invalidates every module's build.
+
+    apps.json is deliberately absent: settings evaluation validates the
+    catalog on any Gradle invocation, and main() adds a cheap projects
+    step for it instead of the full checkAll this gate triggers.
+    """
     roots = {
-        "apps.json",
         "build.gradle.kts",
         "settings.gradle.kts",
         "gradlew",
         "gradlew.bat",
-        "package.json",
-        "package-lock.json",
     }
     return any(
         name in roots or name.startswith(("buildSrc/", "gradle/")) for name in files
@@ -421,33 +397,6 @@ def gradlew() -> list[str]:
     return [str(ROOT / "gradlew")]
 
 
-def execute_steps(
-    steps: list[Step], chains: list[list[Step]], runner: StepRunner = run
-) -> int:
-    """Run gated steps in order: sequential prefix, then the parallel tail."""
-    total_started = time.monotonic()
-    for label, argv, cwd, env in steps:
-        print(f"pre-push: {label}", flush=True)
-        started = time.monotonic()
-        rc = runner(argv, cwd, env)
-        print(
-            f"pre-push: {label} ({time.monotonic() - started:.1f}s, exit {rc})",
-            flush=True,
-        )
-        if rc != 0:
-            print(f"pre-push: FAILED: {label}")
-            print("pre-push: fix it, or bypass once with `git push --no-verify`")
-            return 1
-    failed = run_steps_parallel(chains, runner=runner)
-    if failed is not None:
-        print(f"pre-push: FAILED: {failed}")
-        print("pre-push: fix it, or bypass once with `git push --no-verify`")
-        return 1
-    print(f"pre-push: total {time.monotonic() - total_started:.1f}s")
-    print("pre-push: all gates passed")
-    return 0
-
-
 def build_api_chain(service: str, files: list[str]) -> list[Step]:
     """Detekt plus scoped tests for one API; full suite when unscoped or capped."""
     chain: list[Step] = [
@@ -479,7 +428,7 @@ def build_api_chain(service: str, files: list[str]) -> list[Step]:
 def main() -> int:
     ranges = push_ranges()
     files = changed_files(ranges)
-    workspaces = affected_workspaces(files)
+    workspaces = affected_workspaces(files, root_manifest_affects_all(ranges))
     apis = api_services_for_files(files)
     build_inputs = build_inputs_changed(files)
     ws_label = ", ".join(sorted(workspaces)) or "none"
@@ -536,6 +485,10 @@ def main() -> int:
     )
     if build_inputs:
         steps.append(("./gradlew checkAll", [*gradlew(), "checkAll"], ROOT, None))
+    if "apps.json" in files:
+        # Catalog validation runs at project configuration on any Gradle
+        # invocation; projects is the cheapest one that still evaluates it.
+        steps.append(("./gradlew projects", [*gradlew(), "projects"], ROOT, None))
 
     e2e_changed = any("/e2e/" in f"/{name}" for name in files)
     ws_scripts = ("typecheck", "build", "test") + (("test:e2e",) if e2e_changed else ())
