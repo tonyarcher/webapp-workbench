@@ -1,75 +1,8 @@
-// Spring Boot's Gradle plugin pulls commons-lang3 3.16.0 into the buildscript
-// classpath through commons-compress; that line is affected by
-// GHSA-j288-q9x7-2f5v. Keep the build-time copy on the patched 3.21.0 line.
-buildscript {
-    configurations.classpath {
-        resolutionStrategy.eachDependency {
-            if (requested.group == "org.apache.commons" && requested.name == "commons-lang3") {
-                useVersion("3.21.0")
-            }
-        }
-    }
-}
-
 plugins {
-    kotlin("jvm") version "2.5.0"
-    kotlin("plugin.spring") version "2.5.0"
-    kotlin("plugin.serialization") version "2.5.0"
-    kotlin("plugin.jpa") version "2.5.0"
-    id("org.springframework.boot") version "4.2.0"
-    id("io.spring.dependency-management") version "1.1.7"
-    id("dev.detekt") version "2.0.0-alpha.7"
-    jacoco
+    id("workbench.kotlin-api")
 }
 
 group = "timesupapi"
-version = "0.1.0"
-
-repositories { mavenCentral() }
-
-kotlin {
-    jvmToolchain(27)
-    compilerOptions {
-        allWarningsAsErrors.set(true)
-        freeCompilerArgs.add("-Xjsr305=strict")
-        progressiveMode.set(true)
-    }
-}
-
-// Dependency locking, so the resolved tree is recorded rather than re-resolved
-// on every build. Without a lockfile Dependabot infers versions by parsing the
-// build files, which reported 17 findings of which 6 had no advisory against
-// what actually runs here.
-//
-// Only the four dependency-bearing configurations are locked. lockAllConfigurations
-// would also pin the buildscript, Detekt and JaCoCo trees, so an unrelated
-// plugin bump would fail the build for no security reason. The lockfile lives
-// beside this file so it travels with the module when the API is cloned out.
-//
-// Regenerate after an intentional dependency change:
-//   ./gradlew dependencies --write-locks
-configurations.matching {
-    it.name in setOf(
-        "compileClasspath",
-        "runtimeClasspath",
-        "testCompileClasspath",
-        "testRuntimeClasspath",
-    )
-}.configureEach {
-    resolutionStrategy.activateDependencyLocking()
-}
-
-// kotlinx-serialization ships its BOM, core and json artifacts in lockstep;
-// the direct 1.12.0 line would otherwise mix with the BOM-managed 1.11.0 core.
-configurations.all {
-    resolutionStrategy.eachDependency {
-        if (requested.group == "org.jetbrains.kotlinx" &&
-            requested.name.startsWith("kotlinx-serialization")
-        ) {
-            useVersion("1.13.0")
-        }
-    }
-}
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")

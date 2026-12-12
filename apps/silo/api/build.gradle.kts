@@ -1,40 +1,8 @@
-// Spring Boot's Gradle plugin pulls commons-lang3 3.16.0 into the buildscript
-// classpath through commons-compress; that line is affected by
-// GHSA-j288-q9x7-2f5v. Keep the build-time copy on the patched 3.21.0 line.
-buildscript {
-    configurations.classpath {
-        resolutionStrategy.eachDependency {
-            if (requested.group == "org.apache.commons" && requested.name == "commons-lang3") {
-                useVersion("3.21.0")
-            }
-        }
-    }
-}
-
 plugins {
-    kotlin("jvm") version "2.5.0"
-    kotlin("plugin.spring") version "2.5.0"
-    kotlin("plugin.serialization") version "2.5.0"
-    kotlin("plugin.jpa") version "2.5.0"
-    id("org.springframework.boot") version "4.2.0"
-    id("io.spring.dependency-management") version "1.1.7"
-    id("dev.detekt") version "2.0.0-alpha.7"
-    jacoco
+    id("workbench.kotlin-api")
 }
 
 group = "siloapi"
-version = "0.1.0"
-
-repositories { mavenCentral() }
-
-kotlin {
-    jvmToolchain(27)
-    compilerOptions {
-        allWarningsAsErrors.set(true)
-        freeCompilerArgs.add("-Xjsr305=strict")
-        progressiveMode.set(true)
-    }
-}
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
