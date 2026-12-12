@@ -13,7 +13,7 @@ import {
 } from '../src/services/canonical/capabilities';
 import { fromLemmyPost, fromMastodonStatus } from '../src/services/canonical/canonical-item';
 import { POST_SORTS, PIEFED_POST_SORTS, postSortsFor } from '../src/types';
-import type { LemmyPost, MastodonStatusWire } from '../src/types';
+import type { MastodonStatusWire } from '../src/types';
 import { assert, makePost } from './smoke-helpers';
 
 const EXPECTED_REGISTRY_ROWS = 3;
@@ -76,19 +76,19 @@ export async function runRegistryTests(): Promise<void> {
 // ---- NSFW client-side filter ----
 
 export function runNsfwFilterTests(): void {
-    const nsfwPost = makePost({ nsfw: true });
-    const sfwPost = makePost({ nsfw: false });
+    const nsfwPost = fromLemmyPost(makePost({ nsfw: true }), 'lemmy', 'lemmy.ml');
+    const sfwPost = fromLemmyPost(makePost({ nsfw: false }), 'lemmy', 'lemmy.ml');
     const mixed = [sfwPost, nsfwPost, sfwPost, nsfwPost, sfwPost];
 
     assert(clientFilterPosts(mixed, 'Include').length === EXPECTED_INCLUDE_COUNT, 'Include returns all');
     assert(clientFilterPosts(mixed, 'Exclude').length === EXPECTED_EXCLUDE_COUNT, 'Exclude removes NSFW');
     assert(
-        clientFilterPosts(mixed, 'Exclude').every((p: LemmyPost) => !p.nsfw),
+        clientFilterPosts(mixed, 'Exclude').every((p) => !p.sensitive),
         'Exclude only has SFW',
     );
     assert(clientFilterPosts(mixed, 'Only').length === 2, 'Only keeps NSFW');
     assert(
-        clientFilterPosts(mixed, 'Only').every((p: LemmyPost) => p.nsfw),
+        clientFilterPosts(mixed, 'Only').every((p) => p.sensitive),
         'Only has NSFW',
     );
     assert(clientFilterPosts([], 'Only').length === 0, 'filter handles empty');

@@ -1,4 +1,5 @@
-import type { LemmyCommunity, LemmyPost } from '../src/types';
+import { fromLemmyPost } from '../src/services/canonical/canonical-item';
+import type { CanonicalItem, LemmyCommunity, LemmyPost } from '../src/types';
 
 export async function settle(): Promise<void> {
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -13,8 +14,8 @@ export function shadowAll<T extends Element = Element>(host: Element, selector: 
     return Array.from((host as HTMLElement).shadowRoot?.querySelectorAll(selector) ?? []) as T[];
 }
 
-export function post(id: number, overrides: Partial<LemmyPost> = {}): LemmyPost {
-    return {
+export function post(id: number, overrides: Partial<LemmyPost> = {}): CanonicalItem {
+    const wire: LemmyPost = {
         id,
         name: `Post ${id}`,
         url: 'https://example.com/article',
@@ -45,6 +46,7 @@ export function post(id: number, overrides: Partial<LemmyPost> = {}): LemmyPost 
         linkUrl: null,
         ...overrides,
     };
+    return fromLemmyPost(wire, 'lemmy', 'example.com');
 }
 
 export function community(id: number, overrides: Partial<LemmyCommunity> = {}): LemmyCommunity {

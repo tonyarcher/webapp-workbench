@@ -19,7 +19,7 @@ const MAX_HYDRATE_PAGES = 5;
 async function hydratePages(
     key: QueryKey,
     readCache: (page: number) => Promise<unknown[] | null>,
-    pageField: 'posts' | 'communities',
+    pageField: 'items' | 'communities',
 ): Promise<void> {
     if (queryClient.getQueryData(key)) return;
     const pages: unknown[][] = [];
@@ -50,7 +50,7 @@ export function hydratePosts(
         postsKey(instance, feedType, sort, nsfwFilter, software, auth),
         (page) =>
             getPostsCache(postsCacheKey(instance, feedType, sort, nsfwFilter, software, auth, page), CACHE_TTL_MS),
-        'posts',
+        'items',
     );
 }
 
@@ -69,7 +69,7 @@ export function hydrateCommunityPosts(
                 communityPostsCacheKey(instance, communityId, sort, nsfwFilter, software, auth, page),
                 CACHE_TTL_MS,
             ),
-        'posts',
+        'items',
     );
 }
 

@@ -1,8 +1,9 @@
 import { VanillaElement, append, element as make } from '../vanilla-element';
 import { compactNumber, timeAgo } from '../../services/format';
 import { safeUrl } from '../../services/url';
+import { displayTitle, primaryMediaUrl } from '../../services/canonical/canonical-item';
 import { navigate } from '../../router';
-import type { LemmyPost } from '../../types';
+import type { CanonicalItem } from '../../types';
 import styles from './post-card.css?inline';
 
 // generated: static icon markup shipped with the app; no user data.
@@ -13,12 +14,12 @@ const COMMENT_ICON = `<svg viewBox="0 0 14 14" width="12" height="12" aria-hidde
 export class PostCard extends VanillaElement {
     static override styles = { cssText: styles };
 
-    private _post!: LemmyPost;
+    private _post!: CanonicalItem;
 
-    get post(): LemmyPost {
+    get post(): CanonicalItem {
         return this._post;
     }
-    set post(next: LemmyPost) {
+    set post(next: CanonicalItem) {
         if (this._post === next) return;
         const old = this._post;
         this._post = next;
@@ -26,7 +27,8 @@ export class PostCard extends VanillaElement {
     }
 
     private readonly onCommunityClick = (): void => {
-        navigate({ kind: 'community', communityId: this._post.communityId });
+        const communityId = this._post.extras['communityId'];
+        if (typeof communityId === 'number') navigate({ kind: 'community', communityId });
     };
 
     private stat(icon: string, value: number, className = ''): HTMLElement {
@@ -41,33 +43,50 @@ export class PostCard extends VanillaElement {
         const post = this._post;
         const card = make('article', 'post-card');
         const score = make('div', 'score-column');
-        append(score, make('span', 'score-value', compactNumber(post.score)), make('span', 'score-label', 'score'));
+        const scoreValue =
+            post.software === 'mastodon'
+                ? (post.counts.favourites ?? 0) + (post.counts.boosts ?? 0)
+                : typeof post.extras['score'] === 'number'
+                  ? post.extras['score']
+                  : (post.counts.upvotes ?? 0) - (post.counts.downvotes ?? 0);
+        append(score, make('span', 'score-value', compactNumber(scoreValue)), make('span', 'score-label', 'score'));
 
         const body = make('div', 'card-body');
         const meta = make('span', 'card-meta');
-        const community = make('button', 'link-button', post.communityTitle);
-        community.addEventListener('click', this.onCommunityClick);
+        const communityId = post.extras['communityId'];
+        const groupLabel = post.group?.title ?? post.instanceHost;
+        if (typeof communityId === 'number') {
+            const community = make('button', 'link-button', groupLabel);
+            community.addEventListener('click', this.onCommunityClick);
+            append(meta, community);
+        } else {
+            append(meta, make('span', null, groupLabel));
+        }
         append(
             meta,
-            community,
             make('span', 'meta-sep', '•'),
-            make('span', null, post.creatorDisplayName ?? post.creatorName),
+            make('span', null, post.author.displayName ?? post.author.name),
             make('span', 'meta-sep', '•'),
-            make('span', null, timeAgo(post.published)),
+            make('span', null, timeAgo(post.publishedAt)),
         );
-        if (post.pinnedLocal || post.pinnedCommunity) append(meta, make('span', 'badge pinned', 'Pinned'));
-        if (post.nsfw) append(meta, make('span', 'badge nsfw', 'NSFW'));
+        if (post.extras['pinnedLocal'] === true || post.extras['pinnedCommunity'] === true) {
+            append(meta, make('span', 'badge pinned', 'Pinned'));
+        }
+        if (post.sensitive) append(meta, make('span', 'badge nsfw', 'NSFW'));
 
-        const postUrl = safeUrl(post.url);
-        const title = postUrl ? make('a', 'card-title', post.name) : make('span', 'card-title', post.name);
+        const postUrl = safeUrl(primaryMediaUrl(post));
+        const titleText = displayTitle(post);
+        const title = postUrl ? make('a', 'card-title', titleText) : make('span', 'card-title', titleText);
         if (postUrl) {
             title.setAttribute('href', postUrl);
             title.setAttribute('target', '_blank');
             title.setAttribute('rel', 'noopener noreferrer');
         }
         append(body, meta, title);
-        if (post.body) append(body, make('p', 'card-text', post.body));
-        const thumbnail = safeUrl(post.thumbnailUrl);
+        if (post.bodyText) append(body, make('p', 'card-text', post.bodyText));
+        const thumbnailRaw = post.extras['thumbnailUrl'];
+        const imageRef = post.media.find((ref) => ref.kind === 'image');
+        const thumbnail = safeUrl(typeof thumbnailRaw === 'string' ? thumbnailRaw : (imageRef?.url ?? null));
         if (thumbnail) {
             const img = make('img', 'card-thumb');
             img.src = thumbnail;
@@ -77,12 +96,11 @@ export class PostCard extends VanillaElement {
             body.appendChild(img);
         }
         const actions = make('span', 'card-actions');
-        append(
-            actions,
-            this.stat(UP_ICON, post.upvotes, 'up'),
-            this.stat(DOWN_ICON, post.downvotes, 'down'),
-            this.stat(COMMENT_ICON, post.comments),
-        );
+        append(actions, this.stat(UP_ICON, post.counts.upvotes ?? post.counts.favourites ?? 0, 'up'));
+        if (post.counts.downvotes !== null) {
+            append(actions, this.stat(DOWN_ICON, post.counts.downvotes, 'down'));
+        }
+        append(actions, this.stat(COMMENT_ICON, post.counts.replies ?? 0));
         body.appendChild(actions);
 
         append(card, score, body);

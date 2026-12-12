@@ -13,7 +13,7 @@ import type {
     NsfwFilter,
     PopularServer,
     PostFeedType,
-    PostPage,
+    CanonicalPostPage,
     PostSort,
     ServerRecord,
     Settings,
@@ -102,9 +102,9 @@ export function communityQuery(
 }
 
 type InfinitePostsOptions = InfiniteQueryObserverOptions<
-    PostPage,
+    CanonicalPostPage,
     Error,
-    InfiniteData<PostPage, number | string>,
+    InfiniteData<CanonicalPostPage, number | string>,
     QueryKey,
     number | string
 >;

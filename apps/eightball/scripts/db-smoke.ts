@@ -14,6 +14,7 @@ import {
     putCommunitiesCache,
     putPostsCache,
 } from '../src/db/posts-cache';
+import { fromLemmyPost } from '../src/services/canonical/canonical-item';
 import type { LemmyCommunity, LemmyPost } from '../src/types';
 
 const CACHE_TTL_MS = 60_000;
@@ -23,7 +24,7 @@ function assert(cond: unknown, msg: string): void {
     if (!cond) throw new Error(`FAIL: ${msg}`);
 }
 
-const post: LemmyPost = {
+const wirePost: LemmyPost = {
     id: 1,
     name: 'p',
     url: null,
@@ -53,6 +54,7 @@ const post: LemmyPost = {
     videoUrl: null,
     linkUrl: null,
 };
+const post = fromLemmyPost(wirePost, 'lemmy', 'lemmy.ml');
 
 const community: LemmyCommunity = {
     id: 1,
@@ -82,6 +84,9 @@ void (async () => {
         },
     });
     await v1.put('settings', { key: 'settings', value: { instance: 'migrated.instance' } });
+    // Pre-S1b cache entry in the old LemmyPost shape: v5 drops it (TTL'd and
+    // rebuildable) instead of converting through the adapter on read.
+    await v1.put('postsCache', { key: 'posts:legacy', posts: [{ id: 1 }], fetchedAt: 1 });
     v1.close();
 
     // the first v3 open must run the upgrade without losing v1 data
@@ -92,6 +97,7 @@ void (async () => {
     assert(db.objectStoreNames.contains('servers'), 'v3 schema adds the servers store');
     assert(db.objectStoreNames.contains('registry'), 'v3 schema adds the registry store');
     assert(db.objectStoreNames.contains('oauthApps'), 'v4 schema adds the oauthApps store');
+    assert((await getPostsCache('posts:legacy', CACHE_TTL_MS)) === null, 'v5 migration drops legacy posts cache');
 
     // ---- settings ----
 
@@ -115,7 +121,7 @@ void (async () => {
 
     await putPostsCache('posts:test.instance:All:Hot:1', [post]);
     const cached = await getPostsCache('posts:test.instance:All:Hot:1', CACHE_TTL_MS);
-    assert(cached?.length === 1 && cached?.[0]!.id === 1, 'posts cache roundtrip');
+    assert(cached?.length === 1 && cached?.[0]!.canonicalId === 'https://lemmy.ml/post/1', 'posts cache roundtrip');
 
     const expired = await getPostsCache('posts:test.instance:All:Hot:1', 0);
     assert(expired === null, 'posts cache respects ttl');

@@ -1,16 +1,16 @@
-import type { CommunitiesCacheEntry, LemmyCommunity, LemmyPost } from '../types';
+import type { CanonicalItem, CommunitiesCacheEntry, LemmyCommunity } from '../types';
 import { getDB } from './schema';
 
 // ---- posts ----
 
-export async function putPostsCache(key: string, posts: LemmyPost[]): Promise<void> {
+export async function putPostsCache(key: string, items: CanonicalItem[]): Promise<void> {
     const db = await getDB();
     const tx = db.transaction('postsCache', 'readwrite');
-    await tx.store.put({ key, posts, fetchedAt: Date.now() });
+    await tx.store.put({ key, items, fetchedAt: Date.now() });
     await tx.done;
 }
 
-export async function getPostsCache(key: string, ttlMs: number): Promise<LemmyPost[] | null> {
+export async function getPostsCache(key: string, ttlMs: number): Promise<CanonicalItem[] | null> {
     const db = await getDB();
     const entry = await db.get('postsCache', key);
     if (!entry) return null;
@@ -18,7 +18,7 @@ export async function getPostsCache(key: string, ttlMs: number): Promise<LemmyPo
         void deletePostsCache(key).catch(() => {});
         return null;
     }
-    return entry.posts;
+    return entry.items;
 }
 
 export async function deletePostsCache(key: string): Promise<void> {

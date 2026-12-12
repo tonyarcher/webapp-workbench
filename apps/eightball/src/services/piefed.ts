@@ -6,7 +6,7 @@ import type {
     LemmyPost,
     NsfwFilter,
     PostFeedType,
-    PostPage,
+    LemmyPostPage,
     PostSort,
     SiteResult,
 } from '../types';
@@ -245,7 +245,7 @@ export interface PiefedPostsQuery {
 export async function fetchPiefedPosts(
     { instance, feedType, sort, page, limit, nsfwFilter = 'Include', auth }: PiefedPostsQuery,
     fetchImpl: typeof fetch = fetch,
-): Promise<PostPage> {
+): Promise<LemmyPostPage> {
     const data = assertPosts(
         await apiGet(
             instance,
@@ -274,7 +274,7 @@ export interface PiefedCommunityPostsQuery {
 export async function fetchPiefedCommunityPosts(
     { instance, communityId, sort, page, limit, nsfwFilter = 'Include', auth }: PiefedCommunityPostsQuery,
     fetchImpl: typeof fetch = fetch,
-): Promise<PostPage> {
+): Promise<LemmyPostPage> {
     const data = assertPosts(
         await apiGet(
             instance,

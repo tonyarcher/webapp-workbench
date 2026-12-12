@@ -2,7 +2,6 @@
 // poll, sensitive), cursor paging, and the LemmyPost projection shim.
 // Run via `tsx scripts/smoke.ts`.
 import { ApiError } from '../../src/services/lemmy';
-import { toLemmyPostView } from '../../src/services/canonical/canonical-item';
 import { fetchMastodonTimeline } from '../../src/services/mastodon';
 import { fetchPostPage } from '../../src/query/query-fetch';
 import { assert, assertRejects } from '../smoke-helpers';
@@ -137,15 +136,14 @@ export async function runMastodonTests(): Promise<void> {
     const allIds = [...first.items, ...second.items].map((item) => item.canonicalId);
     assert(new Set(allIds).size === allIds.length, 'cursor paging never repeats an item');
 
-    // Projection shim: canonical items render as LemmyPost views until S1b.
-    const view = toLemmyPostView(first.items[1]!);
-    assert(view.creatorName === 'alice', 'projected creator name');
-    assert(view.creatorDisplayName === 'Alice', 'projected display name');
-    assert(view.nsfw === true, 'projected nsfw from sensitive');
-    assert(view.imageUrls.includes('https://img.example/cat.jpg'), 'projected image urls');
-    assert(view.videoUrl === 'https://vid.example/cat.mp4', 'projected video url');
-    assert(view.comments === EXPECTED_REPLIES, 'projected comment count from replies');
-    assert(view.postType === 'Image', 'projected post type from media');
+    // Canonical media item (S1b: consumers read the core directly).
+    const mediaItem = first.items[1]!;
+    assert(mediaItem.author.name === 'alice', 'canonical author name');
+    assert(mediaItem.author.displayName === 'Alice', 'canonical display name');
+    assert(mediaItem.sensitive === true, 'canonical sensitive flag');
+    assert(mediaItem.media[0]?.urls.includes('https://img.example/cat.jpg') === true, 'canonical image urls');
+    assert(mediaItem.media[1]?.url === 'https://vid.example/cat.mp4', 'canonical video url');
+    assert(mediaItem.counts.replies === EXPECTED_REPLIES, 'canonical reply count');
 
     // Query wiring: local public timeline through fetchPostPage.
     const originalFetch = globalThis.fetch;
@@ -163,8 +161,8 @@ export async function runMastodonTests(): Promise<void> {
             },
             1,
         );
-        assert(page.posts.length === 1, 'mastodon query page projects posts');
-        assert(page.posts[0]?.creatorName === 'alice', 'query page carries the author');
+        assert(page.items.length === 1, 'mastodon query page returns canonical items');
+        assert(page.items[0]?.author.name === 'alice', 'query page carries the author');
         assert(querySeen.urls[0]?.includes('/api/v1/timelines/public') === true, 'Local maps to the public timeline');
         assert(querySeen.urls[0]?.includes('local=true') === true, 'Local sets local=true');
         assert(page.nextCursor === null, 'short mastodon page ends pagination');

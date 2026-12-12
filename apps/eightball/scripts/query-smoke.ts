@@ -24,7 +24,8 @@ import { getRegistryCache, putRegistryCache } from '../src/db/registry';
 import { deleteServer, putServer } from '../src/db/servers';
 import { clearPostsCache, putPostsCache } from '../src/db/posts-cache';
 import { clearCommunitiesCache, putCommunitiesCache } from '../src/db/posts-cache';
-import type { LemmyCommunity, LemmyPost } from '../src/types';
+import { fromLemmyPost } from '../src/services/canonical/canonical-item';
+import type { CanonicalItem, LemmyCommunity, LemmyPost } from '../src/types';
 
 const COMMUNITY_ID = 7;
 const SEEDED_POST_ID = 99;
@@ -34,7 +35,7 @@ function assert(cond: unknown, msg: string): void {
     if (!cond) throw new Error(`FAIL: ${msg}`);
 }
 
-const post: LemmyPost = {
+const wirePost: LemmyPost = {
     id: 1,
     name: 'p',
     url: null,
@@ -64,6 +65,7 @@ const post: LemmyPost = {
     videoUrl: null,
     linkUrl: null,
 };
+const post = fromLemmyPost(wirePost, 'lemmy', 'lemmy.ml');
 
 const community: LemmyCommunity = {
     id: 1,
@@ -121,7 +123,9 @@ void (async () => {
     await hydratePosts('lemmy.ml', 'All', 'Hot', 'Include', 'piefed', '');
     const seeded = queryClient.getQueryData(postsKey('lemmy.ml', 'All', 'Hot', 'Include', 'piefed', ''));
     assert(
-        !!seeded && (seeded as { pages: { posts: LemmyPost[] }[] }).pages[0]!.posts[0]!.id === 1,
+        !!seeded &&
+            (seeded as { pages: { items: CanonicalItem[] }[] }).pages[0]!.items[0]!.canonicalId ===
+                'https://lemmy.ml/post/1',
         'hydratePosts seeds query data from the idb cache',
     );
     await clearPostsCache();
@@ -140,20 +144,30 @@ void (async () => {
     await clearCommunitiesCache();
 
     // software-scoped keys do not collide in the cache
-    await putPostsCache('posts:lemmy.ml:All:Hot:Include:lemmy::1', [{ ...post, id: 99 }]);
+    await putPostsCache('posts:lemmy.ml:All:Hot:Include:lemmy::1', [
+        { ...post, canonicalId: 'https://lemmy.ml/post/99', extras: { ...post.extras, id: SEEDED_POST_ID } },
+    ]);
     await hydratePosts('lemmy.ml', 'All', 'Hot', 'Include', 'lemmy', '');
     const lemmySeeded = queryClient.getQueryData(postsKey('lemmy.ml', 'All', 'Hot', 'Include', 'lemmy', '')) as {
-        pages: { posts: LemmyPost[] }[];
+        pages: { items: CanonicalItem[] }[];
     };
-    assert(lemmySeeded.pages[0]!.posts[0]!.id === SEEDED_POST_ID, 'software-scoped caches stay separate');
+    assert(
+        lemmySeeded.pages[0]!.items[0]!.canonicalId === 'https://lemmy.ml/post/99',
+        'software-scoped caches stay separate',
+    );
 
     // auth-scoped hydration stays separate
-    await putPostsCache('posts:lemmy.ml:All:Hot:Include:lemmy:jwt1:1', [{ ...post, id: SEEDED_AUTH_POST_ID }]);
+    await putPostsCache('posts:lemmy.ml:All:Hot:Include:lemmy:jwt1:1', [
+        { ...post, canonicalId: 'https://lemmy.ml/post/7', extras: { ...post.extras, id: SEEDED_AUTH_POST_ID } },
+    ]);
     await hydratePosts('lemmy.ml', 'All', 'Hot', 'Include', 'lemmy', 'jwt1');
     const authSeeded = queryClient.getQueryData(postsKey('lemmy.ml', 'All', 'Hot', 'Include', 'lemmy', 'jwt1')) as {
-        pages: { posts: LemmyPost[] }[];
+        pages: { items: CanonicalItem[] }[];
     };
-    assert(authSeeded.pages[0]!.posts[0]!.id === SEEDED_AUTH_POST_ID, 'auth-scoped caches stay separate');
+    assert(
+        authSeeded.pages[0]!.items[0]!.canonicalId === 'https://lemmy.ml/post/7',
+        'auth-scoped caches stay separate',
+    );
     await clearPostsCache();
 
     // ---- auth query resolves the persisted session ----

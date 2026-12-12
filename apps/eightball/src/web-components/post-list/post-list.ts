@@ -7,7 +7,7 @@ import {
     postsInfiniteQuery,
 } from '../../query/query';
 import { navigate } from '../../router';
-import type { LemmyPost, NsfwFilter, PostFeedType, PostPage, PostSort, Software } from '../../types';
+import type { CanonicalItem, CanonicalPostPage, NsfwFilter, PostFeedType, PostSort, Software } from '../../types';
 import { VirtualizerController } from '../virtual-list';
 import '../post-card/post-card';
 import styles from './post-list.css?inline';
@@ -23,7 +23,7 @@ export class PostList extends VanillaElement {
     private _auth = '';
     private _communityId: number | null = null;
 
-    private readonly query = new InfiniteQueryController<PostPage, Error, number | string>(this, () =>
+    private readonly query = new InfiniteQueryController<CanonicalPostPage, Error, number | string>(this, () =>
         this._communityId === null
             ? postsInfiniteQuery(
                   this._instance,
@@ -42,7 +42,7 @@ export class PostList extends VanillaElement {
                   this._auth,
               ),
     );
-    private readonly virtualizer = new VirtualizerController<LemmyPost>(
+    private readonly virtualizer = new VirtualizerController<CanonicalItem>(
         this,
         () => this.listEl,
         () => this.posts,
@@ -139,9 +139,9 @@ export class PostList extends VanillaElement {
         this.prevParams = params;
     }
 
-    private get posts(): LemmyPost[] {
+    private get posts(): CanonicalItem[] {
         const data = this.query.value.data;
-        return data ? data.pages.flatMap((page) => page.posts) : [];
+        return data ? data.pages.flatMap((page) => page.items) : [];
     }
 
     private onNearEnd(): void {
@@ -232,7 +232,7 @@ export class PostList extends VanillaElement {
                 const row = make('div', 'list-item');
                 row.dataset['index'] = String(virtual.index);
                 row.style.transform = `translateY(${virtual.start}px)`;
-                const card = document.createElement('eb-post-card') as HTMLElement & { post?: LemmyPost };
+                const card = document.createElement('eb-post-card') as HTMLElement & { post?: CanonicalItem };
                 card.post = post;
                 row.appendChild(card);
                 this.virtualizer.measureElement(row);
@@ -242,7 +242,7 @@ export class PostList extends VanillaElement {
         } else {
             spacer.querySelectorAll<HTMLElement>('.list-item').forEach((row) => {
                 const index = Number(row.dataset['index']);
-                const card = row.querySelector('eb-post-card') as (HTMLElement & { post?: LemmyPost }) | null;
+                const card = row.querySelector('eb-post-card') as (HTMLElement & { post?: CanonicalItem }) | null;
                 const post = this.posts[index];
                 if (card && post && card.post !== post) card.post = post;
             });

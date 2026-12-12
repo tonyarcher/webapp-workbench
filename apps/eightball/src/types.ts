@@ -220,8 +220,19 @@ export interface SiteResult {
 
 // ---- api responses ----
 
-export interface PostPage {
+/**
+ * Wire-shaped page returned by the Lemmy/PieFed service layer (S1b: internal
+ * to the wire adapters now). The query layer converts these to canonical
+ * pages before anything caches or renders them.
+ */
+export interface LemmyPostPage {
     posts: LemmyPost[];
+    page: number;
+}
+
+/** Query-layer page of canonical items (S1b): feeds, cache, and UI speak this. */
+export interface CanonicalPostPage {
+    items: CanonicalItem[];
     page: number;
 }
 
@@ -289,7 +300,7 @@ export type View =
 
 export interface PostsCacheEntry {
     key: string;
-    posts: LemmyPost[];
+    items: CanonicalItem[];
     fetchedAt: number;
 }
 

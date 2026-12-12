@@ -101,6 +101,22 @@ describe('eb-account-button', () => {
         button.remove();
     });
 
+    it('offers Mastodon sign-in without a password field', async () => {
+        localStorage.removeItem('eightball.auth.tokens');
+        const button = document.createElement('eb-account-button') as any;
+        button.instance = 'mast.example';
+        button.software = 'mastodon';
+        document.body.appendChild(button);
+        await settle();
+        (shadow(button, '.login-toggle') as HTMLButtonElement).click();
+        await settle();
+        expect(shadow(button, '.account-hint')).to.exist;
+        expect(shadow(button, '.account-username')).to.equal(null);
+        expect(shadow(button, '.account-password')).to.equal(null);
+        expect(shadow(button, '.login-submit')?.textContent).to.equal('Continue to sign in');
+        button.remove();
+    });
+
     it('shows the workbench sign-in chip when signed out of Eightball identity', async () => {
         localStorage.removeItem('eightball.auth.tokens');
         const button = document.createElement('eb-account-button') as any;

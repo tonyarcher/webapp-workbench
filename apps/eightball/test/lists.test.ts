@@ -20,7 +20,7 @@ function seedPosts(): void {
     queryClient.setQueryData(
         postsKey('example.com', 'All', 'Hot', 'Include', 'lemmy', ''),
         {
-            pages: [{ posts: [post(1), post(2)], page: 1 }],
+            pages: [{ items: [post(1), post(2)], page: 1 }],
             pageParams: [undefined],
         },
         { updatedAt: Date.now() },
@@ -60,18 +60,18 @@ describe('eb-post-list', () => {
         await settle();
         await settle();
 
-        const card = shadow(list, 'eb-post-card') as HTMLElement & { post?: { name: string } };
-        expect(card?.post?.name).to.equal('Post 1');
+        const card = shadow(list, 'eb-post-card') as HTMLElement & { post?: { title: string } };
+        expect(card?.post?.title).to.equal('Post 1');
 
         const changed = post(1, { name: 'Updated title' });
         queryClient.setQueryData(postsKey('example.com', 'All', 'Hot', 'Include', 'lemmy', ''), {
-            pages: [{ posts: [changed, post(2)], page: 1 }],
+            pages: [{ items: [changed, post(2)], page: 1 }],
             pageParams: [undefined],
         });
         await settle();
         await settle();
         expect(shadow(list, 'eb-post-card')).to.equal(card);
-        expect(card?.post?.name).to.equal('Updated title');
+        expect(card?.post?.title).to.equal('Updated title');
         seedPosts();
         await settle();
         list.remove();
