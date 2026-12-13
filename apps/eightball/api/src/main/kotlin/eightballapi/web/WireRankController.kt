@@ -47,7 +47,7 @@ class WireRankController(private val ranker: JevRankService) {
     }
 
     private fun validateCandidate(candidate: RankCandidateBody) {
-        if (candidate.id.isBlank() || candidate.text.length > MAX_TEXT_LENGTH) {
+        if (candidate.id.isBlank() || candidate.text.isBlank() || candidate.text.length > MAX_TEXT_LENGTH) {
             throw ApiException(HttpStatus.BAD_REQUEST, "candidate id/text invalid")
         }
     }

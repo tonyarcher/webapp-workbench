@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.JsonNodeType
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -126,7 +127,8 @@ class JevRankService(
             val noul = answers.path("c$index").path("noul")
             if (noul.isNumber) scores[candidate.id] = noul.doubleValue()
         }
-        val responseModel = root.path("model").stringValue() ?: model
+        val modelNode = root.path("model")
+        val responseModel = if (modelNode.nodeType == JsonNodeType.STRING) modelNode.stringValue() else model
         return RankResult(scores, responseModel)
     }
 }

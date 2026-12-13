@@ -2,6 +2,7 @@ package eightballapi.wire
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class JevRankServiceTest {
@@ -47,5 +48,26 @@ class JevRankServiceTest {
             listOf(RankCandidate("a", "one"), RankCandidate("b", "two")),
         )
         assertEquals(mapOf("a" to 0.5), result.scores)
+    }
+
+    @Test
+    fun disabledServiceRejectsRanking() {
+        val service = JevRankService(CapturingTransport("{}"), "", "jev-1.14.0", "https://api.typesafe.ai")
+        assertEquals(false, service.enabled)
+        assertFailsWith<IllegalStateException> {
+            service.rankContinuations("hook", listOf(RankCandidate("a", "one")))
+        }
+    }
+
+    @Test
+    fun missingModelFallsBackAndNonNumberScoresAreOmitted() {
+        val transport = CapturingTransport("""{"answers":{"c0":{"noul":"high"},"c1":{"noul":0.25}}}""")
+        val service = JevRankService(transport, "test-key", "fallback-model", "https://api.typesafe.ai")
+        val result = service.rankContinuations(
+            "hook",
+            listOf(RankCandidate("a", "one"), RankCandidate("b", "two")),
+        )
+        assertEquals(mapOf("b" to 0.25), result.scores)
+        assertEquals("fallback-model", result.model)
     }
 }

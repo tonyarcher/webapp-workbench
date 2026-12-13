@@ -92,4 +92,71 @@ class WireRankRoutesTest {
         }.andReturn()
         assertEquals(400, res.response.status)
     }
+
+    @Test
+    fun blankHookTextIs400() {
+        auth()
+        whenever(ranker.enabled).thenReturn(true)
+        val res = mvc.post("/api/v1/wire/rank") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer t")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"hookText":" ","candidates":[{"id":"a","text":"x"}]}"""
+        }.andReturn()
+        assertEquals(400, res.response.status)
+    }
+
+    @Test
+    fun tooManyCandidatesIs400() {
+        auth()
+        whenever(ranker.enabled).thenReturn(true)
+        val candidates = (1..25).joinToString(",") { """{"id":"c$it","text":"x"}""" }
+        val res = mvc.post("/api/v1/wire/rank") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer t")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"hookText":"hook","candidates":[$candidates]}"""
+        }.andReturn()
+        assertEquals(400, res.response.status)
+    }
+
+    @Test
+    fun blankCandidateIdIs400() {
+        auth()
+        whenever(ranker.enabled).thenReturn(true)
+        val res = mvc.post("/api/v1/wire/rank") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer t")
+            contentType = MediaType.APPLICATION_JSON
+            content = rankBody("""{"id":" ","text":"x"}""")
+        }.andReturn()
+        assertEquals(400, res.response.status)
+    }
+
+    @Test
+    fun longCandidateTextIs400() {
+        auth()
+        whenever(ranker.enabled).thenReturn(true)
+        val longText = "x".repeat(501)
+        val res = mvc.post("/api/v1/wire/rank") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer t")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"hookText":"hook","candidates":[{"id":"a","text":"$longText"}]}"""
+        }.andReturn()
+        assertEquals(400, res.response.status)
+    }
+
+    @Test
+    fun blankCandidateTextIs400() {
+        auth()
+        whenever(ranker.enabled).thenReturn(true)
+        val res = mvc.post("/api/v1/wire/rank") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer t")
+            contentType = MediaType.APPLICATION_JSON
+            content = rankBody("""{"id":"a","text":" "}""")
+        }.andReturn()
+        assertEquals(400, res.response.status)
+    }
 }
