@@ -3,7 +3,9 @@ import type { VirtualItem, VirtualizerOptions } from '@tanstack/virtual-core';
 import type { ReactiveController, ReactiveControllerHost } from './controller-types';
 const ESTIMATED_ROW_HEIGHT = 120;
 
-const NEAR_END_THRESHOLD = 400;
+// Prefetch runway: start the next page well before the wall so a fast
+// wheel/trackpad flick does not sit at the end waiting on the network.
+const NEAR_END_THRESHOLD = 1600;
 
 /**
  * Controller adapter over @tanstack/virtual-core for vertical lists inside a
@@ -84,6 +86,12 @@ export class VirtualizerController<TItem extends { id: number } | { canonicalId:
 
     hostUpdated(): void {
         this.sync();
+        // Content shorter than the runway (first paint, slow instance)
+        // would never scroll enough to trip onChange — keep paging until
+        // the list actually overflows the viewport by the threshold.
+        if (this.virtualizer && this.virtualizer.getDistanceFromEnd() < NEAR_END_THRESHOLD) {
+            this.onNearEnd();
+        }
     }
 
     hostDisconnected(): void {
