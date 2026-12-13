@@ -9,6 +9,7 @@ import {
     hasSettingsSync,
     probeCompanion,
     putSyncedSettings,
+    rankWireCandidates,
     sanitizeSyncedSettings,
     sanitizeWireWeights,
     settingsPayload,
@@ -156,5 +157,28 @@ export async function runCompanionTests(): Promise<void> {
     assert(
         (await putSyncedSettings({ base: BASE, fetchImpl: failingFetch }, TOKEN, DEFAULT_SETTINGS)) === false,
         'put failure returns false instead of throwing',
+    );
+
+    // Jev ranking: scores map by candidate id; failures degrade to an empty map
+    const seenRank: Seen[] = [];
+    const rankFetch = routedFetch(seenRank, () => ({
+        status: HTTP_OK_STATUS,
+        body: { scores: { a: 0.91, b: 0.12 }, model: 'jev-1.14.0' },
+    }));
+    const scores = await rankWireCandidates({ base: BASE, fetchImpl: rankFetch }, TOKEN, 'Senate leaders near a deal', [
+        { id: 'a', text: 'House counters the deal' },
+        { id: 'b', text: 'Weather turns cold' },
+    ]);
+    const EXPECTED_JEV_HIGH = 0.91;
+    const EXPECTED_JEV_LOW = 0.12;
+    assert(
+        scores.get('a') === EXPECTED_JEV_HIGH && scores.get('b') === EXPECTED_JEV_LOW,
+        'jev scores map by candidate id',
+    );
+    assert(seenRank[0]?.headers.get('Authorization') === 'Bearer ' + TOKEN, 'rank call carries the workbench token');
+    assert(
+        (await rankWireCandidates({ base: BASE, fetchImpl: failingFetch }, TOKEN, 'hook', [{ id: 'a', text: 'x' }]))
+            .size === 0,
+        'rank failure returns empty map',
     );
 }

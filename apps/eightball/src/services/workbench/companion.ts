@@ -150,6 +150,42 @@ export async function fetchSyncedSettings(deps: CompanionDeps, token: string): P
     return sanitizeSyncedSettings(remote);
 }
 
+export interface WireRankCandidate {
+    id: string;
+    text: string;
+}
+
+/**
+ * Asks the companion to rank candidates by Jev continuation probability
+ * (S7/P2 slot, server-side only — the key never reaches the browser).
+ * Returns an empty map on any failure; callers keep deterministic dealing.
+ */
+export async function rankWireCandidates(
+    deps: CompanionDeps,
+    token: string,
+    hookText: string,
+    candidates: WireRankCandidate[],
+): Promise<Map<string, number>> {
+    try {
+        const data = await fetchJson(deps, '/api/v1/wire/rank', {
+            method: 'POST',
+            headers: authHeaders(token),
+            body: JSON.stringify({ hookText, candidates }),
+        });
+        const record = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
+        const rawScores = record['scores'];
+        const scores = new Map<string, number>();
+        if (typeof rawScores === 'object' && rawScores !== null) {
+            for (const [id, value] of Object.entries(rawScores)) {
+                if (typeof value === 'number' && Number.isFinite(value)) scores.set(id, value);
+            }
+        }
+        return scores;
+    } catch {
+        return new Map<string, number>();
+    }
+}
+
 /** PUT the local settings document. Returns false (never throws) on failure. */
 export async function putSyncedSettings(deps: CompanionDeps, token: string, settings: Settings): Promise<boolean> {
     try {

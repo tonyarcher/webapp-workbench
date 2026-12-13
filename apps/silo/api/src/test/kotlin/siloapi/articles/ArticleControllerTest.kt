@@ -20,7 +20,8 @@ class ArticleControllerTest {
     // (measured: this class took 3.6s, the 404 test alone 3.3s).
     companion object {
         private val articles: ArticleRepo = mock()
-        private val mvc: MockMvc = MockMvcBuilders.standaloneSetup(ArticleController(articles))
+        private val picks: ArticlePicksService = mock()
+        private val mvc: MockMvc = MockMvcBuilders.standaloneSetup(ArticleController(articles, picks))
             .setControllerAdvice(ErrorAdvice())
             .build()
     }

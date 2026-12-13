@@ -360,6 +360,10 @@ services:
             # fallback keeps plain-HTTP localhost working with no .env at all.
             OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
             EIGHTBALL_CLIENT_ID: ${EIGHTBALL_CLIENT_ID:-eightball}
+            # Jev ranking for the Wire (optional): blank disables /wire/rank
+            # and removes wire-ranking from /capabilities.
+            TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+            TYPESAFE_MODEL: ${TYPESAFE_MODEL:-jev-1.14.0}
             # Cross-origin client (assets on their own S3-backed origin) calling
             # the API. Empty = same-origin only, the current gateway deployment.
             CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}

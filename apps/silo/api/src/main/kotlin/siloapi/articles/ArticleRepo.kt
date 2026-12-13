@@ -9,4 +9,15 @@ interface ArticleRepo : JpaRepository<ArticleEntity, String> {
 
     /** Cross-feed recency for metadata consumers (e.g. the Eightball Wire pool). */
     fun findByOrderByPublishedAtDesc(pageable: Pageable): List<ArticleEntity>
+
+    fun findByPublishedAtGreaterThanEqualOrderByPublishedAtDesc(
+        since: java.time.Instant,
+        pageable: Pageable,
+    ): List<ArticleEntity>
+
+    fun findByPublishedAtGreaterThanEqualAndFeedIdInOrderByPublishedAtDesc(
+        since: java.time.Instant,
+        feedIds: Collection<java.util.UUID>,
+        pageable: Pageable,
+    ): List<ArticleEntity>
 }

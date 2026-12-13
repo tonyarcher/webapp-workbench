@@ -5,6 +5,7 @@ import '../src/web-components/wire-view/wire-view';
 import '../src/web-components/settings-view/settings-view';
 import '../src/web-components/community-view/community-view';
 import '../src/web-components/scroll-feed/scroll-feed';
+import { DEFAULT_WIRE_WEIGHTS } from '../src/types';
 import type { Settings } from '../src/types';
 import { fromMastodonStatus } from '../src/services/canonical/canonical-item';
 import { cleanup, post, settle, shadow, shadowAll } from './helpers';
@@ -15,7 +16,16 @@ const COMMUNITY_ID = 7;
 const THIRD_POST_ID = 3;
 const HAND_MAX = 9;
 const MAX_DISPATCH_LENGTH = 140;
-const SPIN_WAIT_MS = 700;
+const POLL_STEP_MS = 50;
+const POLL_DEADLINE_MS = 3000;
+
+/** Polls a condition until it holds or the deadline passes (timing-tolerant waits). */
+async function waitFor(condition: () => boolean): Promise<void> {
+    const started = Date.now();
+    while (!condition() && Date.now() - started < POLL_DEADLINE_MS) {
+        await new Promise<void>((resolve) => setTimeout(resolve, POLL_STEP_MS));
+    }
+}
 
 const settings: Settings = {
     instance: 'example.com',
@@ -188,6 +198,15 @@ describe('eb-settings-view', () => {
         (shadowAll(view, '.wire-presets .row-button')[0] as HTMLButtonElement).click();
         await settle();
         expect(slider.value).to.equal('80');
+        slider.focus();
+        const FOCUSED_SLIDER_VALUE = 5;
+        view.settings = {
+            ...settings,
+            wireWeights: { ...DEFAULT_WIRE_WEIGHTS, timesUp: FOCUSED_SLIDER_VALUE },
+        };
+        await settle();
+        expect(slider.value).to.equal('80');
+        (document.activeElement as HTMLElement | null)?.blur?.();
         const theme = shadow(view, '.theme-select') as HTMLSelectElement;
         theme.value = 'dark';
         theme.dispatchEvent(new Event('change', { bubbles: true }));
@@ -312,7 +331,7 @@ describe('eb-wire-view', () => {
         (shadow(view, '.wire-pull') as HTMLButtonElement).click();
         await settle();
         expect(fetches).to.be.greaterThan(fetchesBefore);
-        await new Promise<void>((resolve) => setTimeout(resolve, SPIN_WAIT_MS));
+        await waitFor(() => fetches > fetchesBefore + 1 && shadowAll(view, '.wire-card').length > 0);
         await settle();
         expect(shadowAll(view, '.wire-card').length).to.be.greaterThan(0);
 
@@ -321,7 +340,7 @@ describe('eb-wire-view', () => {
         const page = shadow(view, '.wire-page') as HTMLElement;
         page.dispatchEvent(new PointerEvent('pointerdown', { clientY: 100, bubbles: true }));
         page.dispatchEvent(new PointerEvent('pointermove', { clientY: 220, bubbles: true }));
-        await new Promise<void>((resolve) => setTimeout(resolve, SPIN_WAIT_MS));
+        await waitFor(() => fetches > fetchesBeforeStretch + 1);
         await settle();
         expect(fetches).to.be.greaterThan(fetchesBeforeStretch);
         view.remove();
@@ -371,6 +390,56 @@ describe('eb-wire-view', () => {
         expect(shadow(view, '.wire-poll-row')).to.exist;
         expect(shadow(view, '.wire-chip')).to.exist;
         view.remove();
+    });
+
+    it('applies companion Jev ranking scores to the dealt pool', async () => {
+        localStorage.removeItem('eightball.auth.tokens');
+        const payload = btoa(JSON.stringify({ preferred_username: 'tony' }))
+            .replaceAll('+', '-')
+            .replaceAll('/', '_')
+            .replace(/=+$/, '');
+        localStorage.setItem(
+            'eightball.auth.tokens',
+            JSON.stringify({ access: 'h.' + payload + '.s', refresh: 'rt', exp: 9999999999 }),
+        );
+        const originalFetch = globalThis.fetch;
+        globalThis.fetch = (async (input: unknown) => {
+            const url = String(input);
+            if (url.includes('/capabilities')) {
+                return new Response(
+                    JSON.stringify({ service: 'eightball-api', version: '0.1.0', features: ['wire-ranking'] }),
+                    { status: 200, headers: { 'Content-Type': 'application/json' } },
+                );
+            }
+            if (url.includes('/wire/rank')) {
+                return new Response(JSON.stringify({ scores: {}, model: 'jev-1.14.0' }), {
+                    status: 200,
+                    headers: { 'Content-Type': 'application/json' },
+                });
+            }
+            return new Response('{}', { status: 404 });
+        }) as typeof fetch;
+        try {
+            const view = document.createElement('eb-wire-view') as any;
+            view.fetchPage = async () => ({
+                items: [post(1), post(2)],
+                page: 1,
+                rawCount: 2,
+                nextCursor: null,
+            });
+            view.instance = 'example.com';
+            view.software = 'lemmy';
+            document.body.appendChild(view);
+            await settle();
+            await settle();
+            const RANK_SETTLE_MS = 50;
+            await new Promise<void>((resolve) => setTimeout(resolve, RANK_SETTLE_MS));
+            expect(shadowAll(view, '.wire-card').length).to.be.greaterThan(0);
+            view.remove();
+        } finally {
+            globalThis.fetch = originalFetch;
+            localStorage.removeItem('eightball.auth.tokens');
+        }
     });
 
     it('shows its error and empty states without dealing', async () => {

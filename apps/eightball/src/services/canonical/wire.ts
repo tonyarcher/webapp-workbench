@@ -21,6 +21,8 @@ const MULBERRY_INCREMENT = 0x6d2b79f5;
 const UINT32_RANGE = 4294967296;
 const EVIDENCE_SLOT_INDEX = 3;
 const NEUTRAL_RANK = 0.5;
+// Jev continuation probability (0-1) scaled onto the engagement axis.
+const JEV_BOOST_SCALE = 1000;
 
 /**
  * First sentence by whitespace tokens: a terminator only counts at a token
@@ -62,12 +64,17 @@ function mulberry32(seed: number): () => number {
     };
 }
 
-function engagement(item: CanonicalItem): number {
+export function engagement(item: CanonicalItem): number {
+    const jevScore = item.extras['jevScore'];
+    const jevBoost = typeof jevScore === 'number' && Number.isFinite(jevScore) ? jevScore * JEV_BOOST_SCALE : 0;
     const score = item.extras['score'];
-    if (typeof score === 'number') return score;
-    return (
-        (item.counts.upvotes ?? item.counts.favourites ?? 0) - (item.counts.downvotes ?? 0) + (item.counts.boosts ?? 0)
-    );
+    const base =
+        typeof score === 'number'
+            ? score
+            : (item.counts.upvotes ?? item.counts.favourites ?? 0) -
+              (item.counts.downvotes ?? 0) +
+              (item.counts.boosts ?? 0);
+    return base + jevBoost;
 }
 
 function authorKey(item: CanonicalItem): string {
@@ -90,6 +97,18 @@ function hashtagsOf(item: CanonicalItem): Set<string> {
         if (match[1]) tags.add(match[1].toLowerCase());
     }
     return tags;
+}
+
+/** Most frequent hashtags across the pool, for Silo picks terms. */
+export function topHashtags(items: CanonicalItem[], limit: number): string[] {
+    const counts = new Map<string, number>();
+    for (const item of items) {
+        for (const tag of hashtagsOf(item)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, limit)
+        .map(([tag]) => tag);
 }
 
 function mentionsOf(item: CanonicalItem): Set<string> {
@@ -295,7 +314,9 @@ export interface SiloArticleWire {
     publishedAt: string;
 }
 
-const SILO_RECENT_PATH = '/articles/recent?limit=30';
+const SILO_PICKS_LIMIT = 30;
+const SILO_PICKS_PER_FEED_CAP = 2;
+export const PICKS_TERM_LIMIT = 8;
 const SILO_TIMEOUT_MS = 10_000;
 
 /** Maps one Silo article onto a canonical item tagged as Times Up-sourced. */
@@ -353,17 +374,39 @@ export function siloArticleToCanonical(article: SiloArticleWire): CanonicalItem 
     return item;
 }
 
-/** Fetches recent Times Up articles from Silo; any failure yields an empty pool slice. */
-export async function fetchSiloRecent(base: string, fetchImpl: typeof fetch = fetch): Promise<CanonicalItem[]> {
+interface SiloPickWire extends SiloArticleWire {
+    matchedTerms?: string[];
+}
+
+/**
+ * Fetches ranked Times Up picks from Silo (deterministic recency + term
+ * overlap scoring copied from Times Up's SourcePickService). Any failure
+ * yields an empty slice — the hand just deals from the fediverse pool.
+ */
+export async function fetchSiloPicks(
+    base: string,
+    terms: string[],
+    fetchImpl: typeof fetch = fetch,
+): Promise<CanonicalItem[]> {
     try {
-        const response = await fetchImpl(`${base}${SILO_RECENT_PATH}`, {
+        const params = new URLSearchParams({
+            limit: String(SILO_PICKS_LIMIT),
+            perFeedCap: String(SILO_PICKS_PER_FEED_CAP),
+        });
+        for (const term of terms.slice(0, PICKS_TERM_LIMIT)) params.append('terms', term);
+        const response = await fetchImpl(`${base}/articles/picks?${params.toString()}`, {
             headers: { 'X-Api-Version': '1', Accept: 'application/json' },
             signal: AbortSignal.timeout(SILO_TIMEOUT_MS),
         });
         if (!response.ok) return [];
         const data = (await response.json()) as unknown;
         if (!Array.isArray(data)) return [];
-        const items = data.map((entry) => siloArticleToCanonical(entry as SiloArticleWire));
+        const items = data.map((entry) => {
+            const pick = entry as SiloPickWire;
+            const item = siloArticleToCanonical(pick);
+            if (Array.isArray(pick.matchedTerms)) item.extras['matchedTerms'] = pick.matchedTerms;
+            return item;
+        });
         return items;
     } catch {
         return [];

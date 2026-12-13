@@ -1,6 +1,13 @@
 server:
     port: ${PORT:3008}
 
+# TypeSafe Jev ranking for the Wire (optional; blank key disables the
+# wire-ranking feature entirely). The key lives only in deploy/.env.
+typesafe:
+    api-key: ${TYPESAFE_API_KEY:}
+    model: ${TYPESAFE_MODEL:jev-1.14.0}
+    base-url: ${TYPESAFE_BASE_URL:https://api.typesafe.ai}
+
 spring:
     application:
         name: eightball-api

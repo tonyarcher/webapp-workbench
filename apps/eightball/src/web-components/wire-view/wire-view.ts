@@ -2,7 +2,17 @@ import { VanillaElement, append, element as make } from '../vanilla-element';
 import { fetchPostPage } from '../../query/query-fetch';
 import type { FilteredPostPage } from '../../query/query-fetch';
 import { chipsOf, pollOf } from '../../services/scroll-item';
-import { condenseItem, dealWireHand, fetchSiloRecent, wirePresetName } from '../../services/canonical/wire';
+import {
+    condenseItem,
+    dealWireHand,
+    engagement,
+    fetchSiloPicks,
+    PICKS_TERM_LIMIT,
+    topHashtags,
+    wirePresetName,
+} from '../../services/canonical/wire';
+import { probeCompanion, rankWireCandidates } from '../../services/workbench/companion';
+import { browserWorkbenchDeps, getWorkbenchAccessToken } from '../../services/workbench/workbench-auth';
 import { appConfig, resolveIdentityBase } from '../../services/workbench/config';
 import { compactNumber, timeAgo } from '../../services/format';
 import { safeUrl } from '../../services/url';
@@ -10,6 +20,8 @@ import type { CanonicalItem, NsfwFilter, PostFeedType, PostSort, Software, WireW
 import styles from './wire-view.css?inline';
 
 const POOL_TARGET_ITEMS = 30;
+const RANK_CANDIDATE_LIMIT = 12;
+const JEV_FEATURE = 'wire-ranking';
 const POOL_MAX_PAGES = 6;
 const PULL_THRESHOLD_PX = 72;
 const SPIN_DURATION_MS = 550;
@@ -186,13 +198,14 @@ export class WireView extends VanillaElement {
         }
         // Times Up dispatches ride along from Silo (best-effort metadata):
         // any failure just deals from the fediverse pool alone.
-        const siloItems = await fetchSiloRecent(this.siloBase()).catch(() => []);
+        const siloItems = await fetchSiloPicks(this.siloBase(), topHashtags(merged, PICKS_TERM_LIMIT)).catch(() => []);
         for (const item of siloItems) {
             if (!seen.has(item.canonicalId)) {
                 seen.add(item.canonicalId);
                 merged.push(item);
             }
         }
+        await this.applyWireRanking(merged).catch(() => {});
         this.pool = merged;
         this.loadedKey = this.snapshotKey(snapshot);
     }
@@ -266,6 +279,41 @@ export class WireView extends VanillaElement {
     private readonly onPointerUp = (): void => {
         this.pullStartY = null;
     };
+
+    /**
+     * Optional Jev pass (S7/P2 slot): when the companion advertises
+     * wire-ranking and a workbench session exists, score the top pool items
+     * as story continuations of the engagement hook. Scores land in
+     * extras.jevScore and feed dealer engagement; any failure leaves the
+     * deterministic hand untouched.
+     */
+    private async applyWireRanking(pool: CanonicalItem[]): Promise<void> {
+        if (pool.length < 2) return;
+        const deps = { base: this.companionBase() };
+        if (!deps.base) return;
+        const probe = await probeCompanion(deps).catch(() => null);
+        if (!probe?.available || !probe.features.includes(JEV_FEATURE)) return;
+        const token = await getWorkbenchAccessToken(browserWorkbenchDeps()).catch(() => null);
+        if (!token) return;
+        const ranked = [...pool].sort((a, b) => engagement(b) - engagement(a));
+        const hook = ranked[0];
+        if (!hook) return;
+        const candidates = ranked.slice(1, RANK_CANDIDATE_LIMIT + 1);
+        const scores = await rankWireCandidates(
+            deps,
+            token,
+            condenseItem(hook),
+            candidates.map((item) => ({ id: item.canonicalId, text: condenseItem(item) })),
+        );
+        for (const item of candidates) {
+            const score = scores.get(item.canonicalId);
+            if (score !== undefined) item.extras['jevScore'] = score;
+        }
+    }
+
+    private companionBase(): string {
+        return appConfig().apiBase || (typeof location === 'undefined' ? '' : location.origin + '/eightball/api');
+    }
 
     private siloBase(): string {
         const origin =
