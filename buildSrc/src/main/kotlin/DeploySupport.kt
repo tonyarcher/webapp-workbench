@@ -451,14 +451,30 @@ fun gatewayCertsSource(rootDir: java.io.File, overrideDir: String?): java.io.Fil
     return dir.takeIf { src -> GATEWAY_CERT_FILES.all { name -> java.io.File(src, name).exists() } }
 }
 
-/** Copy trusted gateway certs into a fresh worktree so deploys reuse the CA browsers already trust. */
+/**
+ * Converge this checkout's certs onto the trusted source set.
+ *
+ * Copying only into an empty certs dir is not enough: a worktree that
+ * minted its own CA before the copy path existed (or while the source was
+ * unreachable) would keep shipping that CA forever, and every device sees
+ * a "new" authority. Byte-compare the CA: any local CA that is not the
+ * source CA is replaced wholesale (leaf re-mints against the trusted CA
+ * when its hosts no longer cover). The main checkout itself resolves its
+ * source to itself and returns null above, so it is never overwritten.
+ */
 fun Project.copyGatewayCertsFromSource(certs: GatewayCerts, env: Map<String, String>): Boolean {
-    if (certs.caCrt.exists()) return false
     val source = gatewayCertsSource(rootDir, env["GATEWAY_CERTS_SOURCE_DIR"]) ?: return false
+    val sourceCa = java.io.File(source, "ca.crt")
+    if (certs.caCrt.exists() && certs.caCrt.readBytes().contentEquals(sourceCa.readBytes())) return false
     GATEWAY_CERT_FILES.forEach { name ->
         java.io.File(source, name).copyTo(java.io.File(certs.dir, name), overwrite = true)
     }
-    java.io.File(source, "ca.srl").takeIf { it.exists() }?.copyTo(java.io.File(certs.dir, "ca.srl"), overwrite = true)
+    val sourceSerial = java.io.File(source, "ca.srl")
+    if (sourceSerial.exists()) {
+        sourceSerial.copyTo(java.io.File(certs.dir, "ca.srl"), overwrite = true)
+    } else {
+        java.io.File(certs.dir, "ca.srl").delete()
+    }
     println("==> copied gateway certs from ${source.absolutePath} (worktree deploy keeps the trusted CA)")
     return true
 }
