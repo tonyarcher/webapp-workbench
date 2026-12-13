@@ -1,0 +1,219 @@
+import './setup';
+import { expect } from '@esm-bundle/chai';
+import '../src/web-components/wire-view/wire-view';
+import { post, settle } from './helpers';
+
+const FIRST_PAGE = 1;
+const SECOND_PAGE = 2;
+const THIRD_PAGE = 3;
+const FOURTH_ID = 4;
+const FIFTH_ID = 5;
+const NO_MORE = 0;
+const FIRST_PAGE_COUNT = 3;
+const SECOND_PAGE_COUNT = 2;
+const TOTAL_AFTER_SCROLL = 5;
+const SINGLE_ITEM = 1;
+const STALE_POST_ID = 99;
+const STALE_POST_MARKER = '99';
+
+function makePost(id: number) {
+    return post(id, { name: `Wire post ${id}` });
+}
+
+describe('eb-wire-view', () => {
+    it('loads one page at a time and appends more near the end (lemmy numeric pages)', async () => {
+        const calls: Array<number | string> = [];
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.feedType = 'All';
+        view.sort = 'Hot';
+        view.software = 'lemmy';
+        view.nsfwFilter = 'Include';
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        };
+        view.fetchPage = async (pageParam: number | string) => {
+            calls.push(pageParam);
+            if (pageParam === FIRST_PAGE) {
+                return {
+                    items: [makePost(FIRST_PAGE), makePost(SECOND_PAGE), makePost(THIRD_PAGE)],
+                    page: FIRST_PAGE,
+                    rawCount: FIRST_PAGE_COUNT,
+                };
+            }
+            if (pageParam === SECOND_PAGE) {
+                return {
+                    items: [makePost(FOURTH_ID), makePost(FIFTH_ID)],
+                    page: SECOND_PAGE,
+                    rawCount: SECOND_PAGE_COUNT,
+                };
+            }
+            return { items: [], page: THIRD_PAGE, rawCount: NO_MORE };
+        };
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+
+        const cardsBefore = view.shadowRoot?.querySelectorAll('.wire-card').length ?? 0;
+        expect(cardsBefore).to.equal(FIRST_PAGE_COUNT);
+        expect(calls.length).to.equal(SINGLE_ITEM);
+
+        view.onNearEnd?.();
+        await settle();
+        await settle();
+        await settle();
+
+        const cardsAfter = view.shadowRoot?.querySelectorAll('.wire-card').length ?? 0;
+        expect(cardsAfter).to.equal(TOTAL_AFTER_SCROLL);
+        expect(calls.length).to.equal(SECOND_PAGE_COUNT);
+
+        view.remove();
+    });
+
+    it('refreshes from the top when Home is clicked', async () => {
+        const calls: Array<number | string> = [];
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        };
+        view.fetchPage = async (pageParam: number | string) => {
+            calls.push(pageParam);
+            return { items: [makePost(calls.length)], nextCursor: undefined, rawCount: SINGLE_ITEM };
+        };
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+
+        const home = view.shadowRoot?.querySelector('.wire-home') as HTMLButtonElement | null;
+        expect(home?.textContent?.trim()).to.equal('Home');
+        home?.click();
+        await settle();
+        await settle();
+        await settle();
+
+        expect(calls.length).to.equal(SECOND_PAGE_COUNT);
+        view.remove();
+    });
+    it('reattaches the sentinel after reconnect', async () => {
+        const observed: unknown[] = [];
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe(node: unknown) {
+                observed.push(node);
+            }
+            disconnect() {}
+            unobserve() {}
+        };
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        view.fetchPage = async () => ({ items: [makePost(1)], page: 1, rawCount: 1 });
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        const afterFirst = observed.length;
+        view.remove();
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+        expect(afterFirst).to.be.greaterThan(0);
+        expect(observed.length).to.be.greaterThan(afterFirst);
+        view.remove();
+    });
+
+    it('discards a stale load-more after refresh', async () => {
+        const calls: Array<number | string> = [];
+        const release: { current: ((v: unknown) => void) | null } = { current: null };
+        const secondPage = new Promise<unknown>((resolve) => {
+            release.current = resolve;
+        });
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        };
+        view.fetchPage = async (pageParam: number | string) => {
+            calls.push(pageParam);
+            if (pageParam === SECOND_PAGE) {
+                await secondPage;
+                return { items: [makePost(STALE_POST_ID)], page: SECOND_PAGE, rawCount: SINGLE_ITEM };
+            }
+            return { items: [makePost(FIRST_PAGE)], page: FIRST_PAGE, rawCount: SINGLE_ITEM };
+        };
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+        view.onNearEnd();
+        // refresh while load-more in flight
+        view.refresh();
+        await settle();
+        await settle();
+        await settle();
+        release.current?.(null);
+        await settle();
+        await settle();
+        await settle();
+        const ids = [...view.shadowRoot.querySelectorAll('.wire-card')].map((c: any) => c.textContent);
+        expect(ids.join(' ')).to.not.contain(STALE_POST_MARKER);
+        view.remove();
+    });
+    it('does not stick on loading when refreshed during the initial load', async () => {
+        const rel: { current: ((v: unknown) => void) | null } = { current: null };
+        const firstLoad = new Promise<unknown>((resolve) => {
+            rel.current = resolve;
+        });
+        let calls = 0;
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        };
+        view.fetchPage = async () => {
+            calls++;
+            if (calls === SINGLE_ITEM) {
+                await firstLoad;
+                return { items: [makePost(STALE_POST_ID)], page: FIRST_PAGE, rawCount: SINGLE_ITEM };
+            }
+            return { items: [makePost(FIRST_PAGE)], page: FIRST_PAGE, rawCount: SINGLE_ITEM };
+        };
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+        view.refresh();
+        await settle();
+        await settle();
+        await settle();
+        rel.current?.(null);
+        await settle();
+        await settle();
+        await settle();
+        const text = view.shadowRoot?.textContent ?? '';
+        expect(text).to.not.contain('Loading');
+        expect(view.shadowRoot?.querySelectorAll('.wire-card').length ?? 0).to.equal(SINGLE_ITEM);
+        view.remove();
+    });
+});

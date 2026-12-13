@@ -1,35 +1,15 @@
 import { VanillaElement, append, element as make } from '../vanilla-element';
-import { fetchPostPage } from '../../query/query-fetch';
+import { fetchPostPage, nextPostPage } from '../../query/query-fetch';
 import type { FilteredPostPage } from '../../query/query-fetch';
 import { chipsOf, pollOf } from '../../services/scroll-item';
-import {
-    condenseItem,
-    dealWireHand,
-    engagement,
-    fetchSiloPicks,
-    PICKS_TERM_LIMIT,
-    topHashtags,
-    wirePresetName,
-} from '../../services/canonical/wire';
-import { probeCompanion, rankWireCandidates } from '../../services/workbench/companion';
-import { browserWorkbenchDeps, getWorkbenchAccessToken } from '../../services/workbench/workbench-auth';
-import { appConfig, resolveIdentityBase } from '../../services/workbench/config';
+import { condenseItem, engagement, wirePresetName } from '../../services/canonical/wire';
 import { compactNumber, timeAgo } from '../../services/format';
 import { safeUrl } from '../../services/url';
 import type { CanonicalItem, NsfwFilter, PostFeedType, PostSort, Software, WireWeights } from '../../types';
 import styles from './wire-view.css?inline';
 
-const POOL_TARGET_ITEMS = 150;
-const POOL_CACHE_KEY = 'eightball.wire-pool.v1';
-const POOL_CACHE_TTL_MS = 300_000;
-const RANK_CANDIDATE_LIMIT = 12;
-const JEV_FEATURE = 'wire-ranking';
-const POOL_MAX_PAGES = 8;
-const PULL_THRESHOLD_PX = 72;
-const SPIN_DURATION_MS = 550;
-const SPIN_TICK_MS = 70;
 const PERCENT = 100;
-const SPIN_AVATAR_COUNT = 5;
+const NEAR_END_ROOT_MARGIN = '1200px 0px';
 
 export type WireFetchPage = (pageParam: number | string) => Promise<FilteredPostPage>;
 
@@ -55,20 +35,23 @@ export class WireView extends VanillaElement {
     /** Test seam: page fetcher (defaults to the posts query fetcher). */
     fetchPage: WireFetchPage | null = null;
 
-    private pool: CanonicalItem[] = [];
-    private hand: CanonicalItem[] = [];
+    private items: CanonicalItem[] = [];
+    private nextCursor: number | string | undefined = undefined;
     private expandedId: string | null = null;
-    private dealing = false;
-    private spinIndex = 0;
-    private spinTimer: ReturnType<typeof setInterval> | null = null;
+    private loadingInitial = false;
+    private loadingMore = false;
+    private exhausted = false;
     private error = '';
     private loadedKey = '';
-    private pullStartY: number | null = null;
+    private seenIds = new Set<string>();
+    private generation = 0;
 
     private rendered = false;
     private root!: HTMLDivElement;
     private listEl!: HTMLDivElement;
+    private moreEl!: HTMLDivElement;
     private presetEl: HTMLSpanElement | null = null;
+    private sentinel: IntersectionObserver | null = null;
 
     private paramsKey(): string {
         return this.snapshotKey(this.snapshotParams());
@@ -78,46 +61,37 @@ export class WireView extends VanillaElement {
         return this._instance;
     }
     set instance(next: string) {
-        if (this._instance === next) return;
-        const old = this._instance;
-        this._instance = next;
-        this.requestUpdate('instance', old);
+        this.setProp('instance', next, (v) => (this._instance = v));
     }
     get feedType(): PostFeedType {
         return this._feedType;
     }
     set feedType(next: PostFeedType) {
-        if (this._feedType === next) return;
-        const old = this._feedType;
-        this._feedType = next;
-        this.requestUpdate('feedType', old);
+        this.setProp('feedType', next, (v) => (this._feedType = v));
     }
     get sort(): PostSort {
         return this._sort;
     }
     set sort(next: PostSort) {
-        if (this._sort === next) return;
-        const old = this._sort;
-        this._sort = next;
-        this.requestUpdate('sort', old);
+        this.setProp('sort', next, (v) => (this._sort = v));
     }
     get software(): Software {
         return this._software;
     }
     set software(next: Software) {
-        if (this._software === next) return;
-        const old = this._software;
-        this._software = next;
-        this.requestUpdate('software', old);
+        this.setProp('software', next, (v) => (this._software = v));
     }
     get nsfwFilter(): NsfwFilter {
         return this._nsfwFilter;
     }
     set nsfwFilter(next: NsfwFilter) {
-        if (this._nsfwFilter === next) return;
-        const old = this._nsfwFilter;
-        this._nsfwFilter = next;
-        this.requestUpdate('nsfwFilter', old);
+        this.setProp('nsfwFilter', next, (v) => (this._nsfwFilter = v));
+    }
+    get auth(): string {
+        return this._auth;
+    }
+    set auth(next: string) {
+        this.setProp('auth', next, (v) => (this._auth = v));
     }
     get wireWeights(): WireWeights | null {
         return this._wireWeights;
@@ -127,27 +101,19 @@ export class WireView extends VanillaElement {
         const old = this._wireWeights;
         this._wireWeights = next;
         this.requestUpdate('wireWeights', old);
-        // Re-deal from the current pool under the new weights (no refetch).
-        if (this.pool.length > 0 && !this.dealing) {
-            this.hand = dealWireHand(this.pool, Date.now(), next);
-            this.expandedId = null;
-            this.requestUpdate('redealt', null);
-        }
     }
-    get auth(): string {
-        return this._auth;
-    }
-    set auth(next: string) {
-        if (this._auth === next) return;
-        const old = this._auth;
-        this._auth = next;
-        this.requestUpdate('auth', old);
+
+    private setProp<T>(name: string, next: T, assign: (value: T) => void): void {
+        const current = (this as unknown as Record<string, T>)[`_${name}`];
+        if (current === next) return;
+        assign(next);
+        this.requestUpdate(name, current);
     }
 
     override disconnectedCallback(): void {
         super.disconnectedCallback();
-        this.stopSpin();
-        this.pullStartY = null;
+        this.sentinel?.disconnect();
+        this.sentinel = null;
     }
 
     private fetchPageWithParams(snapshot: WireParams, pageParam: number | string): Promise<FilteredPostPage> {
@@ -155,13 +121,8 @@ export class WireView extends VanillaElement {
         return fetchPostPage(snapshot, pageParam);
     }
 
-    /**
-     * The Wire always deals from a hot pool: the All feed at Hot sort with no
-     * NSFW filtering, whatever the feed settings say. A user filter like
-     * "Only" would starve the hand; instance/software/auth stay the user's.
-     */
     private snapshotParams(): WireParams {
-        const snapshot: WireParams = {
+        return {
             instance: this._instance,
             feedType: 'All',
             sort: 'Hot',
@@ -169,7 +130,6 @@ export class WireView extends VanillaElement {
             nsfwFilter: 'Include',
             auth: this._auth,
         };
-        return snapshot;
     }
 
     private snapshotKey(snapshot: WireParams): string {
@@ -183,185 +143,105 @@ export class WireView extends VanillaElement {
         ].join('|');
     }
 
-    private readPoolCache(key: string): CanonicalItem[] | null {
-        try {
-            const raw = sessionStorage.getItem(POOL_CACHE_KEY);
-            if (!raw) return null;
-            const parsed = JSON.parse(raw) as { key?: string; fetchedAt?: number; items?: CanonicalItem[] };
-            if (parsed.key !== key || !parsed.items) return null;
-            if (Date.now() - (parsed.fetchedAt ?? 0) >= POOL_CACHE_TTL_MS) return null;
-            // Ranking scores are per-deal; never replay a stale jevScore.
-            for (const item of parsed.items) delete item.extras['jevScore'];
-            return parsed.items;
-        } catch {
-            return null;
-        }
-    }
-
-    private writePoolCache(key: string, items: CanonicalItem[]): void {
-        try {
-            const snapshot = items.map((item) => {
-                const copy = { ...item, extras: { ...item.extras } };
-                delete copy.extras['jevScore'];
-                return copy;
-            });
-            sessionStorage.setItem(POOL_CACHE_KEY, JSON.stringify({ key, fetchedAt: Date.now(), items: snapshot }));
-        } catch {
-            // Storage full/blocked: the pool simply refetches next pull.
-        }
-    }
-
-    private async loadPool(snapshot: WireParams): Promise<void> {
-        const cacheKey = this.snapshotKey(snapshot);
-        const cached = this.readPoolCache(cacheKey);
-        if (cached) {
-            this.pool = cached;
-            this.loadedKey = cacheKey;
-            return;
-        }
-        const seen = new Set<string>();
-        const merged: CanonicalItem[] = [];
-        // Fetch deeper until the pool can actually deal: sparse feeds and
-        // filtered pages both starve a fixed two-page pool.
-        for (let page = 1; page <= POOL_MAX_PAGES; page++) {
-            const result = await this.fetchPageWithParams(snapshot, page);
-            for (const item of result.items) {
-                if (!seen.has(item.canonicalId)) {
-                    seen.add(item.canonicalId);
-                    merged.push(item);
-                }
-            }
-            if (result.items.length === 0 || merged.length >= POOL_TARGET_ITEMS) break;
-        }
-        // Times Up dispatches ride along from Silo (best-effort metadata):
-        // any failure just deals from the fediverse pool alone.
-        const siloItems = await fetchSiloPicks(this.siloBase(), topHashtags(merged, PICKS_TERM_LIMIT)).catch(() => []);
-        for (const item of siloItems) {
-            if (!seen.has(item.canonicalId)) {
-                seen.add(item.canonicalId);
-                merged.push(item);
-            }
-        }
-        this.writePoolCache(cacheKey, merged);
-        await this.applyWireRanking(merged).catch(() => {});
-        this.pool = merged;
-        this.loadedKey = this.snapshotKey(snapshot);
-    }
-
-    private prefersReducedMotion(): boolean {
-        return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    }
-
-    private stopSpin(): void {
-        if (this.spinTimer) {
-            clearInterval(this.spinTimer);
-            this.spinTimer = null;
-        }
-    }
-
-    /** Deals a fresh hand; refetches the pool first. Called by Pull, pull-down, and the Wire nav re-tap. */
-    async dealNewHand(): Promise<void> {
-        if (this.dealing) return;
-        this.dealing = true;
+    private resetItems(): void {
+        this.items = [];
+        this.nextCursor = undefined;
+        this.exhausted = false;
         this.error = '';
-        this.requestUpdate('dealing', false);
-        const spin = !this.prefersReducedMotion() && this.pool.length > 0;
-        if (spin) {
-            this.spinTimer = setInterval(() => {
-                this.spinIndex++;
-                this.requestUpdate('spin', this.spinIndex);
-            }, SPIN_TICK_MS);
+        this.expandedId = null;
+        this.seenIds = new Set<string>();
+    }
+
+    private appendItems(incoming: CanonicalItem[]): void {
+        for (const item of incoming) {
+            if (this.seenIds.has(item.canonicalId)) continue;
+            this.seenIds.add(item.canonicalId);
+            this.items.push(item);
         }
+    }
+
+    private async loadInitial(): Promise<void> {
+        if (this.loadingInitial) return;
+        const generation = ++this.generation;
         const snapshot = this.snapshotParams();
+        const key = this.snapshotKey(snapshot);
+        this.loadingInitial = true;
+        this.loadingMore = false;
+        this.error = '';
+        this.resetItems();
+        this.requestUpdate('loadingInitial', false);
         try {
-            await this.loadPool(snapshot);
-            if (spin) await new Promise<void>((resolve) => setTimeout(resolve, SPIN_DURATION_MS));
-            this.hand = dealWireHand(this.pool, Date.now(), this._wireWeights);
-            this.expandedId = null;
+            const firstPage = this._software === 'mastodon' ? '' : 1;
+            const result = await this.fetchPageWithParams(snapshot, firstPage);
+            if (generation !== this.generation) return;
+            const ranked = [...result.items].sort((a, b) => engagement(b) - engagement(a));
+            this.appendItems(ranked);
+            const nextCursor = result.nextCursor;
+            this.nextCursor = nextCursor === undefined ? nextPostPage(result) : (nextCursor ?? undefined);
+            this.exhausted = this.nextCursor === undefined;
+            this.loadedKey = key;
         } catch (e) {
+            if (generation !== this.generation) return;
             this.error = e instanceof Error ? e.message : String(e);
-            // Mark the attempted snapshot consumed so render does not retry
-            // in a loop; the Pull button remains the manual retry. If the
-            // live params moved on meanwhile, the key mismatch re-deals.
-            this.loadedKey = this.snapshotKey(snapshot);
+            this.loadedKey = key;
+            this.exhausted = true;
         } finally {
-            this.stopSpin();
-            this.dealing = false;
-            this.requestUpdate('dealt', null);
+            if (generation === this.generation) {
+                this.loadingInitial = false;
+                this.requestUpdate('loaded', null);
+            }
         }
     }
 
-    private readonly onPullClick = (): void => {
-        void this.dealNewHand();
-    };
-
-    private readonly onPointerDown = (event: PointerEvent): void => {
-        // Pull-to-refresh is a touch gesture: mouse drags use the Pull
-        // button, interactive targets keep their own clicks, and a pull
-        // only arms at the top of the page (never mid-scroll).
-        if (event.pointerType === 'mouse') return;
-        if (this.scrollTop > 0) return;
-        if (typeof window !== 'undefined' && window.scrollY > 0) return;
-        const target = event.target instanceof Element ? event.target : (event.target as Node | null)?.parentElement;
-        if (target?.closest?.('button, a, input, select')) return;
-        this.pullStartY = event.clientY;
-    };
-
-    private readonly onPointerMove = (event: PointerEvent): void => {
-        if (this.pullStartY === null || this.dealing) return;
-        if (event.clientY - this.pullStartY > PULL_THRESHOLD_PX) {
-            this.pullStartY = null;
-            void this.dealNewHand();
-        }
-    };
-
-    private readonly onPointerUp = (): void => {
-        this.pullStartY = null;
-    };
-
-    /**
-     * Optional Jev pass (S7/P2 slot): when the companion advertises
-     * wire-ranking and a workbench session exists, score the top pool items
-     * as story continuations of the engagement hook. Scores land in
-     * extras.jevScore and feed dealer engagement; any failure leaves the
-     * deterministic hand untouched.
-     */
-    private async applyWireRanking(pool: CanonicalItem[]): Promise<void> {
-        if (pool.length < 2) return;
-        const deps = { base: this.companionBase() };
-        if (!deps.base) return;
-        const probe = await probeCompanion(deps).catch(() => null);
-        if (!probe?.available || !probe.features.includes(JEV_FEATURE)) return;
-        const token = await getWorkbenchAccessToken(browserWorkbenchDeps()).catch(() => null);
-        if (!token) return;
-        const ranked = [...pool].sort((a, b) => engagement(b) - engagement(a));
-        const hook = ranked[0];
-        if (!hook) return;
-        const candidates = ranked.slice(1, RANK_CANDIDATE_LIMIT + 1);
-        const scores = await rankWireCandidates(
-            deps,
-            token,
-            condenseItem(hook),
-            candidates.map((item) => ({ id: item.canonicalId, text: condenseItem(item) })),
-        );
-        for (const item of candidates) {
-            const score = scores.get(item.canonicalId);
-            if (score !== undefined) item.extras['jevScore'] = score;
-        }
-    }
-
-    private companionBase(): string {
-        return appConfig().apiBase || (typeof location === 'undefined' ? '' : location.origin + '/eightball/api');
-    }
-
-    private siloBase(): string {
-        const origin =
-            typeof location === 'undefined' ? '' : resolveIdentityBase(appConfig().identityBase, location.origin);
+    private async loadMore(): Promise<void> {
+        if (this.loadingMore || this.loadingInitial || this.exhausted || this.nextCursor === undefined) return;
+        const generation = this.generation;
+        const snapshot = this.snapshotParams();
+        const cursor = this.nextCursor;
+        this.loadingMore = true;
+        this.requestUpdate('loadingMore', false);
         try {
-            return new URL(origin).origin + '/silo/api';
-        } catch {
-            return '/silo/api';
+            const result = await this.fetchPageWithParams(snapshot, cursor);
+            if (generation !== this.generation) return;
+            this.appendItems(result.items);
+            const nextCursor = result.nextCursor;
+            this.nextCursor = nextCursor === undefined ? nextPostPage(result) : (nextCursor ?? undefined);
+            this.exhausted = this.nextCursor === undefined;
+        } catch (e) {
+            if (generation !== this.generation) return;
+            this.error = e instanceof Error ? e.message : String(e);
+            this.exhausted = true;
+        } finally {
+            if (generation === this.generation) {
+                this.loadingMore = false;
+                this.requestUpdate('loadedMore', null);
+            }
         }
+    }
+
+    /** Public seam for tests and sentinel. */
+    onNearEnd(): void {
+        void this.loadMore();
+    }
+
+    private observeMore(more: HTMLElement): void {
+        this.sentinel?.disconnect();
+        this.sentinel = new IntersectionObserver(
+            (entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) this.onNearEnd();
+            },
+            { root: this, rootMargin: NEAR_END_ROOT_MARGIN },
+        );
+        this.sentinel.observe(more);
+    }
+
+    refresh(): void {
+        this.generation++;
+        this.loadingInitial = false;
+        this.loadingMore = false;
+        this.scrollTo({ top: 0, behavior: 'auto' });
+        this.loadedKey = '';
+        this.requestUpdate('refresh', null);
     }
 
     private handleLabel(item: CanonicalItem): string {
@@ -383,16 +263,6 @@ export class WireView extends VanillaElement {
         return make('span', 'wire-avatar wire-avatar-initial', initial);
     }
 
-    private renderSpin(): HTMLElement {
-        const row = make('div', 'wire-spin');
-        row.setAttribute('aria-hidden', 'true');
-        for (let i = 0; i < SPIN_AVATAR_COUNT; i++) {
-            const item = this.pool[(this.spinIndex + i) % Math.max(1, this.pool.length)];
-            row.appendChild(item ? this.avatarFor(item) : make('span', 'wire-avatar wire-avatar-initial', '?'));
-        }
-        return row;
-    }
-
     private renderExpanded(item: CanonicalItem): HTMLElement {
         const wrap = make('div', 'wire-expanded');
         if (item.bodyText) append(wrap, make('p', 'wire-full-body', item.bodyText));
@@ -409,15 +279,14 @@ export class WireView extends VanillaElement {
         }
         const poll = pollOf(item);
         if (poll) {
-            const total = poll.options.reduce((sum, option) => sum + option.votes, 0);
             const pollEl = make('div', 'wire-poll');
-            pollEl.setAttribute('role', 'group');
-            pollEl.setAttribute('aria-label', 'Poll results');
-            poll.options.forEach((option, index) => {
-                const percent = total > 0 ? Math.round((option.votes / total) * PERCENT) : 0;
-                const voted = poll.votedIndices.includes(index);
-                append(pollEl, make('div', 'wire-poll-row', `${voted ? '✓ ' : ''}${option.title} — ${percent}%`));
-            });
+            const total = poll.options.reduce((sum, option) => sum + option.votes, 0);
+            for (const option of poll.options) {
+                const row = make('div', 'wire-poll-row');
+                const pct = total > 0 ? Math.round((option.votes / total) * PERCENT) : 0;
+                append(row, make('span', 'wire-poll-label', option.title), make('span', 'wire-poll-pct', `${pct}%`));
+                pollEl.appendChild(row);
+            }
             append(pollEl, make('p', 'wire-poll-total', `${total} votes`));
             wrap.appendChild(pollEl);
         }
@@ -440,7 +309,7 @@ export class WireView extends VanillaElement {
         }
         const original = safeUrl(item.canonicalUrl);
         if (original) {
-            const anchor = make('a', 'wire-original', 'Open original ↗');
+            const anchor = make('a', 'wire-original', 'Open original');
             anchor.href = original;
             anchor.target = '_blank';
             anchor.rel = 'noopener noreferrer';
@@ -483,39 +352,41 @@ export class WireView extends VanillaElement {
         if (!this.rendered) {
             this.root = make('div', 'wire-page');
             const header = make('div', 'wire-header');
+            const home = make('button', 'wire-home', 'Home');
+            home.type = 'button';
+            home.addEventListener('click', () => this.refresh());
             const title = make('h2', 'wire-title', 'The Wire');
             const preset = make('span', 'wire-preset', '');
             this.presetEl = preset;
             title.appendChild(preset);
-            const pull = make('button', 'wire-pull', 'Pull');
-            pull.type = 'button';
-            pull.addEventListener('click', this.onPullClick);
-            append(header, title, pull);
+            header.append(home, title);
             this.listEl = make('div', 'wire-list');
-            this.root.append(header, this.listEl);
-            this.root.addEventListener('pointerdown', this.onPointerDown);
-            this.root.addEventListener('pointermove', this.onPointerMove);
-            this.root.addEventListener('pointerup', this.onPointerUp);
-            this.root.addEventListener('pointercancel', this.onPointerUp);
+            this.moreEl = make('div', 'wire-more');
+            this.root.append(header, this.listEl, this.moreEl);
             this.setContent(this.root);
             this.rendered = true;
+            this.observeMore(this.moreEl);
         }
-        if (this.loadedKey !== this.paramsKey() && !this.dealing && this._instance) {
-            void this.dealNewHand();
+        if (!this.sentinel) this.observeMore(this.moreEl);
+        if (this.loadedKey !== this.paramsKey() && !this.loadingInitial && this._instance) {
+            void this.loadInitial();
             return;
         }
         this.listEl.replaceChildren();
-        if (this.dealing) {
-            this.listEl.setAttribute('aria-busy', 'true');
-            if (this.pool.length > 0) this.listEl.appendChild(this.renderSpin());
-        } else {
-            this.listEl.removeAttribute('aria-busy');
-            if (this.error) {
-                this.listEl.appendChild(make('p', 'wire-error', this.error));
-            } else if (this.hand.length === 0 && this.loadedKey === this.paramsKey()) {
-                this.listEl.appendChild(make('p', 'wire-empty', 'No dispatches to deal yet. Pull to try again.'));
-            }
-            for (const item of this.hand) this.listEl.appendChild(this.renderCard(item));
+        for (const item of this.items) this.listEl.appendChild(this.renderCard(item));
+        this.moreEl.replaceChildren();
+        if (this.loadingInitial) {
+            this.moreEl.appendChild(make('p', 'wire-empty', 'Loading…'));
+        } else if (this.error && this.items.length === 0) {
+            this.moreEl.appendChild(make('p', 'wire-error', this.error));
+        } else if (this.items.length === 0 && this.loadedKey === this.paramsKey()) {
+            this.moreEl.appendChild(make('p', 'wire-empty', 'Nothing here yet.'));
+        } else if (this.loadingMore) {
+            this.moreEl.appendChild(make('p', 'wire-loading', 'Loading more…'));
+        } else if (this.error) {
+            this.moreEl.appendChild(make('p', 'wire-error', this.error));
+        } else if (this.exhausted) {
+            // No end-of-feed message; keep scrolling feel.
         }
     }
 }

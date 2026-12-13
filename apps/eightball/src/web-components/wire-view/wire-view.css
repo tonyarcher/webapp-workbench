@@ -14,9 +14,12 @@
 .wire-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
-    padding: 8px 4px 16px;
+    padding: 8px 4px 12px;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg);
 }
 
 .wire-title {
@@ -24,8 +27,8 @@
     font-size: 22px;
 }
 
-.wire-pull {
-    padding: 8px 22px;
+.wire-home {
+    padding: 8px 14px;
     border: 1px solid var(--border);
     border-radius: 999px;
     background: var(--bg);
@@ -36,16 +39,9 @@
     cursor: pointer;
 }
 
-.wire-pull:hover,
-.wire-pull:focus-visible {
+.wire-home:hover,
+.wire-home:focus-visible {
     border-color: var(--accent);
-}
-
-.wire-spin {
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-    padding: 36px 0;
 }
 
 .wire-list {
@@ -211,24 +207,13 @@ a.wire-chip:focus-visible {
     padding: 24px 4px;
 }
 
-.wire-empty {
+.wire-empty,
+.wire-loading,
+.wire-end {
     color: var(--text-dim);
     padding: 24px 4px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .wire-spin .wire-avatar {
-        animation: wire-spin-pulse 0.35s ease-in-out infinite alternate;
-    }
-
-    @keyframes wire-spin-pulse {
-        from {
-            transform: scale(0.85);
-            opacity: 0.55;
-        }
-        to {
-            transform: scale(1.1);
-            opacity: 1;
-        }
-    }
+.wire-more {
+    min-height: 1px;
 }

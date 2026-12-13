@@ -13,19 +13,11 @@ import { cleanup, post, settle, shadow, shadowAll } from './helpers';
 const EXPECTED_SECTION_COUNT = 5;
 const EXPECTED_WIRE_SLIDERS = 6;
 const COMMUNITY_ID = 7;
+const WIRE_CARD_COUNT = 3;
 const THIRD_POST_ID = 3;
-const HAND_MAX = 9;
 const MAX_DISPATCH_LENGTH = 140;
-const POLL_STEP_MS = 50;
-const POLL_DEADLINE_MS = 3000;
 
 /** Polls a condition until it holds or the deadline passes (timing-tolerant waits). */
-async function waitFor(condition: () => boolean): Promise<void> {
-    const started = Date.now();
-    while (!condition() && Date.now() - started < POLL_DEADLINE_MS) {
-        await new Promise<void>((resolve) => setTimeout(resolve, POLL_STEP_MS));
-    }
-}
 
 const settings: Settings = {
     instance: 'example.com',
@@ -280,22 +272,17 @@ describe('eb-scroll-feed', () => {
 describe('eb-wire-view', () => {
     afterEach(cleanup);
 
-    it('deals condensed cards and expands them in place', async () => {
+    it('renders condensed cards and expands them in place', async () => {
         const view = document.createElement('eb-wire-view') as any;
-        let fetches = 0;
-        view.fetchPage = async () => {
-            fetches++;
-            return {
-                items: [
-                    post(1, { body: 'A longer body for the first dispatch.' }),
-                    post(2, { body: 'Second dispatch body.' }),
-                    post(THIRD_POST_ID, { name: 'Third dispatch here', body: 'Third dispatch body.' }),
-                ],
-                page: 1,
-                rawCount: 3,
-                nextCursor: null,
-            };
-        };
+        view.fetchPage = async () => ({
+            items: [
+                post(1, { body: 'A longer body for the first dispatch.' }),
+                post(2, { body: 'Second dispatch body.' }),
+                post(THIRD_POST_ID, { name: 'Third dispatch here', body: 'Third dispatch body.' }),
+            ],
+            nextCursor: undefined,
+            rawCount: 3,
+        });
         view.instance = 'example.com';
         view.software = 'lemmy';
         view.feedType = 'All';
@@ -307,16 +294,7 @@ describe('eb-wire-view', () => {
         await settle();
 
         const cards = shadowAll(view, '.wire-card');
-        expect(
-            cards.length,
-            'wire state pool=' +
-                String((view as any).pool?.length) +
-                ' hand=' +
-                String((view as any).hand?.length) +
-                ' error=' +
-                String((view as any).error),
-        ).to.be.greaterThan(0);
-        expect(cards.length).to.be.lessThanOrEqual(HAND_MAX);
+        expect(cards.length).to.equal(WIRE_CARD_COUNT);
         const firstText = shadow(view, '.wire-text')?.textContent ?? '';
         expect(firstText.length).to.be.lessThanOrEqual(MAX_DISPATCH_LENGTH);
 
@@ -326,23 +304,6 @@ describe('eb-wire-view', () => {
         await settle();
         expect(shadow(view, '.wire-full-body')).to.exist;
         expect(shadow(view, '.wire-original')).to.exist;
-
-        const fetchesBefore = fetches;
-        (shadow(view, '.wire-pull') as HTMLButtonElement).click();
-        await settle();
-        // Within the cache TTL the pull re-deals from the browser-cached pool.
-        await waitFor(() => shadowAll(view, '.wire-card').length > 0);
-        expect(fetches).to.equal(fetchesBefore);
-        expect(shadowAll(view, '.wire-card').length).to.be.greaterThan(0);
-
-        // Pull-down gesture on the page deals another hand.
-        const fetchesBeforeStretch = fetches;
-        const page = shadow(view, '.wire-page') as HTMLElement;
-        page.dispatchEvent(new PointerEvent('pointerdown', { clientY: 100, bubbles: true }));
-        page.dispatchEvent(new PointerEvent('pointermove', { clientY: 220, bubbles: true }));
-        await waitFor(() => shadowAll(view, '.wire-card').length > 0);
-        await settle();
-        expect(fetches).to.equal(fetchesBeforeStretch);
         view.remove();
     });
 
@@ -442,12 +403,7 @@ describe('eb-wire-view', () => {
         }
     });
 
-    it('shows its error and empty states without dealing', async () => {
-        // Stale cache must be ignored (and must not mask the error path).
-        sessionStorage.setItem(
-            'eightball.wire-pool.v1',
-            JSON.stringify({ key: 'example.com|All|Hot|lemmy|Include|', fetchedAt: 0, items: [] }),
-        );
+    it('shows its error and empty states', async () => {
         const view = document.createElement('eb-wire-view') as any;
         view.fetchPage = async () => {
             throw new Error('companion unreachable');
@@ -458,11 +414,16 @@ describe('eb-wire-view', () => {
         await settle();
         await settle();
         expect(shadow(view, '.wire-error')?.textContent).to.contain('companion unreachable');
-        view.fetchPage = async () => ({ items: [], page: 1, rawCount: 0, nextCursor: null });
-        (shadow(view, '.wire-pull') as HTMLButtonElement).click();
-        await settle();
-        await settle();
-        expect(shadow(view, '.wire-empty')).to.exist;
         view.remove();
+
+        const empty = document.createElement('eb-wire-view') as any;
+        empty.fetchPage = async () => ({ items: [], nextCursor: undefined, rawCount: 0 });
+        empty.instance = 'example.com';
+        empty.software = 'lemmy';
+        document.body.appendChild(empty);
+        await settle();
+        await settle();
+        expect(shadow(empty, '.wire-empty')).to.exist;
+        empty.remove();
     });
 });

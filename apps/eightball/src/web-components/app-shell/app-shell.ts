@@ -309,10 +309,8 @@ export class AppShell extends VanillaElement {
         button.addEventListener('click', () => {
             // Re-tapping Wire/Home while on the Wire deals a fresh hand.
             if (kind === 'wire' && this.view.kind === 'wire') {
-                const wire = this.viewChildren.get('wire') as unknown as
-                    | { dealNewHand?: () => Promise<void> }
-                    | undefined;
-                void wire?.dealNewHand?.();
+                const wire = this.viewChildren.get('wire') as unknown as { refresh?: () => void } | undefined;
+                wire?.refresh?.();
                 return;
             }
             navigate({ kind } as View);
