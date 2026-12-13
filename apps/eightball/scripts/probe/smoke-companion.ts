@@ -10,6 +10,7 @@ import {
     probeCompanion,
     putSyncedSettings,
     sanitizeSyncedSettings,
+    sanitizeWireWeights,
     settingsPayload,
 } from '../../src/services/workbench/companion';
 import { DEFAULT_SETTINGS } from '../../src/types';
@@ -96,6 +97,23 @@ export async function runCompanionTests(): Promise<void> {
     assert(sanitized.postSort === DEFAULT_SETTINGS.postSort, 'non-string synced field falls back to default');
     assert(sanitized.viewMode === 'scroll', 'valid synced view mode survives');
     assert(!('jwt' in sanitized), 'credential-shaped keys never enter local settings');
+
+    // W2 weights: clamped per field, handSize within 5-9, junk falls back
+    const clamped = sanitizeWireWeights({ timesUp: 150, hotness: -5, handSize: 99, chaos: 'wild' });
+    const WEIGHT_MAX = 100;
+    const HAND_SIZE_MAX = 9;
+    const DEFAULT_CHAOS = 30;
+    assert(clamped?.timesUp === WEIGHT_MAX, 'wire weight clamps to 100');
+    assert(clamped?.hotness === 0, 'wire weight clamps to 0');
+    assert(clamped?.handSize === HAND_SIZE_MAX, 'handSize clamps to the 5-9 range');
+    assert(
+        clamped?.chaos === DEFAULT_SETTINGS.wireWeights?.chaos || clamped?.chaos === DEFAULT_CHAOS,
+        'non-numeric weight falls back',
+    );
+    assert(sanitizeWireWeights('nope') === null, 'non-object weights stay absent');
+    const withWeights = sanitizeSyncedSettings({ instance: 'lemmy.ml', theme: 'dark', wireWeights: { chaos: 10 } });
+    assert(withWeights.theme === 'dark', 'synced theme survives sanitization');
+    assert(withWeights.wireWeights?.chaos === 10, 'synced wire weights survive sanitization');
 
     // fetch: null document -> null; document -> sanitized settings; auth+version headers sent
     const seenGet: Seen[] = [];

@@ -1,6 +1,6 @@
 // Wire dealer smoke (W1): condensation cap, adjacency, seed determinism,
 // hand bounds, and the relation-chain arc. Run via `tsx scripts/smoke.ts`.
-import { condenseItem, dealWireHand, itemsRelated } from '../../src/services/canonical/wire';
+import { condenseItem, dealWireHand, itemsRelated, siloArticleToCanonical } from '../../src/services/canonical/wire';
 import { fromLemmyPost, fromMastodonStatus } from '../../src/services/canonical/canonical-item';
 import { parseView, viewToPath } from '../../src/router';
 import { assert } from '../smoke-helpers';
@@ -149,4 +149,48 @@ export function runWireTests(): void {
         'same seed deals the same hand',
     );
     assert(dealWireHand([], 1).length === 0, 'empty pool deals empty hand');
+
+    // W2 sliders: Times Up weight moves silo items to the hook; handSize caps the hand
+    const siloItem = siloArticleToCanonical({
+        id: 's1',
+        title: 'Senate leaders near a funding deal',
+        link: 'https://example.com/story',
+        domain: 'reuters.example',
+        author: 'Reuters',
+        summary: 'Aide warn details contested.',
+        excerpt: null,
+        image: null,
+        canonicalUrl: 'https://example.com/story',
+        sourceUrl: null,
+        comments: 0,
+        publishedAt: '2026-01-01T00:00:00Z',
+    });
+    const withSilo = [hook, counter, evidence, siloItem];
+    const tuFirst = dealWireHand(withSilo, DEAL_SEED, {
+        timesUp: 100,
+        hotness: 0,
+        recency: 0,
+        storyFlow: 0,
+        chaos: 0,
+        handSize: 4,
+    });
+    assert(tuFirst[0]?.canonicalId === siloItem.canonicalId, 'Times Up slider at max hooks the silo item');
+    const tuOff = dealWireHand(withSilo, DEAL_SEED, {
+        timesUp: 0,
+        hotness: 100,
+        recency: 0,
+        storyFlow: 0,
+        chaos: 0,
+        handSize: 4,
+    });
+    assert(tuOff[0]?.canonicalId === hook.canonicalId, 'Times Up slider at zero hooks the engagement leader');
+    const smallHand = dealWireHand(pool, DEAL_SEED, {
+        timesUp: 80,
+        hotness: 60,
+        recency: 50,
+        storyFlow: 70,
+        chaos: 30,
+        handSize: 5,
+    });
+    assert(smallHand.length === HAND_MIN, 'handSize slider caps the hand');
 }

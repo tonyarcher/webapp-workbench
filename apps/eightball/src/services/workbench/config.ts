@@ -9,6 +9,8 @@
  */
 
 /** The JSON shape of the `#app-config` script block. */
+import type { ThemeSetting } from '../../types';
+
 export interface AppConfig {
     apiBase: string;
     identityBase: string;
@@ -49,6 +51,16 @@ let current: AppConfig = { apiBase: '', identityBase: '' };
 /** Store the runtime config. The entry point owns the DOM read. */
 export function setAppConfig(config: AppConfig): void {
     current = config;
+}
+
+/** Applies a theme setting to the document root ('system' = OS preference via media query). */
+export function applyTheme(theme: ThemeSetting | undefined): void {
+    if (typeof document === 'undefined') return;
+    if (!theme || theme === 'system') {
+        document.documentElement.removeAttribute('data-theme');
+        return;
+    }
+    document.documentElement.setAttribute('data-theme', theme);
 }
 
 /** The runtime config set at boot; the empty defaults until then. */

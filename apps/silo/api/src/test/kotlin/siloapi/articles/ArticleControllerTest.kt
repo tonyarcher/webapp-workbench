@@ -65,6 +65,16 @@ class ArticleControllerTest {
     }
 
     @Test
+    fun listsRecentAcrossFeeds() {
+        val article = ArticleEntity(id = "r1", title = "Recent everywhere")
+        whenever(articles.findByOrderByPublishedAtDesc(any<Pageable>())).thenReturn(listOf(article))
+        mvc.perform(get("/articles/recent").param("limit", "5").header("X-Api-Version", "1"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].title").value("Recent everywhere"))
+            .andExpect(jsonPath("$[0].id").value("r1"))
+    }
+
+    @Test
     fun badFeedIdIs400() {
         mvc.perform(get("/articles").param("feedId", "nope").header("X-Api-Version", "1"))
             .andExpect(status().isBadRequest)

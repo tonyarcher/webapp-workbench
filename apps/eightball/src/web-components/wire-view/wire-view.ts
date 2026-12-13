@@ -2,10 +2,11 @@ import { VanillaElement, append, element as make } from '../vanilla-element';
 import { fetchPostPage } from '../../query/query-fetch';
 import type { FilteredPostPage } from '../../query/query-fetch';
 import { chipsOf, pollOf } from '../../services/scroll-item';
-import { condenseItem, dealWireHand } from '../../services/canonical/wire';
+import { condenseItem, dealWireHand, fetchSiloRecent, wirePresetName } from '../../services/canonical/wire';
+import { appConfig, resolveIdentityBase } from '../../services/workbench/config';
 import { compactNumber, timeAgo } from '../../services/format';
 import { safeUrl } from '../../services/url';
-import type { CanonicalItem, NsfwFilter, PostFeedType, PostSort, Software } from '../../types';
+import type { CanonicalItem, NsfwFilter, PostFeedType, PostSort, Software, WireWeights } from '../../types';
 import styles from './wire-view.css?inline';
 
 const POOL_TARGET_ITEMS = 30;
@@ -36,6 +37,7 @@ export class WireView extends VanillaElement {
     private _software: Software = 'lemmy';
     private _nsfwFilter: NsfwFilter = 'Include';
     private _auth = '';
+    private _wireWeights: WireWeights | null = null;
     /** Test seam: page fetcher (defaults to the posts query fetcher). */
     fetchPage: WireFetchPage | null = null;
 
@@ -52,6 +54,7 @@ export class WireView extends VanillaElement {
     private rendered = false;
     private root!: HTMLDivElement;
     private listEl!: HTMLDivElement;
+    private presetEl: HTMLSpanElement | null = null;
 
     private paramsKey(): string {
         return this.snapshotKey(this.snapshotParams());
@@ -101,6 +104,21 @@ export class WireView extends VanillaElement {
         const old = this._nsfwFilter;
         this._nsfwFilter = next;
         this.requestUpdate('nsfwFilter', old);
+    }
+    get wireWeights(): WireWeights | null {
+        return this._wireWeights;
+    }
+    set wireWeights(next: WireWeights | null) {
+        if (this._wireWeights === next) return;
+        const old = this._wireWeights;
+        this._wireWeights = next;
+        this.requestUpdate('wireWeights', old);
+        // Re-deal from the current pool under the new weights (no refetch).
+        if (this.pool.length > 0 && !this.dealing) {
+            this.hand = dealWireHand(this.pool, Date.now(), next);
+            this.expandedId = null;
+            this.requestUpdate('redealt', null);
+        }
     }
     get auth(): string {
         return this._auth;
@@ -166,6 +184,15 @@ export class WireView extends VanillaElement {
             }
             if (result.items.length === 0 || merged.length >= POOL_TARGET_ITEMS) break;
         }
+        // Times Up dispatches ride along from Silo (best-effort metadata):
+        // any failure just deals from the fediverse pool alone.
+        const siloItems = await fetchSiloRecent(this.siloBase()).catch(() => []);
+        for (const item of siloItems) {
+            if (!seen.has(item.canonicalId)) {
+                seen.add(item.canonicalId);
+                merged.push(item);
+            }
+        }
         this.pool = merged;
         this.loadedKey = this.snapshotKey(snapshot);
     }
@@ -198,7 +225,7 @@ export class WireView extends VanillaElement {
         try {
             await this.loadPool(snapshot);
             if (spin) await new Promise<void>((resolve) => setTimeout(resolve, SPIN_DURATION_MS));
-            this.hand = dealWireHand(this.pool, Date.now());
+            this.hand = dealWireHand(this.pool, Date.now(), this._wireWeights);
             this.expandedId = null;
         } catch (e) {
             this.error = e instanceof Error ? e.message : String(e);
@@ -239,6 +266,16 @@ export class WireView extends VanillaElement {
     private readonly onPointerUp = (): void => {
         this.pullStartY = null;
     };
+
+    private siloBase(): string {
+        const origin =
+            typeof location === 'undefined' ? '' : resolveIdentityBase(appConfig().identityBase, location.origin);
+        try {
+            return new URL(origin).origin + '/silo/api';
+        } catch {
+            return '/silo/api';
+        }
+    }
 
     private handleLabel(item: CanonicalItem): string {
         if (item.software === 'mastodon') return `@${item.author.address || item.author.name}`;
@@ -355,10 +392,14 @@ export class WireView extends VanillaElement {
     }
 
     override render(): void {
+        if (this.presetEl) this.presetEl.textContent = ' · ' + wirePresetName(this._wireWeights);
         if (!this.rendered) {
             this.root = make('div', 'wire-page');
             const header = make('div', 'wire-header');
             const title = make('h2', 'wire-title', 'The Wire');
+            const preset = make('span', 'wire-preset', '');
+            this.presetEl = preset;
+            title.appendChild(preset);
             const pull = make('button', 'wire-pull', 'Pull');
             pull.type = 'button';
             pull.addEventListener('click', this.onPullClick);

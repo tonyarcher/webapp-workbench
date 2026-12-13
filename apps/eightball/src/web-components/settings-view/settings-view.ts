@@ -6,13 +6,30 @@ import {
     rememberServer,
     removeServer,
     setInstance,
+    setTheme,
+    setWireWeights,
 } from '../../mutations';
+import { resolveWireWeights } from '../../services/workbench/companion';
+import { WIRE_PRESETS, wirePresetName } from '../../services/canonical/wire';
 import { popularServersQuery, QueryController, serversQuery } from '../../query/query';
 import { normalizeInstanceUrl } from '../../services/lemmy';
 import { softwareDisplayName } from '../../services/canonical/capabilities';
 import { probeInstanceSite } from '../../services/probe';
-import type { InstanceCapabilities, LemmySite, PopularServer, ServerRecord, Settings, Software } from '../../types';
+import type {
+    InstanceCapabilities,
+    LemmySite,
+    PopularServer,
+    ServerRecord,
+    Settings,
+    Software,
+    ThemeSetting,
+    WireWeights,
+} from '../../types';
 import styles from './settings-view.css?inline';
+
+const PERCENT_MAX = 100;
+const HAND_MIN_CARDS = 5;
+const HAND_MAX_CARDS = 9;
 
 export class SettingsView extends VanillaElement {
     static override styles = { cssText: styles };
@@ -40,6 +57,10 @@ export class SettingsView extends VanillaElement {
     private popularHost!: HTMLDivElement;
     private connectedHint!: HTMLParagraphElement;
     private syncHint: HTMLParagraphElement | null = null;
+    private themeSelect: HTMLSelectElement | null = null;
+    private presetLabelEl: HTMLSpanElement | null = null;
+    private readonly wireSliders = new Map<keyof WireWeights, HTMLInputElement>();
+    private readonly wireValues = new Map<keyof WireWeights, HTMLSpanElement>();
     private clearButton!: HTMLButtonElement;
 
     get settings(): Settings {
@@ -159,6 +180,17 @@ export class SettingsView extends VanillaElement {
         this.requestUpdate('form', null);
     };
 
+    /** Applies a full weights set (preset tap): persists and moves every slider. */
+    private applyWireWeights(weights: WireWeights, presetLabel: HTMLSpanElement): void {
+        setWireWeights(weights);
+        presetLabel.textContent = wirePresetName(weights);
+        for (const [key, input] of this.wireSliders) {
+            input.value = String(weights[key]);
+            const value = this.wireValues.get(key);
+            if (value) value.textContent = String(weights[key]);
+        }
+    }
+
     private softwareLabel(): string | null {
         if (this._software === 'unknown') {
             const active = this.serversController.value.data?.find(
@@ -270,14 +302,103 @@ export class SettingsView extends VanillaElement {
             'Use the Log in button in the top bar to unlock Subscribed, Suggested, and Moderator feeds. Lemmy and PieFed sign in with a password that is never stored; Mastodon signs in on the instance itself and Eightball keeps only the session token it issues. Each server keeps its own session; you are logged into one at a time.',
         );
 
+        const wire = this.section(
+            'The Wire',
+            'Weights steer the dealer: what leads a hand, how story-like the order reads, and how wild the pull gets. Times Up stories arrive via Silo and ride the Times Up value slider.',
+        );
+        const wireWeights = resolveWireWeights(this._settings.wireWeights);
+        const presetRow = make('div', 'wire-presets');
+        const presetLabel = make('span', 'wire-preset-name', wirePresetName(wireWeights));
+        this.presetLabelEl = presetLabel;
+        for (const preset of WIRE_PRESETS) {
+            const button = make('button', 'row-button', preset.name);
+            button.type = 'button';
+            button.addEventListener('click', () => {
+                this.applyWireWeights({ ...preset.weights }, presetLabel);
+            });
+            presetRow.appendChild(button);
+        }
+        wire.appendChild(presetRow);
+        const sliderDefs: { key: keyof WireWeights; label: string; min: number; max: number }[] = [
+            { key: 'timesUp', label: 'Times Up value', min: 0, max: PERCENT_MAX },
+            { key: 'hotness', label: 'Hotness', min: 0, max: PERCENT_MAX },
+            { key: 'recency', label: 'Recency', min: 0, max: PERCENT_MAX },
+            { key: 'storyFlow', label: 'Story flow', min: 0, max: PERCENT_MAX },
+            { key: 'chaos', label: 'Chaos', min: 0, max: PERCENT_MAX },
+            { key: 'handSize', label: 'Cards per pull', min: HAND_MIN_CARDS, max: HAND_MAX_CARDS },
+        ];
+        for (const def of sliderDefs) {
+            const row = make('div', 'wire-slider-row');
+            const label = make('label', 'wire-slider-label', def.label);
+            const input = make('input', 'wire-slider');
+            input.id = 'wire-slider-' + def.key;
+            label.htmlFor = input.id;
+            input.type = 'range';
+            input.min = String(def.min);
+            input.max = String(def.max);
+            input.value = String(wireWeights[def.key]);
+            input.setAttribute('aria-label', def.label);
+            const value = make('span', 'wire-slider-value', String(wireWeights[def.key]));
+            input.addEventListener('input', () => {
+                const next = { ...resolveWireWeights(this._settings.wireWeights), [def.key]: Number(input.value) };
+                value.textContent = input.value;
+                presetLabel.textContent = wirePresetName(next);
+                setWireWeights(next);
+            });
+            this.wireSliders.set(def.key, input);
+            this.wireValues.set(def.key, value);
+            append(row, label, input, value);
+            wire.appendChild(row);
+        }
+        wire.appendChild(presetLabel);
+        wire.appendChild(
+            make(
+                'p',
+                'section-hint',
+                'Named presets set every slider at once; moving one makes the Wire header read Custom. Weights sync with your Eightball account when signed in.',
+            ),
+        );
+
+        const themeRow = make('div', 'wire-slider-row');
+        const themeLabel = make('label', 'wire-slider-label', 'Theme');
+        this.themeSelect = make('select', 'theme-select');
+        for (const option of ['system', 'dark', 'light'] as const) {
+            const el = make('option', null, option === 'system' ? 'System' : option === 'dark' ? 'Dark' : 'Light');
+            el.value = option;
+            this.themeSelect.appendChild(el);
+        }
+        this.themeSelect.value = this._settings.theme ?? 'system';
+        this.themeSelect.id = 'theme-select';
+        themeLabel.htmlFor = this.themeSelect.id;
+        this.themeSelect.addEventListener('change', () => {
+            setTheme(this.themeSelect?.value as ThemeSetting);
+        });
+        append(themeRow, themeLabel, this.themeSelect);
+        wire.appendChild(themeRow);
         this.syncHint = account.querySelector('.section-hint');
-        append(page, servers, popular, storage, account);
+        append(page, servers, popular, storage, wire, account);
         this.renderRoot.appendChild(page);
         this.rendered = true;
     }
 
+    /** Reflects externally-changed weights/theme (e.g. companion sync) without fighting a focused control. */
+    private syncWireControls(): void {
+        const weights = resolveWireWeights(this._settings.wireWeights);
+        for (const [key, input] of this.wireSliders) {
+            if (this.renderRoot.activeElement === input) continue;
+            input.value = String(weights[key]);
+            const value = this.wireValues.get(key);
+            if (value) value.textContent = String(weights[key]);
+        }
+        if (this.presetLabelEl) this.presetLabelEl.textContent = wirePresetName(weights);
+        if (this.themeSelect && this.renderRoot.activeElement !== this.themeSelect) {
+            this.themeSelect.value = this._settings.theme ?? 'system';
+        }
+    }
+
     override render(): void {
         if (!this.rendered) this.build();
+        this.syncWireControls();
         if (this.syncHint) {
             const syncState = companionSyncState();
             this.syncHint.textContent =

@@ -22,6 +22,14 @@ class ArticleController(private val articles: ArticleRepo) {
         return result
     }
 
+    /** Most recent articles across all feeds (Times Up metadata, pulled to Silo). */
+    @GetMapping("/articles/recent", headers = ["X-Api-Version=1"])
+    fun recent(@RequestParam(required = false) limit: Int?): List<ArticleJson> {
+        val page = PageRequest.of(0, clampLimit(limit))
+        val result = articles.findByOrderByPublishedAtDesc(page).map { it.toJson() }
+        return result
+    }
+
     @GetMapping("/articles/{id}", headers = ["X-Api-Version=1"])
     fun one(@PathVariable id: String): ArticleJson {
         val article = articles.findById(id).orElseThrow { articleNotFound() }

@@ -1,7 +1,8 @@
 import './web-components/app-shell/app-shell';
 import './styles/global.css';
 import { completeMastodonCallback, syncSettingsFromCompanion } from './mutations';
-import { parseAppConfig, setAppConfig } from './services/workbench/config';
+import { applyTheme, parseAppConfig, setAppConfig } from './services/workbench/config';
+import { loadSettings } from './db/settings';
 import {
     browserWorkbenchDeps,
     finishWorkbenchLoginFromCallback,
@@ -10,6 +11,9 @@ import {
 
 // Runtime config (identity origin) rendered into the document at publish.
 setAppConfig(parseAppConfig(document.getElementById('app-config')?.textContent));
+
+// Theme (default OS-following, stored setting wins when present).
+applyTheme((await loadSettings().catch(() => undefined))?.theme);
 
 // A workbench sign-in round trip (S8) lands back here with ?code=&state=.
 // Consume it before the shell mounts; failures are recorded for the account

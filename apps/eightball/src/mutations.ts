@@ -19,7 +19,7 @@ import {
     putSyncedSettings,
 } from './services/workbench/companion';
 import type { CompanionDeps } from './services/workbench/companion';
-import { appConfig } from './services/workbench/config';
+import { appConfig, applyTheme } from './services/workbench/config';
 import {
     browserWorkbenchDeps,
     getWorkbenchAccessToken,
@@ -45,7 +45,9 @@ import type {
     ServerRecord,
     Settings,
     Software,
+    ThemeSetting,
     ViewMode,
+    WireWeights,
 } from './types';
 
 // ---- companion settings sync (S7 settings-sync slice) ----
@@ -123,6 +125,7 @@ export async function syncSettingsFromCompanion(): Promise<boolean> {
             const before = queryClient.getQueryData<Settings>(settingsKey) ?? (await loadSettings().catch(() => null));
             await saveSettings(remote).catch((error) => console.error('synced settings save failed', error));
             queryClient.setQueryData<Settings>(settingsKey, remote);
+            applyTheme(remote.theme);
             if (before && before.instance !== remote.instance) dropFeedState();
         }
         companionState = 'on';
@@ -286,6 +289,15 @@ export function setCommunitySort(communitySort: CommunitySort): void {
 
 export function setNsfwFilter(nsfwFilter: NsfwFilter): void {
     patchSettings({ nsfwFilter });
+}
+
+export function setWireWeights(wireWeights: WireWeights): void {
+    patchSettings({ wireWeights });
+}
+
+export function setTheme(theme: ThemeSetting): void {
+    applyTheme(theme);
+    patchSettings({ theme });
 }
 
 export function setViewMode(viewMode: ViewMode): void {

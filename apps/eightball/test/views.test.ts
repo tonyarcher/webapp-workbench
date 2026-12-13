@@ -9,7 +9,8 @@ import type { Settings } from '../src/types';
 import { fromMastodonStatus } from '../src/services/canonical/canonical-item';
 import { cleanup, post, settle, shadow, shadowAll } from './helpers';
 
-const EXPECTED_SECTION_COUNT = 4;
+const EXPECTED_SECTION_COUNT = 5;
+const EXPECTED_WIRE_SLIDERS = 6;
 const COMMUNITY_ID = 7;
 const THIRD_POST_ID = 3;
 const HAND_MAX = 9;
@@ -169,6 +170,8 @@ describe('eb-settings-view', () => {
         await settle();
 
         expect(shadowAll(view, '.section').length).to.equal(EXPECTED_SECTION_COUNT);
+        expect(shadowAll(view, '.wire-slider').length).to.equal(EXPECTED_WIRE_SLIDERS);
+        expect(shadow(view, '.theme-select')).to.exist;
         const input = shadow(view, '.instance-input') as HTMLInputElement;
         expect(input.value).to.equal('example.com');
         input.value = 'typed.example';
@@ -176,6 +179,21 @@ describe('eb-settings-view', () => {
         await settle();
         expect(shadow(view, '.instance-input')).to.equal(input);
         expect(input.value, 'focused value is preserved').to.equal('typed.example');
+
+        const slider = shadowAll(view, '.wire-slider')[0] as HTMLInputElement;
+        slider.value = '10';
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+        await settle();
+        expect(shadowAll(view, '.wire-slider-value')[0]?.textContent).to.equal('10');
+        (shadowAll(view, '.wire-presets .row-button')[0] as HTMLButtonElement).click();
+        await settle();
+        expect(slider.value).to.equal('80');
+        const theme = shadow(view, '.theme-select') as HTMLSelectElement;
+        theme.value = 'dark';
+        theme.dispatchEvent(new Event('change', { bubbles: true }));
+        await settle();
+        expect(document.documentElement.getAttribute('data-theme')).to.equal('dark');
+        document.documentElement.removeAttribute('data-theme');
 
         const save = shadow(view, '.save-button') as HTMLButtonElement;
         expect(save.textContent).to.equal('Add server');
@@ -270,7 +288,15 @@ describe('eb-wire-view', () => {
         await settle();
 
         const cards = shadowAll(view, '.wire-card');
-        expect(cards.length).to.be.greaterThan(0);
+        expect(
+            cards.length,
+            'wire state pool=' +
+                String((view as any).pool?.length) +
+                ' hand=' +
+                String((view as any).hand?.length) +
+                ' error=' +
+                String((view as any).error),
+        ).to.be.greaterThan(0);
         expect(cards.length).to.be.lessThanOrEqual(HAND_MAX);
         const firstText = shadow(view, '.wire-text')?.textContent ?? '';
         expect(firstText.length).to.be.lessThanOrEqual(MAX_DISPATCH_LENGTH);

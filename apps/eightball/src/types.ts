@@ -251,7 +251,32 @@ export interface Settings {
     communitySort: CommunitySort;
     nsfwFilter: NsfwFilter;
     viewMode: ViewMode;
+    /** Wire dealer weights (W2 sliders); absent = defaults. */
+    wireWeights?: WireWeights;
+    /** 'system' follows prefers-color-scheme; absent = system. */
+    theme?: ThemeSetting;
 }
+
+/** User-configurable Wire dealer weights (W2): each 0-100 except handSize (5-9). */
+export interface WireWeights {
+    timesUp: number;
+    hotness: number;
+    recency: number;
+    storyFlow: number;
+    chaos: number;
+    handSize: number;
+}
+
+export type ThemeSetting = 'system' | 'dark' | 'light';
+
+export const DEFAULT_WIRE_WEIGHTS: WireWeights = {
+    timesUp: 80,
+    hotness: 60,
+    recency: 50,
+    storyFlow: 70,
+    chaos: 30,
+    handSize: 7,
+};
 
 // ---- auth ----
 

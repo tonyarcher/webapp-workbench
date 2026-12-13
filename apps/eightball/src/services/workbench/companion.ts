@@ -3,8 +3,8 @@
 // absent, mismatched, or down means local-only behavior, never an error
 // surface. Payloads are built by picking Settings fields explicitly, so no
 // credential-shaped value can ride along; tokens never appear in errors.
-import { DEFAULT_SETTINGS } from '../../types';
-import type { Settings } from '../../types';
+import { DEFAULT_SETTINGS, DEFAULT_WIRE_WEIGHTS } from '../../types';
+import type { Settings, ThemeSetting, WireWeights } from '../../types';
 
 const API_VERSION = '1';
 const CAPABILITIES_PATH = '/capabilities';
@@ -36,10 +36,44 @@ const SETTINGS_KEYS = [
 
 type SettingsKey = (typeof SETTINGS_KEYS)[number];
 
+const WEIGHT_KEYS: (keyof WireWeights)[] = ['timesUp', 'hotness', 'recency', 'storyFlow', 'chaos', 'handSize'];
+const WEIGHT_MIN = 0;
+const WEIGHT_MAX = 100;
+const HAND_SIZE_MIN = 5;
+const HAND_SIZE_MAX = 9;
+
+function clampWeight(value: unknown, fallback: number, min: number, max: number): number {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+    return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+/**
+ * Parses a synced wireWeights document field-by-field with clamping.
+ * Returns null when the value is not an object at all (field stays absent).
+ */
+export function sanitizeWireWeights(value: unknown): WireWeights | null {
+    if (typeof value !== 'object' || value === null) return null;
+    const record = value as Record<string, unknown>;
+    const weights: WireWeights = { ...DEFAULT_WIRE_WEIGHTS };
+    for (const key of WEIGHT_KEYS) {
+        const min = key === 'handSize' ? HAND_SIZE_MIN : WEIGHT_MIN;
+        const max = key === 'handSize' ? HAND_SIZE_MAX : WEIGHT_MAX;
+        weights[key] = clampWeight(record[key], DEFAULT_WIRE_WEIGHTS[key], min, max);
+    }
+    return weights;
+}
+
+/** Resolves possibly-absent weights to a complete, clamped set. */
+export function resolveWireWeights(value: WireWeights | undefined | null): WireWeights {
+    return sanitizeWireWeights(value) ?? { ...DEFAULT_WIRE_WEIGHTS };
+}
+
 /** The exact document the client ever sends: Settings fields only. */
-export function settingsPayload(settings: Settings): Record<string, string> {
-    const payload: Record<string, string> = {};
+export function settingsPayload(settings: Settings): Record<string, unknown> {
+    const payload: Record<string, unknown> = {};
     for (const key of SETTINGS_KEYS) payload[key] = String(settings[key]);
+    if (settings.theme) payload['theme'] = settings.theme;
+    if (settings.wireWeights) payload['wireWeights'] = resolveWireWeights(settings.wireWeights);
     return payload;
 }
 
@@ -57,6 +91,13 @@ export function sanitizeSyncedSettings(value: unknown): Settings {
         if (typeof raw === 'string' && raw) {
             merged[field] = raw as never;
         }
+    }
+    const weights = sanitizeWireWeights(record['wireWeights']);
+    if (weights) merged.wireWeights = weights;
+    const theme = record['theme'];
+    if (theme === 'dark' || theme === 'light' || theme === 'system') {
+        const themeSetting: ThemeSetting = theme;
+        merged.theme = themeSetting;
     }
     return merged;
 }

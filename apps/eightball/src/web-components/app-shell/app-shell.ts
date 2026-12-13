@@ -255,7 +255,11 @@ export class AppShell extends VanillaElement {
                     child = view;
                 } else if (this.view.kind === 'wire') {
                     const view = this.child('eb-wire-view', 'wire');
-                    this.patch(view, { ...common, feedType: this.clampFeedType(settings.feedType) });
+                    this.patch(view, {
+                        ...common,
+                        feedType: this.clampFeedType(settings.feedType),
+                        wireWeights: settings.wireWeights ?? null,
+                    });
                     child = view;
                 } else if (this.view.kind === 'communities') {
                     const view = this.child('eb-community-list', 'communities');
