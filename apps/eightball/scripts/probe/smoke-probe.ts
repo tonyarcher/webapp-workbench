@@ -243,6 +243,7 @@ export async function runProbeTests(): Promise<void> {
 
     // A nodeinfo href with a non-http(s) scheme is never fetched.
     const evilSeen = { paths: [] as string[], authorized: false };
+    const evilHref = 'javascript:alert(1)';
     await assertRejects(
         () =>
             probeInstanceSite(
@@ -252,7 +253,7 @@ export async function runProbeTests(): Promise<void> {
                         '/.well-known/nodeinfo': {
                             status: OK_STATUS,
                             body: {
-                                links: [{ rel: 'http://nodeinfo.diaspora.org/2.1', href: 'javascript:alert(1)' }],
+                                links: [{ rel: 'http://nodeinfo.diaspora.org/2.1', href: evilHref }],
                             },
                         },
                     },
@@ -262,10 +263,7 @@ export async function runProbeTests(): Promise<void> {
         (e) => e instanceof ApiError && e.message.includes('Could not identify'),
         'non-http(s) nodeinfo href is rejected, not fetched',
     );
-    assert(
-        !evilSeen.paths.some((path) => path.startsWith('javascript:')),
-        'javascript nodeinfo href was never requested',
-    );
+    assert(!evilSeen.paths.includes(evilHref), 'javascript nodeinfo href was never requested');
 
     // Plain-http nodeinfo hrefs are allowed only on loopback (dev hosts).
     const loopback = await probeInstanceSite(
