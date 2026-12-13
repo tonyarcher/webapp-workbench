@@ -8,6 +8,7 @@ import {
     finishWorkbenchLoginFromCallback,
     saveWorkbenchError,
 } from './services/workbench/workbench-auth';
+import { checkForSwUpdate, startSwUpdateChecks } from './services/platform/sw-updates';
 
 // Runtime config (identity origin) rendered into the document at publish.
 setAppConfig(parseAppConfig(document.getElementById('app-config')?.textContent));
@@ -58,17 +59,28 @@ if (root) {
 // the first-ever install has no previous controller and must not reload.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     let hadController = navigator.serviceWorker.controller !== null;
+    let refreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (hadController) {
-            location.reload();
+        if (!hadController || refreshing) {
+            // First-ever takeover: remember it, so a later update in this
+            // same tab still reloads instead of staying stale forever.
+            hadController = true;
             return;
         }
-        // First-ever takeover: remember it, so a later update in this same
-        // tab still reloads instead of staying stale forever.
-        hadController = true;
+        refreshing = true;
+        location.reload();
     });
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
+        void navigator.serviceWorker
+            .register(`${import.meta.env.BASE_URL}sw.js`)
+            // Hash routing never navigates on its own, so check for a new
+            // build now and whenever the tab returns to the foreground
+            // instead of leaving long-lived tabs on a stale bundle.
+            .then(() => {
+                startSwUpdateChecks();
+                void checkForSwUpdate();
+            })
+            .catch(() => {});
     });
 }
 
