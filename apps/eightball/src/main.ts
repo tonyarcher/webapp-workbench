@@ -57,9 +57,15 @@ if (root) {
 // tabs pick up the new bundle instead of running the stale shell forever;
 // the first-ever install has no previous controller and must not reload.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-    const hadController = navigator.serviceWorker.controller !== null;
+    let hadController = navigator.serviceWorker.controller !== null;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (hadController) location.reload();
+        if (hadController) {
+            location.reload();
+            return;
+        }
+        // First-ever takeover: remember it, so a later update in this same
+        // tab still reloads instead of staying stale forever.
+        hadController = true;
     });
     window.addEventListener('load', () => {
         navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});

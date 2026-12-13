@@ -22,6 +22,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 
 FLAGS = (
     "--local",
@@ -376,7 +377,10 @@ def http_get(url: str, insecure: bool) -> str | None:
 
 
 def verify_app(
-    app: dict, base_url: str, build_number: str | None, fetch=http_get
+    app: dict,
+    base_url: str,
+    build_number: str | None,
+    fetch: Callable[[str, bool], str | None] = http_get,
 ) -> list[str]:
     """Failures for one deployed app: stale or missing bundle/SW/build badge."""
     failures: list[str] = []
@@ -403,9 +407,8 @@ def verify_app(
     if local_asset is None:
         return [f"{app_id}: local dist index references no hashed JS asset"]
     if served_asset != local_asset:
-        failures.append(
-            f"{app_id}: served asset {served_asset} != local {local_asset} (stale deploy?)"
-        )
+        stale = f"{app_id}: served asset {served_asset} != local {local_asset}"
+        failures.append(stale + " (stale deploy?)")
         return failures
     if build_number is not None:
         bundle = fetch(f"{root}/{served_asset}", insecure)
@@ -427,7 +430,19 @@ def verify_app(
     return failures
 
 
-def verify_deployed(tokens: list[str]) -> int:
+def deploy_app_tokens(argv: list[str]) -> list[str]:
+    """App-name tokens from the raw argv (before `--`), mirroring gradle_argv."""
+    apps: list[str] = []
+    for arg in argv:
+        if arg == "--":
+            break
+        if arg in FLAGS or arg.startswith("-"):
+            continue
+        apps.append(arg)
+    return apps
+
+
+def verify_deployed(tokens: list[str], force_local: bool = False) -> int:
     """Post-deploy checks for the named apps (or every app with a dist)."""
     if os.environ.get("DEPLOY_VERIFY", "1") == "0":
         print("==> post-deploy verification skipped (DEPLOY_VERIFY=0)")
@@ -451,7 +466,7 @@ def verify_deployed(tokens: list[str]) -> int:
             if isinstance(entry, dict) and entry.get("basePath")
         ]
     env_values = read_dotenv(os.path.join("deploy", ".env"))
-    base_url = gateway_base_url(env_values)
+    base_url = "http://localhost" if force_local else gateway_base_url(env_values)
     build_number = expected_build_number()
     failures: list[str] = []
     for app in wanted:
@@ -490,9 +505,11 @@ def main(argv: list[str]) -> int:
     ).returncode
     if code != 0 or not should_verify(argv):
         return code
-    tokens = [arg for arg in gradle_argv(argv)[1:] if not arg.startswith("-P")]
-    apps = [token for token in tokens if token not in BARE_FLAGS and token != "deploy"]
-    return verify_deployed(apps) or code
+    apps = deploy_app_tokens(argv)
+    force_local = (
+        "--local" in argv or os.environ.get("DEPLOY_TARGET", "auto").lower() == "local"
+    )
+    return verify_deployed(apps, force_local=force_local) or code
 
 
 if __name__ == "__main__":

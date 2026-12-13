@@ -15,6 +15,7 @@ import unittest
 from unittest.mock import patch
 
 from deploy import (
+    deploy_app_tokens,
     ensure_open,
     gateway_base_url,
     gradle_argv,
@@ -351,6 +352,9 @@ class PreflightTest(unittest.TestCase):
             heal.assert_not_called()
 
 
+ROOT_URL = "https://thinkpad.lan/eightball/"
+
+
 class VerifyDeployedTest(unittest.TestCase):
     def make_dist(self) -> str:
         tmp = tempfile.mkdtemp()
@@ -359,6 +363,15 @@ class VerifyDeployedTest(unittest.TestCase):
         with open(os.path.join(tmp, "sw.js"), "w", encoding="utf-8") as handle:
             handle.write("const VERSION = 'eb-test1';")
         return tmp
+
+    def test_app_tokens_come_from_raw_argv(self) -> None:
+        self.assertEqual(deploy_app_tokens(["times-up"]), ["times-up"])
+        self.assertEqual(deploy_app_tokens(["--local", "eightball"]), ["eightball"])
+        self.assertEqual(deploy_app_tokens(["--", "--weird"]), [])
+        self.assertEqual(
+            deploy_app_tokens(["--remote", "apps/times-up", "stock"]),
+            ["apps/times-up", "stock"],
+        )
 
     def test_gateway_base_url_prefers_tls_host(self) -> None:
         self.assertEqual(
@@ -383,7 +396,7 @@ class VerifyDeployedTest(unittest.TestCase):
         dist = self.make_dist()
         app = {"id": "eightball", "basePath": "/eightball/"}
         pages = {
-            "https://thinkpad.lan/eightball/": '<script src="./assets/index-AbC123.js">',
+            ROOT_URL: '<script src="./assets/index-AbC123.js">',
             "https://thinkpad.lan/eightball/assets/index-AbC123.js": "code '#42' badge",
             "https://thinkpad.lan/eightball/sw.js": "const VERSION = 'eb-test1';",
         }
@@ -417,7 +430,7 @@ class VerifyDeployedTest(unittest.TestCase):
         dist = self.make_dist()
         app = {"id": "eightball", "basePath": "/eightball/"}
         pages = {
-            "https://thinkpad.lan/eightball/": '<script src="./assets/index-AbC123.js">',
+            ROOT_URL: '<script src="./assets/index-AbC123.js">',
             "https://thinkpad.lan/eightball/assets/index-AbC123.js": "code '#41' badge",
             "https://thinkpad.lan/eightball/sw.js": "const VERSION = 'eb-test1';",
         }
