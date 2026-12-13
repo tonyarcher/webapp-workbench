@@ -314,8 +314,8 @@ export interface SiloArticleWire {
     publishedAt: string;
 }
 
-const SILO_PICKS_LIMIT = 30;
-const SILO_PICKS_PER_FEED_CAP = 2;
+const SILO_PICKS_LIMIT = 100;
+const SILO_PICKS_PER_FEED_CAP = 5;
 export const PICKS_TERM_LIMIT = 8;
 const SILO_TIMEOUT_MS = 10_000;
 

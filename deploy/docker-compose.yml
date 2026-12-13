@@ -331,6 +331,8 @@ services:
             # Import writes require this token (X-Silo-Token). Real value stays
             # in the untracked deploy/.env; empty disables writes.
             SILO_TOKEN: ${SILO_TOKEN:-}
+            # Asset-origin clients (Eightball Wire) read picks cross-origin.
+            CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
         depends_on:
             postgres:
                 condition: service_healthy

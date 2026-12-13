@@ -330,9 +330,9 @@ describe('eb-wire-view', () => {
         const fetchesBefore = fetches;
         (shadow(view, '.wire-pull') as HTMLButtonElement).click();
         await settle();
-        expect(fetches).to.be.greaterThan(fetchesBefore);
-        await waitFor(() => fetches > fetchesBefore + 1 && shadowAll(view, '.wire-card').length > 0);
-        await settle();
+        // Within the cache TTL the pull re-deals from the browser-cached pool.
+        await waitFor(() => shadowAll(view, '.wire-card').length > 0);
+        expect(fetches).to.equal(fetchesBefore);
         expect(shadowAll(view, '.wire-card').length).to.be.greaterThan(0);
 
         // Pull-down gesture on the page deals another hand.
@@ -340,9 +340,9 @@ describe('eb-wire-view', () => {
         const page = shadow(view, '.wire-page') as HTMLElement;
         page.dispatchEvent(new PointerEvent('pointerdown', { clientY: 100, bubbles: true }));
         page.dispatchEvent(new PointerEvent('pointermove', { clientY: 220, bubbles: true }));
-        await waitFor(() => fetches > fetchesBeforeStretch + 1);
+        await waitFor(() => shadowAll(view, '.wire-card').length > 0);
         await settle();
-        expect(fetches).to.be.greaterThan(fetchesBeforeStretch);
+        expect(fetches).to.equal(fetchesBeforeStretch);
         view.remove();
     });
 
@@ -443,6 +443,11 @@ describe('eb-wire-view', () => {
     });
 
     it('shows its error and empty states without dealing', async () => {
+        // Stale cache must be ignored (and must not mask the error path).
+        sessionStorage.setItem(
+            'eightball.wire-pool.v1',
+            JSON.stringify({ key: 'example.com|All|Hot|lemmy|Include|', fetchedAt: 0, items: [] }),
+        );
         const view = document.createElement('eb-wire-view') as any;
         view.fetchPage = async () => {
             throw new Error('companion unreachable');

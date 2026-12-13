@@ -19,10 +19,12 @@ import { safeUrl } from '../../services/url';
 import type { CanonicalItem, NsfwFilter, PostFeedType, PostSort, Software, WireWeights } from '../../types';
 import styles from './wire-view.css?inline';
 
-const POOL_TARGET_ITEMS = 30;
+const POOL_TARGET_ITEMS = 150;
+const POOL_CACHE_KEY = 'eightball.wire-pool.v1';
+const POOL_CACHE_TTL_MS = 300_000;
 const RANK_CANDIDATE_LIMIT = 12;
 const JEV_FEATURE = 'wire-ranking';
-const POOL_MAX_PAGES = 6;
+const POOL_MAX_PAGES = 8;
 const PULL_THRESHOLD_PX = 72;
 const SPIN_DURATION_MS = 550;
 const SPIN_TICK_MS = 70;
@@ -181,7 +183,42 @@ export class WireView extends VanillaElement {
         ].join('|');
     }
 
+    private readPoolCache(key: string): CanonicalItem[] | null {
+        try {
+            const raw = sessionStorage.getItem(POOL_CACHE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw) as { key?: string; fetchedAt?: number; items?: CanonicalItem[] };
+            if (parsed.key !== key || !parsed.items) return null;
+            if (Date.now() - (parsed.fetchedAt ?? 0) >= POOL_CACHE_TTL_MS) return null;
+            // Ranking scores are per-deal; never replay a stale jevScore.
+            for (const item of parsed.items) delete item.extras['jevScore'];
+            return parsed.items;
+        } catch {
+            return null;
+        }
+    }
+
+    private writePoolCache(key: string, items: CanonicalItem[]): void {
+        try {
+            const snapshot = items.map((item) => {
+                const copy = { ...item, extras: { ...item.extras } };
+                delete copy.extras['jevScore'];
+                return copy;
+            });
+            sessionStorage.setItem(POOL_CACHE_KEY, JSON.stringify({ key, fetchedAt: Date.now(), items: snapshot }));
+        } catch {
+            // Storage full/blocked: the pool simply refetches next pull.
+        }
+    }
+
     private async loadPool(snapshot: WireParams): Promise<void> {
+        const cacheKey = this.snapshotKey(snapshot);
+        const cached = this.readPoolCache(cacheKey);
+        if (cached) {
+            this.pool = cached;
+            this.loadedKey = cacheKey;
+            return;
+        }
         const seen = new Set<string>();
         const merged: CanonicalItem[] = [];
         // Fetch deeper until the pool can actually deal: sparse feeds and
@@ -205,6 +242,7 @@ export class WireView extends VanillaElement {
                 merged.push(item);
             }
         }
+        this.writePoolCache(cacheKey, merged);
         await this.applyWireRanking(merged).catch(() => {});
         this.pool = merged;
         this.loadedKey = this.snapshotKey(snapshot);
@@ -262,6 +300,7 @@ export class WireView extends VanillaElement {
         // button, interactive targets keep their own clicks, and a pull
         // only arms at the top of the page (never mid-scroll).
         if (event.pointerType === 'mouse') return;
+        if (this.scrollTop > 0) return;
         if (typeof window !== 'undefined' && window.scrollY > 0) return;
         const target = event.target instanceof Element ? event.target : (event.target as Node | null)?.parentElement;
         if (target?.closest?.('button, a, input, select')) return;
