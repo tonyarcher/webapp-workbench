@@ -300,7 +300,12 @@ const SILO_TIMEOUT_MS = 10_000;
 
 /** Maps one Silo article onto a canonical item tagged as Times Up-sourced. */
 export function siloArticleToCanonical(article: SiloArticleWire): CanonicalItem {
-    const canonicalUrl = article.canonicalUrl ?? article.link ?? `silo:${article.id}`;
+    // Silo canonicalUrls are often scheme-less ("domain/path"); prefer the
+    // full link so canonical/open-original URLs stay navigable.
+    const canonicalUrl =
+        article.canonicalUrl && /^https?:/ //.test(article.canonicalUrl)
+            ? article.canonicalUrl
+            : (article.link ?? article.canonicalUrl ?? `silo:${article.id}`);
     const item: CanonicalItem = {
         canonicalId: canonicalUrl,
         canonicalUrl,
