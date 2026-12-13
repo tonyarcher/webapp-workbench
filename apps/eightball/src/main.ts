@@ -52,8 +52,15 @@ if (root) {
 
 // PWA: register the service worker in production builds only — the dev
 // server must stay cache-free while iterating. BASE_URL keeps the
-// registration working when the app is served from a subpath.
+// registration working when the app is served from a subpath. When a new
+// service worker takes control (a fresh deploy), reload once so long-lived
+// tabs pick up the new bundle instead of running the stale shell forever;
+// the first-ever install has no previous controller and must not reload.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    const hadController = navigator.serviceWorker.controller !== null;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController) location.reload();
+    });
     window.addEventListener('load', () => {
         navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
     });
