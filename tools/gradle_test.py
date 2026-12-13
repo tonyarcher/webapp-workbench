@@ -173,17 +173,33 @@ class SharedDetektConfigTest(unittest.TestCase):
         self.assertTrue((ROOT / "detekt.yml").is_file())
 
     def test_every_api_uses_the_shared_config(self) -> None:
+        # APIs apply detekt through the workbench.kotlin-api convention
+        # plugin, which pins the shared root config in one place.
+        plugin = (
+            ROOT
+            / "buildSrc"
+            / "src"
+            / "main"
+            / "kotlin"
+            / "workbench.kotlin-api.gradle.kts"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            '"$rootDir/detekt.yml"',
+            plugin,
+            "workbench.kotlin-api must read the shared root detekt config",
+        )
         referenced = 0
         for path in self.api_build_files():
             text = path.read_text(encoding="utf-8")
-            if "detekt" not in text:
-                continue
-            referenced += 1
-            self.assertIn(
-                '"$rootDir/detekt.yml"',
-                text,
-                f"{path.relative_to(ROOT)} must read the shared root config",
-            )
+            if "detekt" in text:
+                referenced += 1
+                self.assertIn(
+                    '"$rootDir/detekt.yml"',
+                    text,
+                    f"{path.relative_to(ROOT)} must read the shared root config",
+                )
+            elif "workbench.kotlin-api" in text:
+                referenced += 1
         self.assertGreater(referenced, 0)
 
     def test_no_per_module_detekt_copies(self) -> None:
