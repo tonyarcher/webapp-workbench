@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
+import timesupapi.silo.SiloInterestPublisher
+import timesupapi.silo.publishInterestQuietly
 import java.util.UUID
 
 data class InterestJson(
@@ -63,26 +65,21 @@ class InterestController(
     private val feedback: InterestFeedbackService,
     private val editor: InterestEditorService,
     private val flags: InterestFlagsService,
+    private val siloPublisher: SiloInterestPublisher? = null,
 ) {
     @GetMapping("/interests", headers = ["X-Api-Version=1"])
-    fun list(): List<InterestJson> = service.list(user.id).map {
-        InterestJson(it.id.toString(), it.kind, it.label, it.key, it.weight, it.origin, it.enabled)
-    }
+    fun list(): List<InterestJson> = service.list(user.id).map { it.toJson() }
 
     @PostMapping("/interests/import/preview", headers = ["X-Api-Version=1"])
     fun preview(@RequestBody body: ImportRequest): ImportResponse {
-        requireImportEnabled()
+        requireImportEnabled(flags)
         return service.preview(body.topics ?: "", body.sources ?: "").toResponse()
     }
 
     @PostMapping("/interests/import", headers = ["X-Api-Version=1"])
     fun import(@RequestBody body: ImportRequest): ImportResponse {
-        requireImportEnabled()
+        requireImportEnabled(flags)
         return service.import(user.id, body.topics ?: "", body.sources ?: "").toResponse()
-    }
-
-    private fun requireImportEnabled() {
-        if (!flags.flags().importEnabled) throw ApiException(HttpStatus.NOT_FOUND, "interest import is disabled")
     }
 
     @GetMapping("/interests/lane", headers = ["X-Api-Version=1"])
@@ -97,36 +94,63 @@ class InterestController(
     }
 
     @PostMapping("/interests/feedback", headers = ["X-Api-Version=1"])
-    fun feedback(@RequestBody body: FeedbackRequest): FeedbackResponse =
-        FeedbackResponse(body.interestKey, feedback.feedback(user.id, body.interestKey, body.action))
+    fun feedback(@RequestBody body: FeedbackRequest): FeedbackResponse {
+        val response = FeedbackResponse(body.interestKey, feedback.feedback(user.id, body.interestKey, body.action))
+        if (response.newWeight != 0.0) publishQuietly()
+        return response
+    }
 
     @PostMapping("/interests/edit", headers = ["X-Api-Version=1"])
     fun edit(@RequestBody body: EditInterestRequest): Map<String, Boolean> {
-        val id = UUID.fromString(body.id)
-        var ok = true
-        body.label?.let { if (!editor.rename(user.id, id, it)) ok = false }
-        body.weight?.let { if (!editor.setWeight(user.id, id, it)) ok = false }
-        body.enabled?.let { if (!editor.setEnabled(user.id, id, it)) ok = false }
-        body.kind?.let { if (!editor.changeKind(user.id, id, it)) ok = false }
+        val changed = body.hasChanges()
+        val ok = editInterest(editor, user.id, body)
+        if (changed) publishQuietly()
         return mapOf("ok" to ok)
     }
 
     @PostMapping("/interests/add", headers = ["X-Api-Version=1"])
     fun add(@RequestBody body: AddInterestRequest): Map<String, String?> {
         val row = editor.addManual(user.id, body.kind, body.label)
+        if (row != null) publishQuietly()
         return mapOf("id" to row?.id?.toString())
     }
 
     @PostMapping("/interests/forget", headers = ["X-Api-Version=1"])
     fun forget(@RequestBody body: ForgetInterestRequest): Map<String, Boolean> {
-        val id = UUID.fromString(body.id)
-        return mapOf("ok" to editor.forget(user.id, id, body.reason))
+        val ok = editor.forget(user.id, UUID.fromString(body.id), body.reason)
+        if (ok) publishQuietly()
+        return mapOf("ok" to ok)
     }
 
     @PostMapping("/interests/merge", headers = ["X-Api-Version=1"])
     fun merge(@RequestBody body: MergeInterestRequest): Map<String, Boolean> {
-        val id = UUID.fromString(body.id)
-        val targetId = UUID.fromString(body.targetId)
-        return mapOf("ok" to editor.merge(user.id, id, targetId))
+        val ok = editor.merge(user.id, UUID.fromString(body.id), UUID.fromString(body.targetId))
+        if (ok) publishQuietly()
+        return mapOf("ok" to ok)
     }
+
+    private fun publishQuietly() {
+        lane.invalidate(user.id)
+        siloPublisher?.let { publishInterestQuietly(it, user.id) }
+    }
+}
+
+private fun editInterest(editor: InterestEditorService, userId: UUID, body: EditInterestRequest): Boolean {
+    val id = UUID.fromString(body.id)
+    var ok = true
+    body.label?.let { if (!editor.rename(userId, id, it)) ok = false }
+    body.weight?.let { if (!editor.setWeight(userId, id, it)) ok = false }
+    body.enabled?.let { if (!editor.setEnabled(userId, id, it)) ok = false }
+    body.kind?.let { if (!editor.changeKind(userId, id, it)) ok = false }
+    return ok
+}
+
+private fun EditInterestRequest.hasChanges(): Boolean =
+    label != null || weight != null || enabled != null || kind != null
+
+private fun InterestEntity.toJson(): InterestJson =
+    InterestJson(id.toString(), kind, label, key, weight, origin, enabled)
+
+private fun requireImportEnabled(flags: InterestFlagsService) {
+    if (!flags.flags().importEnabled) throw ApiException(HttpStatus.NOT_FOUND, "interest import is disabled")
 }

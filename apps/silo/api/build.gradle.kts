@@ -38,6 +38,7 @@ kotlin {
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
+    implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     // Boot 4 serializes HTTP with Jackson 3. Call sites still construct the
@@ -49,6 +50,7 @@ dependencies {
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testImplementation("org.mockito.kotlin:mockito-kotlin:6.4.0")
 }
@@ -85,6 +87,9 @@ val jacocoExcludes = listOf(
     "siloapi/articles/ArticleEntity*",
     "siloapi/articles/ArticleRepo*",
     "siloapi/imports/ImportDtos*",
+    "siloapi/interests/*Entity*",
+    "siloapi/interests/*Repo*",
+    "siloapi/interests/InterestContextDtos*",
 )
 
 tasks.named<JacocoReport>("jacocoTestReport") {

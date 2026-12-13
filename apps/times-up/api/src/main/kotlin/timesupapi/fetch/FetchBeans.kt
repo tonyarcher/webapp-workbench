@@ -24,6 +24,19 @@ class FetchBeans {
         PinnedAtprotocolFetcher(settingsFromEnv(System.getenv()).allowLocalFetch)
 
     @Bean
+    fun siloInterestPublisher(
+        lane: timesupapi.interests.PromotionLaneService,
+        mutes: timesupapi.interests.MuteService,
+        interests: timesupapi.interests.InterestRepo,
+    ): timesupapi.silo.SiloInterestPublisher = timesupapi.silo.HttpSiloInterestPublisher(
+        lane = lane,
+        mutes = mutes,
+        interests = interests,
+        baseUrl = System.getenv("SILO_BASE_URL"),
+        token = System.getenv("SILO_TOKEN"),
+    )
+
+    @Bean
     fun siloMirror(): timesupapi.silo.SiloMirror = timesupapi.silo.HttpSiloMirror(
         baseUrl = System.getenv("SILO_BASE_URL"),
         token = System.getenv("SILO_TOKEN"),
