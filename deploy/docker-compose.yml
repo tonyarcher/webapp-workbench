@@ -329,6 +329,9 @@ services:
             # Import writes require this token (X-Silo-Token). Real value stays
             # in the untracked deploy/.env; empty disables writes.
             SILO_TOKEN: ${SILO_TOKEN:-}
+            OAUTH_JWKS_URI: http://user-api:3000/oauth/jwks
+            OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
+            SILO_AUDIENCE: ${SILO_AUDIENCE:-silo}
         depends_on:
             postgres:
                 condition: service_healthy

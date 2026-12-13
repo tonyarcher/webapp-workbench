@@ -1,0 +1,228 @@
+package siloapi.interests
+
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import java.time.Instant
+import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class InterestContextServiceTest {
+    private val nodes: InterestNodeRepo = mock()
+    private val signals: InterestSignalRepo = mock()
+    private val mutes: InterestMuteRepo = mock()
+    private val refs: SourceRefRepo = mock()
+    private val contexts: InterestContextRepo = mock()
+    private val service = InterestContextService(nodes, signals, mutes, refs, contexts)
+    private val userId = UUID.fromString("11111111-1111-1111-1111-111111111111")
+
+    @Test
+    fun `context for a user without rows is empty and has no builtAt`() {
+        whenever(contexts.findById(userId)).thenReturn(java.util.Optional.empty())
+        whenever(nodes.findByUserIdOrderByWeightDesc(userId)).thenReturn(emptyList())
+        whenever(mutes.findByUserId(userId)).thenReturn(emptyList())
+        whenever(refs.findByUserIdOrderByPublishedAtDesc(userId)).thenReturn(emptyList())
+
+        val context = service.contextFor(userId)
+
+        assertEquals(userId, context.userId)
+        assertNull(context.builtAt)
+        assertTrue(context.interests.isEmpty())
+        assertTrue(context.sourceRefs.isEmpty())
+    }
+
+    @Test
+    fun `replace clears prior rows and stores only soft references`() {
+        stubContextRows()
+
+        val context = service.replace(userId, sampleInput())
+
+        verify(nodes).deleteByUserId(userId)
+        verify(signals).deleteByUserId(userId)
+        verify(mutes).deleteByUserId(userId)
+        verify(refs).deleteByUserId(userId)
+        assertEquals(Instant.parse("2026-12-13T12:00:00Z"), context.builtAt)
+        assertEquals(1, context.interests.size)
+        assertEquals("lemmy_post", context.sourceRefs.single().sourceKind)
+    }
+
+    private fun sampleInput(): InterestContextInput = InterestContextInput(
+        userId = userId.toString(),
+        builtAt = Instant.parse("2026-12-13T12:00:00Z"),
+        interests = listOf(InterestInput(kind = "TOPIC", key = "energy", label = "Energy", weight = 2.5)),
+        mutedKeys = listOf("sports"),
+        sourceRefs = listOf(
+            SourceRefInput(sourceKind = "lemmy_post", sourceId = "https://lemmy.example/post/1", title = "Post"),
+        ),
+    )
+
+    private fun stubContextRows() {
+        stubContextMeta()
+        stubContextRowsData()
+    }
+
+    private fun stubContextMeta() {
+        val builtAt = Instant.parse("2026-12-13T12:00:00Z")
+        whenever(contexts.findById(userId)).thenReturn(
+            java.util.Optional.of(InterestContextEntity(userId = userId, builtAt = builtAt)),
+        )
+    }
+
+    private fun stubContextRowsData() {
+        whenever(nodes.findByUserIdOrderByWeightDesc(userId)).thenReturn(
+            listOf(InterestNodeEntity(userId = userId, kind = "TOPIC", key = "energy", label = "Energy", weight = 2.5)),
+        )
+        whenever(
+            mutes.findByUserId(userId),
+        ).thenReturn(listOf(InterestMuteEntity(userId = userId, mutedKey = "sports")))
+        whenever(refs.findByUserIdOrderByPublishedAtDesc(userId)).thenReturn(
+            listOf(
+                SourceRefEntity(
+                    userId = userId,
+                    sourceKind = "lemmy_post",
+                    sourceId = "https://lemmy.example/post/1",
+                    title = "Post",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `replace rejects a body user that does not match the path user`() {
+        val input = InterestContextInput(userId = "22222222-2222-2222-2222-222222222222")
+
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, input) }
+        verify(nodes, never()).deleteByUserId(any<UUID>())
+    }
+
+    @Test
+    fun `replace rejects duplicate interests before deleting prior rows`() {
+        val duplicate = InterestInput(kind = "TOPIC", key = "energy", label = "Energy")
+        val input =
+            InterestContextInput(
+                userId = userId.toString(),
+                interests = listOf(duplicate, duplicate.copy(label = "Other")),
+            )
+
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, input) }
+        verify(nodes, never()).deleteByUserId(any<UUID>())
+    }
+
+    @Test
+    fun `replace rejects blank interest kind key and nonfinite weight before deleting rows`() {
+        val blankKind = InterestContextInput(interests = listOf(InterestInput(kind = "", key = "energy")))
+        val blankKey = InterestContextInput(interests = listOf(InterestInput(kind = "TOPIC", key = "")))
+        val badWeight =
+            InterestContextInput(interests = listOf(InterestInput(kind = "TOPIC", key = "energy", weight = Double.NaN)))
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, blankKind) }
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, blankKey) }
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, badWeight) }
+        verify(nodes, never()).deleteByUserId(any<UUID>())
+    }
+
+    @Test
+    fun `replace rejects blank source kind id and nonfinite score before deleting rows`() {
+        val blankKind =
+            InterestContextInput(sourceRefs = listOf(SourceRefInput(sourceKind = "", sourceId = "article-1")))
+        val blankId =
+            InterestContextInput(sourceRefs = listOf(SourceRefInput(sourceKind = "timesup_article", sourceId = "")))
+        val badScore =
+            InterestContextInput(
+                sourceRefs = listOf(
+                    SourceRefInput(
+                        sourceKind = "timesup_article",
+                        sourceId = "article-1",
+                        score = Double.POSITIVE_INFINITY,
+                    ),
+                ),
+            )
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, blankKind) }
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, blankId) }
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, badScore) }
+        verify(refs, never()).deleteByUserId(any<UUID>())
+    }
+
+    @Test
+    fun `replace accepts a blank body user id`() {
+        val input = InterestContextInput(userId = " ", interests = emptyList())
+        val savedContext = InterestContextEntity(userId = userId, builtAt = Instant.parse("2026-12-13T12:00:00Z"))
+        whenever(contexts.save(any<InterestContextEntity>())).thenAnswer { savedContext }
+        whenever(contexts.findById(userId)).thenReturn(java.util.Optional.of(savedContext))
+        whenever(nodes.findByUserIdOrderByWeightDesc(userId)).thenReturn(emptyList())
+        whenever(mutes.findByUserId(userId)).thenReturn(emptyList())
+        whenever(refs.findByUserIdOrderByPublishedAtDesc(userId)).thenReturn(emptyList())
+
+        val context = service.replace(userId, input)
+
+        assertEquals(userId, context.userId)
+        assertTrue(context.builtAt != null)
+    }
+
+    @Test
+    fun `replace rejects duplicate source refs and overlong fields before deleting rows`() {
+        val ref = SourceRefInput(sourceKind = "timesup_article", sourceId = "article-1", interestKey = "energy")
+        val duplicate = InterestContextInput(sourceRefs = listOf(ref, ref.copy(title = "Duplicate")))
+        val overlong = InterestContextInput(sourceRefs = listOf(ref.copy(sourceId = "x".repeat(513))))
+
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, duplicate) }
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, overlong) }
+        verify(refs, never()).deleteByUserId(any<UUID>())
+    }
+
+    @Test
+    fun `replace rejects overlong interest fields before deleting rows`() {
+        val longKind = InterestContextInput(interests = listOf(InterestInput(kind = "k".repeat(33), key = "energy")))
+        val longKey = InterestContextInput(interests = listOf(InterestInput(kind = "TOPIC", key = "k".repeat(256))))
+        val longLabel =
+            InterestContextInput(
+                interests = listOf(InterestInput(kind = "TOPIC", key = "energy", label = "l".repeat(256))),
+            )
+        val longOrigin =
+            InterestContextInput(
+                interests = listOf(InterestInput(kind = "TOPIC", key = "energy", origin = "o".repeat(65))),
+            )
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, longKind) }
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, longKey) }
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, longLabel) }
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, longOrigin) }
+        verify(nodes, never()).deleteByUserId(any<UUID>())
+    }
+
+    @Test
+    fun `replace rejects overlong source ref fields before deleting rows`() {
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, overlongSourceKindInput()) }
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, overlongSourceReasonInput()) }
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, overlongSourceInterestKeyInput()) }
+        verify(refs, never()).deleteByUserId(any<UUID>())
+    }
+
+    private fun overlongSourceKindInput(): InterestContextInput =
+        InterestContextInput(sourceRefs = listOf(SourceRefInput(sourceKind = "k".repeat(65), sourceId = "article-1")))
+
+    private fun overlongSourceReasonInput(): InterestContextInput = InterestContextInput(
+        sourceRefs = listOf(
+            SourceRefInput(sourceKind = "timesup_article", sourceId = "article-1", reason = "r".repeat(513)),
+        ),
+    )
+
+    private fun overlongSourceInterestKeyInput(): InterestContextInput = InterestContextInput(
+        sourceRefs = listOf(
+            SourceRefInput(sourceKind = "timesup_article", sourceId = "article-1", interestKey = "k".repeat(256)),
+        ),
+    )
+
+    @Test
+    fun `replace rejects blank and overlong muted keys before deleting rows`() {
+        val blank = InterestContextInput(mutedKeys = listOf(" "))
+        val overlong = InterestContextInput(mutedKeys = listOf("k".repeat(256)))
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, blank) }
+        assertFailsWith<siloapi.web.ApiException> { service.replace(userId, overlong) }
+        verify(mutes, never()).deleteByUserId(any<UUID>())
+    }
+}

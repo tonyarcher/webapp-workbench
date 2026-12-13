@@ -8,12 +8,15 @@ import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 import timesupapi.platform.IdentityUser
+import timesupapi.silo.SiloInterestPublisher
+import timesupapi.silo.publishInterestQuietly
 
 @RestController
 class MuteRuleController(
     private val user: IdentityUser,
     private val service: MuteService,
     private val lane: PromotionLaneService,
+    private val siloPublisher: SiloInterestPublisher? = null,
 ) {
     @GetMapping("/interests/mutes", headers = ["X-Api-Version=1"])
     fun list(): MuteRulesResponse = service.snapshot(user.id)
@@ -22,6 +25,7 @@ class MuteRuleController(
     fun sync(@RequestBody body: MuteSyncRequest): MuteRulesResponse {
         val result = service.sync(user.id, body.expectedVersion, body.rules)
         lane.invalidate(user.id)
+        siloPublisher?.let { publishInterestQuietly(it, user.id) }
         return result
     }
 

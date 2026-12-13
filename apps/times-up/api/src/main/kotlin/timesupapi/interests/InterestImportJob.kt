@@ -2,7 +2,10 @@ package timesupapi.interests
 import org.springframework.beans.factory.DisposableBean
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import timesupapi.interests.PromotionLaneService
 import timesupapi.jobs.runJob
+import timesupapi.silo.SiloInterestPublisher
+import timesupapi.silo.publishInterestQuietly
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -19,6 +22,8 @@ class InterestImportJob(
     private val batches: ImportBatchService,
     private val actionLog: InterestActionLogService,
     private val recorder: timesupapi.jobs.JobRunRecorder? = null,
+    private val siloPublisher: SiloInterestPublisher? = null,
+    private val lane: PromotionLaneService? = null,
 ) : DisposableBean {
     internal var worker = Executors.newSingleThreadExecutor()
     private val queued = ConcurrentHashMap.newKeySet<UUID>()
@@ -60,6 +65,8 @@ class InterestImportJob(
         processSources(batch, sources, topicOffset) ?: return
         if (!active(batchId)) return
         batches.refresh(batchId)
+        lane?.invalidate(batch.userId)
+        siloPublisher?.let { publishInterestQuietly(it, batch.userId) }
         actionLog.record(
             batch.userId,
             "import",
