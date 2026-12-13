@@ -8,7 +8,8 @@ import { safeUrl } from '../../services/url';
 import type { CanonicalItem, NsfwFilter, PostFeedType, PostSort, Software } from '../../types';
 import styles from './wire-view.css?inline';
 
-const POOL_PAGES = 2;
+const POOL_TARGET_ITEMS = 30;
+const POOL_MAX_PAGES = 6;
 const PULL_THRESHOLD_PX = 72;
 const SPIN_DURATION_MS = 550;
 const SPIN_TICK_MS = 70;
@@ -53,7 +54,7 @@ export class WireView extends VanillaElement {
     private listEl!: HTMLDivElement;
 
     private paramsKey(): string {
-        return [this._instance, this._feedType, this._sort, this._software, this._nsfwFilter, this._auth].join('|');
+        return this.snapshotKey(this.snapshotParams());
     }
 
     get instance(): string {
@@ -122,13 +123,18 @@ export class WireView extends VanillaElement {
         return fetchPostPage(snapshot, pageParam);
     }
 
+    /**
+     * The Wire always deals from a hot pool: the All feed at Hot sort with no
+     * NSFW filtering, whatever the feed settings say. A user filter like
+     * "Only" would starve the hand; instance/software/auth stay the user's.
+     */
     private snapshotParams(): WireParams {
         const snapshot: WireParams = {
             instance: this._instance,
-            feedType: this._feedType,
-            sort: this._sort,
+            feedType: 'All',
+            sort: 'Hot',
             software: this._software,
-            nsfwFilter: this._nsfwFilter,
+            nsfwFilter: 'Include',
             auth: this._auth,
         };
         return snapshot;
@@ -148,7 +154,9 @@ export class WireView extends VanillaElement {
     private async loadPool(snapshot: WireParams): Promise<void> {
         const seen = new Set<string>();
         const merged: CanonicalItem[] = [];
-        for (let page = 1; page <= POOL_PAGES; page++) {
+        // Fetch deeper until the pool can actually deal: sparse feeds and
+        // filtered pages both starve a fixed two-page pool.
+        for (let page = 1; page <= POOL_MAX_PAGES; page++) {
             const result = await this.fetchPageWithParams(snapshot, page);
             for (const item of result.items) {
                 if (!seen.has(item.canonicalId)) {
@@ -156,7 +164,7 @@ export class WireView extends VanillaElement {
                     merged.push(item);
                 }
             }
-            if (result.items.length === 0) break;
+            if (result.items.length === 0 || merged.length >= POOL_TARGET_ITEMS) break;
         }
         this.pool = merged;
         this.loadedKey = this.snapshotKey(snapshot);
