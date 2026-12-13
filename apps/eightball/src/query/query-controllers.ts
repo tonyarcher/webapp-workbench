@@ -81,22 +81,37 @@ export class QueryController<TFnData, TData = TFnData, TError = Error> implement
     }
 }
 
-export class InfiniteQueryController<TFnData, TError = Error> extends QueryController<
+/**
+ * Automatic pages fetched beyond the first before paging needs an explicit
+ * tap. Instance APIs rate-limit aggressive paging, and an endless auto-scroll
+ * can get an account throttled or banned; three automatic pages (60 items
+ * at the shared page size) is plenty before a deliberate Load more.
+ * Derived from the query's own pageParams, so it resets per query key.
+ */
+const AUTO_PAGE_LIMIT = 3;
+
+export class InfiniteQueryController<TFnData, TError = Error, TPageParam = number> extends QueryController<
     TFnData,
-    InfiniteData<TFnData, number>,
+    InfiniteData<TFnData, TPageParam>,
     TError
 > {
     constructor(
         host: ReactiveControllerHost,
-        factory: () => InfiniteQueryObserverOptions<TFnData, TError, InfiniteData<TFnData, number>, QueryKey, number>,
+        factory: () => InfiniteQueryObserverOptions<
+            TFnData,
+            TError,
+            InfiniteData<TFnData, TPageParam>,
+            QueryKey,
+            TPageParam
+        >,
     ) {
         super(
             host,
             factory as () => QueryObserverOptions<
                 TFnData,
                 TError,
-                InfiniteData<TFnData, number>,
-                InfiniteData<TFnData, number>,
+                InfiniteData<TFnData, TPageParam>,
+                InfiniteData<TFnData, TPageParam>,
                 QueryKey
             >,
         );
@@ -106,35 +121,53 @@ export class InfiniteQueryController<TFnData, TError = Error> extends QueryContr
         opts: QueryObserverOptions<
             TFnData,
             TError,
-            InfiniteData<TFnData, number>,
-            InfiniteData<TFnData, number>,
+            InfiniteData<TFnData, TPageParam>,
+            InfiniteData<TFnData, TPageParam>,
             QueryKey
         >,
-    ): QueryObserver<TFnData, TError, InfiniteData<TFnData, number>, InfiniteData<TFnData, number>, QueryKey> {
-        return new InfiniteQueryObserver<TFnData, TError, InfiniteData<TFnData, number>, QueryKey, number>(
+    ): QueryObserver<TFnData, TError, InfiniteData<TFnData, TPageParam>, InfiniteData<TFnData, TPageParam>, QueryKey> {
+        return new InfiniteQueryObserver<TFnData, TError, InfiniteData<TFnData, TPageParam>, QueryKey, TPageParam>(
             queryClient,
-            opts as InfiniteQueryObserverOptions<TFnData, TError, InfiniteData<TFnData, number>, QueryKey, number>,
+            opts as InfiniteQueryObserverOptions<
+                TFnData,
+                TError,
+                InfiniteData<TFnData, TPageParam>,
+                QueryKey,
+                TPageParam
+            >,
         );
     }
 
-    fetchNextPage(): void {
+    fetchNextPage(force = false): void {
         const observer = this.observer as InfiniteQueryObserver<
             TFnData,
             TError,
-            InfiniteData<TFnData, number>,
+            InfiniteData<TFnData, TPageParam>,
             QueryKey,
-            number
+            TPageParam
         > | null;
-        void observer?.fetchNextPage();
+        if (!observer) return;
+        if (observer.getCurrentResult().isFetchingNextPage) return;
+        if (!force && this.fetchedAutoPages >= AUTO_PAGE_LIMIT) return;
+        void observer.fetchNextPage();
+    }
+
+    private get fetchedAutoPages(): number {
+        return (this.value.data?.pageParams.length ?? 1) - 1;
+    }
+
+    /** True when automatic paging is braked and only an explicit tap proceeds. */
+    get reachedAutoLimit(): boolean {
+        return this.hasNextPage && this.fetchedAutoPages >= AUTO_PAGE_LIMIT;
     }
 
     get hasNextPage(): boolean {
-        const result = this.value as unknown as InfiniteQueryObserverResult<InfiniteData<TFnData, number>, TError>;
+        const result = this.value as unknown as InfiniteQueryObserverResult<InfiniteData<TFnData, TPageParam>, TError>;
         return !!result.hasNextPage;
     }
 
     get isFetchingNextPage(): boolean {
-        const result = this.value as unknown as InfiniteQueryObserverResult<InfiniteData<TFnData, number>, TError>;
+        const result = this.value as unknown as InfiniteQueryObserverResult<InfiniteData<TFnData, TPageParam>, TError>;
         return !!result.isFetchingNextPage;
     }
 }

@@ -6,7 +6,7 @@ import type {
     LemmyPost,
     NsfwFilter,
     PostFeedType,
-    PostPage,
+    LemmyPostPage,
     PostSort,
 } from '../types';
 import { classifyPost, extractImageUrls } from './post-media';
@@ -383,7 +383,7 @@ export interface PostsQuery {
 export async function fetchPosts(
     { instance, feedType, sort, page, limit, nsfwFilter = 'Include', auth }: PostsQuery,
     fetchImpl: FetchImpl = fetch,
-): Promise<PostPage> {
+): Promise<LemmyPostPage> {
     const data = assertPosts(
         await apiGet(
             instance,
@@ -455,7 +455,7 @@ export interface CommunityPostsQuery {
 export async function fetchCommunityPosts(
     { instance, communityId, sort, page, limit, nsfwFilter = 'Include', auth }: CommunityPostsQuery,
     fetchImpl: FetchImpl = fetch,
-): Promise<PostPage> {
+): Promise<LemmyPostPage> {
     const data = assertPosts(
         await apiGet(
             instance,

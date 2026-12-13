@@ -95,4 +95,15 @@ class MigrationResourceTest {
         assertTrue(sql.contains("ON DELETE CASCADE"))
         assertTrue(!sql.contains("access_token"))
     }
+
+    @Test
+    fun eightballClientMigrationIsOnClasspath() {
+        val url = Thread.currentThread().contextClassLoader
+            .getResource("db/migration/V21__eightball_client.sql")
+        assertNotNull(url)
+        val sql = url.readText()
+        assertTrue(sql.contains("'eightball'"))
+        assertTrue(sql.contains("https://thinkpad.lan/eightball/"))
+        assertTrue(sql.contains("http://localhost:5173/"))
+    }
 }

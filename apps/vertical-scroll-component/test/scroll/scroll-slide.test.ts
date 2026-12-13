@@ -73,4 +73,28 @@ describe('vsc-scroll-slide rendering integration', () => {
         expect(calls).to.equal(1);
         element.remove();
     });
+
+    it('gates media behind a content warning until revealed', async () => {
+        const element = document.createElement('vsc-scroll-slide') as any;
+        element.item = item(1, {
+            title: 'CW image',
+            mediaType: 'Image',
+            imageUrls: ['https://example.com/cat.png'],
+            warning: 'Spoiler ahead',
+        });
+        element.active = true;
+        document.body.appendChild(element);
+        await settle();
+
+        const container = element.shadowRoot.querySelector('.scroll-slide') as HTMLElement;
+        expect(container.classList.contains('cw-gated')).to.equal(true);
+        const toggle = element.shadowRoot.querySelector('.cw-toggle') as HTMLButtonElement;
+        expect(toggle?.textContent).to.equal('Show media');
+        expect(toggle?.getAttribute('aria-expanded')).to.equal('false');
+        toggle.click();
+        await settle();
+        expect(container.classList.contains('cw-gated')).to.equal(false);
+        expect(toggle.getAttribute('aria-expanded')).to.equal('true');
+        element.remove();
+    });
 });

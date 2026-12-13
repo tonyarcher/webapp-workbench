@@ -51,6 +51,10 @@ fun Project.gatewayTokens(hosts: List<String>): Map<String, String> {
     return mapOf(
         "HTTP_LISTEN" to if (redirect) "" else "    listen 80;",
         "TLS_LISTEN" to if (tls) "    listen 443 ssl;" else "",
+        // The main server is the explicit 443 default so per-host vhosts
+        // (mirrors) may sit anywhere in the file without swallowing
+        // thinkpad.lan requests.
+        "TLS_LISTEN_DEFAULT" to if (tls) "    listen 443 ssl default_server;" else "",
         "TLS_CERTS" to if (tls) {
             (
                 listOf(
@@ -144,8 +148,8 @@ fun renderLines(template: String, values: Map<String, String>): List<String> = t
     value.takeIf { it.isNotEmpty() }
 }
 
-/** Render deploy/nginx/default.conf from its template (idempotent). */
-fun Project.renderGateway() {
+/** Render deploy/nginx/default.conf from its template; true when the content changed. */
+fun Project.renderGateway(): Boolean {
     val env = gatewayEnv()
     val template = file("deploy/nginx/default.conf.template").readText()
     val hosts = splitHosts(env["TLS_HOSTS"] ?: "")
@@ -172,10 +176,13 @@ fun Project.renderGateway() {
                 stray.value.trim(),
         )
     }
-    file("deploy/nginx/default.conf").writeText(rendered)
+    val outputFile = file("deploy/nginx/default.conf")
+    val changed = !outputFile.exists() || outputFile.readText() != rendered
+    outputFile.writeText(rendered)
     if (hosts.isNotEmpty()) {
         println("==> gateway TLS on for: ${hosts.joinToString(", ")}")
     } else {
         println("==> gateway plain HTTP (TLS_HOSTS empty)")
     }
+    return changed
 }

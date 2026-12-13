@@ -1,4 +1,33 @@
-import { deleteAuth, putAuth } from './db/auth';
+import { deleteAuth, putAuth, getAuth } from './db/auth';
+import {
+    clearOAuthCallback,
+    clearOAuthError,
+    clearPendingOAuthLogin,
+    deleteOAuthApp,
+    getOAuthApp,
+    loadOAuthCallback,
+    loadPendingOAuthLogin,
+    putOAuthApp,
+    saveOAuthError,
+    savePendingOAuthLogin,
+} from './db/oauth';
+import { beginMastodonOAuth, completeMastodonOAuth, oauthDenialMessage, revokeMastodonToken } from 'fediverse-client';
+import {
+    fetchSyncedSettings,
+    hasSettingsSync,
+    probeCompanion,
+    putSyncedSettings,
+} from './services/workbench/companion';
+import type { CompanionDeps } from './services/workbench/companion';
+import { appConfig, applyTheme } from './services/workbench/config';
+import {
+    browserWorkbenchDeps,
+    getWorkbenchAccessToken,
+    hasWorkbenchSession,
+} from './services/workbench/workbench-auth';
+
+const MASTODON_APP_NAME = 'Eightball';
+const MASTODON_APP_WEBSITE = 'https://github.com/tonyarcher/webapp-workbench';
 import type { StoredAuthSession } from './db/auth';
 import { deleteServer, getServer, listServers, putServer } from './db/servers';
 import { loadSettings, saveSettings } from './db/settings';
@@ -16,12 +45,102 @@ import type {
     ServerRecord,
     Settings,
     Software,
+    ThemeSetting,
     ViewMode,
+    WireWeights,
 } from './types';
+
+// ---- companion settings sync (S7 settings-sync slice) ----
+// Bolt-on only: when there is no workbench session, no companion, or no
+// settings-sync feature, every local behavior below is exactly as before.
+
+export type CompanionSyncState = 'off' | 'signed-out' | 'on';
+
+let companionState: CompanionSyncState = 'off';
+let settingsPushTimer: ReturnType<typeof setTimeout> | null = null;
+
+const SETTINGS_PUSH_DEBOUNCE_MS = 800;
+
+/**
+ * Current companion sync mode for the settings UI. An in-session workbench
+ * sign-out downgrades 'on' to 'signed-out' on read (pushes already no-op
+ * without a token); sign-in always reloads through the OAuth redirect, so
+ * boot negotiation re-runs on return.
+ */
+export function companionSyncState(): CompanionSyncState {
+    if (companionState === 'on' && !hasWorkbenchSession(browserWorkbenchDeps())) return 'signed-out';
+    return companionState;
+}
+
+function companionDeps(): CompanionDeps {
+    const base = appConfig().apiBase || (typeof location === 'undefined' ? '' : `${location.origin}/eightball/api`);
+    const deps: CompanionDeps = { base };
+    return deps;
+}
+
+async function pushSettingsNow(): Promise<void> {
+    if (companionState !== 'on') return;
+    const token = await getWorkbenchAccessToken(browserWorkbenchDeps()).catch(() => null);
+    if (!token) return;
+    const current = queryClient.getQueryData<Settings>(settingsKey) ?? (await loadSettings().catch(() => null));
+    if (!current) return;
+    await putSyncedSettings(companionDeps(), token, current);
+}
+
+function scheduleSettingsPush(): void {
+    if (companionState !== 'on') return;
+    if (settingsPushTimer) clearTimeout(settingsPushTimer);
+    settingsPushTimer = setTimeout(() => {
+        settingsPushTimer = null;
+        void pushSettingsNow().catch((error) => console.error('settings sync push failed', error));
+    }, SETTINGS_PUSH_DEBOUNCE_MS);
+}
+
+/**
+ * Boot-time sync: probe the companion, and when signed in with the
+ * settings-sync feature present, pull the account document (server wins on
+ * boot) over local settings. Never throws; local settings stay untouched on
+ * any failure. Returns true when the companion negotiated sync.
+ */
+export async function syncSettingsFromCompanion(): Promise<boolean> {
+    try {
+        const deps = companionDeps();
+        if (!deps.base) return false;
+        const probe = await probeCompanion(deps);
+        if (!hasSettingsSync(probe)) {
+            companionState = 'off';
+            return false;
+        }
+        const token = await getWorkbenchAccessToken(browserWorkbenchDeps()).catch(() => null);
+        if (!token) {
+            companionState = 'signed-out';
+            return true;
+        }
+        const remote = await fetchSyncedSettings(deps, token);
+        if (remote) {
+            // Compare against stored settings (the query cache is empty at
+            // boot), then apply WITHOUT patchSettings: the remote document
+            // must never echo back as a push. An instance change still gets
+            // the normal switch cleanup (feed queries + idb caches dropped).
+            const before = queryClient.getQueryData<Settings>(settingsKey) ?? (await loadSettings().catch(() => null));
+            await saveSettings(remote).catch((error) => console.error('synced settings save failed', error));
+            queryClient.setQueryData<Settings>(settingsKey, remote);
+            applyTheme(remote.theme);
+            if (before && before.instance !== remote.instance) dropFeedState();
+        }
+        companionState = 'on';
+        return true;
+    } catch (error) {
+        console.error('settings sync failed', error);
+        companionState = 'off';
+        return false;
+    }
+}
 
 function patchSettings(patch: Partial<Settings>): void {
     void saveSettings(patch).catch((error) => console.error('saveSettings failed', error));
     queryClient.setQueryData<Settings>(settingsKey, (old) => (old ? { ...old, ...patch } : undefined));
+    scheduleSettingsPush();
 }
 
 /** Drops every non-settings, non-auth query and wipes the idb post/community caches. */
@@ -61,8 +180,81 @@ export function login(instance: string, session: AuthSession): void {
     dropFeedState();
 }
 
+/**
+ * Starts a Mastodon OAuth sign-in for one instance: registers the app once
+ * (cached beside the sessions), records the pending round trip, and
+ * returns the authorize URL the caller opens. No password is involved.
+ */
+export async function beginMastodonLogin(instance: string, redirectUri: string): Promise<string> {
+    const cached = await getOAuthApp(instance).catch(() => null);
+    const begun = await beginMastodonOAuth(instance, redirectUri, MASTODON_APP_NAME, MASTODON_APP_WEBSITE, cached);
+    if (!cached) {
+        // Persist before redirecting: without the stored registration the
+        // callback cannot exchange the code, so a write failure must stop
+        // the sign-in here instead of stranding the user after consent.
+        await putOAuthApp(begun.registration);
+    }
+    savePendingOAuthLogin({ instance, state: begun.state, redirectUri });
+    clearOAuthError();
+    return begun.authorizeUrl;
+}
+
+/**
+ * Completes a Mastodon OAuth callback recorded by oauth-callback.html.
+ * Returns true when a pending sign-in was consumed (success or handled
+ * error); false when no callback is waiting. On any failure no session
+ * is saved and the reason is kept for the account button to show.
+ */
+export async function completeMastodonCallback(): Promise<boolean> {
+    const callback = loadOAuthCallback();
+    if (!callback) return false;
+    clearOAuthCallback();
+    const pending = loadPendingOAuthLogin();
+    clearPendingOAuthLogin();
+    if (!pending) {
+        saveOAuthError(
+            'Sign-in could not be completed: no pending sign-in was found in this tab. Try signing in again.',
+        );
+        return true;
+    }
+    if (callback.error) {
+        saveOAuthError(oauthDenialMessage(pending.instance, callback.error));
+        return true;
+    }
+    if (!callback.code || !callback.state || callback.state !== pending.state) {
+        saveOAuthError(
+            `Sign-in on ${pending.instance} could not be verified. No session was saved — try signing in again.`,
+        );
+        return true;
+    }
+    try {
+        const registration = await getOAuthApp(pending.instance);
+        if (!registration) throw new Error(`No OAuth app registration is stored for ${pending.instance}.`);
+        const mastodonSession = await completeMastodonOAuth(registration, callback.code);
+        const session: AuthSession = { jwt: mastodonSession.accessToken, username: mastodonSession.username };
+        login(pending.instance, session);
+    } catch (error) {
+        saveOAuthError(error instanceof Error ? error.message : String(error));
+    }
+    return true;
+}
+
+/** Revokes a Mastodon token server-side when supported; always best-effort. */
+async function revokeMastodonSession(instance: string): Promise<void> {
+    try {
+        const server = await getServer(instance).catch(() => undefined);
+        if (server?.software !== 'mastodon') return;
+        const [registration, session] = await Promise.all([getOAuthApp(instance), getAuth(instance)]);
+        if (!registration || !session) return;
+        await revokeMastodonToken(registration, session.jwt);
+    } catch {
+        // Revocation is best-effort: some instances do not support it, and
+        // the local copy is deleted regardless.
+    }
+}
 /** Removes the session; resets logged-in-only feed types back to All. */
 export async function logout(instance: string): Promise<void> {
+    await revokeMastodonSession(instance);
     void deleteAuth(instance).catch((error) => console.error('deleteAuth failed', error));
     queryClient.setQueryData<AuthSession | null>(authKey(instance), null);
     patchAuthSessions(instance, null);
@@ -97,6 +289,15 @@ export function setCommunitySort(communitySort: CommunitySort): void {
 
 export function setNsfwFilter(nsfwFilter: NsfwFilter): void {
     patchSettings({ nsfwFilter });
+}
+
+export function setWireWeights(wireWeights: WireWeights): void {
+    patchSettings({ wireWeights });
+}
+
+export function setTheme(theme: ThemeSetting): void {
+    applyTheme(theme);
+    patchSettings({ theme });
 }
 
 export function setViewMode(viewMode: ViewMode): void {
@@ -152,6 +353,7 @@ export function activateServer(server: ServerRecord): void {
 export async function removeServer(host: string): Promise<void> {
     await deleteServer(host);
     await deleteAuth(host);
+    await deleteOAuthApp(host).catch(() => {});
     queryClient.removeQueries({
         predicate: (query) =>
             (query.queryKey[0] === 'site' || query.queryKey[0] === 'auth') && query.queryKey[1] === host,

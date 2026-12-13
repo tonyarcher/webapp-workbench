@@ -3,14 +3,26 @@ import type { VirtualItem, VirtualizerOptions } from '@tanstack/virtual-core';
 import type { ReactiveController, ReactiveControllerHost } from './controller-types';
 const ESTIMATED_ROW_HEIGHT = 120;
 
-const NEAR_END_THRESHOLD = 400;
+// Prefetch runway: start the next page well before the wall so a fast
+// wheel/trackpad flick does not sit at the end waiting on the network.
+const NEAR_END_THRESHOLD = 1600;
 
 /**
  * Controller adapter over @tanstack/virtual-core for vertical lists inside a
  * component-owned scroll element. Re-syncs count/keys on every host update,
  * auto-fetches via onNearEnd when the viewport approaches the bottom.
  */
-export class VirtualizerController<TItem extends { id: number }> implements ReactiveController {
+/** Stable row identity: numeric id (communities) or canonicalId (posts, S1b). */
+function itemKeyOf<TItem extends { id: number } | { canonicalId: string }>(
+    item: TItem | undefined,
+): string | number | undefined {
+    if (!item) return undefined;
+    return 'canonicalId' in item ? item.canonicalId : item.id;
+}
+
+export class VirtualizerController<TItem extends { id: number } | { canonicalId: string }>
+    implements ReactiveController
+{
     private virtualizer: Virtualizer<HTMLElement, HTMLElement> | null = null;
     private items: TItem[] = [];
     private readonly host: ReactiveControllerHost & Element;
@@ -40,7 +52,7 @@ export class VirtualizerController<TItem extends { id: number }> implements Reac
             estimateSize: () => ESTIMATED_ROW_HEIGHT,
             overscan: 6,
             indexAttribute: 'data-index',
-            getItemKey: (index) => this.items[index]?.id ?? index,
+            getItemKey: (index) => itemKeyOf(this.items[index]) ?? index,
             scrollEndThreshold: NEAR_END_THRESHOLD,
             scrollToFn: elementScroll,
             observeElementRect,
@@ -74,6 +86,12 @@ export class VirtualizerController<TItem extends { id: number }> implements Reac
 
     hostUpdated(): void {
         this.sync();
+        // Content shorter than the runway (first paint, slow instance)
+        // would never scroll enough to trip onChange — keep paging until
+        // the list actually overflows the viewport by the threshold.
+        if (this.virtualizer && this.virtualizer.getDistanceFromEnd() < NEAR_END_THRESHOLD) {
+            this.onNearEnd();
+        }
     }
 
     hostDisconnected(): void {

@@ -1,5 +1,50 @@
 import './web-components/app-shell/app-shell';
 import './styles/global.css';
+import { completeMastodonCallback, syncSettingsFromCompanion } from './mutations';
+import { applyTheme, parseAppConfig, setAppConfig } from './services/workbench/config';
+import { loadSettings } from './db/settings';
+import {
+    browserWorkbenchDeps,
+    finishWorkbenchLoginFromCallback,
+    saveWorkbenchError,
+} from './services/workbench/workbench-auth';
+import { checkForSwUpdate, startSwUpdateChecks } from './services/platform/sw-updates';
+
+// Runtime config (identity origin) rendered into the document at publish.
+setAppConfig(parseAppConfig(document.getElementById('app-config')?.textContent));
+
+// Theme (default OS-following, stored setting wins when present).
+applyTheme((await loadSettings().catch(() => undefined))?.theme);
+
+// A workbench sign-in round trip (S8) lands back here with ?code=&state=.
+// Consume it before the shell mounts; failures are recorded for the account
+// button to surface once, and the callback params leave the URL either way.
+const workbenchDeps = browserWorkbenchDeps();
+const callbackUrl = location.pathname + location.hash;
+try {
+    const finished = await finishWorkbenchLoginFromCallback(workbenchDeps, location.search);
+    const params = new URLSearchParams(location.search);
+    if (finished || params.has('code') || params.has('error')) {
+        history.replaceState(null, '', callbackUrl);
+    }
+} catch (error) {
+    saveWorkbenchError(workbenchDeps, error instanceof Error ? error.message : String(error));
+    history.replaceState(null, '', callbackUrl);
+}
+
+// A Mastodon OAuth round trip lands back here via oauth-callback.html,
+// which records code/state in sessionStorage and returns to this root.
+// Consume it before the shell mounts so feeds load under the new session
+// and a failure is already recorded when the account button first reads it.
+try {
+    await completeMastodonCallback();
+} catch (error) {
+    console.error('OAuth callback completion failed', error);
+}
+
+// Companion settings sync (S7): never blocks sign-in state; local settings
+// remain authoritative whenever the companion is absent or unreachable.
+await syncSettingsFromCompanion().catch((error) => console.error('settings sync failed', error));
 
 const root = document.getElementById('app');
 if (root) {
@@ -8,10 +53,34 @@ if (root) {
 
 // PWA: register the service worker in production builds only — the dev
 // server must stay cache-free while iterating. BASE_URL keeps the
-// registration working when the app is served from a subpath.
+// registration working when the app is served from a subpath. When a new
+// service worker takes control (a fresh deploy), reload once so long-lived
+// tabs pick up the new bundle instead of running the stale shell forever;
+// the first-ever install has no previous controller and must not reload.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    let hadController = navigator.serviceWorker.controller !== null;
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || refreshing) {
+            // First-ever takeover: remember it, so a later update in this
+            // same tab still reloads instead of staying stale forever.
+            hadController = true;
+            return;
+        }
+        refreshing = true;
+        location.reload();
+    });
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
+        void navigator.serviceWorker
+            .register(`${import.meta.env.BASE_URL}sw.js`)
+            // Hash routing never navigates on its own, so check for a new
+            // build now and whenever the tab returns to the foreground
+            // instead of leaving long-lived tabs on a stale bundle.
+            .then(() => {
+                startSwUpdateChecks();
+                void checkForSwUpdate();
+            })
+            .catch(() => {});
     });
 }
 

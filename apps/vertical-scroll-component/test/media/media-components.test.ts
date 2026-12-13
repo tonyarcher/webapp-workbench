@@ -70,6 +70,34 @@ describe('vsc-media-image', () => {
     });
 });
 
+describe('vsc-media-image sensitive', () => {
+    it('blurs sensitive media until activated', async () => {
+        const el = document.createElement('vsc-media-image') as any;
+        el.images = ['https://example.com/secret.png'];
+        el.sensitive = true;
+        document.body.appendChild(el);
+        await settle();
+
+        const stage = el.shadowRoot.querySelector('.media-stage') as HTMLElement;
+        expect(stage.classList.contains('sensitive-blur')).to.equal(true);
+        expect(stage.getAttribute('role')).to.equal('button');
+        stage.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await settle();
+        expect(stage.classList.contains('sensitive-blur')).to.equal(false);
+        expect(stage.getAttribute('aria-label')).to.equal(null);
+        el.sensitive = false;
+        await settle();
+        el.sensitive = true;
+        await settle();
+        const restaged = el.shadowRoot.querySelector('.media-stage') as HTMLElement;
+        expect(restaged.classList.contains('sensitive-blur')).to.equal(true);
+        restaged.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await settle();
+        expect(restaged.classList.contains('sensitive-blur')).to.equal(false);
+        el.remove();
+    });
+});
+
 describe('vsc-media-text', () => {
     it('renders the title and body, and a marker for an empty body', async () => {
         const el = document.createElement('vsc-media-text') as any;
@@ -83,6 +111,92 @@ describe('vsc-media-text', () => {
         el.item = item(2, { title: 'Empty' });
         await settle();
         expect(el.shadowRoot.querySelector('.text-body.empty')?.textContent).to.equal('No body text.');
+        el.remove();
+    });
+
+    it('collapses the body behind a content warning until expanded', async () => {
+        const el = document.createElement('vsc-media-text') as any;
+        el.item = item(1, { title: 'Spoiler', body: 'Hidden body', warning: 'Spoiler ahead' });
+        document.body.appendChild(el);
+        await settle();
+
+        expect(el.shadowRoot.querySelector('.warning-label')?.textContent).to.equal('Spoiler ahead');
+        expect(el.shadowRoot.querySelector('.text-body')).to.equal(null);
+        const toggle = el.shadowRoot.querySelector('.warning-toggle') as HTMLButtonElement;
+        expect(toggle.getAttribute('aria-expanded')).to.equal('false');
+        toggle.click();
+        await settle();
+        expect(el.shadowRoot.querySelector('.text-body')?.textContent).to.equal('Hidden body');
+        const toggled = el.shadowRoot.querySelector('.warning-toggle') as HTMLButtonElement;
+        expect(toggled.getAttribute('aria-expanded')).to.equal('true');
+        el.remove();
+    });
+
+    it('substitutes custom emoji as images with shortcode alt text', async () => {
+        const el = document.createElement('vsc-media-text') as any;
+        el.item = item(1, {
+            title: 'Emoji',
+            body: 'hi :wave: and :missing: and :evil:',
+            emojis: [
+                { shortcode: 'wave', url: 'https://example.com/wave.png' },
+                { shortcode: 'evil', url: 'javascript:alert(1)' },
+            ],
+        });
+        document.body.appendChild(el);
+        await settle();
+
+        const img = el.shadowRoot.querySelector('.emoji-img') as HTMLImageElement;
+        expect(img?.getAttribute('alt')).to.equal(':wave:');
+        expect(img?.getAttribute('src')).to.equal('https://example.com/wave.png');
+        expect(el.shadowRoot.querySelector('.text-body')?.textContent).to.contain(':missing:');
+        expect(el.shadowRoot.querySelector('.text-body')?.textContent).to.contain(':evil:');
+        el.remove();
+    });
+
+    it('renders a read-only poll with percents and the voted option marked', async () => {
+        const el = document.createElement('vsc-media-text') as any;
+        el.item = item(1, {
+            title: 'Poll',
+            body: 'Pick one',
+            poll: {
+                options: [
+                    { title: 'Cats', votes: 3 },
+                    { title: 'Dogs', votes: 1 },
+                ],
+                multiple: false,
+                votedIndices: [0],
+                expiresAt: null,
+            },
+        });
+        document.body.appendChild(el);
+        await settle();
+
+        const labels = Array.from(el.shadowRoot.querySelectorAll('.poll-label')).map((node) => node.textContent);
+        expect(labels).to.deep.equal(['✓ Cats', 'Dogs']);
+        const values = Array.from(el.shadowRoot.querySelectorAll('.poll-value')).map((node) => node.textContent);
+        expect(values).to.deep.equal(['75%', '25%']);
+        expect(el.shadowRoot.querySelector('.poll-total')?.textContent).to.equal('4 votes');
+        el.remove();
+    });
+
+    it('renders mention and hashtag chips as named links', async () => {
+        const el = document.createElement('vsc-media-text') as any;
+        el.item = item(1, {
+            title: 'Chips',
+            body: 'Body',
+            chips: [
+                { label: '@alice@mast.example', url: 'https://mast.example/@alice' },
+                { label: '#fediverse', url: null },
+            ],
+        });
+        document.body.appendChild(el);
+        await settle();
+
+        const anchor = el.shadowRoot.querySelector('a.text-chip') as HTMLAnchorElement;
+        expect(anchor?.textContent).to.equal('@alice@mast.example');
+        expect(anchor?.getAttribute('href')).to.equal('https://mast.example/@alice');
+        expect(anchor?.getAttribute('rel')).to.equal('noopener noreferrer');
+        expect(el.shadowRoot.querySelector('span.text-chip')?.textContent).to.equal('#fediverse');
         el.remove();
     });
 });

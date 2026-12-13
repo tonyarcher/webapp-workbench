@@ -1,4 +1,4 @@
-import { VanillaElement } from '../vanilla-element';
+import { VanillaElement, element as make } from '../vanilla-element';
 import { toScrollItem } from '../../services/scroll-item';
 import {
     communityPostsInfiniteQuery,
@@ -7,7 +7,7 @@ import {
     InfiniteQueryController,
     postsInfiniteQuery,
 } from '../../query/query';
-import type { NsfwFilter, PostFeedType, PostPage, PostSort, Software } from '../../types';
+import type { CanonicalPostPage, NsfwFilter, PostFeedType, PostSort, Software } from '../../types';
 import type { ScrollItem, ScrollViewport } from 'vertical-scroll-component';
 import 'vertical-scroll-component';
 import styles from './scroll-feed.css?inline';
@@ -25,7 +25,7 @@ export class ScrollFeed extends VanillaElement {
     private resetKey = '';
     private items: ScrollItem[] = [];
 
-    private readonly query = new InfiniteQueryController<PostPage>(this, () =>
+    private readonly query = new InfiniteQueryController<CanonicalPostPage, Error, number | string>(this, () =>
         this._communityId === null
             ? postsInfiniteQuery(
                   this._instance,
@@ -48,6 +48,7 @@ export class ScrollFeed extends VanillaElement {
     private prevParams = '';
     private lastData: unknown = null;
     private viewport: ScrollViewport | null = null;
+    private loadMoreRow: HTMLDivElement | null = null;
 
     get instance(): string {
         return this._instance;
@@ -131,7 +132,7 @@ export class ScrollFeed extends VanillaElement {
         const data = this.query.value.data;
         if (data && data !== this.lastData) {
             this.lastData = data;
-            this.items = data.pages.flatMap((page) => page.posts.map(toScrollItem));
+            this.items = data.pages.flatMap((page) => page.items.map(toScrollItem));
         }
     }
 
@@ -161,6 +162,14 @@ export class ScrollFeed extends VanillaElement {
             viewport.addEventListener('retry', this.onRetry);
             this.viewport = viewport;
             this.renderRoot.appendChild(viewport);
+            const row = make('div', 'scroll-more');
+            row.hidden = true;
+            const loadMore = make('button', 'scroll-more-button', 'Load more');
+            loadMore.type = 'button';
+            loadMore.addEventListener('click', () => this.query.fetchNextPage(true));
+            row.appendChild(loadMore);
+            this.renderRoot.appendChild(row);
+            this.loadMoreRow = row;
         }
         const viewport = this.viewport;
         // The viewport invalidates even for identical values, and re-applies
@@ -169,6 +178,14 @@ export class ScrollFeed extends VanillaElement {
         if (viewport.loading !== this.loading) viewport.loading = this.loading;
         if (viewport.error !== this.error) viewport.error = this.error;
         if (viewport.resetKey !== this.resetKey) viewport.resetKey = this.resetKey;
+        if (this.loadMoreRow) {
+            this.loadMoreRow.hidden = !(
+                this.query.reachedAutoLimit &&
+                !this.query.isFetchingNextPage &&
+                !this.loading &&
+                !this.error
+            );
+        }
     }
 }
 

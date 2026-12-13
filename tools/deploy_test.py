@@ -15,13 +15,17 @@ import unittest
 from unittest.mock import patch
 
 from deploy import (
+    deploy_app_tokens,
     ensure_open,
+    gateway_base_url,
     gradle_argv,
     gradle_command,
     main,
     preflight,
     read_dotenv,
+    resolve_catalog_app,
     split_endpoint,
+    verify_app,
     wants_publish,
     wants_remote,
 )
@@ -346,6 +350,100 @@ class PreflightTest(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertTrue(ensure_open("x", "127.0.0.1", 1))
             heal.assert_not_called()
+
+
+ROOT_URL = "https://thinkpad.lan/eightball/"
+
+
+class VerifyDeployedTest(unittest.TestCase):
+    def make_dist(self) -> str:
+        tmp = tempfile.mkdtemp()
+        with open(os.path.join(tmp, "index.html"), "w", encoding="utf-8") as handle:
+            handle.write('<script src="./assets/index-AbC123.js">')
+        with open(os.path.join(tmp, "sw.js"), "w", encoding="utf-8") as handle:
+            handle.write("const VERSION = 'eb-test1';")
+        return tmp
+
+    def test_app_tokens_come_from_raw_argv(self) -> None:
+        self.assertEqual(deploy_app_tokens(["times-up"]), ["times-up"])
+        self.assertEqual(deploy_app_tokens(["--local", "eightball"]), ["eightball"])
+        self.assertEqual(deploy_app_tokens(["--", "--weird"]), [])
+        self.assertEqual(
+            deploy_app_tokens(["--remote", "apps/times-up", "stock"]),
+            ["apps/times-up", "stock"],
+        )
+
+    def test_gateway_base_url_prefers_tls_host(self) -> None:
+        self.assertEqual(
+            gateway_base_url({"TLS_HOSTS": "thinkpad.lan gts.thinkpad.lan"}),
+            "https://thinkpad.lan",
+        )
+        self.assertEqual(gateway_base_url({}), "http://localhost")
+
+    def test_resolve_by_alias_and_folder(self) -> None:
+        catalog = [
+            {
+                "id": "eightball",
+                "aliases": ["lemmy", "apps/eightball"],
+                "basePath": "/eightball/",
+            }
+        ]
+        self.assertIs(resolve_catalog_app("apps/eightball", catalog), catalog[0])
+        self.assertIs(resolve_catalog_app("lemmy", catalog), catalog[0])
+        self.assertIsNone(resolve_catalog_app("nope", catalog))
+
+    def test_verify_app_passes_on_matching_bundle(self) -> None:
+        dist = self.make_dist()
+        app = {"id": "eightball", "basePath": "/eightball/"}
+        pages = {
+            ROOT_URL: '<script src="./assets/index-AbC123.js">',
+            "https://thinkpad.lan/eightball/assets/index-AbC123.js": "code '#42' badge",
+            "https://thinkpad.lan/eightball/sw.js": "const VERSION = 'eb-test1';",
+        }
+        with patch("deploy.find_dist", return_value=dist):
+            failures = verify_app(
+                app,
+                "https://thinkpad.lan",
+                "42",
+                fetch=lambda url, insecure: pages.get(url),
+            )
+        self.assertEqual(failures, [])
+
+    def test_verify_app_flags_stale_asset(self) -> None:
+        dist = self.make_dist()
+        app = {"id": "eightball", "basePath": "/eightball/"}
+        pages = {
+            "https://thinkpad.lan/eightball/": '<script src="./assets/index-OLD999.js">'
+        }
+        with patch("deploy.find_dist", return_value=dist):
+            failures = verify_app(
+                app,
+                "https://thinkpad.lan",
+                "42",
+                fetch=lambda url, insecure: pages.get(url),
+            )
+        self.assertTrue(
+            any("stale deploy" in failure for failure in failures), failures
+        )
+
+    def test_verify_app_flags_stale_badge(self) -> None:
+        dist = self.make_dist()
+        app = {"id": "eightball", "basePath": "/eightball/"}
+        pages = {
+            ROOT_URL: '<script src="./assets/index-AbC123.js">',
+            "https://thinkpad.lan/eightball/assets/index-AbC123.js": "code '#41' badge",
+            "https://thinkpad.lan/eightball/sw.js": "const VERSION = 'eb-test1';",
+        }
+        with patch("deploy.find_dist", return_value=dist):
+            failures = verify_app(
+                app,
+                "https://thinkpad.lan",
+                "42",
+                fetch=lambda url, insecure: pages.get(url),
+            )
+        self.assertTrue(
+            any("badge is not #42" in failure for failure in failures), failures
+        )
 
 
 if __name__ == "__main__":

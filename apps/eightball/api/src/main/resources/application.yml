@@ -1,0 +1,46 @@
+server:
+    port: ${PORT:3008}
+
+# TypeSafe Jev ranking for the Wire (optional; blank key disables the
+# wire-ranking feature entirely). The key lives only in deploy/.env.
+typesafe:
+    api-key: ${TYPESAFE_API_KEY:}
+    model: ${TYPESAFE_MODEL:jev-1.14.0}
+    base-url: ${TYPESAFE_BASE_URL:https://api.typesafe.ai}
+
+spring:
+    application:
+        name: eightball-api
+    threads:
+        virtual:
+            enabled: true
+    flyway:
+        # Fresh database: V1 creates the schema, so no baseline dance.
+        baseline-on-migrate: false
+    jackson:
+        default-property-inclusion: non_null
+    jpa:
+        hibernate:
+            ddl-auto: validate
+        open-in-view: false
+    mvc:
+        throw-exception-if-no-handler-found: true
+    web:
+        resources:
+            add-mappings: false
+
+# Actuator: a health check that actually verifies the database, plus metrics.
+# The gateway does not route /actuator/**, so these stay internal.
+management:
+    endpoints:
+        web:
+            exposure:
+                include: health,info,metrics,prometheus
+    endpoint:
+        health:
+            show-details: always
+            probes:
+                enabled: true
+    metrics:
+        tags:
+            application: ${spring.application.name}

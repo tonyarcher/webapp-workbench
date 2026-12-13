@@ -3,6 +3,11 @@
     height: 100%;
 }
 
+.list-host {
+    height: 100%;
+    min-height: 0;
+}
+
 .list-scroller {
     height: 100%;
     overflow-y: auto;
@@ -15,9 +20,7 @@
 }
 
 .list-item {
-    position: absolute;
-    top: 0;
-    left: 0;
+    display: block;
     width: 100%;
 }
 

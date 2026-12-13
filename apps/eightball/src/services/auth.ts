@@ -14,6 +14,13 @@ export async function login(
     password: string,
     totpToken?: string,
 ): Promise<AuthSession> {
+    if (software === 'mastodon') {
+        // Mastodon has no password login for third-party clients (B3):
+        // sign-in goes through the fediverse-client OAuth flow instead.
+        throw new Error(
+            'This instance uses Mastodon sign-in in your browser instead of a password. Use the Mastodon sign-in button.',
+        );
+    }
     const result: LoginResult =
         software === 'piefed'
             ? await loginPiefed(instance, usernameOrEmail, password)

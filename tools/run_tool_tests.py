@@ -23,7 +23,15 @@ from tools.pre_push import tool_test_modules  # noqa: E402
 
 
 def changed_files() -> list[str]:
-    raw = os.environ.get("VERIFY_CHANGED_FILES", "")
+    raw = ""
+    file_env = os.environ.get("VERIFY_CHANGED_FILES_FILE")
+    if file_env:
+        try:
+            raw = Path(file_env).read_text(encoding="utf-8")
+        except OSError:
+            raw = ""
+    if not raw:
+        raw = os.environ.get("VERIFY_CHANGED_FILES", "")
     if not raw:
         return []
     try:

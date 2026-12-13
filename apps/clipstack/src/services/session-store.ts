@@ -12,6 +12,7 @@ function compactLink(link: ClipLink): ClipLink {
     if (link.author) out.author = link.author;
     if (link.authorName) out.authorName = link.authorName;
     if (link.date) out.date = link.date;
+    if (link.postedDate) out.postedDate = link.postedDate;
     if (link.pageUrl) out.pageUrl = link.pageUrl;
     if (link.title) out.title = link.title;
     if (link.thumbnailUrl) out.thumbnailUrl = link.thumbnailUrl;

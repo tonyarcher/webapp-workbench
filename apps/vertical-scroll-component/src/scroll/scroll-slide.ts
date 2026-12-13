@@ -23,6 +23,7 @@ export class ScrollSlide extends VscElement {
     private _active = false;
     private _autoAdvance = false;
     private _expanded = false;
+    private cwRevealed = false;
     private renderedItem: ScrollItem | null = null;
 
     get item(): ScrollItem {
@@ -33,6 +34,7 @@ export class ScrollSlide extends VscElement {
         const old = this._item;
         this._item = next;
         this._expanded = classifyScrollItem(next) !== 'video';
+        this.cwRevealed = false;
         this.invalidate('item', old);
     }
 
@@ -63,6 +65,53 @@ export class ScrollSlide extends VscElement {
     private toggleExpanded(): void {
         this._expanded = !this._expanded;
         this.invalidate('expanded', !this._expanded);
+    }
+
+    /** Mirrors renderMedia's fallthrough: text-rendered items gate themselves in media-text. */
+    private rendersAsText(item: ScrollItem): boolean {
+        const kind = classifyScrollItem(item);
+        if (kind === 'link') return !item.thumbnailUrl;
+        return kind === 'text';
+    }
+
+    /** Content-warning gate for media slides: media stays blurred until revealed. Text slides gate themselves in media-text. */
+    private cwGated(): boolean {
+        if (!this._item?.warning || this.cwRevealed) return false;
+        return !this.rendersAsText(this._item);
+    }
+
+    private renderCwRow(): HTMLElement | null {
+        const warning = this._item?.warning;
+        if (!warning || this.rendersAsText(this._item!)) return null;
+        const row = document.createElement('div');
+        row.className = 'cw-row';
+        const label = document.createElement('span');
+        label.className = 'cw-label';
+        label.textContent = warning;
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'cw-toggle';
+        toggle.textContent = this.cwRevealed ? 'Hide media' : 'Show media';
+        toggle.setAttribute('aria-expanded', String(this.cwRevealed));
+        toggle.addEventListener('click', (event) => {
+            event.stopPropagation();
+            this.toggleCw();
+        });
+        row.append(label, toggle);
+        return row;
+    }
+
+    private toggleCw(): void {
+        this.cwRevealed = !this.cwRevealed;
+        const container = this.root.querySelector('.scroll-slide');
+        container?.classList.toggle('cw-gated', this.cwGated());
+        const mediaWrap = this.root.querySelector('.media-wrap') as HTMLDivElement | null;
+        if (mediaWrap) mediaWrap.inert = this.cwGated();
+        const toggle = this.root.querySelector('.cw-toggle') as HTMLButtonElement | null;
+        if (toggle) {
+            toggle.textContent = this.cwRevealed ? 'Hide media' : 'Show media';
+            toggle.setAttribute('aria-expanded', String(this.cwRevealed));
+        }
     }
 
     togglePlay(): void {
@@ -160,6 +209,7 @@ export class ScrollSlide extends VscElement {
                 ? existing
                 : (document.createElement('vsc-media-image') as ScrollMediaImage);
         element.images = images;
+        element.sensitive = this._item?.nsfw === true;
         return element;
     }
 
@@ -277,11 +327,14 @@ export class ScrollSlide extends VscElement {
 
     private renderLetterboxSlide(): Node {
         const container = document.createElement('div');
-        container.className = 'scroll-slide';
+        container.className = this.cwGated() ? 'scroll-slide cw-gated' : 'scroll-slide';
         const mediaWrap = document.createElement('div');
         mediaWrap.className = 'media-wrap';
+        mediaWrap.inert = this.cwGated();
         mediaWrap.appendChild(this.renderMedia());
         container.append(mediaWrap, this.renderLetterboxMeta());
+        const cwRow = this.renderCwRow();
+        if (cwRow) container.appendChild(cwRow);
         return container;
     }
 
@@ -319,10 +372,11 @@ export class ScrollSlide extends VscElement {
         const item = this._item!;
         const isVideo = classifyScrollItem(item) === 'video';
         const container = document.createElement('div');
-        container.className = 'scroll-slide';
+        container.className = this.cwGated() ? 'scroll-slide cw-gated' : 'scroll-slide';
 
         const mediaWrap = document.createElement('div');
         mediaWrap.className = 'media-wrap';
+        mediaWrap.inert = this.cwGated();
         mediaWrap.appendChild(this.renderMedia());
         container.appendChild(mediaWrap);
 
@@ -365,6 +419,8 @@ export class ScrollSlide extends VscElement {
         }
 
         container.appendChild(overlay);
+        const cwRow = this.renderCwRow();
+        if (cwRow) container.appendChild(cwRow);
         return container;
     }
 

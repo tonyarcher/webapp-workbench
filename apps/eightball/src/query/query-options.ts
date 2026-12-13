@@ -13,7 +13,7 @@ import type {
     NsfwFilter,
     PopularServer,
     PostFeedType,
-    PostPage,
+    CanonicalPostPage,
     PostSort,
     ServerRecord,
     Settings,
@@ -33,7 +33,7 @@ import {
     siteKey,
 } from './query-keys';
 import { fetchCommunitiesPage, fetchCommunityPostsPage, fetchPostPage, nextPostPage } from './query-fetch';
-import type { PostsQueryParams } from './query-fetch';
+import type { FilteredPostPage, PostsQueryParams } from './query-fetch';
 import { fetchRegistryPopular, mergePopular, POPULAR_SERVERS, REGISTRY_TTL_MS } from '../services/registry';
 import { fetchCommunity } from '../services/lemmy';
 import { probeInstanceSite } from '../services/probe';
@@ -102,11 +102,11 @@ export function communityQuery(
 }
 
 type InfinitePostsOptions = InfiniteQueryObserverOptions<
-    PostPage,
+    CanonicalPostPage,
     Error,
-    InfiniteData<PostPage, number>,
+    InfiniteData<CanonicalPostPage, number | string>,
     QueryKey,
-    number
+    number | string
 >;
 
 export function postsInfiniteQuery(
@@ -120,11 +120,14 @@ export function postsInfiniteQuery(
     const params: PostsQueryParams = { instance, feedType, sort, software, nsfwFilter, auth };
     return {
         queryKey: postsKey(instance, feedType, sort, nsfwFilter, software, auth),
-        initialPageParam: 1,
+        initialPageParam: software === 'mastodon' ? '' : 1,
         queryFn: async ({ pageParam }) => fetchPostPage(params, pageParam),
-        // rawCount from the queryFn tracks the unfiltered page size;
-        // fallback to posts.length for hydrated pages that lack it
-        getNextPageParam: (lastPage) => nextPostPage(lastPage),
+        // Mastodon pages carry a cursor; numeric providers page by number.
+        // rawCount fallback to posts.length covers hydrated pages.
+        getNextPageParam: (lastPage) => {
+            const nextCursor = (lastPage as FilteredPostPage).nextCursor;
+            return nextCursor === undefined ? nextPostPage(lastPage) : (nextCursor ?? undefined);
+        },
         staleTime: 30_000,
     };
 }
@@ -141,7 +144,15 @@ export function communityPostsInfiniteQuery(
         queryKey: communityPostsKey(instance, communityId, sort, nsfwFilter, software, auth),
         initialPageParam: 1,
         queryFn: ({ pageParam }) =>
-            fetchCommunityPostsPage(instance, communityId, sort, software, nsfwFilter, auth, pageParam),
+            fetchCommunityPostsPage(
+                instance,
+                communityId,
+                sort,
+                software,
+                nsfwFilter,
+                auth,
+                typeof pageParam === 'number' ? pageParam : 1,
+            ),
         getNextPageParam: nextPostPage,
         staleTime: 30_000,
     };

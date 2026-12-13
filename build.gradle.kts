@@ -50,6 +50,7 @@ import workbench.runProcess
 import workbench.runSchemaDocsAfterDeploy
 import workbench.s3Apps
 import workbench.selectedApps
+import workbench.servicesWithStaleGateway
 
 val npmCommand = if (System.getProperty("os.name").lowercase().contains("windows")) {
     "npm.cmd"
@@ -250,7 +251,7 @@ tasks.register("deploy") {
             // image, and a stale dist would be baked in unnoticed.
             appMappings.keys.forEach { requireBuiltAssetsFitBase(it) }
         }
-        prepareGateway(services)
+        val gatewayStale = prepareGateway(services)
         val seedEnv = gatewayEnv()
         // Publish every static app's assets to the object store when configured.
         // Gated on S3_BUCKET: absent means the same-origin nginx deploy. Each app
@@ -285,7 +286,12 @@ tasks.register("deploy") {
         // services' images build; dependencies reuse existing images.
         // A dependency whose image is missing entirely (first deploy on a
         // clean engine) gets one build phase of its own before up.
-        val phases = composePhasesFor(services)
+        val effectiveServices = if (deployHas("down") || deployHas("status") || deployHas("no-build")) {
+            services
+        } else {
+            servicesWithStaleGateway(services, gatewayStale)
+        }
+        val phases = composePhasesFor(effectiveServices)
         for ((index, args) in phases.withIndex()) {
             val command = composeLine(compose, args)
             println("==> ${command.joinToString(" ")}")
@@ -293,9 +299,9 @@ tasks.register("deploy") {
             if (code != 0) error("docker compose failed with code $code")
             if (index == 0 && phases.size > 1) {
                 val composeText = file(project.composeFile).readText()
-                val closure = dependencyClosure(composeText, services)
+                val closure = dependencyClosure(composeText, effectiveServices)
                 val buildable = composeBuildableServices(composeText)
-                val missing = closure.minus(services.toSet())
+                val missing = closure.minus(effectiveServices.toSet())
                     .filter { it in buildable }
                     .filter { dep ->
                         val (imagesCode, imagesOut) = runProcess(

@@ -79,6 +79,22 @@
     flex-direction: column;
 }
 
+.view-host {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Every view fills the host's definite height. Virtualized views
+   (post list, scroll feed) scroll internally; flow views (settings, wire)
+   opt into overflow on their own :host — never here, or the virtualizer's
+   scroller would be bypassed. */
+.view-host > * {
+    flex: 1;
+    min-height: 0;
+}
+
 .visually-hidden {
     position: absolute;
     width: 1px;

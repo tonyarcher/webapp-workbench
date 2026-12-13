@@ -4,3 +4,33 @@
     position: relative;
     user-select: none;
 }
+
+.scroll-more {
+    position: absolute;
+    inset-inline: 0;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.scroll-more[hidden] {
+    display: none;
+}
+
+.scroll-more-button {
+    pointer-events: auto;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 8px 18px;
+    font: inherit;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+}
+
+.scroll-more-button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}

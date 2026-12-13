@@ -6,6 +6,8 @@ export interface OEmbedInfo {
     title?: string;
     pageUrl?: string;
     thumbnailUrl?: string;
+    /** Posted date (`YYYY-MM-DD`) from the source's create time, when present. */
+    postedDate?: string;
 }
 
 /**
@@ -17,6 +19,9 @@ export interface OEmbedInfo {
  * and the client reads the same fields out of its rehydration JSON.
  */
 const OEMBED_TIMEOUT_MS = 8_000;
+const MS_PER_SECOND = 1_000;
+/** Latest plausible TikTok create time (2100-01-01 UTC); larger values are not seconds. */
+const MAX_PLAUSIBLE_SECONDS = 4_102_444_800;
 
 function combinedSignal(signal: AbortSignal | undefined): AbortSignal {
     const timeout = AbortSignal.timeout(OEMBED_TIMEOUT_MS);
@@ -35,6 +40,16 @@ function extractString(data: Record<string, unknown>, key: string): string | und
 
 function safeString(raw: unknown): string | undefined {
     return typeof raw === 'string' ? (safeUrl(raw) ?? undefined) : undefined;
+}
+
+/** Posted date (`createTime` / `create_time`, unix seconds) as `YYYY-MM-DD` (UTC). */
+function postedDate(raw: unknown): string | undefined {
+    const seconds = typeof raw === 'string' || typeof raw === 'number' ? Number(raw) : Number.NaN;
+    if (!Number.isFinite(seconds) || seconds <= 0 || seconds > MAX_PLAUSIBLE_SECONDS) return undefined;
+    const parsed = new Date(seconds * MS_PER_SECOND);
+    if (!Number.isFinite(parsed.getTime())) return undefined;
+    const date = parsed.toISOString().slice(0, 10);
+    return date;
 }
 
 function firstUrl(cover: Record<string, unknown> | null): string | undefined {
@@ -87,6 +102,7 @@ export function playerInfoFromPayload(id: string, payload: unknown): OEmbedInfo 
         ['title', extractString(item, 'desc')],
         ['pageUrl', pageUrlFor(id, author)],
         ['thumbnailUrl', firstUrl(cover)],
+        ['postedDate', postedDate(item['create_time'] ?? item['createTime'])],
     ]);
 }
 
@@ -137,6 +153,7 @@ export function videoDetailInfoFromPage(id: string, html: string): OEmbedInfo | 
         ['title', extractString(itemStruct, 'desc')],
         ['pageUrl', pageUrlFor(id, author)],
         ['thumbnailUrl', cover],
+        ['postedDate', postedDate(itemStruct['createTime'])],
     ]);
     return info;
 }
@@ -178,5 +195,16 @@ async function oembedInfo(id: string, signal: AbortSignal | undefined): Promise<
 
 export async function resolveTiktokOEmbed(id: string, signal?: AbortSignal): Promise<OEmbedInfo | null> {
     const info = await oembedInfo(id, signal);
-    return info ?? resolveTiktokMeta(id, signal);
+    if (info?.postedDate) return info;
+    let meta: OEmbedInfo | null = null;
+    try {
+        meta = await resolveTiktokMeta(id, signal);
+    } catch (err) {
+        if (signal?.aborted) throw err;
+        return info;
+    }
+    if (!meta) return info;
+    if (!info) return meta;
+    const merged: OEmbedInfo = { ...meta, ...info };
+    return merged;
 }

@@ -7,8 +7,7 @@ import {
     postsInfiniteQuery,
 } from '../../query/query';
 import { navigate } from '../../router';
-import type { LemmyPost, NsfwFilter, PostFeedType, PostPage, PostSort, Software } from '../../types';
-import { VirtualizerController } from '../virtual-list';
+import type { CanonicalItem, CanonicalPostPage, NsfwFilter, PostFeedType, PostSort, Software } from '../../types';
 import '../post-card/post-card';
 import styles from './post-list.css?inline';
 
@@ -23,7 +22,7 @@ export class PostList extends VanillaElement {
     private _auth = '';
     private _communityId: number | null = null;
 
-    private readonly query = new InfiniteQueryController<PostPage>(this, () =>
+    private readonly query = new InfiniteQueryController<CanonicalPostPage, Error, number | string>(this, () =>
         this._communityId === null
             ? postsInfiniteQuery(
                   this._instance,
@@ -42,13 +41,9 @@ export class PostList extends VanillaElement {
                   this._auth,
               ),
     );
-    private readonly virtualizer = new VirtualizerController<LemmyPost>(
-        this,
-        () => this.listEl,
-        () => this.posts,
-        () => this.onNearEnd(),
-    );
     private listEl: HTMLElement | null = null;
+    private rowCards: (HTMLElement & { post?: CanonicalItem })[] = [];
+    private sentinel: IntersectionObserver | null = null;
     private prevParams = '';
 
     private rendered = false;
@@ -56,7 +51,7 @@ export class PostList extends VanillaElement {
     private scroller: HTMLDivElement | null = null;
     private spacer: HTMLDivElement | null = null;
     private more: HTMLDivElement | null = null;
-    private rowsKey = '';
+    private static readonly SENTINEL_ROOT_MARGIN = '1600px 0px';
 
     get instance(): string {
         return this._instance;
@@ -139,9 +134,27 @@ export class PostList extends VanillaElement {
         this.prevParams = params;
     }
 
-    private get posts(): LemmyPost[] {
+    private get posts(): CanonicalItem[] {
         const data = this.query.value.data;
-        return data ? data.pages.flatMap((page) => page.posts) : [];
+        return data ? data.pages.flatMap((page) => page.items) : [];
+    }
+
+    override disconnectedCallback(): void {
+        super.disconnectedCallback();
+        this.sentinel?.disconnect();
+        this.sentinel = null;
+    }
+
+    /** Footer sentinel: paging fires as the end approaches, like a plain web timeline. */
+    private observeMore(scroller: HTMLElement, more: HTMLElement): void {
+        this.sentinel?.disconnect();
+        this.sentinel = new IntersectionObserver(
+            (entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) this.onNearEnd();
+            },
+            { root: scroller, rootMargin: PostList.SENTINEL_ROOT_MARGIN },
+        );
+        this.sentinel.observe(more);
     }
 
     private onNearEnd(): void {
@@ -168,7 +181,7 @@ export class PostList extends VanillaElement {
         this.spacer = null;
         this.more = null;
         this.listEl = null;
-        this.rowsKey = '';
+        this.rowCards = [];
         if (status === 'pending' && fetchStatus === 'paused') {
             const state = make('div', 'list-state');
             append(
@@ -218,34 +231,33 @@ export class PostList extends VanillaElement {
             this.spacer = spacer;
             this.more = more;
             this.listEl = scroller;
-            this.rowsKey = '';
+            this.rowCards = [];
+            this.observeMore(scroller, more);
         }
         const spacer = this.spacer!;
-        spacer.style.height = `${this.virtualizer.totalSize}px`;
-        const virtualItems = this.virtualizer.virtualItems;
-        const rowsKey = virtualItems.map((item) => `${item.index}:${item.start}`).join('|');
-        if (rowsKey !== this.rowsKey) {
-            this.rowsKey = rowsKey;
-            const rows = virtualItems.flatMap((virtual) => {
-                const post = this.posts[virtual.index];
-                if (!post) return [];
+        const posts = this.posts;
+        // Plain flow rendering (Twitter/Mastodon-style): every loaded post is
+        // a normal block in the scroller, rows reconciled by index so a
+        // refetch patches card data in place without touching scroll offset.
+        for (let index = 0; index < posts.length; index++) {
+            const post = posts[index]!;
+            let card = this.rowCards[index];
+            if (!card) {
                 const row = make('div', 'list-item');
-                row.dataset['index'] = String(virtual.index);
-                row.style.transform = `translateY(${virtual.start}px)`;
-                const card = document.createElement('eb-post-card') as HTMLElement & { post?: LemmyPost };
+                row.dataset['index'] = String(index);
+                card = document.createElement('eb-post-card') as HTMLElement & { post?: CanonicalItem };
                 card.post = post;
                 row.appendChild(card);
-                this.virtualizer.measureElement(row);
-                return [row];
-            });
-            spacer.replaceChildren(...rows);
-        } else {
-            spacer.querySelectorAll<HTMLElement>('.list-item').forEach((row) => {
-                const index = Number(row.dataset['index']);
-                const card = row.querySelector('eb-post-card') as (HTMLElement & { post?: LemmyPost }) | null;
-                const post = this.posts[index];
-                if (card && post && card.post !== post) card.post = post;
-            });
+                spacer.appendChild(row);
+                this.rowCards[index] = card;
+                continue;
+            }
+            if (card.post !== post) card.post = post;
+        }
+        while (this.rowCards.length > posts.length) {
+            const card = this.rowCards.pop();
+            const row = card?.parentNode;
+            if (row instanceof HTMLElement) row.remove();
         }
         const more = this.more!;
         more.replaceChildren();
@@ -262,6 +274,10 @@ export class PostList extends VanillaElement {
                     : String(this.query.value.error);
             more.appendChild(make('span', 'end-hint', detail));
             more.appendChild(this.retryNode('Retry'));
+        } else if (this.query.reachedAutoLimit) {
+            const loadMore = make('button', 'retry-button', 'Load more');
+            loadMore.addEventListener('click', () => this.query.fetchNextPage(true));
+            more.appendChild(loadMore);
         } else if (this.query.hasNextPage) {
             more.appendChild(make('span', 'more-hint'));
         } else {

@@ -22,25 +22,30 @@ import json
 import os
 import pathlib
 import re
-import shutil
 import subprocess
 import sys
+import tempfile
+from collections.abc import Mapping
+from typing import Any
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+# Step execution lives in step_runner.py; re-exported here so existing
+# callers and tests keep importing both names from tools.pre_push.
+sys.path.insert(0, str(ROOT))
+from tools.step_runner import Step, execute_steps, run_steps_parallel  # noqa: E402, F401
+
 ZERO = "0" * 40
 
 
-def run(argv: list[str], cwd: pathlib.Path, env: dict[str, str] | None = None) -> int:
-    """Run argv, streaming output, returning the exit code."""
-    resolved = shutil.which(argv[0])
-    if resolved is None:
-        print(f"pre-push: {argv[0]} not on PATH, cannot gate on it")
-        return 1
-    merged = os.environ.copy()
-    if env:
-        merged.update(env)
-    proc = subprocess.run([resolved, *argv[1:]], cwd=cwd, env=merged, check=False)
-    return proc.returncode
+# Past this many scoped classes, --tests args overflow the Windows
+# command-line limit; the full suite runs instead (238-class case failed).
+MAX_SCOPED_TEST_CLASSES = 100
+
+
+def cap_scoped_classes(classes: list[str]) -> list[str]:
+    """Drop the scoped class list past the command-line cap (full suite runs)."""
+    return classes if len(classes) <= MAX_SCOPED_TEST_CLASSES else []
 
 
 def ref_range() -> list[tuple[str, str]]:
@@ -157,15 +162,65 @@ def all_workspaces() -> dict[str, tuple[pathlib.Path, set[str]]]:
     return found
 
 
-def affected_workspaces(changed_names: list[str]) -> dict[str, pathlib.Path]:
-    """Changed workspaces plus every workspace that depends on them."""
+def manifest_fields_changed(old: Mapping[str, Any], new: Mapping[str, Any]) -> bool:
+    """True when root manifest fields that affect every workspace differ."""
+    keys = ("dependencies", "devDependencies", "scripts", "workspaces")
+    return any(old.get(key) != new.get(key) for key in keys)
+
+
+def _manifest_at(ref: str) -> dict[str, Any] | None:
+    proc = subprocess.run(
+        ["git", "show", f"{ref}:package.json"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if proc.returncode != 0:
+        return None
+    try:
+        parsed = json.loads(proc.stdout)
+    except ValueError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def root_manifest_affects_all(ranges: list[tuple[str, str]]) -> bool:
+    """Whether the pushed range changes root manifest deps/scripts/workspaces.
+
+    Falls back to seeding everything when a base manifest cannot be read,
+    so an unreadable range never silently narrows the gate.
+    """
+    try:
+        current = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    bases = [base for base, _tip in ranges] or ["HEAD"]
+    for base in bases:
+        shown = _manifest_at(base)
+        if shown is None or manifest_fields_changed(shown, current):
+            return True
+    return False
+
+
+def affected_workspaces(
+    changed_names: list[str], root_manifest_changed: bool = False
+) -> dict[str, pathlib.Path]:
+    """Changed workspaces plus every workspace that depends on them.
+
+    root_manifest_changed seeds the whole catalog; the caller computes it
+    from the actual manifest diff so a description-only or lockfile-only
+    touch does not fan out to every workspace.
+    """
     catalog = all_workspaces()
     seeds: set[str] = set()
     for name in changed_names:
         found = workspace_of(name)
         if found is not None:
             seeds.add(found[0])
-    if "package.json" in changed_names or "package-lock.json" in changed_names:
+    if root_manifest_changed:
         seeds.update(catalog)
 
     result: dict[str, pathlib.Path] = {}
@@ -255,15 +310,17 @@ def tool_test_modules(files: list[str]) -> list[str]:
 
 
 def build_inputs_changed(files: list[str]) -> bool:
-    """Root build inputs that validate app catalogs and every Gradle module."""
+    """Gradle build-logic inputs whose change invalidates every module's build.
+
+    apps.json is deliberately absent: settings evaluation validates the
+    catalog on any Gradle invocation, and main() adds a cheap projects
+    step for it instead of the full checkAll this gate triggers.
+    """
     roots = {
-        "apps.json",
         "build.gradle.kts",
         "settings.gradle.kts",
         "gradlew",
         "gradlew.bat",
-        "package.json",
-        "package-lock.json",
     }
     return any(
         name in roots or name.startswith(("buildSrc/", "gradle/")) for name in files
@@ -340,10 +397,38 @@ def gradlew() -> list[str]:
     return [str(ROOT / "gradlew")]
 
 
+def build_api_chain(service: str, files: list[str]) -> list[Step]:
+    """Detekt plus scoped tests for one API; full suite when unscoped or capped."""
+    chain: list[Step] = [
+        (
+            f"./gradlew :{service}:detekt",
+            [*gradlew(), f":{service}:detekt"],
+            ROOT,
+            None,
+        )
+    ]
+    raw_classes = kotlin_test_classes(files, service)
+    classes = cap_scoped_classes(raw_classes)
+    test_argv = [*gradlew(), f":{service}:test"]
+    if classes:
+        for cls in classes:
+            test_argv.extend(["--tests", cls])
+        label = f"./gradlew :{service}:test ({len(classes)} changed-file classes)"
+    else:
+        reason = (
+            f"{len(raw_classes)} scoped classes over cap {MAX_SCOPED_TEST_CLASSES}"
+            if raw_classes
+            else "changed files have no scoped tests"
+        )
+        label = f"./gradlew :{service}:test (full, {reason})"
+    chain.append((label, test_argv, ROOT, None))
+    return chain
+
+
 def main() -> int:
     ranges = push_ranges()
     files = changed_files(ranges)
-    workspaces = affected_workspaces(files)
+    workspaces = affected_workspaces(files, root_manifest_affects_all(ranges))
     apis = api_services_for_files(files)
     build_inputs = build_inputs_changed(files)
     ws_label = ", ".join(sorted(workspaces)) or "none"
@@ -367,7 +452,20 @@ def main() -> int:
     else:
         steps.append(("git diff --check", ["git", "diff", "--check", "--"], ROOT, None))
 
-    scoped_env = {"VERIFY_CHANGED_FILES": json.dumps(files)} if ranges else None
+    # The pushed-range file list rides in a temp file, not the environment:
+    # a few hundred paths JSON-encoded overflow the Windows env block when
+    # spawning the steps below, which failed the whole gate on large pushes.
+    changed_path: pathlib.Path | None = None
+    if files:
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".json", delete=False, encoding="utf-8"
+        ) as handle:
+            json.dump(files, handle)
+            changed_path = pathlib.Path(handle.name)
+    file_env = (
+        {"VERIFY_CHANGED_FILES_FILE": str(changed_path)} if changed_path else None
+    )
+    scoped_env = file_env if ranges else None
     steps.append(
         (
             "tools/verify.py --changed",
@@ -382,17 +480,23 @@ def main() -> int:
             "npm run test:scripts:changed",
             ["npm", "run", "test:scripts:changed"],
             ROOT,
-            {"VERIFY_CHANGED_FILES": json.dumps(files)},
+            file_env,
         )
     )
     if build_inputs:
         steps.append(("./gradlew checkAll", [*gradlew(), "checkAll"], ROOT, None))
+    if "apps.json" in files:
+        # Catalog validation runs at project configuration on any Gradle
+        # invocation; projects is the cheapest one that still evaluates it.
+        steps.append(("./gradlew projects", [*gradlew(), "projects"], ROOT, None))
 
     e2e_changed = any("/e2e/" in f"/{name}" for name in files)
     ws_scripts = ("typecheck", "build", "test") + (("test:e2e",) if e2e_changed else ())
+    chains: list[list[Step]] = []
     for ws_name in ordered_workspaces(set(workspaces)):
+        chain: list[Step] = []
         for script in ws_scripts:
-            steps.append(
+            chain.append(
                 (
                     f"npm run {script} -w {ws_name} (if present)",
                     ["npm", "run", script, "--workspace", ws_name, "--if-present"],
@@ -400,39 +504,17 @@ def main() -> int:
                     None,
                 )
             )
+        chains.append(chain)
     for service in apis:
-        # Scoped: detekt always (fast, file-level findings), tests only for
-        # classes covering changed files. Full :check (all tests + coverage
-        # verification) stays with CI; a changed main file with no
-        # referencing test falls back to the service's full test suite.
-        steps.append(
-            (
-                f"./gradlew :{service}:detekt",
-                [*gradlew(), f":{service}:detekt"],
-                ROOT,
-                None,
-            )
-        )
-        classes = kotlin_test_classes(files, service)
-        test_argv = [*gradlew(), f":{service}:test"]
-        if classes:
-            for cls in classes:
-                test_argv.extend(["--tests", cls])
-            label = f"./gradlew :{service}:test ({len(classes)} changed-file classes)"
-        else:
-            label = (
-                f"./gradlew :{service}:test (full, changed files have no scoped tests)"
-            )
-        steps.append((label, test_argv, ROOT, None))
+        # Scoped per service: detekt always, tests scoped to changed files
+        # (full suite when unscoped or past the command-line cap).
+        chains.append(build_api_chain(service, files))
 
-    for label, argv, cwd, env in steps:
-        print(f"pre-push: {label}")
-        if run(argv, cwd, env) != 0:
-            print(f"pre-push: FAILED: {label}")
-            print("pre-push: fix it, or bypass once with `git push --no-verify`")
-            return 1
-    print("pre-push: all gates passed")
-    return 0
+    try:
+        return execute_steps(steps, chains)
+    finally:
+        if changed_path is not None:
+            changed_path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

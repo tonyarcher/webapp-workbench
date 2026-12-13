@@ -1,10 +1,35 @@
 import { VanillaElement, append, element as make } from '../vanilla-element';
-import { activateServer, clearCaches, rememberServer, removeServer, setInstance } from '../../mutations';
+import {
+    activateServer,
+    clearCaches,
+    companionSyncState,
+    rememberServer,
+    removeServer,
+    setInstance,
+    setTheme,
+    setWireWeights,
+} from '../../mutations';
+import { resolveWireWeights } from '../../services/workbench/companion';
+import { WIRE_PRESETS, wirePresetName } from '../../services/canonical/wire';
 import { popularServersQuery, QueryController, serversQuery } from '../../query/query';
 import { normalizeInstanceUrl } from '../../services/lemmy';
+import { softwareDisplayName } from '../../services/canonical/capabilities';
 import { probeInstanceSite } from '../../services/probe';
-import type { InstanceCapabilities, LemmySite, PopularServer, ServerRecord, Settings, Software } from '../../types';
+import type {
+    InstanceCapabilities,
+    LemmySite,
+    PopularServer,
+    ServerRecord,
+    Settings,
+    Software,
+    ThemeSetting,
+    WireWeights,
+} from '../../types';
 import styles from './settings-view.css?inline';
+
+const PERCENT_MAX = 100;
+const HAND_MIN_CARDS = 5;
+const HAND_MAX_CARDS = 9;
 
 export class SettingsView extends VanillaElement {
     static override styles = { cssText: styles };
@@ -31,6 +56,11 @@ export class SettingsView extends VanillaElement {
     private serverList!: HTMLDivElement;
     private popularHost!: HTMLDivElement;
     private connectedHint!: HTMLParagraphElement;
+    private syncHint: HTMLParagraphElement | null = null;
+    private themeSelect: HTMLSelectElement | null = null;
+    private presetLabelEl: HTMLSpanElement | null = null;
+    private readonly wireSliders = new Map<keyof WireWeights, HTMLInputElement>();
+    private readonly wireValues = new Map<keyof WireWeights, HTMLSpanElement>();
     private clearButton!: HTMLButtonElement;
 
     get settings(): Settings {
@@ -88,7 +118,7 @@ export class SettingsView extends VanillaElement {
         this.beginValidation();
         try {
             const { site, software, capabilities } = await probeInstanceSite(host);
-            this.warnForSoftware(host, software);
+            this.warnForSoftware(host, software, capabilities);
             await this.persistSite(host, site, software, capabilities);
         } catch (e) {
             this.error = e instanceof Error ? e.message : String(e);
@@ -98,10 +128,11 @@ export class SettingsView extends VanillaElement {
         this.requestUpdate('form', null);
     }
 
-    private warnForSoftware(host: string, software: Software): void {
+    private warnForSoftware(host: string, software: Software, capabilities?: InstanceCapabilities): void {
+        const name = softwareDisplayName(software, capabilities);
         if (software === 'mastodon') {
-            this.warning = `${host} runs Mastodon — it is saved, but Mastodon timelines are not supported yet.`;
-        } else if (software === 'piefed') this.warning = `${host} runs PieFed — feeds will use PieFed's own API.`;
+            this.warning = `${host} runs ${name} — sign in with the Mastodon button in the top bar; no password is needed.`;
+        } else if (software === 'piefed') this.warning = `${host} runs ${name} — feeds will use PieFed's own API.`;
         else if (software === 'unknown') {
             this.warning =
                 `${host} responds, but reports no compatible API version. ` +
@@ -149,16 +180,33 @@ export class SettingsView extends VanillaElement {
         this.requestUpdate('form', null);
     };
 
+    /** Applies a full weights set (preset tap): persists and moves every slider. */
+    private applyWireWeights(weights: WireWeights, presetLabel: HTMLSpanElement): void {
+        this._settings = { ...this._settings, wireWeights: weights };
+        setWireWeights(weights);
+        presetLabel.textContent = wirePresetName(weights);
+        for (const [key, input] of this.wireSliders) {
+            input.value = String(weights[key]);
+            const value = this.wireValues.get(key);
+            if (value) value.textContent = String(weights[key]);
+        }
+    }
+
     private softwareLabel(): string | null {
-        if (this._software === 'piefed') return 'PieFed';
-        if (this._software === 'lemmy') return 'Lemmy';
-        return null;
+        if (this._software === 'unknown') {
+            const active = this.serversController.value.data?.find(
+                (server) => server.host === this._settings?.instance,
+            );
+            return active?.capabilities ? softwareDisplayName(active.software, active.capabilities) : null;
+        }
+        return softwareDisplayName(this._software);
     }
 
     private renderServerRow(server: ServerRecord): HTMLElement {
         const active = server.host === this._settings.instance;
-        const softwareLabel =
-            server.software === 'piefed' ? 'PieFed' : server.software === 'lemmy' ? 'Lemmy' : 'Unknown';
+        const baseLabel = softwareDisplayName(server.software, server.capabilities);
+        const versionSuffix = server.capabilities?.softwareVersion ? ` ${server.capabilities.softwareVersion}` : '';
+        const softwareLabel = `${baseLabel}${versionSuffix}`;
         const row = make('div', `server-row${active ? ' active' : ''}`);
         const main = make('span', 'server-main');
         append(
@@ -252,16 +300,118 @@ export class SettingsView extends VanillaElement {
 
         const account = this.section(
             'Account',
-            'Use the Log in button in the top bar to unlock Subscribed, Suggested, and Moderator feeds. Each server keeps its own session; you are logged into one at a time.',
+            'Use the Log in button in the top bar to unlock Subscribed, Suggested, and Moderator feeds. Lemmy and PieFed sign in with a password that is never stored; Mastodon signs in on the instance itself and Eightball keeps only the session token it issues. Each server keeps its own session; you are logged into one at a time.',
         );
 
-        append(page, servers, popular, storage, account);
+        const wire = this.section(
+            'The Wire',
+            'Weights steer the dealer: what leads a hand, how story-like the order reads, and how wild the pull gets. Times Up stories arrive via Silo and ride the Times Up value slider.',
+        );
+        const wireWeights = resolveWireWeights(this._settings.wireWeights);
+        const presetRow = make('div', 'wire-presets');
+        const presetLabel = make('span', 'wire-preset-name', wirePresetName(wireWeights));
+        this.presetLabelEl = presetLabel;
+        for (const preset of WIRE_PRESETS) {
+            const button = make('button', 'row-button', preset.name);
+            button.type = 'button';
+            button.addEventListener('click', () => {
+                this.applyWireWeights({ ...preset.weights }, presetLabel);
+            });
+            presetRow.appendChild(button);
+        }
+        wire.appendChild(presetRow);
+        const sliderDefs: { key: keyof WireWeights; label: string; min: number; max: number }[] = [
+            { key: 'timesUp', label: 'Times Up value', min: 0, max: PERCENT_MAX },
+            { key: 'hotness', label: 'Hotness', min: 0, max: PERCENT_MAX },
+            { key: 'recency', label: 'Recency', min: 0, max: PERCENT_MAX },
+            { key: 'storyFlow', label: 'Story flow', min: 0, max: PERCENT_MAX },
+            { key: 'chaos', label: 'Chaos', min: 0, max: PERCENT_MAX },
+            { key: 'handSize', label: 'Cards per pull', min: HAND_MIN_CARDS, max: HAND_MAX_CARDS },
+        ];
+        for (const def of sliderDefs) {
+            const row = make('div', 'wire-slider-row');
+            const label = make('label', 'wire-slider-label', def.label);
+            const input = make('input', 'wire-slider');
+            input.id = 'wire-slider-' + def.key;
+            label.htmlFor = input.id;
+            input.type = 'range';
+            input.min = String(def.min);
+            input.max = String(def.max);
+            input.value = String(wireWeights[def.key]);
+            input.setAttribute('aria-label', def.label);
+            const value = make('span', 'wire-slider-value', String(wireWeights[def.key]));
+            input.addEventListener('input', () => {
+                const next = { ...resolveWireWeights(this._settings.wireWeights), [def.key]: Number(input.value) };
+                value.textContent = input.value;
+                presetLabel.textContent = wirePresetName(next);
+                // Adopt locally first so the next render's control sync sees
+                // the user's edit instead of overwriting it with stale props.
+                this._settings = { ...this._settings, wireWeights: next };
+                setWireWeights(next);
+            });
+            this.wireSliders.set(def.key, input);
+            this.wireValues.set(def.key, value);
+            append(row, label, input, value);
+            wire.appendChild(row);
+        }
+        wire.appendChild(presetLabel);
+        wire.appendChild(
+            make(
+                'p',
+                'section-hint',
+                'Named presets set every slider at once; moving one makes the Wire header read Custom. Weights sync with your Eightball account when signed in.',
+            ),
+        );
+
+        const themeRow = make('div', 'wire-slider-row');
+        const themeLabel = make('label', 'wire-slider-label', 'Theme');
+        this.themeSelect = make('select', 'theme-select');
+        for (const option of ['system', 'dark', 'light'] as const) {
+            const el = make('option', null, option === 'system' ? 'System' : option === 'dark' ? 'Dark' : 'Light');
+            el.value = option;
+            this.themeSelect.appendChild(el);
+        }
+        this.themeSelect.value = this._settings.theme ?? 'system';
+        this.themeSelect.id = 'theme-select';
+        themeLabel.htmlFor = this.themeSelect.id;
+        this.themeSelect.addEventListener('change', () => {
+            setTheme(this.themeSelect?.value as ThemeSetting);
+        });
+        append(themeRow, themeLabel, this.themeSelect);
+        wire.appendChild(themeRow);
+        this.syncHint = account.querySelector('.section-hint');
+        append(page, servers, popular, storage, wire, account);
         this.renderRoot.appendChild(page);
         this.rendered = true;
     }
 
+    /** Reflects externally-changed weights/theme (e.g. companion sync) without fighting a focused control. */
+    private syncWireControls(): void {
+        const weights = resolveWireWeights(this._settings.wireWeights);
+        for (const [key, input] of this.wireSliders) {
+            if (this.renderRoot.activeElement === input) continue;
+            input.value = String(weights[key]);
+            const value = this.wireValues.get(key);
+            if (value) value.textContent = String(weights[key]);
+        }
+        if (this.presetLabelEl) this.presetLabelEl.textContent = wirePresetName(weights);
+        if (this.themeSelect && this.renderRoot.activeElement !== this.themeSelect) {
+            this.themeSelect.value = this._settings.theme ?? 'system';
+        }
+    }
+
     override render(): void {
         if (!this.rendered) this.build();
+        this.syncWireControls();
+        if (this.syncHint) {
+            const syncState = companionSyncState();
+            this.syncHint.textContent =
+                syncState === 'on'
+                    ? 'Settings sync is on for this Eightball account (companion API). Per-instance logins stay in this browser only.'
+                    : syncState === 'signed-out'
+                      ? 'Sign in to Eightball in the top bar to sync these settings across devices. Until then they live on this device only.'
+                      : 'No companion API reachable — these settings stay on this device (local only). Sign-in to instances works either way.';
+        }
         if (this.renderRoot.activeElement !== this.instanceInput && this.instanceInput.value !== this.input) {
             this.instanceInput.value = this.input;
         }
@@ -276,14 +426,15 @@ export class SettingsView extends VanillaElement {
         if (this.saved) this.messages.appendChild(make('p', 'form-ok', 'Connected. Feeds will reload.'));
 
         const siteName = this._site?.name ?? this._settings.instance;
+        const servers = this.serversController.value.data ?? [];
+        const activeServer = servers.find((server) => server.host === this._settings.instance);
         const label = this.softwareLabel();
-        const version = this._site?.version;
+        const version = this._site?.version ?? activeServer?.capabilities?.softwareVersion;
         this.connectedHint.replaceChildren(document.createTextNode('Connected to '));
         const strong = make('strong', null, siteName);
         this.connectedHint.appendChild(strong);
         if (label && version) this.connectedHint.appendChild(document.createTextNode(` · ${label} ${version}`));
 
-        const servers = this.serversController.value.data ?? [];
         this.serverList.replaceChildren(...servers.map((server) => this.renderServerRow(server)));
         this.syncPopular(this.popularController.value.data ?? []);
     }

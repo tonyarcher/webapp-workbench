@@ -451,14 +451,30 @@ fun gatewayCertsSource(rootDir: java.io.File, overrideDir: String?): java.io.Fil
     return dir.takeIf { src -> GATEWAY_CERT_FILES.all { name -> java.io.File(src, name).exists() } }
 }
 
-/** Copy trusted gateway certs into a fresh worktree so deploys reuse the CA browsers already trust. */
+/**
+ * Converge this checkout's certs onto the trusted source set.
+ *
+ * Copying only into an empty certs dir is not enough: a worktree that
+ * minted its own CA before the copy path existed (or while the source was
+ * unreachable) would keep shipping that CA forever, and every device sees
+ * a "new" authority. Byte-compare the CA: any local CA that is not the
+ * source CA is replaced wholesale (leaf re-mints against the trusted CA
+ * when its hosts no longer cover). The main checkout itself resolves its
+ * source to itself and returns null above, so it is never overwritten.
+ */
 fun Project.copyGatewayCertsFromSource(certs: GatewayCerts, env: Map<String, String>): Boolean {
-    if (certs.caCrt.exists()) return false
     val source = gatewayCertsSource(rootDir, env["GATEWAY_CERTS_SOURCE_DIR"]) ?: return false
+    val sourceCa = java.io.File(source, "ca.crt")
+    if (certs.caCrt.exists() && certs.caCrt.readBytes().contentEquals(sourceCa.readBytes())) return false
     GATEWAY_CERT_FILES.forEach { name ->
         java.io.File(source, name).copyTo(java.io.File(certs.dir, name), overwrite = true)
     }
-    java.io.File(source, "ca.srl").takeIf { it.exists() }?.copyTo(java.io.File(certs.dir, "ca.srl"), overwrite = true)
+    val sourceSerial = java.io.File(source, "ca.srl")
+    if (sourceSerial.exists()) {
+        sourceSerial.copyTo(java.io.File(certs.dir, "ca.srl"), overwrite = true)
+    } else {
+        java.io.File(certs.dir, "ca.srl").delete()
+    }
     println("==> copied gateway certs from ${source.absolutePath} (worktree deploy keeps the trusted CA)")
     return true
 }
@@ -491,18 +507,23 @@ fun Project.ensureGatewayCerts(): Boolean {
     return changed
 }
 
-/** Render the gateway and refresh certs; warns when a rebuild would pick them up. */
-fun Project.prepareGateway(services: List<String>) {
-    renderGateway()
+/**
+ * Render the gateway and refresh certs. Returns true when a baked gateway
+ * input changed (rendered config or certs), so the caller can rebuild it.
+ */
+fun Project.prepareGateway(services: List<String>): Boolean {
+    val confChanged = renderGateway()
     // The gateway image copies this directory. Leftovers must not survive a matched pair.
     sweepCertLeftovers(file("deploy/gateway/certs"))
-    if (deployHas("down") || deployHas("status")) return
+    if (deployHas("down") || deployHas("status")) return false
     val env = gatewayEnv()
     val hosts = certHostsOf(env, splitHosts(env["TLS_HOSTS"] ?: ""))
-    if (hosts.isEmpty()) return
+    if (hosts.isEmpty()) return confChanged
     val changed = ensureGatewayCerts()
     val gatewayStale = deployHas("no-build") || (services.isNotEmpty() && "gateway" !in services)
     if (changed && gatewayStale) {
         println("==> certs changed: rebuild the gateway (include it in this deploy) to pick them up")
     }
+    val stale = confChanged || changed
+    return stale
 }

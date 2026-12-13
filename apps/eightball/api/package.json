@@ -1,0 +1,10 @@
+{
+    "name": "eightball-api",
+    "private": true,
+    "version": "0.1.0",
+    "description": "Companion API for Eightball (Kotlin / Spring Data JPA).",
+    "scripts": {
+        "dev": "gradle bootRun",
+        "test:coverage": "gradle test jacocoTestReport"
+    }
+}

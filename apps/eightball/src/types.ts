@@ -102,6 +102,86 @@ export interface LemmyPost {
     linkUrl: string | null;
 }
 
+// ---- canonical item model (S1) ----
+// One lossless item shape across software: a small canonical core plus an
+// extras bag that preserves every software-specific field the core does
+// not unify. Adapters in services/canonical-item.ts are the only place
+// wire shapes become canonical items.
+
+export type MediaRefKind = 'image' | 'video' | 'audio' | 'embed' | 'link' | 'poll';
+
+export interface CanonicalPoll {
+    options: { title: string; votes: number }[];
+    expiresAt: string | null;
+    /** Indices into options the reader voted for; empty when not voted. */
+    votedIndices: number[];
+    multiple: boolean;
+}
+
+export interface MediaRef {
+    kind: MediaRefKind;
+    url: string | null;
+    urls: string[];
+    altText: string | null;
+    sensitive: boolean;
+    poll: CanonicalPoll | null;
+}
+
+export interface CanonicalAuthor {
+    /** ActivityPub actor id (canonical identity). */
+    actorId: string;
+    /** Display address: acct on Mastodon, actor URL on Lemmy-family. */
+    address: string;
+    /** Short username on the home instance. */
+    name: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+}
+
+export interface CanonicalGroup {
+    actorId: string;
+    name: string;
+    title: string | null;
+    iconUrl: string | null;
+}
+
+export interface CanonicalCounts {
+    upvotes: number | null;
+    downvotes: number | null;
+    favourites: number | null;
+    boosts: number | null;
+    /** Null when the software did not report a reply/comment count. */
+    replies: number | null;
+}
+
+export interface CanonicalItem {
+    /** ActivityPub id where the software provides one, else canonical URL. */
+    canonicalId: string;
+    canonicalUrl: string;
+    software: Software;
+    /** Instance the item was loaded through (its counts are read from here). */
+    instanceHost: string;
+    author: CanonicalAuthor;
+    group: CanonicalGroup | null;
+    title: string | null;
+    bodyText: string | null;
+    bodyHtml: string | null;
+    contentWarning: string | null;
+    sensitive: boolean;
+    language: string | null;
+    publishedAt: string;
+    editedAt: string | null;
+    visibility: string | null;
+    media: MediaRef[];
+    counts: CanonicalCounts;
+    linkUrl: string | null;
+    /** Software-specific fields the core does not unify, preserved verbatim. */
+    extras: Record<string, unknown>;
+}
+
+/** Mastodon-API status wire shape; defined by fediverse-client and re-exported here. */
+export type { MastodonStatusWire } from 'fediverse-client';
+
 export interface LemmySite {
     name: string;
     actorId: string;
@@ -140,8 +220,19 @@ export interface SiteResult {
 
 // ---- api responses ----
 
-export interface PostPage {
+/**
+ * Wire-shaped page returned by the Lemmy/PieFed service layer (S1b: internal
+ * to the wire adapters now). The query layer converts these to canonical
+ * pages before anything caches or renders them.
+ */
+export interface LemmyPostPage {
     posts: LemmyPost[];
+    page: number;
+}
+
+/** Query-layer page of canonical items (S1b): feeds, cache, and UI speak this. */
+export interface CanonicalPostPage {
+    items: CanonicalItem[];
     page: number;
 }
 
@@ -160,7 +251,32 @@ export interface Settings {
     communitySort: CommunitySort;
     nsfwFilter: NsfwFilter;
     viewMode: ViewMode;
+    /** Wire dealer weights (W2 sliders); absent = defaults. */
+    wireWeights?: WireWeights;
+    /** 'system' follows prefers-color-scheme; absent = system. */
+    theme?: ThemeSetting;
 }
+
+/** User-configurable Wire dealer weights (W2): each 0-100 except handSize (5-9). */
+export interface WireWeights {
+    timesUp: number;
+    hotness: number;
+    recency: number;
+    storyFlow: number;
+    chaos: number;
+    handSize: number;
+}
+
+export type ThemeSetting = 'system' | 'dark' | 'light';
+
+export const DEFAULT_WIRE_WEIGHTS: WireWeights = {
+    timesUp: 80,
+    hotness: 60,
+    recency: 50,
+    storyFlow: 70,
+    chaos: 30,
+    handSize: 7,
+};
 
 // ---- auth ----
 
@@ -169,6 +285,13 @@ export interface AuthSession {
     jwt: string;
     username: string;
 }
+
+/**
+ * Per-instance Mastodon OAuth app registration (B3). Defined by
+ * fediverse-client; Eightball stores it in its local auth store beside
+ * the session it mints. The client secret is never exported or logged.
+ */
+export type { MastodonAppRegistration } from 'fediverse-client';
 
 // ---- servers ----
 
@@ -194,6 +317,7 @@ export interface PopularServer {
 
 export type View =
     | { kind: 'feed' }
+    | { kind: 'wire' }
     | { kind: 'communities' }
     | { kind: 'community'; communityId: number }
     | { kind: 'settings' };
@@ -202,7 +326,7 @@ export type View =
 
 export interface PostsCacheEntry {
     key: string;
-    posts: LemmyPost[];
+    items: CanonicalItem[];
     fetchedAt: number;
 }
 

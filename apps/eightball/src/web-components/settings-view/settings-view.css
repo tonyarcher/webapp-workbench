@@ -1,3 +1,9 @@
+:host {
+    display: block;
+    height: 100%;
+    overflow-y: auto;
+}
+
 .settings-page {
     max-width: 640px;
     margin: 0 auto;
@@ -248,4 +254,49 @@
     .busy-dot {
         animation: none;
     }
+}
+
+.wire-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.wire-preset-name {
+    display: block;
+    margin-top: 8px;
+    font-weight: 700;
+}
+
+.wire-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0;
+}
+
+.wire-slider-label {
+    flex: 0 0 150px;
+}
+
+.wire-slider {
+    flex: 1;
+    accent-color: var(--accent);
+}
+
+.wire-slider-value {
+    flex: 0 0 36px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-dim);
+}
+
+.theme-select {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font: inherit;
 }

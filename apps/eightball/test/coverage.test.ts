@@ -52,6 +52,10 @@ describe('component helper branches', () => {
         expect(view.softwareLabel()).to.equal('Lemmy');
         view.software = 'piefed';
         expect(view.softwareLabel()).to.equal('PieFed');
+        view.software = 'mastodon';
+        expect(view.softwareLabel()).to.equal('Mastodon');
+        view.warnForSoftware('d.example', 'mastodon');
+        expect(view.warning).to.contain('Mastodon');
         view.software = 'unknown';
         expect(view.softwareLabel()).to.equal(null);
         view.remove();

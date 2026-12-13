@@ -11,6 +11,8 @@ export class ScrollMediaImage extends VscElement {
     static override styles = styles;
 
     private _images: string[] = [];
+    private _sensitive = false;
+    private revealed = false;
     private index = 0;
     private _dragged = false;
 
@@ -31,6 +33,7 @@ export class ScrollMediaImage extends VscElement {
     private track: HTMLElement | null = null;
     private dots: HTMLElement | null = null;
     private renderedImages: string[] | null = null;
+    private renderedSensitive: boolean | null = null;
 
     get images(): string[] {
         return this._images;
@@ -39,6 +42,16 @@ export class ScrollMediaImage extends VscElement {
         const old = this._images;
         this._images = next;
         this.invalidate('images', old);
+    }
+
+    /** Sensitive media renders blurred until tapped (reset when images change). */
+    get sensitive(): boolean {
+        return this._sensitive;
+    }
+    set sensitive(next: boolean) {
+        const old = this._sensitive;
+        this._sensitive = next;
+        this.invalidate('sensitive', old);
     }
 
     private readonly onDragMove = (move: PointerEvent): void => {
@@ -70,7 +83,30 @@ export class ScrollMediaImage extends VscElement {
         window.addEventListener('pointercancel', this.onDragEnd);
     };
 
+    /** Reveals blurred sensitive media and drops the activation semantics. */
+    private revealSensitive(): void {
+        this.revealed = true;
+        if (!this.stage) return;
+        this.stage.classList.remove('sensitive-blur');
+        this.stage.removeAttribute('aria-label');
+        this.stage.removeAttribute('role');
+        this.stage.removeAttribute('tabindex');
+    }
+
+    private readonly onRevealKeyDown = (event: KeyboardEvent): void => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.revealSensitive();
+    };
+
     private readonly onClick = (event: Event): void => {
+        if (this._sensitive && !this.revealed) {
+            event.preventDefault();
+            event.stopPropagation();
+            this.revealSensitive();
+            return;
+        }
         if (this.dragged) {
             event.preventDefault();
             event.stopPropagation();
@@ -99,9 +135,11 @@ export class ScrollMediaImage extends VscElement {
 
     protected override render(): void {
         const images = this._images;
-        if (!this.sameImages(images, this.renderedImages)) {
+        if (!this.sameImages(images, this.renderedImages) || this._sensitive !== this.renderedSensitive) {
+            this.revealed = false;
             this.buildStage(images);
             this.renderedImages = images.slice();
+            this.renderedSensitive = this._sensitive;
             const maxIndex = Math.max(0, images.length - 1);
             if (this.index > maxIndex) this.index = maxIndex;
         }
@@ -117,7 +155,13 @@ export class ScrollMediaImage extends VscElement {
 
     private buildStage(images: readonly string[]): void {
         const stage = document.createElement('div');
-        stage.className = 'media-stage';
+        stage.className = this._sensitive && !this.revealed ? 'media-stage sensitive-blur' : 'media-stage';
+        if (this._sensitive && !this.revealed) {
+            stage.setAttribute('aria-label', 'Sensitive media. Activate to reveal.');
+            stage.setAttribute('role', 'button');
+            stage.tabIndex = 0;
+            stage.addEventListener('keydown', this.onRevealKeyDown);
+        }
         stage.addEventListener('pointerdown', this.onPointerDown);
         stage.addEventListener('click', this.onClick);
 

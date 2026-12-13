@@ -1,11 +1,16 @@
-/* Service worker: network-first shell caching. API and media requests are
-   never intercepted — the app needs a live connection for feed data.
+/* Service worker: network-first shell caching. API, authenticated, and
+   cross-origin requests are never intercepted — the app needs a live
+   connection for feed data. Documents are fetched bypassing the HTTP cache
+   and stored only as the offline fallback; the document is not precached,
+   because it must never be served stale from install time.
    All paths are scope-relative so the app can be served from a subpath;
    VERSION is stamped per build by scripts/stamp-sw.mjs. */
 const VERSION = 'eb-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest'];
+const CACHE_PREFIX = 'eb-';
+const SHELL = ['./manifest.webmanifest'];
 const INDEX_FALLBACK = new URL('./index.html', self.registration.scope).href;
-const API_PREFIX = new URL('./api/', self.registration.scope).pathname;
+const SCOPE_PATH = new URL(self.registration.scope).pathname;
+const API_PATH_PATTERN = /(?:^|\/)(?:api|[\w-]*-api)(?:\/|$)/;
 const MAX_RUNTIME_ENTRIES = 300;
 
 self.addEventListener('install', (event) => {
@@ -22,7 +27,13 @@ self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches
             .keys()
-            .then((keys) => Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key))))
+            .then((keys) =>
+                Promise.all(
+                    keys
+                        .filter((key) => key.startsWith(CACHE_PREFIX) && key !== VERSION)
+                        .map((key) => caches.delete(key)),
+                ),
+            )
             .then(() => self.clients.claim()),
     );
 });
@@ -34,25 +45,50 @@ async function trimRuntimeCache(cache) {
     }
 }
 
+/** Cache write is best-effort: quota/trim failures must never fail the load. */
+function storeResponse(event, response, key) {
+    if (!response.ok || response.type !== 'basic') return;
+    const store = caches
+        .open(VERSION)
+        .then(async (cache) => {
+            await cache.put(key, response.clone());
+            await trimRuntimeCache(cache);
+        })
+        .catch(() => {});
+    if (typeof event.waitUntil === 'function') event.waitUntil(store);
+}
+
+function isDocumentRequest(request, url) {
+    return request.mode === 'navigate' || url.href === INDEX_FALLBACK || url.pathname === SCOPE_PATH;
+}
+
 self.addEventListener('fetch', (event) => {
     const { request } = event;
     if (request.method !== 'GET') return;
     const url = new URL(request.url);
     if (url.origin !== self.location.origin) return;
-    // never cache API traffic: exclude both a scope-relative prefix and the
-    // root /api/ path (apiGet requests root paths even under a subpath host)
-    if (url.pathname.startsWith(API_PREFIX) || url.pathname.startsWith('/api/')) return;
+    // Never intercept authenticated or API traffic, whatever prefix the
+    // gateway mounts it under (/api, /user-api, /silo/api, this app's /api).
+    if (request.headers.has('Authorization') || API_PATH_PATTERN.test(url.pathname)) return;
+
+    if (isDocumentRequest(request, url)) {
+        event.respondWith(
+            fetch(request, { cache: 'no-store' })
+                .then((response) => {
+                    storeResponse(event, response, INDEX_FALLBACK);
+                    return response;
+                })
+                .catch(() => caches.match(INDEX_FALLBACK)),
+        );
+        return;
+    }
+
     event.respondWith(
         fetch(request)
-            .then(async (response) => {
-                if (response.ok) {
-                    const copy = response.clone();
-                    const cache = await caches.open(VERSION);
-                    await cache.put(request, copy);
-                    await trimRuntimeCache(cache);
-                }
+            .then((response) => {
+                storeResponse(event, response, request);
                 return response;
             })
-            .catch(() => caches.match(request).then((hit) => hit ?? caches.match(INDEX_FALLBACK))),
+            .catch(() => caches.match(request)),
     );
 });

@@ -11,7 +11,8 @@
         "apps/stock-game/*",
         "apps/user/*",
         "apps/radio-station/*",
-        "apps/calendar-sync/*"
+        "apps/calendar-sync/*",
+        "apps/eightball/*"
     ],
     "scripts": {
         "build": "npm run build --workspaces --if-present",

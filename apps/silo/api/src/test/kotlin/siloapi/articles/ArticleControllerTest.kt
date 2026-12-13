@@ -20,7 +20,8 @@ class ArticleControllerTest {
     // (measured: this class took 3.6s, the 404 test alone 3.3s).
     companion object {
         private val articles: ArticleRepo = mock()
-        private val mvc: MockMvc = MockMvcBuilders.standaloneSetup(ArticleController(articles))
+        private val picks: ArticlePicksService = mock()
+        private val mvc: MockMvc = MockMvcBuilders.standaloneSetup(ArticleController(articles, picks))
             .setControllerAdvice(ErrorAdvice())
             .build()
     }
@@ -62,6 +63,16 @@ class ArticleControllerTest {
             .findByFeedIdOrderByPublishedAtDesc(any(), captor.capture())
         val sizes = captor.allValues.map { it.pageSize }
         kotlin.test.assertEquals(listOf(100, 1), sizes)
+    }
+
+    @Test
+    fun listsRecentAcrossFeeds() {
+        val article = ArticleEntity(id = "r1", title = "Recent everywhere")
+        whenever(articles.findByOrderByPublishedAtDesc(any<Pageable>())).thenReturn(listOf(article))
+        mvc.perform(get("/articles/recent").param("limit", "5").header("X-Api-Version", "1"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].title").value("Recent everywhere"))
+            .andExpect(jsonPath("$[0].id").value("r1"))
     }
 
     @Test

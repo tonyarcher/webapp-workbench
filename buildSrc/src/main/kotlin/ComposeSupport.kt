@@ -148,6 +148,22 @@ internal fun composePhases(
 }
 
 /**
+ * Add the gateway to a deploy when its baked inputs changed (rendered config
+ * or certs). App-scoped deploys otherwise never rebuild it, and a stale
+ * rendered config keeps serving in prod with no error anywhere.
+ */
+fun servicesWithStaleGateway(services: List<String>, gatewayStale: Boolean): List<String> {
+    // An empty list means the whole stack (single-phase up --build), which
+    // already builds the gateway; narrowing it would skip every other service.
+    val selected = if (gatewayStale && services.isNotEmpty() && "gateway" !in services) {
+        services + "gateway"
+    } else {
+        services
+    }
+    return selected
+}
+
+/**
  * Split passthrough extras for the two-phase deploy: build-only flags
  * (--no-cache, --pull, --build-arg) ride the build phase, everything else
  * rides up. Sending a build flag to up --no-build makes compose reject

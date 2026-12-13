@@ -10,6 +10,8 @@ export interface ClipLink {
     authorName?: string;
     /** ISO-ish timestamp from a TikTok data-export `Date:` line, if present. */
     date?: string;
+    /** Posted date (`YYYY-MM-DD`) from clip metadata, when resolved. */
+    postedDate?: string;
     /** Real `/@user/video/{id}` page, filled in after oEmbed. */
     pageUrl?: string;
     title?: string;

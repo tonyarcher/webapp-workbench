@@ -11,11 +11,18 @@ Only stdlib is used (socket, shutil, subprocess, os, sys).
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import shutil
 import socket
+import ssl
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
 
 FLAGS = (
     "--local",
@@ -258,6 +265,228 @@ def preflight(argv: list[str]) -> int:
     return 0
 
 
+# ---- post-deploy verification ----
+# A green compose up does not prove the gateway is serving the new bundle:
+# stale service-worker caches and wrong-image deploys have shipped old code
+# behind a successful deploy. After Gradle succeeds, fetch each deployed
+# static app's index + bundle + service worker and compare against the
+# local dist: same asset hash, same stamped SW version, and the build
+# badge equals HEAD's rev-list count. DEPLOY_VERIFY=0 skips (offline runs).
+
+VERIFY_ATTEMPTS = 5
+VERIFY_RETRY_SECONDS = 2
+VERIFY_TIMEOUT_SECONDS = 15
+ASSET_PATTERN = re.compile(r"assets/index-[A-Za-z0-9_-]+\.js")
+SW_VERSION_PATTERN = re.compile(r"const VERSION = '([^']+)'")
+
+
+def load_catalog() -> list[dict]:
+    """apps.json entries (dicts), or [] when the catalog is unreadable."""
+    try:
+        with open("apps.json", encoding="utf-8") as handle:
+            catalog = json.load(handle)
+        apps = catalog.get("apps", [])
+        return apps if isinstance(apps, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def resolve_catalog_app(token: str, catalog: list[dict]) -> dict | None:
+    """Catalog entry for an id, alias, or folder token (apps/times-up/app)."""
+    normalized = token.strip().strip("/")
+    for entry in catalog:
+        if not isinstance(entry, dict):
+            continue
+        ids = [entry.get("id", ""), *(entry.get("aliases") or [])]
+        if normalized in ids:
+            return entry
+    return None
+
+
+def find_dist(app_id: str) -> str | None:
+    """Local dist directory for an app id, by the shapes the workspaces use."""
+    candidates = [
+        os.path.join("apps", app_id, "dist"),
+        os.path.join("apps", app_id, "app", "dist"),
+    ]
+    for candidate in candidates:
+        if os.path.isdir(candidate) and os.path.isfile(
+            os.path.join(candidate, "index.html")
+        ):
+            return candidate
+    return None
+
+
+def local_asset_name(dist_dir: str) -> str | None:
+    """Hashed JS entry name referenced by the local dist index, if any."""
+    try:
+        with open(os.path.join(dist_dir, "index.html"), encoding="utf-8") as handle:
+            match = ASSET_PATTERN.search(handle.read())
+        return match.group(0) if match else None
+    except OSError:
+        return None
+
+
+def local_sw_version(dist_dir: str) -> str | None:
+    """Stamped service-worker version in the local dist, if it ships one."""
+    try:
+        with open(os.path.join(dist_dir, "sw.js"), encoding="utf-8") as handle:
+            match = SW_VERSION_PATTERN.search(handle.read())
+        return match.group(1) if match else None
+    except OSError:
+        return None
+
+
+def expected_build_number() -> str | None:
+    """HEAD rev-list count (the badge baked into bundles), or None."""
+    try:
+        proc = subprocess.run(
+            ["git", "rev-list", "--count", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    value = proc.stdout.strip()
+    return value if proc.returncode == 0 and value.isdigit() else None
+
+
+def gateway_base_url(env_values: dict[str, str]) -> str:
+    """Public gateway base: first TLS host over https, else local http."""
+    hosts = (env_values.get("TLS_HOSTS") or "").replace(",", " ").split()
+    if hosts:
+        return f"https://{hosts[0]}"
+    return "http://localhost"
+
+
+def http_get(url: str, insecure: bool) -> str | None:
+    """GET a URL as text; None on any failure."""
+    try:
+        context = ssl._create_unverified_context() if insecure else None
+        request = urllib.request.Request(url, headers={"User-Agent": "deploy-verify"})
+        with urllib.request.urlopen(
+            request, timeout=VERIFY_TIMEOUT_SECONDS, context=context
+        ) as response:
+            if response.status != 200:
+                return None
+            return response.read().decode("utf-8", errors="replace")
+    except (OSError, ssl.SSLError, urllib.error.URLError):
+        return None
+
+
+def verify_app(
+    app: dict,
+    base_url: str,
+    build_number: str | None,
+    fetch: Callable[[str, bool], str | None] = http_get,
+) -> list[str]:
+    """Failures for one deployed app: stale or missing bundle/SW/build badge."""
+    failures: list[str] = []
+    app_id = str(app.get("id", "?"))
+    base_path = str(app.get("basePath") or "")
+    if not base_path:
+        return failures
+    dist_dir = find_dist(app_id)
+    if dist_dir is None:
+        return [f"{app_id}: no local dist found to compare against"]
+    insecure = base_url.startswith("https://")
+    root = base_url.rstrip("/") + "/" + base_path.strip("/")
+    index = None
+    for _attempt in range(VERIFY_ATTEMPTS):
+        index = fetch(root + "/", insecure)
+        if index is not None:
+            break
+        time.sleep(VERIFY_RETRY_SECONDS)
+    if index is None:
+        return [f"{app_id}: index unreachable at {root}/"]
+    served_match = ASSET_PATTERN.search(index)
+    served_asset = served_match.group(0) if served_match else None
+    local_asset = local_asset_name(dist_dir)
+    if local_asset is None:
+        return [f"{app_id}: local dist index references no hashed JS asset"]
+    if served_asset != local_asset:
+        stale = f"{app_id}: served asset {served_asset} != local {local_asset}"
+        failures.append(stale + " (stale deploy?)")
+        return failures
+    if build_number is not None:
+        bundle = fetch(f"{root}/{served_asset}", insecure)
+        if bundle is None:
+            failures.append(f"{app_id}: bundle fetch failed")
+        elif f"#{build_number}" not in bundle:
+            failures.append(
+                f"{app_id}: bundle build badge is not #{build_number} (stale deploy?)"
+            )
+    expected_sw = local_sw_version(dist_dir)
+    if expected_sw is not None:
+        served_sw = fetch(f"{root}/sw.js", insecure)
+        match = SW_VERSION_PATTERN.search(served_sw or "")
+        served_version = match.group(1) if match else None
+        if served_version != expected_sw:
+            failures.append(
+                f"{app_id}: served sw version {served_version} != local {expected_sw}"
+            )
+    return failures
+
+
+def deploy_app_tokens(argv: list[str]) -> list[str]:
+    """App-name tokens from the raw argv (before `--`), mirroring gradle_argv."""
+    apps: list[str] = []
+    for arg in argv:
+        if arg == "--":
+            break
+        if arg in FLAGS or arg.startswith("-"):
+            continue
+        apps.append(arg)
+    return apps
+
+
+def verify_deployed(tokens: list[str], force_local: bool = False) -> int:
+    """Post-deploy checks for the named apps (or every app with a dist)."""
+    if os.environ.get("DEPLOY_VERIFY", "1") == "0":
+        print("==> post-deploy verification skipped (DEPLOY_VERIFY=0)")
+        return 0
+    catalog = load_catalog()
+    if not catalog:
+        print(
+            "warning: post-deploy verification skipped (apps.json unreadable)",
+            file=sys.stderr,
+        )
+        return 0
+    wanted: list[dict] = []
+    for token in tokens:
+        entry = resolve_catalog_app(token, catalog)
+        if entry is not None and entry not in wanted:
+            wanted.append(entry)
+    if not tokens:
+        wanted = [
+            entry
+            for entry in catalog
+            if isinstance(entry, dict) and entry.get("basePath")
+        ]
+    env_values = read_dotenv(os.path.join("deploy", ".env"))
+    base_url = "http://localhost" if force_local else gateway_base_url(env_values)
+    build_number = expected_build_number()
+    failures: list[str] = []
+    for app in wanted:
+        failures.extend(verify_app(app, base_url, build_number))
+    if failures:
+        for failure in failures:
+            print(f"error: post-deploy verification: {failure}", file=sys.stderr)
+        return 1
+    print(f"==> post-deploy verification passed ({len(wanted)} app(s) at {base_url})")
+    return 0
+
+
+def should_verify(argv: list[str]) -> bool:
+    """Verification runs after real deploys only (not down/status/build-only)."""
+    return not any(
+        flag in argv
+        for flag in ("--down", "--status", "--build-only", "--dry-run", "--help", "-h")
+    )
+
+
 def main(argv: list[str]) -> int:
     """Print help, or preflight the tunnel and run the mapped Gradle deploy."""
     if any(arg in ("-h", "--help") for arg in argv):
@@ -271,9 +500,16 @@ def main(argv: list[str]) -> int:
     if preflight(argv) != 0:
         return 1
     # gradlew.bat needs the shell on Windows; ./gradlew is a script elsewhere.
-    return subprocess.run(
+    code = subprocess.run(
         command, cwd=".", check=False, shell=sys.platform == "win32"
     ).returncode
+    if code != 0 or not should_verify(argv):
+        return code
+    apps = deploy_app_tokens(argv)
+    force_local = (
+        "--local" in argv or os.environ.get("DEPLOY_TARGET", "auto").lower() == "local"
+    )
+    return verify_deployed(apps, force_local=force_local) or code
 
 
 if __name__ == "__main__":

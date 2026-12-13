@@ -1,6 +1,12 @@
-import type { DBSchema } from 'idb';
+import type { DBSchema, IDBPTransaction, StoreNames } from 'idb';
 import { openDB } from 'idb';
-import type { CommunitiesCacheEntry, PopularServer, PostsCacheEntry, ServerRecord } from '../types';
+import type {
+    CommunitiesCacheEntry,
+    MastodonAppRegistration,
+    PopularServer,
+    PostsCacheEntry,
+    ServerRecord,
+} from '../types';
 
 export interface EightballDB extends DBSchema {
     settings: {
@@ -10,6 +16,10 @@ export interface EightballDB extends DBSchema {
     auth: {
         key: string;
         value: { key: string; jwt: string; username: string };
+    };
+    oauthApps: {
+        key: string;
+        value: { key: string } & MastodonAppRegistration;
     };
     servers: {
         key: string;
@@ -37,13 +47,13 @@ export function getDB(): Promise<import('idb').IDBPDatabase<EightballDB>> {
 }
 
 function openEightballDb(): Promise<import('idb').IDBPDatabase<EightballDB>> {
-    const DB_VERSION = 3;
+    const DB_VERSION = 5;
     // The database name keeps its pre-rename value on purpose: renaming
     // the database would strand existing installs without their settings
     // and sessions. Product name changed; storage identity did not.
     return openDB<EightballDB>('lemmy-vertical-scroll', DB_VERSION, {
-        upgrade(db) {
-            upgradeEightball(db);
+        upgrade(db, oldVersion, _newVersion, tx) {
+            upgradeEightball(db, oldVersion, tx);
         },
     }).catch((error) => {
         // a failed open must not poison the session — allow a retry
@@ -52,10 +62,26 @@ function openEightballDb(): Promise<import('idb').IDBPDatabase<EightballDB>> {
     });
 }
 
-function upgradeEightball(db: import('idb').IDBPDatabase<EightballDB>): void {
-    // guards make the upgrade idempotent for v1 → v2 → v3 migrations
+function upgradeEightball(
+    db: import('idb').IDBPDatabase<EightballDB>,
+    oldVersion: number,
+    tx: IDBPTransaction<EightballDB, StoreNames<EightballDB>[], 'versionchange'>,
+): void {
+    // guards make the upgrade idempotent for v1 → v5 migrations
     ensureCore(db);
     ensureAccounts(db);
+    const FIRST_SCHEMA_VERSION = 1;
+    const POSTS_CACHE_CANONICAL_VERSION = 5;
+    // S1b: posts cache entries switch from LemmyPost to CanonicalItem.
+    // Caches are TTL'd and rebuildable, so v<5 entries are dropped and
+    // refetched rather than converted through the adapter on read.
+    if (
+        oldVersion >= FIRST_SCHEMA_VERSION &&
+        oldVersion < POSTS_CACHE_CANONICAL_VERSION &&
+        db.objectStoreNames.contains('postsCache')
+    ) {
+        tx.objectStore('postsCache').clear();
+    }
 }
 
 function ensureCore(db: import('idb').IDBPDatabase<EightballDB>): void {
@@ -79,5 +105,8 @@ function ensureAccounts(db: import('idb').IDBPDatabase<EightballDB>): void {
     }
     if (!db.objectStoreNames.contains('registry')) {
         db.createObjectStore('registry', { keyPath: 'key' });
+    }
+    if (!db.objectStoreNames.contains('oauthApps')) {
+        db.createObjectStore('oauthApps', { keyPath: 'key' });
     }
 }

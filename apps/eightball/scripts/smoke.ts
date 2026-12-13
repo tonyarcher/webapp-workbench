@@ -7,6 +7,8 @@ import {
     runNsfwFilterTests,
     runRegistryTests,
     runRouterTests,
+    runCapabilityMatrixTests,
+    runCanonicalItemTests,
     runSortsTests,
     runUrlSafetyTests,
 } from './smoke-client';
@@ -21,6 +23,12 @@ import {
 import { runEmbedProviderTests, runPostMediaTests, runYoutubeEmbedTests } from './smoke-media';
 import { runPiefedTests } from './smoke-piefed-api';
 import { runProbeTests } from './probe/smoke-probe';
+import { runMastodonTests } from './probe/smoke-mastodon';
+import { runWorkbenchAuthTests } from './probe/smoke-workbench-auth';
+import { runCompanionTests } from './probe/smoke-companion';
+import { runWireTests } from './probe/smoke-wire';
+import { runSwUpdateTests } from './probe/smoke-sw-updates';
+import { runSwTests } from './probe/smoke-sw';
 
 runInstanceUrlTests();
 
@@ -32,6 +40,18 @@ void (async () => {
     await runPiefedTests();
 
     await runProbeTests();
+
+    await runMastodonTests();
+
+    await runWorkbenchAuthTests();
+
+    await runCompanionTests();
+
+    runWireTests();
+
+    await runSwUpdateTests();
+
+    await runSwTests();
 
     await runCommunityByIdTests();
 
@@ -60,6 +80,10 @@ void (async () => {
     await runCommunityNsfwTests();
 
     runSortsTests();
+
+    runCapabilityMatrixTests();
+
+    runCanonicalItemTests();
 
     console.log('smoke.ts: all assertions passed');
 })().catch((e) => {
