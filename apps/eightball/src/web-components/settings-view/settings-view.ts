@@ -182,6 +182,7 @@ export class SettingsView extends VanillaElement {
 
     /** Applies a full weights set (preset tap): persists and moves every slider. */
     private applyWireWeights(weights: WireWeights, presetLabel: HTMLSpanElement): void {
+        this._settings = { ...this._settings, wireWeights: weights };
         setWireWeights(weights);
         presetLabel.textContent = wirePresetName(weights);
         for (const [key, input] of this.wireSliders) {
@@ -343,6 +344,9 @@ export class SettingsView extends VanillaElement {
                 const next = { ...resolveWireWeights(this._settings.wireWeights), [def.key]: Number(input.value) };
                 value.textContent = input.value;
                 presetLabel.textContent = wirePresetName(next);
+                // Adopt locally first so the next render's control sync sees
+                // the user's edit instead of overwriting it with stale props.
+                this._settings = { ...this._settings, wireWeights: next };
                 setWireWeights(next);
             });
             this.wireSliders.set(def.key, input);

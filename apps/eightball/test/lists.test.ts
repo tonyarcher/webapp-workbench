@@ -4,10 +4,11 @@ import '../src/web-components/post-list/post-list';
 import '../src/web-components/community-list/community-list';
 import { queryClient } from '../src/query/query-client';
 import { InfiniteQueryController } from '../src/query/query';
-import { communitiesKey, postsKey } from '../src/query/query-keys';
+import { communityPostsKey, communitiesKey, postsKey } from '../src/query/query-keys';
 import { community, post, settle, shadow, shadowAll } from './helpers';
 
 const MAX_RENDER_ATTEMPTS = 20;
+const COMMUNITY_ID = 7;
 const POLL_INTERVAL_MS = 25;
 const RENDER_WAIT_MS = 30;
 const CALLS_AFTER_AUTO_LIMIT = 4;
@@ -95,6 +96,55 @@ describe('eb-post-list', () => {
         expect(shadowAll(list, 'eb-post-card').length).to.be.greaterThan(0);
         expect(shadow(list, '.list-more')).to.exist;
         list.remove();
+    });
+
+    it('renders the empty state for an empty community feed and resets on param change', async () => {
+        const list = document.createElement('eb-post-list') as any;
+        list.instance = 'example.com';
+        list.feedType = 'All';
+        list.sort = 'Hot';
+        list.software = 'lemmy';
+        list.nsfwFilter = 'Include';
+        list.communityId = COMMUNITY_ID;
+        queryClient.setQueryData(
+            communityPostsKey('example.com', COMMUNITY_ID, 'Hot', 'Include', 'lemmy', ''),
+            { pages: [{ items: [], page: 1, rawCount: 0 }], pageParams: [1] },
+            { updatedAt: Date.now() },
+        );
+        document.body.appendChild(list);
+        await settle();
+        await settle();
+        expect(shadow(list, '.list-state')?.textContent).to.contain('Nothing here yet');
+
+        queryClient.setQueryData(
+            communityPostsKey('example.com', COMMUNITY_ID, 'Hot', 'Include', 'lemmy', ''),
+            {
+                pages: [{ items: [post(1), post(2)], page: 1, rawCount: 0 }],
+                pageParams: [1],
+            },
+            { updatedAt: Date.now() },
+        );
+        await settle();
+        expect(shadowAll(list, 'eb-post-card').length).to.equal(2);
+        expect(shadow(list, '.end-hint')?.textContent).to.contain('caught up');
+
+        queryClient.setQueryData(
+            communityPostsKey('example.com', COMMUNITY_ID, 'Hot', 'Include', 'lemmy', ''),
+            {
+                pages: [{ items: [post(1)], page: 1, rawCount: 0 }],
+                pageParams: [1],
+            },
+            { updatedAt: Date.now() },
+        );
+        await settle();
+        expect(shadowAll(list, 'eb-post-card').length).to.equal(1);
+
+        list.sort = 'New';
+        await settle();
+        list.remove();
+        queryClient.removeQueries({
+            predicate: (query) => query.queryKey[0] === 'communityPosts',
+        });
     });
 });
 
