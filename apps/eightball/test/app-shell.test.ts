@@ -3,7 +3,7 @@ import { expect } from '@esm-bundle/chai';
 import '../src/web-components/app-shell/app-shell';
 import { settle, shadow, shadowAll } from './helpers';
 
-const EXPECTED_NAV_LINK_COUNT = 3;
+const EXPECTED_NAV_LINK_COUNT = 4;
 
 describe('eb-app-shell', () => {
     it('renders the shell skeleton before settings load', async () => {

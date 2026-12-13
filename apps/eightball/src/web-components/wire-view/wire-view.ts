@@ -1,0 +1,393 @@
+import { VanillaElement, append, element as make } from '../vanilla-element';
+import { fetchPostPage } from '../../query/query-fetch';
+import type { FilteredPostPage } from '../../query/query-fetch';
+import { chipsOf, pollOf } from '../../services/scroll-item';
+import { condenseItem, dealWireHand } from '../../services/canonical/wire';
+import { compactNumber, timeAgo } from '../../services/format';
+import { safeUrl } from '../../services/url';
+import type { CanonicalItem, NsfwFilter, PostFeedType, PostSort, Software } from '../../types';
+import styles from './wire-view.css?inline';
+
+const POOL_PAGES = 2;
+const PULL_THRESHOLD_PX = 72;
+const SPIN_DURATION_MS = 550;
+const SPIN_TICK_MS = 70;
+const PERCENT = 100;
+const SPIN_AVATAR_COUNT = 5;
+
+export type WireFetchPage = (pageParam: number | string) => Promise<FilteredPostPage>;
+
+interface WireParams {
+    instance: string;
+    feedType: PostFeedType;
+    sort: PostSort;
+    software: Software;
+    nsfwFilter: NsfwFilter;
+    auth: string;
+}
+
+export class WireView extends VanillaElement {
+    static override styles = { cssText: styles };
+
+    private _instance = '';
+    private _feedType: PostFeedType = 'All';
+    private _sort: PostSort = 'Hot';
+    private _software: Software = 'lemmy';
+    private _nsfwFilter: NsfwFilter = 'Include';
+    private _auth = '';
+    /** Test seam: page fetcher (defaults to the posts query fetcher). */
+    fetchPage: WireFetchPage | null = null;
+
+    private pool: CanonicalItem[] = [];
+    private hand: CanonicalItem[] = [];
+    private expandedId: string | null = null;
+    private dealing = false;
+    private spinIndex = 0;
+    private spinTimer: ReturnType<typeof setInterval> | null = null;
+    private error = '';
+    private loadedKey = '';
+    private pullStartY: number | null = null;
+
+    private rendered = false;
+    private root!: HTMLDivElement;
+    private listEl!: HTMLDivElement;
+
+    private paramsKey(): string {
+        return [this._instance, this._feedType, this._sort, this._software, this._nsfwFilter, this._auth].join('|');
+    }
+
+    get instance(): string {
+        return this._instance;
+    }
+    set instance(next: string) {
+        if (this._instance === next) return;
+        const old = this._instance;
+        this._instance = next;
+        this.requestUpdate('instance', old);
+    }
+    get feedType(): PostFeedType {
+        return this._feedType;
+    }
+    set feedType(next: PostFeedType) {
+        if (this._feedType === next) return;
+        const old = this._feedType;
+        this._feedType = next;
+        this.requestUpdate('feedType', old);
+    }
+    get sort(): PostSort {
+        return this._sort;
+    }
+    set sort(next: PostSort) {
+        if (this._sort === next) return;
+        const old = this._sort;
+        this._sort = next;
+        this.requestUpdate('sort', old);
+    }
+    get software(): Software {
+        return this._software;
+    }
+    set software(next: Software) {
+        if (this._software === next) return;
+        const old = this._software;
+        this._software = next;
+        this.requestUpdate('software', old);
+    }
+    get nsfwFilter(): NsfwFilter {
+        return this._nsfwFilter;
+    }
+    set nsfwFilter(next: NsfwFilter) {
+        if (this._nsfwFilter === next) return;
+        const old = this._nsfwFilter;
+        this._nsfwFilter = next;
+        this.requestUpdate('nsfwFilter', old);
+    }
+    get auth(): string {
+        return this._auth;
+    }
+    set auth(next: string) {
+        if (this._auth === next) return;
+        const old = this._auth;
+        this._auth = next;
+        this.requestUpdate('auth', old);
+    }
+
+    override disconnectedCallback(): void {
+        super.disconnectedCallback();
+        this.stopSpin();
+        this.pullStartY = null;
+    }
+
+    private fetchPageWithParams(snapshot: WireParams, pageParam: number | string): Promise<FilteredPostPage> {
+        if (this.fetchPage) return this.fetchPage(pageParam);
+        return fetchPostPage(snapshot, pageParam);
+    }
+
+    private snapshotParams(): WireParams {
+        const snapshot: WireParams = {
+            instance: this._instance,
+            feedType: this._feedType,
+            sort: this._sort,
+            software: this._software,
+            nsfwFilter: this._nsfwFilter,
+            auth: this._auth,
+        };
+        return snapshot;
+    }
+
+    private snapshotKey(snapshot: WireParams): string {
+        return [
+            snapshot.instance,
+            snapshot.feedType,
+            snapshot.sort,
+            snapshot.software,
+            snapshot.nsfwFilter,
+            snapshot.auth,
+        ].join('|');
+    }
+
+    private async loadPool(snapshot: WireParams): Promise<void> {
+        const seen = new Set<string>();
+        const merged: CanonicalItem[] = [];
+        for (let page = 1; page <= POOL_PAGES; page++) {
+            const result = await this.fetchPageWithParams(snapshot, page);
+            for (const item of result.items) {
+                if (!seen.has(item.canonicalId)) {
+                    seen.add(item.canonicalId);
+                    merged.push(item);
+                }
+            }
+            if (result.items.length === 0) break;
+        }
+        this.pool = merged;
+        this.loadedKey = this.snapshotKey(snapshot);
+    }
+
+    private prefersReducedMotion(): boolean {
+        return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    private stopSpin(): void {
+        if (this.spinTimer) {
+            clearInterval(this.spinTimer);
+            this.spinTimer = null;
+        }
+    }
+
+    /** Deals a fresh hand; refetches the pool first. Called by Pull, pull-down, and the Wire nav re-tap. */
+    async dealNewHand(): Promise<void> {
+        if (this.dealing) return;
+        this.dealing = true;
+        this.error = '';
+        this.requestUpdate('dealing', false);
+        const spin = !this.prefersReducedMotion() && this.pool.length > 0;
+        if (spin) {
+            this.spinTimer = setInterval(() => {
+                this.spinIndex++;
+                this.requestUpdate('spin', this.spinIndex);
+            }, SPIN_TICK_MS);
+        }
+        const snapshot = this.snapshotParams();
+        try {
+            await this.loadPool(snapshot);
+            if (spin) await new Promise<void>((resolve) => setTimeout(resolve, SPIN_DURATION_MS));
+            this.hand = dealWireHand(this.pool, Date.now());
+            this.expandedId = null;
+        } catch (e) {
+            this.error = e instanceof Error ? e.message : String(e);
+            // Mark the attempted snapshot consumed so render does not retry
+            // in a loop; the Pull button remains the manual retry. If the
+            // live params moved on meanwhile, the key mismatch re-deals.
+            this.loadedKey = this.snapshotKey(snapshot);
+        } finally {
+            this.stopSpin();
+            this.dealing = false;
+            this.requestUpdate('dealt', null);
+        }
+    }
+
+    private readonly onPullClick = (): void => {
+        void this.dealNewHand();
+    };
+
+    private readonly onPointerDown = (event: PointerEvent): void => {
+        // Pull-to-refresh is a touch gesture: mouse drags use the Pull
+        // button, interactive targets keep their own clicks, and a pull
+        // only arms at the top of the page (never mid-scroll).
+        if (event.pointerType === 'mouse') return;
+        if (typeof window !== 'undefined' && window.scrollY > 0) return;
+        const target = event.target instanceof Element ? event.target : (event.target as Node | null)?.parentElement;
+        if (target?.closest?.('button, a, input, select')) return;
+        this.pullStartY = event.clientY;
+    };
+
+    private readonly onPointerMove = (event: PointerEvent): void => {
+        if (this.pullStartY === null || this.dealing) return;
+        if (event.clientY - this.pullStartY > PULL_THRESHOLD_PX) {
+            this.pullStartY = null;
+            void this.dealNewHand();
+        }
+    };
+
+    private readonly onPointerUp = (): void => {
+        this.pullStartY = null;
+    };
+
+    private handleLabel(item: CanonicalItem): string {
+        if (item.software === 'mastodon') return `@${item.author.address || item.author.name}`;
+        return `@${item.author.name}@${item.instanceHost}`;
+    }
+
+    private avatarFor(item: CanonicalItem): HTMLElement {
+        const url = safeUrl(item.author.avatarUrl);
+        if (url) {
+            const img = make('img', 'wire-avatar');
+            img.src = url;
+            img.alt = '';
+            img.loading = 'lazy';
+            img.referrerPolicy = 'no-referrer';
+            return img;
+        }
+        const initial = (item.author.displayName ?? item.author.name).slice(0, 1).toUpperCase();
+        return make('span', 'wire-avatar wire-avatar-initial', initial);
+    }
+
+    private renderSpin(): HTMLElement {
+        const row = make('div', 'wire-spin');
+        row.setAttribute('aria-hidden', 'true');
+        for (let i = 0; i < SPIN_AVATAR_COUNT; i++) {
+            const item = this.pool[(this.spinIndex + i) % Math.max(1, this.pool.length)];
+            row.appendChild(item ? this.avatarFor(item) : make('span', 'wire-avatar wire-avatar-initial', '?'));
+        }
+        return row;
+    }
+
+    private renderExpanded(item: CanonicalItem): HTMLElement {
+        const wrap = make('div', 'wire-expanded');
+        if (item.bodyText) append(wrap, make('p', 'wire-full-body', item.bodyText));
+        for (const ref of item.media) {
+            if (ref.kind !== 'image') continue;
+            const url = safeUrl(ref.url);
+            if (!url) continue;
+            const img = make('img', 'wire-full-media');
+            img.src = url;
+            img.alt = ref.altText ?? '';
+            img.loading = 'lazy';
+            img.referrerPolicy = 'no-referrer';
+            wrap.appendChild(img);
+        }
+        const poll = pollOf(item);
+        if (poll) {
+            const total = poll.options.reduce((sum, option) => sum + option.votes, 0);
+            const pollEl = make('div', 'wire-poll');
+            pollEl.setAttribute('role', 'group');
+            pollEl.setAttribute('aria-label', 'Poll results');
+            poll.options.forEach((option, index) => {
+                const percent = total > 0 ? Math.round((option.votes / total) * PERCENT) : 0;
+                const voted = poll.votedIndices.includes(index);
+                append(pollEl, make('div', 'wire-poll-row', `${voted ? '✓ ' : ''}${option.title} — ${percent}%`));
+            });
+            append(pollEl, make('p', 'wire-poll-total', `${total} votes`));
+            wrap.appendChild(pollEl);
+        }
+        const chips = chipsOf(item);
+        if (chips.length > 0) {
+            const row = make('div', 'wire-chips');
+            for (const chip of chips) {
+                const url = safeUrl(chip.url);
+                if (!url) {
+                    row.appendChild(make('span', 'wire-chip', chip.label));
+                    continue;
+                }
+                const anchor = make('a', 'wire-chip', chip.label);
+                anchor.href = url;
+                anchor.target = '_blank';
+                anchor.rel = 'noopener noreferrer';
+                row.appendChild(anchor);
+            }
+            wrap.appendChild(row);
+        }
+        const original = safeUrl(item.canonicalUrl);
+        if (original) {
+            const anchor = make('a', 'wire-original', 'Open original ↗');
+            anchor.href = original;
+            anchor.target = '_blank';
+            anchor.rel = 'noopener noreferrer';
+            wrap.appendChild(anchor);
+        }
+        return wrap;
+    }
+
+    private renderCard(item: CanonicalItem): HTMLElement {
+        const card = make('article', 'wire-card');
+        const head = make('div', 'wire-card-head');
+        const who = make('div', 'wire-who');
+        append(
+            who,
+            make('span', 'wire-name', item.author.displayName ?? item.author.name),
+            make('span', 'wire-handle', this.handleLabel(item)),
+            make('span', 'wire-time', timeAgo(item.publishedAt)),
+        );
+        head.append(this.avatarFor(item), who);
+        const text = make('p', 'wire-text', condenseItem(item));
+        const foot = make('div', 'wire-card-foot');
+        const stats = `${compactNumber(item.counts.upvotes ?? item.counts.favourites ?? 0)} · ${compactNumber(item.counts.replies ?? 0)} comments`;
+        append(foot, make('span', 'wire-stats', stats));
+        const expanded = this.expandedId === item.canonicalId;
+        const toggle = make('button', 'wire-expand', expanded ? 'Show less' : 'Expand');
+        toggle.type = 'button';
+        toggle.setAttribute('aria-expanded', String(expanded));
+        toggle.addEventListener('click', () => {
+            this.expandedId = expanded ? null : item.canonicalId;
+            this.requestUpdate('expanded', item.canonicalId);
+        });
+        foot.appendChild(toggle);
+        card.append(head, text, foot);
+        if (expanded) card.appendChild(this.renderExpanded(item));
+        return card;
+    }
+
+    override render(): void {
+        if (!this.rendered) {
+            this.root = make('div', 'wire-page');
+            const header = make('div', 'wire-header');
+            const title = make('h2', 'wire-title', 'The Wire');
+            const pull = make('button', 'wire-pull', 'Pull');
+            pull.type = 'button';
+            pull.addEventListener('click', this.onPullClick);
+            append(header, title, pull);
+            this.listEl = make('div', 'wire-list');
+            this.root.append(header, this.listEl);
+            this.root.addEventListener('pointerdown', this.onPointerDown);
+            this.root.addEventListener('pointermove', this.onPointerMove);
+            this.root.addEventListener('pointerup', this.onPointerUp);
+            this.root.addEventListener('pointercancel', this.onPointerUp);
+            this.setContent(this.root);
+            this.rendered = true;
+        }
+        if (this.loadedKey !== this.paramsKey() && !this.dealing && this._instance) {
+            void this.dealNewHand();
+            return;
+        }
+        this.listEl.replaceChildren();
+        if (this.dealing) {
+            this.listEl.setAttribute('aria-busy', 'true');
+            if (this.pool.length > 0) this.listEl.appendChild(this.renderSpin());
+        } else {
+            this.listEl.removeAttribute('aria-busy');
+            if (this.error) {
+                this.listEl.appendChild(make('p', 'wire-error', this.error));
+            } else if (this.hand.length === 0 && this.loadedKey === this.paramsKey()) {
+                this.listEl.appendChild(make('p', 'wire-empty', 'No dispatches to deal yet. Pull to try again.'));
+            }
+            for (const item of this.hand) this.listEl.appendChild(this.renderCard(item));
+        }
+    }
+}
+
+customElements.define('eb-wire-view', WireView);
+
+declare global {
+    interface HTMLElementTagNameMap {
+        'eb-wire-view': WireView;
+    }
+}

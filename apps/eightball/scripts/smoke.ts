@@ -26,6 +26,7 @@ import { runProbeTests } from './probe/smoke-probe';
 import { runMastodonTests } from './probe/smoke-mastodon';
 import { runWorkbenchAuthTests } from './probe/smoke-workbench-auth';
 import { runCompanionTests } from './probe/smoke-companion';
+import { runWireTests } from './probe/smoke-wire';
 
 runInstanceUrlTests();
 
@@ -43,6 +44,8 @@ void (async () => {
     await runWorkbenchAuthTests();
 
     await runCompanionTests();
+
+    runWireTests();
 
     await runCommunityByIdTests();
 

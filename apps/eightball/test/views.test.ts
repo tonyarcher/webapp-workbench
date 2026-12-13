@@ -1,14 +1,20 @@
 import './setup';
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/account-button/account-button';
+import '../src/web-components/wire-view/wire-view';
 import '../src/web-components/settings-view/settings-view';
 import '../src/web-components/community-view/community-view';
 import '../src/web-components/scroll-feed/scroll-feed';
 import type { Settings } from '../src/types';
-import { cleanup, settle, shadow, shadowAll } from './helpers';
+import { fromMastodonStatus } from '../src/services/canonical/canonical-item';
+import { cleanup, post, settle, shadow, shadowAll } from './helpers';
 
 const EXPECTED_SECTION_COUNT = 4;
 const COMMUNITY_ID = 7;
+const THIRD_POST_ID = 3;
+const HAND_MAX = 9;
+const MAX_DISPATCH_LENGTH = 140;
+const SPIN_WAIT_MS = 700;
 
 const settings: Settings = {
     instance: 'example.com',
@@ -230,6 +236,133 @@ describe('eb-scroll-feed', () => {
         view.sort = 'New';
         await settle();
         expect(shadow(view, 'vsc-scroll-viewport')).to.equal(viewport);
+        view.remove();
+    });
+});
+
+describe('eb-wire-view', () => {
+    afterEach(cleanup);
+
+    it('deals condensed cards and expands them in place', async () => {
+        const view = document.createElement('eb-wire-view') as any;
+        let fetches = 0;
+        view.fetchPage = async () => {
+            fetches++;
+            return {
+                items: [
+                    post(1, { body: 'A longer body for the first dispatch.' }),
+                    post(2, { body: 'Second dispatch body.' }),
+                    post(THIRD_POST_ID, { name: 'Third dispatch here', body: 'Third dispatch body.' }),
+                ],
+                page: 1,
+                rawCount: 3,
+                nextCursor: null,
+            };
+        };
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        view.feedType = 'All';
+        view.sort = 'Hot';
+        view.nsfwFilter = 'Include';
+        view.auth = '';
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+
+        const cards = shadowAll(view, '.wire-card');
+        expect(cards.length).to.be.greaterThan(0);
+        expect(cards.length).to.be.lessThanOrEqual(HAND_MAX);
+        const firstText = shadow(view, '.wire-text')?.textContent ?? '';
+        expect(firstText.length).to.be.lessThanOrEqual(MAX_DISPATCH_LENGTH);
+
+        const toggle = shadow(view, '.wire-expand') as HTMLButtonElement;
+        expect(toggle.getAttribute('aria-expanded')).to.equal('false');
+        toggle.click();
+        await settle();
+        expect(shadow(view, '.wire-full-body')).to.exist;
+        expect(shadow(view, '.wire-original')).to.exist;
+
+        const fetchesBefore = fetches;
+        (shadow(view, '.wire-pull') as HTMLButtonElement).click();
+        await settle();
+        expect(fetches).to.be.greaterThan(fetchesBefore);
+        await new Promise<void>((resolve) => setTimeout(resolve, SPIN_WAIT_MS));
+        await settle();
+        expect(shadowAll(view, '.wire-card').length).to.be.greaterThan(0);
+
+        // Pull-down gesture on the page deals another hand.
+        const fetchesBeforeStretch = fetches;
+        const page = shadow(view, '.wire-page') as HTMLElement;
+        page.dispatchEvent(new PointerEvent('pointerdown', { clientY: 100, bubbles: true }));
+        page.dispatchEvent(new PointerEvent('pointermove', { clientY: 220, bubbles: true }));
+        await new Promise<void>((resolve) => setTimeout(resolve, SPIN_WAIT_MS));
+        await settle();
+        expect(fetches).to.be.greaterThan(fetchesBeforeStretch);
+        view.remove();
+    });
+
+    it('expands rich Mastodon items with media, poll, and chips', async () => {
+        const view = document.createElement('eb-wire-view') as any;
+        view.fetchPage = async () => ({
+            items: [
+                fromMastodonStatus(
+                    {
+                        id: '9',
+                        content: '<p>rich dispatch</p>',
+                        created_at: '2026-11-29T10:00:00Z',
+                        favourites_count: 9999,
+                        account: {
+                            username: 'alice',
+                            acct: 'alice@mast.example',
+                            url: 'https://mast.example/@alice',
+                            avatar: 'https://mast.example/alice.png',
+                        },
+                        media_attachments: [{ type: 'image', url: 'https://mast.example/cat.png' }],
+                        mentions: [{ acct: 'bob@mast.example', url: 'https://mast.example/@bob' }],
+                        poll: { options: [{ title: 'Yes', votes_count: 3 }], multiple: false, own_votes: [] },
+                    } as never,
+                    'mast.example',
+                ),
+            ],
+            page: 1,
+            rawCount: 1,
+            nextCursor: null,
+        });
+        view.instance = 'mast.example';
+        view.software = 'mastodon';
+        view.feedType = 'All';
+        view.sort = 'Hot';
+        view.nsfwFilter = 'Include';
+        view.auth = '';
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+
+        expect(shadow(view, '.wire-handle')?.textContent).to.equal('@alice@mast.example');
+        (shadow(view, '.wire-expand') as HTMLButtonElement).click();
+        await settle();
+        expect(shadow(view, '.wire-full-media')).to.exist;
+        expect(shadow(view, '.wire-poll-row')).to.exist;
+        expect(shadow(view, '.wire-chip')).to.exist;
+        view.remove();
+    });
+
+    it('shows its error and empty states without dealing', async () => {
+        const view = document.createElement('eb-wire-view') as any;
+        view.fetchPage = async () => {
+            throw new Error('companion unreachable');
+        };
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        expect(shadow(view, '.wire-error')?.textContent).to.contain('companion unreachable');
+        view.fetchPage = async () => ({ items: [], page: 1, rawCount: 0, nextCursor: null });
+        (shadow(view, '.wire-pull') as HTMLButtonElement).click();
+        await settle();
+        await settle();
+        expect(shadow(view, '.wire-empty')).to.exist;
         view.remove();
     });
 });

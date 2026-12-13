@@ -1,0 +1,152 @@
+// Wire dealer smoke (W1): condensation cap, adjacency, seed determinism,
+// hand bounds, and the relation-chain arc. Run via `tsx scripts/smoke.ts`.
+import { condenseItem, dealWireHand, itemsRelated } from '../../src/services/canonical/wire';
+import { fromLemmyPost, fromMastodonStatus } from '../../src/services/canonical/canonical-item';
+import { parseView, viewToPath } from '../../src/router';
+import { assert } from '../smoke-helpers';
+import { makePost } from '../smoke-helpers';
+import type { CanonicalItem } from '../../src/types';
+
+const HAND_MIN = 5;
+const HAND_MAX = 9;
+const MAX_CONDENSED = 140;
+
+function lemmyItem(overrides: Parameters<typeof makePost>[0], host = 'lemmy.ml'): CanonicalItem {
+    return fromLemmyPost(makePost(overrides), 'lemmy', host);
+}
+
+function mastodonItem(overrides: Record<string, unknown>): CanonicalItem {
+    const status = {
+        id: '1',
+        content: '<p>hello</p>',
+        created_at: '2026-01-01T00:00:00Z',
+        account: { username: 'alice', acct: 'alice@mast.example', url: 'https://mast.example/@alice' },
+        ...overrides,
+    };
+    return fromMastodonStatus(status as never, 'mast.example');
+}
+
+export function runWireTests(): void {
+    // routing
+    assert(parseView('/wire').kind === 'wire', 'wire route parses');
+    assert(viewToPath({ kind: 'wire' }) === '/wire', 'wire view path round-trips');
+
+    // condensation: short title passthrough, long title trimmed at word boundary
+    const short = lemmyItem({ name: 'Local man is fishing' });
+    assert(condenseItem(short) === 'Local man is fishing', 'short title passes through');
+    const LONG_TITLE_REPEATS = 40;
+    const longTitle = `${'word '.repeat(LONG_TITLE_REPEATS)}end`;
+    const long = lemmyItem({ name: longTitle });
+    const condensed = condenseItem(long);
+    assert(condensed.length <= MAX_CONDENSED, 'long title condensed to the cap');
+    assert(condensed.endsWith('…'), 'condensed overflow ends with ellipsis');
+    assert(!condensed.slice(0, -1).endsWith(' '), 'condensed trim lands on a word boundary');
+    const mastodon = mastodonItem({ content: '<p>First sentence here. Second one follows.</p>' });
+    assert(condenseItem(mastodon) === 'First sentence here.', 'mastodon condenses to the first sentence');
+
+    // URLs never split the line at their dots
+    const withUrl = mastodonItem({
+        content: '<p>Read https://example.com/long/path/story today. It explains everything.</p>',
+    });
+    assert(
+        condenseItem(withUrl) === 'Read https://example.com/long/path/story today.',
+        'condense keeps URL-containing first sentence whole',
+    );
+    const mediaOnly = mastodonItem({
+        content: '<p></p>',
+        media_attachments: [{ type: 'image', url: 'https://mast.example/cat.png' }],
+    });
+    assert(condenseItem(mediaOnly) === 'Media post', 'media-only status still condenses to a dispatch');
+
+    // relation-chain fixture: fishing -> expensive eating out -> cook at home
+    const hook = lemmyItem({
+        name: 'Local man is fishing at dawn',
+        score: 900,
+        creatorName: 'fisher',
+        creatorActorId: 'https://lemmy.ml/u/fisher',
+        communityId: 1,
+        communityName: 'outdoors',
+        communityTitle: 'Outdoors',
+        communityActorId: 'https://lemmy.ml/c/outdoors',
+        postUrl: 'https://lemmy.ml/post/1',
+    });
+    const counter = lemmyItem({
+        name: 'Eating out is expensive now #FoodPrices',
+        score: 800,
+        creatorName: 'cook',
+        creatorActorId: 'https://lemmy.ml/u/cook',
+        communityId: 1,
+        communityName: 'outdoors',
+        communityTitle: 'Outdoors',
+        communityActorId: 'https://lemmy.ml/c/outdoors',
+        postUrl: 'https://lemmy.ml/post/2',
+    });
+    const reaction = mastodonItem({
+        id: 'm3',
+        content: '<p>@fisher@mast.example said #FoodPrices bite</p>',
+        mentions: [{ acct: 'fisher@mast.example', url: 'https://mast.example/@fisher' }],
+        tags: [{ name: 'FoodPrices' }],
+    });
+    const evidence = lemmyItem({
+        name: 'Chicken at 4.20 a kilo this week',
+        score: 500,
+        creatorName: 'market',
+        creatorActorId: 'https://lemmy.ml/u/market',
+        communityId: 2,
+        communityName: 'food',
+        communityTitle: 'Food',
+        communityActorId: 'https://lemmy.ml/c/food',
+        postUrl: 'https://lemmy.ml/post/4',
+        body: 'Chicken is 4.20 a kilo, down from 6. Eating out is expensive; cook instead. #FoodPrices',
+    });
+    const fillerA = lemmyItem({
+        name: 'Weather turns cold tonight',
+        score: 100,
+        creatorName: 'wx',
+        creatorActorId: 'https://lemmy.ml/u/wx',
+        postUrl: 'https://lemmy.ml/post/5',
+    });
+    const fillerB = mastodonItem({
+        id: 'm6',
+        content: '<p>trains are late again</p>',
+        account: { username: 'rail', acct: 'rail@mast.example', url: 'https://mast.example/@rail' },
+    });
+    const fillerC = lemmyItem({
+        name: 'Go make a chicken dinner',
+        score: 50,
+        creatorName: 'cook',
+        creatorActorId: 'https://lemmy.ml/u/cook',
+        postUrl: 'https://lemmy.ml/post/7',
+        body: 'Go make a chicken dinner tonight. It feeds four for the price of one takeout.',
+    });
+    const pool = [fillerA, evidence, fillerC, hook, reaction, fillerB, counter];
+
+    assert(itemsRelated(hook, counter), 'same-group items are related');
+    assert(itemsRelated(counter, reaction), 'hashtag-linked items are related');
+
+    const DEAL_SEED = 42;
+    const hand = dealWireHand(pool, DEAL_SEED);
+    assert(hand.length >= HAND_MIN && hand.length <= HAND_MAX, 'hand size within bounds');
+    assert(new Set(hand.map((item) => item.canonicalId)).size === hand.length, 'no repeats in hand');
+    for (let i = 1; i < hand.length; i++) {
+        const prev = hand[i - 1]!;
+        const authorDeduped =
+            (prev.author.address || prev.author.name) !== (hand[i]!.author.address || hand[i]!.author.name);
+        assert(authorDeduped, `no adjacent same-author at position ${i}`);
+    }
+    assert(
+        hand.every((item) => condenseItem(item).length <= MAX_CONDENSED),
+        'every dispatch within cap',
+    );
+    assert(hand[0]?.canonicalId === hook.canonicalId, 'highest-engagement item hooks');
+    const second = hand[1];
+    assert(second !== undefined && itemsRelated(second, hook), 'counter relates to the hook');
+
+    // determinism: same seed, same hand; different pool order does not matter for the hook pick
+    const again = dealWireHand(pool, DEAL_SEED);
+    assert(
+        again.map((item) => item.canonicalId).join(',') === hand.map((item) => item.canonicalId).join(','),
+        'same seed deals the same hand',
+    );
+    assert(dealWireHand([], 1).length === 0, 'empty pool deals empty hand');
+}

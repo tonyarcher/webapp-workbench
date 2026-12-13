@@ -28,6 +28,7 @@ import '../community-view/community-view';
 import '../post-list/post-list';
 import '../scroll-feed/scroll-feed';
 import '../settings-view/settings-view';
+import '../wire-view/wire-view';
 import styles from './app-shell.css?inline';
 
 type Props = Record<string, unknown>;
@@ -252,6 +253,10 @@ export class AppShell extends VanillaElement {
                     const view = this.child(tag, `feed:${tag}`);
                     this.patch(view, { ...common, feedType: this.clampFeedType(settings.feedType) });
                     child = view;
+                } else if (this.view.kind === 'wire') {
+                    const view = this.child('eb-wire-view', 'wire');
+                    this.patch(view, { ...common, feedType: this.clampFeedType(settings.feedType) });
+                    child = view;
                 } else if (this.view.kind === 'communities') {
                     const view = this.child('eb-community-list', 'communities');
                     this.patch(view, {
@@ -297,7 +302,17 @@ export class AppShell extends VanillaElement {
 
     private nav(title: string, kind: View['kind']): HTMLButtonElement {
         const button = make('button', this.view.kind === kind ? 'nav-link active' : 'nav-link', title);
-        button.addEventListener('click', () => navigate({ kind } as View));
+        button.addEventListener('click', () => {
+            // Re-tapping Wire/Home while on the Wire deals a fresh hand.
+            if (kind === 'wire' && this.view.kind === 'wire') {
+                const wire = this.viewChildren.get('wire') as unknown as
+                    | { dealNewHand?: () => Promise<void> }
+                    | undefined;
+                void wire?.dealNewHand?.();
+                return;
+            }
+            navigate({ kind } as View);
+        });
         return button;
     }
 
@@ -325,6 +340,7 @@ export class AppShell extends VanillaElement {
         this.navBar.replaceChildren(
             make('span', 'brand', 'Lemmy Scroll'),
             this.nav('Feed', 'feed'),
+            this.nav('Wire', 'wire'),
             this.nav('Communities', 'communities'),
             this.nav('Settings', 'settings'),
         );
