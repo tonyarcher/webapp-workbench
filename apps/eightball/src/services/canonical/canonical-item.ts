@@ -52,6 +52,22 @@ const NAMED_ENTITIES: Record<string, string> = {
     '&rdquo;': '”',
 };
 
+/** Index of the '>' closing the tag at `open`, skipping quoted attribute values. */
+function tagCloseIndex(html: string, open: number): number {
+    let quote = '';
+    for (let i = open + 1; i < html.length; i++) {
+        const ch = html[i] ?? '';
+        if (quote) {
+            if (ch === quote) quote = '';
+        } else if (ch === '"' || ch === "'") {
+            quote = ch;
+        } else if (ch === '>') {
+            return i;
+        }
+    }
+    return -1;
+}
+
 /**
  * Drop markup by scanning, not by pattern replacement: walk the source,
  * skip each tag (and script/style bodies whole), and emit a space at
@@ -68,7 +84,7 @@ function stripTagsByScan(html: string): string {
             break;
         }
         out += html.slice(index, open);
-        const close = html.indexOf('>', open);
+        const close = tagCloseIndex(html, open);
         if (close === -1) {
             out += html.slice(open);
             break;
