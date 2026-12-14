@@ -51,7 +51,11 @@ function stripHtmlText(html: string): string {
         const codePoint = Number.parseInt(code, DECIMAL_RADIX);
         return codePoint >= 0 && codePoint <= MAX_CODE_POINT ? String.fromCodePoint(codePoint) : match;
     });
-    return stripped.replace(/\s+/g, ' ').trim();
+    // Entity decoding can re-form markup (&lt;script&gt; -> <script>). Strip
+    // tags once more so the plain-text projection can never carry markup,
+    // even though every current sink renders bodyText as a text node.
+    const destripped = stripped.replace(HTML_TAG_PATTERN, '');
+    return destripped.replace(/\s+/g, ' ').trim();
 }
 
 /**
