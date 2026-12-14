@@ -18,7 +18,7 @@ import type {
 
 const HTML_TAG_PATTERN = /<[^>]*>/g;
 const HTML_SPACING_PATTERN = /<br\s*\/?>|<\/(?:p|div|li|tr|h[1-6])>/gi;
-const HTML_NUMERIC_ENTITY_PATTERN = /&#(\d+);/g;
+const ENTITY_PATTERN = /&(#?\d+|[a-zA-Z][a-zA-Z0-9]+);/g;
 const DECIMAL_RADIX = 10;
 const FALLBACK_TITLE_MAX_LENGTH = 120;
 const MAX_CODE_POINT = 0x10ffff;
@@ -29,6 +29,14 @@ const LEFT_ANGLE_REPLACEMENT = '\u2039';
 const RIGHT_ANGLE_REPLACEMENT = '\u203a';
 const LEFT_ANGLE_CODE_POINT = 0x3c;
 const RIGHT_ANGLE_CODE_POINT = 0x3e;
+// Core named entities decoded in the same single pass as the rest.
+const CORE_ENTITIES = new Map([
+    ['nbsp', ' '],
+    ['lt', LEFT_ANGLE_REPLACEMENT],
+    ['gt', RIGHT_ANGLE_REPLACEMENT],
+    ['quot', '"'],
+    ['amp', '&'],
+]);
 
 // Named entities beyond the core five, decoded for the plain-text projection.
 const NAMED_ENTITIES: Record<string, string> = {
@@ -42,25 +50,20 @@ const NAMED_ENTITIES: Record<string, string> = {
 };
 
 function stripHtmlText(html: string): string {
-    const withSpaces = html.replace(HTML_SPACING_PATTERN, ' ');
-    let stripped = withSpaces
-        .replace(HTML_TAG_PATTERN, '')
-        .replaceAll('&nbsp;', ' ')
-        .replaceAll('&lt;', LEFT_ANGLE_REPLACEMENT)
-        .replaceAll('&gt;', RIGHT_ANGLE_REPLACEMENT)
-        .replaceAll('&quot;', '"')
-        .replaceAll('&#39;', "'")
-        .replaceAll('&amp;', '&');
-    for (const [entity, replacement] of Object.entries(NAMED_ENTITIES)) {
-        stripped = stripped.replaceAll(entity, replacement);
-    }
-    stripped = stripped.replace(HTML_NUMERIC_ENTITY_PATTERN, (match, code: string) => {
-        const codePoint = Number.parseInt(code, DECIMAL_RADIX);
-        if (codePoint === LEFT_ANGLE_CODE_POINT) return LEFT_ANGLE_REPLACEMENT;
-        if (codePoint === RIGHT_ANGLE_CODE_POINT) return RIGHT_ANGLE_REPLACEMENT;
-        return codePoint >= 0 && codePoint <= MAX_CODE_POINT ? String.fromCodePoint(codePoint) : match;
+    const withSpaces = html.replace(HTML_SPACING_PATTERN, ' ').replace(HTML_TAG_PATTERN, '');
+    // Single left-to-right decode pass. Entities resolve through one map
+    // lookup (never chained replacements), each exactly once, so decoding
+    // cannot re-form markup and double-encoded text stays inert.
+    const decoded = withSpaces.replace(ENTITY_PATTERN, (entity: string, body: string) => {
+        if (body.startsWith('#')) {
+            const codePoint = Number.parseInt(body.slice(1), DECIMAL_RADIX);
+            if (codePoint === LEFT_ANGLE_CODE_POINT) return LEFT_ANGLE_REPLACEMENT;
+            if (codePoint === RIGHT_ANGLE_CODE_POINT) return RIGHT_ANGLE_REPLACEMENT;
+            return codePoint >= 0 && codePoint <= MAX_CODE_POINT ? String.fromCodePoint(codePoint) : entity;
+        }
+        return CORE_ENTITIES.get(body) ?? NAMED_ENTITIES[entity] ?? entity;
     });
-    return stripped.replace(/\s+/g, ' ').trim();
+    return decoded.replace(/\s+/g, ' ').trim();
 }
 
 /**
