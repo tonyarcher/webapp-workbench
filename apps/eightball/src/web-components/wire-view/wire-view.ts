@@ -20,6 +20,8 @@ import styles from './wire-view.css?inline';
 const PERCENT = 100;
 const NEAR_END_ROOT_MARGIN = '1200px 0px';
 const PICKS_MERGE_LIMIT = 20;
+const PICKS_WEAVE_EVERY = 4;
+const PICKS_FIRST_SLOT = 3;
 const PICKS_TERM_LIMIT = 8;
 const UINT32 = 4294967296;
 
@@ -272,7 +274,17 @@ export class WireView extends VanillaElement {
         if (generation !== this.generation || picks.length === 0) return;
         const fresh = picks.filter((item) => !this.seenIds.has(item.canonicalId)).slice(0, PICKS_MERGE_LIMIT);
         if (fresh.length === 0) return;
-        this.items = applyInterestContext([...this.items, ...fresh], this.siloContext, this.salt);
+        // Picks carry comment counts, not upvotes, so raw-score ordering
+        // would bury them after every fediverse post. Weave them in
+        // every few slots instead, after mute/contextualize filtering.
+        const contextualized = contextualizePage(fresh, this.siloContext, this.salt);
+        const merged = [...this.items];
+        let slot = PICKS_FIRST_SLOT;
+        for (const pick of contextualized) {
+            merged.splice(Math.min(slot, merged.length), 0, pick);
+            slot += PICKS_WEAVE_EVERY;
+        }
+        this.items = merged;
         for (const item of this.items) this.seenIds.add(item.canonicalId);
         this.requestUpdate('siloPicks', null);
     }

@@ -15,6 +15,8 @@ const TOTAL_AFTER_SCROLL = 5;
 const SINGLE_ITEM = 1;
 const SEED_SALT = 111;
 const PICK_POST_ID = 99;
+const PICK_UPVOTES = 1;
+const NO_DOWNVOTES = 0;
 const MAX_SETTLE_ATTEMPTS = 50;
 const STALE_POST_ID = 99;
 const STALE_POST_MARKER = '99';
@@ -273,10 +275,23 @@ describe('eb-wire-view', () => {
             disconnect() {}
             unobserve() {}
         };
-        view.fetchPage = async () => ({ items: [makePost(1), makePost(2)], page: 1, rawCount: 2 });
+        view.fetchPage = async () => ({
+            items: [
+                makePost(FIRST_PAGE),
+                makePost(SECOND_PAGE),
+                makePost(THIRD_PAGE),
+                makePost(FOURTH_ID),
+                makePost(FIFTH_ID),
+            ],
+            page: FIRST_PAGE,
+            rawCount: TOTAL_AFTER_SCROLL,
+        });
         view.fetchContext = async () => null;
         const pick = makePost(PICK_POST_ID, 'Times Up pick story');
         pick.extras['source'] = 'times-up';
+        pick.counts = { ...pick.counts, upvotes: PICK_UPVOTES, downvotes: NO_DOWNVOTES };
+        pick.group = null;
+        pick.linkUrl = 'https://reuters.example/story';
         view.fetchPicks = async () => [pick];
         document.body.appendChild(view);
         await settle();
@@ -291,6 +306,12 @@ describe('eb-wire-view', () => {
         }
         expect(text).to.contain('Times Up pick story');
         expect(text).to.contain('Wire post 1');
+        const titles = [...(view.shadowRoot?.querySelectorAll('.wire-text') ?? [])].map((node: any) =>
+            node.textContent?.trim(),
+        );
+        const pickIndex = titles.findIndex((title: string) => title.includes('Times Up pick story'));
+        expect(pickIndex).to.be.greaterThan(0);
+        expect(pickIndex).to.be.lessThan(titles.length - 1);
         view.remove();
     });
 });
