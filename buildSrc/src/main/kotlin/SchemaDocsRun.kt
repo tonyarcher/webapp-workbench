@@ -373,6 +373,12 @@ internal fun runSchemaDocsGeneration(config: SchemaDocsConfig, explorerFiles: Ma
         mapOf("databases" to config.databases.joinToString(","), "prefix" to config.s3Prefix),
     )
     val (files, failed) = schemaBuildFiles(config, explorerFiles)
+    // Total failure publishes nothing: an index rendered from zero databases
+    // would clobber the last good one while per-database pages survive.
+    if (config.databases.isNotEmpty() && failed.size >= config.databases.size) {
+        schemaLog("error", "all databases failed; nothing published", mapOf("failed" to failed.joinToString(",")))
+        return 1
+    }
     if (files.isEmpty()) {
         schemaLog("error", "nothing to publish")
         return 1
@@ -388,8 +394,10 @@ internal fun runSchemaDocsGeneration(config: SchemaDocsConfig, explorerFiles: Ma
 }
 
 /** Gradle entry point: read the explorer bundle, then generate and publish. */
-fun Project.runSchemaDocs(fromEnv: Map<String, String> = System.getenv()): Int {
-    val config = loadSchemaDocsConfig(fromEnv)
+fun Project.runSchemaDocs(fromEnv: Map<String, String>? = null): Int {
+    // Manual runs read deploy/.env (via gatewayEnv) like the deploy task does;
+    // an explicit env map (tests) wins when given.
+    val config = loadSchemaDocsConfig(fromEnv ?: gatewayEnv())
     val explorerFiles = schemaExplorerFiles(rootDir)
     return runSchemaDocsGeneration(config, explorerFiles)
 }

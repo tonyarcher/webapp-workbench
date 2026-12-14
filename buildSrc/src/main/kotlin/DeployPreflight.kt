@@ -76,8 +76,16 @@ internal fun endpointOnPath(name: String): String? {
 private fun Project.tunnelEndpoint(): Pair<String, Int> =
     splitEndpoint(System.getenv("DOCKER_TUNNEL") ?: TUNNEL_DEFAULT, 2375)
 
+private fun findBash(): String? = endpointOnPath("bash")
+    ?: listOf(
+        "C:/Program Files/Git/bin/bash.exe",
+        "C:/Program Files/Git/usr/bin/bash.exe",
+        (System.getenv("LOCALAPPDATA") ?: "") + "/Programs/Git/bin/bash.exe",
+        (System.getenv("LOCALAPPDATA") ?: "") + "/Programs/Git/usr/bin/bash.exe",
+    ).firstOrNull { java.io.File(it).isFile }
+
 private fun Project.tunnelUp(): Boolean {
-    val bash = endpointOnPath("bash")
+    val bash = findBash()
     if (bash == null) {
         System.err.println("error: cannot start the tunnel: no `bash` on PATH (git-bash or WSL).")
         return false
