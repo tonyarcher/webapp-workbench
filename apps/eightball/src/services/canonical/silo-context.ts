@@ -1,4 +1,4 @@
-import { engagement, hashtagsOf, linkDomain } from './wire';
+import { engagement, hashtagsOf, itemsRelated, linkDomain } from './wire';
 import type { CanonicalItem } from '../../types';
 
 const SILO_TIMEOUT_MS = 10_000;
@@ -87,11 +87,41 @@ function sourceRefToCanonical(ref: SiloSourceRef): CanonicalItem {
  * engagement order, and lane source refs are appended once as seeds.
  * Null context returns the list untouched.
  */
-export function contextualizePage(items: CanonicalItem[], context: SiloInterestContext | null): CanonicalItem[] {
-    if (!context) return [...items];
-    const muted = new Set(context.mutedKeys.map(normalizeKey));
-    const enabled = context.interests.filter((node) => node.enabled && node.key);
-    return items
+const HASH_MULTIPLIER = 2654435761;
+const UINT32_RANGE = 4294967296;
+const JIGGLE_BASE = 0.5;
+
+function hashSeed(salt: number, key: string): number {
+    let hash = salt >>> 0;
+    for (let i = 0; i < key.length; i++) {
+        hash = Math.imul(hash ^ key.charCodeAt(i), HASH_MULTIPLIER);
+    }
+    let t = Math.imul(hash ^ (hash >>> 15), 1 | hash);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / UINT32_RANGE;
+}
+
+function authorKeyOf(item: CanonicalItem): string {
+    return (item.author.address || item.author.name).toLowerCase();
+}
+
+/**
+ * Orders one page as a story: a hook first, then a greedy chain that
+ * prefers items related to the previous dispatch (group, hashtag,
+ * domain, or mention), never repeating the previous author while an
+ * alternative exists. A nonzero salt jiggles each score by a seeded
+ * 0.5x-1.5x factor, so Home/refresh reorganizes the timeline while the
+ * chain keeps consecutive posts telling one story. Mute veto and the
+ * bounded affinity boost apply only when a context is present.
+ */
+export function contextualizePage(
+    items: CanonicalItem[],
+    context: SiloInterestContext | null,
+    salt = 0,
+): CanonicalItem[] {
+    const muted = new Set((context?.mutedKeys ?? []).map(normalizeKey));
+    const enabled = (context?.interests ?? []).filter((node) => node.enabled && node.key);
+    const scored = items
         .map((item, index) => ({ item, index }))
         .filter(({ item }) => ![...itemKeys(item)].some((key) => muted.has(key)))
         .map(({ item, index }) => {
@@ -102,17 +132,45 @@ export function contextualizePage(items: CanonicalItem[], context: SiloInterestC
                     boost += Math.min(node.weight, MAX_AFFINITY_WEIGHT) * AFFINITY_BOOST_PER_WEIGHT;
                 }
             }
-            const score = engagement(item) + Math.min(boost, MAX_AFFINITY_BOOST);
+            const jiggle = salt !== 0 ? JIGGLE_BASE + hashSeed(salt, item.canonicalId) : 1;
+            const score = engagement(item) * jiggle + Math.min(boost, MAX_AFFINITY_BOOST);
             return { item, index, score };
-        })
-        .sort((a, b) => b.score - a.score || a.index - b.index)
-        .map((entry) => entry.item);
+        });
+    if (scored.length <= 1) return scored.map((entry) => entry.item);
+    const maxScore = Math.max(...scored.map((entry) => entry.score));
+    const relationBonus = maxScore > 0 ? maxScore : 1;
+    const remaining = [...scored];
+    const ordered: CanonicalItem[] = [];
+    const hook = remaining.reduce((best, entry) => (entry.score > best.score ? entry : best));
+    remaining.splice(remaining.indexOf(hook), 1);
+    ordered.push(hook.item);
+    while (remaining.length > 0) {
+        const prev = ordered[ordered.length - 1]!;
+        const authorDeduped = remaining.filter((entry) => authorKeyOf(entry.item) !== authorKeyOf(prev));
+        const candidates = authorDeduped.length > 0 ? authorDeduped : remaining;
+        let best = candidates[0]!;
+        let bestScore = -Infinity;
+        for (const entry of candidates) {
+            const candidateScore = entry.score + (itemsRelated(entry.item, prev) ? relationBonus : 0);
+            if (candidateScore > bestScore) {
+                bestScore = candidateScore;
+                best = entry;
+            }
+        }
+        remaining.splice(remaining.indexOf(best), 1);
+        ordered.push(best.item);
+    }
+    return ordered;
 }
 
-export function applyInterestContext(items: CanonicalItem[], context: SiloInterestContext | null): CanonicalItem[] {
-    if (!context) return [...items];
+export function applyInterestContext(
+    items: CanonicalItem[],
+    context: SiloInterestContext | null,
+    salt = 0,
+): CanonicalItem[] {
+    if (!context) return contextualizePage(items, null, salt);
     const muted = new Set(context.mutedKeys.map(normalizeKey));
-    const scored = contextualizePage(items, context);
+    const scored = contextualizePage(items, context, salt);
     // Seen includes muted items too, so a same-URL seed cannot resurrect
     // a story the mute veto just removed.
     const seen = new Set(items.map((item) => item.canonicalId));

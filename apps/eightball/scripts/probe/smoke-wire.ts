@@ -237,10 +237,7 @@ export async function runWireTests(): Promise<void> {
     assert(seeds.length === 1, 'lane seed injected once (deduped)');
     assert(seeds[0]?.extras['reason'] === 'lane: food', 'seed reason preserved');
     const untouched = applyInterestContext([fillerA, hook], null);
-    assert(
-        untouched.length === 2 && untouched[0]?.canonicalId === fillerA.canonicalId,
-        'no context leaves order untouched',
-    );
+    assert(untouched.length === 2, 'no context adds no seeds');
 
     const seen: Array<{ url: string; headers: Record<string, string> }> = [];
     const okFetch = async (url: string, init?: RequestInit) => {
@@ -294,4 +291,75 @@ export async function runWireTests(): Promise<void> {
     const mutedStory = lemmyItem({ name: '#mutedtag muted story', postUrl: 'https://example.com/muted-story' });
     const afterCtx = applyInterestContext([mutedStory], resurrectCtx);
     assert(afterCtx.length === 0, 'muted item is not resurrected by same-URL seed');
+    const STORY_HOOK_UPVOTES = 1000;
+    const STORY_RELATED_UPVOTES = 100;
+    const STORY_OTHER_UPVOTES = 900;
+    const JIGGLE_SALT_A = 111;
+    const JIGGLE_SALT_B = 222;
+    const JIGGLE_COUNT = 6;
+    const JIGGLE_FIRST_ID = 1;
+    // Story flow + salt jiggle: related items chain after the hook, and a
+    // fresh salt reorganizes equal-engagement items deterministically.
+    const storyHook = lemmyItem({
+        name: 'Local man is fishing at dawn',
+        score: 1000,
+        upvotes: STORY_HOOK_UPVOTES,
+        downvotes: 0,
+        creatorName: 'fisher',
+        communityId: 1,
+        communityName: 'outdoors',
+        communityTitle: 'Outdoors',
+        communityActorId: 'https://lemmy.ml/c/outdoors',
+        postUrl: 'https://lemmy.ml/post/story-hook',
+    });
+    const storyRelated = lemmyItem({
+        name: 'Eating out is expensive now #FoodPrices',
+        score: 100,
+        upvotes: STORY_RELATED_UPVOTES,
+        downvotes: 0,
+        creatorName: 'cook',
+        communityId: 1,
+        communityName: 'outdoors',
+        communityTitle: 'Outdoors',
+        communityActorId: 'https://lemmy.ml/c/outdoors',
+        postUrl: 'https://lemmy.ml/post/story-related',
+    });
+    const storyOther = lemmyItem({
+        name: 'Weather turns cold tonight',
+        score: 900,
+        upvotes: STORY_OTHER_UPVOTES,
+        downvotes: 0,
+        creatorName: 'wx',
+        communityId: 9,
+        communityName: 'weather',
+        communityTitle: 'Weather',
+        communityActorId: 'https://lemmy.ml/c/weather',
+        postUrl: 'https://lemmy.ml/post/story-other',
+    });
+    const story = contextualizePage([storyOther, storyRelated, storyHook], null, 0);
+    assert(story[0]?.canonicalId === storyHook.canonicalId, 'story hook leads');
+    assert(story[1]?.canonicalId === storyRelated.canonicalId, 'related item chains second despite lower score');
+    assert(story[2]?.canonicalId === storyOther.canonicalId, 'unrelated high score follows the chain');
+
+    const jigglePool = Array.from({ length: JIGGLE_COUNT }, (_, i) => i + JIGGLE_FIRST_ID).map((n) =>
+        lemmyItem({
+            name: `Equal post ${n}`,
+            score: STORY_RELATED_UPVOTES,
+            upvotes: STORY_RELATED_UPVOTES,
+            downvotes: 0,
+            creatorName: `user${n}`,
+            postUrl: `https://lemmy.ml/post/jiggle-${n}`,
+        }),
+    );
+    const saltA = contextualizePage(jigglePool, null, JIGGLE_SALT_A)
+        .map((item) => item.canonicalId)
+        .join(',');
+    const saltAAgain = contextualizePage(jigglePool, null, JIGGLE_SALT_A)
+        .map((item) => item.canonicalId)
+        .join(',');
+    const saltB = contextualizePage(jigglePool, null, JIGGLE_SALT_B)
+        .map((item) => item.canonicalId)
+        .join(',');
+    assert(saltA === saltAAgain, 'same salt reorganizes identically');
+    assert(saltA !== saltB, 'fresh salt reorganizes the timeline');
 }

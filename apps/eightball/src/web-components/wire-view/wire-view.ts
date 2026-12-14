@@ -2,7 +2,7 @@ import { VanillaElement, append, element as make } from '../vanilla-element';
 import { fetchPostPage, nextPostPage } from '../../query/query-fetch';
 import type { FilteredPostPage } from '../../query/query-fetch';
 import { chipsOf, pollOf } from '../../services/scroll-item';
-import { condenseItem, engagement, wirePresetName } from '../../services/canonical/wire';
+import { condenseItem, wirePresetName } from '../../services/canonical/wire';
 import {
     applyInterestContext,
     contextualizePage,
@@ -19,6 +19,12 @@ import styles from './wire-view.css?inline';
 
 const PERCENT = 100;
 const NEAR_END_ROOT_MARGIN = '1200px 0px';
+const UINT32 = 4294967296;
+
+function freshSalt(): number {
+    const salt = (Date.now() ^ Math.floor(Math.random() * UINT32)) >>> 0;
+    return salt === 0 ? 1 : salt;
+}
 
 export type WireFetchPage = (pageParam: number | string) => Promise<FilteredPostPage>;
 
@@ -56,6 +62,8 @@ export class WireView extends VanillaElement {
     private loadedKey = '';
     private seenIds = new Set<string>();
     private generation = 0;
+    /** Story-order salt; reseeded on Home/refresh. Test seam. */
+    salt = 0;
     private siloContext: SiloInterestContext | null = null;
 
     private rendered = false;
@@ -176,6 +184,7 @@ export class WireView extends VanillaElement {
     private async loadInitial(): Promise<void> {
         if (this.loadingInitial) return;
         const generation = ++this.generation;
+        if (!this.salt) this.salt = freshSalt();
         const snapshot = this.snapshotParams();
         const key = this.snapshotKey(snapshot);
         this.loadingInitial = true;
@@ -187,8 +196,7 @@ export class WireView extends VanillaElement {
             const firstPage = this._software === 'mastodon' ? '' : 1;
             const result = await this.fetchPageWithParams(snapshot, firstPage);
             if (generation !== this.generation) return;
-            const ranked = [...result.items].sort((a, b) => engagement(b) - engagement(a));
-            this.appendItems(ranked);
+            this.appendItems(contextualizePage(result.items, null, this.salt));
             const nextCursor = result.nextCursor;
             this.nextCursor = nextCursor === undefined ? nextPostPage(result) : (nextCursor ?? undefined);
             this.exhausted = this.nextCursor === undefined;
@@ -232,7 +240,7 @@ export class WireView extends VanillaElement {
         const context = await this.loadSiloContext().catch(() => null);
         if (generation !== this.generation || !context) return;
         this.siloContext = context;
-        const applied = applyInterestContext(this.items, context);
+        const applied = applyInterestContext(this.items, context, this.salt);
         for (const item of applied) this.seenIds.add(item.canonicalId);
         this.items = applied;
         this.requestUpdate('siloContext', null);
@@ -248,7 +256,7 @@ export class WireView extends VanillaElement {
         try {
             const result = await this.fetchPageWithParams(snapshot, cursor);
             if (generation !== this.generation) return;
-            this.appendItems(contextualizePage(result.items, this.siloContext));
+            this.appendItems(contextualizePage(result.items, this.siloContext, this.salt));
             const nextCursor = result.nextCursor;
             this.nextCursor = nextCursor === undefined ? nextPostPage(result) : (nextCursor ?? undefined);
             this.exhausted = this.nextCursor === undefined;
@@ -281,6 +289,7 @@ export class WireView extends VanillaElement {
     }
 
     refresh(): void {
+        this.salt = freshSalt();
         this.generation++;
         this.loadingInitial = false;
         this.loadingMore = false;

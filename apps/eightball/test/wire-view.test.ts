@@ -13,6 +13,7 @@ const FIRST_PAGE_COUNT = 3;
 const SECOND_PAGE_COUNT = 2;
 const TOTAL_AFTER_SCROLL = 5;
 const SINGLE_ITEM = 1;
+const SEED_SALT = 111;
 const STALE_POST_ID = 99;
 const STALE_POST_MARKER = '99';
 
@@ -98,7 +99,9 @@ describe('eb-wire-view', () => {
 
         const home = view.shadowRoot?.querySelector('.wire-home') as HTMLButtonElement | null;
         expect(home?.textContent?.trim()).to.equal('Home');
+        view.salt = SEED_SALT;
         home?.click();
+        expect(view.salt).to.not.equal(SEED_SALT);
         await settle();
         await settle();
         await settle();
