@@ -232,7 +232,10 @@ export class WireView extends VanillaElement {
         }
         const token = await getWorkbenchAccessToken(browserWorkbenchDeps()).catch(() => null);
         const base = this.siloBase();
-        if (token) return fetchInterestContext(base, token);
+        if (token) {
+            const perUser = await fetchInterestContext(base, token);
+            if (perUser) return perUser;
+        }
         return fetchAggregatedContext(base);
     }
 
