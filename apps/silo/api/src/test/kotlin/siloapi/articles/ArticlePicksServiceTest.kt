@@ -67,4 +67,16 @@ class ArticlePicksServiceTest {
         assertEquals(1, result.size)
         assertTrue(result[0].score > 0.0)
     }
+
+    @Test
+    fun phraseTermsMatchOnTokens() {
+        val feed = UUID.randomUUID()
+        val article = article("p1", feed, "Climate summit opens in Geneva", 2)
+        whenever(articles.findByPublishedAtGreaterThanEqualOrderByPublishedAtDesc(any(), any<Pageable>()))
+            .thenReturn(listOf(article))
+        val result = service.picks(listOf("climate policy", "ocean warming"), emptyList(), 168, 10, 2)
+        assertEquals(1, result.size)
+        assertEquals(listOf("climate policy"), result[0].matchedTerms)
+        assertEquals("term: climate policy", result[0].reason)
+    }
 }

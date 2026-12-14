@@ -315,9 +315,21 @@ export interface SiloArticleWire {
 }
 
 const SILO_PICKS_LIMIT = 100;
-const SILO_PICKS_PER_FEED_CAP = 5;
+const SILO_PICKS_PER_FEED_CAP = 2;
 export const PICKS_TERM_LIMIT = 8;
 const SILO_TIMEOUT_MS = 10_000;
+
+/** Source brand from a feed domain: airbus.com -> Airbus, www.bbc.co.uk -> Bbc. */
+export function brandFromDomain(domain: string | null | undefined): string | null {
+    if (!domain) return null;
+    const host = domain
+        .trim()
+        .toLowerCase()
+        .replace(/^www\./, '');
+    const first = host.split('.')[0] ?? '';
+    if (!first) return null;
+    return first.charAt(0).toUpperCase() + first.slice(1);
+}
 
 /** Maps one Silo article onto a canonical item tagged as Times Up-sourced. */
 export function siloArticleToCanonical(article: SiloArticleWire): CanonicalItem {
@@ -335,8 +347,8 @@ export function siloArticleToCanonical(article: SiloArticleWire): CanonicalItem 
         author: {
             actorId: canonicalUrl,
             address: article.domain ?? '',
-            name: article.author ?? article.domain ?? 'Times Up',
-            displayName: null,
+            name: brandFromDomain(article.domain) ?? article.author ?? 'Times Up',
+            displayName: brandFromDomain(article.domain),
             avatarUrl: null,
         },
         group: null,

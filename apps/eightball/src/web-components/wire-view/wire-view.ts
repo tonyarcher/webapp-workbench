@@ -343,6 +343,7 @@ export class WireView extends VanillaElement {
 
     private handleLabel(item: CanonicalItem): string {
         if (item.software === 'mastodon') return `@${item.author.address || item.author.name}`;
+        if (item.software === 'unknown') return `@${item.instanceHost}`;
         return `@${item.author.name}@${item.instanceHost}`;
     }
 
@@ -426,10 +427,29 @@ export class WireView extends VanillaElement {
             make('span', 'wire-time', timeAgo(item.publishedAt)),
         );
         head.append(this.avatarFor(item), who);
-        const text = make('p', 'wire-text', condenseItem(item));
+        const articleUrl = safeUrl(item.linkUrl ?? item.canonicalUrl);
+        const text = articleUrl
+            ? (() => {
+                  const link = make('a', 'wire-text wire-text-link', condenseItem(item));
+                  link.href = articleUrl;
+                  link.target = '_blank';
+                  link.rel = 'noopener noreferrer';
+                  return link;
+              })()
+            : make('p', 'wire-text', condenseItem(item));
         const foot = make('div', 'wire-card-foot');
         const stats = `${compactNumber(item.counts.upvotes ?? item.counts.favourites ?? 0)} · ${compactNumber(item.counts.replies ?? 0)} comments`;
+        if (item.extras['source'] === 'times-up') {
+            foot.appendChild(make('span', 'wire-source', 'Times Up'));
+        }
         append(foot, make('span', 'wire-stats', stats));
+        if (articleUrl) {
+            const articleLink = make('a', 'wire-article-link', 'Article');
+            articleLink.href = articleUrl;
+            articleLink.target = '_blank';
+            articleLink.rel = 'noopener noreferrer';
+            foot.appendChild(articleLink);
+        }
         const expanded = this.expandedId === item.canonicalId;
         const toggle = make('button', 'wire-expand', expanded ? 'Show less' : 'Expand');
         toggle.type = 'button';

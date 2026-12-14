@@ -298,6 +298,23 @@ export async function runWireTests(): Promise<void> {
     const JIGGLE_SALT_B = 222;
     const JIGGLE_COUNT = 6;
     const JIGGLE_FIRST_ID = 1;
+    assert(siloItem.author.name === 'Reuters', 'silo card shows source brand');
+    const airbusItem = siloArticleToCanonical({
+        id: 's2',
+        title: 'Airbus order news',
+        link: 'https://www.airbus.com/news/1',
+        domain: 'airbus.com',
+        author: 'flavia.fonseca@airbus.com',
+        summary: null,
+        excerpt: null,
+        image: null,
+        canonicalUrl: 'https://www.airbus.com/news/1',
+        sourceUrl: null,
+        comments: 0,
+        publishedAt: '2026-01-01T00:00:00Z',
+    });
+    assert(airbusItem.author.name === 'Airbus', 'rss author email is not shown as the fediverse handle');
+    assert(airbusItem.author.address === 'airbus.com', 'silo author address is the source domain');
     // Story flow + salt jiggle: related items chain after the hook, and a
     // fresh salt reorganizes equal-engagement items deterministically.
     const storyHook = lemmyItem({

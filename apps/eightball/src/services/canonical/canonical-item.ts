@@ -22,6 +22,13 @@ const HTML_NUMERIC_ENTITY_PATTERN = /&#(\d+);/g;
 const DECIMAL_RADIX = 10;
 const FALLBACK_TITLE_MAX_LENGTH = 120;
 const MAX_CODE_POINT = 0x10ffff;
+// Decoded angle brackets map to single guillemets, never to < or >: entity
+// decoding must not be able to re-form markup (&lt;script&gt;), which is
+// both the plain-text contract and what CodeQL's sanitization query wants.
+const LEFT_ANGLE_REPLACEMENT = '\u2039';
+const RIGHT_ANGLE_REPLACEMENT = '\u203a';
+const LEFT_ANGLE_CODE_POINT = 0x3c;
+const RIGHT_ANGLE_CODE_POINT = 0x3e;
 
 // Named entities beyond the core five, decoded for the plain-text projection.
 const NAMED_ENTITIES: Record<string, string> = {
@@ -39,8 +46,8 @@ function stripHtmlText(html: string): string {
     let stripped = withSpaces
         .replace(HTML_TAG_PATTERN, '')
         .replaceAll('&nbsp;', ' ')
-        .replaceAll('&lt;', '<')
-        .replaceAll('&gt;', '>')
+        .replaceAll('&lt;', LEFT_ANGLE_REPLACEMENT)
+        .replaceAll('&gt;', RIGHT_ANGLE_REPLACEMENT)
         .replaceAll('&quot;', '"')
         .replaceAll('&#39;', "'")
         .replaceAll('&amp;', '&');
@@ -49,13 +56,11 @@ function stripHtmlText(html: string): string {
     }
     stripped = stripped.replace(HTML_NUMERIC_ENTITY_PATTERN, (match, code: string) => {
         const codePoint = Number.parseInt(code, DECIMAL_RADIX);
+        if (codePoint === LEFT_ANGLE_CODE_POINT) return LEFT_ANGLE_REPLACEMENT;
+        if (codePoint === RIGHT_ANGLE_CODE_POINT) return RIGHT_ANGLE_REPLACEMENT;
         return codePoint >= 0 && codePoint <= MAX_CODE_POINT ? String.fromCodePoint(codePoint) : match;
     });
-    // Entity decoding can re-form markup (&lt;script&gt; -> <script>). Strip
-    // tags once more so the plain-text projection can never carry markup,
-    // even though every current sink renders bodyText as a text node.
-    const destripped = stripped.replace(HTML_TAG_PATTERN, '');
-    return destripped.replace(/\s+/g, ' ').trim();
+    return stripped.replace(/\s+/g, ' ').trim();
 }
 
 /**

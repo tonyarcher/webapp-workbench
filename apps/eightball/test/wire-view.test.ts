@@ -287,7 +287,7 @@ describe('eb-wire-view', () => {
             rawCount: TOTAL_AFTER_SCROLL,
         });
         view.fetchContext = async () => null;
-        const pick = makePost(PICK_POST_ID, 'Times Up pick story');
+        const pick = makePost(PICK_POST_ID, 'Pick story here');
         pick.extras['source'] = 'times-up';
         pick.counts = { ...pick.counts, upvotes: PICK_UPVOTES, downvotes: NO_DOWNVOTES };
         pick.group = null;
@@ -300,16 +300,25 @@ describe('eb-wire-view', () => {
         await settle();
         (globalThis as any).IntersectionObserver = OriginalIO;
         let text = view.shadowRoot?.textContent ?? '';
-        for (let attempt = 0; attempt < MAX_SETTLE_ATTEMPTS && !text.includes('Times Up pick story'); attempt++) {
+        for (let attempt = 0; attempt < MAX_SETTLE_ATTEMPTS && !text.includes('Pick story here'); attempt++) {
             await settle();
             text = view.shadowRoot?.textContent ?? '';
         }
-        expect(text).to.contain('Times Up pick story');
+        expect(text).to.contain('Pick story here');
+        expect(text).to.contain('Times Up');
+        const pickLink = [...(view.shadowRoot?.querySelectorAll('a.wire-text-link') ?? [])].find((node) =>
+            node.textContent?.includes('Pick story here'),
+        ) as HTMLAnchorElement | undefined;
+        expect(pickLink?.getAttribute('href')).to.equal('https://reuters.example/story');
+        const articleButton = [...(view.shadowRoot?.querySelectorAll('a.wire-article-link') ?? [])].find((node) =>
+            node.getAttribute('href')?.includes('reuters'),
+        ) as HTMLAnchorElement | undefined;
+        expect(articleButton?.getAttribute('href')).to.equal('https://reuters.example/story');
         expect(text).to.contain('Wire post 1');
         const titles = [...(view.shadowRoot?.querySelectorAll('.wire-text') ?? [])].map((node: any) =>
             node.textContent?.trim(),
         );
-        const pickIndex = titles.findIndex((title: string) => title.includes('Times Up pick story'));
+        const pickIndex = titles.findIndex((title: string) => title.includes('Pick story here'));
         expect(pickIndex).to.be.greaterThan(0);
         expect(pickIndex).to.be.lessThan(titles.length - 1);
         view.remove();

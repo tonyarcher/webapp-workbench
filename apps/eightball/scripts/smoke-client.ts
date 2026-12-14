@@ -433,8 +433,8 @@ export function runCanonicalItemTests(): void {
         'mast.example',
     );
     assert(
-        entityScriptItem.bodyText === 'Safe alert(1) text',
-        'entity-decoded markup is stripped from the projection, not re-formed',
+        entityScriptItem.bodyText === 'Safe ‹script›alert(1)‹/script› text',
+        'entity-encoded angle brackets never re-form markup in the projection',
     );
     assert(variantItem.counts.replies === null, 'missing replies_count stays null, not zero');
     const variantPoll = variantItem.media.find((ref) => ref.kind === 'poll');

@@ -29,6 +29,8 @@ data class ArticlePickJson(
 private const val CANDIDATE_WINDOW = 300
 private const val MAX_INTEREST_HITS = 3
 private const val INTEREST_WEIGHT = 0.2
+private const val MIN_TOKEN_LENGTH = 3
+private val TERM_TOKEN_SPLIT = Regex("[^\\p{L}\\p{N}]+")
 
 /**
  * Ranked picks over Silo's own articles: the deterministic core of Times Up's
@@ -94,7 +96,11 @@ class ArticlePicksService(private val articles: ArticleRepo) {
 
     private fun matched(article: ArticleEntity, terms: List<String>): List<String> {
         val title = article.title.lowercase(Locale.ROOT)
-        return terms.filter { title.contains(it) }.take(MAX_INTEREST_HITS)
+        // Interest phrases ("climate policy") rarely appear verbatim in a
+        // headline; a term hits when any of its words does.
+        return terms.filter { term ->
+            term.split(TERM_TOKEN_SPLIT).any { token -> token.length >= MIN_TOKEN_LENGTH && title.contains(token) }
+        }.take(MAX_INTEREST_HITS)
     }
 
     private fun toPick(article: ArticleEntity, value: Double, matched: List<String>): ArticlePickJson {
