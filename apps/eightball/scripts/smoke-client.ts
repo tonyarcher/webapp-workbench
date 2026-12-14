@@ -428,6 +428,14 @@ export function runCanonicalItemTests(): void {
     };
     const variantItem = fromMastodonStatus(variant, 'mast.example');
     assert(variantItem.bodyText === 'Alpha Beta — gamma', 'block spacing and numeric entities decode');
+    const entityScriptItem = fromMastodonStatus(
+        { ...variant, content: '<p>Safe &lt;script&gt;alert(1)&lt;/script&gt; text</p>' },
+        'mast.example',
+    );
+    assert(
+        entityScriptItem.bodyText === 'Safe alert(1) text',
+        'entity-decoded markup is stripped from the projection, not re-formed',
+    );
     assert(variantItem.counts.replies === null, 'missing replies_count stays null, not zero');
     const variantPoll = variantItem.media.find((ref) => ref.kind === 'poll');
     assert(
