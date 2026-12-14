@@ -244,7 +244,7 @@ to other people's servers:
   `test/`; media and scroll changes extend the shared component's suites;
   accessibility-affecting changes extend the axe e2e. The workspace gate
   is test then build in `apps/eightball`, then
-  `python tools/verify.py --module apps/eightball` from the
+  `./gradlew verify -Pmodule=apps/eightball` from the
   repo root, then a Chrome pass on the deployed app for anything the
   reader can see.
 - **Decision model discipline.** Where theme P uses the repo's decision

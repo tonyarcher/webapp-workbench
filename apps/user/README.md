@@ -12,5 +12,5 @@ have the halves.
   product's tables to it.
 - Register other apps as OAuth clients in database rows, not in Kotlin.
 
-Run both halves with `python deploy.py apps/user`. The per-workspace dev and test
+Run both halves with `./gradlew deploy -Pargs="apps/user" -Papps=apps/user`. The per-workspace dev and test
 scripts are in each half's `package.json`.

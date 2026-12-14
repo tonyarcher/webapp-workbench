@@ -21,4 +21,4 @@ monorepo rules.
   JWT, so a change here reaches every signed-in surface. Two consequences: keep
   it cloneable to its own repo (accounts and auth only, never product tables),
   and register clients as OAuth rows in the database rather than in code.
-- Work on both halves together: `python deploy.py apps/user`, `python build.py apps/user`.
+- Work on both halves together: `./gradlew deploy -Pargs="apps/user" -Papps=apps/user`, `./gradlew buildAll -Papps=apps/user`.

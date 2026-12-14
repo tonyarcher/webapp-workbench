@@ -51,7 +51,7 @@ jobs:
               run: npx playwright install --with-deps chromium
             # npm test runs the workspace suites and then test:scripts, which is the
             # Flyway migration guard, the doc-rot guard, and the a11y and hygiene
-            # checks. Those are Python and do not belong to any one workspace.
+            # checks. Those are buildSrc JUnit suites and do not belong to any one workspace.
             - run: npm run typecheck
             - run: npm test
             - run: npm run build
@@ -147,7 +147,7 @@ jobs:
         name: Verify (formatters and linters)
         # PSScriptAnalyzer runs here rather than in a separate windows-latest job.
         # The ubuntu runner images ship PowerShell 7, so the one strict job below
-        # can cover every check verify.py knows about. Splitting PowerShell out
+        # can cover every check ./gradlew verify knows about. Splitting PowerShell out
         # would have forced that job to run without --strict, because the Unix-only
         # tools are absent on Windows, and a non-strict job reports success when a
         # check silently never ran.
@@ -176,7 +176,7 @@ jobs:
             - name: Install npm tools
               # prettier is only a devDependency, so `npm ci` puts it in
               # node_modules/.bin, which GitHub Actions does not add to PATH.
-              # verify.py resolves tools with shutil.which, so prettier would be
+              # ./gradlew verify resolves tools from PATH, so prettier would be
               # reported SKIP and --strict would fail the job on every run.
               #
               # Prepending the workspace bin directory fixes that and is preferable
@@ -217,108 +217,13 @@ jobs:
               env:
                   GITHUB_TOKEN: ${{ github.token }}
                   TOOL_DIR: ${{ runner.temp }}/ci-tools
-              run: |
-                  mkdir -p "$TOOL_DIR"
-                  python - <<'PY'
-                  import fnmatch, gzip, io, json, os, pathlib, sys, tarfile, urllib.request
-
-                  # repo, binary name, asset-name glob. The glob rather than an exact
-                  # name because upstream renames them: taplo switched to .gz assets,
-                  # and an exact name that worked yesterday 404s today. The binaries go
-                  # to TOOL_DIR rather than /usr/local/bin because the runner user
-                  # cannot write there without sudo, and a heredoc piped into sudo
-                  # would not be worth the quoting.
-                  #
-                  # Matching is case-insensitive on purpose. The releases API reports
-                  # hadolint's asset as "hadolint-linux-x86_64" but the download URL
-                  # serves it as "hadolint-Linux-x86_64", so a case-sensitive glob
-                  # written from the URL succeeds locally and matches nothing on Linux.
-                  # Case folding removes that whole class of mismatch.
-                  TOOL_DIR = pathlib.Path(os.environ["TOOL_DIR"])
-                  TOOLS = [
-                      ("mvdan/sh", "shfmt", "shfmt_*_linux_amd64"),
-                      ("pinterest/ktlint", "ktlint", "ktlint"),
-                      ("tamasfe/taplo", "taplo", "taplo-linux-x86_64*"),
-                      ("hadolint/hadolint", "hadolint", "hadolint-linux-x86_64*"),
-                      # verify.py's repo-wide scans. gitleaks ships a tarball rather
-                      # than a bare binary; osv-scanner ships a bare binary.
-                      ("gitleaks/gitleaks", "gitleaks", "gitleaks_*_linux_x64.tar.gz"),
-                      ("google/osv-scanner", "osv-scanner", "osv-scanner_linux_amd64"),
-                  ]
-
-                  USER_AGENT = "webapp-workbench-ci"
-
-                  def api_fetch(url):
-                      """Authenticated call to api.github.com only.
-
-                      urllib's redirect handler copies every header except
-                      content-length and content-type onto the redirected request, so
-                      one authenticated helper would forward the token to whichever
-                      host the release asset redirects to. Those are pre-signed
-                      storage URLs, and S3 rejects a signed URL that also carries
-                      Authorization with "Only one auth mechanism allowed".
-                      """
-                      headers = {"User-Agent": USER_AGENT}
-                      token = os.environ.get("GITHUB_TOKEN", "")
-                      if token:
-                          headers["Authorization"] = f"Bearer {token}"
-                      return urllib.request.urlopen(urllib.request.Request(url, headers=headers))
-
-                  def asset_fetch(url):
-                      """Unauthenticated download of a public release asset.
-
-                      Release assets are public, so no credential is needed, and the
-                      token has no business reaching a storage host.
-                      """
-                      request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-                      return urllib.request.urlopen(request)
-
-                  # Checksums and signatures are uploaded beside the binary and match
-                  # a loose glob, so they are never install candidates.
-                  NOT_A_BINARY = (".sha256", ".sha256sum", ".asc", ".sig", ".txt", ".pem", ".sbom")
-
-                  for repo, binary, pattern in TOOLS:
-                      release = json.load(api_fetch(f"https://api.github.com/repos/{repo}/releases/latest"))
-                      asset = next(
-                          (
-                              a
-                              for a in release["assets"]
-                              if not a["name"].endswith(NOT_A_BINARY)
-                              and fnmatch.fnmatch(a["name"].lower(), pattern.lower())
-                          ),
-                          None,
-                      )
-                      if asset is None:
-                          shipped = ", ".join(a["name"] for a in release["assets"])
-                          sys.exit(
-                              f"{repo} {release['tag_name']} ships no asset matching"
-                              f" {pattern}. It has: {shipped}"
-                          )
-                      blob = asset_fetch(asset["browser_download_url"]).read()
-                      if asset["name"].endswith(".tar.gz"):
-                          # A tarball, not a bare binary: pull the named member out.
-                          # Checked before .gz, which would otherwise decompress the
-                          # archive into a tar that cannot be executed.
-                          with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tar:
-                              member = next(
-                                  (m for m in tar.getmembers() if m.name == binary), None
-                              )
-                              if member is None:
-                                  sys.exit(f"{asset['name']} holds no {binary} member")
-                              blob = tar.extractfile(member).read()
-                      elif asset["name"].endswith(".gz"):
-                          blob = gzip.decompress(blob)
-                      destination = TOOL_DIR / binary
-                      destination.write_bytes(blob)
-                      destination.chmod(0o755)
-                      print(f"{repo} {release['tag_name']} -> {destination}")
-                  PY
+              run: ./gradlew installLinters --console=plain
             - name: Add binary linters to PATH
               env:
                   TOOL_DIR: ${{ runner.temp }}/ci-tools
               run: echo "$TOOL_DIR" >> "$GITHUB_PATH"
 
-            # The two .ps1 files under apps/times-up/app/scripts make verify.py generate this
+            # The two .ps1 files under apps/times-up/app/scripts make ./gradlew verify generate this
             # check, so the module has to be present or --strict turns into a failure.
             - name: Cache PSScriptAnalyzer
               uses: actions/cache@v6
@@ -333,13 +238,13 @@ jobs:
                   Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
                   Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser -AllowClobber
 
-            # Strict on purpose. Without it verify.py prints SKIP and still exits 0 when
+            # Strict on purpose. Without it ./gradlew verify prints SKIP and still exits 0 when
             # a tool is missing from PATH, so a broken install step above would show up
             # as a green build that ran none of the linters it claims to enforce. With
             # it, a missing tool fails the job and names itself. A developer running
-            # verify.py locally still gets the lenient default.
-            - name: Run verify.py
-              run: python tools/verify.py --strict
+            # ./gradlew verify locally still gets the lenient default.
+            - name: Run verify task
+              run: ./gradlew verify -Pstrict --console=plain
 
     codeql-gate:
         name: CodeQL gate (no open alerts on develop)

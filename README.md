@@ -33,19 +33,19 @@ files in that tree rather than a table that would go stale.
 npm install        # installs all workspaces and builds the library dists
 npm run build      # builds every workspace
 npm test           # runs every workspace's tests
-python tools/verify.py --changed   # formatters and linters for changed files
+./gradlew verify -Pchanged   # formatters and linters for changed files
 ```
 
 For one module, or a narrower intersection, scope further. Scoped runs omit repo-wide
 secret and dependency scans.
 
 ```sh
-python tools/verify.py --changed
-python tools/verify.py --module apps/times-up
-python tools/verify.py --module apps/times-up --changed
+./gradlew verify -Pchanged
+./gradlew verify -Pmodule=apps/times-up
+./gradlew verify -Pmodule=apps/times-up -Pchanged
 ```
 
-Run bare `python tools/verify.py` only when a repository-wide scan is explicitly requested.
+Run bare `./gradlew verify` only when a repository-wide scan is explicitly requested.
 
 Everything that can build on a host, JS workspaces and Kotlin APIs together, in
 one command from the repo root:
@@ -58,8 +58,8 @@ one command from the repo root:
 ./gradlew buildAll -Papps=times-up   # one app, by id, alias, or folder path
 ```
 
-The Gradle wrapper is local-only (`gradle wrapper` generates it; nothing is
-committed), and the Python entry points fall back to `gradle` on PATH.
+The Gradle wrapper is committed, so a fresh clone and CI use the same Gradle
+version. `gradle` from PATH also works.
 
 Per-app dev servers are `npm run dev:<app>`. The full set is the `dev:*` scripts
 in the root `package.json`; read that rather than a list here.
@@ -72,11 +72,11 @@ hand-authored in `deploy/nginx/default.conf.template`, which the deploy task
 renders to `default.conf` on every run.
 
 ```sh
-python deploy.py             # build, render the gateway, mint certs, compose up
-python deploy.py apps/times-up # reader UI + API
-python deploy.py --status
+./gradlew deploy                                    # build, render the gateway, mint certs, compose up
+./gradlew deploy -Pargs="apps/times-up" -Papps=apps/times-up # reader UI + API
+./gradlew deploy -Pargs="status"
 ```
 
-Both Python entry points are thin wrappers over the root Gradle build. See
+Build and deploy are tasks on the root Gradle build. See
 `deploy/README.md` for TLS, the remote-daemon tunnel, and data volumes, and
 `deploy/AGENTS.md` for the rules that govern the stack.

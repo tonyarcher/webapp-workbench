@@ -12,7 +12,7 @@ workflow: repo-root `AGENTS.md`. Entirely client-side; there is no backend.
 - The `rule-engine.ts` reducer is pure. Keep it free of DOM and persistence.
 - **SVG base-point coordinates in `src/local-game/box-score/scorebook-path.ts` must stay
   in sync with `basePointX` and `basePointY` in
-  `src/widgets/scorebook/baseball-scorebook-grid.ts`.** Enforced by `tools/baseball_sync_test.py`.
+  `src/widgets/scorebook/baseball-scorebook-grid.ts`.** Enforced by `buildSrc/src/test/kotlin/workbench/RepoChecksTest.kt`.
 - Lit decorators are available here, as in every other app in this repo; they
   are how the widget components declare their reactive surface. App shells also
   register with `customElements.define('baseball-*', ...)`, which is equally

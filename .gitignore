@@ -61,6 +61,10 @@ apps/eightball/api/.kotlin/
 apps/calendar-sync/api/.kotlin/
 apps/silo/api/build/
 apps/silo/api/.kotlin/
+apps/schema-docs/explorer/build/
+apps/schema-docs/explorer/.gradle/
+apps/schema-docs/explorer/.kotlin/
+apps/schema-docs/explorer/kotlin-js-store/
 
 # Python
 __pycache__/

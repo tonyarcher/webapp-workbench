@@ -47,23 +47,23 @@ service worker, and long-lived immutable caching for hashed `/assets/`.
 
 ## Build and run
 
-From the repo root, use the Python entry point. It rebuilds images and starts
+From the repo root, use the deploy task. It rebuilds images and starts
 the stack, and it picks a Docker engine automatically (see below):
 
 ```sh
-python deploy.py       # python3 on Linux / macOS
+./gradlew deploy        # gradlew.bat on Windows
 npm run deploy         # same entry point
 ```
 
 Useful flags:
 
 ```sh
-python deploy.py --local            # force the local Docker engine
-python deploy.py --remote           # force the SSH-tunneled remote engine
-python deploy.py --no-build         # start without rebuilding images
-python deploy.py --build-only       # build images only
-python deploy.py --status           # docker compose ps
-python deploy.py --down             # stop and remove the stack
+./gradlew deploy -Pargs="local"            # force the local Docker engine
+./gradlew deploy -Pargs="remote"           # force the SSH-tunneled remote engine
+./gradlew deploy -Pargs="no-build"         # start without rebuilding images
+./gradlew deploy -Pargs="build-only"       # build images only
+./gradlew deploy -Pargs="status"           # docker compose ps
+./gradlew deploy -Pargs="down"             # stop and remove the stack
 ```
 
 ## The object store (required)
@@ -102,19 +102,19 @@ the monorepo as the build context, and tunnel vs local Docker lives in
 one place.
 
 ```sh
-python deploy.py apps/times-up    # rebuild + publish the UI and roll out the API
-python deploy.py baseball           # also accepted: baseball-tracker
-python deploy.py lemmy stock
-python deploy.py --remote times-up
-python deploy.py --build-only lemmy
+./gradlew deploy -Pargs="apps/times-up" -Papps=apps/times-up    # rebuild + publish the UI and roll out the API
+./gradlew deploy -Pargs="baseball" -Papps=baseball           # also accepted: baseball-tracker
+./gradlew deploy -Pargs="lemmy stock" -Papps=lemmy,stock
+./gradlew deploy -Pargs="remote times-up" -Papps=times-up
+./gradlew deploy -Pargs="build-only lemmy" -Papps=lemmy
 ```
 
 App names, short aliases, and folder forms are resolved from `apps.json`; an
 unknown name fails with the list of valid ones.
 
-`python deploy.py` compiles TypeScript on the host (Vite / tsc, with
+`./gradlew deploy` compiles TypeScript on the host (Vite / tsc, with
 `APP_BASE_PATH` for subpath SPAs) then copies `dist/` into nginx images.
-`python build.py times-up` is the same host compile without Docker — useful as a
+`./gradlew buildAll -Papps=times-up` is the same host compile without Docker — useful as a
 typecheck before a tunnel upload. Images do not run `tsc` or Vite.
 
 The gateway listens on port `80` (plus `443` when `TLS_HOSTS` is set — see
@@ -200,7 +200,7 @@ mounts), and each app build uses a build context from the repo root. All of it
 is pushed through the Docker client to the remote daemon, so you can drive a
 remote server from WSL or any machine.
 
-`python deploy.py` targets the remote engine by default: before Gradle boots it
+`./gradlew deploy` targets the remote engine by default: before it builds anything, it
 probes the tunnel on `127.0.0.1:2375` (and the object-store forward when a
 publish will run) and runs `bash deploy/tunnel.sh up` itself when either is
 down. When the tunnel cannot come up it stops before building — it never falls
@@ -213,7 +213,7 @@ publish — see **The object store (required)** above.
 # The entry point also detects this tunnel without setting DOCKER_HOST.
 ssh -N -L 2375:/var/run/docker.sock user@remote-host
 
-python deploy.py --remote
+./gradlew deploy -Pargs="remote"
 ```
 
 `DOCKER_TUNNEL` changes the tunnel URL (default `tcp://127.0.0.1:2375`). A
@@ -243,7 +243,7 @@ docker compose -f deploy/docker-compose.yml up -d postgres
 
 Deploy `user-api` first so its Flyway migration renames the OAuth client,
 redirect paths, and refresh-token client ids. Then recreate the gateway and
-deploy both Times Up halves with `python deploy.py gateway apps/times-up`.
+deploy both Times Up halves with `./gradlew deploy -Pargs="gateway apps/times-up" -Papps=gateway,apps/times-up`.
 Rename `PUBLIC_API_BASE` to
 `TIMES_UP_API_BASE` in `deploy/.env`; the legacy key remains accepted during the
 transition and its `/rss-reader/api` path is rewritten. The API accepts legacy
@@ -293,7 +293,7 @@ GitHub repos for fast browsing.
     (e.g. `10.13.13.1`) or `0.0.0.0` behind a firewall, or VPN clients
     cannot reach SSH.
 
-3. Deploy: `python deploy.py gitea gateway`. Gitea migrates its database on
+3. Deploy: `./gradlew deploy -Pargs="gitea gateway" -Papps=gitea,gateway`. Gitea migrates its database on
    first boot (`INSTALL_LOCK` is true for a headless install: env seeds
    `app.ini`, so no web-installer step is needed).
 4. Open `https://<host>/git/`. Register the first user — it becomes admin.

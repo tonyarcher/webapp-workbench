@@ -138,9 +138,9 @@ Jev is the only decision model. It classifies, scores, triages, and selects exis
 From the repository root:
 
 ```sh
-python build.py apps/times-up
-python deploy.py apps/times-up --remote
-python tools/verify.py --module apps/times-up
+./gradlew buildAll -Papps=apps/times-up
+./gradlew deploy -Pargs="remote apps/times-up" -Papps=apps/times-up
+./gradlew verify -Pmodule=apps/times-up
 ./gradlew checkAll -Papps=times-up-api
 ```
 

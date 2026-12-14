@@ -9,5 +9,5 @@ halves.
 - SI is stored and computed server-side. The UI toggles kg and lb for display.
 - Samples are health data: never log a sample payload.
 
-Run both halves with `python deploy.py apps/fitness`. The per-workspace dev and
+Run both halves with `./gradlew deploy -Pargs="apps/fitness" -Papps=apps/fitness`. The per-workspace dev and
 test scripts are in each half's `package.json`.

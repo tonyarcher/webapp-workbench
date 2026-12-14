@@ -5,8 +5,7 @@ import org.gradle.api.Project
 /*
  * Deploy support for the root `deploy` task: flag parsing, host process
  * runners, gateway config rendering, and TLS cert minting/installing. This is
- * the port of scripts/deploy.py + gen_certs.py + render_gateway.py; Python is
- * not involved. Extracted from the root build.gradle.kts unchanged; `Project`
+ * the port of the old Python deploy scripts; Python is not involved here. Extracted from the root build.gradle.kts unchanged; `Project`
  * extensions stand in for the script's implicit receiver so call sites stay
  * identical.
  */
@@ -21,8 +20,8 @@ Deploy the compose stack with docker compose.
   gradle deploy -Pargs="status"     compose ps
   gradle deploy -Ppassthrough="-q"  pass args through to compose
 
-Flags (through deploy.py, or -Pargs on the wrapper):
-  --local --remote --no-build --build-only --down --status --help
+Flags (bare tokens inside -Pargs; no leading dashes):
+  local remote no-build build-only down status help
 
 Apps: ${buildOrder.joinToString(", ")}
 
@@ -62,93 +61,21 @@ fun Project.deployPassthrough(): List<String> {
 
 /** Mutually exclusive flag pairs, checked in order. */
 fun deployConflicts(): List<Triple<String, String, String>> = listOf(
-    Triple("local", "remote", "Use only one of --local or --remote."),
-    Triple("build-only", "no-build", "Use only one of --build-only or --no-build."),
-    Triple("build-only", "status", "--status cannot be combined with --build-only or --no-build."),
-    Triple("no-build", "status", "--status cannot be combined with --build-only or --no-build."),
-    Triple("down", "build-only", "--down cannot be combined with --build-only, --no-build, or --status."),
-    Triple("down", "no-build", "--down cannot be combined with --build-only, --no-build, or --status."),
-    Triple("down", "status", "--down cannot be combined with --build-only, --no-build, or --status."),
+    Triple("local", "remote", "Use only one of local or remote."),
+    Triple("build-only", "no-build", "Use only one of build-only or no-build."),
+    Triple("build-only", "status", "status cannot be combined with build-only or no-build."),
+    Triple("no-build", "status", "status cannot be combined with build-only or no-build."),
+    Triple("down", "build-only", "down cannot be combined with build-only, no-build, or status."),
+    Triple("down", "no-build", "down cannot be combined with build-only, no-build, or status."),
+    Triple("down", "status", "down cannot be combined with build-only, no-build, or status."),
 )
 
 fun Project.deployValidate() {
     deployConflicts().firstOrNull { (left, right, _) -> deployHas(left) && deployHas(right) }
         ?.let { (_, _, message) -> error(message) }
     if (deployHas("down") && deployServices().isNotEmpty()) {
-        error("--down stops the whole stack; omit app names.")
+        error("down stops the whole stack; omit app names.")
     }
-}
-
-/** Start and wait for a process; 1 + "timed out" when it outlives the limit. */
-fun startAndWait(builder: ProcessBuilder, timeoutSeconds: Long): Pair<Process?, Pair<Int, String>?> = try {
-    val process = builder.start()
-    val units = java.util.concurrent.TimeUnit.SECONDS
-    if (timeoutSeconds > 0 && !process.waitFor(timeoutSeconds, units)) {
-        process.destroyForcibly()
-        process to (1 to "timed out")
-    } else {
-        process to null
-    }
-} catch (error: java.io.IOException) {
-    null to (1 to error.message.orEmpty())
-}
-
-/**
- * Stream child output through println. inheritIO() attaches to the Gradle
- * daemon, not the terminal that ran deploy.py, so compose looked frozen.
- */
-fun runInherited(builder: ProcessBuilder, timeoutSeconds: Long): Pair<Int, String> {
-    builder.redirectErrorStream(true)
-    val process = try {
-        builder.start()
-    } catch (error: java.io.IOException) {
-        return 1 to error.message.orEmpty()
-    }
-    process.inputStream.bufferedReader().useLines { lines ->
-        lines.forEach { line ->
-            println(line)
-            System.out.flush()
-        }
-    }
-    if (timeoutSeconds > 0 && process.isAlive) {
-        process.destroyForcibly()
-        return 1 to "timed out"
-    }
-    return process.waitFor() to ""
-}
-
-/** Captured-output run: waits, reads everything, reports the exit code. */
-fun runCaptured(builder: ProcessBuilder, timeoutSeconds: Long): Pair<Int, String> {
-    builder.redirectErrorStream(true)
-    val (process, failure) = startAndWait(builder, timeoutSeconds)
-    if (failure != null) return failure
-    val output = process!!.inputStream.bufferedReader().readText()
-    return process.waitFor() to output
-}
-
-fun Project.runProcess(
-    command: List<String>,
-    env: Map<String, String> = emptyMap(),
-    inherit: Boolean = false,
-    timeoutSeconds: Long = 0,
-): Pair<Int, String> {
-    val builder = ProcessBuilder(command).directory(rootDir)
-    if (env.isNotEmpty()) builder.environment().putAll(env)
-    return if (inherit) {
-        runInherited(builder, timeoutSeconds)
-    } else {
-        runCaptured(builder, timeoutSeconds)
-    }
-}
-
-/** True when a TCP connection to host:port succeeds within the timeout. */
-fun tcpOpen(host: String, port: Int, timeoutMs: Int = 800): Boolean = try {
-    java.net.Socket().use { socket ->
-        socket.connect(java.net.InetSocketAddress(host, port), timeoutMs)
-    }
-    true
-} catch (_: java.io.IOException) {
-    false
 }
 
 /** One dotenv line as key/value, or null for blanks, comments, and non-pairs. */

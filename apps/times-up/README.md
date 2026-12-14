@@ -30,4 +30,4 @@ Press `?` in the list or in the open article for the in-app help dialog. Organiz
 
 ## Run
 
-Use `python deploy.py apps/times-up` for both halves. Dev and test scripts live in each half's `package.json`; the API's canonical check is Gradle, not npm.
+Use `./gradlew deploy -Pargs="apps/times-up" -Papps=apps/times-up` for both halves. Dev and test scripts live in each half's `package.json`; the API's canonical check is Gradle, not npm.

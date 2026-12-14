@@ -61,19 +61,19 @@ Library `prepare` scripts build `dist/` on install. After changing a package, re
 
 ## Commands (run from the repo root)
 
-| Task                          | Command                                                                                                                                                                                                                                               |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Install all workspaces        | `npm install`                                                                                                                                                                                                                                         |
-| Build all (JS)                | `npm run build` (delegates `--workspaces --if-present`; the Kotlin APIs build via Gradle, not npm)                                                                                                                                                    |
-| Test all                      | `npm test`                                                                                                                                                                                                                                            |
-| Typecheck all                 | `npm run typecheck`                                                                                                                                                                                                                                   |
-| Lint all                      | `npm run lint`                                                                                                                                                                                                                                        |
-| Dev server (one app)          | `npm run dev:<app>` for any app with a UI or an API (for example `dev:baseball`, `dev:times-up`, `dev:times-up-api`). The full set is the `dev:*` scripts in the root `package.json`.                                                                 |
-| Build (entry point)           | `python build.py [app...]` (or `python3`); calls `./gradlew buildAll`                                                                                                                                                                                 |
-| Build everything, one command | `./gradlew buildAll` (root; JS workspaces + all Kotlin APIs). `./gradlew buildJvm` = APIs only, `./gradlew buildNode` = JS only, `./gradlew checkAll` = API tests/detekt/Jacoco. Add `-Papps=times-up` (or `apps/times-up`) to build one app          |
-| Deploy compose stack          | `python deploy.py [options] [app...]` (or `python3`); calls `./gradlew deploy`, which builds, renders the gateway, mints certs, then runs compose. Tab completion: `source scripts/complete-deploy.bash`.                                             |
-| Format everything             | `npm run format` (prettier --write). Check only: `npm run format:check`.                                                                                                                                                                              |
-| Verify changed code           | `python tools/verify.py --changed` or `python tools/verify.py --module apps/<app>`. This is the default and the final gate. Scoped runs omit repo-wide secret/dependency scans. Run bare `python tools/verify.py` only when the user explicitly asks. |
+| Task                          | Command                                                                                                                                                                                                                                      |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install all workspaces        | `npm install`                                                                                                                                                                                                                                |
+| Build all (JS)                | `npm run build` (delegates `--workspaces --if-present`; the Kotlin APIs build via Gradle, not npm)                                                                                                                                           |
+| Test all                      | `npm test`                                                                                                                                                                                                                                   |
+| Typecheck all                 | `npm run typecheck`                                                                                                                                                                                                                          |
+| Lint all                      | `npm run lint`                                                                                                                                                                                                                               |
+| Dev server (one app)          | `npm run dev:<app>` for any app with a UI or an API (for example `dev:baseball`, `dev:times-up`, `dev:times-up-api`). The full set is the `dev:*` scripts in the root `package.json`.                                                        |
+| Build (entry point)           | `./gradlew buildAll [-Papps=<app...>]`                                                                                                                                                                                                       |
+| Build everything, one command | `./gradlew buildAll` (root; JS workspaces + all Kotlin APIs). `./gradlew buildJvm` = APIs only, `./gradlew buildNode` = JS only, `./gradlew checkAll` = API tests/detekt/Jacoco. Add `-Papps=times-up` (or `apps/times-up`) to build one app |
+| Deploy compose stack          | `./gradlew deploy [-Pargs="<flags> <app...>"] [-Papps=<app...>]`; builds, renders the gateway, mints certs, then runs compose. Flags are bare tokens (`local`, `remote`, `down`, `status`, `no-build`, `build-only`) inside `-Pargs`.        |
+| Format everything             | `npm run format` (prettier --write). Check only: `npm run format:check`.                                                                                                                                                                     |
+| Verify changed code           | `./gradlew verify -Pchanged` or `./gradlew verify -Pmodule=apps/<app>`. This is the default and the final gate. Scoped runs omit repo-wide secret/dependency scans. Run bare `./gradlew verify` only when the user explicitly asks.          |
 
 Per-app commands run inside the app directory (e.g. `cd apps/baseball && npm test`).
 
@@ -84,7 +84,7 @@ on checkout. The entry points still fall back to `gradle` on PATH when it is abs
 
 An API-only `-Papps` (`times-up-api`) runs no `npm install` and no JS build. `buildNode` reaches
 `npmInstall` only through a real per-workspace task, so a selection with no JS workspace
-never pays for the package `prepare` builds. `tools/gradle_test.py` asserts both directions and
+never pays for the package `prepare` builds. `buildSrc/src/test/kotlin/workbench/GradleChecksTest.kt` asserts both directions and
 skips when Gradle is absent.
 
 `apps/baseball` runs @web/test-runner in real Chromium for its widget tests and
@@ -93,7 +93,7 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
 
 ## Workflow
 
-1. Read this file and the workspace `AGENTS.md`. Deploy the affected app(s) to local Docker first (`python deploy.py --local <app...>`), then verify the baseline before changing code.
+1. Read this file and the workspace `AGENTS.md`. Deploy the affected app(s) to local Docker first (`./gradlew deploy -Pargs="local <app...>" -Papps=<app...>`), then verify the baseline before changing code.
    Write code directly with the edit/write tools. Do not write Python, shell,
    PowerShell, or TypeScript code that writes or edits code (no generator or
    transform scripts). Scripts that only run tests, builds, or deploys are fine.
@@ -103,9 +103,9 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
    first. Bug fixes and core/data/API/service changes need new or extended tests
    in that workspace.
 3. Verify only the workspace you touched: `npm test`, then `npm run build` (or `npm run verify`
-   when the app has it). Run `python tools/verify.py --changed`, or repeat
-   `python tools/verify.py --module apps/<app>` for each touched module. Do not run bare
-   `python tools/verify.py`; scoped verification is both the fast check and the final gate.
+   when the app has it). Run `./gradlew verify -Pchanged`, or repeat
+   `./gradlew verify -Pmodule=apps/<app>` for each touched module. Do not run bare
+   `./gradlew verify`; scoped verification is both the fast check and the final gate.
    Then `git diff --check`. Deploy locally and verify the changed behavior in Chrome when the task touches UI, deploy, or runtime behavior.
 4. Dispatch the `review` subagent on the **full uncommitted diff** (including untracked files).
    Fix blocking findings and re-dispatch until `APPROVE`. The reviewer does not edit or commit.
@@ -114,12 +114,12 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
    (build tooling, deploy config, each service, the client), each given the files it owns. A
    review that returns no verdict is not an `APPROVE` — re-scope and re-dispatch, and never read
    a step-limited report as consent.
-5. Run scoped `python tools/verify.py --changed` (or the relevant `--module` flags) once more
-   before finishing. Never run bare `python tools/verify.py` unless the user asks for a
+5. Run scoped `./gradlew verify -Pchanged` (or the relevant `-Pmodule` flags) once more
+   before finishing. Never run bare `./gradlew verify` unless the user asks for a
    repository-wide scan. After that final scoped verification,
    jev-gate (when required), and `review` returns `APPROVE`, create a conventional commit
    (`feat:`, `fix:`, `chore:`, `test:`, `docs:`, `refactor:`). Stage files explicitly.
-   Do not push, deploy, or ship unless the user explicitly asks. When asked to ship: push to GitHub, then deploy to prod (`python deploy.py <app...>` without `--local`, unless the user specifies a target). Keep fixing and re-reviewing
+   Do not push, deploy, or ship unless the user explicitly asks. When asked to ship: push to GitHub, then deploy to prod (`./gradlew deploy -Pargs="<app...>" -Papps=<app...>`, without the `local` token, unless the user specifies a target). Keep fixing and re-reviewing
    until `APPROVE` before committing. Do not dismiss a blocking failure as pre-existing to avoid
    fixing it; if it blocks a gate, the build, or CI, fix it or escalate with evidence. Never use
    `git push --no-verify`. If the user explicitly overrides (for example, says to deploy or
@@ -175,7 +175,7 @@ generators, data munging, log scraping, experiments. Prefer the stdlib. Do not a
 an app runtime or a workspace dependency.
 
 - Do not reach for Node, bash, or PowerShell for a new helper unless you are extending an
-  existing npm/build script (e.g. `scripts/*.mjs`, `stamp-sw.mjs`, `write-sw.mjs`, `build.py`).
+  existing npm/build script (e.g. `scripts/*.mjs`, `stamp-sw.mjs`, `write-sw.mjs`).
 - Scratch scripts stay out of the repo unless the user wants them kept. Kept helpers go in
   root `tools/` as `.py` files, not inside an app.
 
@@ -187,12 +187,12 @@ documents its own exceptions (decorator-free Lit, “no comments unless asked”
 Pure `*-core` packages follow TypeScript, formatting, comments, and workflow
 only — not Lit/CSS/PWA.
 
-Aim for custom-element classes under 300 lines. `tools/verify.py` enforces 500
+Aim for custom-element classes under 300 lines. the `verify` Gradle task enforces 500
 as a hard ceiling, not a target. When an element grows, move handlers and DOM
 builders into sibling modules that take the element as a narrow host interface;
 do not split one cohesive template into unrelated files.
 
-`tools/verify.py` also enforces at most 10 direct TS/JS files in any one
+the `verify` Gradle task also enforces at most 10 direct TS/JS files in any one
 folder under an app `src`, `test`, `scripts`, or `e2e` tree. Split by domain
 subfolder; do not grow a flat folder past the limit.
 
@@ -262,6 +262,7 @@ precedent.
 - Lifecycle: `willUpdate` for prop changes, `updated` for DOM side effects, `connectedCallback` / `disconnectedCallback` for listeners (always remove on disconnect). Abort in-flight timers and loops on disconnect. Do not close over the app store from a helper that can outlive the element.
 - `ref` callbacks must have stable identity (arrow-function fields). Inline arrows re-fire every render and can reset scroll.
 - `declare global { interface HTMLElementTagNameMap { 'prefix-name': Name; } }` at the bottom of every component file.
+  The `verify` task warns on component files missing it (backlog-tolerant).
 - Events: `new CustomEvent('name', {detail, bubbles: true, composed: true})`.
 - Templates: 6-space indent, `.checked=${...}`, `@click=${this.emitX}`, ternaries inside `${...}`.
 - Do not build a whole view as one `return html` template with a pile of `${}` substitutions. Each template binds a few values at most; split sections into child components or small render helpers. One giant interpolated template is the thing this rule exists to stop.
@@ -271,7 +272,7 @@ precedent.
 - Plain CSS, kebab-case classes, no nesting.
 - Theme via CSS custom properties on `:root` / `[data-theme='...']`. Components use `var(--...)`, never hardcoded colors.
 - Honor `prefers-reduced-motion`.
-- Styles live in a `.css` file imported with `?inline`, not in a `css` template inside the `.ts`. `unsafeCSS` takes a `string`, so neither `tsc` nor the bundler inspects it. `prettier` does parse it, so `verify.py` fails a malformed stylesheet before it ships — what nothing catches is a selector that matches nothing, or a property that does nothing.
+- Styles live in a `.css` file imported with `?inline`, not in a `css` template inside the `.ts`. `unsafeCSS` takes a `string`, so neither `tsc` nor the bundler inspects it. `prettier` does parse it, so the `verify` task fails a malformed stylesheet before it ships — what nothing catches is a selector that matches nothing, or a property that does nothing.
 
 ### Accessibility
 
@@ -281,16 +282,19 @@ axe violation fails `npm run test:e2e`, in the real app against the real theme.
 No other app has an audit, so the rules below are on you until one does.
 
 - Every `<img>` carries `alt`. Use `alt=""` for decorative images, never omit it.
-- `target="_blank"` carries `rel="noopener noreferrer"`.
+  The `verify` task warns on img tags without `alt=` outside scripts/tests.
+- `target="_blank"` carries `rel="noopener noreferrer"`. The `verify` task fails
+  when a `_blank` anchor line lacks `noopener`.
 - Every `unsafeHTML(...)` has a `// sanitized:` or `// generated:` note naming where its
   markup came from. The note goes above the `return` when the call sits inside a
-  template literal, or it becomes visible text.
+  template literal, or it becomes visible text. The `verify` task fails when the note
+  is missing within the four lines above the call.
 - A click handler on a `div`, `span`, `li`, or `tr` is not reachable by keyboard. Use a
   `<button>` or `<a>`, or give it a role, a `tabindex`, and a keydown path.
 - The axe audits cannot catch that rule. `click-events-have-key-events` reads the
   `onclick` property, and a Lit `@click` binding compiles to `addEventListener`, so an
   audit is blind to every handler written the Lit way. A reachability check runs with
-  the script tests and warns about the rest; it warns rather than fails, because a
+  the tool tests and warns about the rest; it warns rather than fails, because a
   hard failure over a standing backlog just moves the backlog into an allowlist.
 - When a handler really is pointer-only, say so next to it: a `pointer-only:` comment
   on the line or directly above, in whichever comment syntax reaches the markup — `//`
@@ -397,16 +401,16 @@ fetchers cannot send custom headers.
 
 - Work GitHub issues in two passes. Pass 1: code the issue. Pass 2: verify the coded change in the browser (Chrome DevTools MCP against the deployed app) and code the fixes that verification finds before marking the issue completed. Record the URL and observed state on the issue.
 - Workspace `npm test` then `npm run build` must pass before finishing.
-- `python tools/verify.py --changed` passes before finishing. It owns the full tool list; `--fix` applies the formatters.
-  Use `python tools/verify.py --module apps/<app>` for one module, repeat `--module` for
-  several modules, and combine it with `--changed` to narrow further. Scoped runs check only
+- `./gradlew verify -Pchanged` passes before finishing. It owns the full tool list; `-Pfix` applies the formatters.
+  Use `./gradlew verify -Pmodule=apps/<app>` for one module, repeat `-Pmodule=` for
+  several modules, and combine it with `-Pchanged` to narrow further. Scoped runs check only
   the selected files and affected npm workspaces; they omit repo-wide secret and dependency
-  scans. Do not run bare `python tools/verify.py` unless the user asks for a repository-wide
+  scans. Do not run bare `./gradlew verify` unless the user asks for a repository-wide
   scan. Tools come from the `ops-scripts` installers.
-- `verify.py` ratchets `return html` counts against `tools/return_html_baseline.json`:
+- the `verify` task ratchets `return html` counts against `tools/return_html_baseline.json`:
   no file may exceed its baseline. Convert returns to named locals and shrink the
   baseline in the same change; never raise it.
-- A doc-rot guard runs with the script tests. It checks the claim shapes that rot most
+- A doc-rot guard runs with the tool tests (`gradle toolTests`, buildSrc JUnit). It checks the claim shapes that rot most
   often here — a backticked path, an `npm run` script, a Gradle task, and an app or
   package count — against whatever derives each one, so a stale claim fails instead of
   misleading. Git decides which paths are generated, so build output and a clean clone
@@ -452,7 +456,7 @@ Before commit: staged files must not include `.env` / `.env.*` except `.env.exam
 ## Git and monorepo rules
 
 - Gitflow (lite): `develop` is the default branch, the integration line, and the deploy line — feature branches come off `develop`, PR back into it, and deploys build from `develop`. Do not merge to `main`; it is retired and receives no merges.
-- Work in the main checkout (`C:\Users\tony\projects\webapp-workbench` on this machine); branch there. Do not create git worktrees. On a fresh clone run `npm install`, then `python build.py` (or `./gradlew buildAll`) before `python deploy.py`; compose image builds copy app `dist/` dirs and JVM boot jars that are absent until built. `deploy/.env` stays in the tree, untracked (never commit it).
+- Work in the main checkout (`C:\Users\tony\projects\webapp-workbench` on this machine); branch there. Do not create git worktrees. On a fresh clone run `npm install`, then `./gradlew buildAll` before `./gradlew deploy`; compose image builds copy app `dist/` dirs and JVM boot jars that are absent until built. `deploy/.env` stays in the tree, untracked (never commit it).
 - Do not edit root `package.json` workspace globs without checking every app still installs.
 - Do not reintroduce per-app `package-lock.json` files; the root lockfile is authoritative.
 - Keep `deploy/` at the repo root; compose build contexts assume the repo root.

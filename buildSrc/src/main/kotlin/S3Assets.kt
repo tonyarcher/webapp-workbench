@@ -37,7 +37,7 @@ internal fun requireAssetsFitBase(id: String, basePath: String, html: String) {
         "$id: built index.html references assets outside $basePath, so the app would render " +
             "blank at $basePath. That happens when the dist/ came from a bare `npm run build`, " +
             "which bakes Vite's default `/` base. Rebuild it through Gradle: " +
-            "`./gradlew buildNode -Papps=$id` (or `python build.py $id`)."
+            "`./gradlew buildNode -Papps=$id`."
     }
 }
 

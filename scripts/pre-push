@@ -1,0 +1,14 @@
+#!/bin/sh
+# Git pre-push hook for webapp-workbench.
+#
+# Install (once per clone): cp scripts/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+# Bypass once: git push --no-verify
+#
+# The hook's stdin carries the pushed ref lines, but a warm Gradle daemon
+# cannot read this process's stdin, so the lines ride in a temp file passed
+# as -PprePushRefsFile to the prePush task.
+refs_file=$(mktemp) || exit 1
+trap 'rm -f "$refs_file"' EXIT INT TERM
+cat > "$refs_file"
+cd "$(git rev-parse --show-toplevel)" || exit 1
+./gradlew prePush -PprePushRefsFile="$refs_file" --console=plain

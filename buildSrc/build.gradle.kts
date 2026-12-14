@@ -43,4 +43,6 @@ dependencies {
 
 tasks.test {
     useJUnit()
+    // Suites are independent (temp dirs, read-only repo scans): fork in parallel.
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
 }

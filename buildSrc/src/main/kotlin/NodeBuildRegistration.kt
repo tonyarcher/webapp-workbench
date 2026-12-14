@@ -1,0 +1,145 @@
+package workbench
+
+import org.gradle.api.Project
+import org.gradle.api.tasks.Exec
+import org.gradle.api.tasks.TaskProvider
+import org.gradle.kotlin.dsl.register
+
+/*
+ * JS/Kotlin build task registration (npmInstall, per-workspace buildNode
+ * chain, buildJvm, buildAll, checkAll), moved out of the root script so
+ * build.gradle.kts stays a thin registration shell. Logic unchanged.
+ */
+
+fun Project.registerNodeBuildTasks() {
+    val npmCommand = if (System.getProperty("os.name").lowercase().contains("windows")) {
+        "npm.cmd"
+    } else {
+        "npm"
+    }
+
+    // Install before anything else: workspace `prepare` scripts build package
+    // `dist/` output that the apps compile against.
+    tasks.register<Exec>("npmInstall") {
+        group = "build"
+        description = "npm install at the repo root (workspace prepare scripts build package dist/)"
+        workingDir = rootDir
+        commandLine(npmCommand, "install")
+    }
+
+    // One Exec per JavaScript workspace, named for the workspace rather than the
+    // app, so a workspace used by two apps is built once. vertical-scroll-component is a
+    // workspace of both eightball and clipstack, and two `vite build`
+    // runs writing one dist/ would corrupt it.
+    //
+    // Within an app the chain is ordered, because a package's dist/ must exist
+    // before the app that bundles it. Across apps there is no ordering requirement,
+    // but Gradle will not exploit that: `org.gradle.parallel` parallelizes across
+    // *projects*, and every one of these tasks is in this single project, so they
+    // run one at a time. Running them concurrently needs a task that forks the npm
+    // processes itself, which measured 4s faster and then ran the machine out of
+    // memory, so the serial chain stands.
+    //
+    // The Kotlin APIs are npm workspaces too, but buildJvm owns them, so they are
+    // not part of this chain. jsWorkspacesOf classifies by the catalog's `services`
+    // list rather than by a workspace's npm `build` script, so it stays correct when
+    // the APIs carry no npm build shim.
+    val appsToBuild = selectedApps().filter { jsWorkspacesOf(it).isNotEmpty() }
+
+    val nodeTasks = LinkedHashMap<String, TaskProvider<Exec>>()
+    val nodeChains = mutableListOf<TaskProvider<Exec>>()
+    appsToBuild.forEach { app ->
+        val mapping = appMappings.getValue(app)
+        var previous: TaskProvider<Exec>? = null
+        // Index within the JavaScript workspaces only, so the last one is the app
+        // itself even when the catalog also lists Kotlin services for that app.
+        val jsWorkspaces = jsWorkspacesOf(app)
+        jsWorkspaces.forEachIndexed { index, workspace ->
+            val isLast = index == jsWorkspaces.lastIndex
+            if (isLast && workspace in nodeTasks) {
+                // Two apps cannot share the workspace that carries their subpath
+                // base: the baked APP_BASE_PATH would differ, so one build cannot
+                // serve both. Fail here rather than silently bake the first app's
+                // base into the second app's assets.
+                error(
+                    "$workspace is the app workspace of more than one app, so each " +
+                        "needs its own APP_BASE_PATH; it cannot be built once for both",
+                )
+            }
+            // Snapshot the chain tail into a val: the configuration closure below
+            // captures it, and Kotlin cannot smart-cast a captured `var`.
+            val prior = previous
+            val task = nodeTasks[workspace] ?: tasks
+                .register<Exec>(nodeTaskName(workspace)) {
+                    group = "build"
+                    description = "Build $workspace"
+                    dependsOn("npmInstall")
+                    if (prior != null) {
+                        dependsOn(prior)
+                    }
+                    workingDir = rootDir
+                    // Only the app workspace carries the subpath base; libraries do not.
+                    if (isLast && mapping.basePath.isNotEmpty()) {
+                        environment("APP_BASE_PATH", mapping.basePath)
+                    } else {
+                        // Never inherit a stray value (Vite would bake it in).
+                        environment("APP_BASE_PATH", "")
+                    }
+                    // A library workspace may have no build step at all: user-client
+                    // ships TypeScript sources and only needs its test and typecheck.
+                    // A hardcoded `npm run build` there exits 1 with "Missing script".
+                    //
+                    // An Exec task cannot be left without a commandLine, so the no-op
+                    // case runs a command that always succeeds. The task still exists
+                    // because it carries the dependsOn edges that order this workspace
+                    // before the app that imports it, and that ordering is the whole
+                    // reason it is registered rather than skipped.
+                    val script = if (isLast) mapping.buildScript else "build"
+                    if (!isLast && !hasBuildScript(workspace)) {
+                        commandLine(npmCommand, "--version")
+                        doLast { logger.info("$workspace has no build script; nothing to build") }
+                    } else {
+                        commandLine(npmCommand, "run", script, "-w", workspace)
+                    }
+                }
+                .also { nodeTasks[workspace] = it }
+            previous = task
+        }
+        previous?.let { nodeChains.add(it) }
+    }
+
+    tasks.register("buildNode") {
+        group = "build"
+        description = "Build the selected JS workspaces (per-app APP_BASE_PATH)"
+        // Every workspace task declares npmInstall, so an empty nodeChains (an
+        // API-only selection like -Papps=times-up-api) reaches no npm at all rather than
+        // running the six package `prepare` builds for artifacts no service ships.
+        dependsOn(nodeChains)
+    }
+
+    tasks.register("buildJvm") {
+        group = "build"
+        description = "Build Kotlin API boot jars"
+        val services = filteredServices()
+        dependsOn(
+            subprojects
+                .filter { appFilter.isEmpty() || it.name in services }
+                .map { "${it.path}:bootJar" },
+        )
+    }
+
+    tasks.register("buildAll") {
+        group = "build"
+        description = "Build JS workspaces and every Kotlin API boot jar"
+        dependsOn("buildJvm", "buildNode")
+    }
+
+    tasks.register("checkAll") {
+        group = "verification"
+        description = "Run every Kotlin API's tests, detekt, and Jacoco gates"
+        dependsOn(subprojects.map { "${it.path}:check" })
+    }
+}
+
+/** Task names cannot hold `@` or the `/` path separator, so flatten them. */
+private fun nodeTaskName(workspace: String): String = "buildNode-" + workspace.replace("@", "").replace("/", "-")

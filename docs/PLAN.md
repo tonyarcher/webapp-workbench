@@ -12,7 +12,7 @@ and the workspace globs in the root `package.json`.
 
 Nothing enforces that, and the failure is silent. Three services -- `grafana`,
 `alloy` and `victoria-logs` -- were in `docker-compose.yml` but absent from the
-catalog, so `deploy.py <name>` rejected them as unknown apps and every tool that
+catalog, so the deploy entry point rejected them as unknown apps and every tool that
 reads the catalog (the Gradle app selection, the build fan-out, the gateway
 route docs) was skipping the entire observability stack. A working service that
 no tool can address is the worst kind of gap: nothing fails, nothing warns.
