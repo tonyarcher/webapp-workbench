@@ -13,6 +13,9 @@
  * Attributes:
  * - identity-base: user-api base, default <origin>/user-api. Apps whose
  *   deploy injects an absolute identity base pass it here.
+ * - current-app: catalog id of the host app. Hosts set this explicitly;
+ *   without it the current tile is inferred from the URL path, which
+ *   misfires on dev servers and root mounts.
  * - gateway-base: origin serving /apps.json and /favicon.svg, default
  *   the page origin. Asset-origin deploys pass the API origin here, or
  *   rely on the asset server carrying the same /apps.json location.
@@ -128,6 +131,13 @@ export class AppsButtonElement extends HTMLElementBase {
     private get gatewayBase(): string {
         const attr = this.getAttribute('gateway-base')?.trim();
         return attr !== undefined && attr !== '' ? attr.replace(/\/+$/, '') : window.location.origin;
+    }
+
+    /** Host-declared current app wins; URL path inference is the fallback. */
+    private currentAppId(): string | null {
+        const attr = this.getAttribute('current-app')?.trim();
+        if (attr !== undefined && attr !== '') return attr;
+        return currentAppId(this.entries, window.location.pathname);
     }
 
     private buildDom(): void {
@@ -274,7 +284,7 @@ export class AppsButtonElement extends HTMLElementBase {
         }
         const filter = this.meta.appsFilter;
         const { pinned, rest } = partitionApps(this.entries, this.meta.appsPinned);
-        const currentId = currentAppId(this.entries, window.location.pathname);
+        const currentId = this.currentAppId();
         const pinnedShown = pinned.filter((entry) => matchesFilter(entry, filter));
         const restShown = rest.filter((entry) => matchesFilter(entry, filter));
         if (pinnedShown.length > 0) {

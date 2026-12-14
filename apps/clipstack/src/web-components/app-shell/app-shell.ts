@@ -107,7 +107,9 @@ export class AppShell extends ClipElement {
 
     private build(): void {
         const header = make('header', 'launcher-bar');
-        header.append(document.createElement('wb-apps-button'));
+        const appsButton = document.createElement('wb-apps-button');
+        appsButton.setAttribute('current-app', 'clipstack');
+        header.append(appsButton);
         this.main = make('main');
         this.importView = document.createElement('cs-import-view') as ImportView;
         this.importView.addEventListener('import-parsed', this.onImportParsed);

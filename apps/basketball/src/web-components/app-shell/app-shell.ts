@@ -55,7 +55,7 @@ export class AppShell extends LitElement {
         // One main, and a level-one heading, so the page has a landmark and a
         // heading to navigate by. The audit in e2e/accessibility.spec.ts fails
         // without both.
-        const launcher = html`<div class="launcher-row"><wb-apps-button></wb-apps-button></div>`;
+        const launcher = html`<div class="launcher-row"><wb-apps-button current-app="basketball"></wb-apps-button></div>`;
         if (!this.game) {
             const setup = html`${launcher}<main>
         <h1 class="visually-hidden">Basketball local game</h1>

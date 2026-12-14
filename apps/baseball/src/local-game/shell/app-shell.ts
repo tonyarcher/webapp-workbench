@@ -88,7 +88,7 @@ export class BaseballApp extends LitElement {
             : html`<baseball-setup-screen @start-game=${this.handleStartGame}></baseball-setup-screen>`;
 
         const page = html`
-      <div class="apps-button-row"><wb-apps-button></wb-apps-button></div>
+      <div class="apps-button-row"><wb-apps-button current-app="baseball"></wb-apps-button></div>
       ${screen}
       ${
           import.meta.env.DEV

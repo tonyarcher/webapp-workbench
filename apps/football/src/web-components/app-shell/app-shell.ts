@@ -55,7 +55,7 @@ export class AppShell extends LitElement {
         // setup screen brings its own visible h1; the game screen gets a
         // visually hidden one so the scorebug is not duplicated. The audit in
         // e2e/accessibility.spec.ts fails without both.
-        const launcher = html`<div class="launcher-row"><wb-apps-button></wb-apps-button></div>`;
+        const launcher = html`<div class="launcher-row"><wb-apps-button current-app="football"></wb-apps-button></div>`;
         if (!this.game) {
             const setup = html`${launcher}<main>
         <fb-setup-screen @start-game=${this.onStart}></fb-setup-screen>

@@ -221,7 +221,7 @@ export class AppShell extends LitElement {
                     @generate=${this.onGenerate}
                     @export=${this.onExport}
                 ></rs-toolbar>
-                <wb-apps-button></wb-apps-button>
+                <wb-apps-button current-app="radio-station"></wb-apps-button>
             </header>
             <main>
                 <h1 class="visually-hidden">Radio Station</h1>

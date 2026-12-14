@@ -329,7 +329,9 @@ export class AppShell extends VanillaElement {
             const right = make('div', 'topbar-right');
             this.controls = make('div', 'controls');
             this.account = document.createElement('eb-account-button') as unknown as HTMLElement & Props;
-            append(right, this.controls, document.createElement('wb-apps-button'), this.account);
+            const appsButton = document.createElement('wb-apps-button');
+            appsButton.setAttribute('current-app', 'eightball');
+            append(right, this.controls, appsButton, this.account);
             append(header, nav, right);
 
             const view = make('main', 'view');

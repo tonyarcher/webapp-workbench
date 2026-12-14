@@ -161,7 +161,7 @@ export class CwAppShell extends LitElement {
     }
 
     override render(): TemplateResult {
-        const launcher = html`<div class="launcher-row"><wb-apps-button></wb-apps-button></div>`;
+        const launcher = html`<div class="launcher-row"><wb-apps-button current-app="coldwater"></wb-apps-button></div>`;
         if (this.view === 'guide') {
             const guide = html`${launcher}<cw-field-guide @close=${this.onCloseGuide}></cw-field-guide>`;
             return guide;

@@ -69,7 +69,7 @@ export class AppShell extends LitElement {
                         @click=${() => this.go(v)}
                     >${v}</button>`,
                 )}
-                <wb-apps-button></wb-apps-button>
+                <wb-apps-button current-app="fitness"></wb-apps-button>
             </nav>
             <main>${this.renderView(view)}</main>
         `;

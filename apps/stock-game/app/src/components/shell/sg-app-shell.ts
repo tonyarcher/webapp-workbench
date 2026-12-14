@@ -120,7 +120,7 @@ export class SgAppShell extends LitElement {
             >
           `,
         )}
-        <wb-apps-button ref=${this.appsButtonRef} identity-base=${resolveIdentityBase(appConfig().identityBase, location.origin)}></wb-apps-button>
+        <wb-apps-button ref=${this.appsButtonRef} current-app="stock-game" identity-base=${resolveIdentityBase(appConfig().identityBase, location.origin)}></wb-apps-button>
         <span class="nav-user">${this.username ?? ''}</span>
         <button type="button" class="nav-link" @click=${this.onSignOut}>Sign out</button>
       </nav>

@@ -181,6 +181,7 @@ interface SignInNodes {
 
 function appsButton(): HTMLElement {
     const button = document.createElement('wb-apps-button');
+    button.setAttribute('current-app', 'times-up');
     button.setAttribute('identity-base', resolveIdentityBase(appConfig().identityBase, location.origin));
     button.accessTokenProvider = () => getAccessToken();
     return button;

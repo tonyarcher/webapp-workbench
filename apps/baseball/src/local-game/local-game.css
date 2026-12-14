@@ -259,3 +259,8 @@
     justify-content: flex-end;
     padding: 0.5rem 0.75rem 0;
 }
+
+.brand-link {
+    color: inherit;
+    text-decoration: none;
+}

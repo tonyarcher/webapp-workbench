@@ -107,6 +107,7 @@ export function renderSignIn(host: AuthHost, onSignIn: () => void): TemplateResu
             <a class="brand-link" href="./"><h1>Calendar Sync</h1></a>
             <wb-apps-button
                 ref=${appsButtonRef}
+                current-app="calendar-sync"
                 identity-base=${resolveIdentityBase(appConfig().identityBase, location.origin)}
             ></wb-apps-button>
             <span class="sub">trakt and netflix, in one calendar</span>

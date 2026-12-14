@@ -515,6 +515,7 @@ export class AppShell extends LitElement {
                 <div class="launcher-row">
                     <wb-apps-button
                         ref=${this.appsButtonRef}
+                        current-app="calendar-sync"
                         identity-base=${resolveIdentityBase(appConfig().identityBase, location.origin)}
                     ></wb-apps-button>
                 </div>
