@@ -47,12 +47,13 @@ class SecurityConfig(private val env: Environment) {
         val jwksUri = env.getProperty("OAUTH_JWKS_URI") ?: "http://user-api:3000/oauth/jwks"
         val issuer = env.getProperty("OAUTH_ISSUER") ?: "http://localhost/user-api"
         val audience = env.getProperty("SILO_AUDIENCE") ?: "silo"
+        val legacyAudience = env.getProperty("SILO_LEGACY_AUDIENCE") ?: "eightball"
         val decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri).jwsAlgorithm(SignatureAlgorithm.ES256).build()
         decoder.setJwtValidator(
             DelegatingOAuth2TokenValidator(
                 JwtTimestampValidator(),
                 JwtIssuerValidator(issuer),
-                audienceValidator(audience),
+                audienceValidator(audience, legacyAudience),
             ),
         )
         return decoder

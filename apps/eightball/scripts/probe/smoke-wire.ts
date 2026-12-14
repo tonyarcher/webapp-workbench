@@ -6,6 +6,7 @@ import {
     contextualizePage,
     fetchAggregatedContext,
     fetchInterestContext,
+    weaveInto,
 } from '../../src/services/canonical/silo-context';
 import { fromLemmyPost, fromMastodonStatus } from '../../src/services/canonical/canonical-item';
 import { parseView, viewToPath } from '../../src/router';
@@ -401,4 +402,8 @@ export async function runWireTests(): Promise<void> {
             .join(','),
     );
     assert(new Set(orders).size > 1, 'different salts reorganize varied-engagement timeline');
+    // Weave: inserts land every few slots, never buried past the fold.
+    const woven = weaveInto(jigglePool, [storyHook, storyOther]);
+    assert(woven[3]?.canonicalId === storyHook.canonicalId, 'first weave insert at slot 3');
+    assert(woven[7]?.canonicalId === storyOther.canonicalId, 'second weave insert at slot 7');
 }

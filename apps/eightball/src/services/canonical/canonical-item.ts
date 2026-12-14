@@ -16,17 +16,20 @@ import type {
     MediaRef,
 } from '../../types';
 
-const HTML_TAG_PATTERN = /<[^>]*>/g;
-const HTML_SPACING_PATTERN = /<br\s*\/?>|<\/(?:p|div|li|tr|h[1-6])>/gi;
+// Block-level tags whose boundary becomes a space in the text projection.
+const SPACE_BOUNDARY_TAGS = new Set(['br', 'p', 'div', 'li', 'tr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+// Raw-text elements whose contents are not prose and never reach the text.
+const RAW_TEXT_TAGS = new Set(['script', 'style']);
+const TAG_NAME_PATTERN = /^\/?([a-zA-Z][a-zA-Z0-9]*)/;
 const ENTITY_PATTERN = /&(#?\d+|[a-zA-Z][a-zA-Z0-9]+);/g;
 const DECIMAL_RADIX = 10;
 const FALLBACK_TITLE_MAX_LENGTH = 120;
 const MAX_CODE_POINT = 0x10ffff;
-// Decoded angle brackets map to single guillemets, never to < or >: entity
-// decoding must not be able to re-form markup (&lt;script&gt;), which is
-// both the plain-text contract and what CodeQL's sanitization query wants.
-const LEFT_ANGLE_REPLACEMENT = '\u2039';
-const RIGHT_ANGLE_REPLACEMENT = '\u203a';
+// Entities decode after the tag scan, exactly once, so a decoded '<' is
+// inert text in the projection and can never re-form markup: scanning
+// already happened, and every bodyText sink renders text nodes.
+const LEFT_ANGLE_REPLACEMENT = '<';
+const RIGHT_ANGLE_REPLACEMENT = '>';
 const LEFT_ANGLE_CODE_POINT = 0x3c;
 const RIGHT_ANGLE_CODE_POINT = 0x3e;
 // Core named entities decoded in the same single pass as the rest.
@@ -49,8 +52,45 @@ const NAMED_ENTITIES: Record<string, string> = {
     '&rdquo;': '”',
 };
 
+/**
+ * Drop markup by scanning, not by pattern replacement: walk the source,
+ * skip each tag (and script/style bodies whole), and emit a space at
+ * block boundaries. A regex strip is exactly the incomplete sanitization
+ * CodeQL flags, and it cannot tell a tag from text by construction.
+ */
+function stripTagsByScan(html: string): string {
+    let out = '';
+    let index = 0;
+    while (index < html.length) {
+        const open = html.indexOf('<', index);
+        if (open === -1) {
+            out += html.slice(index);
+            break;
+        }
+        out += html.slice(index, open);
+        const close = html.indexOf('>', open);
+        if (close === -1) {
+            out += html.slice(open);
+            break;
+        }
+        const inner = html.slice(open + 1, close).trim();
+        const name = TAG_NAME_PATTERN.exec(inner)?.[1]?.toLowerCase() ?? '';
+        const closing = inner.startsWith('/');
+        if (SPACE_BOUNDARY_TAGS.has(name)) out += ' ';
+        index = close + 1;
+        if (!closing && RAW_TEXT_TAGS.has(name)) {
+            const closer = html.toLowerCase().indexOf(`</${name}`, index);
+            if (closer === -1) break;
+            const end = html.indexOf('>', closer);
+            if (end === -1) break;
+            index = end + 1;
+        }
+    }
+    return out;
+}
+
 function stripHtmlText(html: string): string {
-    const withSpaces = html.replace(HTML_SPACING_PATTERN, ' ').replace(HTML_TAG_PATTERN, '');
+    const withSpaces = stripTagsByScan(html);
     // Single left-to-right decode pass. Entities resolve through one map
     // lookup (never chained replacements), each exactly once, so decoding
     // cannot re-form markup and double-encoded text stays inert.

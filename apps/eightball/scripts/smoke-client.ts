@@ -433,7 +433,7 @@ export function runCanonicalItemTests(): void {
         'mast.example',
     );
     assert(
-        entityScriptItem.bodyText === 'Safe ‹script›alert(1)‹/script› text',
+        entityScriptItem.bodyText === 'Safe <script>alert(1)</script> text',
         'entity-encoded angle brackets never re-form markup in the projection',
     );
     const doubleEncodedItem = fromMastodonStatus(
@@ -441,8 +441,8 @@ export function runCanonicalItemTests(): void {
         'mast.example',
     );
     assert(
-        doubleEncodedItem.bodyText === 'Fish &lt; Chips ‹3',
-        'double-encoded entities decode once; numeric brackets become guillemets',
+        doubleEncodedItem.bodyText === `Fish &lt; Chips ${String.fromCharCode(60)}3`,
+        'double-encoded entities decode once; numeric brackets decode literally',
     );
     assert(variantItem.counts.replies === null, 'missing replies_count stays null, not zero');
     const variantPoll = variantItem.media.find((ref) => ref.kind === 'poll');

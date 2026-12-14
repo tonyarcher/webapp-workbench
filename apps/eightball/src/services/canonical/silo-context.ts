@@ -167,6 +167,22 @@ export function contextualizePage(
     return ordered;
 }
 
+const WEAVE_FIRST_SLOT = 3;
+const WEAVE_EVERY = 4;
+
+/** Inserts items into a story-ordered list every few slots, so a whole
+ * source (Times Up picks, lane seeds) stays visible instead of being
+ * buried by raw-score ordering. */
+export function weaveInto(base: CanonicalItem[], inserts: CanonicalItem[]): CanonicalItem[] {
+    const merged = [...base];
+    let slot = WEAVE_FIRST_SLOT;
+    for (const item of inserts) {
+        merged.splice(Math.min(slot, merged.length), 0, item);
+        slot += WEAVE_EVERY;
+    }
+    return merged;
+}
+
 export function applyInterestContext(
     items: CanonicalItem[],
     context: SiloInterestContext | null,
@@ -188,7 +204,7 @@ export function applyInterestContext(
         seen.add(seed.canonicalId);
         seeds.push(seed);
     }
-    return [...scored, ...seeds];
+    return weaveInto(scored, seeds);
 }
 
 function parseInterestContext(data: unknown): SiloInterestContext | null {
