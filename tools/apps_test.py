@@ -57,6 +57,8 @@ class AppCatalogTest(unittest.TestCase):
             "buildScript",
             "aliases",
             "containerless",
+            "label",
+            "gatewayPath",
         }
         for entry in app_entries(load_catalog()):
             self.assertEqual(set(entry.keys()) - allowed, set())
@@ -76,9 +78,21 @@ class AppCatalogTest(unittest.TestCase):
                     for value in entry[key]:
                         self.assertIsInstance(value, str)
                         self.assertTrue(value)
-            for key in ("basePath", "buildScript"):
+            for key in ("basePath", "buildScript", "label", "gatewayPath"):
                 if key in entry:
                     self.assertIsInstance(entry[key], str)
+            if entry.get("label"):
+                # A labelled app joins the gateway launcher, so it needs a path.
+                self.assertTrue(
+                    entry.get("basePath") or entry.get("gatewayPath"),
+                    f"{entry['id']}: label without basePath or gatewayPath",
+                )
+            if entry.get("gatewayPath"):
+                gateway_path = str(entry["gatewayPath"])
+                self.assertTrue(
+                    gateway_path.startswith("/") and gateway_path.endswith("/"),
+                    f"{entry['id']}: gatewayPath must start and end with /",
+                )
             if "containerless" in entry:
                 self.assertIsInstance(entry["containerless"], bool)
 

@@ -70,3 +70,4 @@ times-up-tray.ps1
 *.ps1
 # Local machine config (may carry secrets; never commit).
 local.properties
+deploy/hello/apps.json

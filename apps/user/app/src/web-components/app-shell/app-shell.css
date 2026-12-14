@@ -9,10 +9,13 @@
 .bar {
     display: flex;
     align-items: baseline;
-    justify-content: space-between;
     gap: 12px;
     padding: 16px 20px;
     border-bottom: 1px solid var(--border);
+}
+
+.bar .status {
+    margin-left: auto;
 }
 
 .brand {

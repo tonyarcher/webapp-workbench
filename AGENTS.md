@@ -152,6 +152,9 @@ because the folder is named `web-components`. Prefer a function in `src/services
 
 Existing split:
 
+- `apps/user/umbrella` — gateway-wide UI (`wb-apps-button` apps launcher) beside
+  the identity service whose profile meta it reads/writes. Vanilla DOM, no Lit:
+  consumers include vanilla apps. `client/` stays headless.
 - `apps/user/client` — the OIDC/session client, beside the identity service that defines the
   protocol. Two or more apps authenticate with it. Source-only; it exports `src/index.ts`
   and has no build step.

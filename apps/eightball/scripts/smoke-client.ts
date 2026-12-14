@@ -436,6 +436,8 @@ export function runCanonicalItemTests(): void {
         entityScriptItem.bodyText === 'Safe <script>alert(1)</script> text',
         'entity-encoded angle brackets never re-form markup in the projection',
     );
+    const quotedItem = fromMastodonStatus({ ...variant, content: '<p title="a > b">Quoted</p>' }, 'mast.example');
+    assert(quotedItem.bodyText === 'Quoted', 'quoted attribute > does not leak tag tail as text');
     const doubleEncodedItem = fromMastodonStatus(
         { ...variant, content: '<p>Fish &amp;lt; Chips &#60;3</p>' },
         'mast.example',

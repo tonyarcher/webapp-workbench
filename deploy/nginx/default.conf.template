@@ -161,6 +161,14 @@ server {
         return 301 /favicon.svg;
     }
 
+    # Launcher catalog rendered from apps.json by renderGateway (see
+    # GatewaySupport.kt). The asset-origin block carries the same location.
+    location = /apps.json {
+        root /usr/share/nginx/hello;
+        add_header Cache-Control "no-cache";
+        try_files /apps.json =404;
+    }
+
     location = /tiktok-scroll {
         return 301 /clipstack/$is_args$args;
     }

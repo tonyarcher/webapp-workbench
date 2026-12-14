@@ -16,6 +16,7 @@
         "test": "npm run test:unit && npm run test:browser"
     },
     "dependencies": {
+        "gateway-umbrella": "*",
         "@tanstack/history": "1.162.5",
         "@tanstack/query-core": "^5.108.6",
         "@tanstack/virtual-core": "^3.19.17",

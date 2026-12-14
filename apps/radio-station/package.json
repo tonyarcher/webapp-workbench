@@ -11,6 +11,7 @@
         "test:e2e": "playwright test"
     },
     "dependencies": {
+        "gateway-umbrella": "*",
         "@tanstack/virtual-core": "^3.19.17",
         "lit": "^3.3.3"
     },

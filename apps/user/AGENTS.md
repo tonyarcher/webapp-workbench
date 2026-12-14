@@ -8,6 +8,9 @@ monorepo rules.
   and the return-path allow-list.
 - `api/` — see `apps/user/api/AGENTS.md` for the OAuth, session, and WebAuthn
   rules. It owns the `users` database.
+- `umbrella/` — see `apps/user/umbrella/AGENTS.md`. Gateway-wide UI shared by
+  every app (the `wb-apps-button` apps launcher) plus its catalog/meta client.
+  This folder is the umbrella home; product UI does not go here.
 - `client/` — see `apps/user/client/AGENTS.md`. Headless PKCE and JWT payload
   parsing, no DOM. `times-up` and `stock-game` import it, so a change here reaches
   every signed-in surface; it is the browser half of the protocol `api/` defines.

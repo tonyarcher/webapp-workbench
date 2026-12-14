@@ -7,6 +7,7 @@ import '../import-view/import-view';
 import '../lifts-view/lifts-view';
 import '../measure-view/measure-view';
 import '../chart-view/chart-view';
+import 'gateway-umbrella';
 import styles from './app-shell.css?inline';
 
 const CHARTS_PREFIX = 'charts/';
@@ -59,7 +60,7 @@ export class AppShell extends LitElement {
 
     override render(): TemplateResult {
         const view = this.view;
-        return html`
+        const page = html`
             <nav class="nav">
                 <button class="brand brand-btn" @click=${() => this.go('dashboard')} aria-label="Go to main Fitness page">Fitness</button>
                 ${NAV.map(
@@ -68,9 +69,11 @@ export class AppShell extends LitElement {
                         @click=${() => this.go(v)}
                     >${v}</button>`,
                 )}
+                <wb-apps-button current-app="fitness"></wb-apps-button>
             </nav>
             <main>${this.renderView(view)}</main>
         `;
+        return page;
     }
 }
 

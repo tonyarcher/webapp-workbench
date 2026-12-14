@@ -63,6 +63,49 @@ class GatewaySupportTest {
         assertTrue("ssl_ecdh_curve" !in lines, lines)
     }
 
+    private fun launcherCatalog(): AppCatalog {
+        val dir = java.io.File.createTempFile("catalog", "").also {
+            it.delete()
+            it.mkdirs()
+        }
+        java.io.File(dir, "apps.json").writeText(
+            """
+            {
+                "composeFile": "deploy/docker-compose.yml",
+                "dockerOnly": {},
+                "apiJars": { "user-api": "apps/user/api/build/libs/user-api-0.1.0.jar" },
+                "apps": [
+                    { "id": "baseball", "workspaces": ["baseball-tracker"], "services": ["baseball"],
+                      "basePath": "/baseball/", "label": "Baseball" },
+                    { "id": "user-web", "workspaces": ["user-web"], "services": ["user-web"],
+                      "label": "Accounts", "gatewayPath": "/auth/" },
+                    { "id": "user-api", "workspaces": ["user-api"], "services": ["user-api"] }
+                ]
+            }
+            """.trimIndent(),
+        )
+        return loadAppCatalog(dir)
+    }
+
+    @Test
+    fun gatewayAppsListLabelledAppsWithTheirGatewayPath() {
+        val apps = gatewayAppsOf(launcherCatalog())
+        assertEquals(
+            listOf(
+                GatewayApp("gateway", "Gateway", "/"),
+                GatewayApp("baseball", "Baseball", "/baseball/"),
+                GatewayApp("user-web", "Accounts", "/auth/"),
+            ),
+            apps,
+        )
+    }
+
+    @Test
+    fun gatewayAppsJsonRendersIdLabelPathPerEntry() {
+        val json = gatewayAppsJson(listOf(GatewayApp("baseball", "Baseball", "/baseball/")))
+        assertEquals("[\n  {\"id\": \"baseball\", \"label\": \"Baseball\", \"path\": \"/baseball/\"}\n]\n", json)
+    }
+
     @Test
     fun apiRoutesTokenEmitsReadTimeoutOnlyWhereDeclared() {
         val blocks = apiRoutesToken(catalogSpecs()).split("\n\n")

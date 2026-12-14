@@ -129,3 +129,8 @@
     cursor: default;
     filter: none;
 }
+
+a.name {
+    color: inherit;
+    text-decoration: none;
+}

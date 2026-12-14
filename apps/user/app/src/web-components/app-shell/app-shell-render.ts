@@ -1,3 +1,4 @@
+import 'gateway-umbrella';
 import styles from './app-shell.css?inline';
 
 export function createShellRoot(shell: HTMLElement): ShadowRoot {
@@ -27,7 +28,9 @@ export function renderShell(shell: any): void {
     const status = document.createElement('p');
     status.className = 'status';
     status.textContent = `API: ${shell.apiLabel()}`;
-    header.append(h1, status);
+    const appsButton = document.createElement('wb-apps-button');
+    appsButton.setAttribute('current-app', 'user-web');
+    header.append(h1, status, appsButton);
 
     const main = document.createElement('main');
     main.className = 'main';

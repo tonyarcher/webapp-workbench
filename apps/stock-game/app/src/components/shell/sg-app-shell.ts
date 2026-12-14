@@ -2,7 +2,9 @@ import { html, LitElement, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
 import { history, parsePath, viewToPath } from '../../router';
 import type { View } from '../../router';
-import { currentUsername, hasSession, logout, startLogin } from '../../lib/api/auth';
+import { currentUsername, getAccessToken, hasSession, logout, startLogin } from '../../lib/api/auth';
+import { AppsButtonElement } from 'gateway-umbrella';
+import { appConfig, resolveIdentityBase } from '../../lib/api/config';
 import { getQueryClient } from '../../lib/api/queryClient';
 import { defineElement } from './define';
 import styles from './sg-app-shell.css?inline';
@@ -91,6 +93,10 @@ export class SgAppShell extends LitElement {
         this.resetAccount();
     }
 
+    private readonly appsButtonRef = (node: Element): void => {
+        if (node instanceof AppsButtonElement) node.accessTokenProvider = () => getAccessToken();
+    };
+
     private isActive(view: View): boolean {
         if (this.route.kind !== view.kind) return false;
         if (view.kind === 'trade' && view.symbol !== undefined)
@@ -99,7 +105,7 @@ export class SgAppShell extends LitElement {
     }
 
     private renderNav(): TemplateResult {
-        return html`
+        const nav = html`
       <nav class="nav">
         ${NAV_ITEMS.map(
             (item) => html`
@@ -114,10 +120,12 @@ export class SgAppShell extends LitElement {
             >
           `,
         )}
+        <wb-apps-button ref=${this.appsButtonRef} current-app="stock-game" identity-base=${resolveIdentityBase(appConfig().identityBase, location.origin)}></wb-apps-button>
         <span class="nav-user">${this.username ?? ''}</span>
         <button type="button" class="nav-link" @click=${this.onSignOut}>Sign out</button>
       </nav>
     `;
+        return nav;
     }
 
     private renderMain(): TemplateResult {
@@ -137,7 +145,7 @@ export class SgAppShell extends LitElement {
     }
 
     private renderSignIn(): TemplateResult {
-        return html`
+        const signIn = html`
       <div class="shell">
         <main class="content">
           <div class="card">
@@ -149,16 +157,18 @@ export class SgAppShell extends LitElement {
         </main>
       </div>
     `;
+        return signIn;
     }
 
     override render(): TemplateResult {
         if (!this.authed) return this.renderSignIn();
-        return html`
+        const shell = html`
       <div class="shell">
         ${this.renderNav()}
         <main class="content">${this.renderMain()}</main>
       </div>
     `;
+        return shell;
     }
 }
 

@@ -1,9 +1,11 @@
 import { html } from 'lit';
 import type { TemplateResult } from 'lit';
 import type { AppSettings } from '../../types';
-import { currentUsername, hasSession, logout, startLogin } from '../../services/auth';
+import { currentUsername, getAccessToken, hasSession, logout, startLogin } from '../../services/auth';
+import { AppsButtonElement } from 'gateway-umbrella';
 import { readLegacyTraktSecrets } from '../../services/settings';
 import { saveTraktCredentials, traktStatus } from '../../services/api';
+import { appConfig, resolveIdentityBase } from '../../services/config';
 
 /**
  * Sign-in lifecycle for the shell, split out to hold the shell under the
@@ -95,10 +97,19 @@ async function migrateLegacyCredentials(host: AuthHost): Promise<void> {
     host.persist({ ...host.settings });
 }
 
+const appsButtonRef = (node: Element): void => {
+    if (node instanceof AppsButtonElement) node.accessTokenProvider = () => getAccessToken();
+};
+
 export function renderSignIn(host: AuthHost, onSignIn: () => void): TemplateResult {
-    return html`
+    const page = html`
         <header>
-            <h1>Calendar Sync</h1>
+            <a class="brand-link" href="./"><h1>Calendar Sync</h1></a>
+            <wb-apps-button
+                ref=${appsButtonRef}
+                current-app="calendar-sync"
+                identity-base=${resolveIdentityBase(appConfig().identityBase, location.origin)}
+            ></wb-apps-button>
             <span class="sub">trakt and netflix, in one calendar</span>
         </header>
         <main class="signin">
@@ -109,4 +120,5 @@ export function renderSignIn(host: AuthHost, onSignIn: () => void): TemplateResu
                 ${host.authError ? html`<p class="error">${host.authError}</p>` : ''}
             </div>
         </main>`;
+    return page;
 }

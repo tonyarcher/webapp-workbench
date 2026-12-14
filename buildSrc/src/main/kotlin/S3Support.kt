@@ -357,11 +357,9 @@ fun assetServerBlock(apps: List<S3App>, env: Map<String, String>, tls: Boolean, 
     if (host.isEmpty() || bucket.isEmpty()) return ""
     val lines = mutableListOf(
         "",
-        "# Asset origin: every app's document and static assets on their own",
-        "# browser origin (B1), fronted by this nginx with the object store behind",
-        "# it. Each app is served under its base path so Vite's base-relative",
-        "# output resolves, and every file routes to the store. Emitted only when",
-        "# ASSETS_HOST and S3_BUCKET are both set.",
+        "# Asset origin: every app's document and static assets on their own browser origin (B1), fronted by this nginx with the object",
+        "# store behind it. Each app is served under its base path so Vite's base-relative output resolves, and every file routes to the store.",
+        "# Emitted only when ASSETS_HOST and S3_BUCKET are both set.",
         "server {",
     )
     if (!redirect) lines.add("    listen 80;")
@@ -379,6 +377,8 @@ fun assetServerBlock(apps: List<S3App>, env: Map<String, String>, tls: Boolean, 
         lines.add("")
     }
     lines.add("    resolver 127.0.0.11 valid=30s ipv6=off;")
+    // Launcher catalog + gateway favicon from deploy/hello (see GatewaySupport).
+    lines.addAll(helloFileLocations())
 
     appendAppLocations(lines, apps, env)
     lines.add("}")

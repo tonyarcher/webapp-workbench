@@ -21,6 +21,14 @@ data class HostApp(
      * exists and the deploy must not try to start it.
      */
     val containerless: Boolean = false,
+    /**
+     * Display name in the gateway apps launcher. Empty keeps the app out of
+     * the launcher (API-only entries); the launcher path is [gatewayPath]
+     * when set, else [basePath].
+     */
+    val label: String = "",
+    /** Launcher path override for apps whose gateway route is not their basePath (user-web serves at /auth/). */
+    val gatewayPath: String = "",
 )
 
 data class AppCatalog(
@@ -61,7 +69,7 @@ data class ApiRouteSpec(val path: String, val readTimeout: String? = null)
 private var cachedCatalog: Pair<Long, AppCatalog>? = null
 
 private val appEntryKeys: Set<String> =
-    setOf("id", "workspaces", "services", "basePath", "buildScript", "aliases", "containerless")
+    setOf("id", "workspaces", "services", "basePath", "buildScript", "aliases", "containerless", "label", "gatewayPath")
 
 val Project.appCatalog: AppCatalog
     get() {
@@ -176,6 +184,11 @@ fun loadAppCatalog(rootDir: java.io.File): AppCatalog {
         val services = catalogStringList(obj["services"], "$where.services")
         if (services.isEmpty()) error("$where.services must not be empty")
         val basePath = catalogStringOr(obj["basePath"], "$where.basePath", "")
+        val label = catalogStringOr(obj["label"], "$where.label", "")
+        val gatewayPath = catalogStringOr(obj["gatewayPath"], "$where.gatewayPath", "")
+        if (gatewayPath.isNotEmpty() && (!gatewayPath.startsWith("/") || !gatewayPath.endsWith("/"))) {
+            error("$where.gatewayPath: must start and end with \"/\" (got \"$gatewayPath\")")
+        }
         val buildScript = catalogStringOr(obj["buildScript"], "$where.buildScript", "build")
         if (buildScript.isEmpty()) error("$where.buildScript must not be empty")
         val containerless = when (val raw = obj["containerless"]) {
@@ -188,7 +201,7 @@ fun loadAppCatalog(rootDir: java.io.File): AppCatalog {
         } else {
             emptyList()
         }
-        apps[id] = HostApp(workspaces, services, basePath, buildScript, containerless)
+        apps[id] = HostApp(workspaces, services, basePath, buildScript, containerless, label, gatewayPath)
         entryAliases.forEach { alias ->
             val prev = aliases.putIfAbsent(alias, id)
             if (prev != null && prev != id) error("$where: duplicate alias \"$alias\" (already maps to \"$prev\")")

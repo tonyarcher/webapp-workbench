@@ -288,8 +288,9 @@ class S3SupportTest {
         assertEquals("STOCK_GAME_API_BASE", apiBaseEnvKey("stock-game"))
         assertEquals("FITNESS_API_BASE", apiBaseEnvKey("fitness"))
         assertEquals("RADIO_API_BASE", apiBaseEnvKey("radio-station"))
+        assertEquals("CALENDAR_SYNC_API_BASE", apiBaseEnvKey("calendar-sync"))
+        assertEquals("EIGHTBALL_API_BASE", apiBaseEnvKey("eightball"))
         assertNull(apiBaseEnvKey("baseball"))
-        assertNull(apiBaseEnvKey("eightball"))
     }
 
     @Test

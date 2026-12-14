@@ -84,6 +84,9 @@ export class ImportView extends ClipElement {
     private build(): void {
         const container = make('div', 'import');
         const title = make('h1', 'title', 'Clipstack');
+        const titleLink = make('a', 'title-link');
+        titleLink.href = './';
+        titleLink.append(title);
         const help = make(
             'p',
             'help',
@@ -111,7 +114,7 @@ export class ImportView extends ClipElement {
         const summary = make('p', 'summary');
         const skipped = make('div', 'skipped');
         skipped.hidden = true;
-        append(container, title, help, file, textarea, actions, summary, skipped);
+        append(container, titleLink, help, file, textarea, actions, summary, skipped);
 
         this.textarea = textarea;
         this.startButton = start;

@@ -7,7 +7,19 @@ data class PasswordBody(val username: String, val password: String)
 
 data class CsrfBody(val csrf: String)
 
-data class MeBody(val id: String, val username: String, val totpEnabled: Boolean = false, val passkeyCount: Int = 0)
+data class MeBody(
+    val id: String,
+    val username: String,
+    val totpEnabled: Boolean = false,
+    val passkeyCount: Int = 0,
+    val meta: MetaBody = MetaBody(),
+)
+
+/** Gateway umbrella preferences on the profile. Empty until the user sets them. */
+data class MetaBody(val appsFilter: String = "", val appsPinned: List<String> = emptyList())
+
+/** Partial meta update: a null field leaves the stored value unchanged. */
+data class MetaUpdateBody(val appsFilter: String? = null, val appsPinned: List<String>? = null)
 
 data class OkBody(val ok: Boolean)
 

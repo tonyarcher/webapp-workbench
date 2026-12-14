@@ -29,6 +29,7 @@ import '../post-list/post-list';
 import '../scroll-feed/scroll-feed';
 import '../settings-view/settings-view';
 import '../wire-view/wire-view';
+import 'gateway-umbrella';
 import styles from './app-shell.css?inline';
 
 type Props = Record<string, unknown>;
@@ -322,11 +323,15 @@ export class AppShell extends VanillaElement {
         if (!this.rendered) {
             const header = make('header', 'topbar');
             const nav = make('nav', 'nav');
-            append(nav, make('span', 'brand', 'Lemmy Scroll'));
+            this.brandLink = make('a', 'brand', 'Lemmy Scroll');
+            this.brandLink.href = './';
+            append(nav, this.brandLink);
             const right = make('div', 'topbar-right');
             this.controls = make('div', 'controls');
             this.account = document.createElement('eb-account-button') as unknown as HTMLElement & Props;
-            append(right, this.controls, this.account);
+            const appsButton = document.createElement('wb-apps-button');
+            appsButton.setAttribute('current-app', 'eightball');
+            append(right, this.controls, appsButton, this.account);
             append(header, nav, right);
 
             const view = make('main', 'view');
@@ -340,7 +345,7 @@ export class AppShell extends VanillaElement {
             this.rendered = true;
         }
         this.navBar.replaceChildren(
-            make('span', 'brand', 'Lemmy Scroll'),
+            this.brandLink,
             this.nav('Feed', 'feed'),
             this.nav('Wire', 'wire'),
             this.nav('Communities', 'communities'),
@@ -352,6 +357,7 @@ export class AppShell extends VanillaElement {
     }
 
     private navBar!: HTMLElement;
+    private brandLink!: HTMLAnchorElement;
 }
 
 customElements.define('eb-app-shell', AppShell);

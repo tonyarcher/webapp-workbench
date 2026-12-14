@@ -63,3 +63,7 @@ main {
     background: var(--accent-soft);
     color: var(--accent);
 }
+
+.nav wb-apps-button {
+    margin-left: auto;
+}

@@ -32,7 +32,8 @@
     "apps": [
         {
             "id": "baseball",
-            "workspaces": ["baseball-tracker"],
+            "label": "Baseball",
+            "workspaces": ["gateway-umbrella", "baseball-tracker"],
             "services": ["baseball"],
             "containerless": true,
             "basePath": "/baseball/",
@@ -40,7 +41,8 @@
         },
         {
             "id": "times-up",
-            "workspaces": ["user-client", "fediverse-client", "times-up"],
+            "label": "Times Up",
+            "workspaces": ["gateway-umbrella", "user-client", "fediverse-client", "times-up"],
             "services": ["times-up"],
             "containerless": true,
             "basePath": "/times-up/",
@@ -54,7 +56,8 @@
         },
         {
             "id": "stock-game",
-            "workspaces": ["user-client", "@stock-game/app"],
+            "label": "Stock Game",
+            "workspaces": ["gateway-umbrella", "user-client", "@stock-game/app"],
             "services": ["stock-game"],
             "containerless": true,
             "basePath": "/stock-game/",
@@ -68,7 +71,14 @@
         },
         {
             "id": "eightball",
-            "workspaces": ["vertical-scroll-component", "fediverse-client", "user-client", "eightball"],
+            "label": "Eightball",
+            "workspaces": [
+                "gateway-umbrella",
+                "vertical-scroll-component",
+                "fediverse-client",
+                "user-client",
+                "eightball"
+            ],
             "services": ["eightball"],
             "containerless": true,
             "basePath": "/eightball/",
@@ -76,7 +86,8 @@
         },
         {
             "id": "clipstack",
-            "workspaces": ["vertical-scroll-component", "clipstack"],
+            "label": "Clipstack",
+            "workspaces": ["gateway-umbrella", "vertical-scroll-component", "clipstack"],
             "services": ["clipstack"],
             "containerless": true,
             "basePath": "/clipstack/",
@@ -84,7 +95,8 @@
         },
         {
             "id": "calendar-sync",
-            "workspaces": ["calendar-sync"],
+            "label": "Calendar Sync",
+            "workspaces": ["gateway-umbrella", "calendar-sync"],
             "services": ["calendar-sync"],
             "containerless": true,
             "basePath": "/calendar-sync/",
@@ -98,7 +110,8 @@
         },
         {
             "id": "radio-station",
-            "workspaces": ["radio-station"],
+            "label": "Pulse 101",
+            "workspaces": ["gateway-umbrella", "radio-station"],
             "services": ["radio-station"],
             "containerless": true,
             "basePath": "/radio-station/",
@@ -112,14 +125,16 @@
         },
         {
             "id": "football",
-            "workspaces": ["football"],
+            "label": "Football",
+            "workspaces": ["gateway-umbrella", "football"],
             "services": ["football"],
             "basePath": "/football/",
             "aliases": ["apps/football"]
         },
         {
             "id": "basketball",
-            "workspaces": ["basketball-tracker"],
+            "label": "Basketball",
+            "workspaces": ["gateway-umbrella", "basketball-tracker"],
             "services": ["basketball"],
             "containerless": true,
             "basePath": "/basketball/",
@@ -127,7 +142,8 @@
         },
         {
             "id": "fitness",
-            "workspaces": ["fitness"],
+            "label": "Fitness",
+            "workspaces": ["gateway-umbrella", "fitness"],
             "services": ["fitness"],
             "containerless": true,
             "basePath": "/fitness/",
@@ -153,7 +169,8 @@
         },
         {
             "id": "coldwater",
-            "workspaces": ["coldwater"],
+            "label": "Coldwater",
+            "workspaces": ["gateway-umbrella", "coldwater"],
             "services": ["coldwater"],
             "containerless": true,
             "basePath": "/coldwater/",
@@ -161,7 +178,9 @@
         },
         {
             "id": "user-web",
-            "workspaces": ["user-web"],
+            "label": "Accounts",
+            "gatewayPath": "/auth/",
+            "workspaces": ["gateway-umbrella", "user-web"],
             "services": ["user-web"],
             "aliases": ["auth", "accounts", "apps/user/app"]
         },

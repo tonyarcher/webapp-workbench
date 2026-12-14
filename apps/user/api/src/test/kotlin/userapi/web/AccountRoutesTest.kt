@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.MockMvc
 import userapi.Settings
 import userapi.accounts.AccountServices
 import userapi.http.FakeAccountStore
+import userapi.http.FakeProfileMetaStore
 import userapi.http.PlainHasher
 import userapi.http.RateLimiter
 import userapi.http.TestCookies
@@ -32,13 +33,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@WebMvcTest(AccountController::class, TotpController::class, PasskeyController::class)
+@WebMvcTest(AccountController::class, TotpController::class, PasskeyController::class, ProfileMetaController::class)
 @Import(
     SecurityConfig::class,
     RequestIdFilter::class,
     AccountController::class,
     TotpController::class,
     PasskeyController::class,
+    ProfileMetaController::class,
     ErrorAdvice::class,
 )
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -60,6 +62,7 @@ class AccountRoutesTest {
             hasher = PlainHasher(),
             limiter = testLimiter(limit = 100),
             clock = clock,
+            profileMeta = FakeProfileMetaStore(),
         )
     }
 
@@ -104,6 +107,55 @@ class AccountRoutesTest {
         registerAlice(cookies)
         val dup = mvc.postJson(cookies, "/register", csrf = true, json = registerJson("otherpassword1"))
         assertEquals(HttpStatus.CONFLICT.value(), dup.response.status)
+    }
+
+    @Test
+    fun metaDefaultsEmptyThenPersists() {
+        val cookies = TestCookies()
+        fetchCsrf(cookies)
+        registerAlice(cookies)
+        val fresh = mvc.getWithCookies(cookies, "/me")
+        assertTrue(fresh.bodyText().contains("appsPinned"))
+        val saved = postMeta(cookies, """{"appsFilter":" ball ","appsPinned":["baseball"]}""")
+        assertEquals(200, saved.response.status)
+        assertEquals("ball", mapper.readTree(saved.bodyText())["appsFilter"].asText())
+        assertTrue(saved.bodyText().contains("baseball"))
+        val me = mvc.getWithCookies(cookies, "/me")
+        assertEquals("ball", mapper.readTree(me.bodyText())["meta"]["appsFilter"].asText())
+        // A partial update leaves the other field alone.
+        val pinnedOnly = postMeta(cookies, """{"appsPinned":["fitness"]}""")
+        assertEquals(200, pinnedOnly.response.status)
+        assertEquals("ball", mapper.readTree(pinnedOnly.bodyText())["appsFilter"].asText())
+        assertTrue(pinnedOnly.bodyText().contains("fitness"))
+        // An empty update changes nothing; an empty list clears the pins.
+        val empty = postMeta(cookies, "{}")
+        assertEquals(200, empty.response.status)
+        assertEquals("ball", mapper.readTree(empty.bodyText())["appsFilter"].asText())
+        val cleared = postMeta(cookies, """{"appsFilter":"","appsPinned":[]}""")
+        assertEquals(200, cleared.response.status)
+        assertEquals("", mapper.readTree(cleared.bodyText())["appsFilter"].asText())
+        assertTrue(mapper.readTree(cleared.bodyText())["appsPinned"].isEmpty)
+    }
+
+    private fun postMeta(cookies: TestCookies, json: String) =
+        mvc.postJson(cookies, "/me/meta", csrf = true, json = json)
+
+    @Test
+    fun metaRejectsBadValuesAndMissingCsrf() {
+        val cookies = TestCookies()
+        fetchCsrf(cookies)
+        registerAlice(cookies)
+        val bad = mvc.postJson(
+            cookies,
+            "/me/meta",
+            csrf = true,
+            json = mapper.writeValueAsString(mapOf("appsPinned" to listOf("Bad Id"))),
+        )
+        assertEquals(HttpStatus.BAD_REQUEST.value(), bad.response.status)
+        val longFilter = postMeta(cookies, mapper.writeValueAsString(mapOf("appsFilter" to "x".repeat(101))))
+        assertEquals(HttpStatus.BAD_REQUEST.value(), longFilter.response.status)
+        val noCsrf = mvc.postJson(cookies, "/me/meta", csrf = false, json = """{"appsFilter":"x"}""")
+        assertEquals(HttpStatus.FORBIDDEN.value(), noCsrf.response.status)
     }
 
     private fun fetchCsrf(cookies: TestCookies): String {
