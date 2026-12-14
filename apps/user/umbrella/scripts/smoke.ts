@@ -85,13 +85,14 @@ function recordingFetch(calls: RecordedCall[], body: unknown): typeof globalThis
 }
 
 const bearerCalls: RecordedCall[] = [];
-const bearerMeta = await fetchAppsMeta('https://api.example.com/user-api', {
+const bearerMeta = await fetchAppsMeta('https://api.example.com/user-api///', {
     accessToken: async () => 'tok-123',
     fetch: recordingFetch(bearerCalls, { meta: { appsFilter: 'ball', appsPinned: ['baseball'] } }),
 });
 assert(bearerMeta?.appsFilter === 'ball', 'bearer fetch reads meta cross-origin');
 assert(bearerCalls[0]?.authorization === 'Bearer tok-123', 'bearer fetch sends Authorization');
 assert(bearerCalls[0]?.credentials === 'omit', 'bearer fetch omits credentials');
+assert(bearerCalls[0]?.url === 'https://api.example.com/user-api/me', 'bearer fetch trims trailing slashes');
 
 const cookieCalls: RecordedCall[] = [];
 await fetchAppsMeta('https://api.example.com/user-api', {
@@ -102,13 +103,14 @@ assert(cookieCalls[0]?.credentials === 'include', 'cookie fetch includes credent
 
 const saveCalls: RecordedCall[] = [];
 const bearerSaved = await saveAppsMeta(
-    'https://api.example.com/user-api',
+    'https://api.example.com/user-api///',
     { appsFilter: 'x', appsPinned: [] },
     { accessToken: async () => 'tok-123', fetch: recordingFetch(saveCalls, {}) },
 );
 assert(bearerSaved === true, 'bearer save succeeds');
 assert(saveCalls.length === 1, 'bearer save skips the CSRF fetch');
 assert(saveCalls[0]?.authorization === 'Bearer tok-123', 'bearer save sends Authorization');
+assert(saveCalls[0]?.url === 'https://api.example.com/user-api/me/meta', 'bearer save trims trailing slashes');
 
 const cookieSaveCalls: RecordedCall[] = [];
 const cookieSaved = await saveAppsMeta(

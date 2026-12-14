@@ -73,11 +73,18 @@ export function parseAppsMeta(value: unknown): AppsMeta {
     return { appsFilter: textOf(meta, 'appsFilter').slice(0, APPS_FILTER_MAX), appsPinned };
 }
 
+/** Base URL with trailing slashes removed (loop, not a regex: linear on any input). */
+function trimTrailingSlashes(value: string): string {
+    let end = value.length;
+    while (end > 0 && value[end - 1] === '/') end--;
+    return value.slice(0, end);
+}
+
 /** GET /me and read its meta block. Null when signed out or unreachable. */
 export async function fetchAppsMeta(identityBase: string, options?: MetaClientOptions): Promise<AppsMeta | null> {
     const bearer = await resolveBearer(options);
     try {
-        const response = await metaFetch(options)(identityBase.replace(/\/+$/, '') + '/me', {
+        const response = await metaFetch(options)(trimTrailingSlashes(identityBase) + '/me', {
             credentials: bearer !== null ? 'omit' : 'include',
             headers: {
                 [API_VERSION_HEADER]: API_VERSION,
@@ -97,7 +104,7 @@ export async function saveAppsMeta(
     meta: AppsMeta,
     options?: MetaClientOptions,
 ): Promise<boolean> {
-    const base = identityBase.replace(/\/+$/, '');
+    const base = trimTrailingSlashes(identityBase);
     const doFetch = metaFetch(options);
     const bearer = await resolveBearer(options);
     const csrf = bearer !== null ? null : await fetchCsrfToken({ base, fetch: doFetch } satisfies SessionClient);
