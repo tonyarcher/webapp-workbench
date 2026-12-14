@@ -1,6 +1,7 @@
 package userapi.accounts
 
 import userapi.crypto.Argon2Hasher
+import userapi.crypto.JwtSigner
 import userapi.crypto.Rfc6238Totp
 import userapi.domain.PasswordHasher
 import userapi.domain.TotpEngine
@@ -19,6 +20,7 @@ data class AccountServices(
     val fediverse: FediverseService? = null,
     val appAccess: AppAccessStore? = null,
     val profileMeta: ProfileMetaStore? = null,
+    val jwtSigner: JwtSigner? = null,
 ) {
     val dummyHash: String by lazy { hasher.hash("not-a-real-password") }
 }

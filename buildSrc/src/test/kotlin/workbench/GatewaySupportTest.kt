@@ -92,6 +92,7 @@ class GatewaySupportTest {
         val apps = gatewayAppsOf(launcherCatalog())
         assertEquals(
             listOf(
+                GatewayApp("gateway", "Gateway", "/"),
                 GatewayApp("baseball", "Baseball", "/baseball/"),
                 GatewayApp("user-web", "Accounts", "/auth/"),
             ),

@@ -2,7 +2,8 @@ import { html, LitElement, unsafeCSS } from 'lit';
 import type { TemplateResult } from 'lit';
 import { history, parsePath, viewToPath } from '../../router';
 import type { View } from '../../router';
-import { currentUsername, hasSession, logout, startLogin } from '../../lib/api/auth';
+import { currentUsername, getAccessToken, hasSession, logout, startLogin } from '../../lib/api/auth';
+import { AppsButtonElement } from 'gateway-umbrella';
 import { appConfig, resolveIdentityBase } from '../../lib/api/config';
 import { getQueryClient } from '../../lib/api/queryClient';
 import { defineElement } from './define';
@@ -92,6 +93,10 @@ export class SgAppShell extends LitElement {
         this.resetAccount();
     }
 
+    private readonly appsButtonRef = (node: Element): void => {
+        if (node instanceof AppsButtonElement) node.accessTokenProvider = () => getAccessToken();
+    };
+
     private isActive(view: View): boolean {
         if (this.route.kind !== view.kind) return false;
         if (view.kind === 'trade' && view.symbol !== undefined)
@@ -115,7 +120,7 @@ export class SgAppShell extends LitElement {
             >
           `,
         )}
-        <wb-apps-button identity-base=${resolveIdentityBase(appConfig().identityBase, location.origin)}></wb-apps-button>
+        <wb-apps-button ref=${this.appsButtonRef} identity-base=${resolveIdentityBase(appConfig().identityBase, location.origin)}></wb-apps-button>
         <span class="nav-user">${this.username ?? ''}</span>
         <button type="button" class="nav-link" @click=${this.onSignOut}>Sign out</button>
       </nav>

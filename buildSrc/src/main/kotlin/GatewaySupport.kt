@@ -141,12 +141,16 @@ internal data class GatewayApp(val id: String, val label: String, val path: Stri
  * basePath but serves at /auth/), else the app's basePath; an entry with a
  * label but no path at all is a catalog mistake, so it fails the render.
  */
-internal fun gatewayAppsOf(catalog: AppCatalog): List<GatewayApp> = catalog.buildOrder.mapNotNull { id ->
-    val app = catalog.apps.getValue(id)
-    if (app.label.isEmpty()) return@mapNotNull null
-    val path = app.gatewayPath.ifEmpty { app.basePath }
-    if (path.isEmpty()) error("apps.json: app \"" + id + "\" has a label but no basePath or gatewayPath")
-    GatewayApp(id, app.label, path)
+internal fun gatewayAppsOf(catalog: AppCatalog): List<GatewayApp> {
+    val gateway = GatewayApp("gateway", "Gateway", "/")
+    val apps = catalog.buildOrder.mapNotNull { id ->
+        val app = catalog.apps.getValue(id)
+        if (app.label.isEmpty()) return@mapNotNull null
+        val path = app.gatewayPath.ifEmpty { app.basePath }
+        if (path.isEmpty()) error("apps.json: app \"" + id + "\" has a label but no basePath or gatewayPath")
+        GatewayApp(id, app.label, path)
+    }
+    return listOf(gateway) + apps
 }
 
 /** The catalog as JSON. Hand-built: ids, labels, and paths are catalog text. */

@@ -27,6 +27,9 @@ class CsrfFilter(private val mapper: ObjectMapper) : OncePerRequestFilter() {
      */
     private fun needsCsrf(request: HttpServletRequest): Boolean {
         if (request.requestURI == "/oauth/token") return false
+        // Bearer-authenticated requests carry no ambient credential for a
+        // cross-site form to ride, so the cookie/header pair is not needed.
+        if (request.getHeader("Authorization")?.startsWith("Bearer ") == true) return false
         if (request.method == "POST") return true
         val mutating = request.method == "DELETE" || request.method == "PUT" || request.method == "PATCH"
         return mutating && request.requestURI.startsWith("/admin/")

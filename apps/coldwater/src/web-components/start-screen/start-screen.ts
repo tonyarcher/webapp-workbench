@@ -148,7 +148,7 @@ export class CwStartScreen extends LitElement {
             <main class="start">
                 <header class="hero">
                     <p class="eyebrow">A lake-survival game</p>
-                    <h1 tabindex="-1">Coldwater</h1>
+                    <a class="brand-link" href="./"><h1 tabindex="-1">Coldwater</h1></a>
                     <p class="lede">
                         You are one fish in cold, crowded water. Read the signs, pick a move, and keep your place in the
                         food web.

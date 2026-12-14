@@ -91,7 +91,7 @@ export class SetupScreen extends LitElement {
 
     override render(): TemplateResult {
         return html`
-            <h1>Basketball</h1>
+            <a class="brand-link" href="./"><h1>Basketball</h1></a>
             <p class="lead">Broadcast scorebug, shot chart, and a full sim. HS / College / NBA / WNBA.</p>
             <form @submit=${this.onSubmit}>
                 ${this.teamFields()}

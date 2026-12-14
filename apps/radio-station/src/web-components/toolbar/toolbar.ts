@@ -102,7 +102,7 @@ export class Toolbar extends LitElement {
             <div class="bar">
                 <div class="brand">
                     <span class="call">WPLS</span>
-                    <span class="name">Pulse 101</span>
+                    <a class="name" href="./">Pulse 101</a>
                     <span class="format">Top 40</span>
                 </div>
                 <label class="seed">

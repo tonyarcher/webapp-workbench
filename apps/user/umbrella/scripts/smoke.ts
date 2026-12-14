@@ -1,4 +1,12 @@
-import { currentAppId, filterApps, parseGatewayCatalog, parseAppsMeta, partitionApps } from '../src/index.ts';
+import {
+    currentAppId,
+    fetchAppsMeta,
+    filterApps,
+    parseGatewayCatalog,
+    parseAppsMeta,
+    partitionApps,
+    saveAppsMeta,
+} from '../src/index.ts';
 
 const EXPECTED_VALID_ENTRIES = 3;
 
@@ -53,4 +61,62 @@ const meta = parseAppsMeta({
 assert(meta.appsFilter === 'ball', 'meta filter parsed');
 assert(meta.appsPinned.join(',') === 'baseball', 'meta pinned deduped and slug-checked');
 assert(parseAppsMeta({ appsFilter: 42 }).appsFilter === '', 'non-string filter defaults empty');
+
+// Bearer cross-origin path: token in Authorization, credentials omitted,
+// and saving skips the CSRF-token fetch entirely.
+interface RecordedCall {
+    url: string;
+    credentials?: string | undefined;
+    authorization?: string | undefined;
+    csrf?: string | undefined;
+}
+
+function recordingFetch(calls: RecordedCall[], body: unknown): typeof globalThis.fetch {
+    return (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        calls.push({
+            url: String(input),
+            credentials: init?.credentials,
+            authorization: headers['Authorization'],
+            csrf: headers['X-CSRF-Token'],
+        });
+        return { ok: true, json: async () => body } as Response;
+    }) as typeof globalThis.fetch;
+}
+
+const bearerCalls: RecordedCall[] = [];
+const bearerMeta = await fetchAppsMeta('https://api.example.com/user-api', {
+    accessToken: async () => 'tok-123',
+    fetch: recordingFetch(bearerCalls, { meta: { appsFilter: 'ball', appsPinned: ['baseball'] } }),
+});
+assert(bearerMeta?.appsFilter === 'ball', 'bearer fetch reads meta cross-origin');
+assert(bearerCalls[0]?.authorization === 'Bearer tok-123', 'bearer fetch sends Authorization');
+assert(bearerCalls[0]?.credentials === 'omit', 'bearer fetch omits credentials');
+
+const cookieCalls: RecordedCall[] = [];
+await fetchAppsMeta('https://api.example.com/user-api', {
+    fetch: recordingFetch(cookieCalls, { meta: { appsFilter: '', appsPinned: [] } }),
+});
+assert(cookieCalls[0]?.authorization === undefined, 'cookie fetch sends no Authorization');
+assert(cookieCalls[0]?.credentials === 'include', 'cookie fetch includes credentials');
+
+const saveCalls: RecordedCall[] = [];
+const bearerSaved = await saveAppsMeta(
+    'https://api.example.com/user-api',
+    { appsFilter: 'x', appsPinned: [] },
+    { accessToken: async () => 'tok-123', fetch: recordingFetch(saveCalls, {}) },
+);
+assert(bearerSaved === true, 'bearer save succeeds');
+assert(saveCalls.length === 1, 'bearer save skips the CSRF fetch');
+assert(saveCalls[0]?.authorization === 'Bearer tok-123', 'bearer save sends Authorization');
+
+const cookieSaveCalls: RecordedCall[] = [];
+const cookieSaved = await saveAppsMeta(
+    'https://api.example.com/user-api',
+    { appsFilter: 'x', appsPinned: [] },
+    { fetch: recordingFetch(cookieSaveCalls, { csrf: 'csrf-tok' }) },
+);
+assert(cookieSaved === true, 'cookie save succeeds via CSRF pair');
+assert(cookieSaveCalls.length === 2, 'cookie save fetches CSRF token first');
+assert(cookieSaveCalls[1]?.csrf === 'csrf-tok', 'cookie save echoes CSRF header');
 console.log('umbrella smoke passed');

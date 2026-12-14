@@ -12,4 +12,12 @@ export {
     partitionApps,
     type GatewayAppEntry,
 } from './catalog.ts';
-export { EMPTY_APPS_META, fetchAppsMeta, parseAppsMeta, saveAppsMeta, type AppsMeta } from './meta.ts';
+export {
+    EMPTY_APPS_META,
+    fetchAppsMeta,
+    parseAppsMeta,
+    saveAppsMeta,
+    type AccessTokenProvider,
+    type AppsMeta,
+    type MetaClientOptions,
+} from './meta.ts';

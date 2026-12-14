@@ -1,6 +1,7 @@
 import 'gateway-umbrella';
 import { navigate } from '../../packages/core/router';
 import { appConfig, resolveIdentityBase } from '../../services/config';
+import { getAccessToken } from '../../services/auth';
 import { buildAddFeedButton, buildCommandsButton, buildSaveSessionButton, buildSearchButton } from './header-buttons';
 import { attachBoardId, attachClusterId, attachEntityKey, attachSharedToken } from './app-shell-attach';
 import type { AccountMenuHost } from '../account-menu/account-menu';
@@ -181,6 +182,7 @@ interface SignInNodes {
 function appsButton(): HTMLElement {
     const button = document.createElement('wb-apps-button');
     button.setAttribute('identity-base', resolveIdentityBase(appConfig().identityBase, location.origin));
+    button.accessTokenProvider = () => getAccessToken();
     return button;
 }
 

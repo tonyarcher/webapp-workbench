@@ -92,12 +92,8 @@ class StoreConfig {
         JpaAccountStore(userRepo, sessionRepo)
 
     @Bean
-<<<<<<< HEAD
     fun appAccessStore(appAccessRepo: AppAccessRepo, userRepo: UserRepo): AppAccessStore =
         JpaAppAccessStore(appAccessRepo, userRepo)
-=======
-    fun profileMetaStore(repo: UserProfileMetaRepo): ProfileMetaStore = JpaProfileMetaStore(repo)
->>>>>>> 6aa5355c (feat(user): add gateway apps launcher with profile meta)
 
     @Bean
     fun totpStore(userRepo: UserRepo, challengeRepo: LoginChallengeRepo, backupRepo: BackupCodeRepo): TotpStore =
@@ -145,6 +141,7 @@ class StoreConfig {
         clock: Clock,
         fediverse: FediverseService,
         profileMetaStore: ProfileMetaStore,
+        jwtSigner: JwtSigner,
     ): AccountServices = AccountServices(
         store = accountStore,
         hasher = Argon2Hasher(),
@@ -157,6 +154,7 @@ class StoreConfig {
         fediverse = fediverse,
         appAccess = appAccessStore,
         profileMeta = profileMetaStore,
+        jwtSigner = jwtSigner,
     )
 }
 
@@ -206,4 +204,12 @@ class StoreConfigFediverse {
         const val CONNECT_TIMEOUT_SEC: Long = 5
         const val READ_TIMEOUT_SEC: Long = 10
     }
+}
+
+/** Profile-meta store bean, split out so StoreConfig stays under the
+ *  TooManyFunctions ceiling. */
+@Configuration
+class StoreConfigProfileMeta {
+    @Bean
+    fun profileMetaStore(repo: UserProfileMetaRepo): ProfileMetaStore = JpaProfileMetaStore(repo)
 }

@@ -52,3 +52,8 @@ button.secondary {
     color: var(--text);
     border: 1px solid var(--border);
 }
+
+.brand-link {
+    color: inherit;
+    text-decoration: none;
+}

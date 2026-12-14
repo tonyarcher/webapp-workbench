@@ -1,12 +1,14 @@
 /**
- * wb-apps-button: the gateway apps launcher. A round button in the host
- * app's upper-right corner, styled like Google's apps waffle but carrying
- * the gateway favicon, opening a panel of every other app from the
- * rendered /apps.json catalog.
+ * wb-apps-button: the gateway apps launcher. A nine-dot waffle button in
+ * a rounded box in the host app's upper-right corner, like Google's apps
+ * button, opening a panel of every other app from the rendered
+ * /apps.json catalog.
  *
  * The panel search text and the pinned set persist to the signed-in
- * user's profile meta on user-api (see meta.ts); signed-out users still
- * get the launcher, it just does not save.
+ * user's profile meta on user-api (see meta.ts). Hosts on another origin
+ * than user-api set accessTokenProvider to their OAuth token getter; the
+ * session cookie (SameSite=Lax) never rides cross-site. Signed-out users
+ * still get the launcher, it just does not save.
  *
  * Attributes:
  * - identity-base: user-api base, default <origin>/user-api. Apps whose
@@ -16,12 +18,12 @@
  *   rely on the asset server carrying the same /apps.json location.
  */
 import { matchesFilter, parseGatewayCatalog, partitionApps, currentAppId, type GatewayAppEntry } from './catalog.ts';
-import { fetchAppsMeta, saveAppsMeta, type AppsMeta } from './meta.ts';
+import { fetchAppsMeta, saveAppsMeta, type AccessTokenProvider, type AppsMeta } from './meta.ts';
 import { APPS_BUTTON_STYLES } from './apps-button-styles.ts';
 
 export const APPS_BUTTON_ELEMENT = 'wb-apps-button';
 
-/** Dots in the fallback waffle (3x3). */
+/** Dots in the waffle (3x3), like Google's apps button. */
 const WAFFLE_DOT_COUNT = 9;
 
 /** Debounce for saving the filter text while typing. */
@@ -56,6 +58,27 @@ export class AppsButtonElement extends HTMLElementBase {
     private saveNote: HTMLElement | null = null;
     private entries: GatewayAppEntry[] = [];
     private meta: AppsMeta = { appsFilter: '', appsPinned: [] };
+    private accessTokenValue: AccessTokenProvider | null = null;
+
+    /**
+     * Host-supplied OAuth token getter for cross-origin meta calls.
+     * Null means cookie auth (same-origin hosts need nothing).
+     *
+     * Setting it after connect reloads meta with bearer auth: hosts assign
+     * it from a render ref, which runs after connectedCallback's first
+     * (cookie-mode) load has already started.
+     */
+    get accessTokenProvider(): AccessTokenProvider | null {
+        return this.accessTokenValue;
+    }
+
+    set accessTokenProvider(provider: AccessTokenProvider | null) {
+        const wasNull = this.accessTokenValue === null;
+        this.accessTokenValue = provider;
+        if (provider !== null && wasNull && this.button !== null && !this.dirty) {
+            void this.load();
+        }
+    }
     private saveTimer: ReturnType<typeof setTimeout> | null = null;
     private dirty = false;
     private saveFailed = false;
@@ -120,19 +143,7 @@ export class AppsButtonElement extends HTMLElementBase {
         button.setAttribute('aria-haspopup', 'dialog');
         button.setAttribute('aria-expanded', 'false');
         button.title = 'Apps';
-        const favicon = makeElement('img', '');
-        favicon.src = this.gatewayBase + '/favicon.svg';
-        favicon.alt = '';
-        const waffle = buildWaffle();
-        favicon.addEventListener('error', () => {
-            // Standalone deploys serve no gateway favicon at their origin.
-            // The waffle keeps the button legible instead of an empty circle.
-            // Inline display, not the hidden attribute: an inline grid would
-            // override the UA [hidden] rule inside the shadow DOM.
-            favicon.hidden = true;
-            waffle.style.display = 'grid';
-        });
-        button.append(favicon, waffle);
+        button.append(buildWaffle());
         button.addEventListener('click', () => this.toggle());
         root.append(button);
         this.button = button;
@@ -151,7 +162,11 @@ export class AppsButtonElement extends HTMLElementBase {
         const signal = this.abort?.signal ?? new AbortController().signal;
         const doFetch: typeof globalThis.fetch = (input, init) => fetch(input, { ...init, signal });
         const catalogPromise = this.loadCatalog(doFetch);
-        const metaPromise = fetchAppsMeta(this.identityBase, doFetch).catch(() => null);
+        const metaOptions = {
+            fetch: doFetch,
+            ...(this.accessTokenValue !== null ? { accessToken: this.accessTokenValue } : {}),
+        };
+        const metaPromise = fetchAppsMeta(this.identityBase, metaOptions).catch(() => null);
         const [entries, meta] = await Promise.all([catalogPromise, metaPromise]);
         if (signal.aborted) return;
         this.entries = entries;
@@ -349,7 +364,10 @@ export class AppsButtonElement extends HTMLElementBase {
         const run = async (): Promise<void> => {
             if (!this.dirty || this.abort?.signal.aborted) return;
             const meta = { ...this.meta, appsPinned: [...this.meta.appsPinned] };
-            const ok = await saveAppsMeta(this.identityBase, meta).catch(() => false);
+            const saveOptions = {
+                ...(this.accessTokenValue !== null ? { accessToken: this.accessTokenValue } : {}),
+            };
+            const ok = await saveAppsMeta(this.identityBase, meta, saveOptions).catch(() => false);
             if (this.abort?.signal.aborted) return;
             this.saveFailed = !ok;
             if (ok && meta.appsFilter === this.meta.appsFilter && pinnedEqual(meta.appsPinned, this.meta.appsPinned)) {
@@ -375,11 +393,11 @@ function pinnedEqual(left: readonly string[], right: readonly string[]): boolean
     return left.length === right.length && left.every((id, index) => id === right[index]);
 }
 
-/** Nine-dot waffle shown when the gateway favicon cannot be loaded. */
+/** Nine-dot waffle in a box, like Google's apps button. */
 function buildWaffle(): HTMLSpanElement {
     const waffle = makeElement('span', '');
     waffle.setAttribute('aria-hidden', 'true');
-    waffle.style.display = 'none';
+    waffle.style.display = 'grid';
     waffle.style.gridTemplateColumns = 'repeat(3, 1fr)';
     waffle.style.gap = '2.5px';
     waffle.style.width = '16px';

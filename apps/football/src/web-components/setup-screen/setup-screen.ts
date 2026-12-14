@@ -52,7 +52,7 @@ export class SetupScreen extends LitElement {
 
     override render(): TemplateResult {
         return html`
-            <h1>Football Tracker</h1>
+            <a class="brand-link" href="./"><h1>Football Tracker</h1></a>
             <p class="lead">Live play-by-play scorekeeping. 11-on-11, pluggable rulebooks.</p>
             ${this.renderForm()}
         `;

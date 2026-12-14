@@ -16,7 +16,7 @@ const val REFRESH_TTL_SEC: Int = 7 * 24 * 60 * 60
 const val AUTH_CODE_TTL_SEC: Int = 10 * 60
 
 /** What a verified access token asserts about its bearer. */
-data class AccessClaims(val subject: String, val username: String, val clientId: String)
+data class AccessClaims(val subject: String, val username: String, val clientId: String, val expiresAt: Instant)
 
 /**
  * ECDSA (ES256) signer with an RSA grace period.
@@ -128,7 +128,8 @@ class JwtSigner(store: OAuthStore, private val issuer: String) {
         if (!stillValid(claims.expirationTime, now)) return null
         val subject = claims.subject ?: return null
         val username = claims.getStringClaim("preferred_username") ?: return null
-        return AccessClaims(subject, username, claims.audience?.firstOrNull().orEmpty())
+        val expiresAt = claims.expirationTime?.toInstant() ?: return null
+        return AccessClaims(subject, username, claims.audience?.firstOrNull().orEmpty(), expiresAt)
     }
 
     private fun stillValid(expiry: Date?, now: Instant): Boolean = expiry != null && expiry.after(Date.from(now))

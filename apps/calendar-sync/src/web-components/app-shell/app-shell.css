@@ -260,3 +260,8 @@ input:focus {
     display: flex;
     justify-content: flex-end;
 }
+
+.brand-link {
+    color: inherit;
+    text-decoration: none;
+}
