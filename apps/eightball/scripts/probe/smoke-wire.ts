@@ -1,6 +1,12 @@
 // Wire dealer smoke (W1): condensation cap, adjacency, seed determinism,
 // hand bounds, and the relation-chain arc. Run via `tsx scripts/smoke.ts`.
 import { condenseItem, dealWireHand, itemsRelated, siloArticleToCanonical } from '../../src/services/canonical/wire';
+import {
+    applyInterestContext,
+    contextualizePage,
+    fetchAggregatedContext,
+    fetchInterestContext,
+} from '../../src/services/canonical/silo-context';
 import { fromLemmyPost, fromMastodonStatus } from '../../src/services/canonical/canonical-item';
 import { parseView, viewToPath } from '../../src/router';
 import { assert } from '../smoke-helpers';
@@ -26,7 +32,7 @@ function mastodonItem(overrides: Record<string, unknown>): CanonicalItem {
     return fromMastodonStatus(status as never, 'mast.example');
 }
 
-export function runWireTests(): void {
+export async function runWireTests(): Promise<void> {
     // routing
     assert(parseView('/wire').kind === 'wire', 'wire route parses');
     assert(viewToPath({ kind: 'wire' }) === '/wire', 'wire view path round-trips');
@@ -193,4 +199,99 @@ export function runWireTests(): void {
         handSize: 5,
     });
     assert(smallHand.length === HAND_MIN, 'handSize slider caps the hand');
+    // Silo interest context (#598): mute veto, bounded affinity, lane seeds.
+    const ctx = {
+        interests: [
+            { kind: 'hashtag', key: 'FoodPrices', label: 'Food prices', weight: 99, origin: 'import', enabled: true },
+            { kind: 'hashtag', key: 'mutedtag', label: 'Muted', weight: 1, origin: 'import', enabled: false },
+        ],
+        mutedKeys: ['WeatherTopic'],
+        sourceRefs: [
+            {
+                sourceKind: 'times-up-article',
+                sourceId: 'tu-1',
+                url: 'https://example.com/seed-story',
+                title: 'Seed story from Times Up',
+                publishedAt: '2026-01-01T00:00:00Z',
+                score: 5,
+                reason: 'lane: food',
+                interestKey: 'FoodPrices',
+            },
+            {
+                sourceKind: 'times-up-article',
+                sourceId: 'tu-1',
+                url: 'https://example.com/seed-story',
+                title: 'Seed story duplicate',
+                publishedAt: '2026-01-01T00:00:00Z',
+                score: 5,
+                reason: 'lane: food',
+                interestKey: 'FoodPrices',
+            },
+        ],
+    };
+    const mutedByTag = lemmyItem({ name: 'Storms bring #WeatherTopic together', score: 5000 });
+    const boosted = applyInterestContext([fillerA, counter, mutedByTag], ctx);
+    assert(!boosted.some((item) => item.canonicalId === mutedByTag.canonicalId), 'muted hashtag vetoes item');
+    assert(boosted[0]?.canonicalId === counter.canonicalId, 'bounded affinity lifts matching item first');
+    const seeds = boosted.filter((item) => item.extras['siloRefId'] === 'tu-1');
+    assert(seeds.length === 1, 'lane seed injected once (deduped)');
+    assert(seeds[0]?.extras['reason'] === 'lane: food', 'seed reason preserved');
+    const untouched = applyInterestContext([fillerA, hook], null);
+    assert(
+        untouched.length === 2 && untouched[0]?.canonicalId === fillerA.canonicalId,
+        'no context leaves order untouched',
+    );
+
+    const seen: Array<{ url: string; headers: Record<string, string> }> = [];
+    const okFetch = async (url: string, init?: RequestInit) => {
+        seen.push({ url, headers: (init?.headers ?? {}) as Record<string, string> });
+        return { ok: true, json: async () => ctx };
+    };
+    const fetched = await fetchInterestContext('https://silo.example/api', 'tok123', okFetch as never);
+    assert(seen[0]?.url === 'https://silo.example/api/users/me/interest-context', 'interest-context URL');
+    assert(seen[0]?.headers['Authorization'] === 'Bearer tok123', 'interest-context sends bearer');
+    assert(seen[0]?.headers['X-Api-Version'] === '1', 'interest-context sends api version');
+    assert(fetched?.mutedKeys[0] === 'WeatherTopic', 'interest-context parses muted keys');
+    const anon = await fetchInterestContext('https://silo.example/api', '', okFetch as never);
+    assert(anon === null, 'interest-context without token is null');
+    const aggSeen: string[] = [];
+    const aggFetch = async (url: string) => {
+        aggSeen.push(url);
+        return { ok: true, json: async () => ctx };
+    };
+    const agg = await fetchAggregatedContext('https://silo.example/api', aggFetch as never);
+    assert(aggSeen[0] === 'https://silo.example/api/interests/aggregated', 'aggregated URL');
+    assert(agg?.sourceRefs.length === 2, 'aggregated context parses source refs');
+    const failingFetch = async () => ({ ok: false, json: async () => ({}) });
+    assert(
+        (await fetchInterestContext('https://silo.example/api', 'tok', failingFetch as never)) === null,
+        'failed context fetch degrades to null',
+    );
+    // Page-2 items get the same mute/boost pass (no seed re-injection).
+    const page2 = contextualizePage([mutedByTag, counter], ctx);
+    assert(
+        !page2.some((item) => item.canonicalId === mutedByTag.canonicalId),
+        'contextualizePage vetoes muted on later pages',
+    );
+    assert(page2[0]?.canonicalId === counter.canonicalId, 'contextualizePage boosts matching page items');
+    // A muted item must not be resurrected by a same-URL lane seed.
+    const resurrectCtx = {
+        interests: [],
+        mutedKeys: ['mutedtag'],
+        sourceRefs: [
+            {
+                sourceKind: 'times-up-article',
+                sourceId: 'tu-x',
+                url: 'https://example.com/muted-story',
+                title: 'Muted story',
+                publishedAt: '2026-01-01T00:00:00Z',
+                score: 9,
+                reason: 'lane: x',
+                interestKey: null,
+            },
+        ],
+    };
+    const mutedStory = lemmyItem({ name: '#mutedtag muted story', postUrl: 'https://example.com/muted-story' });
+    const afterCtx = applyInterestContext([mutedStory], resurrectCtx);
+    assert(afterCtx.length === 0, 'muted item is not resurrected by same-URL seed');
 }

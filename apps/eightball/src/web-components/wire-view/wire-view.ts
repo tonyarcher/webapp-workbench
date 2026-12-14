@@ -3,6 +3,15 @@ import { fetchPostPage, nextPostPage } from '../../query/query-fetch';
 import type { FilteredPostPage } from '../../query/query-fetch';
 import { chipsOf, pollOf } from '../../services/scroll-item';
 import { condenseItem, engagement, wirePresetName } from '../../services/canonical/wire';
+import {
+    applyInterestContext,
+    contextualizePage,
+    fetchAggregatedContext,
+    fetchInterestContext,
+} from '../../services/canonical/silo-context';
+import type { SiloInterestContext } from '../../services/canonical/silo-context';
+import { browserWorkbenchDeps, getWorkbenchAccessToken } from '../../services/workbench/workbench-auth';
+import { appConfig, resolveIdentityBase } from '../../services/workbench/config';
 import { compactNumber, timeAgo } from '../../services/format';
 import { safeUrl } from '../../services/url';
 import type { CanonicalItem, NsfwFilter, PostFeedType, PostSort, Software, WireWeights } from '../../types';
@@ -34,6 +43,8 @@ export class WireView extends VanillaElement {
     private _wireWeights: WireWeights | null = null;
     /** Test seam: page fetcher (defaults to the posts query fetcher). */
     fetchPage: WireFetchPage | null = null;
+    /** Test seam: Silo interest context fetcher (signed-in or aggregated). */
+    fetchContext: ((token: string) => Promise<SiloInterestContext | null>) | null = null;
 
     private items: CanonicalItem[] = [];
     private nextCursor: number | string | undefined = undefined;
@@ -45,6 +56,7 @@ export class WireView extends VanillaElement {
     private loadedKey = '';
     private seenIds = new Set<string>();
     private generation = 0;
+    private siloContext: SiloInterestContext | null = null;
 
     private rendered = false;
     private root!: HTMLDivElement;
@@ -150,6 +162,7 @@ export class WireView extends VanillaElement {
         this.error = '';
         this.expandedId = null;
         this.seenIds = new Set<string>();
+        this.siloContext = null;
     }
 
     private appendItems(incoming: CanonicalItem[]): void {
@@ -180,6 +193,7 @@ export class WireView extends VanillaElement {
             this.nextCursor = nextCursor === undefined ? nextPostPage(result) : (nextCursor ?? undefined);
             this.exhausted = this.nextCursor === undefined;
             this.loadedKey = key;
+            void this.applySiloContext(generation);
         } catch (e) {
             if (generation !== this.generation) return;
             this.error = e instanceof Error ? e.message : String(e);
@@ -193,6 +207,37 @@ export class WireView extends VanillaElement {
         }
     }
 
+    private siloBase(): string {
+        const origin =
+            typeof location === 'undefined' ? '' : resolveIdentityBase(appConfig().identityBase, location.origin);
+        try {
+            return new URL(origin).origin + '/silo/api';
+        } catch {
+            return '/silo/api';
+        }
+    }
+
+    private async loadSiloContext(): Promise<SiloInterestContext | null> {
+        if (this.fetchContext) {
+            const token = await getWorkbenchAccessToken(browserWorkbenchDeps()).catch(() => null);
+            return this.fetchContext(token ?? '');
+        }
+        const token = await getWorkbenchAccessToken(browserWorkbenchDeps()).catch(() => null);
+        const base = this.siloBase();
+        if (token) return fetchInterestContext(base, token);
+        return fetchAggregatedContext(base);
+    }
+
+    private async applySiloContext(generation: number): Promise<void> {
+        const context = await this.loadSiloContext().catch(() => null);
+        if (generation !== this.generation || !context) return;
+        this.siloContext = context;
+        const applied = applyInterestContext(this.items, context);
+        for (const item of applied) this.seenIds.add(item.canonicalId);
+        this.items = applied;
+        this.requestUpdate('siloContext', null);
+    }
+
     private async loadMore(): Promise<void> {
         if (this.loadingMore || this.loadingInitial || this.exhausted || this.nextCursor === undefined) return;
         const generation = this.generation;
@@ -203,7 +248,7 @@ export class WireView extends VanillaElement {
         try {
             const result = await this.fetchPageWithParams(snapshot, cursor);
             if (generation !== this.generation) return;
-            this.appendItems(result.items);
+            this.appendItems(contextualizePage(result.items, this.siloContext));
             const nextCursor = result.nextCursor;
             this.nextCursor = nextCursor === undefined ? nextPostPage(result) : (nextCursor ?? undefined);
             this.exhausted = this.nextCursor === undefined;

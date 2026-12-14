@@ -6,7 +6,9 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
 import java.time.Instant
 import java.util.UUID
 
@@ -38,5 +40,12 @@ class InterestNodeEntity(
 
 interface InterestNodeRepo : JpaRepository<InterestNodeEntity, UUID> {
     fun findByUserIdOrderByWeightDesc(userId: UUID): List<InterestNodeEntity>
+
+    @Query(
+        "select new siloapi.interests.AggregatedInterestCount(n.kind, n.key, max(n.label), count(distinct n.userId)) " +
+            "from InterestNodeEntity n where n.enabled = true group by n.kind, n.key " +
+            "order by count(distinct n.userId) desc, n.key asc",
+    )
+    fun findAggregatedInterests(pageable: Pageable): List<AggregatedInterestCount>
     fun deleteByUserId(userId: UUID)
 }

@@ -6,7 +6,9 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
 import java.time.Instant
 import java.util.UUID
 
@@ -45,5 +47,13 @@ class SourceRefEntity(
 
 interface SourceRefRepo : JpaRepository<SourceRefEntity, UUID> {
     fun findByUserIdOrderByPublishedAtDesc(userId: UUID): List<SourceRefEntity>
+    fun findBySourceIdIn(sourceIds: Collection<String>): List<SourceRefEntity>
+
+    @Query(
+        "select new siloapi.interests.AggregatedRefScore(r.sourceKind, r.sourceId, sum(r.score)) " +
+            "from SourceRefEntity r group by r.sourceKind, r.sourceId " +
+            "order by coalesce(sum(r.score), 0.0) desc, r.sourceId asc",
+    )
+    fun findAggregatedRefScores(pageable: Pageable): List<AggregatedRefScore>
     fun deleteByUserId(userId: UUID)
 }

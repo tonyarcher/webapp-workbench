@@ -47,7 +47,7 @@ void (async () => {
 
     await runCompanionTests();
 
-    runWireTests();
+    await runWireTests();
 
     await runSwUpdateTests();
 

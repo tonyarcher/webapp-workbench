@@ -31,7 +31,7 @@ private const val MAX_INTEREST_HITS = 3
 private const val INTEREST_WEIGHT = 0.2
 
 /**
- * Ranked picks over Silo's own corpus: the deterministic core of Times Up's
+ * Ranked picks over Silo's own articles: the deterministic core of Times Up's
  * SourcePickService (recency + interest-term overlap in the title, per-feed
  * cap), minus the heat term and AI importance — Silo articles carry neither
  * a hot score nor per-user interests. Terms arrive as parameters, so the

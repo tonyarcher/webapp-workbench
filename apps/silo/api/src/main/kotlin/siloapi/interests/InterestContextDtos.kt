@@ -58,3 +58,16 @@ data class InterestContext(
     val mutedKeys: List<String>,
     val sourceRefs: List<SourceRef>,
 )
+
+/** All-readers aggregate served to anonymous clients (no per-user rows). */
+data class AggregatedInterestContext(
+    val interests: List<InterestNode>,
+    val mutedKeys: List<String>,
+    val sourceRefs: List<SourceRef>,
+)
+
+/** JPQL constructor row for the bounded aggregated-interests query. */
+data class AggregatedInterestCount(val kind: String, val key: String, val label: String, val readers: Long)
+
+/** JPQL constructor row for the bounded aggregated-ref-score query. */
+data class AggregatedRefScore(val sourceKind: String, val sourceId: String, val total: Double?)

@@ -16,8 +16,8 @@ const SINGLE_ITEM = 1;
 const STALE_POST_ID = 99;
 const STALE_POST_MARKER = '99';
 
-function makePost(id: number) {
-    return post(id, { name: `Wire post ${id}` });
+function makePost(id: number, name?: string) {
+    return post(id, { name: name ?? `Wire post ${id}` });
 }
 
 describe('eb-wire-view', () => {
@@ -214,6 +214,48 @@ describe('eb-wire-view', () => {
         const text = view.shadowRoot?.textContent ?? '';
         expect(text).to.not.contain('Loading');
         expect(view.shadowRoot?.querySelectorAll('.wire-card').length ?? 0).to.equal(SINGLE_ITEM);
+        view.remove();
+    });
+    it('applies silo interest context (mute veto + lane seed)', async () => {
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        };
+        view.fetchPage = async () => ({
+            items: [makePost(1, '#MutedTopic one'), makePost(2, '#MutedTopic two')],
+            page: 1,
+            rawCount: 2,
+        });
+        view.fetchContext = async () => ({
+            interests: [],
+            mutedKeys: ['mutedtopic'],
+            sourceRefs: [
+                {
+                    sourceKind: 'times-up-article',
+                    sourceId: 'tu-9',
+                    url: 'https://example.com/seed',
+                    title: 'Lane seed story',
+                    publishedAt: '2026-01-01T00:00:00Z',
+                    score: 3,
+                    reason: 'lane: test',
+                    interestKey: null,
+                },
+            ],
+        });
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        await settle();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+        const text = view.shadowRoot?.textContent ?? '';
+        expect(text).to.not.contain('#MutedTopic one');
+        expect(text).to.contain('Lane seed story');
         view.remove();
     });
 });

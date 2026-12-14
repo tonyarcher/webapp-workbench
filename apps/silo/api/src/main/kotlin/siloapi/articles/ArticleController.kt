@@ -43,7 +43,7 @@ class ArticleController(private val articles: ArticleRepo, private val picks: Ar
     }
 
     /**
-     * Ranked picks over the whole corpus (or chosen feeds): deterministic
+     * Ranked picks over all articles (or chosen feeds): deterministic
      * recency + term-overlap scoring copied from Times Up's SourcePickService.
      */
     @GetMapping("/articles/picks", headers = ["X-Api-Version=1"])

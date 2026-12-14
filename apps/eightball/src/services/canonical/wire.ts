@@ -1,4 +1,4 @@
-// The Wire dealer (W1, adapting #290 to the fediverse corpus): a pull deals
+// The Wire dealer (W1, adapting #290 to fediverse posts): a pull deals
 // a finite hand of canonical items — condensed to at most 140 characters —
 // ordered by the Sam arc (hook, counter, reaction, evidence, escalation,
 // open loop) so consecutive dispatches relate to each other and read as one
@@ -81,7 +81,7 @@ function authorKey(item: CanonicalItem): string {
     return (item.author.address || item.author.name).toLowerCase();
 }
 
-function hashtagsOf(item: CanonicalItem): Set<string> {
+export function hashtagsOf(item: CanonicalItem): Set<string> {
     const tags = new Set<string>();
     const extrasTags = item.extras['tags'];
     if (Array.isArray(extrasTags)) {
@@ -125,7 +125,7 @@ function mentionsOf(item: CanonicalItem): Set<string> {
     return mentions;
 }
 
-function linkDomain(item: CanonicalItem): string | null {
+export function linkDomain(item: CanonicalItem): string | null {
     const url = primaryMediaUrl(item);
     if (!url) return null;
     try {
