@@ -14,6 +14,8 @@ const SECOND_PAGE_COUNT = 2;
 const TOTAL_AFTER_SCROLL = 5;
 const SINGLE_ITEM = 1;
 const SEED_SALT = 111;
+const PICK_POST_ID = 99;
+const MAX_SETTLE_ATTEMPTS = 50;
 const STALE_POST_ID = 99;
 const STALE_POST_MARKER = '99';
 
@@ -259,6 +261,36 @@ describe('eb-wire-view', () => {
         const text = view.shadowRoot?.textContent ?? '';
         expect(text).to.not.contain('#MutedTopic one');
         expect(text).to.contain('Lane seed story');
+        view.remove();
+    });
+    it('merges Times Up picks into the wire', async () => {
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        };
+        view.fetchPage = async () => ({ items: [makePost(1), makePost(2)], page: 1, rawCount: 2 });
+        view.fetchContext = async () => null;
+        const pick = makePost(PICK_POST_ID, 'Times Up pick story');
+        pick.extras['source'] = 'times-up';
+        view.fetchPicks = async () => [pick];
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        await settle();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+        let text = view.shadowRoot?.textContent ?? '';
+        for (let attempt = 0; attempt < MAX_SETTLE_ATTEMPTS && !text.includes('Times Up pick story'); attempt++) {
+            await settle();
+            text = view.shadowRoot?.textContent ?? '';
+        }
+        expect(text).to.contain('Times Up pick story');
+        expect(text).to.contain('Wire post 1');
         view.remove();
     });
 });

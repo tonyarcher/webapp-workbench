@@ -2,7 +2,7 @@ import { VanillaElement, append, element as make } from '../vanilla-element';
 import { fetchPostPage, nextPostPage } from '../../query/query-fetch';
 import type { FilteredPostPage } from '../../query/query-fetch';
 import { chipsOf, pollOf } from '../../services/scroll-item';
-import { condenseItem, wirePresetName } from '../../services/canonical/wire';
+import { condenseItem, fetchSiloPicks, topHashtags, wirePresetName } from '../../services/canonical/wire';
 import {
     applyInterestContext,
     contextualizePage,
@@ -19,6 +19,8 @@ import styles from './wire-view.css?inline';
 
 const PERCENT = 100;
 const NEAR_END_ROOT_MARGIN = '1200px 0px';
+const PICKS_MERGE_LIMIT = 20;
+const PICKS_TERM_LIMIT = 8;
 const UINT32 = 4294967296;
 
 function freshSalt(): number {
@@ -51,6 +53,8 @@ export class WireView extends VanillaElement {
     fetchPage: WireFetchPage | null = null;
     /** Test seam: Silo interest context fetcher (signed-in or aggregated). */
     fetchContext: ((token: string) => Promise<SiloInterestContext | null>) | null = null;
+    /** Test seam: Times Up picks fetcher (defaults to Silo /articles/picks). */
+    fetchPicks: ((terms: string[]) => Promise<CanonicalItem[]>) | null = null;
 
     private items: CanonicalItem[] = [];
     private nextCursor: number | string | undefined = undefined;
@@ -241,12 +245,36 @@ export class WireView extends VanillaElement {
 
     private async applySiloContext(generation: number): Promise<void> {
         const context = await this.loadSiloContext().catch(() => null);
-        if (generation !== this.generation || !context) return;
-        this.siloContext = context;
-        const applied = applyInterestContext(this.items, context, this.salt);
-        for (const item of applied) this.seenIds.add(item.canonicalId);
-        this.items = applied;
-        this.requestUpdate('siloContext', null);
+        if (generation !== this.generation) return;
+        if (context) {
+            this.siloContext = context;
+            const applied = applyInterestContext(this.items, context, this.salt);
+            for (const item of applied) this.seenIds.add(item.canonicalId);
+            this.items = applied;
+            this.requestUpdate('siloContext', null);
+        }
+        await this.applyTimesUpPicks(generation);
+    }
+
+    private picksTerms(): string[] {
+        const fromContext = (this.siloContext?.interests ?? [])
+            .filter((node) => node.enabled && node.key)
+            .map((node) => node.key)
+            .slice(0, PICKS_TERM_LIMIT);
+        return fromContext.length > 0 ? fromContext : topHashtags(this.items, PICKS_TERM_LIMIT);
+    }
+
+    private async applyTimesUpPicks(generation: number): Promise<void> {
+        const terms = this.picksTerms();
+        const picks = this.fetchPicks
+            ? await this.fetchPicks(terms).catch(() => [])
+            : await fetchSiloPicks(this.siloBase(), terms).catch(() => []);
+        if (generation !== this.generation || picks.length === 0) return;
+        const fresh = picks.filter((item) => !this.seenIds.has(item.canonicalId)).slice(0, PICKS_MERGE_LIMIT);
+        if (fresh.length === 0) return;
+        this.items = applyInterestContext([...this.items, ...fresh], this.siloContext, this.salt);
+        for (const item of this.items) this.seenIds.add(item.canonicalId);
+        this.requestUpdate('siloPicks', null);
     }
 
     private async loadMore(): Promise<void> {

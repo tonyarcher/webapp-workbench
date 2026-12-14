@@ -362,4 +362,26 @@ export async function runWireTests(): Promise<void> {
         .join(',');
     assert(saltA === saltAAgain, 'same salt reorganizes identically');
     assert(saltA !== saltB, 'fresh salt reorganizes the timeline');
+    // Fresh salts must visibly reorganize: with varied engagement, three
+    // salts must not all produce the identical order (hook may move).
+    const VARIED_TOP_SCORE = 1000;
+    const VARIED_SCORE_STEP = 100;
+    const VARIED_COUNT = 5;
+    const variedPool = Array.from({ length: VARIED_COUNT }, (_, i) => VARIED_TOP_SCORE - i * VARIED_SCORE_STEP).map(
+        (score, i) =>
+            lemmyItem({
+                name: `Varied ${i}`,
+                upvotes: score,
+                downvotes: 0,
+                creatorName: `vuser${i}`,
+                postUrl: `https://lemmy.ml/post/varied-${i}`,
+            }),
+    );
+    const JIGGLE_SALT_C = 333;
+    const orders = [JIGGLE_SALT_A, JIGGLE_SALT_B, JIGGLE_SALT_C].map((salt) =>
+        contextualizePage(variedPool, null, salt)
+            .map((item) => item.canonicalId)
+            .join(','),
+    );
+    assert(new Set(orders).size > 1, 'different salts reorganize varied-engagement timeline');
 }

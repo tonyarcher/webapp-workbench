@@ -89,7 +89,9 @@ function sourceRefToCanonical(ref: SiloSourceRef): CanonicalItem {
  */
 const HASH_MULTIPLIER = 2654435761;
 const UINT32_RANGE = 4294967296;
-const JIGGLE_BASE = 0.5;
+const JIGGLE_BASE = 0.25;
+const JIGGLE_RANGE = 1.5;
+const HOOK_PICK_TOP_K = 5;
 
 function hashSeed(salt: number, key: string): number {
     let hash = salt >>> 0;
@@ -132,7 +134,7 @@ export function contextualizePage(
                     boost += Math.min(node.weight, MAX_AFFINITY_WEIGHT) * AFFINITY_BOOST_PER_WEIGHT;
                 }
             }
-            const jiggle = salt !== 0 ? JIGGLE_BASE + hashSeed(salt, item.canonicalId) : 1;
+            const jiggle = salt !== 0 ? JIGGLE_BASE + JIGGLE_RANGE * hashSeed(salt, item.canonicalId) : 1;
             const score = engagement(item) * jiggle + Math.min(boost, MAX_AFFINITY_BOOST);
             return { item, index, score };
         });
@@ -141,7 +143,9 @@ export function contextualizePage(
     const relationBonus = maxScore > 0 ? maxScore : 1;
     const remaining = [...scored];
     const ordered: CanonicalItem[] = [];
-    const hook = remaining.reduce((best, entry) => (entry.score > best.score ? entry : best));
+    const byScore = [...scored].sort((a, b) => b.score - a.score || a.index - b.index);
+    const hookPool = byScore.slice(0, Math.min(HOOK_PICK_TOP_K, byScore.length));
+    const hook = salt !== 0 ? hookPool[Math.floor(hashSeed(salt, 'hook') * hookPool.length)]! : hookPool[0]!;
     remaining.splice(remaining.indexOf(hook), 1);
     ordered.push(hook.item);
     while (remaining.length > 0) {
