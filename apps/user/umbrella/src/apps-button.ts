@@ -1,5 +1,5 @@
 /**
- * wb-apps-button: the gateway apps launcher. A nine-dot waffle button in
+ * wb-apps-button: the gateway apps launcher. A nine-dot dialpad button in
  * a rounded box in the host app's upper-right corner, like Google's apps
  * button, opening a panel of every other app from the rendered
  * /apps.json catalog.
@@ -23,8 +23,8 @@ import { APPS_BUTTON_STYLES } from './apps-button-styles.ts';
 
 export const APPS_BUTTON_ELEMENT = 'wb-apps-button';
 
-/** Dots in the waffle (3x3), like Google's apps button. */
-const WAFFLE_DOT_COUNT = 9;
+/** Dots in the dialpad (3x3), like Google's apps button. */
+const DIALPAD_DOT_COUNT = 9;
 
 /** Debounce for saving the filter text while typing. */
 const FILTER_SAVE_DEBOUNCE_MS = 600;
@@ -143,7 +143,7 @@ export class AppsButtonElement extends HTMLElementBase {
         button.setAttribute('aria-haspopup', 'dialog');
         button.setAttribute('aria-expanded', 'false');
         button.title = 'Apps';
-        button.append(buildWaffle());
+        button.append(buildDialpad());
         button.addEventListener('click', () => this.toggle());
         root.append(button);
         this.button = button;
@@ -393,24 +393,24 @@ function pinnedEqual(left: readonly string[], right: readonly string[]): boolean
     return left.length === right.length && left.every((id, index) => id === right[index]);
 }
 
-/** Nine-dot waffle in a box, like Google's apps button. */
-function buildWaffle(): HTMLSpanElement {
-    const waffle = makeElement('span', '');
-    waffle.setAttribute('aria-hidden', 'true');
-    waffle.style.display = 'grid';
-    waffle.style.gridTemplateColumns = 'repeat(3, 1fr)';
-    waffle.style.gap = '2.5px';
-    waffle.style.width = '16px';
-    waffle.style.height = '16px';
-    for (let dot = 0; dot < WAFFLE_DOT_COUNT; dot += 1) {
+/** Nine-dot dialpad in a box, like Google's apps button. */
+function buildDialpad(): HTMLSpanElement {
+    const dialpad = makeElement('span', '');
+    dialpad.setAttribute('aria-hidden', 'true');
+    dialpad.style.display = 'grid';
+    dialpad.style.gridTemplateColumns = 'repeat(3, 1fr)';
+    dialpad.style.gap = '2.5px';
+    dialpad.style.width = '16px';
+    dialpad.style.height = '16px';
+    for (let dot = 0; dot < DIALPAD_DOT_COUNT; dot += 1) {
         const cell = makeElement('span', '');
         cell.style.width = '3.5px';
         cell.style.height = '3.5px';
         cell.style.borderRadius = '50%';
         cell.style.background = 'currentColor';
-        waffle.append(cell);
+        dialpad.append(cell);
     }
-    return waffle;
+    return dialpad;
 }
 
 export function registerAppsButton(): void {
