@@ -259,7 +259,7 @@ export class WireView extends VanillaElement {
         }
     }
 
-    /** Deals a fresh hand; refetches the pool first. Called by Pull, pull-down, and the Wire nav re-tap. */
+    /** Deals a fresh hand; refetches the pool first. Called by Pull, pull-down, and the Sloup nav re-tap. */
     async dealNewHand(): Promise<void> {
         if (this.dealing) return;
         this.dealing = true;
@@ -483,7 +483,7 @@ export class WireView extends VanillaElement {
         if (!this.rendered) {
             this.root = make('div', 'wire-page');
             const header = make('div', 'wire-header');
-            const title = make('h2', 'wire-title', 'The Wire');
+            const title = make('h2', 'wire-title', 'Sloup');
             const preset = make('span', 'wire-preset', '');
             this.presetEl = preset;
             title.appendChild(preset);

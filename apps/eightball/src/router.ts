@@ -19,7 +19,7 @@ export function parseView(pathname: string): View {
         if (Number.isInteger(id) && id > 0) return { kind: 'community', communityId: id };
         return { kind: 'communities' };
     }
-    if (parts[0] === 'wire') return { kind: 'wire' };
+    if (parts[0] === 'sloup' || parts[0] === 'wire') return { kind: 'sloup' };
     if (parts[0] === 'settings') return { kind: 'settings' };
     return { kind: 'feed' };
 }
@@ -28,8 +28,8 @@ export function viewToPath(view: View): string {
     switch (view.kind) {
         case 'feed':
             return '/';
-        case 'wire':
-            return '/wire';
+        case 'sloup':
+            return '/sloup';
         case 'communities':
             return '/communities';
         case 'community':

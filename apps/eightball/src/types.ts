@@ -317,7 +317,7 @@ export interface PopularServer {
 
 export type View =
     | { kind: 'feed' }
-    | { kind: 'wire' }
+    | { kind: 'sloup' }
     | { kind: 'communities' }
     | { kind: 'community'; communityId: number }
     | { kind: 'settings' };

@@ -28,8 +28,9 @@ function mastodonItem(overrides: Record<string, unknown>): CanonicalItem {
 
 export function runWireTests(): void {
     // routing
-    assert(parseView('/wire').kind === 'wire', 'wire route parses');
-    assert(viewToPath({ kind: 'wire' }) === '/wire', 'wire view path round-trips');
+    assert(parseView('/sloup').kind === 'sloup', 'sloup route parses');
+    assert(parseView('/wire').kind === 'sloup', 'legacy wire route parses as sloup');
+    assert(viewToPath({ kind: 'sloup' }) === '/sloup', 'sloup view path round-trips');
 
     // condensation: short title passthrough, long title trimmed at word boundary
     const short = lemmyItem({ name: 'Local man is fishing' });

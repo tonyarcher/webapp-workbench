@@ -304,7 +304,7 @@ export class SettingsView extends VanillaElement {
         );
 
         const wire = this.section(
-            'The Wire',
+            'Sloup',
             'Weights steer the dealer: what leads a hand, how story-like the order reads, and how wild the pull gets. Times Up stories arrive via Silo and ride the Times Up value slider.',
         );
         const wireWeights = resolveWireWeights(this._settings.wireWeights);
@@ -359,7 +359,7 @@ export class SettingsView extends VanillaElement {
             make(
                 'p',
                 'section-hint',
-                'Named presets set every slider at once; moving one makes the Wire header read Custom. Weights sync with your Eightball account when signed in.',
+                'Named presets set every slider at once; moving one makes the Sloup header read Custom. Weights sync with your Eightball account when signed in.',
             ),
         );
 
