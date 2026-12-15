@@ -418,6 +418,25 @@ class McpServerGraphToolsTest {
     }
 
     @Test
+    fun publishSectionFieldTypeBranches() {
+        whenever(principals.current()).thenReturn(allowed)
+        whenever(articles.findAllById(any<Collection<String>>())).thenReturn(listOf(article()))
+        whenever(subs.existsByUserIdAndFeedId(GRAPH_UID, FEED_ID)).thenReturn(true)
+        whenever(listQuery.findExcerpts(any())).thenReturn(mapOf("a1" to "body one"))
+        whenever(editionService.publishEdition(any(), any(), any(), any())).thenReturn(edition(GRAPH_UID))
+        // Non-textual title/topic/summary and non-array articleIds degrade to
+        // empty/null/empty rather than failing; numeric ids are dropped.
+        val weird = """[{"title":42,"topic":true,"summary":null,"articleIds":"a1"},""" +
+            """{"title":"T","articleIds":["a1",7,null]}]"""
+        tools.publishNewspaper(plain, weird, "Take", "publish_newspaper")
+        val sections = argumentCaptor<List<PublishedSection>>()
+        verify(editionService).publishEdition(eq(GRAPH_UID), eq("mcp:desk"), eq("Take"), sections.capture())
+        val published = sections.firstValue
+        assertEquals("", published.first().title)
+        assertEquals(listOf("a1"), published.last().cited.map { it.articleId })
+    }
+
+    @Test
     fun publishMalformedSectionsIsBadRequest() {
         whenever(principals.current()).thenReturn(allowed)
         val err = assertThrows<ApiException> {

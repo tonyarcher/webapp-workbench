@@ -9,6 +9,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doCallRealMethod
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -99,9 +100,10 @@ class EditionServiceTest {
         enrichment: EditionEnrichment = SignalEnrichment(),
         decisionBackend: DecisionBackend? = null,
         decisionKey: String = "",
+        provider: String = "ollama",
     ): EditionService {
         val config = AiConfig(
-            provider = "ollama",
+            provider = provider,
             baseUrl = "http://ollama:11434",
             model = "test-model",
             hourlyLimit = 30,
@@ -371,6 +373,37 @@ class EditionServiceTest {
         val row = service(enriched).buildEdition(SERVICE_UID, 24, 12)
 
         assertEquals("Enriched", bodyOf(row).path("sections")[0].path("topic").asText())
+    }
+
+    @Test
+    fun `decision provider stores no opinion instead of the prompt`() {
+        stubQuota()
+        stubWindow(listOf(serviceArticle("a1", "story-1", UUID.randomUUID())))
+        stubAi()
+
+        val row = service(provider = "decision").buildEdition(SERVICE_UID, 24, 12)
+
+        assertEquals(EDITION_READY, row.status)
+        assertTrue(bodyOf(row).path("opinion").isNull, "no opinion is invented by an extractive backend")
+        verify(ai, never()).summarize(any(), eq(EDITION_OPINION_TITLE), any(), any())
+    }
+
+    @Test
+    fun `prompt echo is not stored as an opinion`() {
+        stubQuota()
+        stubWindow(listOf(serviceArticle("a1", "story-1", UUID.randomUUID())))
+        stubAi(
+            mapOf(
+                EDITION_OPINION_TITLE to
+                    "- Write a brief editorial opinion based ONLY on the section summaries below.\n" +
+                    "- Begin your response with the label 'Opinion:'.",
+            ),
+        )
+
+        val row = service().buildEdition(SERVICE_UID, 24, 12)
+
+        assertEquals(EDITION_READY, row.status)
+        assertTrue(bodyOf(row).path("opinion").isNull, "the prompt is never persisted")
     }
 
     @Test

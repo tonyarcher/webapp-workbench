@@ -127,6 +127,42 @@ class FeedRssBranchTest {
         assertNull(parseFeedXml(xml, 0L).icon)
     }
 
+    @Test
+    fun channelIconRejectsUnsafeUrls() {
+        // RSS image url present but not http(s): safeHttpUrl rejects, icon stays null.
+        val badRss = """
+            <rss version="2.0"><channel>
+              <title>N</title><link>https://example.com/</link>
+              <image><url>javascript:alert(1)</url></image>
+              <item><title>t</title><link>https://example.com/a</link><guid>g1</guid></item>
+            </channel></rss>
+        """.trimIndent()
+        assertNull(parseFeedXml(badRss, 0L).icon)
+        // iTunes href present but blank-only whitespace is not an icon.
+        val blankItunes = """
+            <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
+              <title>N</title><link>https://example.com/</link>
+              <itunes:image href="  "/>
+              <item><title>t</title><link>https://example.com/a</link><guid>g1</guid></item>
+            </channel></rss>
+        """.trimIndent()
+        assertNull(parseFeedXml(blankItunes, 0L).icon)
+    }
+
+    @Test
+    fun channelIconEmptyUrlFallsBackToItunes() {
+        // Empty RSS image url falls back to the itunes href on the same element set.
+        val emptyUrlItunes = """
+            <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
+              <title>N</title><link>https://example.com/</link>
+              <image></image>
+              <itunes:image href="https://example.com/itunes.png"/>
+              <item><title>t</title><link>https://example.com/a</link><guid>g1</guid></item>
+            </channel></rss>
+        """.trimIndent()
+        assertEquals("https://example.com/itunes.png", parseFeedXml(emptyUrlItunes, 0L).icon)
+    }
+
     private fun untitledItem(): String = """<rss version="2.0"><channel><title>N</title>""" +
         """<item><link>https://example.com/a</link></item></channel></rss>"""
 }

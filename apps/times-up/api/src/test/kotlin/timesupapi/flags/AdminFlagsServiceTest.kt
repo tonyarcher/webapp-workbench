@@ -107,6 +107,26 @@ class AdminFlagsServiceTest {
     }
 
     @Test
+    fun previewValidationBranches() {
+        // Blank and null values are required-field failures.
+        assertFailsWith<ApiException> { service.preview("interests.importEnabled", "  ") }
+        assertFailsWith<ApiException> { service.preview("interests.importEnabled", null) }
+        // Bool normalization accepts case-insensitive true/false with padding.
+        assertEquals("true", service.preview("interests.importEnabled", " TRUE ").value)
+        assertEquals("false", service.preview("interests.importEnabled", "False").value)
+        // Int at both bounds and just outside the upper bound.
+        assertEquals("0", service.preview("interests.maxImportsPerDay", "0").value)
+        assertEquals("1000", service.preview("interests.maxImportsPerDay", "1000").value)
+        assertFailsWith<ApiException> { service.preview("interests.maxImportsPerDay", "100000") }
+        assertEquals("1", service.preview("audit.retentionDays", "1").value)
+        assertEquals("3650", service.preview("audit.retentionDays", "3650").value)
+        assertFailsWith<ApiException> { service.preview("audit.retentionDays", "3651") }
+        assertFailsWith<ApiException> { service.preview("audit.retentionDays", "0") }
+        // Null confirmation token is a mismatch, same as a wrong one.
+        assertFailsWith<ApiException> { service.apply(userId, "interests.importEnabled", "true", null) }
+    }
+
+    @Test
     fun secretShapedKeysAreRejectedByTheRegistryGuard() {
         assertFailsWith<ApiException> { requireRegistrable("storage.api_key") }
         assertFailsWith<ApiException> { requireRegistrable("auth.password") }

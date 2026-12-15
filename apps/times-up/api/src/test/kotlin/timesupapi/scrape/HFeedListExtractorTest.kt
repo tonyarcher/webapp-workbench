@@ -96,6 +96,22 @@ class HFeedListExtractorTest {
     }
 
     @Test
+    fun pNameTitleWinsOverLinkText() {
+        val html = """<div class="h-feed"><article class="h-entry">
+            <span class="p-name">Named Title</span><a class="u-url" href="/a">Link Title</a></article></div>"""
+        val items = extractor.extract(Jsoup.parse(html, HFEED_BASE), HFEED_BASE)
+        assertEquals("Named Title", items[0].title)
+    }
+
+    @Test
+    fun headingTitleWhenLinkTextEmptyAndNoPName() {
+        val html = """<div class="h-feed"><article class="h-entry">
+            <h3>Heading Only</h3><a class="u-url" href="/a"></a></article></div>"""
+        val items = extractor.extract(Jsoup.parse(html, HFEED_BASE), HFEED_BASE)
+        assertEquals("Heading Only", items[0].title)
+    }
+
+    @Test
     fun publishedFallsBackToTimeDatetime() {
         val html = """<div class="h-feed"><article class="h-entry">
             <a class="u-url" href="/a">A</a><time datetime="2026-10-01T09:00:00Z">Oct</time></article></div>"""

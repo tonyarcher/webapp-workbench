@@ -61,10 +61,34 @@ class RequestMetricsFilterTest {
     }
 
     @Test
+    fun latencyBucketsAndStatusClasses() {
+        assertEquals("http.latency.lt50", httpLatencyFeature(49))
+        assertEquals("http.latency.lt100", httpLatencyFeature(50))
+        assertEquals("http.latency.lt100", httpLatencyFeature(99))
+        assertEquals("http.latency.lt200", httpLatencyFeature(100))
+        assertEquals("http.latency.lt500", httpLatencyFeature(200))
+        assertEquals("http.latency.lt500", httpLatencyFeature(499))
+        assertEquals("http.latency.ge500", httpLatencyFeature(500))
+        assertEquals("1xx", statusClassOf(100))
+        assertEquals("3xx", statusClassOf(301))
+        assertEquals("4xx", statusClassOf(404))
+        assertEquals("articlesany", sanitizeRouteTemplate("/articles*"))
+        assertEquals("my_route", sanitizeRouteTemplate("/my-route/"))
+        assertEquals(null, sanitizeRouteTemplate("///"))
+    }
+
+    @Test
     fun rejectionReasonsMapToFixedBuckets() {
         assertEquals("expired", rejectionReason(RuntimeException("token expired")))
         assertEquals("signature", rejectionReason(RuntimeException("signature validation failed")))
         assertEquals("other", rejectionReason(RuntimeException("boom")))
         assertEquals("other", rejectionReason(null))
+        assertEquals("signature", rejectionReason(RuntimeException("signing key rejected")))
+        assertEquals("malformed", rejectionReason(RuntimeException("malformed token")))
+        assertEquals("malformed", rejectionReason(RuntimeException("could not parse header")))
+        assertEquals("validation", rejectionReason(RuntimeException("audience mismatch")))
+        assertEquals("validation", rejectionReason(RuntimeException("issuer unknown")))
+        assertEquals("validation", rejectionReason(RuntimeException("validation failed")))
+        assertEquals("expired", rejectionReason(RuntimeException("outer", RuntimeException("token expired"))))
     }
 }

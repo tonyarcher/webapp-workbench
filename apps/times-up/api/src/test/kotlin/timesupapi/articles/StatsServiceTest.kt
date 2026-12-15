@@ -125,6 +125,37 @@ class StatsServiceTest {
     }
 
     @Test
+    fun minutesDeriveFromSummaryWhenExcerptMissingOrBlank() {
+        val uid = UUID.randomUUID()
+        val feedA = UUID.randomUUID()
+        whenever(subs.findFeedIdsByUserId(uid)).thenReturn(listOf(feedA))
+        whenever(sources.findByUserId(uid)).thenReturn(emptyList())
+        whenever(articles.countByFeedIdIn(listOf(feedA))).thenReturn(3L)
+        whenever(articles.statsReadStates(uid)).thenReturn(
+            listOf(
+                FakeReadRow("a1", "2026-11-02T10:00:00Z"),
+                FakeReadRow("a2", "2026-11-03T10:00:00Z"),
+                FakeReadRow("a3", "2026-11-04T10:00:00Z"),
+            ),
+        )
+        whenever(articles.statsReadArticles(uid)).thenReturn(
+            listOf(
+                // Summary-only: 400 words at 200 wpm = 2 minutes.
+                FakeArticleRow("a1", feedA, null, null, "word ".repeat(400)),
+                // Blank excerpt falls through to summary: 100 words = 1 minute.
+                FakeArticleRow("a2", feedA, null, "  ", "word ".repeat(100)),
+                // bodyWords present but zero falls through to excerpt (5 words -> 1 min floor).
+                FakeArticleRow("a3", feedA, 0, "five word excerpt here now"),
+            ),
+        )
+        whenever(articles.statsTopicsForReads(uid)).thenReturn(emptyList())
+
+        val stats = service.stats(uid)
+
+        assertEquals(4L, stats.minutesRead)
+    }
+
+    @Test
     fun emptyLibraryAggregatesToZeroes() {
         val uid = UUID.randomUUID()
         whenever(subs.findFeedIdsByUserId(uid)).thenReturn(emptyList())

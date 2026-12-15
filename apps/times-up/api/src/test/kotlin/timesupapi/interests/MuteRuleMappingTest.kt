@@ -104,6 +104,28 @@ class MuteRuleMappingTest {
     }
 
     @Test
+    fun `mapping edge branches`() {
+        // folders scope with null folder list on the wire.
+        val noFolders = MuteRuleEntity(terms = "x", scopeKind = "folders", scopeFolders = null)
+        assertEquals("folders", toJson(noFolders).scope.kind)
+        assertEquals(emptyList(), toJson(noFolders).scope.folderIds)
+        // Non-pattern mode matches literally, including glob characters.
+        val literal = MuteRuleEntity(terms = "sp*n", matchTarget = "title", matchMode = "plain")
+        assertTrue(ruleMatches(literal, "sp*n deal", null, null, null, emptySet()))
+        assertFalse(ruleMatches(literal, "sponsored", null, null, null, emptySet()))
+        // Glob '?' wildcard and literal escaping of regex metacharacters.
+        val question = MuteRuleEntity(terms = "sp?n", matchTarget = "title", matchMode = "pattern")
+        assertTrue(ruleMatches(question, "span", null, null, null, emptySet()))
+        assertFalse(ruleMatches(question, "snn", null, null, null, emptySet()))
+        val dotted = MuteRuleEntity(terms = "a.c", matchTarget = "title", matchMode = "pattern")
+        assertTrue(ruleMatches(dotted, "xa.cx", null, null, null, emptySet()))
+        assertFalse(ruleMatches(dotted, "xabcx", null, null, null, emptySet()))
+        // folders scope with null stored folders never intersects.
+        val nullScope = MuteRuleEntity(terms = "x", scopeKind = "folders", scopeFolders = null)
+        assertFalse(ruleMatches(nullScope, "x", null, null, null, setOf(UUID.randomUUID())))
+    }
+
+    @Test
     fun `json and entity mapping preserve mode`() {
         val json = MuteRuleJson("r1", listOf("x"), "author", "pattern", true, MuteScopeJson("all"))
         val entity = toEntity(userId, json, now)
