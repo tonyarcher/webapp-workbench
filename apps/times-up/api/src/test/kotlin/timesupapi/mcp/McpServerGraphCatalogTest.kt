@@ -39,7 +39,12 @@ class McpServerGraphCatalogTest {
     @Test
     fun graphToolsAreDistinctFromOriginalFifteen() {
         val names = provider().getTools().map { it.definition().name() }.toSet()
-        val original = (McpToolRegistry.read + McpToolRegistry.write).map { it.name }.toSet()
+        val original = setOf(
+            "list_feeds", "list_folders", "search_articles", "open_summary", "fetch_body",
+            "quote_highlight", "list_interests", "list_promotions", "explain_promotion",
+            "list_import_status", "star_article", "save_for_later", "add_to_board",
+            "approve_source_candidate", "skip_source_candidate",
+        )
         assertEquals(15, original.size)
         assertTrue(names.intersect(original).isEmpty())
     }

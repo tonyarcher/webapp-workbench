@@ -10,7 +10,7 @@ import org.mockito.kotlin.verifyNoInteractions
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
 
-/** /mcp-spring answers 404 without X-Api-Version, like /mcp (issue #285). */
+/** /mcp answers 404 without X-Api-Version. */
 class McpVersionFilterTest {
     private val filter = McpVersionFilter()
     private val chain: FilterChain = mock()
@@ -24,7 +24,7 @@ class McpVersionFilterTest {
     @Test
     fun missingVersionIsNotFound() {
         val res = MockHttpServletResponse()
-        filter.doFilter(request("$MCP_SPRING_PATH", null), res, chain)
+        filter.doFilter(request("$MCP_PATH", null), res, chain)
         assertEquals(404, res.status)
         assertTrue(res.contentAsString.contains("not found"))
         verifyNoInteractions(chain)
@@ -33,14 +33,14 @@ class McpVersionFilterTest {
     @Test
     fun wrongVersionIsNotFound() {
         val res = MockHttpServletResponse()
-        filter.doFilter(request("$MCP_SPRING_PATH", "2"), res, chain)
+        filter.doFilter(request("$MCP_PATH", "2"), res, chain)
         assertEquals(404, res.status)
         verifyNoInteractions(chain)
     }
 
     @Test
     fun versionedRequestPassesThrough() {
-        val req = request("$MCP_SPRING_PATH", "1")
+        val req = request("$MCP_PATH", "1")
         val res = MockHttpServletResponse()
         filter.doFilter(req, res, chain)
         verify(chain).doFilter(req, res)

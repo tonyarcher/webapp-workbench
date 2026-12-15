@@ -7,13 +7,13 @@ import org.springframework.context.annotation.Configuration
 import java.net.URI
 
 /**
- * Origin/Host validation for the Spring AI MODERN transport (#572).
+ * Origin/Host validation for the MCP transport (#572).
  * The SDK default rejects browser Origin headers that do not match its
  * built-in allowlist, and behind the gateway the public origin
  * (PUBLIC_ORIGIN, e.g. https://thinkpad.lan) is never on it — so every
- * browser MCP call died with 403 "Invalid Origin header" while the
- * hand-rolled /mcp transport worked. Allow the configured public origin
- * plus loopback dev origins; token auth still gates every call.
+ * browser MCP call died with 403 "Invalid Origin header". Allow the
+ * configured public origin plus loopback dev origins; token auth still
+ * gates every call.
  */
 @Configuration
 class McpTransportSecurityConfig {

@@ -11,11 +11,29 @@ import org.springframework.ai.mcp.annotation.provider.tool.SyncModernMcpToolProv
 private const val TOOL_COUNT = 15
 
 /**
- * The Spring AI MODERN transport must answer tools/list with the same
- * contract as the hand-rolled POST /mcp transport (issue #285). The
- * provider below is the framework's own adapter from @McpTool beans to
- * served tools, so these assertions cover the served catalog, not copies.
+ * The MCP transport must answer tools/list with the fixed fifteen-tool
+ * contract. The provider below is the framework's own adapter from
+ * @McpTool beans to served tools, so these assertions cover the served
+ * catalog, not copies.
  */
+
+private val EXPECTED_TOOLS = setOf(
+    "list_feeds",
+    "list_folders",
+    "search_articles",
+    "open_summary",
+    "fetch_body",
+    "quote_highlight",
+    "list_interests",
+    "list_promotions",
+    "explain_promotion",
+    "list_import_status",
+    "star_article",
+    "save_for_later",
+    "add_to_board",
+    "approve_source_candidate",
+    "skip_source_candidate",
+)
 class McpServerCatalogTest {
     private fun provider(): SyncModernMcpToolProvider {
         val mapper = ObjectMapper()
@@ -28,27 +46,24 @@ class McpServerCatalogTest {
     }
 
     @Test
-    fun springTransportServesAllFifteenTools() {
+    fun transportServesAllFifteenTools() {
         val names = provider().getTools().map { it.definition().name() }.toSet()
-        val expected = (McpToolRegistry.read + McpToolRegistry.write).map { it.name }.toSet()
         assertEquals(TOOL_COUNT, names.size)
-        assertEquals(expected, names)
+        assertEquals(EXPECTED_TOOLS, names)
     }
 
     @Test
-    fun toolContractsMatchHandRolledTransport() {
+    fun toolContractsAreWellFormed() {
         val definitions = provider().getTools().associate { it.definition().name() to it.definition() }
-        for (tool in McpToolRegistry.read + McpToolRegistry.write) {
-            val definition = definitions[tool.name] ?: error("missing " + tool.name)
-            assertEquals(tool.description, definition.description(), tool.name)
-            assertEquals(registryRequired(tool), definitionRequired(definition), tool.name)
-            assertEquals("object", definition.inputSchema()["type"], tool.name)
+        for ((name, definition) in definitions) {
+            assertTrue(definition.description().isNotBlank(), name)
+            assertEquals("object", definition.inputSchema()["type"], name)
         }
-        assertTrue(definitions.isNotEmpty())
+        val search = definitions["search_articles"] ?: error("missing search_articles")
+        assertEquals(setOf("q"), definitionRequired(search))
+        val star = definitions["star_article"] ?: error("missing star_article")
+        assertEquals(setOf("articleId", "confirm"), definitionRequired(star))
     }
-
-    private fun registryRequired(tool: McpTool): Set<String> =
-        (tool.inputSchema["required"] as List<*>).map { it.toString() }.toSet()
 
     private fun definitionRequired(definition: McpSchema.Tool): Set<String> {
         val required = definition.inputSchema()["required"] as? List<*>

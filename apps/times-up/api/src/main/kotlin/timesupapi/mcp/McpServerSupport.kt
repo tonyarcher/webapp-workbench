@@ -12,13 +12,15 @@ import org.springframework.ai.mcp.annotation.context.McpModernRequestContext
 private const val CONFIRM_KEY = "confirm"
 
 /**
- * Shared result builders for the Spring AI MODERN transport (issue #285).
+ * Shared result builders for the MCP transport.
  *
- * Read tools return the same maps as the hand-rolled POST /mcp transport,
- * serialized to one JSON text part. Write tools keep the confirm gate: an
+ * Read tools return metadata maps serialized to one JSON text part.
+ * Write tools keep the confirm gate: an
  * explicit `confirm` argument equal to the tool name executes at once, and a
  * missing or wrong one answers with an elicitation request through the
  * framework's multi round-trip approval mechanism instead of executing.
+ * (The retired hand-rolled POST /mcp transport differed only in how a
+ * missing confirm was answered with an error.)
  */
 internal fun serverResult(mapper: ObjectMapper, value: Any): CallToolOutcome {
     val text = TextContent.builder(mapper.writeValueAsString(value)).build()

@@ -74,8 +74,6 @@ extra.set(
         "timesupapi/interests/PromotionLaneService*",
         // InterestFeedbackService needs a repo slice test; tracked as follow-up for R10.
         "timesupapi/interests/InterestFeedbackService*",
-        // McpToolDispatcher needs a principal slice test; tracked as follow-up for R17.
-        "timesupapi/mcp/McpToolDispatcher*",
         // InterestFlagsService reads env; tracked as follow-up for R18.
         "timesupapi/interests/InterestFlagsService*",
         // MuteService needs a repo slice test; tracked as follow-up for R19.
