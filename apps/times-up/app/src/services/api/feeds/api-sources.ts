@@ -196,6 +196,74 @@ export interface AdminBackupResult {
     envBackupMinutes: number;
 }
 
+export interface AdminImportBatchRow {
+    id: string;
+    fingerprintPrefix: string;
+    state: string;
+    parsed: number;
+    resolved: number;
+    discovered: number;
+    failed: number;
+    pending: number;
+    topicOffset: number;
+    sourceOffset: number;
+    createdAt: number;
+    updatedAt: number;
+}
+
+export interface AdminResolverOps {
+    enabled: boolean;
+    paused: boolean;
+    running: boolean;
+    pendingSources: number;
+    cacheTotal: number;
+    cacheWithHost: number;
+    cacheWithFeeds: number;
+    cacheDueRetries: number;
+    lastFinishedAt: number | null;
+    lastDurationMs: number | null;
+    lastError: string | null;
+    consecutiveFailures: number;
+    batchSize: number;
+    minDelayMs: number;
+    hourlyLimit: number;
+}
+
+export interface AdminPromotionOps {
+    enabled: boolean;
+    cachedBuiltAt: number | null;
+    cacheAgeMs: number | null;
+    rowCount: number;
+    reasonCounts: Record<string, number>;
+    lastPublishAt: number | null;
+    lastPublishOk: boolean | null;
+    lastPublishError: string | null;
+}
+
+export interface AdminInterestBudgets {
+    importEnabled: boolean;
+    resolutionEnabled: boolean;
+    sensorsEnabled: boolean;
+    promotionEnabled: boolean;
+    decayEnabled: boolean;
+    maxImportsPerDay: number;
+    maxImportanceCallsPerDay: number;
+    importsToday: number;
+}
+
+export interface AdminInterestOpsResult {
+    batches: AdminImportBatchRow[];
+    resolver: AdminResolverOps;
+    promotion: AdminPromotionOps;
+    budgets: AdminInterestBudgets;
+}
+
+export interface AdminImportCancelPreview {
+    batchId: string;
+    state: string;
+    pending: number;
+    confirmToken: string;
+}
 export interface AdminStorageResult {
     objectStoreEnabled: boolean;
     offloadEnabled: boolean;
@@ -404,6 +472,37 @@ export class SourcesApi extends ApiDomain {
         return this.post('/admin/backup/checklist', { step, done });
     }
 
+    adminInterestOps(): Promise<AdminInterestOpsResult> {
+        return this.get('/admin/interests/ops');
+    }
+
+    adminInterestBatchPause(batchId: string): Promise<void> {
+        return this.post(`/admin/interests/import/${batchId}/pause`, {});
+    }
+
+    adminInterestBatchResume(batchId: string): Promise<void> {
+        return this.post(`/admin/interests/import/${batchId}/resume`, {});
+    }
+
+    adminInterestBatchCancelPreview(batchId: string): Promise<AdminImportCancelPreview> {
+        return this.post(`/admin/interests/import/${batchId}/cancel/preview`, {});
+    }
+
+    adminInterestBatchCancel(batchId: string, confirmToken: string): Promise<void> {
+        return this.post(`/admin/interests/import/${batchId}/cancel`, { confirmToken });
+    }
+
+    adminInterestResolverPause(): Promise<void> {
+        return this.post('/admin/interests/resolver/pause', {});
+    }
+
+    adminInterestResolverResume(): Promise<void> {
+        return this.post('/admin/interests/resolver/resume', {});
+    }
+
+    adminInterestPromotionRebuild(): Promise<AdminPromotionOps> {
+        return this.post('/admin/interests/promotion/rebuild', {});
+    }
     adminStorageStatus(): Promise<AdminStorageResult> {
         return this.get('/admin/storage/status');
     }

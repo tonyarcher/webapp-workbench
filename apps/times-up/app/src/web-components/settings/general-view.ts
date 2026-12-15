@@ -36,6 +36,13 @@ import {
     loadWeeklyPicks as loadWeeklyPicksHost,
     regenerateWeeklyPicks as regenerateWeeklyPicksHost,
 } from './sections/settings-section-weekly-picks';
+import {
+    cancelInterestBatch as cancelInterestBatchHost,
+    loadAdminInterestOps as loadAdminInterestOpsHost,
+    rebuildInterestPromotion as rebuildInterestPromotionHost,
+    setInterestBatchPaused as setInterestBatchPausedHost,
+    setInterestResolverPaused as setInterestResolverPausedHost,
+} from './forms/settings-section-admin-interest-ops';
 import { ConnectorsPanel } from './connectors';
 
 /**
@@ -73,6 +80,12 @@ export class GeneralView extends ConnectorsPanel {
     skipFeedMoved = (feedId: string): void => void skipFeedMovedHost(this, feedId);
     previewFeedBulkRemove = (): void => void previewFeedBulkRemoveHost(this);
     applyFeedBulkRemove = (): void => void applyFeedBulkRemoveHost(this);
+    loadAdminInterestOps = (): void => void loadAdminInterestOpsHost(this);
+    setInterestBatchPaused = (batchId: string, paused: boolean): void =>
+        void setInterestBatchPausedHost(this, batchId, paused);
+    cancelInterestBatch = (batchId: string): void => void cancelInterestBatchHost(this, batchId);
+    setInterestResolverPaused = (paused: boolean): void => void setInterestResolverPausedHost(this, paused);
+    rebuildInterestPromotion = (): void => void rebuildInterestPromotionHost(this);
     loadAdminBackup = (): void => void loadAdminBackupHost(this);
     recordBackupObservation = (durationMinutes: number, ageMinutes: number): void =>
         void recordBackupObservationHost(this, durationMinutes, ageMinutes);

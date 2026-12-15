@@ -52,14 +52,21 @@ data class SourceRefSnapshotItem(
     val interestKey: String? = null,
 )
 
+/** Last publish attempt outcome per user (Q7 panel read-back). */
+data class PublishStatus(val atEpochMs: Long, val ok: Boolean, val error: String? = null)
+
 /**
  * Best-effort publisher from Times Up's authoritative interest graph to
  * Silo. Only enabled interest metadata, muted keys, and soft Times Up
  * article references cross the boundary; no article body, summary, or
  * excerpt is included.
  */
+
 interface SiloInterestPublisher {
     fun publish(userId: UUID)
+
+    /** Most recent publish attempt, or null if none since boot. */
+    fun lastPublish(userId: UUID): PublishStatus? = null
 }
 
 class HttpSiloInterestPublisher(
@@ -73,26 +80,42 @@ class HttpSiloInterestPublisher(
         .build(),
     private val mapper: ObjectMapper = ObjectMapper(),
 ) : SiloInterestPublisher {
+    private val publishStatus = java.util.concurrent.ConcurrentHashMap<UUID, PublishStatus>()
+
+    override fun lastPublish(userId: UUID): PublishStatus? = publishStatus[userId]
+
     override fun publish(userId: UUID) {
-        val base = baseUrl?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() } ?: return
-        val snapshot = interestSnapshot(
-            userId = userId,
-            interests = interests.findByUserIdAndEnabled(userId, true),
-            rows = lane.build(userId).rows,
-            muteRules = mutes.list(userId),
-            builtAt = Instant.now(),
-        )
-        val payload = mapper.writeValueAsString(interestContextPayload(snapshot))
-        val builder = HttpRequest.newBuilder(URI.create("$base/internal/users/$userId/interest-context"))
-            .timeout(Duration.ofMillis(PUBLISH_TIMEOUT_MS))
-            .header("Content-Type", "application/json")
-            .header("X-Api-Version", "1")
-            .PUT(HttpRequest.BodyPublishers.ofString(payload))
-        if (!token.isNullOrBlank()) builder.header("X-Silo-Token", token)
-        val response = client.send(builder.build(), HttpResponse.BodyHandlers.discarding())
-        if (response.statusCode() !in 200..299) {
-            throw IllegalStateException("silo interest publish HTTP " + response.statusCode())
+        val base = baseUrl?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
+        if (base == null) {
+            publishStatus[userId] = PublishStatus(System.currentTimeMillis(), false, "silo not configured")
+            return
         }
+        try {
+            val snapshot = interestSnapshot(
+                userId = userId,
+                interests = interests.findByUserIdAndEnabled(userId, true),
+                rows = lane.build(userId).rows,
+                muteRules = mutes.list(userId),
+                builtAt = Instant.now(),
+            )
+            val payload = mapper.writeValueAsString(interestContextPayload(snapshot))
+            val builder = HttpRequest.newBuilder(URI.create("$base/internal/users/$userId/interest-context"))
+                .timeout(Duration.ofMillis(PUBLISH_TIMEOUT_MS))
+                .header("Content-Type", "application/json")
+                .header("X-Api-Version", "1")
+                .PUT(HttpRequest.BodyPublishers.ofString(payload))
+            if (!token.isNullOrBlank()) builder.header("X-Silo-Token", token)
+            val response = client.send(builder.build(), HttpResponse.BodyHandlers.discarding())
+            if (response.statusCode() !in 200..299) {
+                throw IllegalStateException("silo interest publish HTTP " + response.statusCode())
+            }
+        } catch (err: Exception) {
+            val detail = err.message?.takeIf { it.startsWith("silo interest publish HTTP") }
+                ?: err.javaClass.simpleName
+            publishStatus[userId] = PublishStatus(System.currentTimeMillis(), false, detail)
+            throw err
+        }
+        publishStatus[userId] = PublishStatus(System.currentTimeMillis(), true)
     }
 }
 

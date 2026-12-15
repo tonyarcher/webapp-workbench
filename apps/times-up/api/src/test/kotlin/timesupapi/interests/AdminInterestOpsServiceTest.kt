@@ -1,0 +1,192 @@
+package timesupapi.interests
+
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.Mock
+import org.mockito.junit.jupiter.MockitoExtension
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import timesupapi.jobs.JobRunRecorder
+import timesupapi.jobs.JobStatusRepo
+import timesupapi.platform.ApiException
+import timesupapi.policy.AuditService
+import timesupapi.silo.PublishStatus
+import timesupapi.silo.SiloInterestPublisher
+import java.time.Instant
+import java.util.Optional
+import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+@ExtendWith(MockitoExtension::class)
+class AdminInterestOpsServiceTest {
+    @Mock lateinit var batches: ImportBatchRepo
+
+    @Mock lateinit var sources: SourceRepo
+
+    @Mock lateinit var cache: ResolutionCacheRepo
+
+    @Mock lateinit var jobRows: JobStatusRepo
+
+    @Mock lateinit var recorder: JobRunRecorder
+
+    @Mock lateinit var flags: InterestFlagsService
+
+    @Mock lateinit var lane: PromotionLaneService
+
+    @Mock lateinit var importJob: InterestImportJob
+
+    @Mock lateinit var resolutionJob: ResolutionJob
+
+    @Mock lateinit var audit: AuditService
+
+    @Mock lateinit var publisher: SiloInterestPublisher
+
+    private val resolution = ResolutionService(mock(), mock(), mock())
+    private val service by lazy {
+        AdminInterestOpsService(
+            batches, sources, cache, jobRows, recorder, flags, lane, importJob,
+            resolutionJob, resolution, audit, publisher,
+        )
+    }
+    private val userId = UUID.randomUUID()
+    private val batchId = UUID.randomUUID()
+
+    private fun batch(state: String = "running", owner: UUID = userId, pending: Int = 7) = ImportBatchEntity(
+        id = batchId, userId = owner, fingerprint = "abcdef0123456789", state = state,
+        parsed = 10, resolved = 2, discovered = 1, failed = 0, pending = pending,
+        createdAt = Instant.parse("2026-12-13T00:00:00Z"), updatedAt = Instant.parse("2026-12-13T01:00:00Z"),
+    )
+
+    private fun stubFlags() {
+        whenever(flags.flags()).thenReturn(
+            InterestFlags(true, true, true, true, true, 20, 500),
+        )
+    }
+
+    @Test
+    fun opsProjectsBatchesResolverPromotionAndBudgets() {
+        whenever(batches.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(listOf(batch()))
+        whenever(batches.countByUserIdAndCreatedAtAfter(eq(userId), any<Instant>())).thenReturn(3L)
+        whenever(sources.countDueUnresolved(any<Instant>())).thenReturn(4L)
+        whenever(cache.count()).thenReturn(10L)
+        whenever(cache.countByHostIsNotNull()).thenReturn(6L)
+        whenever(cache.countByFeedUrlsIsNotNull()).thenReturn(5L)
+        whenever(cache.countDueRetries(any<Instant>())).thenReturn(1L)
+        whenever(jobRows.findById("resolution")).thenReturn(Optional.empty())
+        whenever(resolutionJob.isRunning()).thenReturn(false)
+        whenever(resolutionJob.batchSize).thenReturn(10)
+        stubFlags()
+        val builtAt = Instant.parse("2026-12-14T00:00:00Z").toEpochMilli()
+        whenever(lane.cached(userId)).thenReturn(
+            LaneResult(
+                builtAt,
+                listOf(
+                    LaneRow("a1", "One", 1.0, "matched interest: Tech"),
+                    LaneRow("a2", "Two", 2.0, "followed source: Reuters"),
+                    LaneRow("a3", "Three", 3.0, "matched interest: Tech"),
+                ),
+            ),
+        )
+        whenever(publisher.lastPublish(userId)).thenReturn(PublishStatus(builtAt, true))
+
+        val ops = service.ops(userId)
+
+        val row = ops.batches.single()
+        assertEquals("abcdef012345", row.fingerprintPrefix)
+        assertEquals("running", row.state)
+        assertEquals(7, row.pending)
+        assertEquals(4L, ops.resolver.pendingSources)
+        assertEquals(6L, ops.resolver.cacheWithHost)
+        assertEquals(10, ops.resolver.batchSize)
+        assertEquals(3, ops.promotion.rowCount)
+        assertEquals(2, ops.promotion.reasonCounts["matched interest"])
+        assertEquals(1, ops.promotion.reasonCounts["followed source"])
+        assertEquals(true, ops.promotion.lastPublishOk)
+        assertEquals(3L, ops.budgets.importsToday)
+        assertEquals(20, ops.budgets.maxImportsPerDay)
+    }
+
+    @Test
+    fun pauseRunningBatchSetsPausedAndAudits() {
+        val row = batch()
+        whenever(batches.findById(batchId)).thenReturn(Optional.of(row))
+
+        service.setBatchPaused(userId, batchId, true)
+
+        assertEquals("paused", row.state)
+        verify(audit).record(eq(userId), eq("admin.interests.importPause"), eq("batch=$batchId"))
+    }
+
+    @Test
+    fun pauseNonRunningBatchIsRejected() {
+        whenever(batches.findById(batchId)).thenReturn(Optional.of(batch(state = "done")))
+        assertFailsWith<ApiException> { service.setBatchPaused(userId, batchId, true) }
+    }
+
+    @Test
+    fun resumePausedBatchEnqueuesImportAndAudits() {
+        val row = batch(state = "paused")
+        whenever(batches.findById(batchId)).thenReturn(Optional.of(row))
+
+        service.setBatchPaused(userId, batchId, false)
+
+        assertEquals("running", row.state)
+        verify(importJob).enqueue(eq(batchId))
+        verify(audit).record(eq(userId), eq("admin.interests.importResume"), eq("batch=$batchId"))
+    }
+
+    @Test
+    fun otherUsersBatchIsNotFound() {
+        whenever(batches.findById(batchId)).thenReturn(Optional.of(batch(owner = UUID.randomUUID())))
+        assertFailsWith<ApiException> { service.setBatchPaused(userId, batchId, true) }
+    }
+
+    @Test
+    fun cancelPreviewTokenGatesApply() {
+        val row = batch()
+        whenever(batches.findById(batchId)).thenReturn(Optional.of(row))
+
+        val preview = service.previewCancel(userId, batchId)
+
+        assertEquals(7, preview.pending)
+        assertFailsWith<ApiException> { service.applyCancel(userId, batchId, "wrong-token") }
+        assertEquals("running", row.state)
+        service.applyCancel(userId, batchId, preview.confirmToken)
+        assertEquals("stopped", row.state)
+        verify(audit).record(eq(userId), eq("admin.interests.importCancel"), eq("batch=$batchId pending=7"))
+    }
+
+    @Test
+    fun cancelDoneBatchIsRejected() {
+        whenever(batches.findById(batchId)).thenReturn(Optional.of(batch(state = "done")))
+        assertFailsWith<ApiException> { service.previewCancel(userId, batchId) }
+    }
+
+    @Test
+    fun resolverPauseDelegatesToRecorderAndAudits() {
+        service.setResolverPaused(userId, true)
+        verify(recorder).setPaused(eq("resolution"), eq(true))
+        verify(audit).record(eq(userId), eq("admin.interests.resolverPause"), eq("job=resolution"))
+    }
+
+    @Test
+    fun rebuildPromotionInvalidatesBuildsAndAudits() {
+        stubFlags()
+        whenever(lane.build(userId)).thenReturn(
+            LaneResult(1000L, listOf(LaneRow("a1", "One", 1.0, "matched interest"))),
+        )
+        whenever(publisher.lastPublish(userId)).thenReturn(null)
+
+        val promotion = service.rebuildPromotion(userId)
+
+        assertEquals(1, promotion.rowCount)
+        verify(lane).invalidate(eq(userId))
+        verify(audit).record(eq(userId), eq("admin.interests.promotionRebuild"), eq("rows=1"))
+    }
+}

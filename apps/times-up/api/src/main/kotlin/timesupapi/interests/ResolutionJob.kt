@@ -71,7 +71,8 @@ class ResolutionJob(
         val sourceKeys = sources.findDueUnresolved(now)
             .filter { row ->
                 val batchId = row.batchId
-                batchId == null || batches.status(row.userId, batchId)?.state != "stopped"
+                val state = batchId?.let { batches.status(row.userId, it)?.state }
+                state == null || (state != "stopped" && state != "paused")
             }
             .map { it.key }
             .distinct()

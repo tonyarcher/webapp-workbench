@@ -19,4 +19,11 @@ interface SourceRepo : JpaRepository<SourceEntity, UUID> {
         nativeQuery = true,
     )
     fun findDueUnresolved(at: Instant): List<SourceEntity>
+
+    @Query(
+        value = "SELECT count(*) FROM sources WHERE resolved = false AND skipped_at IS NULL " +
+            "AND (next_attempt_at IS NULL OR next_attempt_at <= :at)",
+        nativeQuery = true,
+    )
+    fun countDueUnresolved(at: Instant): Long
 }

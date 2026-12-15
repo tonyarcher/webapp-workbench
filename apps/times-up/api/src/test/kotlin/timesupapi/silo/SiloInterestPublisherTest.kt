@@ -309,4 +309,19 @@ class SiloInterestPublisherTest {
 
         publishInterestQuietly(failing, userId)
     }
+
+    @Test
+    fun `pre-send failure is recorded as failed publish status`() {
+        whenever(interests.findByUserIdAndEnabled(userId, true)).thenReturn(emptyList())
+        whenever(lane.build(userId)).thenThrow(IllegalStateException("lane boom"))
+        val capture = Capture()
+        val publisher = publisher(FakeClient(capture))
+
+        assertFailsWith<IllegalStateException> { publisher.publish(userId) }
+
+        val status = publisher.lastPublish(userId)
+        assertEquals(false, status?.ok)
+        assertEquals("IllegalStateException", status?.error)
+        assertEquals(0, capture.calls)
+    }
 }

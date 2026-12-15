@@ -69,6 +69,13 @@ class PromotionLaneService(
         return result
     }
 
+    /** Cached lane for [userId] today, without triggering a build (Q7 panel). */
+    @Synchronized
+    fun cached(userId: UUID): LaneResult? {
+        val dayKey = userId.toString() + ":" + clock.instant().toString().take(10)
+        return cache[dayKey]
+    }
+
     fun invalidate(userId: UUID) {
         val prefix = userId.toString() + ":"
         cache.keys.removeIf { it.startsWith(prefix) }

@@ -22,4 +22,16 @@ interface ResolutionCacheRepo : JpaRepository<ResolutionCacheEntity, UUID> {
         nativeQuery = true,
     )
     fun findDueBefore(at: Instant): List<ResolutionCacheEntity>
+
+    @Query(value = "SELECT count(c) FROM ResolutionCacheEntity c WHERE c.host IS NOT NULL")
+    fun countByHostIsNotNull(): Long
+
+    @Query(value = "SELECT count(c) FROM ResolutionCacheEntity c WHERE c.feedUrls IS NOT NULL")
+    fun countByFeedUrlsIsNotNull(): Long
+
+    @Query(
+        value = "SELECT count(c) FROM ResolutionCacheEntity c " +
+            "WHERE c.nextAttemptAt IS NOT NULL AND c.nextAttemptAt <= :at",
+    )
+    fun countDueRetries(at: Instant): Long
 }
