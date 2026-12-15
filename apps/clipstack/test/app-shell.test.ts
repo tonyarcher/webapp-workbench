@@ -24,6 +24,13 @@ describe('cs-app-shell', () => {
         clearSession();
     });
 
+    it('renders no apps launcher bar, so the watch view gets the full height', async () => {
+        const shell = await mount();
+        expect(shadow(shell, 'wb-apps-button'), 'no apps button in the shell').to.equal(null);
+        expect(shadow(shell, '.launcher-bar'), 'no launcher bar taking vertical space').to.equal(null);
+        shell.remove();
+    });
+
     it('starts on the import screen with no saved session', async () => {
         const shell = await mount();
         expect(shadow(shell, 'main > cs-import-view'), 'import view is mounted').to.exist;

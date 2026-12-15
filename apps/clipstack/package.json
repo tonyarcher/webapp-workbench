@@ -13,7 +13,6 @@
         "test:e2e": "playwright test"
     },
     "dependencies": {
-        "gateway-umbrella": "*",
         "vertical-scroll-component": "*"
     },
     "devDependencies": {

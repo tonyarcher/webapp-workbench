@@ -87,7 +87,7 @@
         {
             "id": "clipstack",
             "label": "Clipstack",
-            "workspaces": ["gateway-umbrella", "vertical-scroll-component", "clipstack"],
+            "workspaces": ["vertical-scroll-component", "clipstack"],
             "services": ["clipstack"],
             "containerless": true,
             "basePath": "/clipstack/",
