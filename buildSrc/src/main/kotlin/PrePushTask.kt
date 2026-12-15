@@ -143,8 +143,9 @@ fun Project.registerPrePushTasks() {
         gateTasks.add(":$service:detekt")
         val classes = capScopedClasses(kotlinTestClasses(rootDir, plan.files, service))
         if (classes.isNotEmpty()) {
-            val testTask = project(":$service").tasks.named("test", org.gradle.api.tasks.testing.Test::class.java)
-            testTask.configure {
+            // Lazy: the API subproject is not evaluated yet while the root
+            // configures prePush, so named("test") would fail here.
+            project(":$service").tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
                 filter {
                     classes.forEach { includeTestsMatching(it) }
                 }
