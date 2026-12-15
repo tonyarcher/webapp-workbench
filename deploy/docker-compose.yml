@@ -122,6 +122,8 @@ services:
             # origin and cannot leave a service advertising a stale host. The
             # fallback keeps plain-HTTP localhost working with no .env at all.
             OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
+            # MCP modern-transport Origin/Host validation (#572) reads this.
+            PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost}
             # WebSub hub callbacks (P3): hubs must reach /websub/callback/**
             # through the gateway, so the base carries the /times-up/api prefix
             # the gateway strips. Blank disables hub subscriptions (polling only).
