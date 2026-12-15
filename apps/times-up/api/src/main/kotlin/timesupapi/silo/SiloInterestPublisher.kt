@@ -91,31 +91,37 @@ class HttpSiloInterestPublisher(
             return
         }
         try {
-            val snapshot = interestSnapshot(
-                userId = userId,
-                interests = interests.findByUserIdAndEnabled(userId, true),
-                rows = lane.build(userId).rows,
-                muteRules = mutes.list(userId),
-                builtAt = Instant.now(),
-            )
-            val payload = mapper.writeValueAsString(interestContextPayload(snapshot))
-            val builder = HttpRequest.newBuilder(URI.create("$base/internal/users/$userId/interest-context"))
-                .timeout(Duration.ofMillis(PUBLISH_TIMEOUT_MS))
-                .header("Content-Type", "application/json")
-                .header("X-Api-Version", "1")
-                .PUT(HttpRequest.BodyPublishers.ofString(payload))
-            if (!token.isNullOrBlank()) builder.header("X-Silo-Token", token)
-            val response = client.send(builder.build(), HttpResponse.BodyHandlers.discarding())
-            if (response.statusCode() !in 200..299) {
-                throw IllegalStateException("silo interest publish HTTP " + response.statusCode())
-            }
-        } catch (err: Exception) {
+            sendSnapshot(buildSnapshot(userId), base)
+        } catch (@Suppress("TooGenericExceptionCaught") err: Exception) {
+            // Any failure in the configured publish path is recorded, not just send failures.
             val detail = err.message?.takeIf { it.startsWith("silo interest publish HTTP") }
                 ?: err.javaClass.simpleName
             publishStatus[userId] = PublishStatus(System.currentTimeMillis(), false, detail)
             throw err
         }
         publishStatus[userId] = PublishStatus(System.currentTimeMillis(), true)
+    }
+
+    private fun buildSnapshot(userId: UUID): InterestContextSnapshot = interestSnapshot(
+        userId = userId,
+        interests = interests.findByUserIdAndEnabled(userId, true),
+        rows = lane.build(userId).rows,
+        muteRules = mutes.list(userId),
+        builtAt = Instant.now(),
+    )
+
+    private fun sendSnapshot(snapshot: InterestContextSnapshot, base: String) {
+        val payload = mapper.writeValueAsString(interestContextPayload(snapshot))
+        val builder = HttpRequest.newBuilder(URI.create("$base/internal/users/${snapshot.userId}/interest-context"))
+            .timeout(Duration.ofMillis(PUBLISH_TIMEOUT_MS))
+            .header("Content-Type", "application/json")
+            .header("X-Api-Version", "1")
+            .PUT(HttpRequest.BodyPublishers.ofString(payload))
+        if (!token.isNullOrBlank()) builder.header("X-Silo-Token", token)
+        val response = client.send(builder.build(), HttpResponse.BodyHandlers.discarding())
+        if (response.statusCode() !in 200..299) {
+            throw IllegalStateException("silo interest publish HTTP " + response.statusCode())
+        }
     }
 }
 

@@ -48,11 +48,13 @@ class AdminInterestOpsServiceTest {
     @Mock lateinit var publisher: SiloInterestPublisher
 
     private val resolution = ResolutionService(mock(), mock(), mock())
-    private val service by lazy {
-        AdminInterestOpsService(
-            batches, sources, cache, jobRows, recorder, flags, lane, importJob,
-            resolutionJob, resolution, audit, publisher,
+    private val projections by lazy {
+        AdminInterestOpsProjections(
+            batches, sources, cache, jobRows, flags, lane, resolutionJob, resolution, publisher,
         )
+    }
+    private val service by lazy {
+        AdminInterestOpsService(batches, recorder, lane, importJob, audit, projections, publisher)
     }
     private val userId = UUID.randomUUID()
     private val batchId = UUID.randomUUID()
@@ -69,10 +71,12 @@ class AdminInterestOpsServiceTest {
         )
     }
 
-    @Test
-    fun opsProjectsBatchesResolverPromotionAndBudgets() {
+    private fun stubBatchDeps() {
         whenever(batches.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(listOf(batch()))
         whenever(batches.countByUserIdAndCreatedAtAfter(eq(userId), any<Instant>())).thenReturn(3L)
+    }
+
+    private fun stubResolverDeps() {
         whenever(sources.countDueUnresolved(any<Instant>())).thenReturn(4L)
         whenever(cache.count()).thenReturn(10L)
         whenever(cache.countByHostIsNotNull()).thenReturn(6L)
@@ -81,8 +85,9 @@ class AdminInterestOpsServiceTest {
         whenever(jobRows.findById("resolution")).thenReturn(Optional.empty())
         whenever(resolutionJob.isRunning()).thenReturn(false)
         whenever(resolutionJob.batchSize).thenReturn(10)
-        stubFlags()
-        val builtAt = Instant.parse("2026-12-14T00:00:00Z").toEpochMilli()
+    }
+
+    private fun stubLaneDeps(builtAt: Long) {
         whenever(lane.cached(userId)).thenReturn(
             LaneResult(
                 builtAt,
@@ -94,6 +99,14 @@ class AdminInterestOpsServiceTest {
             ),
         )
         whenever(publisher.lastPublish(userId)).thenReturn(PublishStatus(builtAt, true))
+    }
+
+    @Test
+    fun opsProjectsBatchesResolverPromotionAndBudgets() {
+        stubBatchDeps()
+        stubResolverDeps()
+        stubFlags()
+        stubLaneDeps(Instant.parse("2026-12-14T00:00:00Z").toEpochMilli())
 
         val ops = service.ops(userId)
 

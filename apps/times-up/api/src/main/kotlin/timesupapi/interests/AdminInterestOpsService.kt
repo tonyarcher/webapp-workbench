@@ -6,22 +6,18 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import timesupapi.jobs.JobRunRecorder
-import timesupapi.jobs.JobStatusRepo
 import timesupapi.platform.ApiException
 import timesupapi.policy.AuditService
 import timesupapi.silo.SiloInterestPublisher
 import timesupapi.silo.publishInterestQuietly
 import java.security.MessageDigest
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
 private const val TOKEN_BUCKET_SECONDS = 900L
 private const val TOKEN_CHARS = 32
-private const val FINGERPRINT_PREFIX_CHARS = 12
 private const val RESOLUTION_JOB_ID = "resolution"
-private const val RECENT_BATCH_LIMIT = 20
 
 data class ImportBatchOpsJson(
     val id: UUID,
@@ -99,26 +95,16 @@ data class ImportCancelPreviewJson(val batchId: UUID, val state: String, val pen
 @Service
 class AdminInterestOpsService(
     private val batches: ImportBatchRepo,
-    private val sources: SourceRepo,
-    private val cache: ResolutionCacheRepo,
-    private val jobRows: JobStatusRepo,
     private val recorder: JobRunRecorder,
-    private val flags: InterestFlagsService,
     private val lane: PromotionLaneService,
     private val importJob: InterestImportJob,
-    private val resolutionJob: ResolutionJob,
-    private val resolution: ResolutionService,
     private val audit: AuditService,
+    private val projections: AdminInterestOpsProjections,
     private val siloPublisher: SiloInterestPublisher? = null,
 ) {
     internal var clock: Clock = Clock.systemUTC()
 
-    fun ops(userId: UUID): AdminInterestOpsJson = AdminInterestOpsJson(
-        batches = batches.findByUserIdOrderByCreatedAtDesc(userId).take(RECENT_BATCH_LIMIT).map { it.toOps() },
-        resolver = resolverOps(),
-        promotion = promotionOps(userId),
-        budgets = budgets(userId),
-    )
+    fun ops(userId: UUID): AdminInterestOpsJson = projections.ops(userId, clock.instant())
 
     @Transactional
     fun setBatchPaused(userId: UUID, batchId: UUID, paused: Boolean) {
@@ -175,60 +161,7 @@ class AdminInterestOpsService(
         val result = lane.build(userId)
         siloPublisher?.let { publishInterestQuietly(it, userId) }
         audit.record(userId, "admin.interests.promotionRebuild", "rows=" + result.rows.size)
-        return promotionOps(userId, result)
-    }
-
-    private fun resolverOps(): ResolverOpsJson {
-        val now = clock.instant()
-        val job = jobRows.findById(RESOLUTION_JOB_ID).orElse(null)
-        return ResolverOpsJson(
-            enabled = flags.flags().resolutionEnabled,
-            paused = job?.paused == true,
-            running = resolutionJob.isRunning(),
-            pendingSources = sources.countDueUnresolved(now),
-            cacheTotal = cache.count(),
-            cacheWithHost = cache.countByHostIsNotNull(),
-            cacheWithFeeds = cache.countByFeedUrlsIsNotNull(),
-            cacheDueRetries = cache.countDueRetries(now),
-            lastFinishedAt = job?.lastFinishedAt?.toEpochMilli(),
-            lastDurationMs = job?.lastDurationMs,
-            lastError = job?.lastError,
-            consecutiveFailures = job?.consecutiveFailures ?: 0,
-            batchSize = resolutionJob.batchSize,
-            minDelayMs = resolution.minDelayMs,
-            hourlyLimit = resolution.hourlyLimit,
-        )
-    }
-
-    private fun promotionOps(userId: UUID, built: LaneResult? = null): PromotionOpsJson {
-        val cached = built ?: lane.cached(userId)
-        val reasons = cached?.rows.orEmpty().groupingBy { reasonKind(it.reason) }.eachCount()
-        val publish = siloPublisher?.lastPublish(userId)
-        return PromotionOpsJson(
-            enabled = flags.flags().promotionEnabled,
-            cachedBuiltAt = cached?.builtAt,
-            cacheAgeMs = cached?.let { (clock.instant().toEpochMilli() - it.builtAt).coerceAtLeast(0L) },
-            rowCount = cached?.rows?.size ?: 0,
-            reasonCounts = reasons,
-            lastPublishAt = publish?.atEpochMs,
-            lastPublishOk = publish?.ok,
-            lastPublishError = publish?.error,
-        )
-    }
-
-    private fun budgets(userId: UUID): InterestBudgetsJson {
-        val f = flags.flags()
-        val startOfDay = clock.instant().minus(Duration.ofDays(1))
-        return InterestBudgetsJson(
-            importEnabled = f.importEnabled,
-            resolutionEnabled = f.resolutionEnabled,
-            sensorsEnabled = f.sensorsEnabled,
-            promotionEnabled = f.promotionEnabled,
-            decayEnabled = f.decayEnabled,
-            maxImportsPerDay = f.maxImportsPerDay,
-            maxImportanceCallsPerDay = f.maxImportanceCallsPerDay,
-            importsToday = batches.countByUserIdAndCreatedAtAfter(userId, startOfDay),
-        )
+        return projections.promotionOps(userId, clock.instant(), result)
     }
 
     /**
@@ -264,24 +197,6 @@ class AdminInterestOpsService(
         }
     }
 }
-
-private fun ImportBatchEntity.toOps(): ImportBatchOpsJson = ImportBatchOpsJson(
-    id = requireNotNull(id),
-    fingerprintPrefix = fingerprint.take(FINGERPRINT_PREFIX_CHARS),
-    state = state,
-    parsed = parsed,
-    resolved = resolved,
-    discovered = discovered,
-    failed = failed,
-    pending = pending,
-    topicOffset = topicOffset,
-    sourceOffset = sourceOffset,
-    createdAt = createdAt.toEpochMilli(),
-    updatedAt = updatedAt.toEpochMilli(),
-)
-
-/** Reason prefix before the first colon ("followed source: X" -> "followed source"). */
-private fun reasonKind(reason: String): String = reason.substringBefore(':').trim()
 
 /** Stateless confirm token bound to batch id, state, pending count, and a 15-minute bucket. */
 private fun cancelToken(row: ImportBatchEntity, now: Instant): String {
