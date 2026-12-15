@@ -1,4 +1,3 @@
-import { VanillaElement, append, element as make } from '../vanilla-element';
 import {
     activateServer,
     clearCaches,
@@ -9,12 +8,12 @@ import {
     setTheme,
     setWireWeights,
 } from '../../mutations';
-import { resolveWireWeights } from '../../services/workbench/companion';
-import { WIRE_PRESETS, wirePresetName } from '../../services/canonical/wire';
 import { popularServersQuery, QueryController, serversQuery } from '../../query/query';
-import { normalizeInstanceUrl } from '../../services/lemmy';
 import { softwareDisplayName } from '../../services/canonical/capabilities';
+import { WIRE_PRESETS, wirePresetName } from '../../services/canonical/wire';
+import { normalizeInstanceUrl } from '../../services/lemmy';
 import { probeInstanceSite } from '../../services/probe';
+import { resolveWireWeights } from '../../services/workbench/companion';
 import type {
     InstanceCapabilities,
     LemmySite,
@@ -25,6 +24,7 @@ import type {
     ThemeSetting,
     WireWeights,
 } from '../../types';
+import { append, element as make, VanillaElement } from '../vanilla-element';
 import styles from './settings-view.css?inline';
 
 const PERCENT_MAX = 100;

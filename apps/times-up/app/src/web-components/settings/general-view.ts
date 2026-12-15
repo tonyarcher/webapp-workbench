@@ -1,16 +1,12 @@
-import { selectReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
+import { type ReaderMode, selectReaderMode } from '../../services/reading/reader-mode';
+import { ConnectorsPanel } from './connectors';
 import { applyThemeClick } from './dom';
-import { setUsageEnabledImpl } from './notifications';
 import {
-    applyPruneAction as applyPruneActionHost,
-    loadAdminStorage as loadAdminStorageHost,
-    previewPruneAction as previewPruneActionHost,
-} from './sections/settings-section-admin-storage';
-import {
-    loadAdminJobs as loadAdminJobsHost,
-    runJobNow as runJobNowHost,
-    setJobPaused as setJobPausedHost,
-} from './forms/settings-section-admin-jobs';
+    loadAdminBackup as loadAdminBackupHost,
+    recordBackupObservation as recordBackupObservationHost,
+    runBackupDrill as runBackupDrillHost,
+    setChecklistStep as setChecklistStepHost,
+} from './forms/settings-section-admin-backup';
 import {
     acceptFeedMoved as acceptFeedMovedHost,
     applyFeedBulkRemove as applyFeedBulkRemoveHost,
@@ -21,11 +17,23 @@ import {
     skipFeedMoved as skipFeedMovedHost,
 } from './forms/settings-section-admin-feed-ops';
 import {
-    loadAdminBackup as loadAdminBackupHost,
-    recordBackupObservation as recordBackupObservationHost,
-    runBackupDrill as runBackupDrillHost,
-    setChecklistStep as setChecklistStepHost,
-} from './forms/settings-section-admin-backup';
+    cancelInterestBatch as cancelInterestBatchHost,
+    loadAdminInterestOps as loadAdminInterestOpsHost,
+    rebuildInterestPromotion as rebuildInterestPromotionHost,
+    setInterestBatchPaused as setInterestBatchPausedHost,
+    setInterestResolverPaused as setInterestResolverPausedHost,
+} from './forms/settings-section-admin-interest-ops';
+import {
+    loadAdminJobs as loadAdminJobsHost,
+    runJobNow as runJobNowHost,
+    setJobPaused as setJobPausedHost,
+} from './forms/settings-section-admin-jobs';
+import { setUsageEnabledImpl } from './notifications';
+import {
+    applyPruneAction as applyPruneActionHost,
+    loadAdminStorage as loadAdminStorageHost,
+    previewPruneAction as previewPruneActionHost,
+} from './sections/settings-section-admin-storage';
 import {
     loadSourcePolicy as loadSourcePolicyHost,
     saveSourcePolicy as saveSourcePolicyHost,
@@ -36,14 +44,6 @@ import {
     loadWeeklyPicks as loadWeeklyPicksHost,
     regenerateWeeklyPicks as regenerateWeeklyPicksHost,
 } from './sections/settings-section-weekly-picks';
-import {
-    cancelInterestBatch as cancelInterestBatchHost,
-    loadAdminInterestOps as loadAdminInterestOpsHost,
-    rebuildInterestPromotion as rebuildInterestPromotionHost,
-    setInterestBatchPaused as setInterestBatchPausedHost,
-    setInterestResolverPaused as setInterestResolverPausedHost,
-} from './forms/settings-section-admin-interest-ops';
-import { ConnectorsPanel } from './connectors';
 
 /**
  * The General tab element: the leaf of the settings inheritance chain

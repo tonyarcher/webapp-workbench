@@ -1,5 +1,5 @@
-import { createHashHistory } from '@tanstack/history';
 import type { RouterHistory } from '@tanstack/history';
+import { createHashHistory } from '@tanstack/history';
 import type { View } from './types';
 
 let historyInstance: RouterHistory | null = null;

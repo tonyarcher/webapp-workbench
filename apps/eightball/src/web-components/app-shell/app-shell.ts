@@ -1,4 +1,3 @@
-import { VanillaElement, append, element as make } from '../vanilla-element';
 import {
     setCommunitySort,
     setCommunityType,
@@ -9,7 +8,6 @@ import {
 } from '../../mutations';
 import { authQuery, QueryController, settingsQuery, siteQuery } from '../../query/query';
 import { getHistory, navigate, parseView } from '../../router';
-import { communitySortsFor, postSortsFor } from '../../types';
 import type {
     AuthSession,
     FeedType,
@@ -22,6 +20,8 @@ import type {
     View,
     ViewMode,
 } from '../../types';
+import { communitySortsFor, postSortsFor } from '../../types';
+import { append, element as make, VanillaElement } from '../vanilla-element';
 import '../account-button/account-button';
 import '../community-list/community-list';
 import '../community-view/community-view';

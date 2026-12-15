@@ -1,5 +1,11 @@
 import { getTheme, type Theme } from '../../packages/core/theme';
-import { loadReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
+import { badgeEnabled } from '../../services/alerts/app-badge';
+import {
+    loadNotificationsEnabled,
+    type NotificationState,
+    notificationState as readNotificationState,
+} from '../../services/alerts/notifications';
+import { loadQuietHours, type QuietHours } from '../../services/alerts/quiet-hours';
 import type {
     ActorResolveResult,
     AtprotocolResolveResult,
@@ -11,43 +17,37 @@ import type {
     ScrapePreview,
     YoutubeResolveResult,
 } from '../../services/api';
+import { type BriefingSchedule, loadBriefingSchedule } from '../../services/brief/briefing-schedule';
+import type { ShareTarget } from '../../services/export/share';
+import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
+import { loadReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
+import { loadUsageEnabled, recordUsage } from '../../services/storage/usage';
+import { el } from './dom';
 import type { ExportFormat } from './feeds';
-import { freshWeeklyPicksState, type WeeklyPicksUiState } from './sections/settings-section-weekly-picks';
-import { freshSourcePolicyState, type SourcePolicyUiState } from './sections/settings-section-source-policy';
 import {
-    ensureAdminProbed,
-    freshAdminStorageState,
-    type AdminStorageUiState,
-} from './sections/settings-section-admin-storage';
-import { ensureJobsProbed, freshAdminJobsState, type AdminJobsUiState } from './forms/settings-section-admin-jobs';
-import {
-    ensureFeedOpsProbed,
-    freshAdminFeedOpsState,
-    type AdminFeedOpsUiState,
-} from './forms/settings-section-admin-feed-ops';
-import {
+    type AdminBackupUiState,
     ensureBackupProbed,
     freshAdminBackupState,
-    type AdminBackupUiState,
 } from './forms/settings-section-admin-backup';
 import {
+    type AdminFeedOpsUiState,
+    ensureFeedOpsProbed,
+    freshAdminFeedOpsState,
+} from './forms/settings-section-admin-feed-ops';
+import {
+    type AdminInterestOpsUiState,
     ensureInterestOpsProbed,
     freshAdminInterestOpsState,
-    type AdminInterestOpsUiState,
 } from './forms/settings-section-admin-interest-ops';
-import { SETTINGS_SECTIONS, type PanelHost } from './sections';
-import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
-import { loadUsageEnabled, recordUsage } from '../../services/storage/usage';
+import { type AdminJobsUiState, ensureJobsProbed, freshAdminJobsState } from './forms/settings-section-admin-jobs';
+import { type PanelHost, SETTINGS_SECTIONS } from './sections';
 import {
-    loadNotificationsEnabled,
-    notificationState as readNotificationState,
-    type NotificationState,
-} from '../../services/alerts/notifications';
-import { loadQuietHours, type QuietHours } from '../../services/alerts/quiet-hours';
-import { loadBriefingSchedule, type BriefingSchedule } from '../../services/brief/briefing-schedule';
-import { badgeEnabled } from '../../services/alerts/app-badge';
-import type { ShareTarget } from '../../services/export/share';
-import { el } from './dom';
+    type AdminStorageUiState,
+    ensureAdminProbed,
+    freshAdminStorageState,
+} from './sections/settings-section-admin-storage';
+import { freshSourcePolicyState, type SourcePolicyUiState } from './sections/settings-section-source-policy';
+import { freshWeeklyPicksState, type WeeklyPicksUiState } from './sections/settings-section-weekly-picks';
 import styles from './settings.css?inline';
 
 /** Install a reactive accessor. Assignments request the same batched paint Lit used to. */

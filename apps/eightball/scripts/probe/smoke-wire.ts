@@ -1,6 +1,8 @@
 // Wire dealer smoke (W1): condensation cap, adjacency, seed determinism,
 // hand bounds, and the relation-chain arc. Run via `tsx scripts/smoke.ts`.
-import { condenseItem, dealWireHand, itemsRelated, siloArticleToCanonical } from '../../src/services/canonical/wire';
+
+import { parseView, viewToPath } from '../../src/router';
+import { fromLemmyPost, fromMastodonStatus } from '../../src/services/canonical/canonical-item';
 import {
     applyInterestContext,
     contextualizePage,
@@ -8,11 +10,9 @@ import {
     fetchInterestContext,
     weaveInto,
 } from '../../src/services/canonical/silo-context';
-import { fromLemmyPost, fromMastodonStatus } from '../../src/services/canonical/canonical-item';
-import { parseView, viewToPath } from '../../src/router';
-import { assert } from '../smoke-helpers';
-import { makePost } from '../smoke-helpers';
+import { condenseItem, dealWireHand, itemsRelated, siloArticleToCanonical } from '../../src/services/canonical/wire';
 import type { CanonicalItem } from '../../src/types';
+import { assert, makePost } from '../smoke-helpers';
 
 const HAND_MIN = 5;
 const HAND_MAX = 9;

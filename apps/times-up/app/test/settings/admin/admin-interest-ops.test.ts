@@ -2,8 +2,8 @@ import '../../test-setup';
 import { expect } from '@esm-bundle/chai';
 import {
     AdminInterestOpsSection,
-    freshAdminInterestOpsState,
     type AdminInterestOpsUiState,
+    freshAdminInterestOpsState,
 } from '../../../src/web-components/settings/forms/settings-section-admin-interest-ops';
 import type { PanelHost } from '../../../src/web-components/settings/sections';
 

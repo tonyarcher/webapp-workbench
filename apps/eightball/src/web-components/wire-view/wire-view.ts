@@ -1,8 +1,6 @@
-import { VanillaElement, append, element as make } from '../vanilla-element';
-import { fetchPostPage, nextPostPage } from '../../query/query-fetch';
 import type { FilteredPostPage } from '../../query/query-fetch';
-import { chipsOf, pollOf } from '../../services/scroll-item';
-import { condenseItem, fetchSiloPicks, topHashtags, wirePresetName } from '../../services/canonical/wire';
+import { fetchPostPage, nextPostPage } from '../../query/query-fetch';
+import type { SiloInterestContext } from '../../services/canonical/silo-context';
 import {
     applyInterestContext,
     contextualizePage,
@@ -10,12 +8,14 @@ import {
     fetchInterestContext,
     weaveInto,
 } from '../../services/canonical/silo-context';
-import type { SiloInterestContext } from '../../services/canonical/silo-context';
-import { browserWorkbenchDeps, getWorkbenchAccessToken } from '../../services/workbench/workbench-auth';
-import { appConfig, resolveIdentityBase } from '../../services/workbench/config';
+import { condenseItem, fetchSiloPicks, topHashtags, wirePresetName } from '../../services/canonical/wire';
 import { compactNumber, timeAgo } from '../../services/format';
+import { chipsOf, pollOf } from '../../services/scroll-item';
 import { safeUrl } from '../../services/url';
+import { appConfig, resolveIdentityBase } from '../../services/workbench/config';
+import { browserWorkbenchDeps, getWorkbenchAccessToken } from '../../services/workbench/workbench-auth';
 import type { CanonicalItem, NsfwFilter, PostFeedType, PostSort, Software, WireWeights } from '../../types';
+import { append, element as make, VanillaElement } from '../vanilla-element';
 import styles from './wire-view.css?inline';
 
 const PERCENT = 100;
