@@ -28,6 +28,56 @@ The API exposes versioned data routes. `/healthz`, `/readyz`, and the root disco
 
 Press `?` in the list or in the open article for the in-app help dialog. Organize offers OPML, a versioned JSON archive, and a line-separated text mirror. Import accepts OPML, library archives, Google News lists, and portable interest reports.
 
+## MCP client setup
+
+Times Up exposes its library to MCP clients (OpenCode, Claude Code, and similar) over one remote HTTP endpoint:
+
+- URL: `POST <origin>/times-up/api/mcp` (the gateway prefix is `/times-up/api`; the endpoint itself is `/mcp`).
+- Required headers: `Authorization: Bearer <mcp token>`, `X-Api-Version: 1`, and `Accept: application/json, text/event-stream`. Modern clients send the protocol headers (`Mcp-Method`, `MCP-Protocol-Version: 2026-07-28`) and the `_meta` protocol/capabilities body fields automatically.
+
+### Issue and revoke tokens
+
+Open Times Up Settings, section **AI connections**. Issue a client with a label and copy the token; it is shown once. Tokens are short-lived JWTs (15 minutes), so issue a fresh one when calls start returning 401.
+
+The same operations exist on user-api for scripts:
+
+- Issue: `POST <origin>/user-api/oauth/mcp/clients` with `{"label":"..."}` (session cookie, CSRF token, and `X-Api-Version: 1` required).
+- List: `GET <origin>/user-api/oauth/mcp/clients`.
+- Revoke: `DELETE <origin>/user-api/oauth/mcp/clients/<id>`.
+- Write consent: `PATCH <origin>/user-api/oauth/mcp/clients/<id>/consent` with `{"enabled":true}` (the AI connections screen has the same toggle).
+
+### OpenCode snippet
+
+```json
+{
+    "mcp": {
+        "times-up": {
+            "type": "remote",
+            "url": "https://thinkpad.lan/times-up/api/mcp",
+            "headers": {
+                "Authorization": "Bearer <paste-token-here>",
+                "X-Api-Version": "1"
+            },
+            "enabled": true
+        }
+    }
+}
+```
+
+Replace the host with your deployment origin. Do not commit a real token.
+
+### Read-only by default
+
+Issued tokens are read-only. Write tools (`star_article`, `save_for_later`, `add_to_board`, `approve_source_candidate`, `skip_source_candidate`, `publish_newspaper`) return 403 until you enable write consent for that client. Even then, each write call needs an explicit `confirm` argument equal to the tool name, or an elicitation approval in clients that support it.
+
+Call `tools/list` for the live catalog (24 tools: library, articles, interests, writes, clusters, entities, and newspaper editions).
+
+### Troubleshooting
+
+- `401`: token missing or expired. Issue a fresh token.
+- `403 Invalid Origin header`: the request `Origin`/`Host` does not match the deployment public origin. Call the server through its public origin, not a container or tunnel hostname.
+- `404 {"error":"not found"}`: missing or wrong `X-Api-Version` header.
+
 ## Run
 
 Use `./gradlew deploy -Pargs="apps/times-up" -Papps=apps/times-up` for both halves. Dev and test scripts live in each half's `package.json`; the API's canonical check is Gradle, not npm.
