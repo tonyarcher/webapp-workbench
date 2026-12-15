@@ -202,4 +202,108 @@ class AdminInterestOpsServiceTest {
         verify(lane).invalidate(eq(userId))
         verify(audit).record(eq(userId), eq("admin.interests.promotionRebuild"), eq("rows=1"))
     }
+
+    @Test
+    fun resumeRunningBatchIsRejected() {
+        whenever(batches.findById(batchId)).thenReturn(Optional.of(batch()))
+        assertFailsWith<ApiException> { service.setBatchPaused(userId, batchId, false) }
+    }
+
+    @Test
+    fun missingBatchIsNotFound() {
+        whenever(batches.findById(batchId)).thenReturn(Optional.empty())
+        assertFailsWith<ApiException> { service.previewCancel(userId, batchId) }
+    }
+
+    @Test
+    fun cancelPausedBatchStopsIt() {
+        val row = batch(state = "paused")
+        whenever(batches.findById(batchId)).thenReturn(Optional.of(row))
+
+        val preview = service.previewCancel(userId, batchId)
+        service.applyCancel(userId, batchId, preview.confirmToken)
+
+        assertEquals("stopped", row.state)
+    }
+
+    @Test
+    fun promotionOpsWhenNothingCachedOrPublished() {
+        stubFlags()
+        whenever(lane.cached(userId)).thenReturn(null)
+        whenever(publisher.lastPublish(userId)).thenReturn(null)
+
+        val promotion = projections.promotionOps(userId, Instant.parse("2026-12-14T00:00:00Z"))
+
+        assertEquals(0, promotion.rowCount)
+        assertEquals(null, promotion.cachedBuiltAt)
+        assertEquals(null, promotion.cacheAgeMs)
+        assertEquals(null, promotion.lastPublishOk)
+    }
+
+    @Test
+    fun resumeEnqueueWaitsForTransactionCommit() {
+        val row = batch(state = "paused")
+        whenever(batches.findById(batchId)).thenReturn(Optional.of(row))
+        org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization()
+        try {
+            service.setBatchPaused(userId, batchId, false)
+            verify(importJob, never()).enqueue(eq(batchId))
+            val syncs = org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations()
+            syncs.forEach { it.afterCommit() }
+        } finally {
+            org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization()
+        }
+        verify(importJob).enqueue(eq(batchId))
+    }
+
+    @Test
+    fun opsWithExistingResolverJobRow() {
+        stubBatchDeps()
+        stubResolverDeps()
+        stubFlags()
+        stubLaneDeps(Instant.parse("2026-12-14T00:00:00Z").toEpochMilli())
+        val job = timesupapi.jobs.JobStatusEntity(jobId = "resolution")
+        job.paused = true
+        job.lastFinishedAt = Instant.parse("2026-12-14T01:00:00Z")
+        job.lastDurationMs = 42L
+        job.lastError = "boom"
+        job.consecutiveFailures = 2
+        whenever(jobRows.findById("resolution")).thenReturn(Optional.of(job))
+
+        val ops = service.ops(userId)
+
+        assertEquals(true, ops.resolver.paused)
+        assertEquals(42L, ops.resolver.lastDurationMs)
+        assertEquals("boom", ops.resolver.lastError)
+        assertEquals(2, ops.resolver.consecutiveFailures)
+    }
+
+    @Test
+    fun resolverResumeDelegatesToRecorderAndAudits() {
+        service.setResolverPaused(userId, false)
+        verify(recorder).setPaused(eq("resolution"), eq(false))
+        verify(audit).record(eq(userId), eq("admin.interests.resolverResume"), eq("job=resolution"))
+    }
+
+    @Test
+    fun rebuildPromotionWithoutPublisherSkipsPublish() {
+        stubFlags()
+        whenever(lane.build(userId)).thenReturn(
+            LaneResult(1000L, listOf(LaneRow("a1", "One", 1.0, "matched interest"))),
+        )
+        whenever(publisher.lastPublish(userId)).thenReturn(null)
+        val noPublisher = AdminInterestOpsService(
+            batches,
+            recorder,
+            lane,
+            importJob,
+            audit,
+            projections,
+            null,
+        )
+
+        val promotion = noPublisher.rebuildPromotion(userId)
+
+        assertEquals(1, promotion.rowCount)
+    }
 }

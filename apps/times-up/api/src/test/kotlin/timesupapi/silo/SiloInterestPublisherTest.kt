@@ -324,4 +324,42 @@ class SiloInterestPublisherTest {
         assertEquals("IllegalStateException", status?.error)
         assertEquals(0, capture.calls)
     }
+
+    @Test
+    fun `missing silo base url records not-configured status without throwing`() {
+        val publisher = HttpSiloInterestPublisher(lane, mutes, interests, null, "tok123", FakeClient(Capture()), mapper)
+
+        publisher.publish(userId)
+
+        val status = publisher.lastPublish(userId)
+        assertEquals(false, status?.ok)
+        assertEquals("silo not configured", status?.error)
+    }
+
+    @Test
+    fun `null token publishes without token header`() {
+        whenever(interests.findByUserIdAndEnabled(userId, true)).thenReturn(emptyList())
+        whenever(lane.build(userId)).thenReturn(LaneResult(0, emptyList()))
+        whenever(mutes.list(userId)).thenReturn(emptyList())
+        val capture = Capture()
+        val publisher =
+            HttpSiloInterestPublisher(lane, mutes, interests, "http://silo:3000", null, FakeClient(capture), mapper)
+
+        publisher.publish(userId)
+
+        assertEquals(1, capture.calls)
+        assertEquals(null, capture.token)
+        assertEquals(true, publisher.lastPublish(userId)?.ok)
+    }
+
+    @Test
+    fun `failure with null message records exception simple name`() {
+        whenever(interests.findByUserIdAndEnabled(userId, true)).thenReturn(emptyList())
+        whenever(lane.build(userId)).thenThrow(RuntimeException())
+        val publisher = publisher(FakeClient(Capture()))
+
+        assertFailsWith<RuntimeException> { publisher.publish(userId) }
+
+        assertEquals("RuntimeException", publisher.lastPublish(userId)?.error)
+    }
 }
