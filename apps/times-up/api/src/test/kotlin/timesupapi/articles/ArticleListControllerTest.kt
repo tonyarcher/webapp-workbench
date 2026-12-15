@@ -59,6 +59,9 @@ class ArticleListControllerTest {
     @MockitoBean
     lateinit var clusters: TopicClusterRepo
 
+    @MockitoBean
+    lateinit var searchMetrics: SearchMetricsRecorder
+
     private fun auth(uid: UUID) {
         whenever(decoder.decode(any())).thenReturn(listJwt("u1"))
         whenever(users.findBySubject("u1")).thenReturn(UserEntity(id = uid, subject = "u1"))
