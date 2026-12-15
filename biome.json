@@ -62,6 +62,12 @@
     },
     "overrides": [
         {
+            "includes": ["**/*.yml", "**/*.yaml"],
+            "formatter": {
+                "enabled": false
+            }
+        },
+        {
             "includes": ["apps/user/client/src/sha256.ts", "apps/coldwater/src/web-components/fish-art/**"],
             "linter": {
                 "rules": {
