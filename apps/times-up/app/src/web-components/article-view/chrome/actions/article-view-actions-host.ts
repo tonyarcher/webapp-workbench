@@ -6,6 +6,7 @@ import type { SourceInfoResult } from '../../../../services/api';
 import type { GlossaryHit } from '../../../../services/discover/glossary';
 import type { ReadingDepth, ReadingDepthSettings } from '../../../../services/content/reading-depth';
 import type { ArticleClusterState } from '../../content/article-view-cluster';
+import type { ArticleDuplicatesState } from '../../content/article-view-duplicates';
 
 /**
  * State and methods the action helpers read and update on the component. The
@@ -45,6 +46,7 @@ export interface ArticleViewActionsHost {
     readingDepthSettings: ReadingDepthSettings;
     feedFolderById: Map<string, string | null>;
     clusterState: ArticleClusterState;
+    duplicatesState: ArticleDuplicatesState;
     evidencePickerFor: string | null;
     evidenceBoards: Board[];
     explainedTerm: string | null;

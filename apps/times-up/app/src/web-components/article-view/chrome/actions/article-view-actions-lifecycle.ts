@@ -24,6 +24,7 @@ export function resetArticleTransientState(host: ArticleViewActionsHost): void {
     host.evidenceBoards = [];
     resetArticleNoteState(host as never);
     host.clusterState.reset(null, null);
+    host.duplicatesState.reset(null);
     host.bodyLoading = false;
     host.articleHighlights = [];
     host.activeHighlightId = null;

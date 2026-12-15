@@ -704,6 +704,55 @@ h1 a:hover {
 .cluster-members li {
     margin: 3px 0;
 }
+.same-story {
+    margin: 16px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+}
+.same-story-toggle,
+.same-story-member,
+.same-story-unmerge {
+    font: inherit;
+    color: var(--text);
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+}
+.same-story-toggle {
+    font-weight: 600;
+}
+.same-story-toggle:hover,
+.same-story-member:hover,
+.same-story-unmerge:hover {
+    text-decoration: underline;
+}
+.same-story-toggle:focus-visible,
+.same-story-member:focus-visible,
+.same-story-unmerge:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.same-story-status {
+    margin: 6px 0 0;
+    color: var(--text-muted);
+}
+.same-story-members {
+    margin: 6px 0 0;
+    padding-left: 18px;
+}
+.same-story-members li {
+    margin: 3px 0;
+}
+.same-story-domain {
+    color: var(--text-muted);
+}
+.same-story-unmerge {
+    display: block;
+    margin-top: 6px;
+    color: var(--accent);
+}
 
 .article-note {
     margin-top: 2rem;

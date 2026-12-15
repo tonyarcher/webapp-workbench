@@ -21,6 +21,7 @@ import { buildCompanion as buildCompanionNodes } from '../signals/article-view-c
 import { loadFeedFoldersAction } from '../reading/article-view-reading-depth';
 import { buildTermsSection } from '../content/article-view-terms';
 import { buildClusterLine } from '../content/article-view-cluster';
+import { buildDuplicatesLine } from '../content/article-view-duplicates';
 import {
     openBoardPicker as openBoardPickerAction,
     toggleBoardMembership as toggleBoardMembershipAction,
@@ -122,6 +123,7 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
         appendAll(bodyDiv, buildProvenanceNodes(this));
         appendAll(bodyDiv, buildCompanionNodes(this));
         appendAll(bodyDiv, buildNoteSection(this as never, a));
+        appendAll(bodyDiv, buildDuplicatesLine(this.duplicatesState));
         nodes.push(bodyDiv);
 
         nodes.push(

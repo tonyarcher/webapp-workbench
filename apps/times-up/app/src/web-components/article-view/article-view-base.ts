@@ -17,6 +17,7 @@ import {
     type ReadingDepthSettings,
 } from '../../services/content/reading-depth';
 import { ArticleClusterState } from './content/article-view-cluster';
+import { ArticleDuplicatesState } from './content/article-view-duplicates';
 
 const OLDER_ARTICLE_THRESHOLD_MS = 31_536_000_000;
 
@@ -91,6 +92,12 @@ export abstract class ArticleViewBase extends HTMLElement {
     articleNoteConflict: string | null = null;
     articleNoteConflictUpdatedAt = 0;
     /** Learned topic group; never read from article text at request time. */
+    /** Same-story alternates; never read from article text at request time. */
+    protected readonly duplicatesState = new ArticleDuplicatesState({
+        articleId: () => this.article?.id ?? null,
+        paint: () => this.paint(),
+        openMember: (id) => this.openClusterMember(id),
+    });
     protected readonly clusterState = new ArticleClusterState({
         articleId: () => this.article?.id ?? null,
         paint: () => this.paint(),

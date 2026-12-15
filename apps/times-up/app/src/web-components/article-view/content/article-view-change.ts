@@ -35,6 +35,7 @@ interface ArticleChangeHost {
     find: { close(restore: boolean): void };
     focusMode: { reset(): void };
     clusterState: { reset(result: unknown, id: string): void };
+    duplicatesState: { reset(article: Article | null): void };
     paint(): void;
     ensureRichContent(a: Article): Promise<void>;
     refreshSavedState(): Promise<void>;
@@ -79,6 +80,7 @@ export function onArticleChanged(articleView: ArticleView): void {
         if (saved !== null && host.article) {
             void restoreArticleReadingProgress(articleView, host.article.id, saved);
         }
+        host.duplicatesState.reset(host.article);
         const current = host.article;
         const snapshot = current !== null && isSnapshotArticle(current);
         const serverBacked = current !== null && !snapshot;
