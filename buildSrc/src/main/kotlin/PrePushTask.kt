@@ -139,9 +139,15 @@ fun Project.registerPrePushTasks() {
     }
 
     // Per-API detekt always; tests scoped to changed files (full when unscoped or capped).
+    // Never scope when checkAll is in the gate: its JaCoCo verification would
+    // then measure a filtered run against the full coverage floor.
     for (service in plan.apis) {
         gateTasks.add(":$service:detekt")
-        val classes = capScopedClasses(kotlinTestClasses(rootDir, plan.files, service))
+        val classes = if (plan.buildInputs) {
+            emptyList()
+        } else {
+            capScopedClasses(kotlinTestClasses(rootDir, plan.files, service))
+        }
         if (classes.isNotEmpty()) {
             // Lazy: the API subproject is not evaluated yet while the root
             // configures prePush, so named("test") would fail here.
