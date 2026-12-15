@@ -264,6 +264,40 @@ export interface AdminImportCancelPreview {
     pending: number;
     confirmToken: string;
 }
+
+export interface AdminLatencyBucket {
+    label: string;
+    count: number;
+}
+
+export interface AdminSearchUsage {
+    windowDays: number;
+    searchCount: number;
+    windowHits: number;
+    plainCount: number;
+    operatorCount: number;
+    latencyBuckets: AdminLatencyBucket[];
+    p95Bucket: string | null;
+}
+
+export interface AdminTriggerReading {
+    name: string;
+    reading: string;
+    threshold: string;
+    tripped: boolean | null;
+}
+
+export interface AdminSearchOpsResult {
+    databaseBytes: number;
+    dbTriggerBytes: number;
+    articlesBytes: number;
+    articleBodiesBytes: number;
+    articleStateBytes: number;
+    searchTrgmIndexBytes: number;
+    articleCount: number;
+    search: AdminSearchUsage;
+    triggers: AdminTriggerReading[];
+}
 export interface AdminStorageResult {
     objectStoreEnabled: boolean;
     offloadEnabled: boolean;
@@ -503,6 +537,10 @@ export class SourcesApi extends ApiDomain {
     adminInterestPromotionRebuild(): Promise<AdminPromotionOps> {
         return this.post('/admin/interests/promotion/rebuild', {});
     }
+    adminSearchOps(): Promise<AdminSearchOpsResult> {
+        return this.get('/admin/search/ops');
+    }
+
     adminStorageStatus(): Promise<AdminStorageResult> {
         return this.get('/admin/storage/status');
     }

@@ -25,6 +25,7 @@ class ArticleListController(
     private val affinity: AffinityRepo,
     private val clusterMembers: TopicClusterMemberRepo,
     private val clusters: TopicClusterRepo,
+    private val searchMetrics: SearchMetricsRecorder,
 ) {
     @GetMapping("/articles", headers = ["X-Api-Version=1"])
     fun list(
@@ -70,11 +71,14 @@ class ArticleListController(
         pageLimit: Int,
     ): ArticlePageJson {
         val windowSize = minOf(pageLimit * SEARCH_WINDOW_FACTOR, SEARCH_WINDOW_MAX)
+        val started = System.nanoTime()
         val window = listQuery.findAll(
             spec,
             PageRequest.of(0, windowSize, DefaultSearchRanker.sortFor(ArticleSort.NEWEST)),
         )
         val ranked = DefaultSearchRanker.rank(window, search).take(pageLimit)
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000L
+        searchMetrics.record(search, window.size >= windowSize, elapsedMs)
         val ctx = enrichContext(user.id, states, scores, affinity, clusterMembers, clusters, ranked)
         return ArticlePageJson(ranked.map { enrichedJson(it, ctx) }, null)
     }
