@@ -28,6 +28,10 @@ REMOTE_SOCK="${REMOTE_DOCKER_SOCK:-/var/run/docker.sock}"
 # The object store forward: host loopback -> the store's loopback on the remote.
 STORE_LOCAL_PORT="${STORE_TUNNEL_PORT:-9000}"
 STORE_REMOTE_PORT="${STORE_REMOTE_PORT:-9000}"
+# Postgres forward: host loopback -> the loopback-published Postgres port on
+# the remote, so host-side tbls schema generation can connect.
+PG_LOCAL_PORT="${PG_TUNNEL_PORT:-15432}"
+PG_REMOTE_PORT="${PG_REMOTE_PORT:-15432}"
 CONFIG="${VPN_CONFIG:-/mnt/c/Users/tony/projects/ops-scripts/sites/vpn/.env}"
 ACTION="${1:-up}"
 
@@ -114,6 +118,11 @@ status)
     else
         echo "store forward on :${STORE_LOCAL_PORT} is down"
     fi
+    if port_listening "$PG_LOCAL_PORT"; then
+        echo "postgres forward on :${PG_LOCAL_PORT} is up"
+    else
+        echo "postgres forward on :${PG_LOCAL_PORT} is down"
+    fi
     ;;
 up)
     clear_port
@@ -125,11 +134,18 @@ up)
     # on the default bind would leave that to ssh's configuration.
     forwards=(-L "${LOCAL_PORT}:${REMOTE_SOCK}")
     store_forwarded=0
+    pg_forwarded=0
     if port_listening "$STORE_LOCAL_PORT"; then
         echo "local port ${STORE_LOCAL_PORT} is busy; skipping the store forward"
     else
         forwards+=(-L "127.0.0.1:${STORE_LOCAL_PORT}:127.0.0.1:${STORE_REMOTE_PORT}")
         store_forwarded=1
+    fi
+    if port_listening "$PG_LOCAL_PORT"; then
+        echo "local port ${PG_LOCAL_PORT} is busy; skipping the postgres forward"
+    else
+        forwards+=(-L "127.0.0.1:${PG_LOCAL_PORT}:127.0.0.1:${PG_REMOTE_PORT}")
+        pg_forwarded=1
     fi
     for attempt in 1 2 3; do
         echo "tunnel attempt ${attempt}/3 to ${USER_NAME}@${HOST}:${PORT} (key ${KEY}) ..."
@@ -149,6 +165,9 @@ up)
             echo "tunnel up (pid ${tunnel_pid}); remote docker engine at tcp://127.0.0.1:${LOCAL_PORT}"
             if [[ "$store_forwarded" == 1 ]]; then
                 echo "  store forwarded: S3_ENDPOINT=http://127.0.0.1:${STORE_LOCAL_PORT}"
+            fi
+            if [[ "$pg_forwarded" == 1 ]]; then
+                echo "  postgres forwarded: POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=${PG_LOCAL_PORT}"
             fi
             exit 0
         fi

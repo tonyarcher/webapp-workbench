@@ -71,6 +71,16 @@ class DeployPreflightVerifyTest {
     }
 
     @Test
+    fun pgForwardEndpointDefaultsToLoopbackPublishedPort() {
+        assertEquals("127.0.0.1" to 15432, pgForwardEndpoint(emptyMap()))
+        assertEquals("127.0.0.1" to 15433, pgForwardEndpoint(mapOf("POSTGRES_HOST_PORT" to "15433")))
+        assertEquals(
+            "db.example" to 25432,
+            pgForwardEndpoint(mapOf("POSTGRES_HOST" to "db.example", "POSTGRES_PORT" to "25432")),
+        )
+    }
+
+    @Test
     fun ensureOpenStaysClosedWhenHealFails() {
         val opened = ensureOpen("tunnel", "127.0.0.1", 2375, probe = { _, _ -> false }, heal = { false })
         assertFalse(opened)

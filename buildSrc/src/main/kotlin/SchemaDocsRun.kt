@@ -52,8 +52,11 @@ internal fun loadSchemaDocsConfig(env: Map<String, String> = System.getenv()): S
         .split(",").map { it.trim() }.filter { it.isNotEmpty() }
     return SchemaDocsConfig(
         databases = databases,
-        pgHost = env["POSTGRES_HOST"] ?: "postgres",
-        pgPort = env["POSTGRES_PORT"] ?: "5432",
+        // Host-side generation reaches Postgres only via the loopback-published
+        // port (compose `ports` + tunnel forward); the compose DNS name
+        // `postgres` resolves nowhere on the host.
+        pgHost = env["POSTGRES_HOST"] ?: "127.0.0.1",
+        pgPort = env["POSTGRES_PORT"] ?: "15432",
         pgUser = env["POSTGRES_USER"] ?: "rss",
         pgPassword = env["POSTGRES_PASSWORD"] ?: "rss",
         s3Bucket = bucket,

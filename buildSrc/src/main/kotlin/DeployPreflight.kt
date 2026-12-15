@@ -27,6 +27,14 @@ internal fun splitEndpoint(value: String, defaultPort: Int): Pair<String, Int> {
 
 internal fun isLoopback(host: String): Boolean = host in setOf("localhost", "127.0.0.1", "::1")
 
+/** Host-side Postgres endpoint for schema generation (loopback published port by default). */
+internal fun pgForwardEndpoint(seedEnv: Map<String, String>): Pair<String, Int> {
+    val host = seedEnv["POSTGRES_HOST"]?.trim()?.takeIf { it.isNotEmpty() } ?: "127.0.0.1"
+    val port = (seedEnv["POSTGRES_PORT"] ?: seedEnv["POSTGRES_HOST_PORT"])
+        ?.trim()?.toIntOrNull() ?: 15432
+    return host to port
+}
+
 /** Host-side store endpoint, or null when blank (real AWS needs no forward). */
 internal fun storeEndpointFrom(endpoint: String?): Pair<String, Int>? {
     if (endpoint.isNullOrEmpty()) return null
@@ -116,7 +124,15 @@ fun Project.deployPreflight() {
         )
     }
     if (wantsPublish(tokens)) {
-        val store = storeEndpointFrom(gatewayEnv()["S3_ENDPOINT"])
+        val seedEnv = gatewayEnv()
+        val pg = pgForwardEndpoint(seedEnv)
+        if (!ensureOpen("Postgres forward", pg.first, pg.second, probe, heal)) {
+            error(
+                "Postgres forward is down and could not be started. " +
+                    "Post-deploy schema generation needs Postgres reachable from this host.",
+            )
+        }
+        val store = storeEndpointFrom(seedEnv["S3_ENDPOINT"])
         if (store != null && !ensureOpen("object-store forward", store.first, store.second, probe, heal)) {
             error(
                 "object-store forward is down and could not be started. " +

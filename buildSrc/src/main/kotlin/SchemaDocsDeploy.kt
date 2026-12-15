@@ -29,8 +29,9 @@ internal fun schemaDocsAutoRun(
 /**
  * Regenerate the schema docs after a successful deploy, in-process (the old
  * compose runner service is gone). Generation runs on the host, so it needs
- * a reachable Postgres: POSTGRES_HOST must be set (e.g. a loopback published
- * port or an SSH tunnel). Without it, or on any failure, this warns loudly
+ * a reachable Postgres: the loopback-published compose port (127.0.0.1:15432,
+ * forwarded over the SSH tunnel on remote deploys) is the default;
+ * POSTGRES_HOST/POSTGRES_PORT override it. On any failure this warns loudly
  * but never fails the deploy that already succeeded — the docs are a derived
  * view, so stale pages are the worst outcome.
  */
