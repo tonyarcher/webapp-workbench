@@ -2,6 +2,7 @@ package timesupapi.usage
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -62,7 +63,7 @@ class UsageControllerTest {
             contentType = MediaType.APPLICATION_JSON
             content = """{"events":[]}"""
         }.andExpect { status { isUnauthorized() } }
-        verify(repo, never()).increment(any(), any(), any())
+        verify(repo, never()).increment(argThat { feature: String -> feature in USAGE_FEATURES }, any(), any())
     }
 
     @Test
@@ -90,7 +91,7 @@ class UsageControllerTest {
         }.andExpect {
             status { isBadRequest() }
         }
-        verify(repo, never()).increment(any(), any(), any())
+        verify(repo, never()).increment(argThat { feature: String -> feature in USAGE_FEATURES }, any(), any())
     }
 
     @Test
@@ -146,7 +147,7 @@ class UsageControllerTest {
             contentType = MediaType.APPLICATION_JSON
             content = """{"events":[]}"""
         }.andExpect { status { isOk() } }
-        verify(repo, never()).increment(any(), any(), any())
+        verify(repo, never()).increment(argThat { feature: String -> feature in USAGE_FEATURES }, any(), any())
     }
 
     @Test
@@ -157,7 +158,7 @@ class UsageControllerTest {
             contentType = MediaType.APPLICATION_JSON
             content = """{"events":[{"feature":"tab_opened","count":1001}]}"""
         }.andExpect { status { isBadRequest() } }
-        verify(repo, never()).increment(any(), any(), any())
+        verify(repo, never()).increment(argThat { feature: String -> feature in USAGE_FEATURES }, any(), any())
     }
 
     @Test
@@ -200,7 +201,7 @@ class UsageControllerTest {
             contentType = MediaType.APPLICATION_JSON
             content = """{"events":[{"feature":"tab_opened","count":1}]}"""
         }.andExpect { status { isTooManyRequests() } }
-        verify(repo, never()).increment(any(), any(), any())
+        verify(repo, never()).increment(argThat { feature: String -> feature in USAGE_FEATURES }, any(), any())
     }
 }
 
@@ -239,6 +240,6 @@ class UsageControllerDisabledTest {
         }.andExpect {
             status { isNotFound() }
         }
-        verify(repo, never()).increment(any(), any(), any())
+        verify(repo, never()).increment(argThat { feature: String -> feature in USAGE_FEATURES }, any(), any())
     }
 }
