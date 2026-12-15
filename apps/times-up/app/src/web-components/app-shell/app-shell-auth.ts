@@ -1,6 +1,13 @@
 import { closeDb, deleteAccountDb, getActiveAccount, setActiveAccount } from '../../db/db';
 import { bustCounts, queryClient } from '../../packages/data/query';
 import { removeAccountScopedStorage } from '../../services/account-scope';
+import {
+    clearAlertSnapshot,
+    startAlertNotifications,
+    stopAlertNotifications,
+} from '../../services/alerts/alert-notifications';
+import { clearAppBadge, startAppBadge, stopAppBadge } from '../../services/alerts/app-badge';
+import { clearClusterSnapshot, startClusterAlerts, stopClusterAlerts } from '../../services/alerts/cluster-alerts';
 import { resetSettingsPushState } from '../../services/alerts/settings-push';
 import {
     addAccount,
@@ -10,28 +17,22 @@ import {
     listSavedAccounts,
     logout,
     logoutAll,
+    type SavedAccount,
     startLogin,
     switchAccount,
-    type SavedAccount,
 } from '../../services/auth';
-import { clearToasts, type ToastNotice } from '../../services/platform/toast';
-import { startForegroundSync, stopForegroundSync, triggerForegroundSync } from '../../services/syncing/foreground-sync';
-import { startOutboxSync, stopOutboxSync } from '../../services/syncing/outbox';
 import {
     startInterestingCountsRefresh,
     stopInterestingCountsRefresh,
 } from '../../services/interests/interesting-counts-refresh';
-import { startAppBadge, stopAppBadge, clearAppBadge } from '../../services/alerts/app-badge';
-import {
-    startAlertNotifications,
-    stopAlertNotifications,
-    clearAlertSnapshot,
-} from '../../services/alerts/alert-notifications';
-import { clearClusterSnapshot, startClusterAlerts, stopClusterAlerts } from '../../services/alerts/cluster-alerts';
-import { startBackgroundSync, stopBackgroundSync } from '../../services/syncing/background-sync';
-import { clearCatchUpUndo } from '../../services/reading/catch-up';
-import { invalidateStarredTitles } from '../../services/interests/interesting-starred';
 import { forgetLearning } from '../../services/interests/interesting-settings';
+import { invalidateStarredTitles } from '../../services/interests/interesting-starred';
+import { clearToasts, type ToastNotice } from '../../services/platform/toast';
+import { clearCatchUpUndo } from '../../services/reading/catch-up';
+import { startBackgroundSync, stopBackgroundSync } from '../../services/syncing/background-sync';
+import { startForegroundSync, stopForegroundSync, triggerForegroundSync } from '../../services/syncing/foreground-sync';
+import { startOutboxSync, stopOutboxSync } from '../../services/syncing/outbox';
+import { clearSyncedSettings, pullSettings } from '../../services/syncing/settings-sync';
 
 const TOAST_DURATION_MS = 6000;
 
@@ -98,6 +99,18 @@ function clearInMemoryState(): void {
     resetSettingsPushState();
 }
 
+/**
+ * Account-transition settings resync (#243): drop the previous account's
+ * synced local settings, then pull the now-active account's when signed in.
+ * Pull runs after push-state reset (clearInMemoryState), so its
+ * push-local-first guard sees a clean slate and cannot push the previous
+ * account's settings to the new account.
+ */
+export function resyncSettingsAfterAccountSwitch(host: AppShellAuthHost): void {
+    clearSyncedSettings();
+    if (host.authed) void pullSettings();
+}
+
 function syncAuthState(host: AppShellAuthHost): void {
     host.authed = hasSession();
     host.username = currentUsername();
@@ -121,6 +134,7 @@ export function onAuthChanged(host: AppShellAuthHost): void {
     clearToasts();
     if (host.authed) startAccountServices(host);
     else stopAccountServices();
+    resyncSettingsAfterAccountSwitch(host);
 }
 
 export function signIn(host: AppShellAuthHost): void {
@@ -155,6 +169,7 @@ export async function switchToAccount(host: AppShellAuthHost, accountId: string)
     syncAuthState(host);
     host.authError = '';
     if (host.authed) startAccountServices(host);
+    resyncSettingsAfterAccountSwitch(host);
 }
 
 export function signOut(host: AppShellAuthHost): void {
@@ -175,11 +190,13 @@ export function signOut(host: AppShellAuthHost): void {
                 ? ''
                 : 'Signed out on this device, but the identity service did not confirm it.';
             startAccountServices(host);
+            resyncSettingsAfterAccountSwitch(host);
             return;
         }
         clearInMemoryState();
         writeLocalClearFailure(false);
         syncAuthState(host);
+        resyncSettingsAfterAccountSwitch(host);
         host.localDataClearFailed = false;
         document.title = 'Times Up';
         void clearAppBadge();
@@ -209,6 +226,7 @@ export function signOutAll(host: AppShellAuthHost): void {
         clearInMemoryState();
         writeLocalClearFailure(false);
         syncAuthState(host);
+        resyncSettingsAfterAccountSwitch(host);
         host.localDataClearFailed = false;
         document.title = 'Times Up';
         void clearAppBadge();

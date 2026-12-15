@@ -37,7 +37,7 @@ import {
     type TodaySettings,
 } from '../brief/today-settings';
 import { VIEWS_ORDER_KEY, loadViewsOrder, saveViewsOrder } from '../views-order';
-import { loadBeatSettings, parseBeatSettings, saveBeatSettings } from '../beats/beats';
+import { BEATS_KEY, loadBeatSettings, parseBeatSettings, saveBeatSettings } from '../beats/beats';
 import { loadQuietHours, localTimeZone, parseQuietHours, saveQuietHours } from '../alerts/quiet-hours';
 import {
     BRIEFING_SCHEDULE_KEY,
@@ -277,6 +277,7 @@ export function clearSyncedSettings(): void {
         READING_DEPTH_KEY,
         NOTIFICATIONS_ENABLED_KEY,
         BRIEFING_SCHEDULE_KEY,
+        BEATS_KEY,
     ]) {
         try {
             localStorage.removeItem(key);
