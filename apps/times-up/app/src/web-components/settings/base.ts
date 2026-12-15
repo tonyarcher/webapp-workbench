@@ -28,7 +28,27 @@ import {
     type AdminAuditOpsUiState,
     ensureAuditOpsProbed,
     freshAdminAuditOpsState,
-} from './forms/settings-section-admin-audit-ops';
+} from './forms/admin/settings-section-admin-audit-ops';
+import {
+    type AdminFlagsOpsUiState,
+    ensureFlagsOpsProbed,
+    freshAdminFlagsOpsState,
+} from './forms/admin/settings-section-admin-flags-ops';
+import {
+    type AdminInterestOpsUiState,
+    ensureInterestOpsProbed,
+    freshAdminInterestOpsState,
+} from './forms/admin/settings-section-admin-interest-ops';
+import {
+    type AdminPushOpsUiState,
+    ensurePushOpsProbed,
+    freshAdminPushOpsState,
+} from './forms/admin/settings-section-admin-push-ops';
+import {
+    type AdminSearchOpsUiState,
+    ensureSearchOpsProbed,
+    freshAdminSearchOpsState,
+} from './forms/admin/settings-section-admin-search-ops';
 import {
     type AdminBackupUiState,
     ensureBackupProbed,
@@ -39,22 +59,7 @@ import {
     ensureFeedOpsProbed,
     freshAdminFeedOpsState,
 } from './forms/settings-section-admin-feed-ops';
-import {
-    type AdminInterestOpsUiState,
-    ensureInterestOpsProbed,
-    freshAdminInterestOpsState,
-} from './forms/settings-section-admin-interest-ops';
 import { type AdminJobsUiState, ensureJobsProbed, freshAdminJobsState } from './forms/settings-section-admin-jobs';
-import {
-    type AdminPushOpsUiState,
-    ensurePushOpsProbed,
-    freshAdminPushOpsState,
-} from './forms/settings-section-admin-push-ops';
-import {
-    type AdminSearchOpsUiState,
-    ensureSearchOpsProbed,
-    freshAdminSearchOpsState,
-} from './forms/settings-section-admin-search-ops';
 import { type PanelHost, SETTINGS_SECTIONS } from './sections';
 import {
     type AdminStorageUiState,
@@ -107,6 +112,7 @@ export abstract class PanelBase extends HTMLElement {
     declare searchOps: AdminSearchOpsUiState;
     declare pushOps: AdminPushOpsUiState;
     declare auditOps: AdminAuditOpsUiState;
+    declare flagsOps: AdminFlagsOpsUiState;
     declare mastodonHost: string;
     declare shareStatus: string;
     declare shareStatusError: boolean;
@@ -187,6 +193,7 @@ export abstract class PanelBase extends HTMLElement {
         defineReactive(this, 'searchOps', freshAdminSearchOpsState());
         defineReactive(this, 'pushOps', freshAdminPushOpsState());
         defineReactive(this, 'auditOps', freshAdminAuditOpsState());
+        defineReactive(this, 'flagsOps', freshAdminFlagsOpsState());
         defineReactive(this, 'mastodonHost', '');
         defineReactive(this, 'shareStatus', '');
         defineReactive(this, 'shareStatusError', false);
@@ -304,6 +311,7 @@ export abstract class PanelBase extends HTMLElement {
         ensureSearchOpsProbed(host);
         ensurePushOpsProbed(host);
         ensureAuditOpsProbed(host);
+        ensureFlagsOpsProbed(host);
         this.bodyEl.replaceChildren(
             ...SETTINGS_SECTIONS.filter((section) => section.isVisible(host)).map((section) => section.build(host)),
         );

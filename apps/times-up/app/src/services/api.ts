@@ -83,6 +83,8 @@ export type {
     AdminResolverOps,
     AdminSearchOpsResult,
     AdminSearchUsage,
+    AdminSettingPreview,
+    AdminSettingRow,
     AdminStorageResult,
     AdminTriggerReading,
 } from './api/feeds/api-sources-admin';

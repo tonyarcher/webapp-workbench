@@ -4,7 +4,7 @@ import {
     AdminAuditOpsSection,
     type AdminAuditOpsUiState,
     freshAdminAuditOpsState,
-} from '../../../src/web-components/settings/forms/settings-section-admin-audit-ops';
+} from '../../../src/web-components/settings/forms/admin/settings-section-admin-audit-ops';
 import type { PanelHost } from '../../../src/web-components/settings/sections';
 
 describe('admin audit ops section', () => {

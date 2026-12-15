@@ -1,7 +1,7 @@
-import { type AdminPushOpsResult, sourcesApi } from '../../../services/api';
-import { HttpStatusError } from '../../../services/api/api-client';
-import { button, el, SettingsSectionBase, statusLine } from '../dom';
-import type { PanelHost } from '../sections';
+import { type AdminPushOpsResult, sourcesApi } from '../../../../services/api';
+import { HttpStatusError } from '../../../../services/api/api-client';
+import { button, el, SettingsSectionBase, statusLine } from '../../dom';
+import type { PanelHost } from '../../sections';
 
 /** user-api answers 404 (not 403) for a non-admin caller; see AdminJobsHost. */
 const HTTP_NOT_FOUND = 404;

@@ -259,3 +259,24 @@ export interface AdminAccessResult {
     auditRetentionDays: number;
     userApiAuthNote: string;
 }
+
+export interface AdminSettingRow {
+    key: string;
+    description: string;
+    kind: string;
+    currentValue: string;
+    source: string;
+    envName: string;
+    minValue: number | null;
+    maxValue: number | null;
+    hotReloadable: boolean;
+    stagedValue: string | null;
+}
+
+export interface AdminSettingPreview {
+    key: string;
+    value: string;
+    effect: string;
+    dryRunCount: number | null;
+    confirmToken: string;
+}

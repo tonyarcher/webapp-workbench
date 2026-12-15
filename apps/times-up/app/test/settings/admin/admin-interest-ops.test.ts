@@ -4,7 +4,7 @@ import {
     AdminInterestOpsSection,
     type AdminInterestOpsUiState,
     freshAdminInterestOpsState,
-} from '../../../src/web-components/settings/forms/settings-section-admin-interest-ops';
+} from '../../../src/web-components/settings/forms/admin/settings-section-admin-interest-ops';
 import type { PanelHost } from '../../../src/web-components/settings/sections';
 
 describe('admin interest ops section', () => {

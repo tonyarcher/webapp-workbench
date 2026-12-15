@@ -4,7 +4,7 @@ import {
     AdminPushOpsSection,
     type AdminPushOpsUiState,
     freshAdminPushOpsState,
-} from '../../../src/web-components/settings/forms/settings-section-admin-push-ops';
+} from '../../../src/web-components/settings/forms/admin/settings-section-admin-push-ops';
 import type { PanelHost } from '../../../src/web-components/settings/sections';
 
 describe('admin push ops section', () => {

@@ -124,6 +124,8 @@ import type {
     AdminPushOpsResult,
     AdminPushTestSendResult,
     AdminSearchOpsResult,
+    AdminSettingPreview,
+    AdminSettingRow,
     AdminStorageResult,
 } from './api-sources-admin';
 
@@ -385,6 +387,22 @@ export class SourcesApi extends ApiDomain {
 
     adminAccess(): Promise<AdminAccessResult> {
         return this.get('/admin/access');
+    }
+
+    adminFlags(): Promise<AdminSettingRow[]> {
+        return this.get('/admin/flags');
+    }
+
+    adminFlagPreview(key: string, value: string): Promise<AdminSettingPreview> {
+        return this.post(`/admin/flags/${key}/preview`, { value });
+    }
+
+    adminFlagApply(key: string, value: string, confirmToken: string): Promise<AdminSettingRow> {
+        return this.post(`/admin/flags/${key}/apply`, { value, confirmToken });
+    }
+
+    adminFlagRevert(key: string): Promise<AdminSettingRow> {
+        return this.post(`/admin/flags/${key}/revert`, {});
     }
 
     adminStorageStatus(): Promise<AdminStorageResult> {

@@ -39,6 +39,8 @@ class ConnectorAuditEntity(
 interface ConnectorAuditRepo : JpaRepository<ConnectorAuditEntity, UUID> {
     fun findByUserIdOrderByCreatedAtDesc(userId: UUID, pageable: Pageable): List<ConnectorAuditEntity>
 
+    fun countByCreatedAtBefore(cutoff: java.time.Instant): Long
+
     /**
      * Q10 timeline query. Null filters are ignored; day-part is a UTC hour
      * range. actor travels as text and is cast so a null filter binds cleanly.

@@ -4,7 +4,7 @@ import {
     AdminSearchOpsSection,
     type AdminSearchOpsUiState,
     freshAdminSearchOpsState,
-} from '../../../src/web-components/settings/forms/settings-section-admin-search-ops';
+} from '../../../src/web-components/settings/forms/admin/settings-section-admin-search-ops';
 import type { PanelHost } from '../../../src/web-components/settings/sections';
 
 describe('admin search ops section', () => {

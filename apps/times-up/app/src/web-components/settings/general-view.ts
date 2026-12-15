@@ -4,7 +4,25 @@ import { applyThemeClick } from './dom';
 import {
     exportAdminAudit as exportAdminAuditHost,
     loadAdminAuditOps as loadAdminAuditOpsHost,
-} from './forms/settings-section-admin-audit-ops';
+} from './forms/admin/settings-section-admin-audit-ops';
+import {
+    applyAdminFlag as applyAdminFlagHost,
+    loadAdminFlagsOps as loadAdminFlagsOpsHost,
+    previewAdminFlag as previewAdminFlagHost,
+    revertAdminFlag as revertAdminFlagHost,
+} from './forms/admin/settings-section-admin-flags-ops';
+import {
+    cancelInterestBatch as cancelInterestBatchHost,
+    loadAdminInterestOps as loadAdminInterestOpsHost,
+    rebuildInterestPromotion as rebuildInterestPromotionHost,
+    setInterestBatchPaused as setInterestBatchPausedHost,
+    setInterestResolverPaused as setInterestResolverPausedHost,
+} from './forms/admin/settings-section-admin-interest-ops';
+import {
+    loadAdminPushOps as loadAdminPushOpsHost,
+    sendPushTest as sendPushTestHost,
+} from './forms/admin/settings-section-admin-push-ops';
+import { loadAdminSearchOps as loadAdminSearchOpsHost } from './forms/admin/settings-section-admin-search-ops';
 import {
     loadAdminBackup as loadAdminBackupHost,
     recordBackupObservation as recordBackupObservationHost,
@@ -21,22 +39,10 @@ import {
     skipFeedMoved as skipFeedMovedHost,
 } from './forms/settings-section-admin-feed-ops';
 import {
-    cancelInterestBatch as cancelInterestBatchHost,
-    loadAdminInterestOps as loadAdminInterestOpsHost,
-    rebuildInterestPromotion as rebuildInterestPromotionHost,
-    setInterestBatchPaused as setInterestBatchPausedHost,
-    setInterestResolverPaused as setInterestResolverPausedHost,
-} from './forms/settings-section-admin-interest-ops';
-import {
     loadAdminJobs as loadAdminJobsHost,
     runJobNow as runJobNowHost,
     setJobPaused as setJobPausedHost,
 } from './forms/settings-section-admin-jobs';
-import {
-    loadAdminPushOps as loadAdminPushOpsHost,
-    sendPushTest as sendPushTestHost,
-} from './forms/settings-section-admin-push-ops';
-import { loadAdminSearchOps as loadAdminSearchOpsHost } from './forms/settings-section-admin-search-ops';
 import { setUsageEnabledImpl } from './notifications';
 import {
     applyPruneAction as applyPruneActionHost,
@@ -90,6 +96,10 @@ export class GeneralView extends ConnectorsPanel {
     previewFeedBulkRemove = (): void => void previewFeedBulkRemoveHost(this);
     applyFeedBulkRemove = (): void => void applyFeedBulkRemoveHost(this);
     loadAdminPushOps = (): void => void loadAdminPushOpsHost(this);
+    loadAdminFlagsOps = (): void => void loadAdminFlagsOpsHost(this);
+    previewAdminFlag = (key: string): void => void previewAdminFlagHost(this, key);
+    applyAdminFlag = (key: string): void => void applyAdminFlagHost(this, key);
+    revertAdminFlag = (key: string): void => void revertAdminFlagHost(this, key);
     loadAdminAuditOps = (): void => void loadAdminAuditOpsHost(this);
     exportAdminAudit = (format: string): void => void exportAdminAuditHost(this, format);
     sendPushTest = (): void => void sendPushTestHost(this);

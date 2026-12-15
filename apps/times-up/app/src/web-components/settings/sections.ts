@@ -17,13 +17,17 @@ import type { ShareTarget } from '../../services/export/share';
 import type { ReaderMode } from '../../services/reading/reader-mode';
 import { SettingsSectionBase } from './dom';
 import type { ExportFormat } from './feeds';
-import { AdminAuditOpsSection, type AdminAuditOpsUiState } from './forms/settings-section-admin-audit-ops';
+import { AdminAuditOpsSection, type AdminAuditOpsUiState } from './forms/admin/settings-section-admin-audit-ops';
+import { AdminFlagsOpsSection, type AdminFlagsOpsUiState } from './forms/admin/settings-section-admin-flags-ops';
+import {
+    AdminInterestOpsSection,
+    type AdminInterestOpsUiState,
+} from './forms/admin/settings-section-admin-interest-ops';
+import { AdminPushOpsSection, type AdminPushOpsUiState } from './forms/admin/settings-section-admin-push-ops';
+import { AdminSearchOpsSection, type AdminSearchOpsUiState } from './forms/admin/settings-section-admin-search-ops';
 import { AdminBackupSection, type AdminBackupUiState } from './forms/settings-section-admin-backup';
 import { AdminFeedOpsSection, type AdminFeedOpsUiState } from './forms/settings-section-admin-feed-ops';
-import { AdminInterestOpsSection, type AdminInterestOpsUiState } from './forms/settings-section-admin-interest-ops';
 import { AdminJobsSection, type AdminJobsUiState } from './forms/settings-section-admin-jobs';
-import { AdminPushOpsSection, type AdminPushOpsUiState } from './forms/settings-section-admin-push-ops';
-import { AdminSearchOpsSection, type AdminSearchOpsUiState } from './forms/settings-section-admin-search-ops';
 import { AboutSection } from './sections/settings-section-about';
 import type { AdminStorageUiState } from './sections/settings-section-admin-storage';
 import { AdminStorageSection } from './sections/settings-section-admin-storage';
@@ -142,6 +146,7 @@ export interface PanelHost {
     searchOps: AdminSearchOpsUiState;
     pushOps: AdminPushOpsUiState;
     auditOps: AdminAuditOpsUiState;
+    flagsOps: AdminFlagsOpsUiState;
     loadAdminStorage: () => void;
     loadAdminJobs: () => void;
     loadAdminFeedOps: () => void;
@@ -151,6 +156,10 @@ export interface PanelHost {
     skipFeedMoved: (feedId: string) => void;
     previewFeedBulkRemove: () => void;
     applyFeedBulkRemove: () => void;
+    loadAdminFlagsOps: () => void;
+    previewAdminFlag: (key: string) => void;
+    applyAdminFlag: (key: string) => void;
+    revertAdminFlag: (key: string) => void;
     loadAdminAuditOps: () => void;
     exportAdminAudit: (format: string) => void;
     loadAdminPushOps: () => void;
@@ -210,6 +219,7 @@ export const SETTINGS_SECTIONS: Array<SettingsSectionBase<PanelHost>> = [
     new AdminSearchOpsSection(),
     new AdminPushOpsSection(),
     new AdminAuditOpsSection(),
+    new AdminFlagsOpsSection(),
     new AdminBackupSection(),
     new NotificationsSection(),
     new AboutSection(),

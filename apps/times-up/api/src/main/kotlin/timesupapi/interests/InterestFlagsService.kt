@@ -1,6 +1,7 @@
 package timesupapi.interests
 
 import org.springframework.stereotype.Service
+import timesupapi.flags.OperatorSettingStore
 import java.time.Instant
 import java.util.UUID
 
@@ -19,23 +20,32 @@ data class InterestFlags(
 )
 
 @Service
-class InterestFlagsService {
+class InterestFlagsService(private val overrides: OperatorSettingStore? = null) {
     fun flags(): InterestFlags = InterestFlags(
-        importEnabled = env("INTERESTS_IMPORT_ENABLED", true),
-        resolutionEnabled = env("INTERESTS_RESOLUTION_ENABLED", true),
-        sensorsEnabled = env("INTERESTS_SENSORS_ENABLED", true),
-        promotionEnabled = env("INTERESTS_PROMOTION_ENABLED", true),
-        decayEnabled = env("INTERESTS_DECAY_ENABLED", true),
-        maxImportsPerDay = envInt("INTERESTS_MAX_IMPORTS_PER_DAY", DEFAULT_MAX_IMPORTS_PER_DAY),
+        importEnabled = envBool("interests.importEnabled", "INTERESTS_IMPORT_ENABLED", true),
+        resolutionEnabled = envBool("interests.resolutionEnabled", "INTERESTS_RESOLUTION_ENABLED", true),
+        sensorsEnabled = envBool("interests.sensorsEnabled", "INTERESTS_SENSORS_ENABLED", true),
+        promotionEnabled = envBool("interests.promotionEnabled", "INTERESTS_PROMOTION_ENABLED", true),
+        decayEnabled = envBool("interests.decayEnabled", "INTERESTS_DECAY_ENABLED", true),
+        maxImportsPerDay = envInt(
+            "interests.maxImportsPerDay",
+            "INTERESTS_MAX_IMPORTS_PER_DAY",
+            DEFAULT_MAX_IMPORTS_PER_DAY,
+        ),
         maxImportanceCallsPerDay = envInt(
+            "interests.maxImportanceCallsPerDay",
             "INTERESTS_MAX_IMPORTANCE_CALLS_PER_DAY",
             DEFAULT_MAX_IMPORTANCE_CALLS_PER_DAY,
         ),
     )
 
-    private fun envInt(name: String, default: Int): Int =
-        (System.getenv(name)?.trim()?.toIntOrNull() ?: default).coerceAtLeast(0)
+    private fun envInt(key: String, name: String, default: Int): Int {
+        overrides?.override(key)?.let { return it.trim().toIntOrNull()?.coerceAtLeast(0) ?: default }
+        return (System.getenv(name)?.trim()?.toIntOrNull() ?: default).coerceAtLeast(0)
+    }
 
-    private fun env(name: String, default: Boolean): Boolean =
-        System.getenv(name)?.trim()?.lowercase() == "true" || (System.getenv(name) == null && default)
+    private fun envBool(key: String, name: String, default: Boolean): Boolean {
+        overrides?.override(key)?.let { return it.trim().lowercase() == "true" }
+        return System.getenv(name)?.trim()?.lowercase() == "true" || (System.getenv(name) == null && default)
+    }
 }
