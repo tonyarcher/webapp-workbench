@@ -5,6 +5,7 @@
  * anything unexpected. No API changes — these toggles never leave the browser.
  */
 import { getScopedItem, removeScopedItem, setScopedItem } from '../account-scope';
+import { scheduleSettingsPush } from '../alerts/settings-push';
 import { interestingStrictnessForActiveBeat } from '../beats/beats';
 import {
     clampInterestingStrictness,
@@ -13,7 +14,6 @@ import {
     DEFAULT_INTERESTING_STRICTNESS as WORDS_DEFAULT_STRICTNESS,
 } from './interesting-words';
 import { isSignalEnabled } from './learning-signals';
-import { scheduleSettingsPush } from '../alerts/settings-push';
 
 const HOUR_MS = 3_600_000;
 const PRUNE_THRESHOLD = 0.125;
@@ -464,7 +464,7 @@ export function saveInterestingStrictness(folderId: string, value: number): void
 /** Validated per-folder strictness map for account sync. */
 export function loadInterestingStrictnessMap(): Record<string, number> {
     try {
-        const raw = localStorage.getItem(STRICTNESS_KEY);
+        const raw = getScopedItem(STRICTNESS_KEY);
         if (!raw) return {};
         const parsed = JSON.parse(raw) as unknown;
         if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
@@ -484,7 +484,7 @@ export function saveInterestingStrictnessMap(map: Record<string, number>): void 
         for (const [key, value] of Object.entries(map)) {
             if (typeof value === 'number' && Number.isFinite(value)) out[key] = value;
         }
-        localStorage.setItem(STRICTNESS_KEY, JSON.stringify(out));
+        setScopedItem(STRICTNESS_KEY, JSON.stringify(out));
     } catch {
         // storage unavailable; the map just won't persist
     }

@@ -30,7 +30,11 @@ export function getScopedItem(key: string): string | null {
 
 export function setScopedItem(key: string, value: string): void {
     try {
-        localStorage.setItem(scopedAccountKey(key), value);
+        const scoped = scopedAccountKey(key);
+        localStorage.setItem(scoped, value);
+        // A save before any read must not strand the legacy unscoped value
+        // for the next account to migrate and claim (#217).
+        if (scoped !== key) localStorage.removeItem(key);
     } catch {
         // storage unavailable
     }

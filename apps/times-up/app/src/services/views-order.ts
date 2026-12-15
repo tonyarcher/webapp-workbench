@@ -8,6 +8,7 @@
  * to any other position in the list.
  */
 
+import { getScopedItem, setScopedItem } from './account-scope';
 import { scheduleSettingsPush } from './alerts/settings-push';
 
 /** Every static view key, in the shipped order. */
@@ -42,7 +43,7 @@ function knownKeys(): Set<string> {
 /** Stored order, validated: unknown keys dropped, missing keys appended in shipped order. */
 export function loadViewsOrder(): string[] {
     try {
-        const raw = localStorage.getItem(VIEWS_ORDER_KEY);
+        const raw = getScopedItem(VIEWS_ORDER_KEY);
         if (!raw) return [...DEFAULT_VIEWS_ORDER];
         const parsed = JSON.parse(raw) as unknown;
         if (!Array.isArray(parsed)) return [...DEFAULT_VIEWS_ORDER];
@@ -76,7 +77,7 @@ export function saveViewsOrder(keys: string[]): void {
         for (const key of DEFAULT_VIEWS_ORDER) {
             if (!seen.has(key)) out.push(key);
         }
-        localStorage.setItem(VIEWS_ORDER_KEY, JSON.stringify(out));
+        setScopedItem(VIEWS_ORDER_KEY, JSON.stringify(out));
     } catch {
         // storage unavailable; order just won't persist
     }

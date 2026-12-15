@@ -6,7 +6,7 @@
 // fixed UTC offset. A window that starts and ends at the same minute is empty,
 // because treating it as all day would silently mute every alert.
 
-import { safeLocalStorage } from '../storage/local-storage';
+import { getScopedItem, setScopedItem } from '../account-scope';
 import { scheduleSettingsPush } from './settings-push';
 
 const QUIET_START_HOUR = 22;
@@ -80,10 +80,10 @@ export function parseTimeValue(value: string): number | null {
 }
 
 export function loadQuietHours(storage?: Storage | null): QuietHours {
-    const store = storage === undefined ? safeLocalStorage() : storage;
-    if (!store) return { ...DEFAULT_QUIET_HOURS };
     try {
-        return parseQuietHours(store.getItem(QUIET_HOURS_KEY));
+        const raw =
+            storage === undefined ? getScopedItem(QUIET_HOURS_KEY) : (storage?.getItem(QUIET_HOURS_KEY) ?? null);
+        return parseQuietHours(raw);
     } catch {
         return { ...DEFAULT_QUIET_HOURS };
     }
@@ -99,18 +99,15 @@ export function localTimeZone(): string {
 }
 
 export function saveQuietHours(prefs: QuietHours, storage?: Storage | null): void {
-    const store = storage === undefined ? safeLocalStorage() : storage;
-    if (!store) return;
+    const value = JSON.stringify({
+        enabled: prefs.enabled === true,
+        startMinute: validMinute(prefs.startMinute, DEFAULT_QUIET_HOURS.startMinute),
+        endMinute: validMinute(prefs.endMinute, DEFAULT_QUIET_HOURS.endMinute),
+        timeZone: prefs.timeZone || localTimeZone(),
+    });
     try {
-        store.setItem(
-            QUIET_HOURS_KEY,
-            JSON.stringify({
-                enabled: prefs.enabled === true,
-                startMinute: validMinute(prefs.startMinute, DEFAULT_QUIET_HOURS.startMinute),
-                endMinute: validMinute(prefs.endMinute, DEFAULT_QUIET_HOURS.endMinute),
-                timeZone: prefs.timeZone || localTimeZone(),
-            }),
-        );
+        if (storage === undefined) setScopedItem(QUIET_HOURS_KEY, value);
+        else storage?.setItem(QUIET_HOURS_KEY, value);
     } catch {
         // A full or blocked store keeps the in-memory value for this page.
     }

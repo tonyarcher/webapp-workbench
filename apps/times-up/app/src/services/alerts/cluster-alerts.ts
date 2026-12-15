@@ -1,4 +1,5 @@
 import { scopedAccountKey } from '../account-scope';
+
 // Cluster-break alerts (F1).
 //
 // Big multi-feed stories surface as breaking clusters: the topic rebuild
@@ -16,12 +17,12 @@ import { scopedAccountKey } from '../account-scope';
 // handful reach 5+ members, and fresh bursts sit at growth 1.0 while stale
 // giants decay toward 0. Both bars keep evergreen giants quiet.
 
-import { alertNotificationGate, showAlertNotification, type AlertNotificationPayload } from './alert-notifications';
-import { safeLocalStorage } from '../storage/local-storage';
-import { loadNotificationsEnabled, notificationState, type NotificationState } from './notifications';
-import { isQuietAt, loadQuietHours, minutesOfDay, type QuietHours } from './quiet-hours';
-import { PollingNotifier } from '../polling-notifier';
 import { clustersApi } from '../api/discover/api-clusters';
+import { PollingNotifier } from '../polling-notifier';
+import { safeLocalStorage } from '../storage/local-storage';
+import { type AlertNotificationPayload, alertNotificationGate, showAlertNotification } from './alert-notifications';
+import { loadNotificationsEnabled, type NotificationState, notificationState } from './notifications';
+import { isQuietAt, loadQuietHours, minutesOfDay, type QuietHours } from './quiet-hours';
 
 const FIVE_MINUTES_MS = 300_000;
 
@@ -153,7 +154,9 @@ export async function runClusterAlertCheck(deps: ClusterCheckDeps): Promise<Clus
     const storage = deps.storage === undefined ? safeLocalStorage() : deps.storage;
     const permission = deps.permission ?? notificationState();
     const hidden = deps.hidden ?? (typeof document !== 'undefined' && document.hidden);
-    const prefs = deps.quietHours ?? loadQuietHours(storage);
+    // Pass deps.storage through unresolved so the prod path reads the
+    // scoped per-account key, not the raw one (#217).
+    const prefs = deps.quietHours ?? loadQuietHours(deps.storage);
     const gate = alertNotificationGate({
         permission,
         hidden,

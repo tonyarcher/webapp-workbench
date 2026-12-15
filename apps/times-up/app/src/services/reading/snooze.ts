@@ -1,8 +1,9 @@
 // B5 snooze. A snoozed row disappears from normal lists until its local wake
 // time, then reappears on the next refresh. Only an id and timestamp are stored.
 
-import { safeLocalStorage } from '../storage/local-storage';
 import type { Article } from '../../packages/core/types';
+import { getScopedItem, setScopedItem } from '../account-scope';
+import { currentAccountId } from '../auth';
 
 const TONIGHT_HOUR = 20;
 const MORNING_HOUR = 9;
@@ -18,6 +19,15 @@ export interface SnoozeEntry {
 }
 
 let runtimeEntries: SnoozeEntry[] | null = null;
+let runtimeAccountId: string | null = null;
+
+function activeAccountId(): string | null {
+    try {
+        return currentAccountId();
+    } catch {
+        return null;
+    }
+}
 
 export function parseSnoozeEntries(raw: string | null): SnoozeEntry[] {
     if (!raw) return [];
@@ -44,22 +54,30 @@ export function loadSnoozed(storage?: Storage | null): SnoozeEntry[] {
             return [];
         }
     }
-    const store = safeLocalStorage();
-    if (!store) return runtimeEntries ?? [];
     try {
-        const entries = parseSnoozeEntries(store.getItem(KEY));
+        const raw = getScopedItem(KEY);
+        if (raw === null) {
+            // Storage unavailable (or nothing saved): the in-memory copies
+            // are only valid for the account that saved them.
+            return runtimeAccountId === activeAccountId() ? (runtimeEntries ?? []) : [];
+        }
+        const entries = parseSnoozeEntries(raw);
         runtimeEntries = entries;
+        runtimeAccountId = activeAccountId();
         return entries;
     } catch {
-        return runtimeEntries ?? [];
+        return runtimeAccountId === activeAccountId() ? (runtimeEntries ?? []) : [];
     }
 }
 
 export function saveSnoozed(entries: SnoozeEntry[], storage?: Storage | null): void {
-    if (storage === undefined) runtimeEntries = entries;
-    const store = storage === undefined ? safeLocalStorage() : storage;
+    if (storage === undefined) {
+        runtimeEntries = entries;
+        runtimeAccountId = activeAccountId();
+    }
     try {
-        store?.setItem(KEY, JSON.stringify(entries));
+        if (storage === undefined) setScopedItem(KEY, JSON.stringify(entries));
+        else storage?.setItem(KEY, JSON.stringify(entries));
     } catch {
         // The current page still keeps the in-memory action result.
     }

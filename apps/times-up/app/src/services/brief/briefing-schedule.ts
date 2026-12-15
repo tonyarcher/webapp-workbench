@@ -2,9 +2,9 @@
 // this synced setting and builds/delivers the morning and evening editions.
 // Times are wall-clock minutes in the reader's zone (synced for the server).
 
-import { safeLocalStorage } from '../storage/local-storage';
-import { scheduleSettingsPush } from '../alerts/settings-push';
+import { getScopedItem, setScopedItem } from '../account-scope';
 import { localTimeZone } from '../alerts/quiet-hours';
+import { scheduleSettingsPush } from '../alerts/settings-push';
 
 const DEFAULT_MORNING_HOUR = 7;
 const DEFAULT_EVENING_HOUR = 19;
@@ -51,28 +51,27 @@ export function parseBriefingSchedule(raw: string | null, fallbackZone?: string)
 }
 
 export function loadBriefingSchedule(storage?: Storage | null): BriefingSchedule {
-    const store = storage === undefined ? safeLocalStorage() : storage;
-    if (!store) return { ...DEFAULT_BRIEFING_SCHEDULE };
     try {
-        return parseBriefingSchedule(store.getItem(BRIEFING_SCHEDULE_KEY));
+        const raw =
+            storage === undefined
+                ? getScopedItem(BRIEFING_SCHEDULE_KEY)
+                : (storage?.getItem(BRIEFING_SCHEDULE_KEY) ?? null);
+        return parseBriefingSchedule(raw);
     } catch {
         return { ...DEFAULT_BRIEFING_SCHEDULE };
     }
 }
 
 export function saveBriefingSchedule(prefs: BriefingSchedule, storage?: Storage | null): void {
-    const store = storage === undefined ? safeLocalStorage() : storage;
-    if (!store) return;
+    const value = JSON.stringify({
+        enabled: prefs.enabled === true,
+        morningMinute: validMinute(prefs.morningMinute, DEFAULT_MORNING_HOUR * 60),
+        eveningMinute: validMinute(prefs.eveningMinute, DEFAULT_EVENING_HOUR * 60),
+        zone: prefs.zone || localTimeZone(),
+    });
     try {
-        store.setItem(
-            BRIEFING_SCHEDULE_KEY,
-            JSON.stringify({
-                enabled: prefs.enabled === true,
-                morningMinute: validMinute(prefs.morningMinute, DEFAULT_MORNING_HOUR * 60),
-                eveningMinute: validMinute(prefs.eveningMinute, DEFAULT_EVENING_HOUR * 60),
-                zone: prefs.zone || localTimeZone(),
-            }),
-        );
+        if (storage === undefined) setScopedItem(BRIEFING_SCHEDULE_KEY, value);
+        else storage?.setItem(BRIEFING_SCHEDULE_KEY, value);
     } catch {
         // A full or blocked store keeps the in-memory value for this page.
     }

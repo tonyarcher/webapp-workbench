@@ -1,5 +1,6 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
+import { DEFAULT_VIEWS_ORDER, loadViewsOrder, moveViewKey, saveViewsOrder } from '../../src/services/views-order';
 import {
     type AppShellAuthHost,
     hasPersistentLocalClearFailure,
@@ -63,13 +64,12 @@ describe('settings resync on account switch (#243)', () => {
             resyncSettingsAfterAccountSwitch({ authed: true } as AppShellAuthHost);
             await flush();
             expect(urls.some((u) => u.includes('/settings'))).to.equal(true);
-            const saved = JSON.parse(localStorage.getItem(VIEWS_KEY) ?? 'null') as string[];
+            const saved = loadViewsOrder();
             expect(saved).to.include('today');
             expect(saved).to.not.include('old-account-view');
         } finally {
             globalThis.fetch = originalFetch;
-            localStorage.removeItem(VIEWS_KEY);
-            localStorage.removeItem('times-up.auth.tokens');
+            localStorage.clear();
         }
     });
 
@@ -90,5 +90,16 @@ describe('settings resync on account switch (#243)', () => {
             globalThis.fetch = originalFetch;
             localStorage.removeItem(VIEWS_KEY);
         }
+    });
+
+    it('signed-out resync keeps the active account cached order (#217)', () => {
+        seedSession();
+        const custom = moveViewKey(DEFAULT_VIEWS_ORDER, 'ask', 'all', 'before');
+        saveViewsOrder(custom);
+        localStorage.setItem(VIEWS_KEY, JSON.stringify(['stale-legacy']));
+        resyncSettingsAfterAccountSwitch({ authed: false } as AppShellAuthHost);
+        expect(localStorage.getItem(VIEWS_KEY)).to.equal(null);
+        expect(loadViewsOrder()).to.deep.equal(custom);
+        localStorage.clear();
     });
 });

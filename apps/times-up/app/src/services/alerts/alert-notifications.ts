@@ -13,11 +13,11 @@
 // Server Web Push (F3, services/web-push.ts) covers closed tabs on subscribed
 // devices; this module covers the open-tab foreground.
 
-import { safeLocalStorage } from '../storage/local-storage';
-import { loadNotificationsEnabled, notificationState, showNotification, type NotificationState } from './notifications';
-import { isQuietAt, loadQuietHours, minutesOfDay, type QuietHours } from './quiet-hours';
-import { PollingNotifier } from '../polling-notifier';
 import { alertsApi } from '../api/system/api-alerts';
+import { PollingNotifier } from '../polling-notifier';
+import { safeLocalStorage } from '../storage/local-storage';
+import { loadNotificationsEnabled, type NotificationState, notificationState, showNotification } from './notifications';
+import { isQuietAt, loadQuietHours, minutesOfDay, type QuietHours } from './quiet-hours';
 
 const FIVE_MINUTES_MS = 300_000;
 
@@ -154,7 +154,10 @@ export async function runAlertCheck(deps: AlertCheckDeps): Promise<AlertCheckRes
     const storage = deps.storage === undefined ? safeLocalStorage() : deps.storage;
     const permission = deps.permission ?? notificationState();
     const hidden = deps.hidden ?? (typeof document !== 'undefined' && document.hidden);
-    const prefs = deps.quietHours ?? loadQuietHours(storage);
+    // Pass deps.storage through unresolved: undefined means the scoped
+    // per-account read; resolving safeLocalStorage() here first would
+    // bypass scoping and read the raw key (#217).
+    const prefs = deps.quietHours ?? loadQuietHours(deps.storage);
     const gate = alertNotificationGate({
         permission,
         hidden,
