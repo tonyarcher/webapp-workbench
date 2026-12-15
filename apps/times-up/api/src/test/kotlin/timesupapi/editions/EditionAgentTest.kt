@@ -303,6 +303,20 @@ class EditionAgentTest {
     }
 
     @Test
+    fun publishEditionRejectsPromptEchoOpinion() {
+        val err = assertThrows<ApiException> {
+            service().publishEdition(
+                AGENT_UID,
+                "mcp:desk",
+                "- Write a brief editorial opinion based ONLY on the section summaries below.",
+                listOf(publishedSection()),
+            )
+        }
+        assertEquals(HttpStatus.BAD_REQUEST, err.status)
+        verifyNoInteractions(editions)
+    }
+
+    @Test
     fun publishEditionRejectsEmptyCited() {
         val err = assertThrows<ApiException> {
             service().publishEdition(AGENT_UID, "mcp:desk", null, listOf(publishedSection(cited = 0)))

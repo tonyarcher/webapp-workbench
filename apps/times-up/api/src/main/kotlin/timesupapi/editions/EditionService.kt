@@ -247,7 +247,7 @@ class EditionService(
         summarizeCited(articles, ai, aiConfig.maxInputChars, userId, ranked)
 
     private fun opinionFor(userId: UUID, sections: List<SectionDraft>): String? =
-        opinionText(ai, aiConfig.maxInputChars, userId, sections)
+        opinionText(ai, aiConfig, userId, sections)
 
     /** Shared persist tail for server builds and agent-published papers. Jev scoring stays best-effort. */
     private fun persistReady(
@@ -367,7 +367,11 @@ private fun editionSectionJson(section: SectionDraft, previousKeys: Set<String>)
         delta = if (section.item.cluster.key in previousKeys) "steady" else "new",
     )
 
-private fun opinionText(ai: AiService, maxInputChars: Int, userId: UUID, sections: List<SectionDraft>): String? {
+private fun opinionText(ai: AiService, config: AiConfig, userId: UUID, sections: List<SectionDraft>): String? {
+    // Only a generative backend can write an opinion. The decision provider
+    // summarizes extractively, so it returns the instruction prompt (and its
+    // section bullets) verbatim as the "summary" (issue #575).
+    if (config.provider == "decision") return null
     val usable = sections.mapNotNull { it.summary }.take(3)
     if (usable.isEmpty()) return null
     val joined = usable.joinToString(
@@ -377,9 +381,10 @@ private fun opinionText(ai: AiService, maxInputChars: Int, userId: UUID, section
 
 """,
     )
-    val prompt = (EDITION_OPINION_PROMPT + "\n\n" + joined).take(maxInputChars)
+    val prompt = (EDITION_OPINION_PROMPT + "\n\n" + joined).take(config.maxInputChars)
     return try {
         ai.summarize(userId, EDITION_OPINION_TITLE, prompt, SummaryLength.STANDARD)
+            .takeUnless(::echoesOpinionPrompt)
     } catch (_: Exception) {
         null
     }
@@ -411,7 +416,9 @@ private fun validatePublished(sections: List<PublishedSection>, opinion: String?
     if (sections.isEmpty() || sections.size > EDITION_MAX_SECTIONS) {
         throw ApiException(HttpStatus.BAD_REQUEST, "invalid sections")
     }
-    if ((opinion?.length ?: 0) > MAX_PUBLISHED_TEXT_CHARS) throw ApiException(HttpStatus.BAD_REQUEST, "invalid opinion")
+    val badOpinion = (opinion?.length ?: 0) > MAX_PUBLISHED_TEXT_CHARS ||
+        (opinion != null && echoesOpinionPrompt(opinion))
+    if (badOpinion) throw ApiException(HttpStatus.BAD_REQUEST, "invalid opinion")
     sections.forEach(::validatePublishedSection)
 }
 
