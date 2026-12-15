@@ -9,6 +9,7 @@ import timesupapi.editions.WeekendEditionService
 import timesupapi.platform.ApiException
 import timesupapi.platform.log.log
 import timesupapi.settings.UserSettingRepo
+import timesupapi.usage.FeatureUsageRepo
 import java.time.Instant
 import java.util.UUID
 
@@ -34,6 +35,7 @@ class BriefingDispatcher(
     private val editions: EditionService,
     private val weekend: WeekendEditionService,
     private val sender: PushSender,
+    private val usage: FeatureUsageRepo? = null,
 ) {
     fun dispatch(userId: UUID, now: Instant): BriefingDispatchSummary {
         val subs = subscriptions.findByUserId(userId)
@@ -104,15 +106,23 @@ class BriefingDispatcher(
     }
 
     private fun deliver(subs: List<PushSubscriptionEntity>, payloadJson: String): Boolean {
-        var delivered = false
+        var sent = 0
+        var gone = 0
+        var failed = 0
         for (sub in subs) {
             when (sender.send(sub, payloadJson)) {
-                PushSendResult.SENT -> delivered = true
-                PushSendResult.GONE -> subscriptions.delete(sub)
-                PushSendResult.FAILED -> Unit
+                PushSendResult.SENT -> sent++
+
+                PushSendResult.GONE -> {
+                    gone++
+                    subscriptions.delete(sub)
+                }
+
+                PushSendResult.FAILED -> failed++
             }
         }
-        return delivered
+        recordPushOutcomes(usage, sent, gone, failed)
+        return sent > 0
     }
 
     private fun quietWindow(userId: UUID): QuietWindow =

@@ -28,6 +28,10 @@ import {
     runJobNow as runJobNowHost,
     setJobPaused as setJobPausedHost,
 } from './forms/settings-section-admin-jobs';
+import {
+    loadAdminPushOps as loadAdminPushOpsHost,
+    sendPushTest as sendPushTestHost,
+} from './forms/settings-section-admin-push-ops';
 import { loadAdminSearchOps as loadAdminSearchOpsHost } from './forms/settings-section-admin-search-ops';
 import { setUsageEnabledImpl } from './notifications';
 import {
@@ -81,6 +85,8 @@ export class GeneralView extends ConnectorsPanel {
     skipFeedMoved = (feedId: string): void => void skipFeedMovedHost(this, feedId);
     previewFeedBulkRemove = (): void => void previewFeedBulkRemoveHost(this);
     applyFeedBulkRemove = (): void => void applyFeedBulkRemoveHost(this);
+    loadAdminPushOps = (): void => void loadAdminPushOpsHost(this);
+    sendPushTest = (): void => void sendPushTestHost(this);
     loadAdminSearchOps = (): void => void loadAdminSearchOpsHost(this);
     loadAdminInterestOps = (): void => void loadAdminInterestOpsHost(this);
     setInterestBatchPaused = (batchId: string, paused: boolean): void =>

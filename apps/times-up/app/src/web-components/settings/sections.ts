@@ -21,6 +21,7 @@ import { AdminBackupSection, type AdminBackupUiState } from './forms/settings-se
 import { AdminFeedOpsSection, type AdminFeedOpsUiState } from './forms/settings-section-admin-feed-ops';
 import { AdminInterestOpsSection, type AdminInterestOpsUiState } from './forms/settings-section-admin-interest-ops';
 import { AdminJobsSection, type AdminJobsUiState } from './forms/settings-section-admin-jobs';
+import { AdminPushOpsSection, type AdminPushOpsUiState } from './forms/settings-section-admin-push-ops';
 import { AdminSearchOpsSection, type AdminSearchOpsUiState } from './forms/settings-section-admin-search-ops';
 import { AboutSection } from './sections/settings-section-about';
 import type { AdminStorageUiState } from './sections/settings-section-admin-storage';
@@ -138,6 +139,7 @@ export interface PanelHost {
     backup: AdminBackupUiState;
     interestOps: AdminInterestOpsUiState;
     searchOps: AdminSearchOpsUiState;
+    pushOps: AdminPushOpsUiState;
     loadAdminStorage: () => void;
     loadAdminJobs: () => void;
     loadAdminFeedOps: () => void;
@@ -147,6 +149,8 @@ export interface PanelHost {
     skipFeedMoved: (feedId: string) => void;
     previewFeedBulkRemove: () => void;
     applyFeedBulkRemove: () => void;
+    loadAdminPushOps: () => void;
+    sendPushTest: () => void;
     loadAdminSearchOps: () => void;
     loadAdminInterestOps: () => void;
     setInterestBatchPaused: (batchId: string, paused: boolean) => void;
@@ -200,6 +204,7 @@ export const SETTINGS_SECTIONS: Array<SettingsSectionBase<PanelHost>> = [
     new AdminFeedOpsSection(),
     new AdminInterestOpsSection(),
     new AdminSearchOpsSection(),
+    new AdminPushOpsSection(),
     new AdminBackupSection(),
     new NotificationsSection(),
     new AboutSection(),

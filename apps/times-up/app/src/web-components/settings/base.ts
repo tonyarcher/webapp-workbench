@@ -41,6 +41,11 @@ import {
 } from './forms/settings-section-admin-interest-ops';
 import { type AdminJobsUiState, ensureJobsProbed, freshAdminJobsState } from './forms/settings-section-admin-jobs';
 import {
+    type AdminPushOpsUiState,
+    ensurePushOpsProbed,
+    freshAdminPushOpsState,
+} from './forms/settings-section-admin-push-ops';
+import {
     type AdminSearchOpsUiState,
     ensureSearchOpsProbed,
     freshAdminSearchOpsState,
@@ -95,6 +100,7 @@ export abstract class PanelBase extends HTMLElement {
     declare backup: AdminBackupUiState;
     declare interestOps: AdminInterestOpsUiState;
     declare searchOps: AdminSearchOpsUiState;
+    declare pushOps: AdminPushOpsUiState;
     declare mastodonHost: string;
     declare shareStatus: string;
     declare shareStatusError: boolean;
@@ -173,6 +179,7 @@ export abstract class PanelBase extends HTMLElement {
         defineReactive(this, 'backup', freshAdminBackupState());
         defineReactive(this, 'interestOps', freshAdminInterestOpsState());
         defineReactive(this, 'searchOps', freshAdminSearchOpsState());
+        defineReactive(this, 'pushOps', freshAdminPushOpsState());
         defineReactive(this, 'mastodonHost', '');
         defineReactive(this, 'shareStatus', '');
         defineReactive(this, 'shareStatusError', false);
@@ -288,6 +295,7 @@ export abstract class PanelBase extends HTMLElement {
         ensureBackupProbed(host);
         ensureInterestOpsProbed(host);
         ensureSearchOpsProbed(host);
+        ensurePushOpsProbed(host);
         this.bodyEl.replaceChildren(
             ...SETTINGS_SECTIONS.filter((section) => section.isVisible(host)).map((section) => section.build(host)),
         );

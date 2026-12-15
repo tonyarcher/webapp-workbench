@@ -104,216 +104,25 @@ export interface FeedPreviewJson {
 }
 
 /** Discovering a feed behind a page, and previewing what a source yields. */
-export interface AdminPrunePreviewResult {
-    action: string;
-    candidates: number;
-    estBytes: number;
-    truncated: boolean;
-    sampleKeys: string[];
-}
-
-export interface AdminPruneApplyResult {
-    action: string;
-    applied: number;
-    detail: string;
-}
-
-export interface AdminJobStatus {
-    jobId: string;
-    label: string;
-    schedule: string;
-    state: string;
-    lastFinishedAt: number | null;
-    lastDurationMs: number | null;
-    lastError: string | null;
-    consecutiveFailures: number;
-    paused: boolean;
-    runNowAvailable: boolean;
-}
-
-export interface AdminJobsResult {
-    jobs: AdminJobStatus[];
-}
-
-export interface AdminJobActionResult {
-    jobId: string;
-    paused?: boolean | null;
-    ranCount?: number | null;
-}
-
-export interface AdminFeedOpsRow {
-    feedId: string;
-    title: string;
-    host: string;
-    lastFetchedAt: number | null;
-    lastError: string | null;
-    consecutiveFailures: number;
-    nextAttemptAt: number | null;
-    hasEtag: boolean;
-    hasLastModified: boolean;
-    paused: boolean;
-    movedToUrlPresent: boolean;
-    articleCount: number;
-}
-
-export interface AdminFeedOpsPage {
-    feeds: AdminFeedOpsRow[];
-}
-
-export interface AdminFeedSummary {
-    totalFeeds: number;
-    pausedCount: number;
-    failingCount: number;
-    movedCount: number;
-    stalest: AdminFeedOpsRow[];
-}
-
-export interface AdminBulkRemovePreview {
-    feedCount: number;
-    subscriptionCount: number;
-    articleCount: number;
-    confirmToken: string;
-}
-
-export interface AdminBackupObservation {
-    recordedAt: number;
-    durationMinutes: number;
-    ageMinutes: number;
-    recordedBy: string;
-}
-
-export interface AdminDrillRun {
-    ranAt: number;
-    result: string;
-    detail: string | null;
-    ranBy: string;
-}
-
-export interface AdminBackupResult {
-    latestObservation: AdminBackupObservation | null;
-    recentObservations: AdminBackupObservation[];
-    lastDrill: AdminDrillRun | null;
-    envBackupMinutes: number;
-}
-
-export interface AdminImportBatchRow {
-    id: string;
-    fingerprintPrefix: string;
-    state: string;
-    parsed: number;
-    resolved: number;
-    discovered: number;
-    failed: number;
-    pending: number;
-    topicOffset: number;
-    sourceOffset: number;
-    createdAt: number;
-    updatedAt: number;
-}
-
-export interface AdminResolverOps {
-    enabled: boolean;
-    paused: boolean;
-    running: boolean;
-    pendingSources: number;
-    cacheTotal: number;
-    cacheWithHost: number;
-    cacheWithFeeds: number;
-    cacheDueRetries: number;
-    lastFinishedAt: number | null;
-    lastDurationMs: number | null;
-    lastError: string | null;
-    consecutiveFailures: number;
-    batchSize: number;
-    minDelayMs: number;
-    hourlyLimit: number;
-}
-
-export interface AdminPromotionOps {
-    enabled: boolean;
-    cachedBuiltAt: number | null;
-    cacheAgeMs: number | null;
-    rowCount: number;
-    reasonCounts: Record<string, number>;
-    lastPublishAt: number | null;
-    lastPublishOk: boolean | null;
-    lastPublishError: string | null;
-}
-
-export interface AdminInterestBudgets {
-    importEnabled: boolean;
-    resolutionEnabled: boolean;
-    sensorsEnabled: boolean;
-    promotionEnabled: boolean;
-    decayEnabled: boolean;
-    maxImportsPerDay: number;
-    maxImportanceCallsPerDay: number;
-    importsToday: number;
-}
-
-export interface AdminInterestOpsResult {
-    batches: AdminImportBatchRow[];
-    resolver: AdminResolverOps;
-    promotion: AdminPromotionOps;
-    budgets: AdminInterestBudgets;
-}
-
-export interface AdminImportCancelPreview {
-    batchId: string;
-    state: string;
-    pending: number;
-    confirmToken: string;
-}
-
-export interface AdminLatencyBucket {
-    label: string;
-    count: number;
-}
-
-export interface AdminSearchUsage {
-    windowDays: number;
-    searchCount: number;
-    windowHits: number;
-    plainCount: number;
-    operatorCount: number;
-    latencyBuckets: AdminLatencyBucket[];
-    p95Bucket: string | null;
-}
-
-export interface AdminTriggerReading {
-    name: string;
-    reading: string;
-    threshold: string;
-    tripped: boolean | null;
-}
-
-export interface AdminSearchOpsResult {
-    databaseBytes: number;
-    dbTriggerBytes: number;
-    articlesBytes: number;
-    articleBodiesBytes: number;
-    articleStateBytes: number;
-    searchTrgmIndexBytes: number;
-    articleCount: number;
-    search: AdminSearchUsage;
-    triggers: AdminTriggerReading[];
-}
-export interface AdminStorageResult {
-    objectStoreEnabled: boolean;
-    offloadEnabled: boolean;
-    requirePressure: boolean;
-    databaseBytes: number;
-    dbTriggerBytes: number;
-    backupMinutes: number;
-    backupTriggerMinutes: number;
-    pressureTriggered: boolean;
-    purgeEnabled: boolean;
-    purgeAfterDays: number;
-    articles: number;
-    bodiesInDb: number;
-    excerptsOffloaded: number;
-    articlesPerFeedCap: number;
-}
+import type {
+    AdminBackupObservation,
+    AdminBackupResult,
+    AdminBulkRemovePreview,
+    AdminDrillRun,
+    AdminFeedOpsPage,
+    AdminFeedSummary,
+    AdminImportCancelPreview,
+    AdminInterestOpsResult,
+    AdminJobActionResult,
+    AdminJobsResult,
+    AdminPromotionOps,
+    AdminPruneApplyResult,
+    AdminPrunePreviewResult,
+    AdminPushOpsResult,
+    AdminPushTestSendResult,
+    AdminSearchOpsResult,
+    AdminStorageResult,
+} from './api-sources-admin';
 
 export interface SourcePolicyResult {
     deniedHosts: string[];
@@ -539,6 +348,14 @@ export class SourcesApi extends ApiDomain {
     }
     adminSearchOps(): Promise<AdminSearchOpsResult> {
         return this.get('/admin/search/ops');
+    }
+
+    adminPushOps(): Promise<AdminPushOpsResult> {
+        return this.get('/admin/push/ops');
+    }
+
+    adminPushTestSend(): Promise<AdminPushTestSendResult> {
+        return this.post('/admin/push/test-send', {});
     }
 
     adminStorageStatus(): Promise<AdminStorageResult> {

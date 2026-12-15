@@ -6,4 +6,6 @@ import java.util.UUID
 
 interface BriefingDeliveryRepo : JpaRepository<BriefingDeliveryEntity, UUID> {
     fun existsByUserIdAndSlotDateAndSlotKind(userId: UUID, slotDate: LocalDate, slotKind: String): Boolean
+
+    fun countByUserIdAndSlotDate(userId: UUID, slotDate: LocalDate): Long
 }

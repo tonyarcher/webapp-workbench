@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service
 import timesupapi.alerts.AlertService
 import timesupapi.clusters.TopicClusterRepo
 import timesupapi.settings.UserSettingRepo
+import timesupapi.usage.FeatureUsageRepo
 import java.time.Instant
 import java.util.UUID
 
@@ -35,6 +36,7 @@ class PushDispatcher(
     private val sender: PushSender,
     private val settings: UserSettingRepo,
     private val mapper: ObjectMapper,
+    private val usage: FeatureUsageRepo? = null,
 ) {
     fun seedBaselines(userId: UUID) {
         saveAlertCounts(userId, currentAlertCounts(userId))
@@ -74,15 +76,23 @@ class PushDispatcher(
 
     /** True when at least one live subscription accepted the push. */
     private fun deliver(subs: List<PushSubscriptionEntity>, payloadJson: String): Boolean {
-        var delivered = false
+        var sent = 0
+        var gone = 0
+        var failed = 0
         for (sub in subs) {
             when (sender.send(sub, payloadJson)) {
-                PushSendResult.SENT -> delivered = true
-                PushSendResult.GONE -> subscriptions.delete(sub)
-                PushSendResult.FAILED -> Unit
+                PushSendResult.SENT -> sent++
+
+                PushSendResult.GONE -> {
+                    gone++
+                    subscriptions.delete(sub)
+                }
+
+                PushSendResult.FAILED -> failed++
             }
         }
-        return delivered
+        recordPushOutcomes(usage, sent, gone, failed)
+        return sent > 0
     }
 
     internal fun currentAlertCounts(userId: UUID): Map<String, Int> = alerts.forUser(userId)
