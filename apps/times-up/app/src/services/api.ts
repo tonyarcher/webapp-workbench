@@ -54,7 +54,10 @@ export type {
 } from './api/feeds/api-sources';
 export { sourcesApi } from './api/feeds/api-sources';
 export type {
+    AdminAccessResult,
     AdminAlertOpsRow,
+    AdminAuditExportResult,
+    AdminAuditTimelineResult,
     AdminBackupObservation,
     AdminBackupResult,
     AdminBulkRemovePreview,

@@ -103,6 +103,7 @@ This document records shipped behavior. Open work is tracked in GitHub issues la
 | Q7  | Interest-graph operator tools: import batches (pause/resume, dry-run cancel), resolver queue, promotion lane rebuild + Silo publish state, budget read-back.                | [issue](https://github.com/tonyarcher/webapp-workbench/issues/512)        |
 | Q8  | Search/index status: trigram + table sizes, aggregate search counters (latency buckets, window hits, operator class), DB_SCALE_PLAN trigger readings, reindex runbook card. | [issue](https://github.com/tonyarcher/webapp-workbench/issues/513)        |
 | Q9  | Notification operations: subscription/delivery aggregates, pending alert/cluster growth, per-alert baselines, operator test send, quiet-hours read-back.                    | [issue](https://github.com/tonyarcher/webapp-workbench/issues/514)        |
+| Q10 | Access and audit viewer: admin audit timeline with action/actor/day-part filters and JSON/text export, token-rejection and request counters, retention window read-back.    | [issue](https://github.com/tonyarcher/webapp-workbench/issues/515)        |
 | Z   | In-app help, shortcut tables, and product documentation.                                                                                                                    | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/216) |
 
 ## Partial features

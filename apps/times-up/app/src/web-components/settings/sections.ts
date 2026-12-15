@@ -17,6 +17,7 @@ import type { ShareTarget } from '../../services/export/share';
 import type { ReaderMode } from '../../services/reading/reader-mode';
 import { SettingsSectionBase } from './dom';
 import type { ExportFormat } from './feeds';
+import { AdminAuditOpsSection, type AdminAuditOpsUiState } from './forms/settings-section-admin-audit-ops';
 import { AdminBackupSection, type AdminBackupUiState } from './forms/settings-section-admin-backup';
 import { AdminFeedOpsSection, type AdminFeedOpsUiState } from './forms/settings-section-admin-feed-ops';
 import { AdminInterestOpsSection, type AdminInterestOpsUiState } from './forms/settings-section-admin-interest-ops';
@@ -140,6 +141,7 @@ export interface PanelHost {
     interestOps: AdminInterestOpsUiState;
     searchOps: AdminSearchOpsUiState;
     pushOps: AdminPushOpsUiState;
+    auditOps: AdminAuditOpsUiState;
     loadAdminStorage: () => void;
     loadAdminJobs: () => void;
     loadAdminFeedOps: () => void;
@@ -149,6 +151,8 @@ export interface PanelHost {
     skipFeedMoved: (feedId: string) => void;
     previewFeedBulkRemove: () => void;
     applyFeedBulkRemove: () => void;
+    loadAdminAuditOps: () => void;
+    exportAdminAudit: (format: string) => void;
     loadAdminPushOps: () => void;
     sendPushTest: () => void;
     loadAdminSearchOps: () => void;
@@ -205,6 +209,7 @@ export const SETTINGS_SECTIONS: Array<SettingsSectionBase<PanelHost>> = [
     new AdminInterestOpsSection(),
     new AdminSearchOpsSection(),
     new AdminPushOpsSection(),
+    new AdminAuditOpsSection(),
     new AdminBackupSection(),
     new NotificationsSection(),
     new AboutSection(),

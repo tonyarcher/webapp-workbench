@@ -1,19 +1,15 @@
-/** Admin DTOs split out of api-sources.ts (500-line budget). Re-exported via services/api. */
-
-export interface AdminPrunePreviewResult {
+/** Admin DTOs split out of api-sources.ts (500-line budget). Re-exported via services/api. */ export interface AdminPrunePreviewResult {
     action: string;
     candidates: number;
     estBytes: number;
     truncated: boolean;
     sampleKeys: string[];
 }
-
 export interface AdminPruneApplyResult {
     action: string;
     applied: number;
     detail: string;
 }
-
 export interface AdminJobStatus {
     jobId: string;
     label: string;
@@ -26,17 +22,14 @@ export interface AdminJobStatus {
     paused: boolean;
     runNowAvailable: boolean;
 }
-
 export interface AdminJobsResult {
     jobs: AdminJobStatus[];
 }
-
 export interface AdminJobActionResult {
     jobId: string;
     paused?: boolean | null;
     ranCount?: number | null;
 }
-
 export interface AdminFeedOpsRow {
     feedId: string;
     title: string;
@@ -51,11 +44,9 @@ export interface AdminFeedOpsRow {
     movedToUrlPresent: boolean;
     articleCount: number;
 }
-
 export interface AdminFeedOpsPage {
     feeds: AdminFeedOpsRow[];
 }
-
 export interface AdminFeedSummary {
     totalFeeds: number;
     pausedCount: number;
@@ -63,35 +54,30 @@ export interface AdminFeedSummary {
     movedCount: number;
     stalest: AdminFeedOpsRow[];
 }
-
 export interface AdminBulkRemovePreview {
     feedCount: number;
     subscriptionCount: number;
     articleCount: number;
     confirmToken: string;
 }
-
 export interface AdminBackupObservation {
     recordedAt: number;
     durationMinutes: number;
     ageMinutes: number;
     recordedBy: string;
 }
-
 export interface AdminDrillRun {
     ranAt: number;
     result: string;
     detail: string | null;
     ranBy: string;
 }
-
 export interface AdminBackupResult {
     latestObservation: AdminBackupObservation | null;
     recentObservations: AdminBackupObservation[];
     lastDrill: AdminDrillRun | null;
     envBackupMinutes: number;
 }
-
 export interface AdminImportBatchRow {
     id: string;
     fingerprintPrefix: string;
@@ -106,7 +92,6 @@ export interface AdminImportBatchRow {
     createdAt: number;
     updatedAt: number;
 }
-
 export interface AdminResolverOps {
     enabled: boolean;
     paused: boolean;
@@ -124,7 +109,6 @@ export interface AdminResolverOps {
     minDelayMs: number;
     hourlyLimit: number;
 }
-
 export interface AdminPromotionOps {
     enabled: boolean;
     cachedBuiltAt: number | null;
@@ -135,7 +119,6 @@ export interface AdminPromotionOps {
     lastPublishOk: boolean | null;
     lastPublishError: string | null;
 }
-
 export interface AdminInterestBudgets {
     importEnabled: boolean;
     resolutionEnabled: boolean;
@@ -146,26 +129,22 @@ export interface AdminInterestBudgets {
     maxImportanceCallsPerDay: number;
     importsToday: number;
 }
-
 export interface AdminInterestOpsResult {
     batches: AdminImportBatchRow[];
     resolver: AdminResolverOps;
     promotion: AdminPromotionOps;
     budgets: AdminInterestBudgets;
 }
-
 export interface AdminImportCancelPreview {
     batchId: string;
     state: string;
     pending: number;
     confirmToken: string;
 }
-
 export interface AdminLatencyBucket {
     label: string;
     count: number;
 }
-
 export interface AdminSearchUsage {
     windowDays: number;
     searchCount: number;
@@ -175,14 +154,12 @@ export interface AdminSearchUsage {
     latencyBuckets: AdminLatencyBucket[];
     p95Bucket: string | null;
 }
-
 export interface AdminTriggerReading {
     name: string;
     reading: string;
     threshold: string;
     tripped: boolean | null;
 }
-
 export interface AdminSearchOpsResult {
     databaseBytes: number;
     dbTriggerBytes: number;
@@ -194,12 +171,10 @@ export interface AdminSearchOpsResult {
     search: AdminSearchUsage;
     triggers: AdminTriggerReading[];
 }
-
 export interface AdminPlatformCount {
     platform: string;
     count: number;
 }
-
 export interface AdminAlertOpsRow {
     id: string;
     title: string;
@@ -207,7 +182,6 @@ export interface AdminAlertOpsRow {
     hitCount: number;
     deliveredBaseline: number;
 }
-
 export interface AdminQuietReadback {
     enabled: boolean;
     startMinute: number;
@@ -215,7 +189,6 @@ export interface AdminQuietReadback {
     zoneId: string | null;
     currentlyQuiet: boolean;
 }
-
 export interface AdminPushOpsResult {
     subscriptionTotal: number;
     subscriptionUsers: number;
@@ -231,7 +204,6 @@ export interface AdminPushOpsResult {
     notificationsEnabled: boolean;
     quietHours: AdminQuietReadback;
 }
-
 export interface AdminPushTestSendResult {
     subscriptions: number;
     sent: number;
@@ -253,4 +225,37 @@ export interface AdminStorageResult {
     bodiesInDb: number;
     excerptsOffloaded: number;
     articlesPerFeedCap: number;
+}
+
+export interface AdminAuditTimelineRow {
+    id: string;
+    actor: string;
+    action: string;
+    detail: string;
+    createdAt: number;
+}
+
+export interface AdminAuditTimelineResult {
+    rows: AdminAuditTimelineRow[];
+    retentionDays: number;
+}
+
+export interface AdminAuditExportResult {
+    format: string;
+    content: string;
+}
+
+export interface AdminCountByKey {
+    key: string;
+    count: number;
+}
+
+export interface AdminAccessResult {
+    windowDays: number;
+    authRejections: AdminCountByKey[];
+    httpByStatusClass: AdminCountByKey[];
+    adminByStatusClass: AdminCountByKey[];
+    httpLatencyBuckets: AdminCountByKey[];
+    auditRetentionDays: number;
+    userApiAuthNote: string;
 }

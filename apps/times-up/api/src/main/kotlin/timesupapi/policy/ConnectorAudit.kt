@@ -39,6 +39,29 @@ class ConnectorAuditEntity(
 interface ConnectorAuditRepo : JpaRepository<ConnectorAuditEntity, UUID> {
     fun findByUserIdOrderByCreatedAtDesc(userId: UUID, pageable: Pageable): List<ConnectorAuditEntity>
 
+    /**
+     * Q10 timeline query. Null filters are ignored; day-part is a UTC hour
+     * range. actor travels as text and is cast so a null filter binds cleanly.
+     */
+    @org.springframework.data.jpa.repository.Query(
+        value = """
+            select * from connector_audit
+             where (cast(:actor as uuid) is null or user_id = cast(:actor as uuid))
+               and (:prefix is null or action like concat(:prefix, '%'))
+               and (cast(:hourFrom as integer) is null or extract(hour from created_at at time zone 'UTC') between cast(:hourFrom as integer) and cast(:hourTo as integer))
+             order by created_at desc
+             limit :lim
+        """,
+        nativeQuery = true,
+    )
+    fun findTimeline(
+        @org.springframework.data.repository.query.Param("actor") actor: String?,
+        @org.springframework.data.repository.query.Param("prefix") prefix: String?,
+        @org.springframework.data.repository.query.Param("hourFrom") hourFrom: Int?,
+        @org.springframework.data.repository.query.Param("hourTo") hourTo: Int?,
+        @org.springframework.data.repository.query.Param("lim") lim: Int,
+    ): List<ConnectorAuditEntity>
+
     @org.springframework.transaction.annotation.Transactional
     @org.springframework.data.jpa.repository.Modifying
     @org.springframework.data.jpa.repository.Query("delete from ConnectorAuditEntity a where a.createdAt < :cutoff")

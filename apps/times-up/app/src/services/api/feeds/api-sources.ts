@@ -105,6 +105,9 @@ export interface FeedPreviewJson {
 
 /** Discovering a feed behind a page, and previewing what a source yields. */
 import type {
+    AdminAccessResult,
+    AdminAuditExportResult,
+    AdminAuditTimelineResult,
     AdminBackupObservation,
     AdminBackupResult,
     AdminBulkRemovePreview,
@@ -356,6 +359,32 @@ export class SourcesApi extends ApiDomain {
 
     adminPushTestSend(): Promise<AdminPushTestSendResult> {
         return this.post('/admin/push/test-send', {});
+    }
+
+    adminAuditTimeline(actionPrefix?: string, actor?: string, dayPart?: string): Promise<AdminAuditTimelineResult> {
+        const params = new URLSearchParams();
+        if (actionPrefix) params.set('actionPrefix', actionPrefix);
+        if (actor) params.set('actor', actor);
+        if (dayPart) params.set('dayPart', dayPart);
+        const query = params.toString();
+        return this.get(`/admin/audit/timeline${query ? '?' + query : ''}`);
+    }
+
+    adminAuditExport(
+        format: string,
+        actionPrefix?: string,
+        actor?: string,
+        dayPart?: string,
+    ): Promise<AdminAuditExportResult> {
+        const params = new URLSearchParams({ format });
+        if (actionPrefix) params.set('actionPrefix', actionPrefix);
+        if (actor) params.set('actor', actor);
+        if (dayPart) params.set('dayPart', dayPart);
+        return this.get(`/admin/audit/export?${params.toString()}`);
+    }
+
+    adminAccess(): Promise<AdminAccessResult> {
+        return this.get('/admin/access');
     }
 
     adminStorageStatus(): Promise<AdminStorageResult> {

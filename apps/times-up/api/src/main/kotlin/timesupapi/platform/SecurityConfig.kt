@@ -1,6 +1,7 @@
 package timesupapi.platform
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -29,6 +30,44 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 import org.springframework.security.web.firewall.HttpFirewall
 import org.springframework.security.web.firewall.StrictHttpFirewall
 import org.springframework.web.cors.CorsConfigurationSource
+import timesupapi.usage.FeatureUsageRepo
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+/** Coarse token-rejection reasons for the Q10 access panel. Fixed buckets only. */
+internal fun rejectionReason(ex: Throwable?): String {
+    var current = ex
+    while (current != null) {
+        val haystack = (current.javaClass.simpleName + " " + (current.message ?: "")).lowercase()
+        val reason = reasonOrNull(haystack)
+        if (reason != null) return reason
+        current = current.cause
+    }
+    return "other"
+}
+
+private fun reasonOrNull(haystack: String): String? = when {
+    haystack.contains("expired") -> "expired"
+    haystack.contains("signature") || haystack.contains("signing") -> "signature"
+    haystack.contains("malformed") || haystack.contains("parse") -> "malformed"
+    haystack.contains("audience") || haystack.contains("issuer") || haystack.contains("validation") -> "validation"
+    else -> null
+}
+
+private fun recordAuthRejection(usage: FeatureUsageRepo?, ex: AuthenticationException?) {
+    if (usage == null) return
+    try {
+        val day = LocalDate.now(ZoneOffset.UTC)
+        usage.increment("auth.reject." + rejectionReason(ex), day, 1)
+    } catch (@Suppress("TooGenericExceptionCaught") err: Exception) {
+        timesupapi.platform.log.log(
+            "times-up-api",
+            "warn",
+            "auth rejection record failed",
+            mapOf("error" to err.javaClass.simpleName),
+        )
+    }
+}
 
 /** Unauthenticated request handling for the resource server. */
 private const val HTTP_UNAUTHORIZED = 401
@@ -60,7 +99,7 @@ internal fun swaggerEnabledFromEnv(env: Environment): Boolean =
 @EnableWebSecurity
 class SecurityConfig(private val env: Environment) {
     @Bean
-    fun filterChain(http: HttpSecurity): SecurityFilterChain {
+    fun filterChain(http: HttpSecurity, entryPoint: AuthenticationEntryPoint): SecurityFilterChain {
         http {
             csrf { disable() }
             cors { }
@@ -83,7 +122,7 @@ class SecurityConfig(private val env: Environment) {
                 jwt { }
             }
             exceptionHandling {
-                authenticationEntryPoint = unauthorizedEntryPoint()
+                authenticationEntryPoint = entryPoint
             }
         }
         return http.build()
@@ -102,8 +141,11 @@ class SecurityConfig(private val env: Environment) {
     private fun swaggerDocPaths(): List<String> =
         listOf("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**", "/webjars/**")
 
-    private fun unauthorizedEntryPoint(): AuthenticationEntryPoint =
-        AuthenticationEntryPoint { _: HttpServletRequest, response: HttpServletResponse, _: AuthenticationException? ->
+    /** 401s also feed the Q10 access panel: aggregate rejection counts by reason class. */
+    @Bean
+    fun authenticationEntryPoint(usageProvider: ObjectProvider<FeatureUsageRepo>): AuthenticationEntryPoint =
+        AuthenticationEntryPoint { _: HttpServletRequest, response: HttpServletResponse, ex: AuthenticationException? ->
+            recordAuthRejection(usageProvider.ifAvailable, ex)
             response.status = HTTP_UNAUTHORIZED
             response.contentType = "application/json"
             response.writer.write("""{"error":"unauthorized"}""")

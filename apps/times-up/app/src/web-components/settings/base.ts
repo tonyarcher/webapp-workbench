@@ -25,6 +25,11 @@ import { loadUsageEnabled, recordUsage } from '../../services/storage/usage';
 import { el } from './dom';
 import type { ExportFormat } from './feeds';
 import {
+    type AdminAuditOpsUiState,
+    ensureAuditOpsProbed,
+    freshAdminAuditOpsState,
+} from './forms/settings-section-admin-audit-ops';
+import {
     type AdminBackupUiState,
     ensureBackupProbed,
     freshAdminBackupState,
@@ -101,6 +106,7 @@ export abstract class PanelBase extends HTMLElement {
     declare interestOps: AdminInterestOpsUiState;
     declare searchOps: AdminSearchOpsUiState;
     declare pushOps: AdminPushOpsUiState;
+    declare auditOps: AdminAuditOpsUiState;
     declare mastodonHost: string;
     declare shareStatus: string;
     declare shareStatusError: boolean;
@@ -180,6 +186,7 @@ export abstract class PanelBase extends HTMLElement {
         defineReactive(this, 'interestOps', freshAdminInterestOpsState());
         defineReactive(this, 'searchOps', freshAdminSearchOpsState());
         defineReactive(this, 'pushOps', freshAdminPushOpsState());
+        defineReactive(this, 'auditOps', freshAdminAuditOpsState());
         defineReactive(this, 'mastodonHost', '');
         defineReactive(this, 'shareStatus', '');
         defineReactive(this, 'shareStatusError', false);
@@ -296,6 +303,7 @@ export abstract class PanelBase extends HTMLElement {
         ensureInterestOpsProbed(host);
         ensureSearchOpsProbed(host);
         ensurePushOpsProbed(host);
+        ensureAuditOpsProbed(host);
         this.bodyEl.replaceChildren(
             ...SETTINGS_SECTIONS.filter((section) => section.isVisible(host)).map((section) => section.build(host)),
         );

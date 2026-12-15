@@ -2,6 +2,10 @@ import { type ReaderMode, selectReaderMode } from '../../services/reading/reader
 import { ConnectorsPanel } from './connectors';
 import { applyThemeClick } from './dom';
 import {
+    exportAdminAudit as exportAdminAuditHost,
+    loadAdminAuditOps as loadAdminAuditOpsHost,
+} from './forms/settings-section-admin-audit-ops';
+import {
     loadAdminBackup as loadAdminBackupHost,
     recordBackupObservation as recordBackupObservationHost,
     runBackupDrill as runBackupDrillHost,
@@ -86,6 +90,8 @@ export class GeneralView extends ConnectorsPanel {
     previewFeedBulkRemove = (): void => void previewFeedBulkRemoveHost(this);
     applyFeedBulkRemove = (): void => void applyFeedBulkRemoveHost(this);
     loadAdminPushOps = (): void => void loadAdminPushOpsHost(this);
+    loadAdminAuditOps = (): void => void loadAdminAuditOpsHost(this);
+    exportAdminAudit = (format: string): void => void exportAdminAuditHost(this, format);
     sendPushTest = (): void => void sendPushTestHost(this);
     loadAdminSearchOps = (): void => void loadAdminSearchOpsHost(this);
     loadAdminInterestOps = (): void => void loadAdminInterestOpsHost(this);
