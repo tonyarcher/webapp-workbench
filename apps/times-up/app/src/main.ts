@@ -57,6 +57,11 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
         refreshing = true;
         window.location.reload();
     });
+    // Back/forward-cache restores can resurrect a frozen page against a
+    // since-deployed build; a restored page reloads once instead of blanking.
+    window.addEventListener('pageshow', (event: PageTransitionEvent) => {
+        if (event.persisted) window.location.reload();
+    });
     void navigator.serviceWorker
         .register(`${import.meta.env.BASE_URL}sw.js`)
         // Hash routing never navigates, so check for a new build whenever

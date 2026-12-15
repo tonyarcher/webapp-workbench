@@ -112,7 +112,9 @@ self.addEventListener('fetch', (event) => {
 
     if (request.mode === 'navigate') {
         event.respondWith(
-            fetch(request)
+            // Bypass the HTTP cache: a revalidated-but-stale document pins old
+            // hashed assets that a fresh deploy has already deleted (blank app).
+            fetch(request, { cache: 'no-store' })
                 .then((response) => {
                     // Only cache successful navigations so a server error can't
                     // overwrite the offline fallback.
