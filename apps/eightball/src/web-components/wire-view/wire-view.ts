@@ -465,7 +465,7 @@ export class WireView extends VanillaElement {
             const home = make('button', 'wire-home', 'Home');
             home.type = 'button';
             home.addEventListener('click', () => this.refresh());
-            const title = make('h2', 'wire-title', 'The Wire');
+            const title = make('h2', 'wire-title', 'Sloup');
             const preset = make('span', 'wire-preset', '');
             this.presetEl = preset;
             title.appendChild(preset);

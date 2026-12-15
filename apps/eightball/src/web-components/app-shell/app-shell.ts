@@ -156,7 +156,7 @@ export class AppShell extends VanillaElement {
     private syncControls(): void {
         this.controls.replaceChildren();
         const settings = this.settings;
-        if (!settings || this.view.kind === 'settings') return;
+        if (!settings || this.view.kind === 'settings' || this.view.kind === 'sloup') return;
         append(
             this.controls,
             this.select('Feed view', 'Feed view', settings.viewMode, ['list', 'scroll'], this.onViewModeChange),
@@ -254,8 +254,8 @@ export class AppShell extends VanillaElement {
                     const view = this.child(tag, `feed:${tag}`);
                     this.patch(view, { ...common, feedType: this.clampFeedType(settings.feedType) });
                     child = view;
-                } else if (this.view.kind === 'wire') {
-                    const view = this.child('eb-wire-view', 'wire');
+                } else if (this.view.kind === 'sloup') {
+                    const view = this.child('eb-wire-view', 'sloup');
                     this.patch(view, {
                         ...common,
                         feedType: this.clampFeedType(settings.feedType),
@@ -308,9 +308,9 @@ export class AppShell extends VanillaElement {
     private nav(title: string, kind: View['kind']): HTMLButtonElement {
         const button = make('button', this.view.kind === kind ? 'nav-link active' : 'nav-link', title);
         button.addEventListener('click', () => {
-            // Re-tapping Wire/Home while on the Wire deals a fresh hand.
-            if (kind === 'wire' && this.view.kind === 'wire') {
-                const wire = this.viewChildren.get('wire') as unknown as { refresh?: () => void } | undefined;
+            // Re-tapping Sloup/Home while on Sloup deals a fresh hand.
+            if (kind === 'sloup' && this.view.kind === 'sloup') {
+                const wire = this.viewChildren.get('sloup') as unknown as { refresh?: () => void } | undefined;
                 wire?.refresh?.();
                 return;
             }
@@ -347,7 +347,7 @@ export class AppShell extends VanillaElement {
         this.navBar.replaceChildren(
             this.brandLink,
             this.nav('Feed', 'feed'),
-            this.nav('Wire', 'wire'),
+            this.nav('Sloup', 'sloup'),
             this.nav('Communities', 'communities'),
             this.nav('Settings', 'settings'),
         );
