@@ -132,6 +132,31 @@ class SpectrumServiceTest {
         assertTrue(result.outlets.isEmpty())
         assertTrue(result.pieces.isEmpty())
     }
+
+    @Test
+    fun aliasChainResolvesThroughHops() {
+        val hop = TopicClusterAliasEntity(aliasId = "a1", clusterId = "topic:1")
+        whenever(aliases.findById("alias")).thenReturn(Optional.of(hop))
+        whenever(aliases.findById("topic:1")).thenReturn(Optional.empty())
+        whenever(clusters.findById("topic:1")).thenReturn(Optional.of(cluster()))
+        whenever(subscriptions.findFeedIdsByUserId(userId)).thenReturn(emptyList())
+
+        val result = service.spectrum("alias", userId)
+
+        assertEquals("topic:1", result.cluster.id)
+    }
+
+    @Test
+    fun selfReferentialAliasStops() {
+        val self = TopicClusterAliasEntity(aliasId = "loop", clusterId = "loop")
+        whenever(aliases.findById("loop")).thenReturn(Optional.of(self))
+        whenever(clusters.findById("loop")).thenReturn(Optional.empty())
+
+        val err = assertThrows<ApiException> { service.spectrum("loop", userId) }
+
+        assertEquals(HttpStatus.NOT_FOUND, err.status)
+    }
+
     private fun edgeRows(): List<TopicClusterMemberRepo.StorylineRow> = listOf(
         row(
             "s1",

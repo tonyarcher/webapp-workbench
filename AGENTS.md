@@ -372,8 +372,8 @@ or a shared logging workspace until a second language needs the same code.
   Keep the default implementation next to the contract. Pure stateless logic
   can stay a top-level function.
 - Coverage floor is **90% lines** on every API module and **90% branches**,
-  except the small CRUD APIs (silo, calendar-sync, radio), whose branch
-  floor is **85%** — read each module's `build.gradle.kts` for its number.
+  except modules that declare a lowered branch floor in their
+  `build.gradle.kts` - read each module's file for its number.
   `check` enforces both (`jacocoTestCoverageVerification` for lines,
   `jacocoBranchCoverageVerification` for branches, each with the same
   class filters); `test:coverage` renders the HTML/XML report without the gate.

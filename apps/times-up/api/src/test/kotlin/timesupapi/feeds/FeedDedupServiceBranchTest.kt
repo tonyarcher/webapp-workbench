@@ -231,6 +231,28 @@ class FeedDedupServiceBranchTest {
     }
 
     @Test
+    fun mergeRejectsUnownedSurvivor() {
+        val survivor = UUID.randomUUID()
+        whenever(user.id).thenReturn(uid)
+        whenever(subs.findFeedIdsByUserId(uid)).thenReturn(listOf(UUID.randomUUID()))
+        val err = assertThrows<ApiException> {
+            service.merge(FeedMergeBody(survivor.toString(), listOf(UUID.randomUUID().toString())))
+        }
+        assertEquals(HttpStatus.NOT_FOUND, err.status)
+    }
+
+    @Test
+    fun mergeFiltersUnownedDupsWhenOneValidRemains() {
+        val survivor = UUID.randomUUID()
+        val dup = UUID.randomUUID()
+        stubMinimalMerge(survivor, dup)
+        val result = service.merge(
+            FeedMergeBody(survivor.toString(), listOf(UUID.randomUUID().toString(), dup.toString(), dup.toString())),
+        )
+        assertEquals(listOf(dup.toString()), result.mergedIds)
+    }
+
+    @Test
     fun remapSkipsUnknownArticleState() {
         val survivor = UUID.randomUUID()
         val dup = UUID.randomUUID()
