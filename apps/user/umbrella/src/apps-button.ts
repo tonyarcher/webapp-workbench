@@ -326,7 +326,7 @@ export class AppsButtonElement extends HTMLElementBase {
             letter.hidden = false;
         });
         letter.hidden = true;
-        link.append(letter, icon, makeElement('span', '', entry.label));
+        link.append(letter, icon, makeElement('span', 'tile-label', entry.label));
         if (entry.id === currentId) {
             link.append(makeElement('span', 'tile-current', 'Current app'));
         }
@@ -340,8 +340,7 @@ export class AppsButtonElement extends HTMLElementBase {
         pin.setAttribute('aria-label', pinLabel);
         pin.title = pinLabel;
         pin.addEventListener('click', () => this.togglePin(entry.id));
-        const wrap = makeElement('div', '');
-        wrap.style.position = 'relative';
+        const wrap = makeElement('div', 'tile-wrap');
         wrap.replaceChildren(cell, pin);
         return wrap;
     }
