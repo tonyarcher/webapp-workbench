@@ -62,8 +62,8 @@ function courtLayers(spec: CourtSpec): TemplateResult {
     const rHoop = rightHoop(spec);
     return svg`
         ${woodFloor(spec, size)}
-        ${lane(laneRect(spec, 'left'), '#1d4ed8')}
-        ${lane(laneRect(spec, 'right'), '#1d4ed8')}
+        ${lane(laneRect(spec, 'left'), 'var(--paint)')}
+        ${lane(laneRect(spec, 'right'), 'var(--paint)')}
         ${lineWork(spec, lHoop, rHoop)}
         ${hoop(lHoop)}
         ${hoop(rHoop)}
@@ -74,9 +74,9 @@ function woodFloor(spec: CourtSpec, size: { width: number; height: number }): Te
     return svg`
         <defs>
             <linearGradient id="wood" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stop-color="#d7b07a"/>
-                <stop offset="50%" stop-color="#c4a06a"/>
-                <stop offset="100%" stop-color="#a87d45"/>
+                <stop offset="0%" style="stop-color: var(--wood-light)"/>
+                <stop offset="50%" style="stop-color: var(--wood)"/>
+                <stop offset="100%" style="stop-color: var(--wood-dark)"/>
             </linearGradient>
         </defs>
         <rect x="0" y="0" width=${size.width} height=${size.height} rx="18" fill="#12141a"/>
@@ -113,7 +113,7 @@ function lane(rect: { x: number; y: number; width: number; height: number }, fil
             y=${p.y}
             width=${rect.width * SCALE}
             height=${rect.height * SCALE}
-            fill=${fill}
+            style=${`fill: ${fill}`}
             fill-opacity="0.55"
             stroke="#f7f4ee"
             stroke-width="2"

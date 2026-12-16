@@ -58,7 +58,7 @@
 
 .logout-button:hover {
     color: var(--text);
-    border-color: var(--downvote);
+    border-color: var(--error);
 }
 
 .login-dropdown {
@@ -139,14 +139,14 @@
 
 .wb-error {
     font-size: 12px;
-    color: var(--downvote);
+    color: var(--error);
     overflow-wrap: anywhere;
 }
 
 .account-error {
     margin: 0;
     font-size: 12px;
-    color: var(--downvote);
+    color: var(--error);
     overflow-wrap: anywhere;
 }
 

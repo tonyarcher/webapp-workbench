@@ -80,19 +80,19 @@
 .form-error {
     margin: 0 0 8px;
     font-size: 13px;
-    color: var(--downvote);
+    color: var(--error);
 }
 
 .form-warning {
     margin: 0 0 8px;
     font-size: 13px;
-    color: var(--pinned-fg);
+    color: var(--warning);
 }
 
 .form-ok {
     margin: 0 0 8px;
     font-size: 13px;
-    color: var(--upvote);
+    color: var(--ok);
 }
 
 .server-list {
@@ -164,8 +164,8 @@
 }
 
 .row-button.danger:hover {
-    color: var(--downvote);
-    border-color: var(--downvote);
+    color: var(--error);
+    border-color: var(--error);
 }
 
 .popular-grid {

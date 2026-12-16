@@ -233,7 +233,7 @@ a.card-title:hover {
 }
 
 .poll-fill.voted {
-    background: var(--accent-strong, var(--accent));
+    background: var(--accent-strong);
 }
 
 .poll-total {

@@ -27,9 +27,9 @@ Names only. Values are in `src/styles/global.css`.
 - Text: `--text`, `--text-soft` — primary and secondary copy on dark.
 - Brand accent: `--gold` and `--gold-glow` — the broadcast highlight.
   Use for emphasis, not body text.
-- Court: `--wood`, `--wood-dark`, `--paint` — reserved for the floor
-  and painted key. Not yet wired: `court.ts` hardcodes its SVG floor and
-  lane colours today, so these tokens describe intent, not live styling.
+- Court: `--wood-light`, `--wood`, `--wood-dark`, `--paint` — floor
+  gradient stops and painted key, consumed by the court SVG
+  (see Components).
 - Teams: `--home`, `--away` — one reserved colour per side. Do not reuse
   a team colour for unrelated state.
 - Outcome: `--make`, `--miss`, `--shot-red` — shot result. `--danger`
@@ -54,9 +54,10 @@ Names only. Values are in `src/styles/global.css`.
   rulebook and roster selection before a game starts.
 
 New component colours go in `global.css` first, then get consumed by
-reference. Known exception: the court SVG in `court.ts` hardcodes its
-floor and lane colours instead of reading `--wood` / `--paint`. Closing
-that gap is a code change, not a doc change.
+reference. The court SVG sets `fill` / `stop-color` through inline
+style, because SVG presentation attributes cannot take `var()`.
+The lane now renders in the `--paint` navy, darker and less
+saturated than the hardcoded blue it replaced.
 
 ## Motion
 
@@ -71,6 +72,6 @@ not by animating the bug.
 - Do reserve `--home` / `--away` for the two teams on court.
 - Do not introduce a second accent colour alongside `--gold`.
 - Do not copy token values into components or documents. Reference the
-  custom property. (The court SVG is the standing exception, above.)
+  custom property.
 - Do not style this app like `apps/football` or `apps/baseball`. The
   three scorekeeping apps share an engine pattern, not a look.

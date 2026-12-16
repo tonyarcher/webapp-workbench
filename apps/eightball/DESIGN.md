@@ -38,15 +38,19 @@ consumed by at least one component stylesheet in `src/`.
 - Text: `--text`, `--text-soft`, `--text-dim` — primary, secondary,
   and tertiary copy.
 - Accent: `--accent` with `--on-accent` — links and primary actions.
-  Text on the accent uses `--on-accent`.
-- Vote: `--upvote`, `--downvote` — vote state in post cards. They are
-  also the de facto general state colours today: `global.css` defines
-  no error token, so forms and errors reuse `--downvote` (error /
-  danger), `--upvote` (success), and `--pinned-fg` (warning). That
-  reuse is debt, not intent. When a component is next touched, the fix
-  is a named error/ok token pair in `global.css`, not wider reuse.
-- Pinned: `--pinned-bg`, `--pinned-fg` — pinned-post treatment (plus
-  the warning reuse above).
+  Text on the accent uses `--on-accent`. `--accent-strong` is the
+  voted-poll fill; it currently carries the same value as
+  `--accent` in every theme, declared so voted state can diverge
+  later. `--bg-elevated` is the avatar-placeholder surface and
+  currently matches `--bg` in every theme.
+- Vote: `--upvote`, `--downvote` — vote state in post cards only.
+- State: `--error`, `--ok`, `--warning` — form errors, success, and
+  warnings, plus destructive hover. These three tokens exist so
+  general state never borrows the vote or pinned colours again.
+  Their values currently mirror the colours they replaced, per
+  theme.
+- Pinned: `--pinned-bg`, `--pinned-fg` — pinned-post treatment.
+  `--pinned-bg` also fills active selection (nav link, server row).
 - NSFW: `--nsfw-bg`, `--nsfw-fg` — the gated-content treatment. Keep
   it visually distinct from `--downvote`; the two must not read as the
   same state.
@@ -70,12 +74,7 @@ consumed by at least one component stylesheet in `src/`.
 
 Components consume the tokens above. A component that needs a colour
 value not in `global.css` is a design change: add the token there
-first, in every theme block that defines its siblings. Two exceptions
-exist today and work only through their fallbacks: `--accent-strong`
-(post card, falls back to `--accent`) and `--bg-elevated` (wire
-view, falls back to `--bg`) are referenced but never declared.
-Declare them in `global.css` or drop the wrapper when those files
-are next touched.
+first, in every theme block that defines its siblings.
 
 ## Motion
 
@@ -87,10 +86,9 @@ state.
 ## Do and don't
 
 - Do keep post content the highest-contrast thing on screen.
-- Do reserve `--upvote` / `--downvote` for vote state and
-  `--pinned-*` for pinned posts in new code. Do not add new
-  general-state reuse of them; the existing reuse is listed above as
-  debt with its fix.
+- Do reserve `--upvote` / `--downvote` for vote state, `--pinned-*`
+  for pinned posts, and `--error` / `--ok` / `--warning` for
+  general state. Do not borrow across those roles.
 - Do not introduce a second accent alongside `--accent`.
 - Do not copy token values into components or documents. Reference the
   custom property.
