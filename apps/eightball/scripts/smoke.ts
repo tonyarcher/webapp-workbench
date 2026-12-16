@@ -36,7 +36,6 @@ import { join } from 'node:path';
 import { assert } from './smoke-helpers';
 
 const STATE_TOKENS = ['--error', '--ok', '--warning', '--accent-strong', '--bg-elevated'] as const;
-const THEME_BLOCK_COUNT = 4;
 
 function readCss(relativePath: string): string {
     return readFileSync(join(import.meta.dirname, '..', relativePath), 'utf8');
