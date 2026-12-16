@@ -22,7 +22,7 @@
         "**/data/**",
         "**/public/**",
         "**/*.gen.ts",
-        "apps/stock-game/**"
+        "apps/sloan/**"
     ],
     "rules": {
         "typescript/no-floating-promises": "error",

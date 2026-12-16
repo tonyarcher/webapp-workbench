@@ -2,13 +2,13 @@
     "name": "webapp-workbench",
     "private": true,
     "version": "0.1.0",
-    "description": "Sandbox of small web apps: baseball tracker, times-up, stock-game, eightball, clipstack, calendar-sync, radio-station, football, basketball, fitness, accounts.",
+    "description": "Sandbox of small web apps: baseball tracker, times-up, sloan, eightball, clipstack, calendar-sync, radio-station, football, basketball, fitness, accounts.",
     "workspaces": [
         "apps/*",
         "apps/times-up/*",
         "apps/fitness/*",
         "apps/silo/*",
-        "apps/stock-game/*",
+        "apps/sloan/*",
         "apps/user/*",
         "apps/radio-station/*",
         "apps/calendar-sync/*",
@@ -25,7 +25,7 @@
         "dev:baseball": "npm run dev -w baseball-tracker",
         "dev:times-up": "npm run dev -w times-up",
         "dev:times-up-api": "npm run dev -w times-up-api",
-        "dev:stock-game": "npm run dev -w stock-game",
+        "dev:sloan": "npm run dev -w sloan",
         "dev:eightball": "npm run dev -w eightball",
         "dev:clipstack": "npm run dev -w clipstack",
         "dev:calendar-sync": "npm run dev -w calendar-sync",
@@ -38,7 +38,7 @@
         "dev:fitness-api": "npm run dev -w fitness-api",
         "dev:silo-api": "npm run dev -w silo-api",
         "dev:coldwater": "npm run dev -w coldwater",
-        "dev:stock-game-api": "npm run dev -w stock-game-api",
+        "dev:sloan-api": "npm run dev -w sloan-api",
         "dev:user-web": "npm run dev -w user-web",
         "dev:user-api": "npm run dev -w user-api",
         "deploy": "gradle deploy --console=plain",
@@ -49,12 +49,12 @@
         "node": ">=24"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.10",
-        "oxlint": "^1.96.0",
+        "@biomejs/biome": "2.6.11",
+        "oxlint": "^1.98.0",
         "oxlint-tsgolint": "^7.0.2009",
-        "prettier": "^3.10.2",
-        "ttsc": "^0.39.3",
+        "prettier": "^3.10.3",
+        "ttsc": "^0.40.2",
         "typescript": "~7.0.2",
-        "vite": "^8.4.1"
+        "vite": "^8.4.4"
     }
 }

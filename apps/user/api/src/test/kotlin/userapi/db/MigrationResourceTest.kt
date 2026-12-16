@@ -63,13 +63,19 @@ class MigrationResourceTest {
     }
 
     @Test
-    fun stockGameClientMigrationIsOnClasspath() {
-        val url = Thread.currentThread().contextClassLoader
+    fun sloanClientMigrationIsOnClasspath() {
+        // V7 seeded the client as stock-game and is immutable; V23 renamed it.
+        val v7 = Thread.currentThread().contextClassLoader
             .getResource("db/migration/V7__stock_game_client.sql")
+        assertNotNull(v7)
+        assertTrue(v7.readText().contains("stock-game"))
+        val url = Thread.currentThread().contextClassLoader
+            .getResource("db/migration/V23__sloan_client.sql")
         assertNotNull(url)
         val sql = url.readText()
+        assertTrue(sql.contains("'sloan'"))
+        assertTrue(sql.contains("/sloan/"))
         assertTrue(sql.contains("stock-game"))
-        assertTrue(sql.contains("http://localhost/stock-game/"))
     }
 
     @Test

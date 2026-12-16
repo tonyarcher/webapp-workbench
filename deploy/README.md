@@ -37,7 +37,7 @@ Two things worth knowing without reading every block: the gateway serves a hello
 page at `/` and one subpath per UI _and_ per API, so a product API normally sits
 under its own app's path — the identity API is the exception, top-level at
 `/user-api/`, because every app authenticates against it. A bare path such as
-`/stock-game` redirects to its trailing-slash form. Each static app's subpath
+`/sloan` redirects to its trailing-slash form. Each static app's subpath
 has its base baked in at the host Vite build via `APP_BASE_PATH`, so relative
 assets, manifests, and service workers resolve correctly behind the gateway.
 
@@ -104,7 +104,7 @@ one place.
 ```sh
 ./gradlew deploy -Pargs="apps/times-up" -Papps=apps/times-up    # rebuild + publish the UI and roll out the API
 ./gradlew deploy -Pargs="baseball" -Papps=baseball           # also accepted: baseball-tracker
-./gradlew deploy -Pargs="lemmy stock" -Papps=lemmy,stock
+./gradlew deploy -Pargs="lemmy sloan" -Papps=lemmy,sloan
 ./gradlew deploy -Pargs="remote times-up" -Papps=times-up
 ./gradlew deploy -Pargs="build-only lemmy" -Papps=lemmy
 ```

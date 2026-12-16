@@ -21,7 +21,7 @@ One job per screen: sign-in and enrolment forms for an identity
 service every other app trusts. Calm, dark, single-accent. The form is
 the page; there is no marketing surface to decorate. Nothing here may
 look like a product pitch, because this page is borrowed trust for
-`times-up`, `stock-game`, and the rest of the gateway.
+`times-up`, `sloan`, and the rest of the gateway.
 
 ## Token roles
 

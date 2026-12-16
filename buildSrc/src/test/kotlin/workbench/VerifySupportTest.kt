@@ -296,16 +296,16 @@ class ScopedSpecsTest {
     @Test
     fun sharedTsconfigChangeChecksItsWorkspace() {
         val root = tempDir()
-        val stock = java.io.File(root, "apps/stock-game")
+        val stock = java.io.File(root, "apps/sloan")
         stock.mkdirs()
-        java.io.File(stock, "package.json").writeText("{\"name\":\"stock-game\"}")
+        java.io.File(stock, "package.json").writeText("{\"name\":\"sloan\"}")
         val entries = workspaceTypechecks(root, listOf(java.io.File(stock, "tsconfig.base.json")))
         assertEquals(
             listOf(
                 VerifyCheck(
-                    "tsc[stock-game]",
+                    "tsc[sloan]",
                     "npm",
-                    listOf("npm", "run", "typecheck", "--workspace", "stock-game", "--if-present"),
+                    listOf("npm", "run", "typecheck", "--workspace", "sloan", "--if-present"),
                 ),
             ),
             entries,

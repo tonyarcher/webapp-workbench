@@ -62,7 +62,7 @@ val S3_SEED_KEYS: List<String> = listOf(
     "S3_REGION",
     "ASSETS_HOST",
     "TIMES_UP_API_BASE",
-    "STOCK_GAME_API_BASE",
+    "SLOAN_API_BASE",
     "FITNESS_API_BASE",
     "RADIO_API_BASE",
     "CALENDAR_SYNC_API_BASE",
@@ -185,8 +185,7 @@ fun Project.publishAppAssets(env: Map<String, String>, app: S3App) {
         val mcCreds = endpoint.isNotBlank() && mcAccess.isNotBlank() && mcSecret.isNotBlank()
         when (publishTool(System.getenv("PATH"), System.getProperty("os.name"), mcCreds)) {
             PublishTool.AWS -> {
-                // `aws s3 mb` is not idempotent: an existing bucket is "already
-                // owned", not an error worth failing the publish over.
+                // `aws s3 mb` is not idempotent; an owned bucket is not an error.
                 val (mbCode, mbOut) = runProcess(s3MakeBucketCommand(bucket, endpoint))
                 if (mbCode != 0 && !alreadyOwnsBucket(mbOut)) {
                     error("S3 bucket create failed: ${mbOut.trim()}")
@@ -240,7 +239,7 @@ private val S3_EXCLUDED_APPS: Set<String> = setOf("football", "user-web")
  */
 internal fun apiBaseEnvKey(appId: String): String? = when (appId) {
     "times-up" -> "TIMES_UP_API_BASE"
-    "stock-game" -> "STOCK_GAME_API_BASE"
+    "sloan" -> "SLOAN_API_BASE"
     "fitness" -> "FITNESS_API_BASE"
     "radio-station" -> "RADIO_API_BASE"
     "calendar-sync" -> "CALENDAR_SYNC_API_BASE"
@@ -250,7 +249,12 @@ internal fun apiBaseEnvKey(appId: String): String? = when (appId) {
 
 internal fun apiBaseFromEnv(appId: String, env: Map<String, String>): String {
     val key = apiBaseEnvKey(appId) ?: return ""
-    val legacy = if (appId == "times-up") env["PUBLIC_API_BASE"] else null
+    // Legacy keys: times-up PUBLIC_API_BASE; sloan pre-rename STOCK_GAME_API_BASE.
+    val legacy = when (appId) {
+        "times-up" -> env["PUBLIC_API_BASE"]
+        "sloan" -> env["STOCK_GAME_API_BASE"]
+        else -> null
+    }
     val value = expandEnv(env[key] ?: legacy.orEmpty(), env).trim()
     return if (appId == "times-up") value.replace("/rss-reader/api", "/times-up/api") else value
 }
@@ -266,7 +270,7 @@ internal fun apiBaseFromEnv(appId: String, env: Map<String, String>): String {
  * `connect-src` for an app that never calls the identity service.
  */
 internal fun identityBaseEnvKey(appId: String): String? = when (appId) {
-    "times-up", "stock-game", "calendar-sync", "eightball" -> "OAUTH_PUBLIC_BASE"
+    "times-up", "sloan", "calendar-sync", "eightball" -> "OAUTH_PUBLIC_BASE"
     else -> null
 }
 
@@ -352,8 +356,7 @@ internal fun proxyLocation(
 fun assetServerBlock(apps: List<S3App>, env: Map<String, String>, tls: Boolean, redirect: Boolean): String {
     val host = env["ASSETS_HOST"]?.trim().orEmpty()
     val bucket = env["S3_BUCKET"]?.trim().orEmpty()
-    // The asset origin needs a store to front. Without a bucket there is nothing
-    // to serve, and a half-configured block would rewrite to the wrong key.
+    // No bucket, no asset origin: a half-configured block would rewrite to the wrong key.
     if (host.isEmpty() || bucket.isEmpty()) return ""
     val lines = mutableListOf(
         "",
@@ -488,8 +491,7 @@ internal fun appendAppLocations(lines: MutableList<String>, apps: List<S3App>, e
             )
         }
         if (app.icons.isNotEmpty()) {
-            // Icon names carry dots, which the nginx regex must read as literal:
-            // escape each before joining the alternation.
+            // Icon dots are regex-literal targets: escape before joining.
             val iconPattern = app.icons.joinToString("|") { it.replace(".", "\\.") }
             lines.addAll(
                 proxyLocation(

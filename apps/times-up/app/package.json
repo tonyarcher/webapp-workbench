@@ -15,8 +15,8 @@
     "dependencies": {
         "gateway-umbrella": "*",
         "@tanstack/history": "1.162.5",
-        "@tanstack/query-core": "^5.108.6",
-        "@tanstack/virtual-core": "^3.19.17",
+        "@tanstack/query-core": "^5.108.7",
+        "@tanstack/virtual-core": "^3.21.0",
         "idb": "^8.0.4",
         "linkedom": "^0.18.15",
         "lit": "^3.3.3",
@@ -24,16 +24,16 @@
     },
     "devDependencies": {
         "@esm-bundle/chai": "^4.3.4-fix.0",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@web/dev-server-esbuild": "^2.0.1",
         "@web/test-runner": "^1.0.1",
         "@web/test-runner-playwright": "^1.0.2",
         "@xmldom/xmldom": "^0.9.12",
         "fake-indexeddb": "^6.2.9",
-        "tsx": "^4.23.15",
+        "tsx": "^4.23.16",
         "typescript": "7.0.2",
-        "vite": "^8.4.1",
+        "vite": "^8.4.4",
         "@axe-core/playwright": "^4.14.1",
-        "@playwright/test": "^1.65.2"
+        "@playwright/test": "^1.66.0"
     }
 }

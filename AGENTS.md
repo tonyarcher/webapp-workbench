@@ -16,7 +16,7 @@ here, and do not restate a count. Put those where they are derived — `apps.jso
 is only knowable by reading the code, say where to read it instead of copying it.
 
 Two things are exempt, because they are decisions rather than listings: naming a
-convention that differs from the norm (stock-game's decorator-free Lit), and stating a
+convention that differs from the norm (sloan's decorator-free Lit), and stating a
 prohibition with its reason. Named gotchas and "do not do X because Y" warnings are the
 reason this file exists. Keep them.
 
@@ -25,7 +25,7 @@ Prefer a rule that generalizes over an example that needs updating.
 ## Project
 
 npm-workspaces monorepo of small TypeScript web apps plus Kotlin APIs.
-Most apps are Vite + Lit custom elements (no UI framework). Stock-game is the
+Most apps are Vite + Lit custom elements (no UI framework). Sloan is the
 exception: plain Vite static SPA with decorator-free Lit.
 Shared code lives under `apps/` too, beside whatever serves it. JVM APIs are
 Gradle / Kotlin, not Node.
@@ -134,7 +134,7 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
 ## App module vs shared module
 
 Default to an **app-local module**. A Lit custom element is an implementation detail, not a
-sharing strategy. `apps/*/src/web-components/` and stock-game `app/src/components/` are that
+sharing strategy. `apps/*/src/web-components/` and sloan `app/src/components/` are that
 app’s UI — screens, shells, dialogs, lists — not a staging area for shared code.
 
 Give a module its own directory **outside** the app only when **both** are true:
@@ -158,7 +158,7 @@ Existing split:
 - `apps/user/client` — the OIDC/session client, beside the identity service that defines the
   protocol. Two or more apps authenticate with it. Source-only; it exports `src/index.ts`
   and has no build step.
-- `apps/stock-game/shared/` — contract for that app’s client/server, not a monorepo library.
+- `apps/sloan/shared/` — contract for that app’s client/server, not a monorepo library.
 
 `packages/` and `libs/` are both gone. Every single-consumer package was folded into its app, and
 the genuinely shared ones sit under `apps/` beside what they serve: scorebook and scoreboard
@@ -181,7 +181,7 @@ an app runtime or a workspace dependency.
 
 ## Shared conventions (Vite + Lit)
 
-Applies to Vite + Lit apps and the `web-components` Lit package. Stock-game
+Applies to Vite + Lit apps and the `web-components` Lit package. Sloan
 documents its own exceptions (decorator-free Lit, “no comments unless asked”).
 `vertical-scroll-component` is vanilla DOM, so the Lit rules do not apply to it.
 Pure `*-core` packages follow TypeScript, formatting, comments, and workflow
@@ -214,7 +214,7 @@ precedent.
 
 ### TypeScript
 
-- Strict on the set in `apps/stock-game/tsconfig.base.json`. Keep every workspace tsconfig on that set.
+- Strict on the set in `apps/sloan/tsconfig.base.json`. Keep every workspace tsconfig on that set.
 - TypeScript version pins live in the workspace `package.json` files. Root `ttsc` and `vite-plugin-dts` are
   verified against that line (`npx ttsc --version`, full `npm run build`).
 - Erasable-only syntax: no enums, namespaces, or parameter properties. Declare fields
@@ -256,7 +256,7 @@ precedent.
 
 ### Lit
 
-- `@customElement('prefix-name')`, `@property()` for public API, `@property({attribute: false})` for object/boolean props, `@state() private` for internal state. Two apps depart from the decorator: stock-game is decorator-free throughout, and baseball's app shells register with `customElements.define` rather than `@customElement` — both work, and the app's own `AGENTS.md` says which to use. Check it before adding one. A plain field is not reactive - anything the template reads must be `@state()` or a property. Drop `private` (keep `@state()` on reactive fields) only for members shared with sibling modules through a host interface - Lit reactivity requires the declarations to stay on the element, and `noUnusedLocals` flags class-unread privates.
+- `@customElement('prefix-name')`, `@property()` for public API, `@property({attribute: false})` for object/boolean props, `@state() private` for internal state. Two apps depart from the decorator: sloan is decorator-free throughout, and baseball's app shells register with `customElements.define` rather than `@customElement` — both work, and the app's own `AGENTS.md` says which to use. Check it before adding one. A plain field is not reactive - anything the template reads must be `@state()` or a property. Drop `private` (keep `@state()` on reactive fields) only for members shared with sibling modules through a host interface - Lit reactivity requires the declarations to stay on the element, and `noUnusedLocals` flags class-unread privates.
 - `static override styles = unsafeCSS(styles)` with `import styles from './x.css?inline'`.
 - Private fields after decorators, typed explicitly.
 - Lifecycle: `willUpdate` for prop changes, `updated` for DOM side effects, `connectedCallback` / `disconnectedCallback` for listeners (always remove on disconnect). Abort in-flight timers and loops on disconnect. Do not close over the app store from a helper that can outlive the element.
@@ -446,7 +446,7 @@ User-wide rules apply (never commit/push `.env`; examples only in git). This rep
 
 - Root `.gitignore` already drops `.env` and `.env.*` and keeps `!.env.example`. Do not weaken that.
 - **Deploy secrets:** `deploy/.env` copied from `deploy/.env.example` (Postgres). Compose reads it at run; it must never land in an image layer.
-- **Stock-game app** needs no env file; provider config lives on `stock-game-api`.
+- **Sloan app** needs no env file; provider config lives on `sloan-api`.
 - **Calendar OAuth** stays in the browser (localStorage), not in `.env`.
 - `APP_BASE_PATH` is public and baked at **host** Vite build (`gradle buildAll`) — not a secret, not a reason to commit `.env`.
 - Do not log tokens, secrets, or raw sample/PII payloads.

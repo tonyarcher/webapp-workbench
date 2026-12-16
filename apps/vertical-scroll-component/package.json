@@ -30,9 +30,9 @@
         "@web/dev-server-esbuild": "^2.0.1",
         "@web/test-runner": "^1.0.1",
         "@web/test-runner-playwright": "^1.0.2",
-        "tsx": "^4.23.15",
+        "tsx": "^4.23.16",
         "typescript": "7.0.2",
-        "vite": "^8.4.1",
+        "vite": "^8.4.4",
         "vite-plugin-dts": "^5.1.2"
     }
 }

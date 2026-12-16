@@ -171,22 +171,22 @@ class S3SupportTest {
             swJs = true,
             icons = listOf("favicon.svg", "icons.svg"),
         )
-        // stock-game ships no PWA files, so it gets only assets plus a document.
-        val stockGame = S3App(
-            id = "stock-game",
-            basePath = "/stock-game/",
-            distDir = "apps/stock-game/app/dist",
+        // sloan ships no PWA files, so it gets only assets plus a document.
+        val sloan = S3App(
+            id = "sloan",
+            basePath = "/sloan/",
+            distDir = "apps/sloan/app/dist",
             apiBase = "",
         )
-        val block = assetServerBlock(listOf(baseball, stockGame), env, false, false)
+        val block = assetServerBlock(listOf(baseball, sloan), env, false, false)
         // One server block, two apps' location sets.
         assertTrue(block.contains("location ^~ /baseball/assets/"), block)
         assertTrue(block.contains("location = /baseball/manifest.json"), block)
         assertTrue(block.contains("location = /baseball/sw.js"), block)
         assertTrue(block.contains("rewrite ^/baseball/(.*)\$ /workbench-assets/apps/baseball/\$1 break;"), block)
-        assertTrue(block.contains("location ^~ /stock-game/assets/"), block)
-        assertTrue(block.contains("location = /stock-game/"), block)
-        // baseball is client-only, so it emits no connect-src; stock-game
+        assertTrue(block.contains("location ^~ /sloan/assets/"), block)
+        assertTrue(block.contains("location = /sloan/"), block)
+        // baseball is client-only, so it emits no connect-src; sloan
         // reaches its document origin ('self') for BASE_URL-relative calls and
         // its identity token endpoint, so it emits connect-src 'self' (with no
         // API origin named here).
@@ -255,7 +255,7 @@ class S3SupportTest {
             "S3_BUCKET" to "workbench-assets",
         )
         val apps = listOf(
-            S3App("stock-game", "/stock-game/", "apps/stock-game/app/dist", "https://api.example.com/stock-game/api"),
+            S3App("sloan", "/sloan/", "apps/sloan/app/dist", "https://api.example.com/sloan/api"),
             S3App("fitness", "/fitness/", "apps/fitness/dist", "https://api.example.com/fitness/api"),
             S3App(
                 "radio-station",
@@ -269,7 +269,7 @@ class S3SupportTest {
         // document-origin calls. A path-bearing source carries a trailing
         // slash, or CSP3 matches it exactly and blocks everything beneath it.
         assertTrue(
-            block.contains("connect-src https://api.example.com/stock-game/api/ 'self';"),
+            block.contains("connect-src https://api.example.com/sloan/api/ 'self';"),
             block,
         )
         assertTrue(
@@ -285,7 +285,7 @@ class S3SupportTest {
     @Test
     fun apiBaseEnvKeyMapsEachApiBackedApp() {
         assertEquals("TIMES_UP_API_BASE", apiBaseEnvKey("times-up"))
-        assertEquals("STOCK_GAME_API_BASE", apiBaseEnvKey("stock-game"))
+        assertEquals("SLOAN_API_BASE", apiBaseEnvKey("sloan"))
         assertEquals("FITNESS_API_BASE", apiBaseEnvKey("fitness"))
         assertEquals("RADIO_API_BASE", apiBaseEnvKey("radio-station"))
         assertEquals("CALENDAR_SYNC_API_BASE", apiBaseEnvKey("calendar-sync"))

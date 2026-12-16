@@ -6,10 +6,10 @@
 #                /times-up/api/ (prefix stripped by the gateway).
 #   postgres   - shared Postgres instance; each app gets its own database.
 #                Data persists in the `pgdata` named volume across rebuilds.
-#   stock-game - nginx static, serves the Stock Game Vite SPA under /stock-game/
+#   sloan - nginx static, serves the Sloan Vite SPA under /sloan/
 #                (prefix stripped by the gateway; hash routes).
-#   stock-game-api - Kotlin JSON API (Spring Data JPA) for Stock Game under
-#                /stock-game/api/ (prefix stripped by the gateway). Postgres database `stock`.
+#   sloan-api - Kotlin JSON API (Spring Data JPA) for Sloan under
+#                /sloan/api/ (prefix stripped by the gateway). Postgres database `stock`.
 #   eightball - nginx static, serves the Lemmy feed under
 #                           /eightball/.
 #   clipstack - nginx static, serves Clipstack under /clipstack/.
@@ -57,7 +57,7 @@ services:
             - '443:443'
         depends_on:
             - times-up-api
-            - stock-game-api
+            - sloan-api
             - calendar-sync-api
             - radio-api
             - football
@@ -200,11 +200,11 @@ services:
         networks:
             - workbench
 
-    stock-game-api:
+    sloan-api:
         logging: *bounded-logs
         build:
             context: ..
-            dockerfile: deploy/stock-game-api/Dockerfile
+            dockerfile: deploy/sloan-api/Dockerfile
         # Must exceed the 20s graceful shutdown phase in
         # application-prod.yml, or compose SIGKILLs mid-request.
         stop_grace_period: 30s
@@ -484,7 +484,7 @@ services:
     # Grafana reads VictoriaLogs and signs in through user-api like every other
     # surface, so there is no second set of credentials.
     victoria-logs:
-        image: victoriametrics/victoria-logs:v1.54.0
+        image: victoriametrics/victoria-logs:v1.56.0
         # Pinned, not :latest -- a deploy must not silently change versions.
         command:
             - -storageDataPath=/vlogs

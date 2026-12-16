@@ -1,0 +1,14 @@
+import '../dashboard/sl-portfolio-chart';
+import '../portfolio/sl-holdings-table';
+import '../trade/sl-symbol-search';
+import '../orders/sl-trades-table';
+import '../orders/sl-orders-table';
+import '../trade/sl-trade-form';
+import '../settings/sl-settings-form';
+import '../settings/sl-settings-view';
+import '../orders/sl-orders-view';
+import '../portfolio/sl-portfolio-view';
+import '../trade/sl-trade-view';
+import '../dashboard/sl-dashboard-view';
+import 'gateway-umbrella';
+import './sl-app-shell';

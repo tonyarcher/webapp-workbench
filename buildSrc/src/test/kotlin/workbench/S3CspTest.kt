@@ -63,7 +63,7 @@ class S3CspTest {
             "baseball",
             "basketball",
             "times-up",
-            "stock-game",
+            "sloan",
             "calendar-sync",
             "fitness",
             "radio-station",

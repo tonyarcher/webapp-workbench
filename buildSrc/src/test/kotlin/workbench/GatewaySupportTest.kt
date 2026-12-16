@@ -9,7 +9,7 @@ class GatewaySupportTest {
     /** The catalog shape apps.json carries for the six deployed APIs. */
     private fun catalogSpecs(): Map<String, ApiRouteSpec> = linkedMapOf(
         "times-up-api" to ApiRouteSpec("/times-up/api/", readTimeout = "120s"),
-        "stock-game-api" to ApiRouteSpec("/stock-game/api/"),
+        "sloan-api" to ApiRouteSpec("/sloan/api/"),
         "calendar-sync-api" to ApiRouteSpec("/calendar-sync/api/"),
         "radio-api" to ApiRouteSpec("/radio-station/api/"),
         "fitness-api" to ApiRouteSpec("/fitness/api/"),
@@ -110,9 +110,9 @@ class GatewaySupportTest {
     fun apiRoutesTokenEmitsReadTimeoutOnlyWhereDeclared() {
         val blocks = apiRoutesToken(catalogSpecs()).split("\n\n")
         val rss = blocks.first { "times-up" in it }
-        val stock = blocks.first { "stock-game" in it }
+        val sloan = blocks.first { "sloan" in it }
         assertTrue("proxy_read_timeout 120s;" in rss, rss)
-        assertTrue("proxy_read_timeout" !in stock, stock)
+        assertTrue("proxy_read_timeout" !in sloan, sloan)
     }
 }
 

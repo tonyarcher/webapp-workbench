@@ -51,8 +51,8 @@ apps/fitness/api/build/
 apps/fitness/api/.kotlin/
 apps/times-up/api/build/
 apps/times-up/api/.kotlin/
-apps/stock-game/api/build/
-apps/stock-game/api/.kotlin/
+apps/sloan/api/build/
+apps/sloan/api/.kotlin/
 apps/radio-station/api/build/
 apps/radio-station/api/.kotlin/
 apps/calendar-sync/api/build/

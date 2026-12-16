@@ -31,7 +31,7 @@ internal val S3_PWA_FILES: Map<String, PwaFiles> = mapOf(
     "times-up" to PwaFiles("manifest.webmanifest", true, listOf("favicon.svg", "icon-192.png", "icon-512.png")),
     "baseball" to PwaFiles("manifest.json", true, listOf("favicon.svg", "icons.svg")),
     "basketball" to PwaFiles("manifest.json", true, listOf("favicon.svg")),
-    "stock-game" to PwaFiles(null, false, emptyList()),
+    "sloan" to PwaFiles(null, false, emptyList()),
     "eightball" to
         PwaFiles(
             "manifest.webmanifest",
@@ -65,7 +65,7 @@ private sealed interface CspPolicy {
         // `style="..."` attributes through setAttribute, which style-src
         // governs — virtualized list positioning (times-up, radio-station,
         // baseball), meter and progress widths (radio-station,
-        // calendar-sync), a trade-form hint (stock-game) — and four documents
+        // calendar-sync), a trade-form hint (sloan) — and four documents
         // carry an inline <style> background guard in index.html. A style-src
         // without it breaks that markup at load time; several apps shipped in
         // exactly that broken state before this default. Scripts stay 'self'.
@@ -110,12 +110,12 @@ private val S3_CSP: Map<String, CspPolicy> = mapOf(
         ),
         mediaSrc = listOf("https:", "data:"),
     ),
-    // stock-game, fitness and radio-station each reach their own API origin
-    // (STOCK_GAME_API_BASE / FITNESS_API_BASE / RADIO_API_BASE, joined at
+    // sloan, fitness and radio-station each reach their own API origin
+    // (SLOAN_API_BASE / FITNESS_API_BASE / RADIO_API_BASE, joined at
     // render time) plus the document origin ('self'), which is where their
-    // BASE_URL-relative calls and stock-game's identity token endpoint land
+    // BASE_URL-relative calls and sloan's identity token endpoint land
     // until their clients read the rendered config block.
-    "stock-game" to CspPolicy.Emit(connectSrc = listOf("'self'")),
+    "sloan" to CspPolicy.Emit(connectSrc = listOf("'self'")),
     "fitness" to CspPolicy.Emit(connectSrc = listOf("'self'")),
     "radio-station" to CspPolicy.Emit(connectSrc = listOf("'self'")),
     // calendar-sync reaches its own API origin and the identity base (both

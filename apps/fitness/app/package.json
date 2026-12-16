@@ -17,11 +17,11 @@
         "uplot": "^1.6.32"
     },
     "devDependencies": {
-        "@types/node": "^26.6.11",
-        "tsx": "^4.23.15",
+        "@types/node": "^26.6.12",
+        "tsx": "^4.23.16",
         "typescript": "7.0.2",
-        "vite": "^8.4.1",
+        "vite": "^8.4.4",
         "@axe-core/playwright": "^4.14.1",
-        "@playwright/test": "^1.65.2"
+        "@playwright/test": "^1.66.0"
     }
 }

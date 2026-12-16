@@ -45,7 +45,7 @@ quota only when `AI_PROVIDER=decision` with a key, and falls back to exact
 matches on any model failure. The backend applies the same `https`-only key
 rule as radio. Never persists events. `src/core` stays pure.
 
-## Phase 2 — done: fitness and stock-game
+## Phase 2 — done: fitness and sloan
 
 ### Fitness import check (`apps/fitness/api`) — done
 
@@ -58,7 +58,7 @@ validates shape and metric first, consumes quota only when `AI_PROVIDER=decision
 with a key, falls back to code verdicts on any model failure, and never persists
 anything. Never logs payloads.
 
-### Stock-game order intent (`apps/stock-game/api`) — done
+### Sloan order intent (`apps/sloan/api`) — done
 
 Same `ai` package plus per-user `ai_quota` table (`V3__ai_quota.sql`).
 `OrderParseProvider` asks intent (noul) plus side (`buy`, `sell`, `unknown`)

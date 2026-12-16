@@ -14,14 +14,14 @@
         "fitness-api": "apps/fitness/api/build/libs/fitness-api-0.1.0.jar",
         "silo-api": "apps/silo/api/build/libs/silo-api-0.1.0.jar",
         "times-up-api": "apps/times-up/api/build/libs/times-up-api-0.1.0.jar",
-        "stock-game-api": "apps/stock-game/api/build/libs/stock-game-api-0.1.0.jar",
+        "sloan-api": "apps/sloan/api/build/libs/sloan-api-0.1.0.jar",
         "radio-api": "apps/radio-station/api/build/libs/radio-api-0.1.0.jar",
         "calendar-sync-api": "apps/calendar-sync/api/build/libs/calendar-sync-api-0.1.0.jar",
         "eightball-api": "apps/eightball/api/build/libs/eightball-api-0.1.0.jar"
     },
     "apiRoutes": {
         "times-up-api": { "path": "/times-up/api/", "readTimeout": "120s" },
-        "stock-game-api": { "path": "/stock-game/api/" },
+        "sloan-api": { "path": "/sloan/api/" },
         "calendar-sync-api": { "path": "/calendar-sync/api/" },
         "radio-api": { "path": "/radio-station/api/" },
         "fitness-api": { "path": "/fitness/api/" },
@@ -55,19 +55,19 @@
             "aliases": ["apps/times-up/api"]
         },
         {
-            "id": "stock-game",
-            "label": "Stock Game",
-            "workspaces": ["gateway-umbrella", "user-client", "@stock-game/app"],
-            "services": ["stock-game"],
+            "id": "sloan",
+            "label": "Sloan",
+            "workspaces": ["gateway-umbrella", "user-client", "@sloan/app"],
+            "services": ["sloan"],
             "containerless": true,
-            "basePath": "/stock-game/",
-            "aliases": ["stock", "@stock-game/app", "apps/stock-game", "apps/stock-game/app"]
+            "basePath": "/sloan/",
+            "aliases": ["@sloan/app", "apps/sloan", "apps/sloan/app"]
         },
         {
-            "id": "stock-game-api",
-            "workspaces": ["stock-game-api"],
-            "services": ["stock-game-api"],
-            "aliases": ["apps/stock-game/api"]
+            "id": "sloan-api",
+            "workspaces": ["sloan-api"],
+            "services": ["sloan-api"],
+            "aliases": ["apps/sloan/api"]
         },
         {
             "id": "eightball",

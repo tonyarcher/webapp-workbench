@@ -52,7 +52,7 @@ ROUTES = [
     "/auth/",
     "/times-up/",
     "/fitness/",
-    "/stock-game/",
+    "/sloan/",
     "/radio-station/",
     "/basketball/",
     "/football/",
@@ -68,7 +68,7 @@ APIS = [
     "user-api",
     "times-up-api",
     "fitness-api",
-    "stock-game-api",
+    "sloan-api",
     "radio-api",
     "calendar-sync-api",
 ]

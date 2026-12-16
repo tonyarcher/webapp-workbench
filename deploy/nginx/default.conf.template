@@ -8,8 +8,8 @@
 #   (static nginx apps). `/user-api/` is the identity API (prefix stripped).
 #   `/git/` is Gitea git + wiki (prefix stripped; ROOT_URL carries the public subpath).
 #   `/tiktok-scroll/` 301s to `/clipstack/`.
-# - `/stock-game/` proxies to the static Stock Game SPA with the prefix stripped,
-#   like the other static apps. `/stock-game/api/` is the stock-game-api
+# - `/sloan/` proxies to the static Sloan SPA with the prefix stripped,
+#   like the other static apps. `/sloan/api/` is the sloan-api
 #   (prefix stripped).
 #   Each service listens on port 3000 and is resolved at runtime via Docker
 #   DNS (resolver + variable proxy_pass) so the gateway recovers after a
