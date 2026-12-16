@@ -18,6 +18,7 @@
     },
     "scripts": {
         "build": "vite build",
+        "typecheck": "tsc --noEmit",
         "test": "npm run test:unit && npm run test:dom",
         "test:unit": "tsx scripts/smoke.ts",
         "test:dom": "wtr --coverage",

@@ -207,7 +207,7 @@ describe('vsc-media-video playback integration', () => {
         await settle();
         expect(element.embedOptions(), 'auto-advance disables embed loop').to.deep.equal({ loop: false });
 
-        const seekInput = { value: '7' } as HTMLInputElement;
+        const seekInput = { value: String(SEEK_POSITION_SECONDS) } as HTMLInputElement;
         element.onSeekCommit({ target: seekInput, stopPropagation() {} } as unknown as Event);
         expect(element.embedTime).to.equal(SEEK_POSITION_SECONDS);
         expect(element.seeking).to.equal(false);

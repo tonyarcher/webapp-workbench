@@ -1,7 +1,7 @@
 import type { ScrollMediaVideo } from '../media-video';
 import { embedProviderForUrl } from '../../embeds';
 import { syncCommands } from '../embed-playback';
-import type { EmbedCommand } from '../embeds/types';
+import type { EmbedCommand } from '../../embeds/types';
 
 const VIDEO_CHROME_PX = 280;
 

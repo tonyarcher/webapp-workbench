@@ -39,7 +39,6 @@ import type { EmbedCommand } from '../embeds/types';
 import { getSoundOn } from '../util/sound';
 import type { ScrollItem } from '../types';
 import styles from './media-video.css?inline';
-
 export class ScrollMediaVideo extends VscElement {
     static override styles = styles;
 
@@ -179,6 +178,7 @@ export class ScrollMediaVideo extends VscElement {
     }
 
     override disconnectedCallback(): void {
+        super.disconnectedCallback();
         disconnected(this);
     }
 

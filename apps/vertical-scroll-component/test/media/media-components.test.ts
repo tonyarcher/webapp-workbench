@@ -171,9 +171,13 @@ describe('vsc-media-text', () => {
         document.body.appendChild(el);
         await settle();
 
-        const labels = Array.from(el.shadowRoot.querySelectorAll('.poll-label')).map((node) => node.textContent);
+        const labels = Array.from<Element>(el.shadowRoot.querySelectorAll('.poll-label')).map(
+            (node) => node.textContent,
+        );
         expect(labels).to.deep.equal(['✓ Cats', 'Dogs']);
-        const values = Array.from(el.shadowRoot.querySelectorAll('.poll-value')).map((node) => node.textContent);
+        const values = Array.from<Element>(el.shadowRoot.querySelectorAll('.poll-value')).map(
+            (node) => node.textContent,
+        );
         expect(values).to.deep.equal(['75%', '25%']);
         expect(el.shadowRoot.querySelector('.poll-total')?.textContent).to.equal('4 votes');
         el.remove();
