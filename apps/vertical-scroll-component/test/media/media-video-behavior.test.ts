@@ -5,6 +5,11 @@ import { item, settle } from '../core/helpers';
 
 const EMBED_TIME_LOW = 5;
 const EMBED_TIME_HIGH = 8;
+const MINUTE_AND_FIVE_SECONDS = 65;
+const TEN_MINUTES_IN_SECONDS = 600;
+const SEEK_POSITION_SECONDS = 7;
+const THIRD_ITEM_ID = 3;
+const FOURTH_ITEM_ID = 4;
 
 const YOUTUBE_URL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 
@@ -154,8 +159,135 @@ describe('vsc-media-video playback integration', () => {
         element.remove();
     });
 
+    it('formats seek times and ignores play toggles while inactive', async () => {
+        const element = await mountEmbed();
+        expect(element.formatTime(-1)).to.equal('0:00');
+        expect(element.formatTime(Number.NaN)).to.equal('0:00');
+        expect(element.formatTime(0)).to.equal('0:00');
+        expect(element.formatTime(MINUTE_AND_FIVE_SECONDS)).to.equal('1:05');
+        expect(element.formatTime(TEN_MINUTES_IN_SECONDS)).to.equal('10:00');
+
+        element.active = false;
+        await settle();
+        element.togglePlay();
+        await settle();
+        expect(element.playing, 'inactive toggle does not play').to.equal(false);
+        element.remove();
+    });
+
+    it('waits for the next candidate on native error and frames embeds by provider', async () => {
+        const element = await mountEmbed('https://www.tiktok.com/@user/video/1234567890');
+        expect(element.embedFrameClass()).to.equal(' portrait');
+        element.item = item(THIRD_ITEM_ID, { title: 'YT', videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+        await settle();
+        expect(element.embedFrameClass(), 'youtube has no portrait framing').to.equal('');
+
+        element.candidates = ['https://example.com/a.mp4', 'https://example.com/b.mp4'];
+        element.onVideoError();
+        expect(element.candidates).to.deep.equal(['https://example.com/b.mp4']);
+        expect(element.src).to.equal('https://example.com/b.mp4');
+        element.remove();
+    });
+
+    it('marks the embed ready from a ready message', async () => {
+        const element = await mountEmbed();
+        element.embedReady = false;
+        element.handleParsedMessage({ type: 'ready' });
+        await settle();
+        expect(element.embedReady).to.equal(true);
+        expect(element.handleParsedMessage(null)).to.equal(false);
+        element.onEmbedMessage({ source: null, data: {} } as unknown as MessageEvent);
+        element.remove();
+    });
+
+    it('commits seeks, toggles native playback, and reflects auto-advance looping', async () => {
+        const element = await mountEmbed('https://www.tiktok.com/@user/video/1234567890');
+        expect(element.embedOptions()).to.deep.equal({ loop: true });
+        element.autoAdvance = true;
+        await settle();
+        expect(element.embedOptions(), 'auto-advance disables embed loop').to.deep.equal({ loop: false });
+
+        const seekInput = { value: '7' } as HTMLInputElement;
+        element.onSeekCommit({ target: seekInput, stopPropagation() {} } as unknown as Event);
+        expect(element.embedTime).to.equal(SEEK_POSITION_SECONDS);
+        expect(element.seeking).to.equal(false);
+
+        element.item = item(FOURTH_ITEM_ID, { title: 'Native', videoUrl: 'https://example.com/v.mp4' });
+        element.onVideoError = () => {};
+        await settle();
+        const video = element.shadowRoot.querySelector('video') as HTMLVideoElement;
+        Object.defineProperty(video, 'paused', { value: true });
+        element._userPaused = true;
+        element.togglePlay();
+        expect(element._userPaused, 'native tap-to-play clears the pause').to.equal(false);
+        element.remove();
+    });
+
+    it('covers embed dispatch, same-source, and no-command-player branches', async () => {
+        const element = await mountEmbed('https://www.instagram.com/reel/ABC12345/');
+        element.togglePlay();
+        await settle();
+        expect(element.playing, 'instagram embed has no command player to toggle').to.equal(false);
+        expect(element.embedSource()).to.equal('https://www.instagram.com/reel/ABC12345/');
+        expect(element.isSameEmbed(undefined, false, null)).to.equal(false);
+        element.remove();
+
+        const tiktok = await mountEmbed('https://www.tiktok.com/@user/video/1234567890');
+        const frame = tiktok.shadowRoot.querySelector('iframe') as HTMLIFrameElement;
+        tiktok.onIframeRef(frame);
+        const stage = tiktok.shadowRoot.querySelector('.media-stage') as HTMLElement;
+        tiktok.onStageRef(stage);
+        tiktok.onStageRef(stage);
+        tiktok.embedReady = false;
+        tiktok.onEmbedMessage({
+            source: frame.contentWindow,
+            data: { 'x-tiktok-player': true, type: 'onPlayerReady' },
+        } as unknown as MessageEvent);
+        await settle();
+        expect(tiktok.embedReady, 'player-ready message via dispatch').to.equal(true);
+        tiktok.remove();
+    });
+
+    it('emits playback-ended when embed time reaches the end under auto-advance', async () => {
+        const element = await mountEmbed();
+        element.autoAdvance = true;
+        await settle();
+        let ended = 0;
+        element.addEventListener('playback-ended', () => ended++);
+        element.handleParsedMessage({ type: 'time', currentTime: 9.99, duration: 10 });
+        await settle();
+        expect(ended, 'time-at-end advances under auto-advance').to.equal(1);
+        element.sendCommands(['play']);
+        element.remove();
+    });
+
+    it('ignores embed messages from other sources', async () => {
+        const element = await mountEmbed();
+        element.embedReady = false;
+        element.onEmbedMessage({
+            source: window,
+            data: { 'x-tiktok-player': true, type: 'onPlayerReady' },
+        } as unknown as MessageEvent);
+        await settle();
+        expect(element.embedReady, 'foreign message does not mark ready').to.equal(false);
+        element.remove();
+    });
+
+    it('does not latch a user pause from a pre-playback paused message', async () => {
+        const element = await mountEmbed();
+        element.handleParsedMessage({ type: 'paused' });
+        await settle();
+        expect(element._userPaused, 'buffering pause before first play is not a user pause').to.equal(false);
+        expect(element.playing).to.equal(false);
+        element.remove();
+    });
+
     it('marks a native control-bar pause as a user pause', async () => {
         const element = document.createElement('vsc-media-video') as any;
+        // A pending play() keeps the load from firing a racing pause event
+        // on this unloadable source, which would latch _userPaused early.
+        const originalPlay = HTMLVideoElement.prototype.play;
+        HTMLVideoElement.prototype.play = () => new Promise(() => {});
         element.item = item(2, { title: 'Native', videoUrl: 'https://example.com/v.mp4' });
         element.active = true;
         element.onVideoError = () => {};
@@ -171,6 +303,7 @@ describe('vsc-media-video playback integration', () => {
         video.dispatchEvent(new Event('pause'));
         await settle();
         expect(element._userPaused, 'control-bar pause sticks').to.equal(true);
+        HTMLVideoElement.prototype.play = originalPlay;
 
         setSoundOn(true);
         await settle();
