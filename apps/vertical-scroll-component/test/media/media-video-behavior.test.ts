@@ -105,6 +105,80 @@ describe('vsc-media-video playback integration', () => {
         element.remove();
     });
 
+    it('does not auto-unpause when playback syncs after a user pause', async () => {
+        const element = await mountEmbed('https://www.tiktok.com/@user/video/1234567890');
+        element.embedReady = true;
+        element.handleParsedMessage({ type: 'playing' });
+        await settle();
+        expect(element.playing, 'playing before pause').to.equal(true);
+
+        element.togglePlay();
+        await settle();
+        expect(element.playing, 'paused after tap').to.equal(false);
+
+        // Sound-preference changes, player-ready, and load events all call
+        // syncEmbedPlayback(); none of them may restart a paused clip, and
+        // the pause must reach the player, not just the local state.
+        const sent: string[] = [];
+        const originalSend = element.sendCommands.bind(element);
+        element.sendCommands = (commands: readonly string[]) => {
+            sent.push(...commands);
+            originalSend(commands);
+        };
+        element.syncEmbedPlayback();
+        await settle();
+        expect(element.playing, 'still paused after sync').to.equal(false);
+        expect(sent, 'sync sends pause, never play').to.deep.equal(['pause']);
+
+        sent.length = 0;
+        element.handleParsedMessage({ type: 'playing' });
+        await settle();
+        expect(element.playing, 'loop restart does not unpause').to.equal(false);
+        expect(sent, 'playing guard sends pause').to.deep.equal(['pause']);
+
+        sent.length = 0;
+        setSoundOn(true);
+        await settle();
+        expect(element.playing, 'still paused after sound change').to.equal(false);
+        expect(sent.length, 'sound sync sends pause').to.be.greaterThan(0);
+        expect(
+            sent.every((c) => c === 'pause'),
+            'sound sync never sends play',
+        ).to.equal(true);
+
+        element.active = false;
+        await settle();
+        element.active = true;
+        await settle();
+        expect(element.playing, 'reactivation plays again').to.equal(true);
+        element.remove();
+    });
+
+    it('marks a native control-bar pause as a user pause', async () => {
+        const element = document.createElement('vsc-media-video') as any;
+        element.item = item(2, { title: 'Native', videoUrl: 'https://example.com/v.mp4' });
+        element.active = true;
+        element.onVideoError = () => {};
+        document.body.appendChild(element);
+        await settle();
+        const video = element.shadowRoot.querySelector('video') as HTMLVideoElement;
+        expect(video, 'native video renders').to.exist;
+        expect(element._userPaused, 'attach alone is not a user pause').to.equal(false);
+
+        // A real control-bar pause fires 'pause' with paused already true;
+        // the test video is still loading, so shadow the getter first.
+        Object.defineProperty(video, 'paused', { value: true });
+        video.dispatchEvent(new Event('pause'));
+        await settle();
+        expect(element._userPaused, 'control-bar pause sticks').to.equal(true);
+
+        setSoundOn(true);
+        await settle();
+        expect(element._userPaused, 'sound change does not clear the pause').to.equal(true);
+        expect(element.playing, 'native clip stays paused').to.equal(false);
+        element.remove();
+    });
+
     it('shows a native fallback on error and recovers on retry', async function () {
         const element = document.createElement('vsc-media-video') as any;
         element.item = item(2, {

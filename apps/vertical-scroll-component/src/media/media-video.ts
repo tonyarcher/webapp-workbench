@@ -28,6 +28,8 @@ export class ScrollMediaVideo extends VscElement {
     public _candidates: string[] = [];
     public _resolveFailed = false;
     public _playing = false;
+    public _userPaused = false;
+    public _programmaticPause = false;
     public _embedTime = 0;
     public _embedDuration = 0;
 
@@ -61,7 +63,10 @@ export class ScrollMediaVideo extends VscElement {
         if (this._active === next) return;
         const old = this._active;
         this._active = next;
-        if (next) this._activated = true;
+        if (next) {
+            this._activated = true;
+            this._userPaused = false;
+        }
         this.invalidate('active', old);
     }
 
@@ -176,14 +181,21 @@ export class ScrollMediaVideo extends VscElement {
             if (!win || !provider?.commandPlayer) return;
             if (this._playing) {
                 provider.commandPlayer(win, 'pause');
+                this._userPaused = true;
                 this.setPlaying(false);
             } else {
                 provider.commandPlayer(win, 'play');
+                this._userPaused = false;
                 this.setPlaying(true);
             }
         } else if (this.video) {
-            if (this.video.paused) void this.video.play().catch(() => {});
-            else this.video.pause();
+            if (this.video.paused) {
+                this._userPaused = false;
+                void this.video.play().catch(() => {});
+            } else {
+                this._userPaused = true;
+                this.pauseVideo();
+            }
         }
     }
 
@@ -242,6 +254,7 @@ export class ScrollMediaVideo extends VscElement {
         this.resolveFailed = false;
         this.embedReady = false;
         this._activated = this._active;
+        this._userPaused = false;
         this.playing = false;
         this.embedTime = 0;
         this.embedDuration = 0;
@@ -275,10 +288,10 @@ export class ScrollMediaVideo extends VscElement {
     protected override updated(changed: ReadonlyMap<string, unknown>): void {
         if (!this.isConnected) return;
         if (changed.has('active') || changed.has('src') || changed.has('soundOn')) {
-            if (this._active) {
+            if (this._active && !this._userPaused) {
                 void this.video?.play().catch(() => {});
             } else {
-                this.video?.pause();
+                this.pauseVideo();
             }
             this.syncEmbedPlayback();
         }
@@ -317,6 +330,13 @@ export class ScrollMediaVideo extends VscElement {
         this.applyEmbedScale();
     }
 
+    /** Pause without marking it as a user pause: the sync listener clears the sentinel. */
+    private pauseVideo(): void {
+        if (!this.video) return;
+        this._programmaticPause = true;
+        this.video.pause();
+    }
+
     public onVideoRef(video: HTMLVideoElement | null): void {
         if (this.video && this.videoSync) {
             this.video.removeEventListener('play', this.videoSync);
@@ -326,19 +346,24 @@ export class ScrollMediaVideo extends VscElement {
         this.videoSync = null;
         if (video) {
             video.muted = !this._soundOn;
-            const sync = (): void => {
+            const applyState = (fromEvent: boolean): void => {
                 if (!this.isConnected) return;
                 if (!video.paused) {
                     this.sawPlaybackProgress = true;
                     this.auto.clearUnavailableTimer();
+                    this._userPaused = false;
+                } else if (fromEvent && !this._programmaticPause) {
+                    this._userPaused = true;
                 }
+                this._programmaticPause = false;
                 this.setPlaying(!video.paused);
             };
+            const sync = (): void => applyState(true);
             this.videoSync = sync;
             video.addEventListener('play', sync);
             video.addEventListener('pause', sync);
-            sync();
-            if (this._active && this.isConnected) void video.play().catch(() => {});
+            applyState(false);
+            if (this._active && this.isConnected && !this._userPaused) void video.play().catch(() => {});
         }
     }
 
@@ -373,10 +398,18 @@ export class ScrollMediaVideo extends VscElement {
         if (parsed.type === 'playing') {
             this.sawPlaybackProgress = true;
             this.auto.clearUnavailableTimer();
+            if (this._userPaused) {
+                this.sendCommands(['pause']);
+                this.setPlaying(false);
+                return true;
+            }
             this.setPlaying(true);
             if (this._active) this.sendCommands(playedCommands(this._soundOn));
         }
-        if (parsed.type === 'paused') this.setPlaying(false);
+        if (parsed.type === 'paused') {
+            if (this.sawPlaybackProgress) this._userPaused = true;
+            this.setPlaying(false);
+        }
         if (parsed.type === 'ended') {
             this.setPlaying(false);
             this.auto.emitEnded();
@@ -422,6 +455,11 @@ export class ScrollMediaVideo extends VscElement {
     public syncEmbedPlayback(): void {
         const provider = embedProviderForUrl(this.embedSource());
         if (!this.iframe?.contentWindow || !provider?.commandPlayer || !this.embedReady) return;
+        if (this._active && this._userPaused) {
+            this.sendCommands(['pause']);
+            this.setPlaying(false);
+            return;
+        }
         this.sendCommands(syncCommands(this._active, this._soundOn));
         this.setPlaying(this._active);
     }
@@ -488,7 +526,7 @@ export class ScrollMediaVideo extends VscElement {
         const video = this.video;
         if (video) {
             video.muted = !next;
-            if (next && this._active) void video.play().catch(() => {});
+            if (next && this._active && !this._userPaused) void video.play().catch(() => {});
         }
         const win = this.iframe?.contentWindow;
         const provider = embedProviderForUrl(this.embedSource());
