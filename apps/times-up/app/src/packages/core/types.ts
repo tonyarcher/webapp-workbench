@@ -38,8 +38,7 @@ export interface Feed {
 }
 
 export type SnapshotSource =
-    | { kind: 'saved'; articleId: string }
-    | { kind: 'board'; boardId: string; articleId: string };
+    { kind: 'saved'; articleId: string } | { kind: 'board'; boardId: string; articleId: string };
 
 export interface Article {
     id: string;
