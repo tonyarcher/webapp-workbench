@@ -27,16 +27,11 @@ look like a product pitch, because this page is borrowed trust for
 
 Names only. Values are in `src/styles/global.css`.
 
-- Surface: `--bg`, `--surface`, `--border` — page, form panel,
-  hairline. `--surface-hover` is declared but not yet consumed by any
-  component; treat it as reserved for hover states.
+- Surface: `--bg`, `--surface`, `--border` — page, form panel, hairline.
 - Text: `--text`, `--text-soft` — primary and secondary copy.
-  `--text-dim` is declared but not yet consumed; reserved for
-  tertiary copy.
 - Accent: `--accent` with `--accent-soft` — the single brand accent
-  and its tinted fill. `--on-accent` (text on the accent) is declared
-  but not yet consumed; when a filled accent button lands, its label
-  colour is `--on-accent`, not a new value.
+  and its tinted fill. There is no filled-accent button style and no
+  on-accent token; buttons are soft-fill with accent text.
 - Error: `--danger` — form errors and destructive state only.
 - Type: the body font stack and `color-scheme` are set in
   `src/styles/global.css`.

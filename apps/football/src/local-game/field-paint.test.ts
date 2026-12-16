@@ -114,6 +114,15 @@ describe('paintFieldSvg', () => {
         expect(markup).not.toContain('class="ball idle"');
     });
 
+    it('paints team units and the line of scrimmage from team tokens', () => {
+        const markup = paint();
+        expect(markup).toContain('style="fill: var(--home); stroke: var(--home)"');
+        expect(markup).toContain('style="fill: var(--away); stroke: var(--away)"');
+        expect(markup).toContain('style="stroke: var(--home)"');
+        expect(markup).not.toContain('#8ab4f8');
+        expect(markup).not.toContain('#ffb74d');
+    });
+
     it('escapes end-zone names', () => {
         const markup = paint({ homeName: 'A&B <C>' });
         expect(markup).toContain('A&amp;B &lt;C&gt;');

@@ -28,9 +28,7 @@ Names only. Values are in `src/styles/global.css`.
 - Accent: `--accent` with `--accent-soft` and `--on-accent` —
   primary actions and chart series. Text on the accent uses
   `--on-accent`.
-- Danger: `--danger` — errors and destructive actions. `--danger-soft`
-  is its tinted fill and is declared but not yet consumed; reserved
-  for danger backgrounds.
+- Danger: `--danger` — errors and destructive actions.
 - Type: the body font stack and `color-scheme` are set in
   `src/styles/global.css`.
 
@@ -48,7 +46,7 @@ Names only. Values are in `src/styles/global.css`.
   the form surfaces; health payloads are never displayed raw
   (see `AGENTS.md`).
 
-Components consume the tokens above as they are wired in; the reserved ones noted above are not yet consumed. A component that needs a colour
+Components consume the tokens above. A component that needs a colour
 value not in `global.css` is a design change: add the token there first.
 
 ## Motion

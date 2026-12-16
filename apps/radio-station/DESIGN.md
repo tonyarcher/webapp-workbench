@@ -24,8 +24,7 @@ as the single loud element.
 Names only. Values are in `src/styles/global.css`.
 
 - Surface: `--bg`, `--surface`, `--border`, `--row-border` — page,
-  panels, structural and row hairlines. `--surface-hover` is declared
-  but not yet consumed; reserved for hover fills.
+  panels, structural and row hairlines.
 - Text: `--text`, `--text-soft`, `--text-dim`.
 - Accent: `--accent` with `--accent-soft` and `--on-accent` — the
   generated week and primary actions. Text on the accent uses
@@ -48,7 +47,7 @@ Names only. Values are in `src/styles/global.css`.
 - Toolbar (`src/web-components/toolbar/toolbar.css`): generate and
   weight controls. Flat against the lists.
 
-Components consume the tokens above as they are wired in; the reserved ones noted above are not yet consumed. A component that needs a colour
+Components consume the tokens above. A component that needs a colour
 value not in `global.css` is a design change: add the token there first.
 
 ## Motion

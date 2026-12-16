@@ -28,7 +28,6 @@ Names only. Values are in `src/styles/global.css`.
 - Accent: `--accent` with `--on-accent` — primary actions.
 - State: `--danger` (failed sync / errors), `--ok` (connected /
   succeeded). State colours carry meaning; do not decorate with them.
-- Elevation: `--shadow` is declared but not yet consumed; reserved.
 - Type: the body font stack and `color-scheme` are set in
   `src/styles/global.css`.
 
@@ -40,7 +39,7 @@ Names only. Values are in `src/styles/global.css`.
   sync progress in the accent.
 - App shell (`src/web-components/app-shell/app-shell.css`): page frame.
 
-Components consume the tokens above as they are wired in; the reserved ones noted above are not yet consumed. A component that needs a colour
+Components consume the tokens above. A component that needs a colour
 value not in `global.css` is a design change: add the token there first.
 
 ## Motion

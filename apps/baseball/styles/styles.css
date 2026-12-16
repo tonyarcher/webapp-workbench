@@ -6,8 +6,6 @@
 
 /* --- Design Tokens ----------------------------------------- */
 :root {
-    --bg-dark: #07080a;
-    --bg-surface: rgba(22, 26, 36, 0.7);
     --bg-card: rgba(30, 36, 50, 0.45);
     --border-color: rgba(229, 30, 43, 0.15);
     --border-active: rgba(229, 30, 43, 0.6);
@@ -24,7 +22,6 @@
        e2e/accessibility.spec.ts. */
     --accent-red-strong: #e02434;
     --accent-yellow: #ffcc00;
-    --accent-blue: #0073e6;
     --glass-blur: blur(12px);
     --scoreboard-bg: #0b0d13;
 }

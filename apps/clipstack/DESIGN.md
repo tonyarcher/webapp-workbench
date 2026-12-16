@@ -28,7 +28,6 @@ Names only. Values are in `src/styles/global.css`.
 - Accent: `--accent` with `--on-accent` — primary actions and progress.
 - Rail toggle: `--scrim` and `--scrim-strong` — translucent background
   of the rail-toggle button over video (normal and hover).
-  `--backdrop` is declared but not yet consumed; reserved.
 - Elevation: `--shadow`.
 
 ## Components
@@ -40,7 +39,7 @@ Names only. Values are in `src/styles/global.css`.
 - Progress sidebar (`src/web-components/progress-sidebar/progress-sidebar.css`):
   import progress in the accent, on surface.
 
-Components consume the tokens above as they are wired in; the reserved ones noted above are not yet consumed. A component that needs a colour
+Components consume the tokens above. A component that needs a colour
 value not in `global.css` is a design change: add the token there first.
 
 ## Motion

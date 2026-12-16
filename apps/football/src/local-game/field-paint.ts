@@ -219,7 +219,7 @@ function overlayMarkup(input: FieldPaintInput): string {
     const defTeam = situation.possession === 'home' ? 'away' : 'home';
     return [
         `<line class="fd" x1="${fdX}" y1="0" x2="${fdX}" y2="${H}" stroke="#ffe082" stroke-width="3" opacity="0.9" stroke-dasharray="10 8"/>`,
-        `<line class="los" x1="${losX}" y1="0" x2="${losX}" y2="${H}" stroke="#8ab4f8" stroke-width="3"/>`,
+        `<line class="los" x1="${losX}" y1="0" x2="${losX}" y2="${H}" style="stroke: var(--home)" stroke-width="3"/>`,
         unitCircle(offX, y, situation.possession),
         unitCircle(defX, y, defTeam),
         trailMarkup(input),
@@ -228,8 +228,8 @@ function overlayMarkup(input: FieldPaintInput): string {
 }
 
 function unitCircle(x: number, y: number, team: 'home' | 'away'): string {
-    const color = team === 'home' ? '#8ab4f8' : '#ffb74d';
-    return `<circle class="unit ${team}" cx="${x}" cy="${y}" r="${UNIT_R}" fill="${color}" fill-opacity="0.32" stroke="${color}" stroke-width="${UNIT_STROKE}"/>`;
+    const color = team === 'home' ? 'var(--home)' : 'var(--away)';
+    return `<circle class="unit ${team}" cx="${x}" cy="${y}" r="${UNIT_R}" style="fill: ${color}; stroke: ${color}" fill-opacity="0.32" stroke-width="${UNIT_STROKE}"/>`;
 }
 
 function trailColor(kind: FieldAnimKind): string {

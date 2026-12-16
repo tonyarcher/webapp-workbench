@@ -27,13 +27,9 @@ Names only. Values are in `src/styles/global.css`.
 - Text: `--text`, `--text-soft`, `--text-dim`.
 - Accent: `--accent` with `--accent-soft` and `--on-accent` — the
   live/primary state. Text on the accent uses `--on-accent`.
-- Danger: `--danger` with `--danger-soft` — declared but not yet
-  consumed by any component; reserved for errors and destructive
-  actions (filled and tinted forms).
-- Teams: `--home`, `--away` — declared but not yet consumed. The
-  field/scorebug currently carry team identity without them; when
-  team colour is next wired in, these tokens are the values to use,
-  one per side, never reused for unrelated state.
+- Teams: `--home`, `--away` — one colour per side, consumed by the
+  field paint (unit circles and the line of scrimmage, set through
+  inline style). Never reuse a team colour for unrelated state.
 - Type: the body font stack and `color-scheme` are set in
   `src/styles/global.css`.
 
@@ -49,7 +45,7 @@ Names only. Values are in `src/styles/global.css`.
   rulebook and team selection before kickoff.
 - App shell (`src/web-components/app-shell/app-shell.css`): page frame.
 
-Components consume the tokens above as they are wired in; the reserved ones noted above are not yet consumed. A component that needs a colour
+Components consume the tokens above. A component that needs a colour
 value not in `global.css` is a design change: add the token there first.
 
 ## Motion

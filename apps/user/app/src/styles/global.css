@@ -1,14 +1,11 @@
 :root {
     --bg: #0c1110;
     --surface: #141a18;
-    --surface-hover: #1b2320;
     --border: #2a3632;
     --text: #e6eee9;
     --text-soft: #b7c4be;
-    --text-dim: #7e8c86;
     --accent: #6ee7b7;
     --accent-soft: rgba(110, 231, 183, 0.14);
-    --on-accent: #062016;
     --danger: #ff8a80;
     color-scheme: dark;
 }

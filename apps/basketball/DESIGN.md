@@ -32,10 +32,8 @@ Names only. Values are in `src/styles/global.css`.
   (see Components).
 - Teams: `--home`, `--away` — one reserved colour per side. Do not reuse
   a team colour for unrelated state.
-- Outcome: `--make`, `--miss`, `--shot-red` — shot result. `--danger`
-  is the destructive-state token. Outcome colours carry meaning; do not
-  decorate with them. (`--make`, `--miss`, and `--danger` are declared
-  but not yet consumed by any component.)
+- Outcome: `--shot-red` — shot result in the scorebug. Outcome colours
+  carry meaning; do not decorate with them.
 - Type: the body font stack and `color-scheme` are set in
   `src/styles/global.css`.
 

@@ -6,8 +6,6 @@
     --text-soft: #9aa3b5;
     --gold: #f5d76e;
     --gold-glow: rgba(245, 215, 110, 0.35);
-    --make: #f8fafc;
-    --miss: #0b0d12;
     --wood-light: #d7b07a;
     --wood: #c4a06a;
     --wood-dark: #a87d45;
@@ -15,7 +13,6 @@
     --home: #3b82f6;
     --away: #f97316;
     --shot-red: #ef4444;
-    --danger: #fb7185;
     color-scheme: dark;
 }
 

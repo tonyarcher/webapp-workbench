@@ -17,7 +17,7 @@
 }
 
 .scoreboard-led {
-    background: linear-gradient(135deg, #0b0d13 0%, #161a24 100%);
+    background: linear-gradient(135deg, var(--scoreboard-bg) 0%, #161a24 100%);
     border: 2px solid var(--border-color, rgba(229, 30, 43, 0.15));
     border-radius: 16px;
     padding: 1.5rem;

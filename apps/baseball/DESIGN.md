@@ -15,7 +15,7 @@ when the stylesheet changes, and nothing fails when it does.
 ## Look
 
 Grand Slam broadcast chrome: dark glass surfaces, red as the brand
-accent, green/yellow/blue reserved for game state. The scorebook and
+accent, green/yellow reserved for game state. The scorebook and
 scoreboard widgets are the product; shells frame them quietly.
 Other scorekeeping apps must not borrow this red skin (see
 `apps/basketball/AGENTS.md`).
@@ -24,10 +24,8 @@ Other scorekeeping apps must not borrow this red skin (see
 
 Names only. Values are in `styles/styles.css`.
 
-- Surface: `--bg-dark`, `--bg-surface`, `--bg-card`, `--scoreboard-bg` —
-  page, translucent surfaces, card, scoreboard. Of these, only
-  `--bg-card` is consumed today; the other three are declared but not
-  yet consumed by any component or the global stylesheet itself.
+- Surface: `--bg-card`, `--scoreboard-bg` — translucent card surface
+  and the scoreboard gradient base.
 - Border: `--border-color`, `--border-active` — quiet and active
   hairlines.
 - Text: `--text-primary`, `--text-secondary`.
@@ -40,8 +38,7 @@ Names only. Values are in `styles/styles.css`.
   beside the token in `styles/styles.css`). Never put white text on
   `--accent-red` itself.
 - State: `--accent-green` / `--accent-green-glow` (positive),
-  `--accent-yellow` (caution/highlight). `--accent-blue` is declared
-  but not yet consumed; reserved, not a second brand accent.
+  `--accent-yellow` (caution/highlight).
 - Effect: `--glass-blur` — backdrop blur for glass cards.
 - Type: the font stack is set in `styles/styles.css`.
 
