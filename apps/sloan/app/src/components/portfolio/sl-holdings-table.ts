@@ -6,13 +6,7 @@ import tableStyles from '../shell/shared-styles.css?inline';
 import { defineElement } from '../shell/define';
 
 type SortKey =
-    | 'symbol'
-    | 'qty'
-    | 'avgCostCents'
-    | 'currentPrice'
-    | 'marketValueCents'
-    | 'unrealizedPnlCents'
-    | 'unrealizedPnlPct';
+    'symbol' | 'qty' | 'avgCostCents' | 'currentPrice' | 'marketValueCents' | 'unrealizedPnlCents' | 'unrealizedPnlPct';
 
 type SortDir = 'asc' | 'desc';
 

@@ -46,14 +46,7 @@ export interface ReaderDB extends DBSchema {
 type UpgradeTx = IDBPTransaction<ReaderDB, StoreNames<ReaderDB>[], 'versionchange'>;
 
 type ArticleIndexName =
-    | 'byFeedId'
-    | 'byPublished'
-    | 'byFeedDate'
-    | 'byReadDate'
-    | 'byFeedRead'
-    | 'byLink'
-    | 'byHot'
-    | 'byFeedHot';
+    'byFeedId' | 'byPublished' | 'byFeedDate' | 'byReadDate' | 'byFeedRead' | 'byLink' | 'byHot' | 'byFeedHot';
 
 const ARTICLE_INDEXES: [ArticleIndexName, string | string[]][] = [
     ['byFeedId', 'feedId'],
