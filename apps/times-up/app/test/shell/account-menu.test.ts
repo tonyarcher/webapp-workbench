@@ -1,14 +1,14 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import { applyTheme } from '../../src/packages/core/theme';
-import type { AccountMenu } from '../../src/web-components/account-menu/account-menu';
-import '../../src/web-components/account-menu/account-menu';
+import { applyTheme, getTheme } from '../../src/packages/core/theme';
+import type { AccountMenuHost, WbAccountMenu } from 'gateway-umbrella';
+import 'gateway-umbrella';
 
-function trigger(menu: AccountMenu): HTMLButtonElement {
+function trigger(menu: WbAccountMenu): HTMLButtonElement {
     return menu.shadowRoot!.querySelector<HTMLButtonElement>('.chip')!;
 }
 
-function wireToggle(menu: AccountMenu): () => number {
+function wireToggle(menu: WbAccountMenu): () => number {
     let opens = 0;
     menu.addEventListener('close', () => {
         menu.open = false;
@@ -21,7 +21,7 @@ function wireToggle(menu: AccountMenu): () => number {
     return () => opens;
 }
 
-function themeButton(menu: AccountMenu, label: string): HTMLButtonElement {
+function themeButton(menu: WbAccountMenu, label: string): HTMLButtonElement {
     const button = Array.from(menu.shadowRoot!.querySelectorAll<HTMLButtonElement>('.action')).find((node) =>
         node.textContent?.includes(label),
     );
@@ -29,19 +29,37 @@ function themeButton(menu: AccountMenu, label: string): HTMLButtonElement {
     return button!;
 }
 
+function setHost(menu: WbAccountMenu, extra: Partial<AccountMenuHost> = {}): void {
+    menu.host = {
+        username: 'reader',
+        theme: getTheme(),
+        currentTheme: () => getTheme(),
+        themeOptions: [
+            { value: 'light', label: 'Light', glyph: '☀' },
+            { value: 'dark', label: 'Dark', glyph: '◐' },
+            { value: 'oled', label: 'Lights Out', glyph: '●' },
+        ],
+        onThemeChange: (theme) => {
+            applyTheme(theme as 'light' | 'dark' | 'oled');
+        },
+        actions: [
+            { label: 'Settings', glyph: '⚙', run: () => {} },
+            { label: 'Commands', glyph: '⌘', run: () => {} },
+            { label: 'Keyboard shortcuts', glyph: '?', run: () => {} },
+        ],
+        onSignOut: () => {},
+        ...extra,
+    };
+}
+
 describe('account menu theme choices', () => {
-    let menu: AccountMenu;
+    let menu: WbAccountMenu;
 
     beforeEach(() => {
         localStorage.clear();
         document.documentElement.dataset['theme'] = 'light';
-        menu = document.createElement('account-menu') as AccountMenu;
-        menu.host = {
-            username: 'reader',
-            openPalette: () => {},
-            onShowShortcuts: () => {},
-            onSignOut: () => {},
-        };
+        menu = document.createElement('wb-account-menu') as WbAccountMenu;
+        setHost(menu);
         document.body.append(menu);
         menu.open = true;
     });
@@ -98,6 +116,21 @@ describe('account menu theme choices', () => {
         expect(themeButton(menu, 'Lights Out').getAttribute('aria-pressed')).to.equal('false');
     });
 
+    it('does not show the System theme option', () => {
+        const labels = Array.from(menu.shadowRoot!.querySelectorAll<HTMLButtonElement>('.action')).map(
+            (node) => node.textContent?.trim() ?? '',
+        );
+        expect(labels.some((label) => label.includes('System'))).to.equal(false);
+    });
+
+    it('updates pressed state after change without touching host', () => {
+        themeButton(menu, 'Dark').click();
+        menu.open = false;
+        menu.open = true;
+        expect(themeButton(menu, 'Dark').getAttribute('aria-pressed')).to.equal('true');
+        expect(themeButton(menu, 'Light').getAttribute('aria-pressed')).to.equal('false');
+    });
+
     it('applies and persists each theme from the menu', () => {
         for (const [label, value] of [
             ['Dark', 'dark'],
@@ -113,12 +146,13 @@ describe('account menu theme choices', () => {
         }
     });
 });
+
 describe('account menu account switching', () => {
-    let menu: AccountMenu;
+    let menu: WbAccountMenu;
 
     beforeEach(() => {
         localStorage.clear();
-        menu = document.createElement('account-menu') as AccountMenu;
+        menu = document.createElement('wb-account-menu') as WbAccountMenu;
         document.body.append(menu);
         menu.open = true;
     });
@@ -129,20 +163,17 @@ describe('account menu account switching', () => {
     });
 
     it('shows other saved accounts and add account', () => {
-        menu.host = {
+        setHost(menu, {
             username: 'alice',
             accounts: [
                 { id: 'a', username: 'alice' },
                 { id: 'b', username: 'bob' },
             ],
             activeAccountId: 'a',
-            openPalette: () => {},
-            onShowShortcuts: () => {},
-            onSignOut: () => {},
             onSignOutAll: () => {},
             onAddAccount: () => {},
             onSwitchAccount: () => {},
-        };
+        });
         menu.open = false;
         menu.open = true;
         const labels = Array.from(menu.shadowRoot!.querySelectorAll<HTMLButtonElement>('.action')).map(
@@ -155,22 +186,19 @@ describe('account menu account switching', () => {
 
     it('switches to another saved account', () => {
         let switched = '';
-        menu.host = {
+        setHost(menu, {
             username: 'alice',
             accounts: [
                 { id: 'a', username: 'alice' },
                 { id: 'b', username: 'bob' },
             ],
             activeAccountId: 'a',
-            openPalette: () => {},
-            onShowShortcuts: () => {},
-            onSignOut: () => {},
             onSignOutAll: () => {},
             onAddAccount: () => {},
             onSwitchAccount: (id) => {
                 switched = id;
             },
-        };
+        });
         menu.open = false;
         menu.open = true;
         const bob = Array.from(menu.shadowRoot!.querySelectorAll<HTMLButtonElement>('.action')).find((node) =>

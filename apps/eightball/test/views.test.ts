@@ -127,38 +127,40 @@ describe('eb-account-button', () => {
     });
 
     it('shows the workbench sign-in chip when signed out of Eightball identity', async () => {
-        localStorage.removeItem('eightball.auth.tokens');
-        const button = document.createElement('eb-account-button') as any;
-        button.instance = 'example.com';
-        button.software = 'lemmy';
-        document.body.appendChild(button);
+        const menu = document.createElement('wb-account-menu') as any;
+        menu.host = {
+            username: null,
+            theme: 'system',
+            onThemeChange: () => {},
+            onSignIn: () => {},
+            onSignOut: () => {},
+        };
+        document.body.appendChild(menu);
         await settle();
-        const signIn = shadow(button, '.wb-signin') as HTMLButtonElement;
-        expect(signIn).to.exist;
-        expect(signIn.textContent).to.equal('Sign in to Eightball');
-        expect(shadow(button, '.wb-signout')).to.equal(null);
-        button.remove();
+        const chip = shadow(menu, '.chip') as HTMLButtonElement;
+        expect(chip).to.exist;
+        expect(chip.textContent).to.equal('Sign in');
+        menu.remove();
     });
 
     it('shows the workbench account name and sign-out when signed in', async () => {
-        const payload = btoa(JSON.stringify({ preferred_username: 'tony' }))
-            .replaceAll('+', '-')
-            .replaceAll('/', '_')
-            .replace(/=+$/, '');
-        localStorage.setItem(
-            'eightball.auth.tokens',
-            JSON.stringify({ access: 'h.' + payload + '.s', refresh: 'rt', exp: 9999999999 }),
-        );
-        const button = document.createElement('eb-account-button') as any;
-        button.instance = 'example.com';
-        button.software = 'lemmy';
-        document.body.appendChild(button);
+        const menu = document.createElement('wb-account-menu') as any;
+        menu.host = {
+            username: 'tony',
+            theme: 'system',
+            onThemeChange: () => {},
+            onSignOut: () => {},
+        };
+        document.body.appendChild(menu);
+        menu.open = true;
         await settle();
-        expect(shadow(button, '.wb-name')?.textContent).to.equal('tony');
-        expect(shadow(button, '.wb-signout')).to.exist;
-        expect(shadow(button, '.wb-signin')).to.equal(null);
-        button.remove();
-        localStorage.removeItem('eightball.auth.tokens');
+        const head = shadow(menu, '.menu-head');
+        expect(head?.textContent).to.include('tony');
+        const signOut = Array.from(menu.shadowRoot!.querySelectorAll('.action')).find((node: any) =>
+            node.textContent?.includes('Sign out'),
+        );
+        expect(signOut).to.exist;
+        menu.remove();
     });
 });
 

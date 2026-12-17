@@ -1,4 +1,5 @@
-.account {
+/** Styles for wb-account-menu, kept as a string so Node/tsx smoke tests can import the module without a CSS loader. */
+export const ACCOUNT_MENU_STYLES = `.account {
     position: relative;
     display: inline-flex;
 }
@@ -9,7 +10,7 @@
     gap: 8px;
     border: 1px solid var(--border);
     border-radius: 999px;
-    background: var(--panel-bg);
+    background: var(--panel-bg, var(--surface, transparent));
     color: var(--text);
     font: inherit;
     font-size: 13px;
@@ -36,6 +37,10 @@
     flex: none;
 }
 
+.chip.signed-out {
+    padding: 6px 14px;
+}
+
 [popover] {
     position: fixed;
     inset: auto;
@@ -51,7 +56,7 @@
     padding: 8px;
     border: 1px solid var(--border);
     border-radius: 12px;
-    background: var(--panel-bg);
+    background: var(--panel-bg, var(--surface, #fff));
     color: var(--text);
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
     font: inherit;
@@ -97,11 +102,11 @@
 
 .action:hover,
 .action:focus-visible {
-    background: var(--hover);
+    background: var(--hover, var(--surface-hover, rgba(128, 128, 128, 0.12)));
 }
 
 .action[aria-pressed='true'] {
-    background: var(--hover);
+    background: var(--hover, var(--surface-hover, rgba(128, 128, 128, 0.12)));
     font-weight: 600;
 }
 
@@ -111,5 +116,12 @@
 }
 
 .action.danger {
-    color: var(--danger, #dc2626);
+    color: var(--danger, var(--error, #dc2626));
 }
+
+.menu-footer {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+}
+`;

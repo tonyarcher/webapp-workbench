@@ -4,6 +4,7 @@ import {
     setFeedType,
     setNsfwFilter,
     setPostSort,
+    setTheme,
     setViewMode,
 } from '../../mutations';
 import { authQuery, QueryController, settingsQuery, siteQuery } from '../../query/query';
@@ -17,12 +18,12 @@ import type {
     Settings,
     SiteResult,
     Software,
+    ThemeSetting,
     View,
     ViewMode,
 } from '../../types';
 import { communitySortsFor, postSortsFor } from '../../types';
 import { append, element as make, VanillaElement } from '../vanilla-element';
-import '../account-button/account-button';
 import '../community-list/community-list';
 import '../community-view/community-view';
 import '../post-list/post-list';
@@ -30,9 +31,22 @@ import '../scroll-feed/scroll-feed';
 import '../settings-view/settings-view';
 import '../wire-view/wire-view';
 import 'gateway-umbrella';
+import type { AccountMenuHost, MenuAnchor } from 'gateway-umbrella';
+import {
+    browserWorkbenchDeps,
+    logoutWorkbench,
+    startWorkbenchLogin,
+    takeWorkbenchError,
+    workbenchUsername,
+} from '../../services/workbench/workbench-auth';
 import styles from './app-shell.css?inline';
 
 type Props = Record<string, unknown>;
+interface AccountMenuElement extends HTMLElement {
+    host: AccountMenuHost | null;
+    open: boolean;
+    anchor: MenuAnchor | null;
+}
 
 export class AppShell extends VanillaElement {
     static override styles = { cssText: styles };
@@ -52,8 +66,10 @@ export class AppShell extends VanillaElement {
     private rendered = false;
     private controls!: HTMLDivElement;
     private viewHost!: HTMLElement;
-    private account!: HTMLElement & Props;
+    private accountMenu!: AccountMenuElement;
     private readonly viewChildren = new Map<string, HTMLElement & Props>();
+    private wbBusy = false;
+    private wbError = '';
 
     override connectedCallback(): void {
         super.connectedCallback();
@@ -62,6 +78,8 @@ export class AppShell extends VanillaElement {
             this.view = parseView(location.pathname);
             this.requestUpdate('view', null);
         });
+        const wbError = takeWorkbenchError(browserWorkbenchDeps());
+        if (wbError) this.wbError = wbError;
     }
 
     override disconnectedCallback(): void {
@@ -319,23 +337,104 @@ export class AppShell extends VanillaElement {
         return button;
     }
 
+    private readonly onOpenAccount = (event: Event): void => {
+        const anchor = (event as CustomEvent<MenuAnchor>).detail;
+        this.accountMenu.anchor = anchor;
+        this.accountMenu.open = !this.accountMenu.open;
+    };
+
+    private readonly onCloseAccount = (): void => {
+        this.accountMenu.open = false;
+    };
+
+    private readonly onThemeChange = (theme: ThemeSetting): void => {
+        setTheme(theme);
+    };
+
+    private readonly onWorkbenchSignIn = (): void => {
+        if (this.wbBusy) return;
+        this.wbBusy = true;
+        this.wbError = '';
+        this.requestUpdate('wb-busy', false);
+        void (async (): Promise<void> => {
+            try {
+                const authorizeUrl = await startWorkbenchLogin(browserWorkbenchDeps());
+                location.assign(authorizeUrl);
+            } catch (error) {
+                this.wbError = error instanceof Error ? error.message : String(error);
+                this.wbBusy = false;
+                this.requestUpdate('wb-busy', false);
+            }
+        })();
+    };
+
+    private readonly onWorkbenchSignOut = (): void => {
+        void (async (): Promise<void> => {
+            const ended = await logoutWorkbench(browserWorkbenchDeps());
+            this.wbError = ended ? '' : 'Sign-out did not reach the identity server. Try again.';
+            this.requestUpdate('wb-signout', null);
+        })();
+    };
+
+    private syncAccountMenu(): void {
+        const deps = browserWorkbenchDeps();
+        const username = workbenchUsername(deps);
+        const settings = this.settings;
+        const actions: AccountMenuHost['actions'] = [
+            { label: 'Settings', glyph: '⚙', run: () => navigate({ kind: 'settings' }) },
+        ];
+        if (this.wbError) {
+            actions.unshift({
+                label: this.wbError,
+                glyph: '⚠',
+                run: () => {
+                    this.wbError = '';
+                    this.requestUpdate('wb-error', '');
+                },
+            });
+        }
+        const instanceName = this.instance || 'instance';
+        const instanceLabel = this.loggedIn ? `Instance: ${instanceName}` : `Sign in to ${instanceName}`;
+        const host: AccountMenuHost = {
+            username,
+            theme: (settings?.theme ?? 'system') as ThemeSetting,
+            onThemeChange: (theme) => this.onThemeChange(theme as ThemeSetting),
+            actions,
+            bottomActions: [{ label: instanceLabel, glyph: '⇄', run: () => navigate({ kind: 'settings' }) }],
+            onSignIn: this.onWorkbenchSignIn,
+            onSignOut: this.onWorkbenchSignOut,
+        };
+        this.accountMenu.host = host;
+    }
+
     override render(): void {
         if (!this.rendered) {
             const header = make('header', 'topbar');
             const nav = make('nav', 'nav');
-            this.brandLink = make('a', 'brand', 'Lemmy Scroll');
+            this.brandLink = make('a', 'brand');
             this.brandLink.href = './';
+            const logo = document.createElement('img');
+            logo.className = 'brand-logo';
+            const baseUrl = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? './';
+            logo.src = `${baseUrl}favicon.svg`;
+            logo.alt = '';
+            logo.width = 24;
+            logo.height = 24;
+            logo.setAttribute('aria-hidden', 'true');
+            append(this.brandLink, logo, make('span', 'brand-text', 'Eightball'));
             append(nav, this.brandLink);
             const right = make('div', 'topbar-right');
             this.controls = make('div', 'controls');
-            this.account = document.createElement('eb-account-button') as unknown as HTMLElement & Props;
             const appsButton = document.createElement('wb-apps-button');
             appsButton.setAttribute('current-app', 'eightball');
-            append(right, this.controls, appsButton, this.account);
+            this.accountMenu = document.createElement('wb-account-menu') as unknown as AccountMenuElement;
+            this.accountMenu.addEventListener('open-account', this.onOpenAccount as EventListener);
+            this.accountMenu.addEventListener('close', this.onCloseAccount);
+            append(right, this.controls, appsButton, this.accountMenu);
             append(header, nav, right);
 
             const view = make('main', 'view');
-            append(view, make('h1', 'visually-hidden', 'Lemmy Scroll'));
+            append(view, make('h1', 'visually-hidden', 'Eightball'));
             this.viewHost = make('div', 'view-host');
             view.appendChild(this.viewHost);
 
@@ -352,7 +451,7 @@ export class AppShell extends VanillaElement {
             this.nav('Settings', 'settings'),
         );
         this.syncControls();
-        this.patch(this.account, { instance: this.instance, software: this.software });
+        this.syncAccountMenu();
         this.syncView();
     }
 

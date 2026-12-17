@@ -60,7 +60,6 @@ import '../coverage-view/coverage-view';
 import '../ask-view/ask-view';
 import '../health-view/health-view';
 import '../newspaper-view/newspaper-view';
-import '../account-menu/account-menu';
 import '../boards-view/boards-view';
 import '../board-view/board-view';
 import '../storyline-view/storyline-view';

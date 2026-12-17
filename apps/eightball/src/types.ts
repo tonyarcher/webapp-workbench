@@ -267,7 +267,7 @@ export interface WireWeights {
     handSize: number;
 }
 
-export type ThemeSetting = 'system' | 'dark' | 'light';
+export type ThemeSetting = 'system' | 'dark' | 'light' | 'oled';
 
 export const DEFAULT_WIRE_WEIGHTS: WireWeights = {
     timesUp: 80,

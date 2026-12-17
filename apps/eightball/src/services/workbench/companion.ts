@@ -95,7 +95,7 @@ export function sanitizeSyncedSettings(value: unknown): Settings {
     const weights = sanitizeWireWeights(record['wireWeights']);
     if (weights) merged.wireWeights = weights;
     const theme = record['theme'];
-    if (theme === 'dark' || theme === 'light' || theme === 'system') {
+    if (theme === 'dark' || theme === 'light' || theme === 'oled' || theme === 'system') {
         const themeSetting: ThemeSetting = theme;
         merged.theme = themeSetting;
     }

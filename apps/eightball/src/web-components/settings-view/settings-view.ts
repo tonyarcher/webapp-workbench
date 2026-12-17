@@ -25,6 +25,7 @@ import type {
     WireWeights,
 } from '../../types';
 import { append, element as make, VanillaElement } from '../vanilla-element';
+import '../account-button/account-button';
 import styles from './settings-view.css?inline';
 
 const PERCENT_MAX = 100;
@@ -62,6 +63,7 @@ export class SettingsView extends VanillaElement {
     private readonly wireSliders = new Map<keyof WireWeights, HTMLInputElement>();
     private readonly wireValues = new Map<keyof WireWeights, HTMLSpanElement>();
     private clearButton!: HTMLButtonElement;
+    private instanceAccount!: HTMLElement & Record<string, unknown>;
 
     get settings(): Settings {
         return this._settings;
@@ -300,8 +302,11 @@ export class SettingsView extends VanillaElement {
 
         const account = this.section(
             'Account',
-            'Use the Log in button in the top bar to unlock Subscribed, Suggested, and Moderator feeds. Lemmy and PieFed sign in with a password that is never stored; Mastodon signs in on the instance itself and Eightball keeps only the session token it issues. Each server keeps its own session; you are logged into one at a time.',
+            'Sign in to the active instance to unlock Subscribed, Suggested, and Moderator feeds. Lemmy and PieFed use a password that is never stored; Mastodon signs in on the instance itself and Eightball keeps only the session token it issues. Each server keeps its own session.',
         );
+        this.instanceAccount = document.createElement('eb-account-button') as unknown as HTMLElement &
+            Record<string, unknown>;
+        account.appendChild(this.instanceAccount);
 
         const wire = this.section(
             'Sloup',
@@ -366,9 +371,15 @@ export class SettingsView extends VanillaElement {
         const themeRow = make('div', 'wire-slider-row');
         const themeLabel = make('label', 'wire-slider-label', 'Theme');
         this.themeSelect = make('select', 'theme-select');
-        for (const option of ['system', 'dark', 'light'] as const) {
-            const el = make('option', null, option === 'system' ? 'System' : option === 'dark' ? 'Dark' : 'Light');
-            el.value = option;
+        const themeOptions: Array<{ value: ThemeSetting; label: string }> = [
+            { value: 'system', label: 'System' },
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
+            { value: 'oled', label: 'Lights Out' },
+        ];
+        for (const option of themeOptions) {
+            const el = make('option', null, option.label);
+            el.value = option.value;
             this.themeSelect.appendChild(el);
         }
         this.themeSelect.value = this._settings.theme ?? 'system';
@@ -403,6 +414,10 @@ export class SettingsView extends VanillaElement {
     override render(): void {
         if (!this.rendered) this.build();
         this.syncWireControls();
+        if (this.instanceAccount) {
+            this.instanceAccount['instance'] = this._settings?.instance ?? '';
+            this.instanceAccount['software'] = this._software;
+        }
         if (this.syncHint) {
             const syncState = companionSyncState();
             this.syncHint.textContent =

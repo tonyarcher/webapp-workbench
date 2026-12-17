@@ -122,3 +122,32 @@ assert(cookieSaved === true, 'cookie save succeeds via CSRF pair');
 assert(cookieSaveCalls.length === 2, 'cookie save fetches CSRF token first');
 assert(cookieSaveCalls[1]?.csrf === 'csrf-tok', 'cookie save echoes CSRF header');
 console.log('umbrella smoke passed');
+
+import { readThemePreference, storeThemePreference, THEME_OPTIONS } from '../src/index.ts';
+
+const EXPECTED_THEME_OPTION_COUNT = 4;
+assert(THEME_OPTIONS.length === EXPECTED_THEME_OPTION_COUNT, 'theme options include system/light/dark/oled');
+assert(THEME_OPTIONS[0]?.value === 'system', 'system is first theme option');
+
+const memory = new Map<string, string>();
+const originalLocalStorage = globalThis.localStorage;
+Object.defineProperty(globalThis, 'localStorage', {
+    value: {
+        getItem: (key: string) => memory.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+            memory.set(key, value);
+        },
+        removeItem: (key: string) => {
+            memory.delete(key);
+        },
+    },
+    configurable: true,
+});
+
+storeThemePreference('test:theme', 'oled');
+assert(readThemePreference('test:theme') === 'oled', 'theme preference round trips');
+memory.set('test:theme', 'bogus');
+assert(readThemePreference('test:theme') === 'system', 'unknown theme falls back to system');
+assert(readThemePreference('missing:theme') === 'system', 'missing theme defaults to system');
+
+Object.defineProperty(globalThis, 'localStorage', { value: originalLocalStorage, configurable: true });

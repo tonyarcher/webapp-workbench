@@ -13,7 +13,7 @@ describe('eb-app-shell', () => {
         document.body.appendChild(shell);
         await settle();
         expect(shadowAll(shell, '.nav-link').length).to.equal(EXPECTED_NAV_LINK_COUNT);
-        expect(shadow(shell, '.brand')?.textContent).to.equal('Lemmy Scroll');
+        expect(shadow(shell, '.brand')?.textContent).to.equal('Eightball');
         shell.remove();
     });
 
@@ -40,19 +40,19 @@ describe('eb-app-shell', () => {
         queryClient.removeQueries({ queryKey: settingsKey });
     });
 
-    it('reuses the view host and account button across renders', async () => {
+    it('reuses the view host and account menu across renders', async () => {
         const shell = document.createElement('eb-app-shell') as any;
         document.body.appendChild(shell);
         await settle();
         const host = shadow(shell, '.view-host');
-        const account = shadow(shell, 'eb-account-button');
+        const account = shadow(shell, 'wb-account-menu');
         expect(host).to.exist;
         expect(account).to.exist;
 
         shell.requestUpdate('manual', null);
         await settle();
         expect(shadow(shell, '.view-host')).to.equal(host);
-        expect(shadow(shell, 'eb-account-button')).to.equal(account);
+        expect(shadow(shell, 'wb-account-menu')).to.equal(account);
         shell.remove();
     });
 });

@@ -92,11 +92,13 @@ export async function runCompanionTests(): Promise<void> {
         password: 'should-not-survive',
         postSort: 42,
         viewMode: 'scroll',
+        theme: 'oled',
     });
     assert(sanitized.instance === 'piefed.social', 'valid synced instance survives');
     assert(sanitized.feedType === 'Local', 'valid synced feed type survives');
     assert(sanitized.postSort === DEFAULT_SETTINGS.postSort, 'non-string synced field falls back to default');
     assert(sanitized.viewMode === 'scroll', 'valid synced view mode survives');
+    assert(sanitized.theme === 'oled', 'oled theme survives synced settings sanitization');
     assert(!('jwt' in sanitized), 'credential-shaped keys never enter local settings');
 
     // W2 weights: clamped per field, handSize within 5-9, junk falls back

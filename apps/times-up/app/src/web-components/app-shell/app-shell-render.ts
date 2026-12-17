@@ -4,8 +4,8 @@ import { appConfig, resolveIdentityBase } from '../../services/config';
 import { getAccessToken } from '../../services/auth';
 import { buildAddFeedButton, buildCommandsButton, buildSaveSessionButton, buildSearchButton } from './header-buttons';
 import { attachBoardId, attachClusterId, attachEntityKey, attachSharedToken } from './app-shell-attach';
-import type { AccountMenuHost } from '../account-menu/account-menu';
-import type { MenuAnchor } from '../menu-popover';
+import type { AccountMenuHost, MenuAnchor } from 'gateway-umbrella';
+import { applyTheme, getTheme } from '../../packages/core/theme';
 import type { SharedLink } from '../../services/export/shared-links';
 import { dismissToast, type ToastNotice } from '../../services/platform/toast';
 import { MAX_ARTICLE_PANEL_WIDTH, MIN_ARTICLE_PANEL_WIDTH } from './article-panel-settings';
@@ -209,7 +209,7 @@ function buildSignIn(host: AppShellRenderHost): SignInNodes {
 interface HeaderNodes {
     root: HTMLElement;
     account: HTMLElement & {
-        host: AccountMenuHost;
+        host: AccountMenuHost | null;
         open: boolean;
         anchor: MenuAnchor | null;
     };
@@ -217,7 +217,7 @@ interface HeaderNodes {
 
 function buildHeader(host: AppShellRenderHost): HeaderNodes {
     const header = el('header');
-    const account = document.createElement('account-menu') as HeaderNodes['account'];
+    const account = document.createElement('wb-account-menu') as HeaderNodes['account'];
     account.addEventListener('open-account', ((e: CustomEvent<MenuAnchor>) => {
         account.anchor = e.detail;
         account.open = !account.open;
@@ -348,8 +348,25 @@ export class ShellDom {
             username: this.host.username,
             accounts: this.host.accounts,
             activeAccountId: this.host.activeAccountId,
-            openPalette: () => this.host.openPalette(),
-            onShowShortcuts: () => this.host.onShowShortcuts(),
+            theme: getTheme(),
+            currentTheme: () => getTheme(),
+            themeOptions: [
+                { value: 'light', label: 'Light', glyph: '☀' },
+                { value: 'dark', label: 'Dark', glyph: '◐' },
+                { value: 'oled', label: 'Lights Out', glyph: '●' },
+            ],
+            onThemeChange: (theme) => {
+                const next = theme as 'light' | 'dark' | 'oled';
+                applyTheme(next);
+                if (this.header.account.host) {
+                    this.header.account.host = { ...this.header.account.host, theme: next };
+                }
+            },
+            actions: [
+                { label: 'Settings', glyph: '⚙', run: () => navigate({ kind: 'settings', section: 'general' }) },
+                { label: 'Commands', glyph: '⌘', run: () => this.host.openPalette() },
+                { label: 'Keyboard shortcuts', glyph: '?', run: () => this.host.onShowShortcuts() },
+            ],
             onSignOut: () => this.host.onSignOut(),
             onSignOutAll: () => this.host.onSignOutAll(),
             onAddAccount: () => this.host.onAddAccount(),
