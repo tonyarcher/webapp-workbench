@@ -1,4 +1,5 @@
 import {
+    appIconPaths,
     currentAppId,
     fetchAppsMeta,
     filterApps,
@@ -7,6 +8,7 @@ import {
     partitionApps,
     saveAppsMeta,
 } from '../src/index.ts';
+import { APPS_BUTTON_STYLES } from '../src/apps-button-styles.ts';
 
 const EXPECTED_VALID_ENTRIES = 3;
 
@@ -27,6 +29,12 @@ const catalog = parseGatewayCatalog([
 ]);
 assert(catalog.length === EXPECTED_VALID_ENTRIES, 'catalog keeps valid unique entries only');
 assert(catalog[0]?.id === 'baseball', 'catalog order preserved');
+assert(
+    appIconPaths('/times-up/').join(',') === '/times-up/favicon.svg,/times-up/icon.svg',
+    'icon candidates try favicon.svg then icon.svg',
+);
+assert(!APPS_BUTTON_STYLES.includes('.tile-letter'), 'tile styles never render a standalone letter fallback');
+assert(APPS_BUTTON_STYLES.includes('.tile-icon[hidden]'), 'hidden tile icons stay hidden');
 assert(parseGatewayCatalog(null).length === 0, 'non-array catalog is empty');
 assert(parseGatewayCatalog({}).length === 0, 'object catalog is empty');
 

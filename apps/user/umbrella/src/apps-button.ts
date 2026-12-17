@@ -20,7 +20,14 @@
  *   the page origin. Asset-origin deploys pass the API origin here, or
  *   rely on the asset server carrying the same /apps.json location.
  */
-import { matchesFilter, parseGatewayCatalog, partitionApps, currentAppId, type GatewayAppEntry } from './catalog.ts';
+import {
+    appIconPaths,
+    matchesFilter,
+    parseGatewayCatalog,
+    partitionApps,
+    currentAppId,
+    type GatewayAppEntry,
+} from './catalog.ts';
 import { fetchAppsMeta, saveAppsMeta, type AccessTokenProvider, type AppsMeta } from './meta.ts';
 import { APPS_BUTTON_STYLES } from './apps-button-styles.ts';
 
@@ -31,6 +38,19 @@ const DIALPAD_DOT_COUNT = 9;
 
 /** Debounce for saving the filter text while typing. */
 const FILTER_SAVE_DEBOUNCE_MS = 600;
+
+/** Neutral app icon used only when an app ships neither favicon.svg nor icon.svg. */
+const DEFAULT_APP_ICON =
+    'data:image/svg+xml,' +
+    encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' +
+            '<rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="#8a94a6" stroke-width="2"/>' +
+            '<circle cx="8.5" cy="8.5" r="1.5" fill="#8a94a6"/>' +
+            '<circle cx="15.5" cy="8.5" r="1.5" fill="#8a94a6"/>' +
+            '<circle cx="8.5" cy="15.5" r="1.5" fill="#8a94a6"/>' +
+            '<circle cx="15.5" cy="15.5" r="1.5" fill="#8a94a6"/>' +
+            '</svg>',
+    );
 
 function makeElement<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -316,17 +336,8 @@ export class AppsButtonElement extends HTMLElementBase {
         link.href = entry.path;
         if (entry.id === currentId) link.setAttribute('aria-current', 'page');
 
-        const letter = makeElement('span', 'tile-letter', entry.label.slice(0, 1).toUpperCase());
-        letter.setAttribute('aria-hidden', 'true');
-        const icon = makeElement('img', 'tile-icon');
-        icon.src = this.gatewayBase + entry.path + 'favicon.svg';
-        icon.alt = '';
-        icon.addEventListener('error', () => {
-            icon.hidden = true;
-            letter.hidden = false;
-        });
-        letter.hidden = true;
-        link.append(letter, icon, makeElement('span', 'tile-label', entry.label));
+        const icon = this.buildTileIcon(entry);
+        link.append(icon, makeElement('span', 'tile-label', entry.label));
         if (entry.id === currentId) {
             link.append(makeElement('span', 'tile-current', 'Current app'));
         }
@@ -343,6 +354,28 @@ export class AppsButtonElement extends HTMLElementBase {
         const wrap = makeElement('div', 'tile-wrap');
         wrap.replaceChildren(cell, pin);
         return wrap;
+    }
+
+    private buildTileIcon(entry: GatewayAppEntry): HTMLImageElement {
+        const candidates = appIconPaths(entry.path).map((path) => this.gatewayBase + path);
+        const icon = makeElement('img', 'tile-icon');
+        icon.alt = '';
+        icon.loading = 'lazy';
+        icon.decoding = 'async';
+        let attempt = 0;
+        const show = (): void => {
+            icon.src = attempt < candidates.length ? (candidates[attempt] ?? DEFAULT_APP_ICON) : DEFAULT_APP_ICON;
+        };
+        icon.addEventListener('error', () => {
+            if (attempt < candidates.length) {
+                attempt += 1;
+                show();
+                return;
+            }
+            icon.hidden = true;
+        });
+        show();
+        return icon;
     }
 
     private togglePin(id: string): void {

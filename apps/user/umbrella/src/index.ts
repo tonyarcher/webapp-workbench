@@ -5,6 +5,7 @@
  */
 export { APPS_BUTTON_ELEMENT, AppsButtonElement, registerAppsButton } from './apps-button.ts';
 export {
+    appIconPaths,
     currentAppId,
     filterApps,
     matchesFilter,

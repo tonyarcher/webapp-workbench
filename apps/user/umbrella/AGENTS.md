@@ -24,8 +24,9 @@ and inside it. The launcher is optional chrome, never a hard dependency:
 - Registration is a side-effect import; the bundle carries the code, so a
   standalone build works with no gateway present.
 - Catalog, tile icons, and meta all degrade softly: a failed catalog fetch
-  shows the empty state, a failed tile icon swaps in a letter, a failed
-  meta fetch disables saving. The button itself is a nine-dot dialpad in a
+  shows the empty state, a tile icon falls back from favicon.svg to icon.svg
+  and then the neutral default image (never a letter), and a failed meta
+  fetch disables saving. The button itself is a nine-dot dialpad in a
   rounded box (like Google's apps button) and needs no network assets.
   Cross-origin hosts set the element's accessTokenProvider to their OAuth
   token getter; the session cookie never rides cross-site.

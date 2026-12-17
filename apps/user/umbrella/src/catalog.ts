@@ -82,3 +82,12 @@ export function currentAppId(entries: readonly GatewayAppEntry[], pathname: stri
     }
     return best?.id ?? null;
 }
+
+/**
+ * Candidate icon URLs for an app path, relative to the gateway base. Apps
+ * ship either favicon.svg or icon.svg at their public root; try both so the
+ * launcher can show a real icon instead of a letter placeholder.
+ */
+export function appIconPaths(path: string): string[] {
+    return [path + 'favicon.svg', path + 'icon.svg'];
+}

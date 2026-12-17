@@ -38,10 +38,10 @@ internal val S3_PWA_FILES: Map<String, PwaFiles> = mapOf(
             true,
             listOf("favicon.svg", "favicon.png", "icon.svg", "icon-192.png", "icon-512.png", "oauth-callback.html"),
         ),
-    "clipstack" to PwaFiles("manifest.webmanifest", true, listOf("icon.svg")),
-    "calendar-sync" to PwaFiles("manifest.webmanifest", true, listOf("icon.svg")),
-    "radio-station" to PwaFiles("manifest.webmanifest", true, listOf("icon.svg")),
-    "fitness" to PwaFiles("manifest.webmanifest", true, listOf("icon.svg")),
+    "clipstack" to PwaFiles("manifest.webmanifest", true, listOf("favicon.svg", "icon.svg")),
+    "calendar-sync" to PwaFiles("manifest.webmanifest", true, listOf("favicon.svg", "icon.svg")),
+    "radio-station" to PwaFiles("manifest.webmanifest", true, listOf("favicon.svg", "icon.svg")),
+    "fitness" to PwaFiles("manifest.webmanifest", true, listOf("favicon.svg", "icon.svg")),
     "coldwater" to PwaFiles(null, false, listOf("favicon.svg")),
 )
 

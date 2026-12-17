@@ -116,23 +116,15 @@ input:focus-visible {
     color: var(--wb-apps-fg);
 }
 .tile-icon {
+    display: block;
     flex: none;
     width: 1.75rem;
     height: 1.75rem;
     border-radius: 0.5rem;
+    object-fit: contain;
 }
-.tile-letter {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: 50%;
-    background: var(--wb-apps-hover);
-    color: var(--wb-apps-fg);
-    font-size: 0.95rem;
-    font-weight: 600;
+.tile-icon[hidden] {
+    display: none;
 }
 .tile-label {
     display: block;
