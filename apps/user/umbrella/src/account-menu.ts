@@ -123,7 +123,10 @@ export class WbAccountMenu extends HTMLElementBase {
         const trigger = document.createElement('button');
         trigger.className = name ? 'chip' : 'chip signed-out';
         trigger.type = 'button';
-        trigger.setAttribute('aria-label', name ? `Account: ${name}` : 'Account');
+        // Accessible name must contain the visible text (axe
+        // label-content-name-mismatch): signed-out shows "Sign in";
+        // signed-in shows avatar letter + name, so prefix the name itself.
+        trigger.setAttribute('aria-label', name ? `${name} account` : 'Sign in');
         trigger.setAttribute('aria-expanded', String(this._open));
 
         if (name) {
