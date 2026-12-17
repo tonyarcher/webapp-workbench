@@ -20,6 +20,8 @@ const NO_DOWNVOTES = 0;
 const MAX_SETTLE_ATTEMPTS = 50;
 const STALE_POST_ID = 99;
 const STALE_POST_MARKER = '99';
+const SIGNED_IN_CARD_COUNT = 5;
+const FED_TAIL_COUNT = 4;
 
 function makePost(id: number, name?: string) {
     return post(id, { name: name ?? `Wire post ${id}` });
@@ -321,6 +323,98 @@ describe('eb-wire-view', () => {
         const pickIndex = titles.findIndex((title: string) => title.includes('Pick story here'));
         expect(pickIndex).to.be.greaterThan(0);
         expect(pickIndex).to.be.lessThan(titles.length - 1);
+        view.remove();
+    });
+
+    it('makes Times Up picks primary for signed-in readers with a fediverse tail', async () => {
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        view.signedInOverride = true;
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        };
+        view.fetchPage = async () => ({
+            items: [
+                makePost(FIRST_PAGE),
+                makePost(SECOND_PAGE),
+                makePost(THIRD_PAGE),
+                makePost(FOURTH_ID),
+                makePost(FIFTH_ID),
+            ],
+            page: FIRST_PAGE,
+            rawCount: TOTAL_AFTER_SCROLL,
+        });
+        view.fetchContext = async () => null;
+        const pick = makePost(PICK_POST_ID, 'Pick story here');
+        pick.extras['source'] = 'times-up';
+        pick.group = null;
+        view.fetchPicks = async () => [pick];
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        await settle();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+        let cards: any[] = [];
+        for (let attempt = 0; attempt < MAX_SETTLE_ATTEMPTS && cards.length < SIGNED_IN_CARD_COUNT; attempt++) {
+            await settle();
+            cards = [...(view.shadowRoot?.querySelectorAll('.wire-card') ?? [])];
+        }
+        const text = view.shadowRoot?.textContent ?? '';
+        expect(text).to.contain('Pick story here');
+        expect(cards.length).to.equal(SIGNED_IN_CARD_COUNT);
+        expect(cards[0].textContent).to.contain('Pick story here');
+        const fedCount = cards.filter((card) => card.textContent?.includes('Wire post')).length;
+        expect(fedCount).to.equal(FED_TAIL_COUNT);
+        view.remove();
+    });
+
+    it('previews body text and expands without a body to source and time', async () => {
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        };
+        view.fetchPage = async () => ({
+            items: [
+                post(1, { name: 'Headline', body: 'Detailed body text for the excerpt.' }),
+                post(2, { name: 'No body headline', url: null, linkUrl: null }),
+            ],
+            page: FIRST_PAGE,
+            rawCount: 2,
+        });
+        view.fetchContext = async () => null;
+        view.fetchPicks = async () => [];
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        await settle();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+        const text = view.shadowRoot?.textContent ?? '';
+        expect(text).to.contain('Detailed body text for the excerpt.');
+        expect(view.shadowRoot?.querySelector('.wire-excerpt')?.textContent).to.equal(
+            'Detailed body text for the excerpt.',
+        );
+        const cards = [...(view.shadowRoot?.querySelectorAll('.wire-card') ?? [])] as HTMLElement[];
+        const noBodyCard = cards.find((card) => card.textContent?.includes('No body headline'));
+        const expand = noBodyCard?.querySelector('.wire-expand') as HTMLButtonElement | null;
+        expand?.click();
+        await settle();
+        await settle();
+        const updated = [...(view.shadowRoot?.querySelectorAll('.wire-card') ?? [])] as HTMLElement[];
+        const expandedCard = updated.find((card) => card.textContent?.includes('No body headline'));
+        const fullBody = expandedCard?.querySelector('.wire-full-body')?.textContent ?? '';
+        expect(fullBody).to.contain('alice');
+        expect(fullBody).to.not.contain('http');
         view.remove();
     });
 });

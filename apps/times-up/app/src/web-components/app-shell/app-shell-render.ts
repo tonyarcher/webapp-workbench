@@ -1,10 +1,6 @@
 import 'gateway-umbrella';
 import { navigate } from '../../packages/core/router';
-import { appConfig, resolveIdentityBase } from '../../services/config';
-import { getAccessToken } from '../../services/auth';
-import { buildAddFeedButton, buildCommandsButton, buildSaveSessionButton, buildSearchButton } from './header-buttons';
 import { attachBoardId, attachClusterId, attachEntityKey, attachSharedToken } from './app-shell-attach';
-import type { AccountMenuHost, MenuAnchor } from 'gateway-umbrella';
 import { applyTheme, getTheme } from '../../packages/core/theme';
 import type { SharedLink } from '../../services/export/shared-links';
 import { dismissToast, type ToastNotice } from '../../services/platform/toast';
@@ -72,9 +68,9 @@ interface ArticleViewElement extends HTMLElement {
     relatedLibrary: Article[];
 }
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
+import { buildHeader, buildSignIn, display, element } from './app-shell-header';
+import type { HeaderNodes, SignInNodes } from './app-shell-header';
 
-/** The element each route kind mounts inside `main`. */
 const VIEW_TAGS: Record<View['kind'], string> = {
     all: 'article-list',
     folder: 'article-list',
@@ -103,141 +99,6 @@ const VIEW_TAGS: Record<View['kind'], string> = {
     'shared-board': 'shared-board-view',
     search: 'article-list',
 };
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string): HTMLElementTagNameMap[K] {
-    const node = document.createElement(tag);
-    if (className !== undefined) node.className = className;
-    return node;
-}
-
-function display(node: HTMLElement, visible: boolean): void {
-    node.style.display = visible ? '' : 'none';
-}
-
-/** Build an SVG glyph from literal attributes and literal child shapes. */
-function svg(attrs: Record<string, string>, shapes: Array<[string, Record<string, string>]>): SVGElement {
-    const root = document.createElementNS(SVG_NS, 'svg');
-    for (const [name, value] of Object.entries(attrs)) root.setAttribute(name, value);
-    for (const [tag, shape] of shapes) {
-        const node = document.createElementNS(SVG_NS, tag);
-        for (const [name, value] of Object.entries(shape)) node.setAttribute(name, value);
-        root.appendChild(node);
-    }
-    return root;
-}
-
-function logoIcon(): SVGElement {
-    return svg({ class: 'logo', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [
-        ['rect', { x: '1.5', y: '1.5', width: '21', height: '21', rx: '5.5', fill: 'currentColor', opacity: '0.15' }],
-        [
-            'path',
-            { d: 'M8.4 6.5h7.2', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', fill: 'none' },
-        ],
-        [
-            'path',
-            { d: 'M12 4.7v1.8', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', fill: 'none' },
-        ],
-        [
-            'path',
-            {
-                d: 'M16.1 7.6l1.3-1.3',
-                stroke: 'currentColor',
-                'stroke-width': '2',
-                'stroke-linecap': 'round',
-                fill: 'none',
-            },
-        ],
-        ['circle', { cx: '12', cy: '13.5', r: '5.5', stroke: 'currentColor', 'stroke-width': '2', fill: 'none' }],
-        [
-            'path',
-            {
-                d: 'M12 10.6v2.9l2.1 1.4',
-                stroke: 'currentColor',
-                'stroke-width': '2',
-                'stroke-linecap': 'round',
-                'stroke-linejoin': 'round',
-                fill: 'none',
-            },
-        ],
-    ]);
-}
-
-function brandButton(): HTMLButtonElement {
-    const brand = el('button', 'brand-link');
-    const heading = el('h1');
-    heading.textContent = 'Times Up';
-    const sub = el('span', 'sub');
-    sub.textContent = 'your feeds, in one place';
-    brand.append(logoIcon(), heading, sub);
-    brand.addEventListener('click', () => navigate({ kind: 'all' }));
-    return brand;
-}
-
-interface SignInNodes {
-    header: HTMLElement;
-    main: HTMLElement;
-    error: HTMLElement;
-}
-
-function appsButton(): HTMLElement {
-    const button = document.createElement('wb-apps-button');
-    button.setAttribute('current-app', 'times-up');
-    button.setAttribute('identity-base', resolveIdentityBase(appConfig().identityBase, location.origin));
-    button.accessTokenProvider = () => getAccessToken();
-    return button;
-}
-
-function buildSignIn(host: AppShellRenderHost): SignInNodes {
-    const header = el('header');
-    header.appendChild(brandButton());
-    header.append(el('div', 'spacer'), appsButton());
-    const main = el('main', 'signin');
-    const card = el('div', 'signin-card');
-    const title = el('h2');
-    title.textContent = 'Sign in to read';
-    const copy = el('p', 'muted');
-    copy.textContent = 'Your feeds live in your account. Sign in with the workbench identity service to continue.';
-    const primary = el('button', 'primary');
-    primary.textContent = 'Sign in';
-    primary.addEventListener('click', () => host.onSignIn());
-    const error = el('p', 'error');
-    card.append(title, copy, primary, error);
-    main.appendChild(card);
-    return { header, main, error };
-}
-
-interface HeaderNodes {
-    root: HTMLElement;
-    account: HTMLElement & {
-        host: AccountMenuHost | null;
-        open: boolean;
-        anchor: MenuAnchor | null;
-    };
-}
-
-function buildHeader(host: AppShellRenderHost): HeaderNodes {
-    const header = el('header');
-    const account = document.createElement('wb-account-menu') as HeaderNodes['account'];
-    account.addEventListener('open-account', ((e: CustomEvent<MenuAnchor>) => {
-        account.anchor = e.detail;
-        account.open = !account.open;
-    }) as EventListener);
-    account.addEventListener('close', () => {
-        account.open = false;
-    });
-    header.append(
-        brandButton(),
-        el('div', 'spacer'),
-        buildSearchButton(),
-        buildCommandsButton(() => host.openPalette()),
-        buildSaveSessionButton(),
-        buildAddFeedButton(),
-        appsButton(),
-        account,
-    );
-    return { root: header, account };
-}
-
 interface DialogNodes {
     shortcuts: DialogElement;
     palette: PaletteElement;
@@ -255,7 +116,7 @@ function buildDialogs(host: AppShellRenderHost): DialogNodes {
     });
     palette.addEventListener('run', host.onRunCommand);
     palette.addEventListener('ask', host.onAskCommand);
-    const toasts = el('div', 'toasts');
+    const toasts = element('div', 'toasts');
     toasts.setAttribute('role', 'status');
     return { shortcuts, palette, toasts };
 }
@@ -289,8 +150,8 @@ export class ShellDom {
         this.signIn = buildSignIn(host);
         this.header = buildHeader(host);
         this.sourceList = document.createElement('source-list') as HTMLElement & { view: View };
-        this.main = el('main');
-        this.layout = el('div', 'layout');
+        this.main = element('main');
+        this.layout = element('div', 'layout');
         this.layout.append(this.sourceList, this.main);
         this.dialogs = buildDialogs(host);
         shadow.append(
@@ -302,6 +163,14 @@ export class ShellDom {
             this.dialogs.palette,
             this.dialogs.toasts,
         );
+    }
+
+    connect(): void {
+        this.header.resizeObserver.observe(this.header.root);
+    }
+
+    disconnect(): void {
+        this.header.resizeObserver.disconnect();
     }
 
     render(): void {
@@ -479,11 +348,11 @@ export class ShellDom {
     }
 
     private createOverlay(): void {
-        const overlay = el('div', 'article-overlay');
+        const overlay = element('div', 'article-overlay');
         // pointer-only: the backdrop is a click-outside affordance, not the way
         // out. article-view has a visible Back button and Escape closes it, so
         // a keyboard user is not trapped here.
-        const backdrop = el('div', 'article-backdrop');
+        const backdrop = element('div', 'article-backdrop');
         backdrop.addEventListener('click', () => this.host.closeArticle());
         overlay.append(backdrop, this.createPanel());
         this.main.appendChild(overlay);
@@ -492,7 +361,7 @@ export class ShellDom {
 
     private createPanel(): HTMLElement {
         const host = this.host;
-        const panel = el('div', 'article-panel');
+        const panel = element('div', 'article-panel');
         panel.style.setProperty('--article-width', `${Math.round(host.articleWidth)}px`);
         const handle = this.createResizeHandle();
         const articleView = document.createElement('article-view') as ArticleViewElement;
@@ -509,7 +378,7 @@ export class ShellDom {
 
     private createResizeHandle(): HTMLElement {
         const host = this.host;
-        const handle = el('div', 'article-panel-handle');
+        const handle = element('div', 'article-panel-handle');
         handle.setAttribute('role', 'separator');
         handle.setAttribute('aria-orientation', 'vertical');
         handle.setAttribute('aria-label', 'Resize article panel');
@@ -523,7 +392,7 @@ export class ShellDom {
         handle.addEventListener('pointerup', host.onArticleResizeEnd);
         handle.addEventListener('pointercancel', host.onArticleResizeEnd);
         handle.addEventListener('keydown', host.onArticleResizeKey);
-        const grip = el('span', 'article-panel-grip');
+        const grip = element('span', 'article-panel-grip');
         grip.setAttribute('aria-hidden', 'true');
         handle.appendChild(grip);
         return handle;
@@ -535,7 +404,7 @@ export class ShellDom {
         if (key === this.toastKey) return;
         this.toastKey = key;
         const buttons = notices.map((notice) => {
-            const node = el('button', notice.kind === 'info' ? 'toast toast-info' : 'toast');
+            const node = element('button', notice.kind === 'info' ? 'toast toast-info' : 'toast');
             node.textContent = notice.message;
             node.addEventListener('click', () => dismissToast(notice.id));
             return node;

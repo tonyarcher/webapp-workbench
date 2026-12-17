@@ -117,7 +117,7 @@ class HttpSiloMirrorTest {
     )
 
     @Test
-    fun postsMetadataOnlyPayloadWithToken() {
+    fun postsMetadataAndBoundedTextWithToken() {
         val capture = Capture()
         val mirror = HttpSiloMirror("http://silo:3000/", "tok123", FakeClient(capture))
         mirror.mirror(feed(), listOf(article()))
@@ -126,10 +126,10 @@ class HttpSiloMirrorTest {
         assertTrue(capture.body.contains("xmlUrl"))
         assertTrue(capture.body.contains("https://example.com/rss"))
         assertTrue(capture.body.contains("Title"))
-        assertFalse(capture.body.contains("secret summary"))
-        assertFalse(capture.body.contains("secret excerpt"))
-        assertFalse(capture.body.contains("\"summary\""))
-        assertFalse(capture.body.contains("\"excerpt\""))
+        assertTrue(capture.body.contains("secret summary"))
+        assertTrue(capture.body.contains("secret excerpt"))
+        assertTrue(capture.body.contains("\"summary\""))
+        assertTrue(capture.body.contains("\"excerpt\""))
     }
 
     @Test
@@ -183,12 +183,12 @@ class HttpSiloMirrorTest {
     }
 
     @Test
-    fun payloadOmitsContentFields() {
+    fun payloadIncludesBoundedTextFields() {
         val payload = mirrorPayload(feed(), listOf(article()))
         val articles = payload["articles"] as List<*>
         val first = articles.first() as Map<*, *>
-        assertFalse(first.containsKey("summary"))
-        assertFalse(first.containsKey("excerpt"))
+        assertEquals("secret summary", first["summary"])
+        assertEquals("secret excerpt", first["excerpt"])
         assertEquals("2026-12-01T10:00:00Z", first["publishedAt"])
     }
 }

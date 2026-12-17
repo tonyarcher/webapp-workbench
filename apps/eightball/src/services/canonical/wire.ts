@@ -201,7 +201,7 @@ export function isTimesUpItem(item: CanonicalItem): boolean {
     return item.extras['source'] === 'times-up';
 }
 
-function clampWeights(value: WireWeights | undefined | null): WireWeights {
+export function clampWeights(value: WireWeights | undefined | null): WireWeights {
     const resolved: WireWeights = { ...DEFAULT_WIRE_WEIGHTS };
     if (!value || typeof value !== 'object') return resolved;
     for (const key of ['timesUp', 'hotness', 'recency', 'storyFlow', 'chaos', 'handSize'] as const) {

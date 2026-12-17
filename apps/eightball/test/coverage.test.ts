@@ -7,6 +7,14 @@ import '../src/web-components/community-list/community-list';
 import '../src/web-components/post-card/post-card';
 import '../src/web-components/community-card/community-card';
 import { post, settle, shadow } from './helpers';
+import {
+    clampCommunityType,
+    clampFeedType,
+    clampSort,
+    communityFeedTypes,
+    postFeedTypes,
+} from '../src/web-components/app-shell/app-shell-controls';
+import { bootError } from '../src/web-components/app-shell/app-shell-view';
 
 describe('component helper branches', () => {
     it('clamps feed types and sorts by software and login state', async () => {
@@ -14,11 +22,11 @@ describe('component helper branches', () => {
         document.body.appendChild(shell);
         await settle();
 
-        expect(shell.postFeedTypes()).to.deep.equal(['All', 'Local']);
-        expect(shell.communityFeedTypes()).to.deep.equal(['All', 'Local']);
-        expect(shell.clampFeedType('Suggested')).to.equal('All');
-        expect(shell.clampCommunityType('ModeratorView')).to.equal('All');
-        expect(shell.clampSort('Bogus' as never, ['Hot'])).to.equal('Hot');
+        expect(postFeedTypes(shell)).to.deep.equal(['All', 'Local']);
+        expect(communityFeedTypes(shell)).to.deep.equal(['All', 'Local']);
+        expect(clampFeedType(shell, 'Suggested')).to.equal('All');
+        expect(clampCommunityType(shell, 'ModeratorView')).to.equal('All');
+        expect(clampSort('Bogus' as never, ['Hot'])).to.equal('Hot');
         shell.remove();
     });
 
@@ -26,7 +34,7 @@ describe('component helper branches', () => {
         const shell = document.createElement('eb-app-shell') as any;
         document.body.appendChild(shell);
         await settle();
-        const error = shell.bootError() as HTMLElement;
+        const error = bootError(shell) as HTMLElement;
         expect(error.querySelector('.state-actions')?.children.length).to.equal(2);
         const nav = shell.nav('Feed', 'feed') as HTMLButtonElement;
         expect(nav.textContent).to.equal('Feed');

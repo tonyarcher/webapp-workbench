@@ -222,6 +222,7 @@ export class AppShell extends HTMLElement {
             void pullSettings();
             void this.resolveDeepLink();
         }
+        this.shell?.connect();
         this.requestUpdate();
     }
 
@@ -254,6 +255,7 @@ export class AppShell extends HTMLElement {
         window.removeEventListener('search-query', this.onSearchQuery);
         window.removeEventListener('pagehide', this.onPageHide);
         this.unsubscribe?.();
+        this.shell?.disconnect();
     }
 
     private onShowShortcuts = () => {

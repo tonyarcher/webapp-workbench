@@ -12,9 +12,9 @@ import java.time.Duration
 private const val MIRROR_TIMEOUT_MS = 10_000L
 private const val SERVICE_NAME = "times-up-api"
 
-/** Best-effort dual-write of ingested feed/article *metadata* into Silo.
- *  Bodies stay in the object store; Silo holds only the index rows other
- *  consumers need. Failures are logged by the caller and never fail ingest. */
+/** Best-effort dual-write of ingested feed/article metadata into Silo.
+ *  Full bodies stay in the object store; only bounded summary/excerpt fields
+ *  cross for display. Failures are logged by the caller and never fail ingest. */
 interface SiloMirror {
     fun mirror(feed: FeedEntity, articles: List<ArticleEntity>)
 }
@@ -50,7 +50,7 @@ class HttpSiloMirror(
 }
 
 /** Import payload matching Silo's /internal/import DTOs (feeds saved first).
- *  Metadata only: no summary/excerpt/body text crosses to Silo. */
+ *  No full body crosses to Silo; bounded summary/excerpt are included for display. */
 internal fun mirrorPayload(feed: FeedEntity, articles: List<ArticleEntity>): Map<String, Any?> {
     val feedJson = linkedMapOf<String, Any?>(
         "id" to feed.id?.toString(),
@@ -77,6 +77,8 @@ private fun articleJsonOf(article: ArticleEntity): Map<String, Any?> = linkedMap
     "domain" to article.domain,
     "author" to article.author,
     "image" to article.image,
+    "summary" to article.summary,
+    "excerpt" to article.excerpt,
     "sourceKind" to article.sourceKind,
     "canonicalUrl" to article.canonicalUrl,
     "sourceUrl" to article.sourceUrl,

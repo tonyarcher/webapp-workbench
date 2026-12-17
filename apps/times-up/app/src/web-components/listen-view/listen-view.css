@@ -58,8 +58,40 @@
     font-size: 0.85rem;
 }
 .btn {
-    padding: 0.25rem 0.5rem;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel-bg, var(--bg));
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
 }
+
+.btn:hover {
+    background: var(--hover);
+}
+
 .btn.danger {
-    color: #b00;
+    color: var(--danger, #b00);
+}
+
+.settings select,
+.settings input[type='range'] {
+    font: inherit;
+    color: var(--text);
+}
+
+.settings select {
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    min-width: 120px;
+}
+
+.settings input[type='range'] {
+    width: 160px;
+    accent-color: var(--accent);
 }
