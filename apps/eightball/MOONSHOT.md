@@ -428,7 +428,9 @@ once so no slice re-litigates it:
   them accidentally.
 - **No engagement analytics.** No telemetry pipeline, no reading-history
   upload, no cross-instance tracking. The coverage meter (P3) reads the
-  reader's own fetched items on-device, or it does not run.
+  reader's own fetched items on-device, or it does not run. Eightball keeps
+  fediverse posts local; Silo (`../silo/MOONSHOT.md`) brokers only bounded
+  high-value context and opt-in coarse feedback, never a mirror of posts.
 
 ## Documentation map
 
@@ -439,6 +441,9 @@ once so no slice re-litigates it:
 - `AGENTS.md` in this directory — the enforceable rules for this app
   today; moonshot items that change a rule change this file in the same
   slice, never instead of the code.
+- `../silo/MOONSHOT.md` — the Silo broker moonshot that feeds this app's
+  Wire with bounded interest context and slim picks, under a low-noise
+  storage rule: no fediverse post mirror, no bodies, no raw event log.
 - GitHub issues labelled `eightball` and `moonshot` —
   promoted slices as work orders, grouped under letter containers by
   theme, each linking back to its item here.
