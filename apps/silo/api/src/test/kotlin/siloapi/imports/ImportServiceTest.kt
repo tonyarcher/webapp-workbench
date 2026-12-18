@@ -111,4 +111,52 @@ class ImportServiceTest {
         verify(em, org.mockito.kotlin.never()).persist(any<FeedEntity>())
         verify(articles).saveAll(any<Iterable<ArticleEntity>>())
     }
+
+    @Test
+    fun rejectsImportPastFeedRowCap() {
+        org.mockito.kotlin.whenever(feeds.count()).thenReturn(siloapi.library.LibraryPolicy.MAX_FEEDS)
+        val body = ImportBody(feeds = listOf(ImportFeed(id = UUID.randomUUID(), xmlUrl = "https://x/feed.xml")))
+        val err = kotlin.test.assertFailsWith<siloapi.web.ApiException> { service.apply(body) }
+        assertEquals(org.springframework.http.HttpStatus.CONTENT_TOO_LARGE, err.status)
+        assertEquals("feed row cap exceeded", err.message)
+        verify(em, org.mockito.kotlin.never()).persist(any<FeedEntity>())
+    }
+
+    @Test
+    fun updatingExistingRowsIsAllowedAtTheRowCap() {
+        val feedId = UUID.randomUUID()
+        val now = Instant.parse("2026-12-18T12:00:00Z")
+        org.mockito.kotlin.whenever(feeds.count()).thenReturn(siloapi.library.LibraryPolicy.MAX_FEEDS)
+        org.mockito.kotlin.whenever(feeds.findAllById(any<Iterable<UUID>>())).thenReturn(
+            listOf(FeedEntity(id = feedId, xmlUrl = "https://x/feed.xml", title = "X", addedAt = now)),
+        )
+        org.mockito.kotlin.whenever(feeds.existsById(feedId)).thenReturn(true)
+        org.mockito.kotlin.whenever(feeds.save(any<FeedEntity>())).thenAnswer { it.arguments[0] as FeedEntity }
+        org.mockito.kotlin.whenever(articles.count()).thenReturn(siloapi.library.LibraryPolicy.MAX_ARTICLES)
+        org.mockito.kotlin.whenever(articles.findAllById(any<Iterable<String>>())).thenReturn(
+            listOf(ArticleEntity(id = "a1", feedId = feedId, title = "A", publishedAt = now, fetchedAt = now)),
+        )
+        org.mockito.kotlin.whenever(articles.saveAll(any<Iterable<ArticleEntity>>())).thenReturn(emptyList())
+        val body = ImportBody(
+            feeds = listOf(ImportFeed(id = feedId, xmlUrl = "https://x/feed.xml")),
+            articles = listOf(ImportArticle(id = "a1", feedId = feedId)),
+        )
+
+        val result = service.apply(body)
+
+        assertEquals(1, result.feeds)
+        assertEquals(1, result.articles)
+        verify(feeds).save(any<FeedEntity>())
+        verify(em, org.mockito.kotlin.never()).persist(any<FeedEntity>())
+    }
+
+    @Test
+    fun rejectsImportPastArticleRowCap() {
+        org.mockito.kotlin.whenever(articles.count()).thenReturn(siloapi.library.LibraryPolicy.MAX_ARTICLES)
+        val body = ImportBody(articles = listOf(ImportArticle(id = "a1", feedId = UUID.randomUUID())))
+        val err = kotlin.test.assertFailsWith<siloapi.web.ApiException> { service.apply(body) }
+        assertEquals(org.springframework.http.HttpStatus.CONTENT_TOO_LARGE, err.status)
+        assertEquals("article row cap exceeded", err.message)
+        verify(articles, org.mockito.kotlin.never()).saveAll(any<Iterable<ArticleEntity>>())
+    }
 }

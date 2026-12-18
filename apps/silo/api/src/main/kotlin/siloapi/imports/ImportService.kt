@@ -1,11 +1,14 @@
 package siloapi.imports
 
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import siloapi.articles.ArticleEntity
 import siloapi.articles.ArticleRepo
 import siloapi.feeds.FeedEntity
 import siloapi.feeds.FeedRepo
+import siloapi.library.LibraryPolicy
+import siloapi.web.ApiException
 import java.time.Instant
 
 @Service
@@ -17,6 +20,7 @@ class ImportService(
     @Transactional
     fun apply(body: ImportBody): ImportResult {
         validate(body)
+        enforceCaps(body)
         val feedEntities = body.feeds.map { it.toEntity() }
         feedEntities.forEach { upsertFeed(it) }
         feeds.flush()
@@ -33,6 +37,21 @@ class ImportService(
     private fun upsertFeed(entity: FeedEntity) {
         val id = entity.id
         if (id != null && feeds.existsById(id)) feeds.save(entity) else em.persist(entity)
+    }
+
+    private fun enforceCaps(body: ImportBody) {
+        val feedIds = body.feeds.mapNotNull { it.id }.distinct()
+        val existingFeeds = feeds.findAllById(feedIds).map { it.id }.toSet()
+        val newFeeds = feedIds.size - existingFeeds.size
+        if (newFeeds > 0 && feeds.count() + newFeeds > LibraryPolicy.MAX_FEEDS) {
+            throw ApiException(HttpStatus.CONTENT_TOO_LARGE, "feed row cap exceeded")
+        }
+        val articleIds = body.articles.map { it.id }.distinct()
+        val existingArticles = articles.findAllById(articleIds).map { it.id }.toSet()
+        val newArticles = articleIds.size - existingArticles.size
+        if (newArticles > 0 && articles.count() + newArticles > LibraryPolicy.MAX_ARTICLES) {
+            throw ApiException(HttpStatus.CONTENT_TOO_LARGE, "article row cap exceeded")
+        }
     }
 }
 
