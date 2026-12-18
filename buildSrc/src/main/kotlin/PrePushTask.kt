@@ -68,8 +68,8 @@ private data class PrePushConfig(
     val apiTest: Boolean,
 )
 
-private fun Project.prePushFlag(name: String, env: String, default: Boolean): Boolean {
-    val raw = (findProperty(name) as? String) ?: System.getenv(env)
+private fun Project.prePushFlag(name: String, default: Boolean): Boolean {
+    val raw = findProperty(name) as? String
     return when (raw?.trim()?.lowercase()) {
         null, "" -> default
         "1", "true", "yes", "on" -> true
@@ -79,23 +79,23 @@ private fun Project.prePushFlag(name: String, env: String, default: Boolean): Bo
 }
 
 private fun Project.prePushConfig(): PrePushConfig {
-    val mode = ((findProperty("prePushMode") as? String) ?: System.getenv("PRE_PUSH_MODE") ?: "simple")
+    val mode = ((findProperty("prePushMode") as? String) ?: "simple")
         .trim()
         .lowercase()
         .ifEmpty { "simple" }
     val full = mode == "full" || mode == "ci"
     return PrePushConfig(
         mode = mode,
-        diffCheck = prePushFlag("prePushDiffCheck", "PRE_PUSH_DIFF_CHECK", true),
-        verify = prePushFlag("prePushVerify", "PRE_PUSH_VERIFY", full),
-        toolTests = prePushFlag("prePushToolTests", "PRE_PUSH_TOOL_TESTS", full),
-        checkAll = prePushFlag("prePushCheckAll", "PRE_PUSH_CHECK_ALL", full),
-        typecheck = prePushFlag("prePushTypecheck", "PRE_PUSH_TYPECHECK", full),
-        build = prePushFlag("prePushBuild", "PRE_PUSH_BUILD", true),
-        test = prePushFlag("prePushTest", "PRE_PUSH_TEST", true),
-        e2e = prePushFlag("prePushE2e", "PRE_PUSH_E2E", full),
-        apiDetekt = prePushFlag("prePushApiDetekt", "PRE_PUSH_API_DETEKT", full),
-        apiTest = prePushFlag("prePushApiTest", "PRE_PUSH_API_TEST", true),
+        diffCheck = prePushFlag("prePushDiffCheck", true),
+        verify = prePushFlag("prePushVerify", full),
+        toolTests = prePushFlag("prePushToolTests", full),
+        checkAll = prePushFlag("prePushCheckAll", full),
+        typecheck = prePushFlag("prePushTypecheck", full),
+        build = prePushFlag("prePushBuild", full),
+        test = prePushFlag("prePushTest", true),
+        e2e = prePushFlag("prePushE2e", full),
+        apiDetekt = prePushFlag("prePushApiDetekt", full),
+        apiTest = prePushFlag("prePushApiTest", true),
     )
 }
 
@@ -212,7 +212,8 @@ fun Project.registerPrePushTasks() {
 
     val prePushTask = tasks.register("prePush") {
         group = "verification"
-        description = "Local pre-push gate over the pushed range (mode=${config.mode}; override with -PprePushMode=full or PRE_PUSH_MODE=full)"
+        description =
+            "Local pre-push gate over the pushed range (mode=${config.mode}; override with -PprePushMode=full)"
         dependsOn(gateTasks)
         doLast {
             val wsLabel = plan.workspaces.keys.sorted().joinToString(", ").ifEmpty { "none" }
