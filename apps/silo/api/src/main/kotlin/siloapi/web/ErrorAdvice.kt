@@ -1,5 +1,6 @@
 package siloapi.web
 
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.ResponseEntity
@@ -14,6 +15,8 @@ data class ErrorBody(val error: String)
 
 @RestControllerAdvice
 class ErrorAdvice {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     @ExceptionHandler(ApiException::class)
     fun handleApi(ex: ApiException): ResponseEntity<ErrorBody> {
         val body = ErrorBody(error = ex.message ?: "error")
@@ -30,9 +33,7 @@ class ErrorAdvice {
 
     @ExceptionHandler(Exception::class)
     fun handleOther(ex: Exception): ResponseEntity<ErrorBody> {
-        val head = """{"level":"error","msg":"unhandled request","service":"silo-api","""
-        val line = head + """ "err":"${ex::class.simpleName}"} """.trimEnd()
-        System.err.println(line)
+        log.error("unhandled request service=silo-api errType={}", ex::class.simpleName, ex)
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ErrorBody("internal error"))
     }
 }

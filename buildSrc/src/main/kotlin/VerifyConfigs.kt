@@ -102,6 +102,90 @@ internal fun returnHtmlViolations(
     return violations.sortedBy { it.first }
 }
 
+private val KOTLIN_SYSTEM_OUT_BASELINE_RELATIVE =
+    java.io.File("tools", "kotlin_system_out_baseline.json").path
+private val KOTLIN_SYSTEM_OUT_PATTERN: Regex =
+    Regex(
+        "\\bSystem\\.(?:out|err)\\b" +
+            "|(?<!\\bSystem\\.(?:out|err)\\.)\\bprintln\\s*\\(" +
+            "|(?<!\\bSystem\\.(?:out|err)\\.)\\bprint\\s*\\(",
+    )
+
+/**
+ * Per-file System.out/err allowances for Kotlin main sources; a missing
+ * baseline allows none. Throws IllegalArgumentException on a malformed baseline.
+ */
+internal fun loadKotlinSystemOutBaseline(root: java.io.File): Map<String, Int> {
+    val path = java.io.File(root, KOTLIN_SYSTEM_OUT_BASELINE_RELATIVE)
+    if (!path.isFile) return emptyMap()
+    val text = path.readText()
+    val strictError = strictJsonError(text)
+    if (strictError != null) {
+        throw IllegalArgumentException("cannot read kotlin-system-out baseline $path: $strictError")
+    }
+    val data = try {
+        groovy.json.JsonSlurper().parseText(text)
+    } catch (error: Exception) {
+        throw IllegalArgumentException("cannot read kotlin-system-out baseline $path: ${error.message}")
+    }
+    if (data !is Map<*, *>) {
+        throw IllegalArgumentException("kotlin-system-out baseline $path must be a JSON object")
+    }
+    val baseline = LinkedHashMap<String, Int>()
+    for ((key, value) in data) {
+        if (value !is Int && value !is Long) {
+            throw IllegalArgumentException("kotlin-system-out baseline $path: count for '$key' must be an integer")
+        }
+        val count = value.toInt()
+        if (count < 0) {
+            throw IllegalArgumentException("kotlin-system-out baseline $path: count for '$key' must be non-negative")
+        }
+        baseline[key.toString()] = count
+    }
+    return baseline
+}
+
+private fun isKotlinMainSource(relative: String): Boolean {
+    val normalized = relative.replace('\\', '/')
+    if (!normalized.startsWith("apps/")) return false
+    if (!normalized.endsWith(".kt")) return false
+    if ("/src/main/" !in normalized) return false
+    // The structured log sink is the only place allowed to write to stdout/stderr.
+    if (normalized.endsWith("/log/JsonLog.kt")) return false
+    return true
+}
+
+/**
+ * Kotlin main-source files whose System.out/err count differs from their
+ * baseline. Above the allowance is new debt; allowance above count is a stale
+ * baseline that must shrink in the same change.
+ */
+internal fun kotlinSystemOutViolations(
+    root: java.io.File,
+    files: List<java.io.File>,
+    baseline: Map<String, Int>,
+): List<Triple<String, Int, Int>> {
+    val violations = mutableListOf<Triple<String, Int, Int>>()
+    for (path in files) {
+        if (suffixOf(path) != ".kt") continue
+        val relative = relativePosix(root, path) ?: continue
+        if (!isKotlinMainSource(relative)) continue
+        val count = KOTLIN_SYSTEM_OUT_PATTERN.findAll(path.readText()).count()
+        val allowed = baseline[relative] ?: 0
+        if (count != allowed) violations.add(Triple(relative, count, allowed))
+    }
+    val scanned = files
+        .filter { suffixOf(it) == ".kt" }
+        .mapNotNull { relativePosix(root, it) }
+        .filter { isKotlinMainSource(it) }
+        .toSet()
+    for ((relative, allowed) in baseline) {
+        if (relative !in scanned && !java.io.File(root, relative).isFile) {
+            violations.add(Triple(relative, 0, allowed))
+        }
+    }
+    return violations.sortedBy { it.first }
+}
 private val TS_SLEEP: Regex = Regex("waitForTimeout\\s*\\(|await\\s+sleep\\s*\\(")
 private val TEST_SLEEP_PATTERNS: Map<String, Regex> = mapOf(
     ".kt" to Regex("Thread\\.sleep\\s*\\("),

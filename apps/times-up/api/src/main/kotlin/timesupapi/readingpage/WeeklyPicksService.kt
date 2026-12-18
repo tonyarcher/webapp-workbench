@@ -1,5 +1,6 @@
 package timesupapi.readingpage
 
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -28,6 +29,7 @@ class WeeklyPicksService(
     private val audit: timesupapi.policy.AuditService,
 ) {
     private val builder = WeeklyPicksBuilder(highlights, articles)
+    private val log = LoggerFactory.getLogger(javaClass)
 
     internal var clock: () -> Instant = { Instant.now() }
 
@@ -120,11 +122,7 @@ class WeeklyPicksService(
             try {
                 if (rebuildOne(settings, now)) rebuilt += 1
             } catch (@Suppress("TooGenericExceptionCaught") err: Exception) {
-                val msg = (err.message ?: "error")
-                    .replace("\\", "\\\\")
-                    .replace('"', '\'')
-                    .replace("\n", " ")
-                System.err.println("""{"level":"error","msg":"weekly picks rebuild failed","err":"$msg"}""")
+                log.error("weekly picks rebuild failed", err)
                 continue
             }
         }

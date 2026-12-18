@@ -152,6 +152,30 @@ private fun reportReturnHtml(root: java.io.File, sources: List<java.io.File>): S
         null
     }
 }
+private fun reportKotlinSystemOut(root: java.io.File, sources: List<java.io.File>): String? {
+    val baseline = try {
+        loadKotlinSystemOutBaseline(root)
+    } catch (error: Exception) {
+        println("FAIL kotlin-system-out (${error.message})")
+        return "kotlin-system-out"
+    }
+    val mismatched = kotlinSystemOutViolations(root, sources, baseline)
+    return if (mismatched.isNotEmpty()) {
+        println("FAIL kotlin-system-out (System.out/err or print/println in Kotlin main sources differs from baseline)")
+        mismatched.forEach { (path, count, allowed) ->
+            if (count > allowed) {
+                println("  ${count.toString().padStart(5)} > ${allowed.toString().padStart(5)}  $path")
+            } else {
+                println("  baseline ${allowed.toString().padStart(5)} > actual ${count.toString().padStart(5)}  $path")
+            }
+        }
+        println("  Use SLF4J LoggerFactory.getLogger(...) instead of System.out/err or print/println.")
+        "kotlin-system-out"
+    } else {
+        println("PASS kotlin-system-out (no System.out/err or print/println in Kotlin main sources)")
+        null
+    }
+}
 
 private fun reportUnsafeHtml(root: java.io.File, sources: List<java.io.File>): String? {
     val violations = unsafeHtmlViolations(root, sources)
@@ -218,6 +242,7 @@ internal fun runVerifyChecks(
         reportMaxFiles(root, sources),
         reportTestSleep(root, sources),
         reportReturnHtml(root, sources),
+        reportKotlinSystemOut(root, sources),
         reportOxlintConfig(root, sources),
         reportUnsafeHtml(root, sources),
         reportTargetBlank(root, sources),

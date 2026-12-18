@@ -539,3 +539,108 @@ class ReturnHtmlBaselineTest {
         assertEquals(emptyMap(), loadReturnHtmlBaseline(root))
     }
 }
+
+class KotlinSystemOutBaselineTest {
+    private fun makeProject(
+        root: java.io.File,
+        baseline: Map<String, Int>,
+        files: Map<String, String>,
+    ): List<java.io.File> {
+        val tools = java.io.File(root, "tools")
+        tools.mkdirs()
+        val entries = baseline.entries.joinToString(", ") { "\"${it.key}\": ${it.value}" }
+        java.io.File(tools, "kotlin_system_out_baseline.json").writeText("{$entries}")
+        return files.map { (relative, text) ->
+            java.io.File(root, relative).apply {
+                parentFile.mkdirs()
+                writeText(text)
+            }
+        }
+    }
+
+    private fun violations(root: java.io.File, files: List<java.io.File>): List<Triple<String, Int, Int>> =
+        kotlinSystemOutViolations(root, files, loadKotlinSystemOutBaseline(root))
+
+    @Test
+    fun mainSourceAtBaselinePasses() {
+        val root = tempDir()
+        val files = makeProject(
+            root,
+            mapOf("apps/demo/api/src/main/kotlin/demo/A.kt" to 1),
+            mapOf("apps/demo/api/src/main/kotlin/demo/A.kt" to "fun f() { System.err.println(\"x\") }"),
+        )
+        assertEquals(emptyList(), violations(root, files))
+    }
+
+    @Test
+    fun newMainSourceUseIsReported() {
+        val root = tempDir()
+        val files = makeProject(
+            root,
+            emptyMap(),
+            mapOf("apps/demo/api/src/main/kotlin/demo/A.kt" to "fun f() { System.out.println(\"x\") }"),
+        )
+        assertEquals(listOf(Triple("apps/demo/api/src/main/kotlin/demo/A.kt", 1, 0)), violations(root, files))
+    }
+
+    @Test
+    fun barePrintlnIsReported() {
+        val root = tempDir()
+        val files = makeProject(
+            root,
+            emptyMap(),
+            mapOf("apps/demo/api/src/main/kotlin/demo/A.kt" to "fun f() { println(\"x\") }"),
+        )
+        assertEquals(listOf(Triple("apps/demo/api/src/main/kotlin/demo/A.kt", 1, 0)), violations(root, files))
+    }
+
+    @Test
+    fun jsonLogSinkIsIgnored() {
+        val root = tempDir()
+        val files = makeProject(
+            root,
+            emptyMap(),
+            mapOf("apps/demo/api/src/main/kotlin/demo/log/JsonLog.kt" to "fun f() { println(\"x\") }"),
+        )
+        assertEquals(emptyList(), violations(root, files))
+    }
+
+    @Test
+    fun testSourceIsIgnored() {
+        val root = tempDir()
+        val files = makeProject(
+            root,
+            emptyMap(),
+            mapOf("apps/demo/api/src/test/kotlin/demo/A.kt" to "fun f() { System.out.println(\"x\") }"),
+        )
+        assertEquals(emptyList(), violations(root, files))
+    }
+
+    @Test
+    fun nonKotlinFilesAreIgnored() {
+        val root = tempDir()
+        val files = makeProject(
+            root,
+            emptyMap(),
+            mapOf("apps/demo/src/main/ts/a.ts" to "System.out.println(\"x\")"),
+        )
+        assertEquals(emptyList(), violations(root, files))
+    }
+
+    @Test
+    fun staleBaselineEntryIsReported() {
+        val root = tempDir()
+        val files = makeProject(
+            root,
+            mapOf("apps/demo/api/src/main/kotlin/demo/Gone.kt" to 2),
+            mapOf("apps/demo/api/src/main/kotlin/demo/A.kt" to "fun f() = 1"),
+        )
+        assertEquals(listOf(Triple("apps/demo/api/src/main/kotlin/demo/Gone.kt", 0, 2)), violations(root, files))
+    }
+
+    @Test
+    fun missingBaselineLoadsEmpty() {
+        val root = tempDir()
+        assertEquals(emptyMap(), loadKotlinSystemOutBaseline(root))
+    }
+}
