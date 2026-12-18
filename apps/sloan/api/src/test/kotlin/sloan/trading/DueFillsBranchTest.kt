@@ -272,4 +272,34 @@ class DueFillsBranchTest {
         assertEquals(1, svc2.executeDueOrders(user, now.toEpochMilli() + 10_000))
         assertEquals("filled", svc2.listOrders(user)[0].status)
     }
+
+    @Test
+    fun cryptoOrderFillsOnWeekend() {
+        val bars = listOf(dayBar("2024-01-02", 100.0), dayBar("2024-01-03", 105.0))
+        val quote = Quote("BTC-USD", "Bitcoin", 42_000.0, "USD", "CRYPTO", 0, 0)
+        val svc = TradingService(FakeGameStore(), FakeProvider(bars, quote), Clock.fixed(now, ZoneOffset.UTC), "fake")
+        svc.updateConfig(user, 10_000_000, now.toEpochMilli() - 100_000, "fake", 15, 0)
+        svc.placeOrder(
+            user,
+            OrderRequest("BTC-USD", "buy", 1, now.toEpochMilli() + 5_000, "market", "GTC", null, null, null),
+        )
+        val sunday = Instant.parse("2024-01-07T15:00:00Z").toEpochMilli()
+        assertEquals(1, svc.executeDueOrders(user, sunday))
+        assertEquals("filled", svc.listOrders(user)[0].status)
+    }
+
+    @Test
+    fun equityOrderSkipsDuringDailyPause() {
+        val bars = listOf(dayBar("2024-01-02", 100.0), dayBar("2024-01-03", 105.0))
+        val quote = Quote("AAPL", "Apple", 90.0, "USD", "T", 0, 0)
+        val svc = TradingService(FakeGameStore(), FakeProvider(bars, quote), Clock.fixed(now, ZoneOffset.UTC), "fake")
+        svc.updateConfig(user, 10_000_000, now.toEpochMilli() - 100_000, "fake", 15, 0)
+        svc.placeOrder(
+            user,
+            OrderRequest("AAPL", "buy", 2, now.toEpochMilli() + 5_000, "market", "GTC", null, null, null),
+        )
+        val pause = Instant.parse("2024-01-04T01:30:00Z").toEpochMilli()
+        assertEquals(0, svc.executeDueOrders(user, pause))
+        assertEquals("pending", svc.listOrders(user)[0].status)
+    }
 }

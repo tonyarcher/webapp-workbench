@@ -187,7 +187,7 @@ export class SlSettingsForm extends LitElement {
         return html`<div class="field">
       <label for="quoteDelay">Quote delay (minutes)</label>
       <input id="quoteDelay" type="number" min="0" max="120" step="1" .value=${this.quoteDelayDraft} />
-      <p class="hint">Delayed quotes like Yahoo; ASAP orders wait this long then until the next NYSE open if needed. 0 = next open with no extra wait.</p>
+      <p class="hint">Delayed quotes like Yahoo; ASAP orders wait this long then until the next market open if needed (US equities 23/5, crypto 24/7). 0 = next open with no extra wait.</p>
     </div>`;
     }
 

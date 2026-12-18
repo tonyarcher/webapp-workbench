@@ -1,7 +1,7 @@
 # Sloan
 
 A personal "what-if" / paper-trading simulator. Pick a starting cash amount and a game start date,
-then simulate buying and selling stocks **at specific points in time** in two modes:
+then simulate buying and selling stocks and crypto **at specific points in time** in two modes:
 
 - **Backdated** — place a trade dated in the past; it fills at that trading day's close.
 - **Scheduled** — place a trade for a future timestamp; the server scheduler executes it when that
@@ -14,7 +14,7 @@ planned later).
 Built with web components: **Vite** static SPA, hash router plus **TanStack QueryClient**,
 hand-rolled tables, and **Lit** custom elements for all UI.
 Persistence is Postgres (`stock` database) behind `apps/sloan/api`
-(Kotlin); price data comes from that API.
+(Kotlin); price data comes from that API (Yahoo Finance).
 
 ## Requirements
 

@@ -23,9 +23,9 @@ data class OrderRequest(
 
 fun placeScheduled(store: GameStore, defaultProvider: String, userId: UUID, req: OrderRequest, now: Long): Order {
     val config = loadConfig(store, userId, defaultProvider)
-    val executeAt = resolveExecuteAt(req.executeAt, config.quoteDelayMinutes, now)
+    val executeAt = resolveExecuteAt(req.symbol, req.executeAt, config.quoteDelayMinutes, now)
     val source = req.fillPriceSource ?: defaultFillPriceSource(req.side)
-    val expires = if (req.tif == "DAY") expiresAtForOrder(executeAt) else null
+    val expires = if (req.tif == "DAY") expiresAtForOrder(req.symbol, executeAt) else null
     return store.insertOrder(
         NewOrder(
             symbol = req.symbol,
@@ -44,8 +44,8 @@ fun placeScheduled(store: GameStore, defaultProvider: String, userId: UUID, req:
     )
 }
 
-private fun resolveExecuteAt(inputAt: Long?, delayMinutes: Int, now: Long): Long {
-    if (inputAt == null) return asapExecuteAt(now, delayMinutes)
+private fun resolveExecuteAt(symbol: String, inputAt: Long?, delayMinutes: Int, now: Long): Long {
+    if (inputAt == null) return asapExecuteAt(symbol, now, delayMinutes)
     if (inputAt <= now) throw TradingError("Scheduled execution time must be in the future")
     return inputAt
 }

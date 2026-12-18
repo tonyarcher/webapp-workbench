@@ -3,7 +3,7 @@ package sloan.trading
 import sloan.domain.Order
 import sloan.domain.applyCommission
 import sloan.domain.cashDelta
-import sloan.domain.isNyseOpen
+import sloan.domain.isMarketOpen
 import sloan.domain.quoteFillPrice
 import sloan.domain.round2
 import sloan.domain.shouldFillQuote
@@ -14,10 +14,11 @@ import java.util.UUID
 
 fun executeDue(store: GameStore, provider: PriceProvider, defaultProvider: String, userId: UUID, now: Long): Int {
     cancelExpired(store, userId, now)
-    if (!isNyseOpen(now)) return 0
     var filled = 0
     for (order in store.pendingOrders(userId, now)) {
-        if (isDue(order, now) && tryFill(store, provider, defaultProvider, userId, order, now)) filled += 1
+        if (!isDue(order, now)) continue
+        if (!isMarketOpen(order.symbol, now)) continue
+        if (tryFill(store, provider, defaultProvider, userId, order, now)) filled += 1
     }
     return filled
 }

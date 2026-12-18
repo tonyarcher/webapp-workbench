@@ -9,13 +9,14 @@ git, and monorepo rules.
 
 ## Product
 
-A one-user "what-if" game over fewer than 20 stocks. Set starting cash and a
+A one-user "what-if" game over stocks and crypto. Set starting cash and a
 start date, then:
 
 - **Backdated** trades fill at that trading day's close.
 - **Scheduled** trades are executed by the API scheduler at the then-current quote.
 
-The graph is portfolio performance over time (cash plus holdings at each day's
+US equities follow 23/5 market hours (Sun 9:00 PM–Fri 8:00 PM ET, daily 8:00–9:00 PM pause).
+Crypto trades 24/7. The graph is portfolio performance over time (cash plus holdings at each day's
 close). Individual stock charts are out of scope — link out to Yahoo Finance.
 
 ## Exceptions to the root Lit conventions

@@ -49,7 +49,8 @@ class OrderRequestBranchTest {
                 OrderRequest("AAPL", "buy", 1, 1_800_000_000_000L, "market", "DAY", null, null, null),
                 1_700_000_000_000L,
             )
-        assertEquals(true, order.expiresAt != null)
+        val expectedExpiry = java.time.Instant.parse("2027-01-16T01:00:00Z").toEpochMilli()
+        assertEquals(expectedExpiry, order.expiresAt)
         val gtc =
             placeScheduled(
                 store,
@@ -59,5 +60,20 @@ class OrderRequestBranchTest {
                 1_700_000_000_000L,
             )
         assertEquals(null, gtc.expiresAt)
+    }
+
+    @Test
+    fun cryptoAsapUsesDelayWithoutMarketWait() {
+        store.saveConfig(user, sloan.domain.GameConfig(1_000_000L, 0L, "fake"))
+        val now = 1_704_639_600_000L
+        val order =
+            placeScheduled(
+                store,
+                "fake",
+                user,
+                OrderRequest("BTC-USD", "buy", 1, null, "market", "GTC", null, null, null),
+                now,
+            )
+        assertEquals(now + 15 * 60_000L, order.executeAt)
     }
 }

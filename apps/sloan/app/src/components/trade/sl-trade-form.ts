@@ -23,7 +23,22 @@ import tradeFormStyles from './sl-trade-form-styles.css?inline';
 const MAX_SYMBOL_LENGTH = 16;
 const CENTS_PER_DOLLAR = 100;
 
+const COIN_PICKS = [
+    { symbol: 'BTC-USD', label: 'Bitcoin' },
+    { symbol: 'ETH-USD', label: 'Ethereum' },
+    { symbol: 'SOL-USD', label: 'Solana' },
+    { symbol: 'XRP-USD', label: 'XRP' },
+    { symbol: 'DOGE-USD', label: 'Dogecoin' },
+    { symbol: 'SHIB-USD', label: 'Shiba Inu' },
+    { symbol: 'PEPE-USD', label: 'Pepe' },
+    { symbol: 'ADA-USD', label: 'Cardano' },
+] as const;
+
 type SubmitDetail = { mode: 'backdated'; data: PlaceTradeRequest } | { mode: 'scheduled'; data: PlaceOrderRequest };
+
+function isCryptoSymbol(symbol: string): boolean {
+    return symbol.trim().toUpperCase().endsWith('-USD');
+}
 
 export class SlTradeForm extends LitElement {
     static override styles = unsafeCSS(tradeFormStyles);
@@ -334,6 +349,34 @@ export class SlTradeForm extends LitElement {
         return base;
     }
 
+    private onCoinPick(symbol: string): void {
+        this.typedSymbol = symbol;
+        this.error = undefined;
+        const search = this.renderRoot.querySelector('sl-symbol-search');
+        if (search !== null) (search as SlSymbolSearch).value = symbol;
+        this.dispatchEvent(
+            new CustomEvent<SymbolSearchResult>('sl-symbol-select', {
+                detail: { symbol, name: symbol, exchange: 'CRYPTO', type: 'CRYPTOCURRENCY' },
+                bubbles: true,
+                composed: true,
+            }),
+        );
+        this.requestUpdate();
+    }
+
+    private renderCoinPicks(): TemplateResult {
+        return html`<div class="field">
+      <label>Coins</label>
+      <div class="coin-picks">
+        ${COIN_PICKS.map(
+            (coin) =>
+                html`<button type="button" class="coin-pick" @click=${() => this.onCoinPick(coin.symbol)} title=${coin.label}>${coin.symbol.replace('-USD', '')}</button>`,
+        )}
+      </div>
+      <p class="muted" style="font-size:12px;margin:6px 0 0;color:var(--text-muted,#9aa4b2)">Bitcoin and popular coins trade 24/7.</p>
+    </div>`;
+    }
+
     private renderSymbolField(): TemplateResult {
         return html`<div class="field">
       <label>Symbol</label>
@@ -435,6 +478,11 @@ export class SlTradeForm extends LitElement {
     }
 
     private renderModeField(): TemplateResult {
+        const symbol = this.typedSymbol.trim().toUpperCase();
+        const crypto = symbol.length > 0 && isCryptoSymbol(symbol);
+        const scheduledHint = crypto
+            ? `Fills now after a ${this.quoteDelayMinutes} minute delay. Crypto trades 24/7. Check Choose date/time only to pick another moment.`
+            : `Fills at the next market open after a ${this.quoteDelayMinutes} minute delay (US equities trade 23/5). Check Choose date/time only to pick another moment.`;
         return html`<div class="field">
       <label>Mode</label>
       <div class="segmented">
@@ -442,11 +490,7 @@ export class SlTradeForm extends LitElement {
         <button type="button" class=${this.mode === 'scheduled' ? 'active-mode' : ''} @click=${() => this.selectMode('scheduled')}>Scheduled</button>
       </div>
       <p class="muted" style="font-size:12px;margin:6px 0 0;color:var(--text-muted,#9aa4b2)">
-        ${
-            this.mode === 'backdated'
-                ? 'Fills at the close of the trading day on/after the chosen date.'
-                : `Fills now (next NYSE open after a ${this.quoteDelayMinutes} minute delay). Check Choose date/time only to pick another moment.`
-        }
+        ${this.mode === 'backdated' ? 'Fills at the close of the trading day on/after the chosen date.' : scheduledHint}
       </p>
     </div>`;
     }
@@ -537,7 +581,7 @@ export class SlTradeForm extends LitElement {
         const cost = this.estimatedCostCents;
         const warn = this.getWarning(cost);
         return html`
-      ${this.renderSymbolField()} ${this.renderSideField()} ${this.renderOrderTypeField()} ${this.renderTifField()} ${this.renderFillSourceField()} ${this.renderPriceFields()} ${this.renderModeField()}
+      ${this.renderCoinPicks()} ${this.renderSymbolField()} ${this.renderSideField()} ${this.renderOrderTypeField()} ${this.renderTifField()} ${this.renderFillSourceField()} ${this.renderPriceFields()} ${this.renderModeField()}
       ${this.renderSharesField()} ${this.renderWhenField()} ${this.renderInfo(cost)}
       ${warn ? html`<div class="warning">${warn}</div>` : ''}
       ${this.error ? html`<div class="error">${this.error}</div>` : ''}

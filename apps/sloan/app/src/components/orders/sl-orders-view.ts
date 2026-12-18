@@ -102,8 +102,9 @@ export class SlOrdersView extends LitElement {
         ></sl-orders-table>
         ${this.error ? html`<div class="error">${this.error}</div>` : ''}
         <p class="muted">
-          Due orders fill during NYSE hours (9:30–16:00 ET) at the then-current quote. GTC stays
-          pending overnight if the session is closed. Place them from the Trade page.
+          Due orders fill when the market is open at the then-current quote. US equities trade 23/5
+          (Sun 9:00 PM–Fri 8:00 PM ET, daily 8:00–9:00 PM pause). Crypto trades 24/7. GTC stays
+          pending while the market is closed. Place them from the Trade page.
         </p>
       </div>
     `;
