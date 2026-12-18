@@ -13,8 +13,8 @@ private const val MIRROR_TIMEOUT_MS = 10_000L
 private const val SERVICE_NAME = "times-up-api"
 
 /** Best-effort dual-write of ingested feed/article metadata into Silo.
- *  Full bodies stay in the object store; only bounded summary/excerpt fields
- *  cross for display. Failures are logged by the caller and never fail ingest. */
+ *  Full bodies stay in the object store; only the slim metadata shape crosses.
+ *  Failures are logged by the caller and never fail ingest. */
 interface SiloMirror {
     fun mirror(feed: FeedEntity, articles: List<ArticleEntity>)
 }
@@ -50,7 +50,8 @@ class HttpSiloMirror(
 }
 
 /** Import payload matching Silo's /internal/import DTOs (feeds saved first).
- *  No full body crosses to Silo; bounded summary/excerpt are included for display. */
+ *  Articles send only id, feedId, title, link, domain, and publishedAt; no
+ *  body, summary, excerpt, or image crosses to Silo. */
 internal fun mirrorPayload(feed: FeedEntity, articles: List<ArticleEntity>): Map<String, Any?> {
     val feedJson = linkedMapOf<String, Any?>(
         "id" to feed.id?.toString(),
@@ -70,21 +71,10 @@ internal fun mirrorPayload(feed: FeedEntity, articles: List<ArticleEntity>): Map
 private fun articleJsonOf(article: ArticleEntity): Map<String, Any?> = linkedMapOf(
     "id" to article.id,
     "feedId" to article.feedId.toString(),
-    "guid" to article.guid,
     "title" to article.title,
     "link" to article.link,
-    "normLink" to article.normLink,
     "domain" to article.domain,
-    "author" to article.author,
-    "image" to article.image,
-    "summary" to article.summary,
-    "excerpt" to article.excerpt,
-    "sourceKind" to article.sourceKind,
-    "canonicalUrl" to article.canonicalUrl,
-    "sourceUrl" to article.sourceUrl,
-    "comments" to article.comments,
     "publishedAt" to article.publishedAt.toString(),
-    "fetchedAt" to article.fetchedAt.toString(),
 )
 
 /** Log-and-swallow wrapper for ingest sites: mirroring never fails a save. */

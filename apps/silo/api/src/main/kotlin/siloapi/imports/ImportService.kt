@@ -74,21 +74,11 @@ private fun ImportArticle.toEntity(): ArticleEntity {
     val entity = ArticleEntity(
         id = id,
         feedId = feedId,
-        guid = guid,
         title = title,
         link = link,
-        normLink = normLink,
         domain = domain,
-        author = author,
-        summary = summary,
-        excerpt = excerpt,
-        image = image,
-        sourceKind = sourceKind,
-        canonicalUrl = canonicalUrl,
-        sourceUrl = sourceUrl,
-        comments = comments,
         publishedAt = publishedAt ?: now,
-        fetchedAt = fetchedAt ?: now,
+        fetchedAt = now,
     )
     return entity
 }

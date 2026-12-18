@@ -1,5 +1,6 @@
 package siloapi.imports
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import java.time.Instant
 import java.util.UUID
 
@@ -14,24 +15,19 @@ data class ImportFeed(
     val addedAt: Instant? = null,
 )
 
+/**
+ * Slim article write shape: metadata only, never body text or images.
+ * Legacy clients may still send summary/excerpt/image/author fields during
+ * rollout; unknown properties are ignored and never stored.
+ */
+@JsonIgnoreProperties(ignoreUnknown = true)
 data class ImportArticle(
     val id: String = "",
     val feedId: UUID = UUID(0, 0),
-    val guid: String = "",
     val title: String = "",
     val link: String? = null,
-    val normLink: String? = null,
     val domain: String? = null,
-    val author: String? = null,
-    val summary: String? = null,
-    val excerpt: String? = null,
-    val image: String? = null,
-    val sourceKind: String? = null,
-    val canonicalUrl: String? = null,
-    val sourceUrl: String? = null,
-    val comments: Int? = null,
     val publishedAt: Instant? = null,
-    val fetchedAt: Instant? = null,
 )
 
 data class ImportBody(val feeds: List<ImportFeed> = emptyList(), val articles: List<ImportArticle> = emptyList())

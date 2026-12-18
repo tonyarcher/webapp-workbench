@@ -298,20 +298,17 @@ export function dealWireHand(pool: CanonicalItem[], seed: number, weightsArg?: W
 
 // ---- Silo (Times Up metadata) pool source ----
 
-/** Article wire shape from silo-api GET /articles/recent (metadata pulled to Silo). */
+/** Slim article wire shape from silo-api picks read routes (#647). */
 export interface SiloArticleWire {
     id: string;
+    feedId: string;
     title: string;
     link: string | null;
     domain: string | null;
-    author: string | null;
-    summary: string | null;
-    excerpt: string | null;
-    image: string | null;
-    canonicalUrl: string | null;
-    sourceUrl: string | null;
-    comments: number | null;
     publishedAt: string;
+    score?: number;
+    matchedTerms?: string[];
+    reason?: string;
 }
 
 const SILO_PICKS_LIMIT = 100;
@@ -331,14 +328,16 @@ export function brandFromDomain(domain: string | null | undefined): string | nul
     return first.charAt(0).toUpperCase() + first.slice(1);
 }
 
-/** Maps one Silo article onto a canonical item tagged as Times Up-sourced. */
+/** Maps one slim Silo article onto a canonical item tagged as Times Up-sourced. */
 export function siloArticleToCanonical(article: SiloArticleWire): CanonicalItem {
-    // Silo canonicalUrls are often scheme-less ("domain/path"); prefer the
-    // full link so canonical/open-original URLs stay navigable.
-    const canonicalUrl =
-        article.canonicalUrl && /^https?:/ //.test(article.canonicalUrl)
-            ? article.canonicalUrl
-            : (article.link ?? article.canonicalUrl ?? `silo:${article.id}`);
+    const canonicalUrl = article.link ?? `silo:${article.id}`;
+    const extras: Record<string, unknown> = {
+        source: 'times-up',
+        siloId: article.id,
+        score: article.score ?? 0,
+    };
+    if (Array.isArray(article.matchedTerms)) extras['matchedTerms'] = article.matchedTerms;
+    if (typeof article.reason === 'string') extras['reason'] = article.reason;
     const item: CanonicalItem = {
         canonicalId: canonicalUrl,
         canonicalUrl,
@@ -347,13 +346,13 @@ export function siloArticleToCanonical(article: SiloArticleWire): CanonicalItem 
         author: {
             actorId: canonicalUrl,
             address: article.domain ?? '',
-            name: brandFromDomain(article.domain) ?? article.author ?? 'Times Up',
+            name: brandFromDomain(article.domain) ?? 'Times Up',
             displayName: brandFromDomain(article.domain),
             avatarUrl: null,
         },
         group: null,
         title: article.title,
-        bodyText: article.summary ?? article.excerpt,
+        bodyText: null,
         bodyHtml: null,
         contentWarning: null,
         sensitive: false,
@@ -361,33 +360,18 @@ export function siloArticleToCanonical(article: SiloArticleWire): CanonicalItem 
         publishedAt: article.publishedAt,
         editedAt: null,
         visibility: null,
-        media: article.image
-            ? [
-                  {
-                      kind: 'image',
-                      url: article.image,
-                      urls: [article.image],
-                      altText: null,
-                      sensitive: false,
-                      poll: null,
-                  },
-              ]
-            : [],
+        media: [],
         counts: {
-            upvotes: article.comments ?? 0,
+            upvotes: 0,
             downvotes: null,
             favourites: null,
             boosts: null,
-            replies: article.comments ?? 0,
+            replies: 0,
         },
         linkUrl: article.link,
-        extras: { source: 'times-up', siloId: article.id, score: article.comments ?? 0 },
+        extras,
     };
     return item;
-}
-
-interface SiloPickWire extends SiloArticleWire {
-    matchedTerms?: string[];
 }
 
 /**
@@ -413,12 +397,7 @@ export async function fetchSiloPicks(
         if (!response.ok) return [];
         const data = (await response.json()) as unknown;
         if (!Array.isArray(data)) return [];
-        const items = data.map((entry) => {
-            const pick = entry as SiloPickWire;
-            const item = siloArticleToCanonical(pick);
-            if (Array.isArray(pick.matchedTerms)) item.extras['matchedTerms'] = pick.matchedTerms;
-            return item;
-        });
+        const items = data.map((entry) => siloArticleToCanonical(entry as SiloArticleWire));
         return items;
     } catch {
         return [];

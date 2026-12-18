@@ -10,7 +10,13 @@ import {
     fetchInterestContext,
     weaveInto,
 } from '../../src/services/canonical/silo-context';
-import { condenseItem, dealWireHand, itemsRelated, siloArticleToCanonical } from '../../src/services/canonical/wire';
+import {
+    condenseItem,
+    dealWireHand,
+    fetchSiloPicks,
+    itemsRelated,
+    siloArticleToCanonical,
+} from '../../src/services/canonical/wire';
 import type { CanonicalItem } from '../../src/types';
 import { assert, makePost } from '../smoke-helpers';
 
@@ -161,18 +167,18 @@ export async function runWireTests(): Promise<void> {
     // W2 sliders: Times Up weight moves silo items to the hook; handSize caps the hand
     const siloItem = siloArticleToCanonical({
         id: 's1',
+        feedId: 'f1',
         title: 'Senate leaders near a funding deal',
         link: 'https://example.com/story',
         domain: 'reuters.example',
-        author: 'Reuters',
-        summary: 'Aide warn details contested.',
-        excerpt: null,
-        image: null,
-        canonicalUrl: 'https://example.com/story',
-        sourceUrl: null,
-        comments: 0,
         publishedAt: '2026-01-01T00:00:00Z',
+        score: 1.2,
+        matchedTerms: ['funding'],
+        reason: 'term: funding',
     });
+    assert(siloItem.bodyText === null, 'slim pick carries no body text');
+    assert(siloItem.media.length === 0, 'slim pick carries no image media');
+    assert(siloItem.extras['reason'] === 'term: funding', 'slim pick reason preserved');
     const withSilo = [hook, counter, evidence, siloItem];
     const tuFirst = dealWireHand(withSilo, DEAL_SEED, {
         timesUp: 100,
@@ -303,20 +309,42 @@ export async function runWireTests(): Promise<void> {
     assert(siloItem.author.name === 'Reuters', 'silo card shows source brand');
     const airbusItem = siloArticleToCanonical({
         id: 's2',
+        feedId: 'f2',
         title: 'Airbus order news',
         link: 'https://www.airbus.com/news/1',
         domain: 'airbus.com',
-        author: 'flavia.fonseca@airbus.com',
-        summary: null,
-        excerpt: null,
-        image: null,
-        canonicalUrl: 'https://www.airbus.com/news/1',
-        sourceUrl: null,
-        comments: 0,
         publishedAt: '2026-01-01T00:00:00Z',
     });
-    assert(airbusItem.author.name === 'Airbus', 'rss author email is not shown as the fediverse handle');
+    assert(airbusItem.author.name === 'Airbus', 'brand name comes from the source domain');
     assert(airbusItem.author.address === 'airbus.com', 'silo author address is the source domain');
+    const pickCalls: string[] = [];
+    const pickFetch = async (url: string) => {
+        pickCalls.push(url);
+        return {
+            ok: true,
+            json: async () => [
+                {
+                    id: 'p1',
+                    feedId: 'f1',
+                    title: 'Slim pick',
+                    link: 'https://example.com/pick',
+                    domain: 'example.com',
+                    publishedAt: '2026-01-01T00:00:00Z',
+                    score: 2.5,
+                    matchedTerms: ['ocean'],
+                    reason: 'term: ocean',
+                },
+            ],
+        };
+    };
+    const slimPicks = await fetchSiloPicks('https://silo.example/api', ['ocean'], pickFetch as never);
+    assert(pickCalls[0]?.includes('/articles/picks?'), 'picks URL');
+    assert(slimPicks.length === 1 && slimPicks[0]?.title === 'Slim pick', 'slim pick parses');
+    assert(slimPicks[0]?.bodyText === null && slimPicks[0]?.media.length === 0, 'slim pick has no body or media');
+    assert(
+        Array.isArray(slimPicks[0]?.extras['matchedTerms']) && slimPicks[0]?.extras['reason'] === 'term: ocean',
+        'slim pick terms and reason preserved',
+    );
     // Story flow + salt jiggle: related items chain after the hook, and a
     // fresh salt reorganizes equal-engagement items deterministically.
     const storyHook = lemmyItem({

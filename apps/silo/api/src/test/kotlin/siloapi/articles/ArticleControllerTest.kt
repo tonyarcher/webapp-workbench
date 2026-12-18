@@ -91,6 +91,40 @@ class ArticleControllerTest {
     }
 
     @Test
+    fun rankedPicksUseOnlyTheSlimArticleShape() {
+        val feedId = UUID.randomUUID()
+        val pick = ArticlePickJson(
+            id = "p1",
+            feedId = feedId,
+            title = "Slim pick",
+            link = "https://example.test/story",
+            domain = "example.test",
+            publishedAt = java.time.Instant.parse("2026-12-13T12:00:00Z"),
+            score = 1.25,
+            matchedTerms = listOf("ocean"),
+            reason = "term: ocean",
+        )
+        whenever(picks.picks(any(), any(), any(), any(), any())).thenReturn(listOf(pick))
+        mvc.perform(get("/articles/picks").header("X-Api-Version", "1"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].id").value("p1"))
+            .andExpect(jsonPath("$[0].feedId").value(feedId.toString()))
+            .andExpect(jsonPath("$[0].title").value("Slim pick"))
+            .andExpect(jsonPath("$[0].link").value("https://example.test/story"))
+            .andExpect(jsonPath("$[0].domain").value("example.test"))
+            .andExpect(jsonPath("$[0].publishedAt").value("2026-12-13T12:00:00Z"))
+            .andExpect(jsonPath("$[0].score").value(1.25))
+            .andExpect(jsonPath("$[0].matchedTerms[0]").value("ocean"))
+            .andExpect(jsonPath("$[0].reason").value("term: ocean"))
+            .andExpect(jsonPath("$[0].summary").doesNotExist())
+            .andExpect(jsonPath("$[0].excerpt").doesNotExist())
+            .andExpect(jsonPath("$[0].image").doesNotExist())
+            .andExpect(jsonPath("$[0].author").doesNotExist())
+            .andExpect(jsonPath("$[0].canonicalUrl").doesNotExist())
+            .andExpect(jsonPath("$[0].comments").doesNotExist())
+    }
+
+    @Test
     fun missingArticleIs404() {
         whenever(articles.findById("gone")).thenReturn(Optional.empty())
         mvc.perform(get("/articles/gone").header("X-Api-Version", "1"))

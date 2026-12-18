@@ -12,6 +12,7 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class ImportServiceTest {
     private fun assertSavedFeed(feedId: UUID) {
@@ -54,7 +55,6 @@ class ImportServiceTest {
                     feedId = feedId,
                     title = "Hello",
                     publishedAt = published,
-                    fetchedAt = published,
                 ),
                 ImportArticle(id = "a2", feedId = feedId, title = "Defaulted"),
             ),
@@ -63,6 +63,38 @@ class ImportServiceTest {
         assertCounts(result)
         assertSavedFeed(feedId)
         assertSavedArticles(published)
+    }
+
+    @Test
+    fun ignoresBodyAdjacentFieldsInImportPayload() {
+        val feedId = UUID.randomUUID()
+        val raw = """
+            {"feeds":[],"articles":[{
+              "id":"a1","feedId":"$feedId","title":"Title","link":"https://example.test/1",
+              "domain":"example.test","summary":"secret summary","excerpt":"secret excerpt",
+              "image":"https://example.test/img.png","author":"Author","canonicalUrl":"https://example.test/c",
+              "comments":7
+            }]}
+        """.trimIndent()
+        val body = com.fasterxml.jackson.databind.ObjectMapper()
+            .findAndRegisterModules()
+            .readValue(raw, ImportBody::class.java)
+
+        service.apply(body)
+
+        val captor = org.mockito.kotlin.argumentCaptor<Iterable<ArticleEntity>>()
+        verify(articles).saveAll(captor.capture())
+        val saved = captor.firstValue.single()
+        assertEquals("a1", saved.id)
+        assertEquals("Title", saved.title)
+        assertEquals("https://example.test/1", saved.link)
+        assertEquals("example.test", saved.domain)
+        assertNull(saved.summary)
+        assertNull(saved.excerpt)
+        assertNull(saved.image)
+        assertNull(saved.author)
+        assertNull(saved.canonicalUrl)
+        assertNull(saved.comments)
     }
 
     @Test
