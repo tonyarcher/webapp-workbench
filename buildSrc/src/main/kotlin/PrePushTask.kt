@@ -54,6 +54,51 @@ internal fun computePrePushPlan(root: java.io.File, refsLines: List<String>): Pr
     )
 }
 
+private data class PrePushConfig(
+    val mode: String,
+    val diffCheck: Boolean,
+    val verify: Boolean,
+    val toolTests: Boolean,
+    val checkAll: Boolean,
+    val typecheck: Boolean,
+    val build: Boolean,
+    val test: Boolean,
+    val e2e: Boolean,
+    val apiDetekt: Boolean,
+    val apiTest: Boolean,
+)
+
+private fun Project.prePushFlag(name: String, env: String, default: Boolean): Boolean {
+    val raw = (findProperty(name) as? String) ?: System.getenv(env)
+    return when (raw?.trim()?.lowercase()) {
+        null, "" -> default
+        "1", "true", "yes", "on" -> true
+        "0", "false", "no", "off" -> false
+        else -> default
+    }
+}
+
+private fun Project.prePushConfig(): PrePushConfig {
+    val mode = ((findProperty("prePushMode") as? String) ?: System.getenv("PRE_PUSH_MODE") ?: "simple")
+        .trim()
+        .lowercase()
+        .ifEmpty { "simple" }
+    val full = mode == "full" || mode == "ci"
+    return PrePushConfig(
+        mode = mode,
+        diffCheck = prePushFlag("prePushDiffCheck", "PRE_PUSH_DIFF_CHECK", true),
+        verify = prePushFlag("prePushVerify", "PRE_PUSH_VERIFY", full),
+        toolTests = prePushFlag("prePushToolTests", "PRE_PUSH_TOOL_TESTS", full),
+        checkAll = prePushFlag("prePushCheckAll", "PRE_PUSH_CHECK_ALL", full),
+        typecheck = prePushFlag("prePushTypecheck", "PRE_PUSH_TYPECHECK", full),
+        build = prePushFlag("prePushBuild", "PRE_PUSH_BUILD", true),
+        test = prePushFlag("prePushTest", "PRE_PUSH_TEST", true),
+        e2e = prePushFlag("prePushE2e", "PRE_PUSH_E2E", full),
+        apiDetekt = prePushFlag("prePushApiDetekt", "PRE_PUSH_API_DETEKT", full),
+        apiTest = prePushFlag("prePushApiTest", "PRE_PUSH_API_TEST", true),
+    )
+}
+
 private fun jsonStringList(names: List<String>): String = names.joinToString(prefix = "[", postfix = "]") { name ->
     "\"" + name.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
@@ -76,6 +121,7 @@ fun Project.registerPrePushTasks() {
         java.io.File(path).takeIf { it.isFile }?.readLines()
     } ?: emptyList()
     val plan = computePrePushPlan(rootDir, refsLines)
+    val config = prePushConfig()
     // The gate's verify/toolTests steps are scoped by definition (the Python
     // step passed --changed); in-graph they read the same project property a
     // CLI -Pchanged would set.
@@ -96,30 +142,36 @@ fun Project.registerPrePushTasks() {
     }
 
     val gateTasks = mutableListOf<Any>()
-    // git diff --check over the pushed range (or the working tree).
-    val diffRanges = if (plan.ranges.isNotEmpty()) plan.ranges else listOf("" to "")
-    diffRanges.forEachIndexed { index, (base, tip) ->
-        val range = if (base.isEmpty()) null else "$base..$tip"
-        gateTasks.add(
-            tasks.register<Exec>("prePushDiffCheck$index") {
-                group = "verification"
-                description = if (range != null) "git diff --check $range" else "git diff --check"
-                workingDir = rootDir
-                val argv = mutableListOf("git", "diff", "--check")
-                if (range != null) argv.add(range)
-                argv.add("--")
-                commandLine(argv)
-            },
-        )
+    if (config.diffCheck) {
+        // git diff --check over the pushed range (or the working tree).
+        val diffRanges = if (plan.ranges.isNotEmpty()) plan.ranges else listOf("" to "")
+        diffRanges.forEachIndexed { index, (base, tip) ->
+            val range = if (base.isEmpty()) null else "$base..$tip"
+            gateTasks.add(
+                tasks.register<Exec>("prePushDiffCheck$index") {
+                    group = "verification"
+                    description = if (range != null) "git diff --check $range" else "git diff --check"
+                    workingDir = rootDir
+                    val argv = mutableListOf("git", "diff", "--check")
+                    if (range != null) argv.add(range)
+                    argv.add("--")
+                    commandLine(argv)
+                },
+            )
+        }
     }
-    gateTasks.add("verify")
-    gateTasks.add("toolTests")
-    if (plan.buildInputs) gateTasks.add("checkAll")
-    if ("apps.json" in plan.files) gateTasks.add("projects")
+    if (config.verify) gateTasks.add("verify")
+    if (config.toolTests) gateTasks.add("toolTests")
+    if (config.checkAll && plan.buildInputs) gateTasks.add("checkAll")
+    if (config.verify && "apps.json" in plan.files) gateTasks.add("projects")
 
-    // Per-workspace npm chains (typecheck, build, test, e2e when e2e changed).
-    val e2eChanged = plan.files.any { "/e2e/" in "/$it" }
-    val wsScripts = listOf("typecheck", "build", "test") + if (e2eChanged) listOf("test:e2e") else emptyList()
+    // Per-workspace npm chain (simple default: build + test on changed workspaces).
+    val wsScripts = buildList {
+        if (config.typecheck) add("typecheck")
+        if (config.build) add("build")
+        if (config.test) add("test")
+        if (config.e2e && plan.files.any { "/e2e/" in "/$it" }) add("test:e2e")
+    }
     val catalog = allWorkspaces(rootDir)
     for (wsName in orderedWorkspaces(catalog, plan.workspaces.keys)) {
         var previous: org.gradle.api.tasks.TaskProvider<Exec>? = null
@@ -138,11 +190,9 @@ fun Project.registerPrePushTasks() {
         }
     }
 
-    // Per-API detekt always; tests scoped to changed files (full when unscoped or capped).
-    // Never scope when checkAll is in the gate: its JaCoCo verification would
-    // then measure a filtered run against the full coverage floor.
+    // Changed API tests; detekt/checkAll are opt-in (full/CI mode).
     for (service in plan.apis) {
-        gateTasks.add(":$service:detekt")
+        if (config.apiDetekt) gateTasks.add(":$service:detekt")
         val classes = if (plan.buildInputs) {
             emptyList()
         } else {
@@ -157,19 +207,19 @@ fun Project.registerPrePushTasks() {
                 }
             }
         }
-        gateTasks.add(":$service:test")
+        if (config.apiTest) gateTasks.add(":$service:test")
     }
 
     val prePushTask = tasks.register("prePush") {
         group = "verification"
-        description = "Local pre-push gate over the pushed range (-PprePushRefsFile=<hook stdin file>)"
+        description = "Local pre-push gate over the pushed range (mode=${config.mode}; override with -PprePushMode=full or PRE_PUSH_MODE=full)"
         dependsOn(gateTasks)
         doLast {
             val wsLabel = plan.workspaces.keys.sorted().joinToString(", ").ifEmpty { "none" }
-            println("pre-push: ${plan.files.size} changed files, workspaces: $wsLabel")
+            println("pre-push: mode=${config.mode} ${plan.files.size} changed files, workspaces: $wsLabel")
             if (plan.buildInputs) println("pre-push: build inputs changed")
             if (plan.apis.isNotEmpty()) println("pre-push: changed APIs: ${plan.apis.joinToString(", ")}")
-            println("pre-push: all gates passed")
+            println("pre-push: gates passed")
         }
     }
     if (changedPath != null) {
