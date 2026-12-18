@@ -17,7 +17,6 @@ const ONE_SECOND_MS = 1000;
 const PAST_EXECUTE_MS = 30_100;
 const REFRESH_INTERVAL_MS = 30_000;
 const FIVE_SECONDS_MS = 5_000;
-const SHORT_WAIT_MS = 50;
 
 const ORDER = {
     id: 1,
@@ -216,12 +215,16 @@ describe('sl-orders-view', () => {
 
     it('ignores a second cancel while one is already running', async () => {
         let cancels = 0;
+        let releaseCancel: (() => void) | undefined;
+        const cancelGate = new Promise<void>((resolve) => {
+            releaseCancel = resolve;
+        });
         vi.stubGlobal(
             'fetch',
             vi.fn(async (url: string) => {
                 if (url.includes('/cancel')) {
                     cancels += 1;
-                    await new Promise((resolve) => setTimeout(resolve, SHORT_WAIT_MS));
+                    await cancelGate;
                     return jsonResponse({ ok: true });
                 }
                 return jsonResponse([ORDER]);
@@ -235,6 +238,7 @@ describe('sl-orders-view', () => {
         button?.click();
         el.busy = true;
         button?.click();
+        releaseCancel?.();
         await settled();
 
         expect(cancels).toBe(1);

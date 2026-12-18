@@ -12,7 +12,6 @@ import { getQueryClient } from '../../lib/api/queryClient';
 
 const FLUSH_TICKS = 8;
 const SERVER_ERROR_STATUS = 500;
-const SHORT_WAIT_MS = 50;
 
 const CONFIG = {
     startingCashCents: 123400,
@@ -205,12 +204,16 @@ describe('sl-settings-view', () => {
         getQueryClient().setDefaultOptions({ queries: { retry: false } });
         try {
             let puts = 0;
+            let releasePut: (() => void) | undefined;
+            const putGate = new Promise<void>((resolve) => {
+                releasePut = resolve;
+            });
             vi.stubGlobal(
                 'fetch',
                 vi.fn(async (_url: string, init?: RequestInit) => {
                     if (init?.method === 'PUT') {
                         puts += 1;
-                        await new Promise((resolve) => setTimeout(resolve, SHORT_WAIT_MS));
+                        await putGate;
                         return jsonResponse(SUBMIT);
                     }
                     return jsonResponse(CONFIG);
@@ -224,6 +227,7 @@ describe('sl-settings-view', () => {
             form?.dispatchEvent(new CustomEvent('sl-config-submit', { detail: SUBMIT, bubbles: true, composed: true }));
             el.busy = true;
             form?.dispatchEvent(new CustomEvent('sl-config-submit', { detail: SUBMIT, bubbles: true, composed: true }));
+            releasePut?.();
             await settled();
 
             expect(puts).toBe(1);

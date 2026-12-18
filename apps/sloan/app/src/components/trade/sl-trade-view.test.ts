@@ -13,8 +13,6 @@ import { getQueryClient } from '../../lib/api/queryClient';
 const FLUSH_TICKS = 8;
 const SERVER_ERROR_STATUS = 500;
 const NOT_FOUND_STATUS = 404;
-const SHORT_WAIT_MS = 30;
-const TINY_WAIT_MS = 5;
 const FUTURE_EXECUTE_MS = 60_000;
 
 const CONFIG = {
@@ -357,14 +355,16 @@ describe('sl-trade-view', () => {
         const priorDefaults = getQueryClient().getDefaultOptions();
         getQueryClient().setDefaultOptions({ queries: { retry: false } });
         try {
+            let releaseApp: (() => void) | undefined;
+            const appGate = new Promise<void>((resolve) => {
+                releaseApp = resolve;
+            });
             vi.stubGlobal(
                 'fetch',
                 vi.fn(async (url: string) => {
                     if (url.includes('/search?')) {
-                        // The abandoned query is the slow one, so its failure
-                        // lands after the query has already moved on.
                         if (url.includes('q=app')) {
-                            await new Promise((resolve) => setTimeout(resolve, SHORT_WAIT_MS));
+                            await appGate;
                             return new Response(JSON.stringify({ error: 'rate limited' }), { status: 429 });
                         }
                         return jsonResponse([RESULT]);
@@ -383,8 +383,10 @@ describe('sl-trade-view', () => {
 
             const form = tradeForm(el);
             form?.dispatchEvent(new CustomEvent('sl-symbol-search-input', { detail: { query: 'app' } }));
-            await new Promise((resolve) => setTimeout(resolve, TINY_WAIT_MS));
             form?.dispatchEvent(new CustomEvent('sl-symbol-search-input', { detail: { query: 'msft' } }));
+            await settled();
+
+            releaseApp?.();
             await settled();
 
             expect(el.searchError).toBeNull();
