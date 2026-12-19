@@ -318,6 +318,7 @@ export interface PopularServer {
 export type View =
     | { kind: 'feed' }
     | { kind: 'sloup' }
+    | { kind: 'topics' }
     | { kind: 'communities' }
     | { kind: 'community'; communityId: number }
     | { kind: 'settings' };

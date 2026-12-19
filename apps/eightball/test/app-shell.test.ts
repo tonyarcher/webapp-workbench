@@ -5,7 +5,8 @@ import { queryClient, settingsKey } from '../src/query/query';
 import { DEFAULT_SETTINGS } from '../src/types';
 import { settle, shadow, shadowAll } from './helpers';
 
-const EXPECTED_NAV_LINK_COUNT = 4;
+const EXPECTED_NAV_LINK_COUNT = 5;
+const TOPBAR_TRAILING_ICONS = 3;
 
 describe('eb-app-shell', () => {
     it('renders the shell skeleton before settings load', async () => {
@@ -53,6 +54,21 @@ describe('eb-app-shell', () => {
         await settle();
         expect(shadow(shell, '.view-host')).to.equal(host);
         expect(shadow(shell, 'wb-account-menu')).to.equal(account);
+        shell.remove();
+    });
+
+    it('places notifications between apps and account in the topbar', async () => {
+        const shell = document.createElement('eb-app-shell') as any;
+        document.body.appendChild(shell);
+        await settle();
+        const right = shadow(shell, '.topbar-right');
+        expect(right).to.exist;
+        const tags = Array.from(right?.children ?? []).map((node) => node.tagName.toLowerCase());
+        expect(tags.slice(-TOPBAR_TRAILING_ICONS)).to.deep.equal([
+            'wb-apps-button',
+            'wb-notifications-button',
+            'wb-account-menu',
+        ]);
         shell.remove();
     });
 });

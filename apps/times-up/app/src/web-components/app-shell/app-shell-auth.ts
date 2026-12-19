@@ -26,6 +26,7 @@ import {
     stopInterestingCountsRefresh,
 } from '../../services/interests/interesting-counts-refresh';
 import { forgetLearning } from '../../services/interests/interesting-settings';
+import { invalidateTopicSignals } from '../../services/interests/topics/topic-signals';
 import { invalidateStarredTitles } from '../../services/interests/interesting-starred';
 import { clearToasts, type ToastNotice } from '../../services/platform/toast';
 import { clearCatchUpUndo } from '../../services/reading/catch-up';
@@ -95,6 +96,7 @@ function clearInMemoryState(): void {
     bustCounts();
     queryClient.clear();
     invalidateStarredTitles();
+    invalidateTopicSignals();
     clearToasts();
     resetSettingsPushState();
 }

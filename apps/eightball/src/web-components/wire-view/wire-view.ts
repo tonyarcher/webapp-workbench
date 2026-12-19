@@ -2,6 +2,7 @@ import type { FilteredPostPage } from '../../query/query-fetch';
 import { fetchPostPage, nextPostPage } from '../../query/query-fetch';
 import type { SiloInterestContext } from '../../services/canonical/silo-context';
 import { applyInterestContext, contextualizePage } from '../../services/canonical/silo-context';
+import { topicSignalsRevision, type SiloTopicSignal } from '../../services/canonical/silo-topics';
 import { wirePresetName } from '../../services/canonical/wire';
 import { browserWorkbenchDeps, getWorkbenchAccessToken } from '../../services/workbench/workbench-auth';
 import type { CanonicalItem } from '../../types';
@@ -10,6 +11,7 @@ import { renderCard, type WireCardHost } from './wire-view-card';
 import {
     loadPicks,
     loadSiloContext,
+    loadTopicSignals,
     mergeTimesUpPicks,
     PICKS_MERGE_LIMIT,
     picksTerms,
@@ -39,6 +41,8 @@ export class WireView extends WireViewProps implements WireCardHost {
     fetchContext: ((token: string) => Promise<SiloInterestContext | null>) | null = null;
     /** Test seam: Times Up picks fetcher (defaults to Silo /articles/picks). */
     fetchPicks: ((terms: string[]) => Promise<CanonicalItem[]>) | null = null;
+    /** Test seam: Silo per-user topic signals fetcher. */
+    fetchSignals: ((token: string) => Promise<SiloTopicSignal[]>) | null = null;
     /** Test seam: overrides signed-in detection for the Times Up wire mix. */
     signedInOverride: boolean | null = null;
 
@@ -55,6 +59,8 @@ export class WireView extends WireViewProps implements WireCardHost {
     /** Story-order salt; reseeded on Home/refresh. Test seam. */
     salt = 0;
     private siloContext: SiloInterestContext | null = null;
+    private topicSignals: SiloTopicSignal[] = [];
+    private appliedSignalsRevision = -1;
 
     private rendered = false;
     private root!: HTMLDivElement;
@@ -95,6 +101,8 @@ export class WireView extends WireViewProps implements WireCardHost {
         this.expandedKey = null;
         this.seenIds = new Set<string>();
         this.siloContext = null;
+        this.topicSignals = [];
+        this.appliedSignalsRevision = -1;
     }
 
     private appendItems(incoming: CanonicalItem[]): void {
@@ -131,6 +139,7 @@ export class WireView extends WireViewProps implements WireCardHost {
             this.error = e instanceof Error ? e.message : String(e);
             this.loadedKey = key;
             this.exhausted = true;
+            this.appliedSignalsRevision = topicSignalsRevision();
         } finally {
             if (generation === this.generation) {
                 this.loadingInitial = false;
@@ -140,16 +149,27 @@ export class WireView extends WireViewProps implements WireCardHost {
     }
 
     private async applySiloContext(generation: number): Promise<void> {
+        const signalsRevision = topicSignalsRevision();
+        this.appliedSignalsRevision = signalsRevision;
         const token = await getWorkbenchAccessToken(browserWorkbenchDeps()).catch(() => null);
         const signedIn = this.signedInOverride ?? !!token;
-        const context = await loadSiloContext(this.fetchContext, token).catch(() => null);
+        const [context, topicSignals] = await Promise.all([
+            loadSiloContext(this.fetchContext, token).catch(() => null),
+            loadTopicSignals(this.fetchSignals, token).catch(() => []),
+        ]);
         if (generation !== this.generation) return;
+        this.topicSignals = topicSignals;
         if (context) {
             this.siloContext = context;
-            const applied = applyInterestContext(this.items, context, this.salt);
+            const applied = applyInterestContext(this.items, context, this.salt, this.topicSignals);
             for (const item of applied) this.seenIds.add(item.canonicalId);
             this.items = applied;
             this.requestUpdate('siloContext', null);
+        } else if (this.topicSignals.length > 0) {
+            const applied = contextualizePage(this.items, null, this.salt, this.topicSignals);
+            for (const item of applied) this.seenIds.add(item.canonicalId);
+            this.items = applied;
+            this.requestUpdate('topicSignals', null);
         }
         await this.applyTimesUpPicks(generation, signedIn);
     }
@@ -162,7 +182,15 @@ export class WireView extends WireViewProps implements WireCardHost {
         if (fresh.length === 0) return;
         // Signed-in readers get Times Up picks as the primary stream with a
         // small fediverse tail; anonymous readers keep the fediverse weave.
-        this.items = mergeTimesUpPicks(this.items, fresh, this.siloContext, this.salt, signedIn, this.wireWeights);
+        this.items = mergeTimesUpPicks(
+            this.items,
+            fresh,
+            this.siloContext,
+            this.salt,
+            signedIn,
+            this.wireWeights,
+            this.topicSignals,
+        );
         for (const item of this.items) this.seenIds.add(item.canonicalId);
         this.requestUpdate('siloPicks', null);
     }
@@ -177,7 +205,7 @@ export class WireView extends WireViewProps implements WireCardHost {
         try {
             const result = await this.fetchPageWithParams(snapshot, cursor);
             if (generation !== this.generation) return;
-            this.appendItems(contextualizePage(result.items, this.siloContext, this.salt));
+            this.appendItems(contextualizePage(result.items, this.siloContext, this.salt, this.topicSignals));
             const nextCursor = result.nextCursor;
             this.nextCursor = nextCursor === undefined ? nextPostPage(result) : (nextCursor ?? undefined);
             this.exhausted = this.nextCursor === undefined;
@@ -242,6 +270,18 @@ export class WireView extends WireViewProps implements WireCardHost {
         if (!this.sentinel) this.observeMore(this.moreEl);
         if (this.loadedKey !== this.paramsKey() && !this.loadingInitial && this.instance) {
             void this.loadInitial();
+            return;
+        }
+        if (
+            this.loadedKey !== '' &&
+            this.loadedKey === this.paramsKey() &&
+            !this.loadingInitial &&
+            this.appliedSignalsRevision !== topicSignalsRevision()
+        ) {
+            // Topic choices changed on the Topics view; reload so mutes and
+            // ranking apply to fresh items instead of the cached order.
+            this.loadedKey = '';
+            this.requestUpdate('topicSignalsRevision', null);
             return;
         }
         this.listEl.replaceChildren();

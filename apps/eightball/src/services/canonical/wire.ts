@@ -4,6 +4,7 @@
 // open loop) so consecutive dispatches relate to each other and read as one
 // escalating story. Pure and seeded: same pool + same seed = same hand.
 import { primaryMediaUrl } from './canonical-item';
+import { topicSignalDelta, topicSignalsMuteItem, type SiloTopicSignal } from './silo-topics';
 import { DEFAULT_WIRE_WEIGHTS } from '../../types';
 import type { CanonicalItem, WireWeights } from '../../types';
 
@@ -222,7 +223,12 @@ export function clampWeights(value: WireWeights | undefined | null): WireWeights
  * Never the same author twice in a row while an alternative exists, never
  * a repeat within the hand. Same pool + seed + weights = same hand.
  */
-export function dealWireHand(pool: CanonicalItem[], seed: number, weightsArg?: WireWeights | null): CanonicalItem[] {
+export function dealWireHand(
+    pool: CanonicalItem[],
+    seed: number,
+    weightsArg?: WireWeights | null,
+    topicSignals: SiloTopicSignal[] = [],
+): CanonicalItem[] {
     const weights = clampWeights(weightsArg);
     const rand = mulberry32(seed);
     const seenIds = new Set<string>();
@@ -234,6 +240,7 @@ export function dealWireHand(pool: CanonicalItem[], seed: number, weightsArg?: W
         if (urlKey && seenUrls.has(urlKey)) continue;
         seenIds.add(item.canonicalId);
         if (urlKey) seenUrls.add(urlKey);
+        if (topicSignalsMuteItem(item, topicSignals)) continue;
         if (condenseItem(item)) eligible.push(item);
     }
     if (eligible.length === 0) return [];
@@ -257,6 +264,7 @@ export function dealWireHand(pool: CanonicalItem[], seed: number, weightsArg?: W
         let base = (weights.hotness / PERCENT) * RELATION_TERM * (engPercentile.get(item.canonicalId) ?? 0);
         base += (weights.recency / PERCENT) * RELATION_TERM * recencyOf(item);
         if (isTimesUpItem(item)) base += (weights.timesUp / PERCENT) * RELATION_TERM;
+        base += topicSignalDelta(item, topicSignals);
         return base;
     };
 

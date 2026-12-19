@@ -200,6 +200,7 @@ header .sub {
     font-weight: 600;
 }
 
+wb-notifications-button,
 wb-account-menu {
     flex: none;
 }

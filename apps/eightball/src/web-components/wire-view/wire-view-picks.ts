@@ -5,8 +5,8 @@ import {
     fetchInterestContext,
     weaveInto,
 } from '../../services/canonical/silo-context';
+import { fetchTopicSignals, siloBase, type SiloTopicSignal } from '../../services/canonical/silo-topics';
 import { clampWeights, fetchSiloPicks, topHashtags } from '../../services/canonical/wire';
-import { appConfig, resolveIdentityBase } from '../../services/workbench/config';
 import type { CanonicalItem, NsfwFilter, PostFeedType, PostSort, Software, WireWeights } from '../../types';
 
 const PERCENT = 100;
@@ -25,6 +25,7 @@ export interface WireParams {
 export interface PicksSeams {
     fetchContext: ((token: string) => Promise<SiloInterestContext | null>) | null;
     fetchPicks: ((terms: string[]) => Promise<CanonicalItem[]>) | null;
+    fetchSignals: ((token: string) => Promise<SiloTopicSignal[]>) | null;
 }
 
 export function wireParams(instance: string, software: Software, auth: string): WireParams {
@@ -49,15 +50,7 @@ export function wireParamsKey(snapshot: WireParams): string {
     ].join('|');
 }
 
-export function siloBase(): string {
-    const origin =
-        typeof location === 'undefined' ? '' : resolveIdentityBase(appConfig().identityBase, location.origin);
-    try {
-        return new URL(origin).origin + '/silo/api';
-    } catch {
-        return '/silo/api';
-    }
-}
+export { siloBase };
 
 export async function loadSiloContext(
     fetchContext: PicksSeams['fetchContext'],
@@ -70,6 +63,15 @@ export async function loadSiloContext(
         if (perUser) return perUser;
     }
     return fetchAggregatedContext(base);
+}
+
+export async function loadTopicSignals(
+    fetchSignals: PicksSeams['fetchSignals'],
+    token: string | null,
+): Promise<SiloTopicSignal[]> {
+    if (fetchSignals) return fetchSignals(token ?? '');
+    if (!token) return [];
+    return fetchTopicSignals(siloBase(), token);
 }
 
 export function picksTerms(context: SiloInterestContext | null, items: CanonicalItem[]): string[] {
@@ -91,8 +93,9 @@ export function mergeTimesUpPicks(
     salt: number,
     signedIn: boolean,
     weights: WireWeights | null,
+    topicSignals: SiloTopicSignal[] = [],
 ): CanonicalItem[] {
-    const contextualized = contextualizePage(freshPicks, context, salt);
+    const contextualized = contextualizePage(freshPicks, context, salt, topicSignals);
     if (!signedIn || contextualized.length === 0) return weaveInto(items, contextualized);
     const effective = clampWeights(weights);
     const fedMixLimit = Math.max(1, Math.round(((PERCENT - effective.timesUp) / PERCENT) * PICKS_MERGE_LIMIT));

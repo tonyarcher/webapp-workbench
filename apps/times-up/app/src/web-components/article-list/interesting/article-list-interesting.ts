@@ -8,6 +8,7 @@ import { loadStarredTitles, type StarredSeed } from '../../../services/interests
 import { isSignalEnabled } from '../../../services/interests/learning-signals';
 import { saveInterestingCount } from '../../../services/interests/interesting-counts';
 import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../../../services/filters/mute-rules';
+import { currentTopicSignals, loadTopicSignals } from '../../../services/interests/topics/topic-signals';
 import { needScore } from '../../../services/discover/ranking';
 import type { Article, ArticleSort, Feed, View } from '../../../packages/core/types';
 import { articlesApi } from '../../../services/api';
@@ -112,7 +113,7 @@ export async function loadInterestingBatchAction(host: InterestingHost, gen: num
     // always fetch the full recent batch and apply hide-read client-side.
     // Likes come from the cached global search in parallel: the model must see
     // older likes even when they fall outside this folder's recent batch.
-    const [res, starred] = await Promise.all([
+    const [res, starred, topicSignals] = await Promise.all([
         articlesApi.page({
             scope: `folder:${host.view.id}`,
             sort: 'newest',
@@ -120,6 +121,7 @@ export async function loadInterestingBatchAction(host: InterestingHost, gen: num
             unreadOnly: false,
         }),
         loadStarredTitles().catch(() => [] as StarredSeed[]),
+        loadTopicSignals().catch(() => currentTopicSignals()),
     ]);
     if (gen !== host.gen) return;
     const visible = res.items.filter((a) => a.read === 0);
@@ -128,7 +130,7 @@ export async function loadInterestingBatchAction(host: InterestingHost, gen: num
     host.mutedHidden = visible.length - filtered.length;
     const wordMap = interestingWordMapOf(filtered, starred);
     const strictness = host.interestingStrictness ?? loadInterestingStrictness(host.view.id);
-    const selected = selectInteresting(filtered, wordMap, strictness);
+    const selected = selectInteresting(filtered, wordMap, strictness, topicSignals);
     const ordered = sortInteresting(selected, host.sort);
     host.items = ordered.slice(0, host.pageSize);
     // The badge sits beside All (unread only), so count only unread rows even

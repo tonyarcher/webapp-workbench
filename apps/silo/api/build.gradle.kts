@@ -31,5 +31,7 @@ extra.set(
         "siloapi/interests/*Entity*",
         "siloapi/interests/*Repo*",
         "siloapi/interests/InterestContextDtos*",
+        "siloapi/topics/*Entity*",
+        "siloapi/topics/TopicDtos*",
     ),
 )

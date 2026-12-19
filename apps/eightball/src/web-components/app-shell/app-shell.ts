@@ -7,6 +7,7 @@ import '../community-view/community-view';
 import '../post-list/post-list';
 import '../scroll-feed/scroll-feed';
 import '../settings-view/settings-view';
+import '../topics-view/topics-view';
 import '../wire-view/wire-view';
 import 'gateway-umbrella';
 import type { AccountMenuHost, MenuAnchor } from 'gateway-umbrella';
@@ -223,10 +224,11 @@ export class AppShell extends VanillaElement implements ControlsHost, ViewHost {
             this.controls = make('div', 'controls');
             const appsButton = document.createElement('wb-apps-button');
             appsButton.setAttribute('current-app', 'eightball');
+            const notificationsButton = document.createElement('wb-notifications-button');
             this.accountMenu = document.createElement('wb-account-menu') as unknown as AccountMenuElement;
             this.accountMenu.addEventListener('open-account', this.onOpenAccount as EventListener);
             this.accountMenu.addEventListener('close', this.onCloseAccount);
-            append(right, this.controls, appsButton, this.accountMenu);
+            append(right, this.controls, appsButton, notificationsButton, this.accountMenu);
             append(header, nav, right);
             const view = make('main', 'view');
             append(view, make('h1', 'visually-hidden', 'Eightball'));
@@ -240,6 +242,7 @@ export class AppShell extends VanillaElement implements ControlsHost, ViewHost {
         this.navScroll.replaceChildren(
             this.nav('Feed', 'feed'),
             this.nav('Sloup', 'sloup'),
+            this.nav('Topics', 'topics'),
             this.nav('Communities', 'communities'),
             this.nav('Settings', 'settings'),
         );

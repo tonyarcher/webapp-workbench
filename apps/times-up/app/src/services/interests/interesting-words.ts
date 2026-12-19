@@ -11,6 +11,8 @@
  * `jev_ask` call can rank or explain the Interesting list. It never fetches.
  */
 
+import { currentTopicSignals, topicSignalAdjustment, type TopicSignal } from './topics/topic-signals';
+
 const MIN_WORD_LENGTH = 3;
 const PERCENT = 100;
 const KEEP_FRACTION_SPAN = 0.9;
@@ -232,15 +234,20 @@ export function strictnessMinScore(strictness: number): number {
  * then the absolute floor, then the top keep-fraction. Batches of ten or
  * fewer keep every positive so a small folder never filters itself empty.
  */
-export function selectInteresting<T extends { id: string; title: string }>(
+export function selectInteresting<T extends { id: string; title: string; topicFraming?: string | undefined }>(
     articles: T[],
     wordMap: Record<string, number>,
     strictness: number = DEFAULT_INTERESTING_STRICTNESS,
+    signals: TopicSignal[] = currentTopicSignals(),
 ): T[] {
     const s = clampInterestingStrictness(strictness);
     const scored = articles
-        .map((a) => ({ article: a, score: interestingScore(a, wordMap) }))
-        .filter((e) => e.score > 0)
+        .map((article) => {
+            const adjustment = topicSignalAdjustment(article, signals);
+            const score = interestingScore(article, wordMap) + adjustment.delta;
+            return { article, adjustment, score };
+        })
+        .filter((e) => !e.adjustment.muted && e.score > 0)
         .sort((x, y) => y.score - x.score || (x.article.id < y.article.id ? -1 : x.article.id > y.article.id ? 1 : 0));
     if (scored.length <= 10) return scored.map((e) => e.article);
     const floor = strictnessMinScore(s);

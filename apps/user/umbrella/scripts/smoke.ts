@@ -159,3 +159,62 @@ assert(readThemePreference('test:theme') === 'system', 'unknown theme falls back
 assert(readThemePreference('missing:theme') === 'system', 'missing theme defaults to system');
 
 Object.defineProperty(globalThis, 'localStorage', { value: originalLocalStorage, configurable: true });
+
+import {
+    DEFAULT_EMPTY_TEXT,
+    MAX_BADGE_COUNT,
+    MAX_VISIBLE_NOTIFICATIONS,
+    NOTIFICATIONS_STYLES,
+    formatBadgeCount,
+    formatNotificationTime,
+    normalizeNotifications,
+    notificationAriaLabel,
+    unreadNotificationCount,
+    visibleNotifications,
+} from '../src/index.ts';
+
+assert(formatBadgeCount(0) === '', 'zero unread hides the badge');
+assert(formatBadgeCount(1) === '1', 'one unread shows 1');
+assert(formatBadgeCount(MAX_BADGE_COUNT) === String(MAX_BADGE_COUNT), 'badge shows the cap exactly');
+assert(formatBadgeCount(MAX_BADGE_COUNT + 1) === MAX_BADGE_COUNT + '+', 'badge overflows to 99+');
+assert(notificationAriaLabel(0) === 'Notifications', 'signed-out label omits count');
+const SAMPLE_UNREAD = 3;
+assert(
+    notificationAriaLabel(SAMPLE_UNREAD) === 'Notifications (' + SAMPLE_UNREAD + ' unread)',
+    'label carries unread count',
+);
+
+const normalized = normalizeNotifications([
+    { id: 'a', title: 'First', unread: true },
+    { id: 'a', title: 'Duplicate' },
+    { id: '', title: 'Missing id' },
+    { id: 'b', title: '   ' },
+    { id: 'c', title: 'Second' },
+]);
+assert(normalized.map((item) => item.id).join(',') === 'a,c', 'normalization drops blank and duplicate entries');
+assert(unreadNotificationCount(normalized) === 1, 'unread count ignores read and duplicate entries');
+assert(unreadNotificationCount(null) === 0, 'missing items count as no unread');
+
+const RECENT_MS = 10_000;
+const FIVE_MINUTES_MS = 300_000;
+const THREE_HOURS_MS = 10_800_000;
+const TWO_DAYS_MS = 172_800_000;
+const NOW_MS = new Date('2026-01-15T12:00:00Z').getTime();
+const OLD_DATE_MS = new Date('2026-01-01T00:00:00Z').getTime();
+const EXTRA_ITEMS = 3;
+assert(formatNotificationTime(NOW_MS - RECENT_MS, NOW_MS) === 'just now', 'recent notifications read just now');
+assert(formatNotificationTime(NOW_MS - FIVE_MINUTES_MS, NOW_MS) === '5m ago', 'minutes format');
+assert(formatNotificationTime(NOW_MS - THREE_HOURS_MS, NOW_MS) === '3h ago', 'hours format');
+assert(formatNotificationTime(NOW_MS - TWO_DAYS_MS, NOW_MS) === '2d ago', 'days format');
+assert(formatNotificationTime(OLD_DATE_MS, NOW_MS) === '2026-01-01', 'old notifications fall back to date');
+assert(formatNotificationTime(Number.NaN, NOW_MS) === '', 'invalid timestamps render nothing');
+
+const many = Array.from({ length: MAX_VISIBLE_NOTIFICATIONS + EXTRA_ITEMS }, (_, index) => ({
+    id: 'n' + index,
+    title: 'Item ' + index,
+}));
+assert(visibleNotifications(many).length === MAX_VISIBLE_NOTIFICATIONS, 'visible list is bounded');
+assert(visibleNotifications(undefined).length === 0, 'undefined items are empty');
+assert(DEFAULT_EMPTY_TEXT.length > 0, 'empty state text exists');
+assert(NOTIFICATIONS_STYLES.includes('.bell'), 'notification styles include the bell trigger');
+assert(NOTIFICATIONS_STYLES.includes('.badge'), 'notification styles include the unread badge');

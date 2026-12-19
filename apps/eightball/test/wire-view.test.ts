@@ -1,6 +1,7 @@
 import './setup';
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/wire-view/wire-view';
+import { markTopicSignalsChanged } from '../src/services/canonical/silo-topics';
 import { post, settle } from './helpers';
 
 const FIRST_PAGE = 1;
@@ -415,6 +416,40 @@ describe('eb-wire-view', () => {
         const fullBody = expandedCard?.querySelector('.wire-full-body')?.textContent ?? '';
         expect(fullBody).to.contain('alice');
         expect(fullBody).to.not.contain('http');
+        view.remove();
+    });
+
+    it('reloads cached items after topic choices change', async () => {
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        };
+        let pageCalls = 0;
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        view.fetchPage = async () => {
+            pageCalls++;
+            return { items: [makePost(pageCalls)], page: FIRST_PAGE, rawCount: SINGLE_ITEM };
+        };
+        view.fetchContext = async () => null;
+        view.fetchPicks = async () => [];
+        view.fetchSignals = async () => [];
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        await settle();
+        expect(pageCalls).to.equal(SINGLE_ITEM);
+        view.remove();
+        markTopicSignalsChanged();
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+        expect(pageCalls).to.equal(SECOND_PAGE_COUNT);
         view.remove();
     });
 });

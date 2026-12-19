@@ -88,7 +88,7 @@ const onViewModeChange = (event: Event): void => {
 export function syncControls(host: ControlsHost): void {
     host.controls.replaceChildren();
     const settings = host.settings;
-    if (!settings || host.view.kind === 'settings' || host.view.kind === 'sloup') return;
+    if (!settings || host.view.kind === 'settings' || host.view.kind === 'sloup' || host.view.kind === 'topics') return;
     append(
         host.controls,
         select('Feed view', 'Feed view', settings.viewMode, ['list', 'scroll'], onViewModeChange),

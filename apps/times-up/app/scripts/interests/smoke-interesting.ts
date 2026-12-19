@@ -454,4 +454,68 @@ import * as f from './smoke-interesting-fixtures';
         emptyTextFor(false, false, true, true) === 'Nothing meets this selectivity — lower it to see more.',
         'a filtered-empty Interesting view names the slider',
     );
+
+    const { fetchTopicSignals, parseTopicSignals, setTopicSignalsForTest, topicKeysOfTitle } = await import(
+        '../../src/services/interests/topics/topic-signals'
+    );
+    assert(
+        topicKeysOfTitle('Ocean warming study released').includes('phrase:ocean warming'),
+        'topic keys derive from titles',
+    );
+    const parsedSignals = parseTopicSignals([
+        { topicKey: 'word:ocean', label: 'Ocean', volume: 'more', framing: 'supportive', handledAt: '', updatedAt: '' },
+        { topicKey: 'word:bad', volume: 'loud', framing: 'any' },
+    ]);
+    assert(parsedSignals.length === 1, 'invalid topic signals are dropped');
+    const signalCalls: Array<{ url: string; headers: Record<string, string> }> = [];
+    const signalFetch = async (url: string, init?: RequestInit) => {
+        signalCalls.push({ url, headers: (init?.headers ?? {}) as Record<string, string> });
+        return { ok: true, json: async () => parsedSignals };
+    };
+    const fetchedSignals = await fetchTopicSignals('https://silo.example/api', 'tok', signalFetch as never);
+    assert(signalCalls[0]?.url === 'https://silo.example/api/users/me/topic-signals', 'topic signals URL');
+    assert(signalCalls[0]?.headers['Authorization'] === 'Bearer tok', 'topic signals send bearer');
+    assert(signalCalls[0]?.headers['X-Api-Version'] === '1', 'topic signals send api version');
+    assert(fetchedSignals?.length === 1, 'topic signals parse');
+    assert(
+        ((await fetchTopicSignals('https://silo.example/api', '', signalFetch as never)) ?? []).length === 0,
+        'topic signals need token',
+    );
+    const failedSignals = await fetchTopicSignals('https://silo.example/api', 'tok', (async () => ({
+        ok: false,
+        json: async () => [],
+    })) as never);
+    assert(failedSignals === null, 'failed topic signal fetch is distinct from an empty list');
+    const moreOcean = parsedSignals[0]!;
+    const oceanMore = selectInteresting(
+        [
+            { id: 'o1', title: 'Ocean warming study released' },
+            { id: 'b1', title: 'Budget talks continue' },
+        ],
+        {},
+        f.DEFAULT_STRICTNESS,
+        [moreOcean],
+    );
+    assert(oceanMore.length === 1 && oceanMore[0]!.id === 'o1', 'more topic surfaces matching article');
+    const oceanMuted = selectInteresting(
+        [{ id: 'o1', title: 'Ocean warming study released' }],
+        { ocean: 4, warming: 4 },
+        f.DEFAULT_STRICTNESS,
+        [{ ...moreOcean, volume: 'mute' }],
+    );
+    assert(oceanMuted.length === 0, 'mute topic removes matching article');
+    const oceanLess = selectInteresting(
+        [{ id: 'o1', title: 'Ocean warming study released' }],
+        { ocean: 4, warming: 4 },
+        f.DEFAULT_STRICTNESS,
+        [{ ...moreOcean, volume: 'less' }],
+    );
+    assert(oceanLess.length === 0, 'less topic penalizes matching article');
+    const framingBatch = [
+        { id: 'a', title: 'Ocean warming study', topicFraming: 'supportive' },
+        { id: 'b', title: 'Ocean warming study', topicFraming: 'opposing' },
+    ];
+    const framedPick = selectInteresting(framingBatch, { ocean: 1, warming: 1 }, 0, [moreOcean]);
+    assert(framedPick[0]?.id === 'a', 'framing preference favors matching article framing');
+    setTopicSignalsForTest([]);
 }

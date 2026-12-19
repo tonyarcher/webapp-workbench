@@ -32,7 +32,11 @@ class SecurityConfig(private val env: Environment) {
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
         http.authorizeHttpRequests { auth ->
             auth.requestMatchers("/healthz", "/readyz").permitAll()
-            auth.requestMatchers("/users/me/interest-context").authenticated()
+            auth.requestMatchers(
+                "/users/me/interest-context",
+                "/users/me/topic-starter",
+                "/users/me/topic-signals",
+            ).authenticated()
             auth.anyRequest().permitAll()
         }
         http.oauth2ResourceServer { it.jwt { jwt -> } }

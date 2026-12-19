@@ -90,6 +90,30 @@ class ArticleControllerTest {
             .andExpect(jsonPath("$.title").value("One"))
     }
 
+    private fun expectSlimPick(feedId: UUID) {
+        mvc.perform(get("/articles/picks").header("X-Api-Version", "1"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].id").value("p1"))
+            .andExpect(jsonPath("$[0].feedId").value(feedId.toString()))
+            .andExpect(jsonPath("$[0].title").value("Slim pick"))
+            .andExpect(jsonPath("$[0].link").value("https://example.test/story"))
+            .andExpect(jsonPath("$[0].domain").value("example.test"))
+            .andExpect(jsonPath("$[0].publishedAt").value("2026-12-13T12:00:00Z"))
+            .andExpect(jsonPath("$[0].score").value(1.25))
+            .andExpect(jsonPath("$[0].matchedTerms[0]").value("ocean"))
+            .andExpect(jsonPath("$[0].reason").value("term: ocean"))
+    }
+
+    private fun expectNoLegacyPickFields() {
+        mvc.perform(get("/articles/picks").header("X-Api-Version", "1"))
+            .andExpect(jsonPath("$[0].summary").doesNotExist())
+            .andExpect(jsonPath("$[0].excerpt").doesNotExist())
+            .andExpect(jsonPath("$[0].image").doesNotExist())
+            .andExpect(jsonPath("$[0].author").doesNotExist())
+            .andExpect(jsonPath("$[0].canonicalUrl").doesNotExist())
+            .andExpect(jsonPath("$[0].comments").doesNotExist())
+    }
+
     @Test
     fun rankedPicksUseOnlyTheSlimArticleShape() {
         val feedId = UUID.randomUUID()
@@ -105,23 +129,8 @@ class ArticleControllerTest {
             reason = "term: ocean",
         )
         whenever(picks.picks(any(), any(), any(), any(), any())).thenReturn(listOf(pick))
-        mvc.perform(get("/articles/picks").header("X-Api-Version", "1"))
-            .andExpect(status().isOk)
-            .andExpect(jsonPath("$[0].id").value("p1"))
-            .andExpect(jsonPath("$[0].feedId").value(feedId.toString()))
-            .andExpect(jsonPath("$[0].title").value("Slim pick"))
-            .andExpect(jsonPath("$[0].link").value("https://example.test/story"))
-            .andExpect(jsonPath("$[0].domain").value("example.test"))
-            .andExpect(jsonPath("$[0].publishedAt").value("2026-12-13T12:00:00Z"))
-            .andExpect(jsonPath("$[0].score").value(1.25))
-            .andExpect(jsonPath("$[0].matchedTerms[0]").value("ocean"))
-            .andExpect(jsonPath("$[0].reason").value("term: ocean"))
-            .andExpect(jsonPath("$[0].summary").doesNotExist())
-            .andExpect(jsonPath("$[0].excerpt").doesNotExist())
-            .andExpect(jsonPath("$[0].image").doesNotExist())
-            .andExpect(jsonPath("$[0].author").doesNotExist())
-            .andExpect(jsonPath("$[0].canonicalUrl").doesNotExist())
-            .andExpect(jsonPath("$[0].comments").doesNotExist())
+        expectSlimPick(feedId)
+        expectNoLegacyPickFields()
     }
 
     @Test

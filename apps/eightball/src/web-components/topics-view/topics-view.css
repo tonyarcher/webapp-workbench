@@ -1,0 +1,161 @@
+:host {
+    display: block;
+    height: 100%;
+    overflow-y: auto;
+}
+
+.topics-page {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 20px 16px 48px;
+}
+
+.topics-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.topics-title {
+    margin: 0;
+    font-size: 22px;
+}
+
+.topics-regenerate,
+.topic-action {
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.topics-regenerate:hover:not([disabled]),
+.topic-action:hover:not([disabled]),
+.topics-regenerate:focus-visible,
+.topic-action:focus-visible,
+.topic-framing:focus-visible {
+    border-color: var(--accent);
+    outline: 1px solid var(--accent);
+}
+
+.topics-regenerate[disabled],
+.topic-action[disabled],
+.topic-framing[disabled] {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.topics-hint,
+.topics-empty {
+    margin: 0 0 14px;
+    color: var(--text-dim);
+    font-size: 13px;
+}
+
+.topics-error {
+    margin: 0 0 12px;
+    color: var(--error);
+    font-size: 13px;
+    min-height: 1em;
+}
+
+.topics-active {
+    display: grid;
+    gap: 12px;
+}
+
+.topic-card {
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+}
+
+.topic-label {
+    margin: 0 0 4px;
+    font-size: 17px;
+}
+
+.topic-counts {
+    margin: 0 0 8px;
+    color: var(--text-dim);
+    font-size: 12px;
+}
+
+.topic-titles {
+    margin: 0 0 12px;
+    padding-left: 18px;
+    color: var(--text-soft);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.topic-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.topic-framing {
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+}
+
+.topic-volumes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.topics-handled {
+    margin-top: 28px;
+}
+
+.topics-handled-title {
+    margin: 0 0 10px;
+    font-size: 16px;
+}
+
+.handled-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.handled-text {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: baseline;
+}
+
+.handled-label {
+    font-weight: 600;
+}
+
+.handled-meta {
+    color: var(--text-dim);
+    font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .topics-regenerate,
+    .topic-action {
+        transition: none;
+    }
+}

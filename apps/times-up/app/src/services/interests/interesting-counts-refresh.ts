@@ -7,8 +7,9 @@ import {
     orderedInterestingFolderIds,
 } from './interesting-settings';
 import { interestingWordMapOf } from '../../web-components/article-list/interesting/article-list-interesting';
-import { invalidateStarredTitles, loadStarredTitles, type StarredSeed } from './interesting-starred';
+import { invalidateStarredTitles, loadStarredTitles } from './interesting-starred';
 import { selectInteresting } from './interesting-words';
+import { currentTopicSignals, loadTopicSignals, type TopicSignal } from './topics/topic-signals';
 import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../filters/mute-rules';
 import type { Article, Feed } from '../../packages/core/types';
 import { articlesApi } from '../api';
@@ -113,6 +114,7 @@ export function computeCount(
     articles: Article[],
     lookup: FeedFolderLookup,
     starred: ReadonlyArray<{ title: string }> = [],
+    topicSignals: TopicSignal[] = currentTopicSignals(),
 ): number {
     // The badge feeds the sidebar next to All, which counts unread articles.
     // Read rows may stay in the ranking pool (they keep the model warm), but
@@ -124,7 +126,7 @@ export function computeCount(
     // The badge is the total the view can show, not the current page. Capping
     // at the page size made "Mark shown as read" look like it did nothing:
     // the next page refilled the badge to the same number.
-    return selectInteresting(filtered, wordMap, strictness).length;
+    return selectInteresting(filtered, wordMap, strictness, topicSignals).length;
 }
 
 async function runPool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
@@ -156,15 +158,18 @@ async function refreshNow(refetch: boolean): Promise<void> {
             const ids = enabledFolderIds();
             if (!ids.length) break;
             const lookup = feedLookup();
-            // One likes fetch per pass, shared by every folder's badge.
-            const starred: StarredSeed[] = await loadStarredTitles();
+            // One likes fetch and one topic-signal fetch per pass.
+            const [starred, topicSignals] = await Promise.all([
+                loadStarredTitles(),
+                loadTopicSignals().catch(() => currentTopicSignals()),
+            ]);
             if (gen !== refreshGen) break;
             await runPool(ids, CONCURRENCY, async (folderId) => {
                 try {
                     if (gen !== refreshGen) return;
                     const batch = await getBatch(folderId, doRefetch);
                     if (gen !== refreshGen) return;
-                    const count = computeCount(folderId, batch, lookup, starred);
+                    const count = computeCount(folderId, batch, lookup, starred, topicSignals);
                     if (gen !== refreshGen) return;
                     if (loadInterestingCount(folderId) !== count) saveInterestingCount(folderId, count);
                 } catch {

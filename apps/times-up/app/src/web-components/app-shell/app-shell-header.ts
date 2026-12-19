@@ -169,8 +169,9 @@ export function buildHeader(host: AppShellHeaderHost): HeaderNodes {
     left.addEventListener('click', () => scrollByStep(actions, -1));
     right.addEventListener('click', () => scrollByStep(actions, 1));
     actions.addEventListener('scroll', () => syncScrollButtons(actions, left, right));
+    const notifications = document.createElement('wb-notifications-button');
     const resizeObserver = new ResizeObserver(() => syncScrollButtons(actions, left, right));
-    header.append(brandButton(), element('div', 'spacer'), left, actions, right, appsButton(), account);
+    header.append(brandButton(), element('div', 'spacer'), left, actions, right, appsButton(), notifications, account);
     resizeObserver.observe(header);
     return { root: header, account, resizeObserver };
 }

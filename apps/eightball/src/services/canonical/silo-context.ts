@@ -1,4 +1,5 @@
 import { engagement, hashtagsOf, itemsRelated, linkDomain } from './wire';
+import { topicSignalDelta, topicSignalsMuteItem, type SiloTopicSignal } from './silo-topics';
 import type { CanonicalItem } from '../../types';
 
 const SILO_TIMEOUT_MS = 10_000;
@@ -120,12 +121,14 @@ export function contextualizePage(
     items: CanonicalItem[],
     context: SiloInterestContext | null,
     salt = 0,
+    topicSignals: SiloTopicSignal[] = [],
 ): CanonicalItem[] {
     const muted = new Set((context?.mutedKeys ?? []).map(normalizeKey));
     const enabled = (context?.interests ?? []).filter((node) => node.enabled && node.key);
     const scored = items
         .map((item, index) => ({ item, index }))
         .filter(({ item }) => ![...itemKeys(item)].some((key) => muted.has(key)))
+        .filter(({ item }) => !topicSignalsMuteItem(item, topicSignals))
         .map(({ item, index }) => {
             const keys = itemKeys(item);
             let boost = 0;
@@ -135,7 +138,8 @@ export function contextualizePage(
                 }
             }
             const jiggle = salt !== 0 ? JIGGLE_BASE + JIGGLE_RANGE * hashSeed(salt, item.canonicalId) : 1;
-            const score = engagement(item) * jiggle + Math.min(boost, MAX_AFFINITY_BOOST);
+            const score =
+                engagement(item) * jiggle + Math.min(boost, MAX_AFFINITY_BOOST) + topicSignalDelta(item, topicSignals);
             return { item, index, score };
         });
     if (scored.length <= 1) return scored.map((entry) => entry.item);
@@ -187,10 +191,11 @@ export function applyInterestContext(
     items: CanonicalItem[],
     context: SiloInterestContext | null,
     salt = 0,
+    topicSignals: SiloTopicSignal[] = [],
 ): CanonicalItem[] {
-    if (!context) return contextualizePage(items, null, salt);
+    if (!context) return contextualizePage(items, null, salt, topicSignals);
     const muted = new Set(context.mutedKeys.map(normalizeKey));
-    const scored = contextualizePage(items, context, salt);
+    const scored = contextualizePage(items, context, salt, topicSignals);
     // Seen includes muted items too, so a same-URL seed cannot resurrect
     // a story the mute veto just removed.
     const seen = new Set(items.map((item) => item.canonicalId));
@@ -200,6 +205,7 @@ export function applyInterestContext(
         if (ref.interestKey && muted.has(normalizeKey(ref.interestKey))) continue;
         const seed = sourceRefToCanonical(ref);
         if ([...itemKeys(seed)].some((key) => muted.has(key))) continue;
+        if (topicSignalsMuteItem(seed, topicSignals)) continue;
         if (seen.has(seed.canonicalId)) continue;
         seen.add(seed.canonicalId);
         seeds.push(seed);

@@ -58,6 +58,8 @@ export function syncView(host: ViewHost): void {
         const view = child(host, 'eb-settings-view', 'settings');
         patch(view, { settings, site: host.siteData?.site ?? null, software: host.software });
         next = view;
+    } else if (host.view.kind === 'topics') {
+        next = child(host, 'eb-topics-view', 'topics');
     } else if (host.siteStatus === 'error') {
         next = bootError(host);
     } else if (!host.siteData) {

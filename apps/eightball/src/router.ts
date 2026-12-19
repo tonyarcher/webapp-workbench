@@ -20,6 +20,7 @@ export function parseView(pathname: string): View {
         return { kind: 'communities' };
     }
     if (parts[0] === 'sloup' || parts[0] === 'wire') return { kind: 'sloup' };
+    if (parts[0] === 'topics' || parts[0] === 'starter') return { kind: 'topics' };
     if (parts[0] === 'settings') return { kind: 'settings' };
     return { kind: 'feed' };
 }
@@ -30,6 +31,8 @@ export function viewToPath(view: View): string {
             return '/';
         case 'sloup':
             return '/sloup';
+        case 'topics':
+            return '/topics';
         case 'communities':
             return '/communities';
         case 'community':

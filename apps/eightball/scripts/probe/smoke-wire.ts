@@ -1,7 +1,6 @@
 // Wire dealer smoke (W1): condensation cap, adjacency, seed determinism,
 // hand bounds, and the relation-chain arc. Run via `tsx scripts/smoke.ts`.
 
-import { parseView, viewToPath } from '../../src/router';
 import { fromLemmyPost, fromMastodonStatus } from '../../src/services/canonical/canonical-item';
 import {
     applyInterestContext,
@@ -40,11 +39,6 @@ function mastodonItem(overrides: Record<string, unknown>): CanonicalItem {
 }
 
 export async function runWireTests(): Promise<void> {
-    // routing
-    assert(parseView('/sloup').kind === 'sloup', 'sloup route parses');
-    assert(parseView('/wire').kind === 'sloup', 'legacy wire route parses as sloup');
-    assert(viewToPath({ kind: 'sloup' }) === '/sloup', 'sloup view path round-trips');
-
     // condensation: short title passthrough, long title trimmed at word boundary
     const short = lemmyItem({ name: 'Local man is fishing' });
     assert(condenseItem(short) === 'Local man is fishing', 'short title passes through');

@@ -14,6 +14,9 @@ class ErrorAdviceTest {
         assertEquals("not found", advice.handleMissing().body?.error)
         assertEquals(400, advice.handleBadJson().statusCode.value())
         assertEquals("Invalid JSON", advice.handleBadJson().body?.error)
+        val missing = advice.handleBadParam()
+        assertEquals(400, missing.statusCode.value())
+        assertEquals("invalid request", missing.body?.error)
         assertEquals(500, advice.handleOther(IllegalStateException("boom")).statusCode.value())
         assertEquals("internal error", advice.handleOther(IllegalStateException("boom")).body?.error)
     }

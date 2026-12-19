@@ -82,6 +82,10 @@ class ImportServiceTest {
 
         service.apply(body)
 
+        assertOnlySlimFieldsSaved()
+    }
+
+    private fun assertOnlySlimFieldsSaved() {
         val captor = org.mockito.kotlin.argumentCaptor<Iterable<ArticleEntity>>()
         verify(articles).saveAll(captor.capture())
         val saved = captor.firstValue.single()
