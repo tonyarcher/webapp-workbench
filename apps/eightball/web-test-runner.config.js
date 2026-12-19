@@ -38,7 +38,7 @@ export default {
         include: ['src/web-components/**/*.ts'],
         exclude: ['**/__wds-outside-root__/**'],
         // Baseline for the newly converted component layer. Raise toward the
-        // repo's 90% floor as the remaining interaction paths gain tests.
+        // repo's 80% floor as the remaining interaction paths gain tests.
         threshold: {
             statements: 80,
             branches: 82,

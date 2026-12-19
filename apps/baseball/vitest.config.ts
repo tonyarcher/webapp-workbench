@@ -20,7 +20,7 @@ export default defineConfig({
                 'src/sim/game/types.ts',
             ],
             // No thresholds. This app never had a vitest coverage gate, and the
-            // scopes that pass at 90% elsewhere are not this app's. The wtr gate
+            // scopes that pass at 80% elsewhere are not this app's. The wtr gate
             // over src/widgets is the enforced one.
         },
     },

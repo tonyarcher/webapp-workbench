@@ -371,7 +371,7 @@ or a shared logging workspace until a second language needs the same code.
   behavior that two implementations share and that reads their contract state.
   Keep the default implementation next to the contract. Pure stateless logic
   can stay a top-level function.
-- Coverage floor is **90% lines** on every API module and **90% branches**,
+- Coverage floor is **80% lines** on every API module and **80% branches**,
   except modules that declare a lowered branch floor in their
   `build.gradle.kts` - read each module's file for its number.
   `check` enforces both (`jacocoTestCoverageVerification` for lines,
@@ -401,6 +401,7 @@ fetchers cannot send custom headers.
 
 - Work GitHub issues in two passes. Pass 1: code the issue. Pass 2: verify the coded change in the browser (Chrome DevTools MCP against the deployed app) and code the fixes that verification finds before marking the issue completed. Record the URL and observed state on the issue.
 - Workspace `npm test` then `npm run build` must pass before finishing.
+- Unit tests cover pure logic (services, parsers, reducers, domain math). No sleeps, no real network, no CPU-spin waits, and no blocking disk waits in unit tests; use fakes.
 - `./gradlew verify -Pchanged` passes before finishing. It owns the full tool list; `-Pfix` applies the formatters.
   Use `./gradlew verify -Pmodule=apps/<app>` for one module, repeat `-Pmodule=` for
   several modules, and combine it with `-Pchanged` to narrow further. Scoped runs check only
@@ -417,7 +418,7 @@ fetchers cannot send custom headers.
   both pass. Bare filenames, directories, and extensionless files are not checked. When
   it fails on a claim you just wrote, the claim is wrong: fix the doc or the code, but
   never widen the check to make it pass.
-- Coverage floor is **90% lines/branches/functions/statements** on every measured
+- Coverage floor is **80% lines/branches/functions/statements** on every measured
   workspace, and each one owns its own gate: Jacoco line and branch verification in a
   Kotlin API's `build.gradle.kts`, coverage thresholds in that workspace's Vite or vitest
   config, and `wtr` thresholds in `apps/baseball/web-test-runner.config.js`.

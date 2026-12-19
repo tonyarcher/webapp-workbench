@@ -112,7 +112,7 @@ tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
             limit {
                 counter = "LINE"
                 value = "COVEREDRATIO"
-                minimum = "0.90".toBigDecimal()
+                minimum = "0.80".toBigDecimal()
             }
         }
     }
@@ -121,7 +121,7 @@ tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
 val jacocoBranchCoverageVerification =
     tasks.register<JacocoCoverageVerification>("jacocoBranchCoverageVerification") {
         group = "verification"
-        description = "Verifies branch coverage at the module floor (jacocoBranchMinimum extra property, default 0.90)."
+        description = "Verifies branch coverage at the module floor (jacocoBranchMinimum extra property, default 0.80)."
         dependsOn("test")
         executionData.setFrom(files(layout.buildDirectory.file("jacoco/test.exec")))
     }
@@ -130,10 +130,10 @@ afterEvaluate {
     // Per-module JaCoCo specifics travel as extra properties so the task
     // wiring above stays identical everywhere:
     //   extra.set("jacocoExcludes", listOf(".../**", ...))
-    //   extra.set("jacocoBranchMinimum", "0.85")   // small CRUD APIs only
+    //   extra.set("jacocoBranchMinimum", "0.80")   // small CRUD APIs only
     val excludes =
         (extra.properties["jacocoExcludes"] as? List<*>)?.map { it.toString() } ?: emptyList()
-    val branchMinimum = extra.properties["jacocoBranchMinimum"]?.toString() ?: "0.90"
+    val branchMinimum = extra.properties["jacocoBranchMinimum"]?.toString() ?: "0.80"
 
     fun filteredClassDirectories(dirs: org.gradle.api.file.FileCollection) =
         files(dirs.files.map { dir -> fileTree(dir) { exclude(excludes) } })

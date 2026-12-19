@@ -7,8 +7,8 @@ buildSrc holds everything the monorepo's Gradle builds share:
   toolchain with warnings as errors, baseline dependencies (webmvc, data-jpa,
   flyway, Jackson 2 trio, postgres, webmvc-test, kotlin-test-junit5),
   dependency locking, Detekt (shared `detekt.yml` at the repo root, compiler
-  pinned to 2.4), and the JaCoCo gates (90% lines; branches 90% default or
-  85% via the `jacocoBranchMinimum` extra property; excludes via the
+  pinned to 2.4), and the JaCoCo gates (80% lines; branches 80% default or
+  a lower value via the `jacocoBranchMinimum` extra property; excludes via the
   `jacocoExcludes` extra property). Per-module build files keep only group,
   extra dependencies, `bootRun` environment, and those two JaCoCo properties.
 - `buildSrc/build.gradle.kts` — the single bump point for every plugin

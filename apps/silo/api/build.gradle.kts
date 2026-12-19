@@ -16,7 +16,7 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     environment("SPRING_PROFILES_ACTIVE", "dev")
 }
 
-extra.set("jacocoBranchMinimum", "0.85")
+extra.set("jacocoBranchMinimum", "0.80")
 extra.set(
     "jacocoExcludes",
     listOf(

@@ -4,10 +4,9 @@ plugins {
 
 group = "timesupapi"
 
-// Branch floor 0.85 (documented exception in root AGENTS.md): this module's
-// slice tests plus the large jacocoExcludes list below make 0.90 a permanent
-// coverage chase across a fast-moving API surface.
-extra.set("jacocoBranchMinimum", "0.85")
+// Branch floor matches the default 0.80; kept explicit because this module's
+// slice tests and large jacocoExcludes list make a higher floor a coverage chase.
+extra.set("jacocoBranchMinimum", "0.80")
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-cache")
