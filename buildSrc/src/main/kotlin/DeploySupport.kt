@@ -76,6 +76,7 @@ fun Project.deployValidate() {
     if (deployHas("down") && deployServices().isNotEmpty()) {
         error("down stops the whole stack; omit app names.")
     }
+    if (!deployHas("down") && !deployHas("status")) validateSeaweedfsCredentials(gatewayEnv())
 }
 
 /** One dotenv line as key/value, or null for blanks, comments, and non-pairs. */

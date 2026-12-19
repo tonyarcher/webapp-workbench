@@ -223,8 +223,8 @@ jobs:
                   TOOL_DIR: ${{ runner.temp }}/ci-tools
               run: echo "$TOOL_DIR" >> "$GITHUB_PATH"
 
-            # The two .ps1 files under apps/times-up/app/scripts make ./gradlew verify generate this
-            # check, so the module has to be present or --strict turns into a failure.
+            # ./gradlew verify runs PSScriptAnalyzer when a PowerShell file exists,
+            # so keep the module present or --strict would fail if one is added.
             - name: Cache PSScriptAnalyzer
               uses: actions/cache@v6
               id: cache-pssa

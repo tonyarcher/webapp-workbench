@@ -98,12 +98,17 @@ function collect(container: string, remote: string): string | null {
     return local;
 }
 
-function main(): number {
-    delete process.env.DOCKER_HOST;
-    delete process.env.DOCKER_CONTEXT;
+function envArgs(env: Record<string, string>): string[] {
+    const args: string[] = [];
+    for (const [key, value] of Object.entries(env)) {
+        args.push('-e', `${key}=${value}`);
+    }
+    return args;
+}
+
+function startPostgres(): void {
     run('rm', '-f', APP, PG);
     run('network', 'create', NET);
-
     run(
         'run',
         '-d',
@@ -117,6 +122,9 @@ function main(): number {
         'POSTGRES_DB=users',
         'postgres:18-alpine',
     );
+}
+
+function waitForPostgres(): void {
     for (let i = 0; i < PG_READY_ATTEMPTS; i++) {
         if (run('exec', PG, 'pg_isready', '-U', 'postgres').code === 0) {
             break;
@@ -124,11 +132,10 @@ function main(): number {
         sleep(PG_READY_DELAY_MS);
     }
     console.log('postgres ready');
+}
 
-    const args: string[] = [];
-    for (const [key, value] of Object.entries(ENV)) {
-        args.push('-e', `${key}=${value}`);
-    }
+function startApp(): void {
+    const args = envArgs(ENV);
     args.push(
         '--network',
         NET,
@@ -139,26 +146,36 @@ function main(): number {
     );
     run('run', '-d', '--name', APP, ...args);
     console.log('app starting; sampling for 60s\n');
+}
 
+function formatSample(attempt: number, state: string, logs: string): string {
+    const ready = logs.includes('ready');
+    const readySuffix = ready ? '  READY' : '';
+    const elapsed = String(attempt * SAMPLE_STEP_SECONDS).padStart(ELAPSED_WIDTH);
+    return `  t+${elapsed}s  ${state.padEnd(STATE_WIDTH)} loglines=${splitLines(logs).length}${readySuffix}`;
+}
+
+function sampleApp(): void {
     for (let i = 1; i <= SAMPLE_ATTEMPTS; i++) {
         sleep(SAMPLE_INTERVAL_MS);
         const state = run('inspect', APP, '--format', '{{.State.Status}}').stdout.trim();
         const logs = run('logs', APP).stdout;
-        const ready = logs.includes('ready');
-        const readySuffix = ready ? '  READY' : '';
-        const elapsed = String(i * SAMPLE_STEP_SECONDS).padStart(ELAPSED_WIDTH);
-        console.log(`  t+${elapsed}s  ${state.padEnd(STATE_WIDTH)} loglines=${splitLines(logs).length}${readySuffix}`);
-        if (ready) {
+        console.log(formatSample(i, state, logs));
+        if (logs.includes('ready')) {
             break;
         }
     }
+}
 
+function reportLastLog(): void {
     console.log('\n=== the last thing the app said ===');
     const tail = run('logs', '--tail', String(LOG_TAIL_LINES), APP).stdout;
     for (const line of splitLines(tail).slice(-REPORT_TAIL_LINES)) {
         console.log(`  ${line.slice(0, LINE_PREVIEW_CHARS)}`);
     }
+}
 
+function reportDatabase(): void {
     console.log('\n=== was the database ever reached? ===');
     const activities = run(
         'exec',
@@ -172,45 +189,72 @@ function main(): number {
         'select count(*) from pg_stat_activity;',
     ).stdout.trim();
     console.log(`  connections seen by postgres: ${activities || 'unknown'}`);
+}
 
+function printClassCounts(lines: string[]): void {
+    const ours = lines.filter((line) => line.includes(' userapi'));
+    const spring = lines.filter((line) => line.includes(' org.springframework'));
+    console.log(`  classes loaded total: ${lines.length}`);
+    console.log(`    from Spring:      ${spring.length}`);
+    console.log(`    from our code:    ${ours.length}`);
+    const last = lines.at(-1)?.slice(-ENDING_CHARS) ?? '';
+    console.log(`  log ends with: ...${last}`);
+}
+
+function reportClassLoading(): void {
     console.log('\n=== class loading (this is the answer) ===');
-    let logPath = collect(APP, '/tmp/classload.log');
-    if (logPath) {
-        const lines = splitLines(readFileSync(logPath, 'utf8'));
-        const ours = lines.filter((line) => line.includes(' userapi'));
-        const spring = lines.filter((line) => line.includes(' org.springframework'));
-        console.log(`  classes loaded total: ${lines.length}`);
-        console.log(`    from Spring:      ${spring.length}`);
-        console.log(`    from our code:    ${ours.length}`);
-        const last = lines.at(-1)?.slice(-ENDING_CHARS) ?? '';
-        console.log(`  log ends with: ...${last}`);
-        unlinkSync(logPath);
-    } else {
+    const logPath = collect(APP, '/tmp/classload.log');
+    if (!logPath) {
         console.log('  no class-load log produced');
+        return;
     }
+    printClassCounts(splitLines(readFileSync(logPath, 'utf8')));
+    unlinkSync(logPath);
+}
 
-    console.log('\n=== GC ===');
-    logPath = collect(APP, '/tmp/gc.log');
-    if (logPath) {
-        const text = readFileSync(logPath, 'utf8');
-        const pauses: number[] = [];
-        for (const match of text.matchAll(GC_PAUSE_PATTERN)) {
-            const duration = match[1];
-            if (duration !== undefined) {
-                pauses.push(Number.parseFloat(duration));
-            }
+function parseGcPauses(text: string): number[] {
+    const pauses: number[] = [];
+    for (const match of text.matchAll(GC_PAUSE_PATTERN)) {
+        const duration = match[1];
+        if (duration !== undefined) {
+            pauses.push(Number.parseFloat(duration));
         }
-        const total = pauses.reduce((sum, value) => sum + value, 0);
-        console.log(`  GC events: ${pauses.length}`);
-        console.log(`  total GC pause: ${total.toFixed(GC_PAUSE_DIGITS)} ms`);
-        unlinkSync(logPath);
-    } else {
-        console.log('  no GC log produced');
     }
+    return pauses;
+}
 
+function reportGc(): void {
+    console.log('\n=== GC ===');
+    const logPath = collect(APP, '/tmp/gc.log');
+    if (!logPath) {
+        console.log('  no GC log produced');
+        return;
+    }
+    const pauses = parseGcPauses(readFileSync(logPath, 'utf8'));
+    const total = pauses.reduce((sum, value) => sum + value, 0);
+    console.log(`  GC events: ${pauses.length}`);
+    console.log(`  total GC pause: ${total.toFixed(GC_PAUSE_DIGITS)} ms`);
+    unlinkSync(logPath);
+}
+
+function cleanup(): void {
     run('rm', '-f', APP, PG);
     run('network', 'rm', NET);
     console.log('\ncleaned up; prod untouched');
+}
+
+function main(): number {
+    delete process.env.DOCKER_HOST;
+    delete process.env.DOCKER_CONTEXT;
+    startPostgres();
+    waitForPostgres();
+    startApp();
+    sampleApp();
+    reportLastLog();
+    reportDatabase();
+    reportClassLoading();
+    reportGc();
+    cleanup();
     return 0;
 }
 

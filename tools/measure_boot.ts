@@ -109,55 +109,88 @@ function formatFixed(value: number, width: number): string {
     return text.padStart(width);
 }
 
+function startProbe(image: string): string {
+    const args: string[] = ['run', '-d', '--name', PROBE, '--network', NET];
+    const containerEnv = { ...ENV, DATABASE_URL: dbUrl() };
+    for (const [key, value] of Object.entries(containerEnv)) {
+        args.push('-e', `${key}=${value}`);
+    }
+    args.push('-p', `${PORT}:3000`, image);
+    run(...args);
+    const started = run('inspect', PROBE, '--format', '{{.State.StartedAt}}').stdout.trim();
+    return started;
+}
+
+function waitForReady(): RegExpExecArray | null {
+    const deadline = Date.now() + READY_WAIT_MS;
+    while (Date.now() < deadline) {
+        const found = READY_PATTERN.exec(run('logs', PROBE).stdout);
+        if (found) {
+            return found;
+        }
+        const status = run('inspect', PROBE, '--format', '{{.State.Status}}').stdout.trim();
+        if (status === 'exited') {
+            return null;
+        }
+        sleep(POLL_INTERVAL_MS);
+    }
+    return null;
+}
+
+function logTiming(attempt: number, started: string, found: RegExpExecArray): BootTiming {
+    const readyTs = found[1] ?? '';
+    const springMs = Number.parseInt(found[2] ?? '', DECIMAL_RADIX);
+    const total = Date.parse(readyTs) - Date.parse(started);
+    console.log(
+        `    run ${attempt}: end-to-end ${formatFixed(total, END_WIDTH)}ms  ` +
+            `spring ${String(springMs).padStart(SPRING_WIDTH)}ms  ` +
+            `pre-spring ${formatFixed(total - springMs, END_WIDTH)}ms`,
+    );
+    const timing: BootTiming = { total, spring: springMs };
+    return timing;
+}
+
+function runOnce(image: string, attempt: number): BootTiming | null {
+    run('rm', '-f', PROBE);
+    const started = startProbe(image);
+    const found = waitForReady();
+    if (!found) {
+        console.log(`    run ${attempt}: no ready line`);
+        run('rm', '-f', PROBE);
+        return null;
+    }
+    const timing = logTiming(attempt, started, found);
+    run('rm', '-f', PROBE);
+    sleep(BETWEEN_RUNS_MS);
+    return timing;
+}
+
 function measure(image: string, runs: number): BootTiming[] {
     const results: BootTiming[] = [];
     for (let attempt = 1; attempt <= runs; attempt++) {
-        run('rm', '-f', PROBE);
-        const args: string[] = ['run', '-d', '--name', PROBE, '--network', NET];
-        const containerEnv = { ...ENV, DATABASE_URL: dbUrl() };
-        for (const [key, value] of Object.entries(containerEnv)) {
-            args.push('-e', `${key}=${value}`);
+        const timing = runOnce(image, attempt);
+        if (timing) {
+            results.push(timing);
         }
-        args.push('-p', `${PORT}:3000`, image);
-        run(...args);
-
-        const started = run('inspect', PROBE, '--format', '{{.State.StartedAt}}').stdout.trim();
-        let found: RegExpExecArray | null = null;
-        const deadline = Date.now() + READY_WAIT_MS;
-        while (Date.now() < deadline) {
-            const logs = run('logs', PROBE).stdout;
-            found = READY_PATTERN.exec(logs);
-            if (found) {
-                break;
-            }
-            const status = run('inspect', PROBE, '--format', '{{.State.Status}}').stdout.trim();
-            if (status === 'exited') {
-                break;
-            }
-            sleep(POLL_INTERVAL_MS);
-        }
-
-        if (!found) {
-            console.log(`    run ${attempt}: no ready line`);
-            run('rm', '-f', PROBE);
-            continue;
-        }
-
-        const readyTs = found[1] ?? '';
-        const springMs = Number.parseInt(found[2] ?? '', DECIMAL_RADIX);
-        const startMs = Date.parse(started);
-        const readyMs = Date.parse(readyTs);
-        const total = readyMs - startMs;
-        results.push({ total, spring: springMs });
-        console.log(
-            `    run ${attempt}: end-to-end ${formatFixed(total, END_WIDTH)}ms  ` +
-                `spring ${String(springMs).padStart(SPRING_WIDTH)}ms  ` +
-                `pre-spring ${formatFixed(total - springMs, END_WIDTH)}ms`,
-        );
-        run('rm', '-f', PROBE);
-        sleep(BETWEEN_RUNS_MS);
     }
     return results;
+}
+
+function sortedValues(results: BootTiming[], pick: (timing: BootTiming) => number): number[] {
+    const values = results.map(pick);
+    values.sort((a, b) => a - b);
+    return values;
+}
+
+function printSummary(results: BootTiming[]): void {
+    const totals = sortedValues(results, (timing) => timing.total);
+    const springs = sortedValues(results, (timing) => timing.spring);
+    const pres = sortedValues(results, (timing) => timing.total - timing.spring);
+    const median = Math.floor(totals.length / MEDIAN_DIVISOR);
+    console.log();
+    console.log(`  end-to-end  best=${Math.round(totals[0] ?? 0)}ms  median=${Math.round(totals[median] ?? 0)}ms`);
+    console.log(`  spring      best=${Math.round(springs[0] ?? 0)}ms  median=${Math.round(springs[median] ?? 0)}ms`);
+    console.log(`  pre-spring  best=${Math.round(pres[0] ?? 0)}ms  median=${Math.round(pres[median] ?? 0)}ms`);
 }
 
 function main(): number {
@@ -174,15 +207,7 @@ function main(): number {
         console.log('  no successful runs');
         return EXIT_NO_RUNS;
     }
-
-    const totals = results.map((timing) => timing.total).sort((a, b) => a - b);
-    const springs = results.map((timing) => timing.spring).sort((a, b) => a - b);
-    const pres = results.map((timing) => timing.total - timing.spring).sort((a, b) => a - b);
-    const median = Math.floor(totals.length / MEDIAN_DIVISOR);
-    console.log();
-    console.log(`  end-to-end  best=${Math.round(totals[0] ?? 0)}ms  median=${Math.round(totals[median] ?? 0)}ms`);
-    console.log(`  spring      best=${Math.round(springs[0] ?? 0)}ms  median=${Math.round(springs[median] ?? 0)}ms`);
-    console.log(`  pre-spring  best=${Math.round(pres[0] ?? 0)}ms  median=${Math.round(pres[median] ?? 0)}ms`);
+    printSummary(results);
     return 0;
 }
 

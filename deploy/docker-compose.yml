@@ -600,18 +600,17 @@ services:
     # sync with the store image.
     seaweedfs:
         logging: *bounded-logs
-        # Built from deploy/ so the entrypoint (which renders the s3.json
-        # identity file at start) bakes into the image; remote daemons cannot use
-        # host bind mounts. The key/secret arrive via env at run, never an image.
-        build:
-            context: .
-            dockerfile: seaweedfs/Dockerfile
-        environment:
-            # The identity pair SeaweedFS renders into s3.json. Local-dev
-            # defaults; production overrides in deploy/.env. Must match what the
-            # S3 publish sends (S3_ACCESS_KEY/S3_SECRET_KEY).
-            S3_ACCESS_KEY: ${S3_ACCESS_KEY:-workbench}
-            S3_SECRET_KEY: ${S3_SECRET_KEY:-workbench-secret}
+        # Upstream image pinned: its entrypoint fixes /data ownership, drops to
+        # the seaweed user, and execs `weed server`. The S3 identity is an
+        # inline compose config copied in at run, so the secret never lands in
+        # an image layer and remote daemons need no host bind mount. The target
+        # sits under /tmp because every image has that directory; the deleted
+        # custom entrypoint used to create /etc/seaweedfs first.
+        image: chrislusf/seaweedfs:4.58
+        command: ['server', '-s3', '-s3.config=/tmp/seaweedfs-s3.json']
+        configs:
+            - source: seaweedfs_s3
+              target: /tmp/seaweedfs-s3.json
         volumes:
             - seaweedfs-data:/data
         # Loopback-only host port so the host's AWS CLI can `aws s3 sync` into the
@@ -625,14 +624,9 @@ services:
         ports:
             - '127.0.0.1:${STORE_HOST_PORT:-9000}:8333'
         # Hardening: the store needs no privileges beyond fixing /data
-        # ownership and dropping to the seaweed user in its entrypoint.
+        # ownership and dropping to the seaweed user in the image entrypoint.
         # The host port stays loopback-only above; S3 credentials arrive
-        # via env and are rendered into s3.json at start, never baked in.
-        # s3.json is entrypoint-generated config, so it lives on tmpfs:
-        # the dropped DAC_OVERRIDE would otherwise block the root
-        # entrypoint from creating it in the image-owned directory.
-        tmpfs:
-            - /etc/seaweedfs
+        # through the read-only config mount, never baked into the image.
         cap_drop:
             - ALL
         cap_add:
@@ -705,6 +699,26 @@ services:
             - workbench
 
 configs:
+    seaweedfs_s3:
+        content: |
+            {
+              "identities": [
+                {
+                  "name": "anonymous",
+                  "actions": ["Read"]
+                },
+                {
+                  "name": "workbench",
+                  "credentials": [
+                    {
+                      "accessKey": "${S3_ACCESS_KEY:-workbench}",
+                      "secretKey": "${S3_SECRET_KEY:-workbench-secret}"
+                    }
+                  ],
+                  "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+                }
+              ]
+            }
     lemmy_config:
         content: |
             {

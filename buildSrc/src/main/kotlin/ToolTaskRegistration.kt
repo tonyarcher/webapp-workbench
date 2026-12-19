@@ -3,9 +3,9 @@ package workbench
 import org.gradle.api.Project
 
 /*
- * Maintenance tool tasks ported from the tools Python scripts. Each task is
- * a thin shell over its buildSrc driver; options use Gradle properties
- * because the tools are invoked through the wrapper rather than a script.
+ * Maintenance and operator tool tasks. Each task is a thin shell over its
+ * buildSrc driver; options use Gradle properties because the tools are invoked
+ * through the wrapper rather than a standalone script.
  */
 
 private fun Project.toolFlag(name: String): Boolean {
@@ -66,6 +66,27 @@ fun Project.registerToolTasks() {
             appendOption(args, "out", "--out")
             val code = runBackupSeaweedfs(args)
             if (code != 0) error("backupSeaweedfs failed with code $code")
+        }
+    }
+
+    tasks.register("makeTimesUpIcons") {
+        group = "build"
+        description = "Regenerate the Times Up PWA icons (-Psizes=192,512)"
+        notCompatibleWithConfigurationCache("writes generated PNGs into the app public directory at execution time")
+        doLast {
+            val sizes = parseIconSizes(findProperty("sizes")?.toString())
+            makeTimesUpIcons(rootDir, sizes)
+        }
+    }
+
+    tasks.register("tunnel") {
+        group = "deployment"
+        description = "Open, close, or inspect the SSH tunnel to the remote Docker engine (-Paction=up|down|status)"
+        notCompatibleWithConfigurationCache("reads the VPN env file and starts ssh processes at execution time")
+        doLast {
+            val action = findProperty("action")?.toString() ?: "up"
+            val code = runTunnel(rootDir, action)
+            if (code != 0) error("tunnel $action failed with code $code")
         }
     }
 }

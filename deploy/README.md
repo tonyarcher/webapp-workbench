@@ -86,13 +86,13 @@ publish runs there and not in a container:
   store first, because the publish runs before `compose up`:
   `docker compose -f deploy/docker-compose.yml up -d --build seaweedfs`
 - **Remote engine** — the store binds the remote's loopback, so forward it
-  through the same tunnel (`deploy/tunnel.sh` forwards it on `9000` by default)
-  and point `S3_ENDPOINT` at `http://127.0.0.1:9000`.
+  through the same tunnel (`./gradlew tunnel -Paction=up` forwards it on `9000`
+  by default) and point `S3_ENDPOINT` at `http://127.0.0.1:9000`.
 
 The two contend for host port `9000`: a local deploy needs that port free, or
-`STORE_HOST_PORT` moved with `S3_ENDPOINT` following it. `deploy/tunnel.sh`
-skips its store forward when the port is already taken, so the Docker tunnel
-comes up either way.
+`STORE_HOST_PORT` moved with `S3_ENDPOINT` following it. The tunnel skips its
+store forward when the port is already taken, so the Docker tunnel comes up
+either way.
 
 ## One app
 
@@ -202,11 +202,12 @@ remote server from WSL or any machine.
 
 `./gradlew deploy` targets the remote engine by default: before it builds anything, it
 probes the tunnel on `127.0.0.1:2375` (and the object-store forward when a
-publish will run) and runs `bash deploy/tunnel.sh up` itself when either is
-down. When the tunnel cannot come up it stops before building — it never falls
-through to a surprise local deploy. Override with `--local`, `DEPLOY_TARGET`,
-or `DOCKER_HOST`. The same tunnel must also carry the object store for a remote
-publish — see **The object store (required)** above.
+publish will run) and starts it itself when either is down. When the tunnel
+cannot come up it stops before building — it never falls through to a surprise
+local deploy. Override with `--local`, `DEPLOY_TARGET`, or `DOCKER_HOST`.
+Inspect or manage the tunnel with `./gradlew tunnel -Paction=up|down|status`.
+The same tunnel must also carry the object store for a remote publish — see
+**The object store (required)** above.
 
 ```sh
 # Optional: expose the remote daemon yourself, then deploy.

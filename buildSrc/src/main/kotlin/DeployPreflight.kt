@@ -5,14 +5,12 @@ import org.gradle.api.Project
 /*
  * Tunnel preflight for `gradle deploy`: when a deploy targets the remote
  * engine, probe the SSH tunnel (and the object-store forward, when this run
- * publishes) and heal a dead one with `deploy/tunnel.sh up` before any build.
- * This is the part of the old deploy.py wrapper that Gradle could not do at
- * execution time, because by then the build had already run. A dead tunnel
- * stops here, never halfway through a build or on the wrong engine.
+ * publishes) and heal a dead one with the in-process tunnel runner before any
+ * build. A dead tunnel stops here, never halfway through a build or on the
+ * wrong engine.
  */
 
 private const val PROBE_TIMEOUT_MS = 2000
-private const val TUNNEL_UP_TIMEOUT_SECONDS = 120L
 private const val TUNNEL_DEFAULT = "tcp://127.0.0.1:2375"
 
 internal fun splitEndpoint(value: String, defaultPort: Int): Pair<String, Int> {
@@ -84,29 +82,9 @@ internal fun endpointOnPath(name: String): String? {
 private fun Project.tunnelEndpoint(): Pair<String, Int> =
     splitEndpoint(System.getenv("DOCKER_TUNNEL") ?: TUNNEL_DEFAULT, 2375)
 
-private fun findBash(): String? = endpointOnPath("bash")
-    ?: listOf(
-        "C:/Program Files/Git/bin/bash.exe",
-        "C:/Program Files/Git/usr/bin/bash.exe",
-        (System.getenv("LOCALAPPDATA") ?: "") + "/Programs/Git/bin/bash.exe",
-        (System.getenv("LOCALAPPDATA") ?: "") + "/Programs/Git/usr/bin/bash.exe",
-    ).firstOrNull { java.io.File(it).isFile }
-
 private fun Project.tunnelUp(): Boolean {
-    val bash = findBash()
-    if (bash == null) {
-        System.err.println("error: cannot start the tunnel: no `bash` on PATH (git-bash or WSL).")
-        return false
-    }
-    // Forward slashes, always: the callee is bash, and a Windows backslash
-    // path does not survive MSYS argument parsing.
-    val (code, output) = runProcess(listOf(bash, "deploy/tunnel.sh", "up"), timeoutSeconds = TUNNEL_UP_TIMEOUT_SECONDS)
-    if (code != 0) {
-        val tail = output.trim().lines().takeLast(4).joinToString("\n")
-        System.err.println("error: tunnel.sh up exited $code:\n$tail")
-    }
-    val (host, port) = tunnelEndpoint()
-    return tcpOpen(host, port, PROBE_TIMEOUT_MS)
+    val code = runTunnel(rootDir, "up", out = { println(it) }, err = { System.err.println(it) })
+    return code == 0
 }
 
 /** Project-side preflight: heal the tunnel/store forward, or fail with the fix. */
@@ -119,7 +97,7 @@ fun Project.deployPreflight() {
     if (!ensureOpen("remote Docker tunnel", host, port, probe, heal)) {
         error(
             "remote Docker tunnel is down and could not be started. " +
-                "Bring it up (bash deploy/tunnel.sh up from WSL or git-bash), " +
+                "Bring it up (./gradlew tunnel -Paction=up), " +
                 "or pass local to deploy locally.",
         )
     }

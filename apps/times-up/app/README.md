@@ -17,8 +17,7 @@ npm run build      # typecheck + production build
 ## Install on Windows
 
 The app is a PWA (manifest + service worker), so Chrome and Edge can install it as a
-standalone desktop app, and Firefox gets a desktop shortcut that opens the app in its
-own window.
+standalone desktop app from the browser.
 
 ```bash
 npm run build
@@ -26,16 +25,13 @@ npm run preview    # serve the build at http://localhost:4173
 ```
 
 If 4173 is already taken by another app, `vite preview` picks the next free port
-(e.g. 4174) — use that URL for the steps below, and pass it to the Firefox script:
-`powershell -File scripts/install-firefox.ps1 -Url http://localhost:4174`.
+(e.g. 4174) — use that URL for the steps below.
 
 - **Chrome / Edge**: open http://localhost:4173, then use the install icon in the address
   bar if offered (or `⋮` → _Install Times Up_). It launches from the Start menu /
   taskbar, runs in its own window, and works offline once loaded.
-- **Firefox**: desktop Firefox doesn't support installing manifest PWAs (no native
-  install UI), so run `powershell -File scripts/install-firefox.ps1` to create a
-  "Times Up (Firefox)" desktop shortcut that opens the app in a dedicated Firefox
-  window — a browser window, not a stripped-down app window.
+- **Firefox**: open the app in the browser; desktop Firefox doesn't offer the manifest
+  install flow.
 
 Notes:
 
@@ -52,8 +48,8 @@ Notes:
   and only runs about every 12 hours; because sign-in access tokens live
   15 minutes, closed-tab refresh usually happens on a push wake shortly after
   a session instead — the open tab's foreground sync loop stays authoritative.
-- If you change the icon design, update the glyph geometry in `scripts/make-icons.ps1`
-  and re-run `powershell -File scripts/make-icons.ps1`.
+- If you change the icon design, update the glyph geometry in
+  `buildSrc/src/main/kotlin/TimesUpIcons.kt` and run `./gradlew makeTimesUpIcons`.
 
 ## Features
 

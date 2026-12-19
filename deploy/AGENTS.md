@@ -116,14 +116,15 @@ unset `S3_BUCKET` fails the deploy rather than falling back.
   before it can move. A local SeaweedFS store (replacing MinIO, whose images no
   longer pull), reachable on a loopback-only host port so the host's AWS CLI can
   publish to it, backs it.
-- The local store is SeaweedFS pinned at `chrislusf/seaweedfs:4.48`, built from
-  `deploy/seaweedfs/`. Its S3 gateway rejects signed requests unless an identity
-  is configured, so the image's entrypoint renders `/etc/seaweedfs/s3.json` at
-  start from `S3_ACCESS_KEY`/`S3_SECRET_KEY` (identity `workbench`, actions
-  `Admin,Read,Write,List,Tagging`) — the config shape is baked into the image,
-  the secret never is. The S3 gateway listens on `8333` in-container and is
-  published loopback-only on host `9000` (`S3_ENDPOINT=http://127.0.0.1:9000`);
-  the gateway reaches it on the compose network as `http://seaweedfs:8333`.
+- The local store is SeaweedFS pinned at `chrislusf/seaweedfs:4.58`. Its S3
+  gateway rejects signed requests unless an identity is configured, so compose
+  copies the inline `seaweedfs_s3` config to `/tmp/seaweedfs-s3.json` at run
+  from `S3_ACCESS_KEY`/`S3_SECRET_KEY` (identity `workbench`, actions
+  `Admin,Read,Write,List,Tagging`) — the config shape lives in compose, the
+  secret never lands in an image. The S3 gateway listens on `8333` in-container
+  and is published loopback-only on host `9000`
+  (`S3_ENDPOINT=http://127.0.0.1:9000`); the gateway reaches it on the compose
+  network as `http://seaweedfs:8333`.
 - The identity file also carries an `anonymous` `Read` identity, and that is
   load-bearing: the asset-origin nginx proxies `/assets/*` to the store with a
   plain `proxy_pass`, which sends no AWS signature, so without anonymous read
