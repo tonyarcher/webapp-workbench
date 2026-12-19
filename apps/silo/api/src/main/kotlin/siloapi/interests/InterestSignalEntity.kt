@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
 import java.time.Instant
 import java.util.UUID
 
@@ -33,4 +34,13 @@ class InterestSignalEntity(
 interface InterestSignalRepo : JpaRepository<InterestSignalEntity, UUID> {
     fun findByUserIdOrderByCreatedAtDesc(userId: UUID): List<InterestSignalEntity>
     fun deleteByUserId(userId: UUID)
+
+    @Query("select count(distinct s.userId) from InterestSignalEntity s")
+    fun countDistinctUsers(): Long
+
+    @Query(
+        value = "select coalesce(max(c), 0) from (select count(*) as c from interest_signals group by user_id) t",
+        nativeQuery = true,
+    )
+    fun maxRowsPerUser(): Long
 }

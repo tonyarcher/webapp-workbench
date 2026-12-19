@@ -6,6 +6,7 @@ import jakarta.persistence.Id
 import jakarta.persistence.IdClass
 import jakarta.persistence.Table
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
 import java.io.Serializable
 import java.time.Instant
 import java.util.UUID
@@ -33,4 +34,13 @@ data class InterestMuteId(var userId: UUID = UUID(0, 0), var mutedKey: String = 
 interface InterestMuteRepo : JpaRepository<InterestMuteEntity, InterestMuteId> {
     fun findByUserId(userId: UUID): List<InterestMuteEntity>
     fun deleteByUserId(userId: UUID)
+
+    @Query("select count(distinct m.userId) from InterestMuteEntity m")
+    fun countDistinctUsers(): Long
+
+    @Query(
+        value = "select coalesce(max(c), 0) from (select count(*) as c from interest_mutes group by user_id) t",
+        nativeQuery = true,
+    )
+    fun maxRowsPerUser(): Long
 }

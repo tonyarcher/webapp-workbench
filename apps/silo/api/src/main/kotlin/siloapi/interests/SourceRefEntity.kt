@@ -56,4 +56,13 @@ interface SourceRefRepo : JpaRepository<SourceRefEntity, UUID> {
     )
     fun findAggregatedRefScores(pageable: Pageable): List<AggregatedRefScore>
     fun deleteByUserId(userId: UUID)
+
+    @Query("select count(distinct r.userId) from SourceRefEntity r")
+    fun countDistinctUsers(): Long
+
+    @Query(
+        value = "select coalesce(max(c), 0) from (select count(*) as c from source_refs group by user_id) t",
+        nativeQuery = true,
+    )
+    fun maxRowsPerUser(): Long
 }

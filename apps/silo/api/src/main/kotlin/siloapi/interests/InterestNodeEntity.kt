@@ -48,4 +48,13 @@ interface InterestNodeRepo : JpaRepository<InterestNodeEntity, UUID> {
     )
     fun findAggregatedInterests(pageable: Pageable): List<AggregatedInterestCount>
     fun deleteByUserId(userId: UUID)
+
+    @Query("select count(distinct n.userId) from InterestNodeEntity n")
+    fun countDistinctUsers(): Long
+
+    @Query(
+        value = "select coalesce(max(c), 0) from (select count(*) as c from interest_nodes group by user_id) t",
+        nativeQuery = true,
+    )
+    fun maxRowsPerUser(): Long
 }
