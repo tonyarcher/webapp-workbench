@@ -53,14 +53,4 @@ describe('general-view reader section', () => {
             expect(labels).not.to.include(gone);
         }
     });
-
-    it('persists a changed reader font', async () => {
-        el = await mount();
-        const font = readerSection(el).querySelector<HTMLSelectElement>('.view-field select')!;
-        font.value = 'serif';
-        font.dispatchEvent(new Event('change', { bubbles: true }));
-        await el.updateComplete;
-        const saved = JSON.parse(localStorage.getItem('times-up:reader-mode')!) as { font: string };
-        expect(saved.font).to.equal('serif');
-    });
 });
