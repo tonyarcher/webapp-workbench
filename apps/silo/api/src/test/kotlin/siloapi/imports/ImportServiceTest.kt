@@ -3,11 +3,13 @@ package siloapi.imports
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import siloapi.articles.ArticleEntity
 import siloapi.articles.ArticleRepo
 import siloapi.feeds.FeedEntity
 import siloapi.feeds.FeedRepo
 import java.time.Instant
+import java.util.Optional
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,6 +48,8 @@ class ImportServiceTest {
     fun appliesFeedsAndArticlesWithDefaults() {
         val feedId = UUID.randomUUID()
         val published = Instant.parse("2026-01-01T00:00:00Z")
+        whenever(feeds.findByXmlUrl("https://x/feed.xml")).thenReturn(null as FeedEntity?)
+        whenever(feeds.findById(feedId)).thenReturn(Optional.empty<FeedEntity>())
         val body = ImportBody(
             feeds = listOf(ImportFeed(id = feedId, xmlUrl = "https://x/feed.xml", title = "X", addedAt = published)),
             articles = listOf(
@@ -63,6 +67,64 @@ class ImportServiceTest {
         assertCounts(result)
         assertSavedFeed(feedId)
         assertSavedArticles(published)
+    }
+
+    @Test
+    fun normalizesFeedUrlAndMergesCollisionToExistingFeed() {
+        val existingId = UUID.randomUUID()
+        val incomingId = UUID.randomUUID()
+        val existing =
+            FeedEntity(
+                id = existingId,
+                xmlUrl = "https://example.com/feed.xml",
+                addedAt = Instant.parse("2026-01-01T00:00:00Z"),
+            )
+        whenever(feeds.findByXmlUrl("https://example.com/feed.xml")).thenReturn(existing as FeedEntity?)
+        whenever(feeds.findById(incomingId)).thenReturn(Optional.empty<FeedEntity>())
+        whenever(feeds.save(any<FeedEntity>())).thenAnswer { it.arguments[0] as FeedEntity }
+
+        val body = ImportBody(
+            feeds = listOf(ImportFeed(id = incomingId, xmlUrl = "  HTTPS://EXAMPLE.COM:443/feed.xml/  ", title = "X")),
+            articles = listOf(ImportArticle(id = "a1", feedId = incomingId, title = "Hello")),
+        )
+
+        val result = service.apply(body)
+
+        assertEquals(1, result.feeds)
+        val feedCaptor = org.mockito.kotlin.argumentCaptor<FeedEntity>()
+        verify(feeds).save(feedCaptor.capture())
+        assertEquals(existingId, feedCaptor.firstValue.id)
+        assertEquals("https://example.com/feed.xml", feedCaptor.firstValue.xmlUrl)
+
+        val articleCaptor = org.mockito.kotlin.argumentCaptor<Iterable<ArticleEntity>>()
+        verify(articles).saveAll(articleCaptor.capture())
+        val saved = articleCaptor.firstValue.toList()
+        assertEquals(existingId, saved[0].feedId)
+    }
+
+    @Test
+    fun mergesExistingIdRowIntoCanonicalUrlRow() {
+        val canonicalId = UUID.randomUUID()
+        val duplicateId = UUID.randomUUID()
+        val byUrl = FeedEntity(id = canonicalId, xmlUrl = "https://example.com/feed.xml")
+        val byId = FeedEntity(id = duplicateId, xmlUrl = "https://old.example.com/feed.xml")
+        whenever(feeds.findByXmlUrl("https://example.com/feed.xml")).thenReturn(byUrl as FeedEntity?)
+        whenever(feeds.findById(duplicateId)).thenReturn(Optional.of(byId))
+        whenever(feeds.save(any<FeedEntity>())).thenAnswer { it.arguments[0] as FeedEntity }
+        val query: jakarta.persistence.Query = mock()
+        whenever(em.createQuery(any<String>())).thenReturn(query)
+        whenever(query.setParameter(any<String>(), any())).thenReturn(query)
+        whenever(query.executeUpdate()).thenReturn(1)
+
+        val body = ImportBody(
+            feeds = listOf(ImportFeed(id = duplicateId, xmlUrl = "https://example.com/feed.xml", title = "X")),
+            articles = listOf(ImportArticle(id = "a1", feedId = duplicateId, title = "Hello")),
+        )
+        service.apply(body)
+
+        verify(query).setParameter("keep", canonicalId)
+        verify(query).setParameter("drop", duplicateId)
+        verify(feeds).delete(byId)
     }
 
     @Test
@@ -99,7 +161,10 @@ class ImportServiceTest {
 
     @Test
     fun appliesFeedWithoutAddedAt() {
-        val body = ImportBody(feeds = listOf(ImportFeed(id = UUID.randomUUID(), xmlUrl = "https://y/feed.xml")))
+        val id = UUID.randomUUID()
+        whenever(feeds.findByXmlUrl("https://y/feed.xml")).thenReturn(null as FeedEntity?)
+        whenever(feeds.findById(id)).thenReturn(Optional.empty<FeedEntity>())
+        val body = ImportBody(feeds = listOf(ImportFeed(id = id, xmlUrl = "https://y/feed.xml")))
         assertEquals(1, service.apply(body).feeds)
     }
 

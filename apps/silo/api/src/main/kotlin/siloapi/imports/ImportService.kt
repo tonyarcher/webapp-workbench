@@ -6,7 +6,9 @@ import siloapi.articles.ArticleEntity
 import siloapi.articles.ArticleRepo
 import siloapi.feeds.FeedEntity
 import siloapi.feeds.FeedRepo
+import siloapi.feeds.canonicalFeedUrl
 import java.time.Instant
+import java.util.UUID
 
 @Service
 class ImportService(
@@ -17,22 +19,44 @@ class ImportService(
     @Transactional
     fun apply(body: ImportBody): ImportResult {
         validate(body)
-        val feedEntities = body.feeds.map { it.toEntity() }
-        feedEntities.forEach { upsertFeed(it) }
+        val feedIdMap = mutableMapOf<UUID, UUID>()
+        val feedEntities = body.feeds.map { incoming -> upsertFeed(incoming, feedIdMap) }
         feeds.flush()
-        val articleEntities = body.articles.map { it.toEntity() }
+        val articleEntities = body.articles.map { it.toEntity(feedIdMap) }
         articles.saveAll(articleEntities)
         return ImportResult(feeds = feedEntities.size, articles = articleEntities.size)
     }
 
-    /**
-     * Merge cannot insert a new feed with a caller-assigned UUID
-     * (GenerationType.UUID + pre-set id throws optimistic-lock failures in
-     * Hibernate): persist new rows, merge existing ones.
-     */
-    private fun upsertFeed(entity: FeedEntity) {
-        val id = entity.id
-        if (id != null && feeds.existsById(id)) feeds.save(entity) else em.persist(entity)
+    private fun upsertFeed(incoming: ImportFeed, feedIdMap: MutableMap<UUID, UUID>): FeedEntity {
+        val requestedId = requireNotNull(incoming.id)
+        val canonicalUrl = canonicalFeedUrl(incoming.xmlUrl)
+        val byUrl = feeds.findByXmlUrl(canonicalUrl)
+        val byId = feeds.findById(requestedId).orElse(null)
+        mergeDuplicateRows(byUrl, byId)
+        val target = byUrl ?: byId
+        val entity = incoming.toEntity(requestedId = requestedId, canonicalUrl = canonicalUrl, existing = target)
+        val saved = if (target == null) {
+            em.persist(entity)
+            entity
+        } else {
+            feeds.save(entity)
+        }
+        val actualId = requireNotNull(saved.id)
+        feedIdMap[requestedId] = actualId
+        return saved
+    }
+
+    private fun mergeDuplicateRows(byUrl: FeedEntity?, byId: FeedEntity?) {
+        if (byUrl == null || byId == null) return
+        val keepId = byUrl.id ?: return
+        val dropId = byId.id ?: return
+        if (keepId == dropId) return
+        em.createQuery("update ArticleEntity a set a.feedId = :keep where a.feedId = :drop")
+            .setParameter("keep", keepId)
+            .setParameter("drop", dropId)
+            .executeUpdate()
+        feeds.delete(byId)
+        feeds.flush()
     }
 }
 
@@ -48,32 +72,30 @@ private fun validateFeed(feed: ImportFeed) {
 
 private fun validateArticle(article: ImportArticle) {
     requireField(article.id.isNotBlank(), "article id required")
-    requireField(article.feedId != java.util.UUID(0, 0), "article feedId required")
+    requireField(article.feedId != UUID(0, 0), "article feedId required")
 }
 
 private fun requireField(ok: Boolean, message: String) {
     if (!ok) throw siloapi.web.ApiException(org.springframework.http.HttpStatus.BAD_REQUEST, message)
 }
 
-private fun ImportFeed.toEntity(): FeedEntity {
-    val entity = FeedEntity(
-        id = id,
-        xmlUrl = xmlUrl,
+private fun ImportFeed.toEntity(requestedId: UUID, canonicalUrl: String, existing: FeedEntity?): FeedEntity =
+    FeedEntity(
+        id = existing?.id ?: requestedId,
+        xmlUrl = canonicalUrl,
         siteUrl = siteUrl,
         title = title,
         icon = icon,
-        addedAt = addedAt ?: Instant.now(),
+        addedAt = existing?.addedAt ?: addedAt ?: Instant.now(),
         sourceKind = sourceKind,
         pageUrl = pageUrl,
     )
-    return entity
-}
 
-private fun ImportArticle.toEntity(): ArticleEntity {
+private fun ImportArticle.toEntity(feedIdMap: Map<UUID, UUID>): ArticleEntity {
     val now = Instant.now()
-    val entity = ArticleEntity(
+    return ArticleEntity(
         id = id,
-        feedId = feedId,
+        feedId = feedIdMap[feedId] ?: feedId,
         guid = guid,
         title = title,
         link = link,
@@ -90,5 +112,4 @@ private fun ImportArticle.toEntity(): ArticleEntity {
         publishedAt = publishedAt ?: now,
         fetchedAt = fetchedAt ?: now,
     )
-    return entity
 }
