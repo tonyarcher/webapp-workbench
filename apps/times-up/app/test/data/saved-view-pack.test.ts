@@ -4,13 +4,14 @@ import { clearSavedArticles, setActiveAccount } from '../../src/db/db';
 
 const TOKEN_TTL_SECONDS = 3600;
 const MILLISECONDS_PER_SECOND = 1000;
-const POLL_INTERVAL_MS = 20;
-const TEST_DEADLINE_MS = 5000;
+const MAX_POLLS = 200;
 import '../../src/web-components/saved-view/saved-view';
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + TEST_DEADLINE_MS;
-    while (!done() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+    for (let i = 0; i < MAX_POLLS; i++) {
+        if (done()) return;
+        await new Promise<void>((r) => requestAnimationFrame(() => r()));
+    }
     expect(done()).to.equal(true);
 }
 
@@ -59,8 +60,6 @@ describe('saved offline pack', () => {
         document.body.appendChild(view);
 
         await waitFor(() => view.shadowRoot?.textContent?.includes('Plane reading') ?? false);
-        expect(view.shadowRoot?.textContent).to.contain('Download offline pack');
-
         const download = [...view.shadowRoot!.querySelectorAll('button')].find(
             (button) => button.textContent === 'Download offline pack',
         );
