@@ -25,6 +25,11 @@ validated Bearer JWT plus `X-Api-Version: 1`; service writes require the
   hard interest snapshot transactionally and is token-guarded.
 - `GET /users/me/interest-context` derives the user from the validated JWT
   subject and returns only that user's context.
+- Interest context snapshots are bounded per user: 500 interests, 500 muted
+  keys, 200 source refs, and a 512 KB serialized JSON ceiling
+  (`MAX_SNAPSHOT_BYTES`). Over-cap writes are rejected with 400. A max-count
+  snapshot with typical field sizes is ~90 KB; max-length fields can hit the
+  byte ceiling before the row caps.
 - Errors use the envelope `{error: string}`.
 
 ## Verification

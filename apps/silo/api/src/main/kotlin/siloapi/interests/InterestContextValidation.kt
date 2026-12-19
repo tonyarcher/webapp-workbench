@@ -11,12 +11,33 @@ private const val MAX_ORIGIN_CHARS = 64
 private const val MAX_SOURCE_KIND_CHARS = 64
 private const val MAX_SOURCE_ID_CHARS = 512
 private const val MAX_REASON_CHARS = 512
+private const val MAX_SOURCE_TITLE_CHARS = 512
+private const val MAX_SOURCE_URL_CHARS = 2048
+
+/** Hard per-user row fan-out caps; keeps the interest graph bounded and prunable. */
+internal const val MAX_INTERESTS = 500
+internal const val MAX_MUTED_KEYS = 500
+internal const val MAX_SOURCE_REFS = 200
+
+/** Serialized JSON byte ceiling for a whole context snapshot (request body). */
+internal const val MAX_SNAPSHOT_BYTES = 512_000
 
 internal fun validateContext(userId: UUID, input: InterestContextInput) {
     validateContextUser(input, userId)
+    validateContextLimits(input)
     validateContextInterests(input.interests)
     validateContextMutedKeys(input.mutedKeys)
     validateContextSourceRefs(input.sourceRefs)
+}
+
+internal fun validateSnapshotSize(snapshotBytes: Int) {
+    requireField(snapshotBytes <= MAX_SNAPSHOT_BYTES, "interest context snapshot too large")
+}
+
+private fun validateContextLimits(input: InterestContextInput) {
+    requireField(input.interests.size <= MAX_INTERESTS, "too many interests")
+    requireField(input.mutedKeys.size <= MAX_MUTED_KEYS, "too many muted keys")
+    requireField(input.sourceRefs.size <= MAX_SOURCE_REFS, "too many source refs")
 }
 
 private fun validateContextUser(input: InterestContextInput, userId: UUID) {
@@ -52,6 +73,8 @@ private fun validateContextSourceRefs(sourceRefs: List<SourceRefInput>) {
             "source kind required",
         )
         requireField(ref.sourceId.isNotBlank() && ref.sourceId.length <= MAX_SOURCE_ID_CHARS, "source id required")
+        requireField(ref.title.length <= MAX_SOURCE_TITLE_CHARS, "source title too long")
+        requireField((ref.url?.length ?: 0) <= MAX_SOURCE_URL_CHARS, "source url too long")
         requireField((ref.reason?.length ?: 0) <= MAX_REASON_CHARS, "source reason too long")
         requireField((ref.interestKey?.length ?: 0) <= MAX_KEY_CHARS, "source interest key too long")
         requireField(seenRefs.add(listOf(ref.sourceKind, ref.sourceId, ref.interestKey)), "duplicate source ref")

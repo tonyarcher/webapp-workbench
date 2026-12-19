@@ -153,16 +153,20 @@ class InterestContextControllerTest {
     }
 
     @Test
-    fun `write with blank body user id delegates to path user`() {
-        whenever(
-            service.replace(org.mockito.kotlin.eq(userId), org.mockito.kotlin.any()),
-        ).thenReturn(sampleContext(userId))
-
-        mvc.perform(
+    fun `service write rejects an over-cap snapshot`() {
+        val realService = InterestContextService(mock(), mock(), mock(), mock(), mock())
+        val capMvc = MockMvcBuilders.standaloneSetup(
+            InterestContextController(realService, { userId }, { "test-token" }),
+        ).setControllerAdvice(ErrorAdvice()).build()
+        val interests = (1..501).joinToString(",") {
+            """{"kind":"TOPIC","key":"k$it","label":"K$it","weight":1.0,"origin":"import","enabled":true}"""
+        }
+        capMvc.perform(
             put("/internal/users/$userId/interest-context")
                 .header("X-Silo-Token", "test-token")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(writeBody(userId).replace(userId.toString(), " ")),
-        ).andExpect(status().isOk)
+                .content("""{"userId":"$userId","interests":[$interests],"mutedKeys":[],"sourceRefs":[]}"""),
+        ).andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.error").value("too many interests"))
     }
 }

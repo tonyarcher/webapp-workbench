@@ -1,9 +1,8 @@
 package siloapi.interests
 
-import org.springframework.http.HttpStatus
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import siloapi.web.ApiException
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
@@ -15,6 +14,7 @@ class InterestContextService(
     private val mutes: InterestMuteRepo,
     private val refs: SourceRefRepo,
     private val contexts: InterestContextRepo,
+    private val mapper: ObjectMapper = ObjectMapper().findAndRegisterModules(),
 ) {
     internal var clock: Clock = Clock.systemUTC()
 
@@ -30,6 +30,7 @@ class InterestContextService(
     @Transactional
     fun replace(userId: UUID, input: InterestContextInput): InterestContext {
         validateContext(userId, input)
+        validateSnapshotSize(mapper.writeValueAsBytes(input).size)
         val now = Instant.now(clock)
         clearExisting(userId)
         persistSnapshot(userId, input, now)
