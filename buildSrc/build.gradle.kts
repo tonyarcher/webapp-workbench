@@ -39,6 +39,8 @@ dependencies {
     // patched 3.21.0 line here makes plugin resolution inherit it in every
     // API module, replacing the per-module buildscript workaround.
     implementation("org.apache.commons:commons-lang3:3.21.0")
+    // Tar member verification for the SeaweedFS backup tool (same line Spring Boot's plugin pulls).
+    implementation("org.apache.commons:commons-compress:1.27.1")
 }
 
 tasks.test {

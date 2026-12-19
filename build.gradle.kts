@@ -33,6 +33,7 @@ import workbench.gatewayEnv
 import workbench.prepareGateway
 import workbench.publishAppAssets
 import workbench.registerNodeBuildTasks
+import workbench.registerToolTasks
 import workbench.registerVerifyTasks
 import workbench.requireBuiltAssetsFitBase
 import workbench.resolveDockerHost
@@ -78,6 +79,8 @@ tasks.register("usage") {
 //   gradle deploy -Pargs="status"          compose ps
 //   gradle deploy -Ppassthrough="-q"       pass args through to compose
 registerVerifyTasks()
+
+registerToolTasks()
 
 tasks.register("deployPreflight") {
     group = "deployment"
