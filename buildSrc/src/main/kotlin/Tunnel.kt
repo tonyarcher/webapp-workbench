@@ -243,12 +243,21 @@ private fun defaultProcessHandle(process: Process): TunnelProcessHandle = object
     }
 }
 
-private fun startBackgroundProcess(argv: List<String>): TunnelProcessHandle {
+private fun startBackgroundProcess(argv: List<String>, logDir: File): TunnelProcessHandle {
+    logDir.mkdirs()
+    val log = File(logDir, "vpn-docker-tunnel-${System.currentTimeMillis()}-${ProcessHandle.current().pid()}.log")
     val builder = ProcessBuilder(argv)
-        .redirectInput(ProcessBuilder.Redirect.DISCARD)
-        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-        .redirectError(ProcessBuilder.Redirect.DISCARD)
-    return defaultProcessHandle(builder.start())
+        .redirectInput(ProcessBuilder.Redirect.PIPE)
+        .redirectOutput(ProcessBuilder.Redirect.appendTo(log))
+        .redirectErrorStream(true)
+    val process = builder.start()
+    try {
+        process.outputStream.close()
+    } catch (error: java.io.IOException) {
+        process.destroyForcibly()
+        throw IllegalStateException("failed to close ssh stdin: ${error.message}", error)
+    }
+    return defaultProcessHandle(process)
 }
 
 private fun defaultTunnelDeps(
@@ -268,11 +277,14 @@ private fun defaultTunnelDeps(
     val listening: (Int) -> Boolean = { port ->
         tcpOpen("127.0.0.1", port, PORT_CONNECT_TIMEOUT_MS) || tcpOpen("::1", port, PORT_CONNECT_TIMEOUT_MS)
     }
+    val logDir = File(System.getProperty("java.io.tmpdir"))
     val clear: (Int) -> Unit = { port ->
         if (windows) clearPortOnWindows(root, port) else clearPortOnPosix(root, port)
         sleep(CLEAR_SETTLE_MS)
     }
-    return TunnelDeps(config, ports, listening, clear, ::startBackgroundProcess, sleep, out, err)
+    return TunnelDeps(config, ports, listening, clear, { argv ->
+        startBackgroundProcess(argv, logDir)
+    }, sleep, out, err)
 }
 
 internal fun runTunnel(action: String, deps: TunnelDeps): Int = when (action) {
