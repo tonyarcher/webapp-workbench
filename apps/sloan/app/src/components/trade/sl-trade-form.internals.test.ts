@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Quote } from '@sloan/shared';
 import './sl-trade-form';
 import { SlTradeForm } from './sl-trade-form';
+import { isValidOrderPayload, isValidTradePayload } from './trade-form-submit';
+import { renderBidAskLine, renderQuoteContent, renderQuoteDetails } from './trade-form-fields';
 
 const MAX_SYMBOL_CHARS = 16;
 const TOO_LONG_SYMBOL_CHARS = 17;
@@ -88,38 +90,29 @@ beforeEach(() => {
 
 describe('payload guards', () => {
     it('rejects a trade payload whose symbol is not a usable string', async () => {
-        const { el } = mount();
-        const check = (p: Record<string, unknown>): boolean =>
-            privateCall<(p: Record<string, unknown>) => boolean>(el, 'isValidTradePayload').call(el, p);
         const base = { qty: 1, at: Date.parse('2024-01-02T16:00'), orderType: 'market' };
 
-        expect(check({ ...base, symbol: 5 })).toBe(false);
-        expect(check({ ...base, symbol: '' })).toBe(false);
-        expect(check({ ...base, symbol: 'A'.repeat(TOO_LONG_SYMBOL_CHARS) })).toBe(false);
-        expect(check({ ...base, symbol: 'A'.repeat(MAX_SYMBOL_CHARS) })).toBe(true);
+        expect(isValidTradePayload({ ...base, symbol: 5 })).toBe(false);
+        expect(isValidTradePayload({ ...base, symbol: '' })).toBe(false);
+        expect(isValidTradePayload({ ...base, symbol: 'A'.repeat(TOO_LONG_SYMBOL_CHARS) })).toBe(false);
+        expect(isValidTradePayload({ ...base, symbol: 'A'.repeat(MAX_SYMBOL_CHARS) })).toBe(true);
     });
 
     it('rejects a trade payload whose quantity or time is not a positive integer', async () => {
-        const { el } = mount();
-        const check = (p: Record<string, unknown>): boolean =>
-            privateCall<(p: Record<string, unknown>) => boolean>(el, 'isValidTradePayload').call(el, p);
         const base = { symbol: 'AAPL', at: Date.parse('2024-01-02T16:00'), orderType: 'market' };
 
-        expect(check({ ...base, qty: '1' })).toBe(false);
-        expect(check({ ...base, qty: 0 })).toBe(false);
-        expect(check({ ...base, qty: 1.5 })).toBe(false);
-        expect(check({ ...base, qty: 1, at: 1.5 })).toBe(false);
+        expect(isValidTradePayload({ ...base, qty: '1' })).toBe(false);
+        expect(isValidTradePayload({ ...base, qty: 0 })).toBe(false);
+        expect(isValidTradePayload({ ...base, qty: 1.5 })).toBe(false);
+        expect(isValidTradePayload({ ...base, qty: 1, at: 1.5 })).toBe(false);
     });
 
     it('rejects an order payload whose execute time is not a whole number', async () => {
-        const { el } = mount();
-        const check = (p: Record<string, unknown>): boolean =>
-            privateCall<(p: Record<string, unknown>) => boolean>(el, 'isValidOrderPayload').call(el, p);
         const base = { symbol: 'AAPL', qty: 1, orderType: 'market' };
 
-        expect(check({ ...base, executeAt: 1.5 })).toBe(false);
-        expect(check({ ...base, executeAt: Date.parse('2099-01-01T10:00') })).toBe(true);
-        expect(check({ ...base })).toBe(true);
+        expect(isValidOrderPayload({ ...base, executeAt: 1.5 })).toBe(false);
+        expect(isValidOrderPayload({ ...base, executeAt: Date.parse('2099-01-01T10:00') })).toBe(true);
+        expect(isValidOrderPayload({ ...base })).toBe(true);
     });
 
     it('rejects a backdated trade whose symbol is too long for the API', async () => {
@@ -239,26 +232,18 @@ describe('rendering details', () => {
     });
 
     it('omits the estimated cost when there is none to show', async () => {
-        const { el } = mount({ quote: QUOTE });
-        const render = privateCall<(c: number | undefined) => unknown>(el, 'renderQuoteDetails');
-
-        expect(textOf(render.call(el, undefined))).not.toContain('Est.');
-        expect(textOf(render.call(el, RENDER_COST_CENTS))).toContain('Est.');
+        expect(textOf(renderQuoteDetails(QUOTE, undefined))).not.toContain('Est.');
+        expect(textOf(renderQuoteDetails(QUOTE, RENDER_COST_CENTS))).toContain('Est.');
     });
 
     it('copes with a quote detail render that has no quote', async () => {
-        const { el } = mount({ quote: null });
-        const render = privateCall<(c: number | undefined) => unknown>(el, 'renderQuoteDetails');
-        expect(textOf(render.call(el, undefined))).toContain('Select a symbol');
+        expect(textOf(renderQuoteContent(null, null, false, undefined))).toContain('Select a symbol');
     });
 
     it('draws a bid line without an ask and an ask line without a bid', async () => {
-        const { el } = mount({ quote: null });
-        const render = privateCall<(q: Quote) => unknown>(el, 'renderBidAskLine');
-
-        const bid = textOf(render.call(el, { ...QUOTE, bid: 99 }));
-        const ask = textOf(render.call(el, { ...QUOTE, ask: 101 }));
-        const neither = textOf(render.call(el, { ...QUOTE }));
+        const bid = textOf(renderBidAskLine({ ...QUOTE, bid: 99 }));
+        const ask = textOf(renderBidAskLine({ ...QUOTE, ask: 101 }));
+        const neither = textOf(renderBidAskLine({ ...QUOTE }));
 
         expect(bid).toContain('Bid');
         expect(bid).not.toContain('Ask');
