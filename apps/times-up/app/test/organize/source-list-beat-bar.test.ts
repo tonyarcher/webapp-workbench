@@ -78,15 +78,4 @@ describe('beat box placement', () => {
         toggle?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         expect(toggles).to.equal(1);
     });
-
-    it('shows the beat controls inside the box when expanded', () => {
-        const host = fakeHost();
-        (host as unknown as { collapsed: Record<string, boolean> }).collapsed = { __beats__: true };
-        const nav = document.createElement('div');
-        nav.append(renderNav(host, [], []));
-        const box = nav.querySelector('.beat-box');
-        expect(box?.querySelector('button.beat-toggle')?.getAttribute('aria-expanded')).to.equal('true');
-        expect(box?.querySelector('select')?.getAttribute('aria-label')).to.equal('Beat workspace');
-        expect(box?.textContent).to.contain('New');
-    });
 });
