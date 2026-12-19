@@ -16,8 +16,7 @@ fun executeDue(store: GameStore, provider: PriceProvider, defaultProvider: Strin
     cancelExpired(store, userId, now)
     var filled = 0
     for (order in store.pendingOrders(userId, now)) {
-        if (!isDue(order, now)) continue
-        if (!isMarketOpen(order.symbol, now)) continue
+        if (!isDue(order, now) || !isMarketOpen(order.symbol, now)) continue
         if (tryFill(store, provider, defaultProvider, userId, order, now)) filled += 1
     }
     return filled

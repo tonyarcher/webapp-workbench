@@ -13,14 +13,32 @@ import {
     type Tif,
     type TradeMode,
 } from '@sloan/shared';
-import { fmtMoney, fmtPrice } from '../../lib/market/format';
 import { maxQtyForSide } from '../../lib/market/max-qty';
 import { quoteFillPriceClient } from '../../lib/market/quote-fill';
 import { SlSymbolSearch } from './sl-symbol-search';
 import { defineElement } from '../shell/define';
 import tradeFormStyles from './sl-trade-form-styles.css?inline';
+import {
+    buildBackdatedPayload,
+    buildScheduledPayload,
+    getValidatedQty,
+    getValidatedSymbol,
+    getValidatedTime,
+    isCryptoSymbol,
+    isValidOrderPayload,
+    isValidTradePayload,
+    type SubmitDetail,
+} from './trade-form-submit';
+import {
+    renderFillSourceField,
+    renderInfo,
+    renderModeField,
+    renderPriceFields,
+    renderSharesField,
+    renderTifField,
+    renderWhenField,
+} from './trade-form-fields';
 
-const MAX_SYMBOL_LENGTH = 16;
 const CENTS_PER_DOLLAR = 100;
 
 const COIN_PICKS = [
@@ -33,12 +51,6 @@ const COIN_PICKS = [
     { symbol: 'PEPE-USD', label: 'Pepe' },
     { symbol: 'ADA-USD', label: 'Cardano' },
 ] as const;
-
-type SubmitDetail = { mode: 'backdated'; data: PlaceTradeRequest } | { mode: 'scheduled'; data: PlaceOrderRequest };
-
-function isCryptoSymbol(symbol: string): boolean {
-    return symbol.trim().toUpperCase().endsWith('-USD');
-}
 
 export class SlTradeForm extends LitElement {
     static override styles = unsafeCSS(tradeFormStyles);
@@ -135,174 +147,99 @@ export class SlTradeForm extends LitElement {
         this.requestUpdate();
     }
 
-    private getSymbol(): string | undefined {
-        const symbol = this.typedSymbol.trim().toUpperCase();
-        if (!symbol) {
-            this.error = 'Enter a symbol';
-            return undefined;
+    private onSubmit(): void {
+        this.error = undefined;
+        const symbolResult = getValidatedSymbol(this.typedSymbol);
+        if (symbolResult.symbol === undefined) {
+            this.error = symbolResult.error;
+            return;
         }
-        return symbol;
-    }
-
-    private getValidatedQty(): number | undefined {
-        if (!Number.isInteger(this.qty) || this.qty <= 0) {
-            this.error = 'Enter a positive whole number of shares';
-            return undefined;
+        const qtyResult = getValidatedQty(this.qty);
+        if (qtyResult.qty === undefined) {
+            this.error = qtyResult.error;
+            return;
         }
-        return this.qty;
-    }
-
-    private getValidatedTime(): number | undefined {
-        const ms = Date.parse(this.when);
-        if (Number.isNaN(ms)) {
-            this.error = 'Enter a valid date and time';
-            return undefined;
+        const symbol = symbolResult.symbol;
+        const qty = qtyResult.qty;
+        if (this.useCalendar && this.mode === 'backdated') {
+            const timeResult = getValidatedTime(this.when);
+            if (timeResult.ms === undefined) {
+                this.error = timeResult.error;
+                return;
+            }
+            this.submitBackdated(symbol, qty, timeResult.ms);
+            return;
         }
-        return ms;
-    }
-
-    private buildBackdatedPayload(symbol: string, qty: number, ms: number): Record<string, unknown> {
-        const payload: Record<string, unknown> = { symbol, side: this.side, qty, at: ms, orderType: this.orderType };
-        if (this.limitPrice !== undefined) payload['limitPrice'] = this.limitPrice;
-        if (this.stopPrice !== undefined) payload['stopPrice'] = this.stopPrice;
-        return payload;
-    }
-
-    private isValidTradePayload(payload: Record<string, unknown>): boolean {
-        if (
-            typeof payload['symbol'] !== 'string' ||
-            !payload['symbol'] ||
-            (payload['symbol'] as string).length > MAX_SYMBOL_LENGTH
-        )
-            return false;
-        if (typeof payload['qty'] !== 'number' || !Number.isInteger(payload['qty']) || payload['qty'] <= 0)
-            return false;
-        if (typeof payload['at'] !== 'number' || !Number.isInteger(payload['at'])) return false;
-        return this.hasValidOrderPrices(
-            payload['orderType'] as OrderType,
-            payload['limitPrice'] as number | undefined,
-            payload['stopPrice'] as number | undefined,
-        );
-    }
-
-    private hasValidOrderPrices(
-        orderType: OrderType,
-        limitPrice: number | undefined,
-        stopPrice: number | undefined,
-    ): boolean {
-        if (!this.isValidPrice(limitPrice) || !this.isValidPrice(stopPrice)) return false;
-        const needsLimit = orderType === 'limit' || orderType === 'stopLimit';
-        const needsStop = orderType === 'stop' || orderType === 'stopLimit';
-        if (needsLimit && limitPrice === undefined) return false;
-        if (needsStop && stopPrice === undefined) return false;
-        return true;
-    }
-
-    private isValidPrice(value: number | undefined): boolean {
-        return value === undefined || value > 0;
+        this.submitScheduled(symbol, qty);
     }
 
     private submitBackdated(symbol: string, qty: number, ms: number): void {
-        const payload = this.buildBackdatedPayload(symbol, qty, ms);
-        if (!this.isValidTradePayload(payload)) {
+        const payload = buildBackdatedPayload(
+            symbol,
+            this.side,
+            qty,
+            ms,
+            this.orderType,
+            this.limitPrice,
+            this.stopPrice,
+        );
+        if (!isValidTradePayload(payload)) {
             this.error = 'Invalid trade details';
             return;
         }
         this.emit({ mode: 'backdated', data: payload as unknown as PlaceTradeRequest });
     }
 
-    private buildScheduledPayload(symbol: string, qty: number, ms: number | undefined): Record<string, unknown> {
-        const payload: Record<string, unknown> = {
-            symbol,
-            side: this.side,
-            qty,
-            orderType: this.orderType,
-            tif: this.tif,
-            fillPriceSource: this.fillPriceSource,
-        };
-        if (ms !== undefined) payload['executeAt'] = ms;
-        if (this.limitPrice !== undefined) payload['limitPrice'] = this.limitPrice;
-        if (this.stopPrice !== undefined) payload['stopPrice'] = this.stopPrice;
-        return payload;
-    }
-
-    private isValidOrderPayload(payload: Record<string, unknown>): boolean {
-        if (
-            typeof payload['symbol'] !== 'string' ||
-            !payload['symbol'] ||
-            (payload['symbol'] as string).length > MAX_SYMBOL_LENGTH
-        )
-            return false;
-        if (typeof payload['qty'] !== 'number' || !Number.isInteger(payload['qty']) || payload['qty'] <= 0)
-            return false;
-        const executeAt = payload['executeAt'] as number | undefined;
-        if (executeAt !== undefined && !Number.isInteger(executeAt)) return false;
-        return this.hasValidOrderPrices(
-            payload['orderType'] as OrderType,
-            payload['limitPrice'] as number | undefined,
-            payload['stopPrice'] as number | undefined,
-        );
-    }
-
-    private submitScheduled(symbol: string, qty: number, ms: number | undefined): void {
-        if (ms !== undefined && ms <= Date.now()) {
-            this.error = 'Scheduled execution time must be in the future';
-            return;
+    private submitScheduled(symbol: string, qty: number): void {
+        let ms: number | undefined;
+        if (this.useCalendar) {
+            const timeResult = getValidatedTime(this.when);
+            if (timeResult.ms === undefined) {
+                this.error = timeResult.error;
+                return;
+            }
+            if (timeResult.ms <= Date.now()) {
+                this.error = 'Scheduled execution time must be in the future';
+                return;
+            }
+            ms = timeResult.ms;
         }
-        const payload = this.buildScheduledPayload(symbol, qty, ms);
-        if (!this.isValidOrderPayload(payload)) {
+        const payload = buildScheduledPayload(
+            symbol,
+            this.side,
+            qty,
+            this.orderType,
+            this.tif,
+            this.fillPriceSource,
+            ms,
+            this.limitPrice,
+            this.stopPrice,
+        );
+        if (!isValidOrderPayload(payload)) {
             this.error = 'Invalid order details';
             return;
         }
         this.emit({ mode: 'scheduled', data: payload as unknown as PlaceOrderRequest });
     }
 
-    private onSubmit(): void {
-        this.error = undefined;
-        const symbol = this.getSymbol();
-        if (symbol === undefined) return;
-        const qty = this.getValidatedQty();
-        if (qty === undefined) return;
-        if (!this.useCalendar || this.mode !== 'backdated') this.handleScheduledSubmit(symbol, qty);
-        else this.handleBackdatedSubmit(symbol, qty);
-    }
-
-    private handleBackdatedSubmit(symbol: string, qty: number): void {
-        const ms = this.getValidatedTime();
-        if (ms === undefined) return;
-        this.submitBackdated(symbol, qty, ms);
-    }
-
-    private handleScheduledSubmit(symbol: string, qty: number): void {
-        if (!this.useCalendar || this.when.trim() === '') {
-            this.submitScheduled(symbol, qty, undefined);
-            return;
-        }
-        const ms = this.getValidatedTime();
-        if (ms === undefined) return;
-        this.submitScheduled(symbol, qty, ms);
-    }
-
     private emit(detail: SubmitDetail): void {
-        this.dispatchEvent(new CustomEvent('sl-trade-submit', { detail, bubbles: true, composed: true }));
+        this.dispatchEvent(new CustomEvent<SubmitDetail>('sl-trade-submit', { detail, bubbles: true, composed: true }));
     }
 
     private get heldQty(): number {
         const symbol = this.typedSymbol.trim().toUpperCase();
         if (!symbol) return 0;
-        return this.holdings.find((holding) => holding.symbol === symbol)?.qty ?? 0;
+        const entry = this.holdings.find((holding) => holding.symbol === symbol);
+        if (entry === undefined) return 0;
+        return Math.max(0, entry.qty);
     }
 
-    private sizingPrice(): number | undefined {
-        if (
-            (this.orderType === 'limit' || this.orderType === 'stopLimit') &&
-            this.limitPrice !== undefined &&
-            this.limitPrice > 0
-        )
-            return this.limitPrice;
-        if (this.quote === null) return undefined;
-        if (this.mode === 'scheduled') return quoteFillPriceClient(this.quote, this.fillPriceSource);
-        return this.quote.price;
+    private onMaxQty(): void {
+        if (this.side === 'sell') {
+            this.applySellMax();
+            return;
+        }
+        this.applyCashMax();
     }
 
     private applySellMax(): void {
@@ -315,6 +252,18 @@ export class SlTradeForm extends LitElement {
         this.qty = qty;
         this.error = undefined;
         this.requestUpdate();
+    }
+
+    private sizingPrice(): number | undefined {
+        if (
+            (this.orderType === 'limit' || this.orderType === 'stopLimit') &&
+            this.limitPrice !== undefined &&
+            this.limitPrice > 0
+        )
+            return this.limitPrice;
+        if (this.quote === null) return undefined;
+        if (this.mode === 'scheduled') return quoteFillPriceClient(this.quote, this.fillPriceSource);
+        return this.quote.price;
     }
 
     private applyCashMax(): void {
@@ -333,11 +282,6 @@ export class SlTradeForm extends LitElement {
         this.qty = qty;
         this.error = undefined;
         this.requestUpdate();
-    }
-
-    private onMaxQty(): void {
-        if (this.side === 'sell') this.applySellMax();
-        else this.applyCashMax();
     }
 
     private get estimatedCostCents(): number | undefined {
@@ -423,143 +367,6 @@ export class SlTradeForm extends LitElement {
     </div>`;
     }
 
-    private renderTifField(): TemplateResult {
-        if (this.mode !== 'scheduled') return html``;
-        return html`<div class="field">
-      <label>Time in force</label>
-      <div class="segmented">
-        <button type="button" class=${this.tif === 'DAY' ? 'active-mode' : ''} @click=${() => {
-            this.tif = 'DAY';
-            this.requestUpdate();
-        }}>Day</button>
-        <button type="button" class=${this.tif === 'GTC' ? 'active-mode' : ''} @click=${() => {
-            this.tif = 'GTC';
-            this.requestUpdate();
-        }}>GTC</button>
-      </div>
-    </div>`;
-    }
-
-    private renderFillSourceField(): TemplateResult {
-        if (this.mode !== 'scheduled') return html``;
-        return html`<div class="field">
-      <label>Fill price</label>
-      <div class="segmented">
-        <button type="button" class=${this.fillPriceSource === 'last' ? 'active-mode' : ''} @click=${() => this.selectFillSource('last')}>Last</button>
-        <button type="button" class=${this.fillPriceSource === 'bid' ? 'active-mode' : ''} @click=${() => this.selectFillSource('bid')}>Bid</button>
-        <button type="button" class=${this.fillPriceSource === 'ask' ? 'active-mode' : ''} @click=${() => this.selectFillSource('ask')}>Ask</button>
-        <button type="button" class=${this.fillPriceSource === 'mid' ? 'active-mode' : ''} @click=${() => this.selectFillSource('mid')}>Mid</button>
-      </div>
-    </div>`;
-    }
-
-    private renderPriceFields(): TemplateResult {
-        const showLimit = this.orderType === 'limit' || this.orderType === 'stopLimit';
-        const showStop = this.orderType === 'stop' || this.orderType === 'stopLimit';
-        return html`${
-            showLimit
-                ? html`<div class="field"><label>Limit price</label><input type="number" min="0" step="0.01" .value=${this.limitPrice !== undefined ? String(this.limitPrice) : ''} @input=${(
-                      e: Event,
-                  ) => {
-                      const v = (e.target as HTMLInputElement).value;
-                      this.limitPrice = v ? Number(v) : undefined;
-                  }} /></div>`
-                : ''
-        }${
-            showStop
-                ? html`<div class="field"><label>Stop price</label><input type="number" min="0" step="0.01" .value=${this.stopPrice !== undefined ? String(this.stopPrice) : ''} @input=${(
-                      e: Event,
-                  ) => {
-                      const v = (e.target as HTMLInputElement).value;
-                      this.stopPrice = v ? Number(v) : undefined;
-                  }} /></div>`
-                : ''
-        }`;
-    }
-
-    private renderModeField(): TemplateResult {
-        const symbol = this.typedSymbol.trim().toUpperCase();
-        const crypto = symbol.length > 0 && isCryptoSymbol(symbol);
-        const scheduledHint = crypto
-            ? `Fills now after a ${this.quoteDelayMinutes} minute delay. Crypto trades 24/7. Check Choose date/time only to pick another moment.`
-            : `Fills at the next market open after a ${this.quoteDelayMinutes} minute delay (US equities trade 23/5). Check Choose date/time only to pick another moment.`;
-        return html`<div class="field">
-      <label>Mode</label>
-      <div class="segmented">
-        <button type="button" class=${this.mode === 'backdated' ? 'active-mode' : ''} @click=${() => this.selectMode('backdated')}>Backdated</button>
-        <button type="button" class=${this.mode === 'scheduled' ? 'active-mode' : ''} @click=${() => this.selectMode('scheduled')}>Scheduled</button>
-      </div>
-      <p class="muted" style="font-size:12px;margin:6px 0 0;color:var(--text-muted,#9aa4b2)">
-        ${this.mode === 'backdated' ? 'Fills at the close of the trading day on/after the chosen date.' : scheduledHint}
-      </p>
-    </div>`;
-    }
-
-    private renderSharesField(): TemplateResult {
-        return html`<div class="field">
-      <label>Shares</label>
-      <div class="shares-row">
-        <input type="number" min="1" step="1" .value=${String(this.qty)} @input=${(event: Event) => {
-            this.qty = Number((event.target as HTMLInputElement).value);
-        }} />
-        <button type="button" class="max" ?disabled=${this.busy} @click=${() => this.onMaxQty()}>Max</button>
-      </div>
-    </div>`;
-    }
-
-    private renderWhenField(): TemplateResult {
-        return html`<div class="field">
-      <label class="when-toggle">
-        <input type="checkbox" .checked=${this.useCalendar} @change=${(event: Event) => this.setUseCalendar((event.target as HTMLInputElement).checked)} />
-        Choose date/time
-      </label>
-      ${this.useCalendar ? this.renderWhenInput() : html`<p class="muted hint">Uses right now.</p>`}
-    </div>`;
-    }
-
-    private renderWhenInput(): TemplateResult {
-        const label = this.mode === 'backdated' ? 'Trade date/time' : 'Execute at';
-        return html`
-      <label>${label}</label>
-      <input type="datetime-local" .value=${this.when} @input=${(event: Event) => {
-          this.when = (event.target as HTMLInputElement).value;
-      }} />
-    `;
-    }
-
-    private renderQuoteContent(cost: number | undefined): TemplateResult {
-        if (this.quote) return this.renderQuoteDetails(cost);
-        if (this.quoteError !== null) return html`<span class="error">${this.quoteError}</span>`;
-        if (this.quoteLoading) return html`<span class="muted">Loading quote…</span>`;
-        return html`<span class="muted">Select a symbol to see the current price.</span>`;
-    }
-
-    private renderQuoteDetails(cost: number | undefined): TemplateResult {
-        const q = this.quote;
-        if (q === null) return html`<span class="muted">Select a symbol to see the current price.</span>`;
-        const hasBidAsk = q.bid !== undefined || q.ask !== undefined;
-        const priceLine = hasBidAsk ? this.renderBidAskLine(q) : html`${fmtPrice(q.price)}`;
-        return html`<div>
-      ${q.name} — ${priceLine}
-      ${cost !== undefined ? html` · Est. ${fmtMoney(cost)}` : ''}
-    </div>`;
-    }
-
-    private renderBidAskLine(q: Quote): TemplateResult {
-        const parts: string[] = [];
-        parts.push(`Last ${fmtPrice(q.price)}`);
-        if (q.bid !== undefined) parts.push(`Bid ${fmtPrice(q.bid)}`);
-        if (q.ask !== undefined) parts.push(`Ask ${fmtPrice(q.ask)}`);
-        return html`${parts.join(' · ')}`;
-    }
-
-    private renderInfo(cost: number | undefined): TemplateResult {
-        return html`<div class="info">
-      ${this.renderQuoteContent(cost)}
-      <div class="muted">Cash available: ${fmtMoney(this.cashCents)}</div>
-    </div>`;
-    }
-
     private getWarning(cost: number | undefined): string | undefined {
         if (cost === undefined) return undefined;
         if (this.side === 'buy' || this.side === 'cover' || this.side === 'short') {
@@ -577,19 +384,62 @@ export class SlTradeForm extends LitElement {
         return 'Schedule order';
     }
 
-    override render(): TemplateResult {
+    override render() {
         const cost = this.estimatedCostCents;
-        const warn = this.getWarning(cost);
-        return html`
-      ${this.renderCoinPicks()} ${this.renderSymbolField()} ${this.renderSideField()} ${this.renderOrderTypeField()} ${this.renderTifField()} ${this.renderFillSourceField()} ${this.renderPriceFields()} ${this.renderModeField()}
-      ${this.renderSharesField()} ${this.renderWhenField()} ${this.renderInfo(cost)}
-      ${warn ? html`<div class="warning">${warn}</div>` : ''}
-      ${this.error ? html`<div class="error">${this.error}</div>` : ''}
-      <button class="submit" type="button" ?disabled=${this.busy} @click=${() => this.onSubmit()}>
-        ${this.submitLabel}
-      </button>
-    `;
+        const warning = this.getWarning(cost);
+        const crypto = this.typedSymbol.trim().length > 0 && isCryptoSymbol(this.typedSymbol);
+        return html`<div class="form">
+      <p class="hint">US stocks: 23/5 (Sun 9:00 PM–Fri 8:00 PM ET, daily 8:00–9:00 PM pause). Crypto: 24/7.</p>
+      ${this.renderCoinPicks()}
+      ${this.renderSymbolField()}
+      ${this.renderSideField()}
+      ${this.renderOrderTypeField()}
+      ${renderTifField(this.mode, this.tif, (value) => {
+          this.tif = value;
+          this.requestUpdate();
+      })}
+      ${renderFillSourceField(this.mode, this.fillPriceSource, (source) => this.selectFillSource(source))}
+      ${renderPriceFields(
+          this.orderType,
+          this.limitPrice,
+          this.stopPrice,
+          (value) => {
+              this.limitPrice = value;
+          },
+          (value) => {
+              this.stopPrice = value;
+          },
+      )}
+      ${renderModeField(this.mode, this.quoteDelayMinutes, crypto, (mode) => this.selectMode(mode))}
+      ${renderSharesField(
+          this.qty,
+          this.busy,
+          (value) => {
+              this.qty = value;
+          },
+          () => this.onMaxQty(),
+      )}
+      ${renderWhenField(
+          this.mode,
+          this.useCalendar,
+          this.when,
+          (on) => this.setUseCalendar(on),
+          (value) => {
+              this.when = value;
+          },
+      )}
+      ${renderInfo(this.quote, this.quoteError, this.quoteLoading, cost, this.cashCents)}
+      ${warning ? html`<p class="warn">${warning}</p>` : ''}
+      ${this.error ? html`<p class="error">${this.error}</p>` : ''}
+      <button class="submit" ?disabled=${this.busy} @click=${() => this.onSubmit()}>${this.busy ? 'Placing…' : this.submitLabel}</button>
+    </div>`;
     }
 }
 
 defineElement('sl-trade-form', SlTradeForm);
+
+declare global {
+    interface HTMLElementTagNameMap {
+        'sl-trade-form': SlTradeForm;
+    }
+}
