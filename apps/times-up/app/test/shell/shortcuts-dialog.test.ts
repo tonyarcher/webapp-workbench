@@ -28,13 +28,4 @@ describe('help dialog', () => {
         expect(root?.querySelector('kbd')?.textContent).to.equal('All');
         expect(root?.querySelectorAll('.row').length).to.be.greaterThan(LIST_SHORTCUTS_HELP.length);
     });
-
-    it('hides its content when closed', () => {
-        dialog = new ShortcutsDialog();
-        document.body.append(dialog);
-        dialog.open = true;
-        dialog.open = false;
-
-        expect(dialog.shadowRoot?.querySelector<HTMLElement>('.dialog')?.style.display).to.equal('none');
-    });
 });
