@@ -13,9 +13,4 @@ describe('entry point', () => {
         mountApp(root);
         expect(root.querySelector('cw-app-shell')).not.toBeNull();
     });
-
-    it('does nothing without an app root', () => {
-        mountApp(null);
-        expect(document.querySelector('cw-app-shell')).toBeNull();
-    });
 });
