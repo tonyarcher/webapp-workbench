@@ -24,7 +24,9 @@ validated Bearer JWT plus `X-Api-Version: 1`; service writes require the
 - `PUT /internal/users/{userId}/interest-context` replaces one user's
   hard interest snapshot transactionally and is token-guarded.
 - `GET /users/me/interest-context` derives the user from the validated JWT
-  subject and returns only that user's context.
+  subject and returns only that user's context. Context is read-only to
+  consumers; local mutes/hides stay on device. No feedback endpoint may
+  rewrite interest nodes or mutes.
 - `GET /internal/stats` is token-guarded and read-only. It reports table row
   counts, rough byte estimates, per-user max/avg context rows, and named
   budgets (500 interests, 500 mutes, 200 source refs, 500 signals per user;

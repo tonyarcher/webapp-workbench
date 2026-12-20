@@ -407,4 +407,13 @@ export async function runWireTests(): Promise<void> {
     const woven = weaveInto(jigglePool, [storyHook, storyOther]);
     assert(woven[3]?.canonicalId === storyHook.canonicalId, 'first weave insert at slot 3');
     assert(woven[7]?.canonicalId === storyOther.canonicalId, 'second weave insert at slot 7');
+
+    // Local mute boundary (#654): applying muted context filters locally and makes no Silo write.
+    const mutedContext = { interests: [], mutedKeys: ['outdoors'], sourceRefs: [] };
+    const mutedPage = applyInterestContext([hook, fillerA], mutedContext, 1);
+    assert(!mutedPage.some((item) => item.canonicalId === hook.canonicalId), 'muted context vetoes matching item');
+    assert(
+        mutedPage.some((item) => item.canonicalId === fillerA.canonicalId),
+        'non-muted item remains',
+    );
 }
