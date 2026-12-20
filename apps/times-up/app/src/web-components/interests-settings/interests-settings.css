@@ -70,3 +70,33 @@
     padding: 0.5rem;
     color: inherit;
 }
+
+.keyword-radar {
+    display: grid;
+    gap: 8px;
+}
+
+.keyword-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-card);
+}
+
+.keyword-key {
+    font-size: 13px;
+    color: var(--text);
+}
+
+.keyword-controls {
+    display: flex;
+    gap: 8px;
+}
+
+.keyword-controls select {
+    font-size: 12px;
+}
