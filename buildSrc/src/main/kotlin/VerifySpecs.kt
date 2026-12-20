@@ -11,7 +11,7 @@ data class VerifyCheck(val label: String, val tool: String, val argv: List<Strin
 val GLOBAL_SCANS: List<VerifyCheck> = listOf(
     VerifyCheck("gitleaks", "gitleaks", listOf("gitleaks", "detect", "--no-banner", "--redact")),
     VerifyCheck("osv-scanner", "osv-scanner", listOf("osv-scanner", "-r", ".")),
-    VerifyCheck("npm-audit", "npm", listOf("npm", "audit", "--omit=dev", "--audit-level=high")),
+    VerifyCheck("npm-audit", "bun", listOf("bun", "audit", "--omit=dev", "--audit-level=high")),
 )
 
 // Rough ceiling on one command line. A .bat/.cmd shim routes through cmd.exe,

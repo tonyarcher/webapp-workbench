@@ -27,7 +27,7 @@ Run every formatter and linter in check mode.
 
 Tools: prettier-format via biome, tsc (via npm), ruff, ty, ktlint, shfmt,
 shellcheck, hadolint, yamllint, taplo, sqlfluff, psscriptanalyzer, gitleaks,
-osv-scanner, npm audit. Installed by the ops-scripts installers.
+osv-scanner, bun audit. Installed by the ops-scripts installers.
 Changed scope also honours VERIFY_CHANGED_FILES / VERIFY_CHANGED_FILES_FILE
 (explicit JSON list), as the pre-push hook passes one.
 """
