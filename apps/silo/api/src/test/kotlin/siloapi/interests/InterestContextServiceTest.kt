@@ -44,12 +44,59 @@ class InterestContextServiceTest {
         val context = service.replace(userId, sampleInput())
 
         verify(nodes).deleteByUserId(userId)
-        verify(signals).deleteByUserId(userId)
         verify(mutes).deleteByUserId(userId)
         verify(refs).deleteByUserId(userId)
+        verify(signals).saveAll(any<Iterable<InterestSignalEntity>>())
         assertEquals(Instant.parse("2026-12-13T12:00:00Z"), context.builtAt)
         assertEquals(1, context.interests.size)
         assertEquals("lemmy_post", context.sourceRefs.single().sourceKind)
+    }
+
+    @Test
+    fun `upserts one aggregate signal per key and drops stale keys`() {
+        whenever(contexts.findById(userId)).thenReturn(
+            java.util.Optional.of(
+                InterestContextEntity(userId = userId, builtAt = Instant.parse("2026-12-13T12:00:00Z")),
+            ),
+        )
+        whenever(nodes.findByUserIdOrderByWeightDesc(userId)).thenReturn(emptyList())
+        whenever(mutes.findByUserId(userId)).thenReturn(emptyList())
+        whenever(refs.findByUserIdOrderByPublishedAtDesc(userId)).thenReturn(emptyList())
+        whenever(signals.findByUserId(userId)).thenReturn(
+            listOf(
+                InterestSignalEntity(
+                    userId = userId,
+                    kind = "TOPIC",
+                    key = "energy",
+                    actionCount = 2,
+                    lastAction = "snapshot",
+                ),
+                InterestSignalEntity(
+                    userId = userId,
+                    kind = "TOPIC",
+                    key = "old",
+                    actionCount = 1,
+                    lastAction = "snapshot",
+                ),
+            ),
+        )
+
+        service.replace(
+            userId,
+            InterestContextInput(interests = listOf(InterestInput(kind = "TOPIC", key = "energy", label = "Energy"))),
+        )
+
+        val saveCaptor = org.mockito.kotlin.argumentCaptor<Iterable<InterestSignalEntity>>()
+        verify(signals).saveAll(saveCaptor.capture())
+        val saved = saveCaptor.firstValue.toList()
+        assertEquals(1, saved.size)
+        assertEquals("energy", saved[0].key)
+        assertEquals(3, saved[0].actionCount)
+
+        val deleteCaptor = org.mockito.kotlin.argumentCaptor<Iterable<InterestSignalEntity>>()
+        verify(signals).deleteAll(deleteCaptor.capture())
+        val deleted = deleteCaptor.firstValue.toList()
+        assertEquals(listOf("old"), deleted.map { it.key })
     }
 
     private fun sampleInput(): InterestContextInput = InterestContextInput(

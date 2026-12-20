@@ -39,18 +39,16 @@ class InterestContextService(
 
     private fun clearExisting(userId: UUID) {
         nodes.deleteByUserId(userId)
-        signals.deleteByUserId(userId)
         mutes.deleteByUserId(userId)
         refs.deleteByUserId(userId)
         nodes.flush()
-        signals.flush()
         mutes.flush()
         refs.flush()
     }
 
     private fun persistSnapshot(userId: UUID, input: InterestContextInput, now: Instant) {
         nodes.saveAll(input.interests.map { it.toEntity(userId, now) })
-        signals.saveAll(input.interests.map { interest -> snapshotSignal(userId, interest, input.builtAt ?: now) })
+        upsertSignals(userId, input.interests, now)
         mutes.saveAll(
             input.mutedKeys.distinct().map {
                 InterestMuteEntity(userId = userId, mutedKey = it, createdAt = now)
@@ -60,15 +58,25 @@ class InterestContextService(
         contexts.save(InterestContextEntity(userId = userId, builtAt = input.builtAt ?: now, updatedAt = now))
     }
 
-    private fun snapshotSignal(userId: UUID, interest: InterestInput, createdAt: Instant): InterestSignalEntity =
-        InterestSignalEntity(
-            userId = userId,
-            kind = interest.kind,
-            key = interest.key,
-            action = "snapshot",
-            detail = null,
-            createdAt = createdAt,
+    private fun upsertSignals(userId: UUID, interests: List<InterestInput>, now: Instant) {
+        val existing = signals.findByUserId(userId).associateBy { it.kind to it.key }
+        val wanted = interests.map { it.kind to it.key }.toSet()
+        val stale = existing.values.filter { (it.kind to it.key) !in wanted }
+        if (stale.isNotEmpty()) signals.deleteAll(stale)
+        signals.saveAll(
+            interests.map { interest ->
+                val prior = existing[interest.kind to interest.key]
+                InterestSignalEntity(
+                    userId = userId,
+                    kind = interest.kind,
+                    key = interest.key,
+                    actionCount = (prior?.actionCount ?: 0) + 1,
+                    lastAction = "snapshot",
+                    updatedAt = now,
+                )
+            },
         )
+    }
 }
 
 private fun InterestNodeEntity.toNode(): InterestNode = InterestNode(kind, key, label, weight, origin, enabled)
