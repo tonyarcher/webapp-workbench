@@ -6,10 +6,10 @@
     "scripts": {
         "dev": "vite",
         "build": "tsc --noEmit && vite build && node scripts/stamp-sw.mjs",
-        "test": "npm run test:unit && npm run test:dom",
-        "test:unit": "tsx scripts/smoke.ts && tsx scripts/db-smoke.ts && tsx scripts/query-smoke.ts",
+        "test": "bun run test:unit && bun run test:dom",
+        "test:unit": "bun scripts/smoke.ts && bun scripts/db-smoke.ts && bun scripts/query-smoke.ts",
         "test:dom": "wtr --coverage",
-        "verify": "npm run build && npm run test",
+        "verify": "bun run build && bun run test",
         "test:e2e": "playwright test"
     },
     "dependencies": {
