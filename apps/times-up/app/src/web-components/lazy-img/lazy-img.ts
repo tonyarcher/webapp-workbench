@@ -76,6 +76,10 @@ export class LazyImg extends HTMLElement {
         // A load in flight across a virtual-scroll disconnect keeps going:
         // blanking and restarting it on every remount re-requested the same
         // image and flashed the placeholder. onLoaded renders when it lands.
+        if (this.state === 'loading' && this.img) {
+            this.ensureObserved();
+            return;
+        }
         this.render();
         this.ensureObserved();
     }

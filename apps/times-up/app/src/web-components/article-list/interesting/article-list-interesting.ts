@@ -130,7 +130,7 @@ export async function loadInterestingBatchAction(host: InterestingHost, gen: num
     const strictness = host.interestingStrictness ?? loadInterestingStrictness(host.view.id);
     const selected = selectInteresting(filtered, wordMap, strictness);
     const ordered = sortInteresting(selected, host.sort);
-    host.items = ordered.slice(0, host.pageSize);
+    host.items = ordered;
     // The badge sits beside All (unread only), so count only unread rows even
     // though the ranking pool still holds read articles.
     saveInterestingCount(host.view.id, ordered.filter((a) => a.read === 0).length);
