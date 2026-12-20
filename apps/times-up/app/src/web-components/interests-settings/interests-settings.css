@@ -3,17 +3,113 @@
     padding: 1rem;
 }
 
+.status {
+    margin: 0 0 0.5rem;
+    color: var(--text-muted);
+}
+
 .report-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    margin: 0 0 1rem;
+    gap: 8px;
+    margin: 0 0 0.75rem;
+}
+
+.report-actions button,
+.report-actions label {
+    padding: 6px 10px;
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 10%, var(--bg-card));
+    color: var(--text);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+}
+
+.report-actions button:hover,
+.report-actions label:hover,
+.report-actions button:focus-visible,
+.report-actions label:focus-visible,
+.report-actions label:focus-within {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--bg-card));
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.report-actions button:disabled,
+.report-actions label:has(input:disabled) {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.report-actions input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.action-log {
+    margin: 0 0 0.75rem;
+    padding-left: 1.25rem;
+    color: var(--text-muted);
 }
 
 .report-preview {
-    overflow-x: auto;
-    margin: 0 0 1rem;
+    margin: 0 0 0.75rem;
+    max-height: 18rem;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-card);
+    color: var(--text);
+}
+
+.report-preview pre {
+    margin: 0;
+    padding: 0.75rem;
+    white-space: pre-wrap;
+    font-size: 12px;
+}
+
+.source-pick,
+.wire-pick {
+    display: block;
+    width: 100%;
+    margin: 0 0 0.5rem;
+    padding: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-card);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.source-pick:hover,
+.wire-pick:hover,
+.source-pick:focus-visible,
+.wire-pick:focus-visible {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--bg-card) 88%, var(--accent));
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.reason {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--text-muted);
+    font-size: 12px;
 }
 
 .report-preview:focus-visible {
@@ -24,49 +120,25 @@
 .report-preview table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.8rem;
-}
-
-.report-preview caption {
-    padding: 0.5rem 0;
-    text-align: left;
+    font-size: 12px;
 }
 
 .report-preview th,
 .report-preview td {
-    padding: 0.4rem;
+    padding: 0.35rem 0.5rem;
     border-bottom: 1px solid var(--border);
     text-align: left;
     vertical-align: top;
-    overflow-wrap: anywhere;
 }
 
-.action-log {
-    margin: 0 0 1rem;
-    padding-left: 1.25rem;
-    color: var(--text-muted, #888);
-    font-size: 0.8rem;
+.report-preview th {
+    position: sticky;
+    top: 0;
+    background: var(--bg-card);
 }
 
-.status,
-.reason {
-    color: var(--text-muted, #888);
-    font-size: 0.8rem;
-}
-
-.source-pick {
-    display: grid;
-    gap: 0.2rem;
-    width: 100%;
-    margin: 0 0 0.5rem;
-    padding: 0.5rem;
-    text-align: left;
-}
-
-.wire-pick {
-    display: grid;
-    gap: 0.2rem;
-    margin: 0 0 0.5rem;
+.report-preview .empty {
+    margin: 0;
     padding: 0.5rem;
     color: inherit;
 }
@@ -81,14 +153,15 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 8px 10px;
+    padding: 10px 12px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--bg-card);
 }
 
 .keyword-key {
     font-size: 13px;
+    font-weight: 600;
     color: var(--text);
 }
 
@@ -98,5 +171,22 @@
 }
 
 .keyword-controls select {
+    appearance: none;
+    padding: 6px 28px 6px 10px;
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 10%, var(--bg-card));
+    color: var(--text);
+    font: inherit;
     font-size: 12px;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.keyword-controls select:hover,
+.keyword-controls select:focus-visible {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--bg-card));
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
