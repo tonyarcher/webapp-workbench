@@ -121,7 +121,9 @@ val NATIVE_BINDINGS: Map<String, Map<String, String>> = mapOf(
 )
 
 internal fun lockfilePackages(root: java.io.File): Map<String, Map<*, *>> {
-    val parsed = groovy.json.JsonSlurper().parse(java.io.File(root, "package-lock.json")) as? Map<*, *>
+    val lock = java.io.File(root, "package-lock.json")
+    if (!lock.isFile) return emptyMap()
+    val parsed = groovy.json.JsonSlurper().parse(lock) as? Map<*, *>
         ?: error("package-lock.json must be an object")
     val packages = parsed["packages"] as? Map<*, *> ?: error("package-lock.json.packages missing")
     return packages.entries.associate { it.key.toString() to (it.value as? Map<*, *> ?: emptyMap<Any, Any>()) }
@@ -129,6 +131,7 @@ internal fun lockfilePackages(root: java.io.File): Map<String, Map<*, *>> {
 
 /** Lockfile problems: missing platform bindings, non-optional bindings, unrecorded optional deps. */
 internal fun lockfileProblems(packages: Map<String, Map<*, *>>): List<String> {
+    if (packages.isEmpty()) return emptyList()
     val problems = mutableListOf<String>()
     val missing = mutableListOf<String>()
     for ((host, bindings) in NATIVE_BINDINGS) {
