@@ -54,14 +54,22 @@ class InterestContextServiceTest {
 
     @Test
     fun `upserts one aggregate signal per key and drops stale keys`() {
-        whenever(contexts.findById(userId)).thenReturn(
-            java.util.Optional.of(
-                InterestContextEntity(userId = userId, builtAt = Instant.parse("2026-12-13T12:00:00Z")),
-            ),
-        )
+        stubContextMeta()
         whenever(nodes.findByUserIdOrderByWeightDesc(userId)).thenReturn(emptyList())
         whenever(mutes.findByUserId(userId)).thenReturn(emptyList())
         whenever(refs.findByUserIdOrderByPublishedAtDesc(userId)).thenReturn(emptyList())
+        stubExistingSignals()
+
+        service.replace(
+            userId,
+            InterestContextInput(interests = listOf(InterestInput(kind = "TOPIC", key = "energy", label = "Energy"))),
+        )
+
+        assertSavedSignals("energy", 3)
+        assertDeletedSignalKeys(listOf("old"))
+    }
+
+    private fun stubExistingSignals() {
         whenever(signals.findByUserId(userId)).thenReturn(
             listOf(
                 InterestSignalEntity(
@@ -80,23 +88,21 @@ class InterestContextServiceTest {
                 ),
             ),
         )
+    }
 
-        service.replace(
-            userId,
-            InterestContextInput(interests = listOf(InterestInput(kind = "TOPIC", key = "energy", label = "Energy"))),
-        )
-
+    private fun assertSavedSignals(key: String, actionCount: Int) {
         val saveCaptor = org.mockito.kotlin.argumentCaptor<Iterable<InterestSignalEntity>>()
         verify(signals).saveAll(saveCaptor.capture())
         val saved = saveCaptor.firstValue.toList()
         assertEquals(1, saved.size)
-        assertEquals("energy", saved[0].key)
-        assertEquals(3, saved[0].actionCount)
+        assertEquals(key, saved[0].key)
+        assertEquals(actionCount, saved[0].actionCount)
+    }
 
+    private fun assertDeletedSignalKeys(keys: List<String>) {
         val deleteCaptor = org.mockito.kotlin.argumentCaptor<Iterable<InterestSignalEntity>>()
         verify(signals).deleteAll(deleteCaptor.capture())
-        val deleted = deleteCaptor.firstValue.toList()
-        assertEquals(listOf("old"), deleted.map { it.key })
+        assertEquals(keys, deleteCaptor.firstValue.toList().map { it.key })
     }
 
     private fun sampleInput(): InterestContextInput = InterestContextInput(
@@ -317,40 +323,40 @@ class InterestContextServiceTest {
 
     @Test
     fun `max valid snapshot is accepted and stays under the documented byte budget`() {
-        val maxInput = InterestContextInput(
-            interests = (1..MAX_INTERESTS).map { i ->
-                InterestInput(kind = "TOPIC", key = "key-$i", label = "Label $i", origin = "import")
-            },
-            mutedKeys = (1..MAX_MUTED_KEYS).map { "mute-$it" },
-            sourceRefs = (1..MAX_SOURCE_REFS).map { i ->
-                SourceRefInput(
-                    sourceKind = "timesup_article",
-                    sourceId = "article-$i",
-                    url = "https://example.test/" + "p".repeat(64),
-                    title = "Title $i",
-                    reason = "matched interest: key-$i",
-                    interestKey = "key-$i",
-                )
-            },
-        )
-        val mapper = com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules()
-        val bytes = mapper.writeValueAsBytes(maxInput)
+        val maxInput = maxSnapshotInput()
+        val bytes = com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().writeValueAsBytes(maxInput)
         assertTrue(bytes.size <= MAX_SNAPSHOT_BYTES)
 
-        whenever(contexts.save(any<InterestContextEntity>())).thenAnswer { invocation ->
-            invocation.getArgument<InterestContextEntity>(0)
-        }
-        whenever(contexts.findById(userId)).thenReturn(
-            java.util.Optional.of(
-                InterestContextEntity(userId = userId, builtAt = Instant.parse("2026-12-13T12:00:00Z")),
-            ),
-        )
-        whenever(nodes.findByUserIdOrderByWeightDesc(userId)).thenReturn(emptyList())
-        whenever(mutes.findByUserId(userId)).thenReturn(emptyList())
-        whenever(refs.findByUserIdOrderByPublishedAtDesc(userId)).thenReturn(emptyList())
-
+        stubReplaceReads()
         val context = service.replace(userId, maxInput)
 
         assertEquals(userId, context.userId)
+    }
+
+    private fun maxSnapshotInput(): InterestContextInput = InterestContextInput(
+        interests = (1..MAX_INTERESTS).map { i ->
+            InterestInput(kind = "TOPIC", key = "key-$i", label = "Label $i", origin = "import")
+        },
+        mutedKeys = (1..MAX_MUTED_KEYS).map { "mute-$it" },
+        sourceRefs = (1..MAX_SOURCE_REFS).map { i ->
+            SourceRefInput(
+                sourceKind = "timesup_article",
+                sourceId = "article-$i",
+                url = "https://example.test/" + "p".repeat(64),
+                title = "Title $i",
+                reason = "matched interest: key-$i",
+                interestKey = "key-$i",
+            )
+        },
+    )
+
+    private fun stubReplaceReads() {
+        whenever(contexts.save(any<InterestContextEntity>())).thenAnswer { invocation ->
+            invocation.getArgument<InterestContextEntity>(0)
+        }
+        stubContextMeta()
+        whenever(nodes.findByUserIdOrderByWeightDesc(userId)).thenReturn(emptyList())
+        whenever(mutes.findByUserId(userId)).thenReturn(emptyList())
+        whenever(refs.findByUserIdOrderByPublishedAtDesc(userId)).thenReturn(emptyList())
     }
 }

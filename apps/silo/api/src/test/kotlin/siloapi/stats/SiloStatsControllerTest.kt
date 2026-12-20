@@ -23,23 +23,7 @@ class SiloStatsControllerTest {
 
     @Test
     fun `returns stats shape for valid token`() {
-        whenever(service.stats()).thenReturn(
-            SiloStats(
-                feeds = TableCount(rows = 2, estimatedBytes = 512),
-                articles = TableCount(rows = 10, estimatedBytes = 5120),
-                interestNodes = TableCount(rows = 3, estimatedBytes = 576),
-                interestSignals = TableCount(rows = 3, estimatedBytes = 480),
-                interestMutes = TableCount(rows = 1, estimatedBytes = 96),
-                sourceRefs = TableCount(rows = 4, estimatedBytes = 1280),
-                interestContexts = TableCount(rows = 1, estimatedBytes = 64),
-                perUser = PerUserStats(
-                    interests = UserRowStats(users = 1, maxRows = 3, avgRows = 3.0),
-                    signals = UserRowStats(users = 1, maxRows = 3, avgRows = 3.0),
-                    mutes = UserRowStats(users = 1, maxRows = 1, avgRows = 1.0),
-                    sourceRefs = UserRowStats(users = 1, maxRows = 4, avgRows = 4.0),
-                ),
-            ),
-        )
+        whenever(service.stats()).thenReturn(sampleStats())
 
         mvc.perform(get("/internal/stats").header("X-Silo-Token", "test-token"))
             .andExpect(status().isOk)
@@ -49,4 +33,20 @@ class SiloStatsControllerTest {
             .andExpect(jsonPath("$.budgets.maxArticles").value(MAX_ARTICLES))
             .andExpect(jsonPath("$.lastPruneAt").doesNotExist())
     }
+
+    private fun sampleStats(): SiloStats = SiloStats(
+        feeds = TableCount(rows = 2, estimatedBytes = 512),
+        articles = TableCount(rows = 10, estimatedBytes = 5120),
+        interestNodes = TableCount(rows = 3, estimatedBytes = 576),
+        interestSignals = TableCount(rows = 3, estimatedBytes = 480),
+        interestMutes = TableCount(rows = 1, estimatedBytes = 96),
+        sourceRefs = TableCount(rows = 4, estimatedBytes = 1280),
+        interestContexts = TableCount(rows = 1, estimatedBytes = 64),
+        perUser = PerUserStats(
+            interests = UserRowStats(users = 1, maxRows = 3, avgRows = 3.0),
+            signals = UserRowStats(users = 1, maxRows = 3, avgRows = 3.0),
+            mutes = UserRowStats(users = 1, maxRows = 1, avgRows = 1.0),
+            sourceRefs = UserRowStats(users = 1, maxRows = 4, avgRows = 4.0),
+        ),
+    )
 }

@@ -73,24 +73,30 @@ class ImportServiceTest {
     fun normalizesFeedUrlAndMergesCollisionToExistingFeed() {
         val existingId = UUID.randomUUID()
         val incomingId = UUID.randomUUID()
-        val existing =
-            FeedEntity(
-                id = existingId,
-                xmlUrl = "https://example.com/feed.xml",
-                addedAt = Instant.parse("2026-01-01T00:00:00Z"),
-            )
-        whenever(feeds.findByXmlUrl("https://example.com/feed.xml")).thenReturn(existing as FeedEntity?)
-        whenever(feeds.findById(incomingId)).thenReturn(Optional.empty<FeedEntity>())
-        whenever(feeds.save(any<FeedEntity>())).thenAnswer { it.arguments[0] as FeedEntity }
+        stubCanonicalCollision(existingId, incomingId)
 
         val body = ImportBody(
             feeds = listOf(ImportFeed(id = incomingId, xmlUrl = "  HTTPS://EXAMPLE.COM:443/feed.xml/  ", title = "X")),
             articles = listOf(ImportArticle(id = "a1", feedId = incomingId, title = "Hello")),
         )
-
         val result = service.apply(body)
 
         assertEquals(1, result.feeds)
+        assertSavedCanonicalMerge(existingId)
+    }
+
+    private fun stubCanonicalCollision(existingId: UUID, incomingId: UUID) {
+        val existing = FeedEntity(
+            id = existingId,
+            xmlUrl = "https://example.com/feed.xml",
+            addedAt = Instant.parse("2026-01-01T00:00:00Z"),
+        )
+        whenever(feeds.findByXmlUrl("https://example.com/feed.xml")).thenReturn(existing as FeedEntity?)
+        whenever(feeds.findById(incomingId)).thenReturn(Optional.empty<FeedEntity>())
+        whenever(feeds.save(any<FeedEntity>())).thenAnswer { it.arguments[0] as FeedEntity }
+    }
+
+    private fun assertSavedCanonicalMerge(existingId: UUID) {
         val feedCaptor = org.mockito.kotlin.argumentCaptor<FeedEntity>()
         verify(feeds).save(feedCaptor.capture())
         assertEquals(existingId, feedCaptor.firstValue.id)

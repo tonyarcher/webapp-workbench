@@ -7,17 +7,24 @@ internal fun canonicalFeedUrl(raw: String): String {
     val uri = runCatching { URI(trimmed) }.getOrNull() ?: return trimmed
     val scheme = uri.scheme?.lowercase() ?: return trimmed
     val host = uri.host?.lowercase() ?: return trimmed
-    if (scheme != "http" && scheme != "https") return trimmed
-    val port = when {
-        uri.port < 0 -> -1
-        scheme == "http" && uri.port == 80 -> -1
-        scheme == "https" && uri.port == 443 -> -1
-        else -> uri.port
-    }
+    if (!isSupportedScheme(scheme)) return trimmed
+    val port = normalizePort(scheme, uri.port)
     val path = normalizePath(uri.rawPath)
     val query = uri.rawQuery?.let { "?$it" } ?: ""
     return runCatching { URI(scheme, uri.rawUserInfo, host, port, path, null, null).toString() + query }
         .getOrDefault(trimmed)
+}
+
+private const val HTTP_DEFAULT_PORT = 80
+private const val HTTPS_DEFAULT_PORT = 443
+
+private fun isSupportedScheme(scheme: String): Boolean = scheme == "http" || scheme == "https"
+
+private fun normalizePort(scheme: String, port: Int): Int = when {
+    port < 0 -> -1
+    scheme == "http" && port == HTTP_DEFAULT_PORT -> -1
+    scheme == "https" && port == HTTPS_DEFAULT_PORT -> -1
+    else -> port
 }
 
 private fun normalizePath(rawPath: String?): String {
