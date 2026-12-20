@@ -2,6 +2,30 @@ import { engagement, hashtagsOf, itemsRelated, linkDomain } from './wire';
 import type { CanonicalItem } from '../../types';
 
 const SILO_TIMEOUT_MS = 10_000;
+const CAPABILITIES_TIMEOUT_MS = 10_000;
+
+export interface SiloCapabilities {
+    service: string;
+    apiVersions: number[];
+    features: string[];
+}
+
+export async function fetchSiloCapabilities(
+    siloBase: string,
+    fetchImpl: typeof fetch = fetch,
+): Promise<SiloCapabilities | null> {
+    try {
+        const response = await fetchImpl(`${siloBase.replace(/\/api$/, '')}/capabilities`, {
+            signal: AbortSignal.timeout(CAPABILITIES_TIMEOUT_MS),
+        });
+        if (!response.ok) return null;
+        const data = (await response.json()) as SiloCapabilities;
+        if (!data || !Array.isArray(data.features)) return null;
+        return data;
+    } catch {
+        return null;
+    }
+}
 
 export interface SiloInterestNode {
     kind: string;
