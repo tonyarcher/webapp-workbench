@@ -14,7 +14,7 @@ function viteApiBase(): string | undefined {
 /** Vite's `BASE_URL`, or '/' where `import.meta.env` is unavailable (tests). */
 function baseUrl(): string {
     try {
-        return import.meta.env.BASE_URL;
+        return import.meta.env.BASE_URL ?? '/';
     } catch {
         return '/';
     }
