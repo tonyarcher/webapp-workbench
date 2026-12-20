@@ -33,11 +33,13 @@ jobs:
                   # and the guard passes without inspecting anything. Its own
                   # test_history_is_complete asserts a shallow clone must fail.
                   fetch-depth: 0
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: '1.5.0'
             - uses: actions/setup-node@v7
               with:
                   node-version: 26
-                  cache: npm
-            - run: npm ci
+            - run: bun install --frozen-lockfile
             # npm ci installs the Playwright package but not its browser binaries, and
             # @web/test-runner launches real Chromium. Cache the downloaded browsers to
             # avoid re-fetching them on every run; --with-deps still ensures the
@@ -92,11 +94,13 @@ jobs:
                       dirs: apps/sloan/app apps/fitness/app apps/user/app
         steps:
             - uses: actions/checkout@v7
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: '1.5.0'
             - uses: actions/setup-node@v7
               with:
                   node-version: 26
-                  cache: npm
-            - run: npm ci
+            - run: bun install --frozen-lockfile
             # Cache the downloaded browser binaries to avoid re-fetching them on every
             # run; --with-deps still ensures the required system libraries are present.
             - name: Cache Playwright browsers
@@ -175,10 +179,12 @@ jobs:
                   # shallow clone would hide a secret that was committed and later
                   # removed. That is the case the scan exists to catch.
                   fetch-depth: 0
+            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: '1.5.0'
             - uses: actions/setup-node@v7
               with:
                   node-version: 26
-                  cache: npm
             - uses: actions/setup-python@v7
               with:
                   python-version: '3.15'
@@ -189,18 +195,12 @@ jobs:
                   distribution: temurin
                   java-version: '27'
 
-            - name: Install npm tools
-              # prettier is only a devDependency, so `npm ci` puts it in
+            - name: Install JS tools
+              # prettier/biome/oxlint are devDependencies, so install puts them in
               # node_modules/.bin, which GitHub Actions does not add to PATH.
-              # ./gradlew verify resolves tools from PATH, so prettier would be
-              # reported SKIP and --strict would fail the job on every run.
-              #
-              # Prepending the workspace bin directory fixes that and is preferable
-              # to `npm install -g prettier`: it puts the exact version
-              # package.json declares on PATH, so the `prettier --check` that gates
-              # the build cannot drift from the one the repo is formatted with.
+              # ./gradlew verify resolves tools from PATH.
               run: |
-                  npm ci
+                  bun install --frozen-lockfile
                   echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
 
             - name: Install Python tools
