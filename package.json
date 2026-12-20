@@ -2,6 +2,7 @@
     "name": "webapp-workbench",
     "private": true,
     "version": "0.1.0",
+    "packageManager": "bun@1.5.0",
     "description": "Sandbox of small web apps: baseball tracker, times-up, sloan, eightball, clipstack, calendar-sync, radio-station, football, basketball, fitness, accounts.",
     "workspaces": [
         "apps/*",
