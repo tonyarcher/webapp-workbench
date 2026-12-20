@@ -147,6 +147,17 @@ class InterestContextServiceTest {
     }
 
     @Test
+    fun `delete removes all per-user rows and is idempotent`() {
+        service.delete(userId)
+        service.delete(userId)
+        org.mockito.kotlin.verify(nodes, org.mockito.kotlin.times(2)).deleteByUserId(userId)
+        org.mockito.kotlin.verify(signals, org.mockito.kotlin.times(2)).deleteByUserId(userId)
+        org.mockito.kotlin.verify(mutes, org.mockito.kotlin.times(2)).deleteByUserId(userId)
+        org.mockito.kotlin.verify(refs, org.mockito.kotlin.times(2)).deleteByUserId(userId)
+        org.mockito.kotlin.verify(contexts, org.mockito.kotlin.times(2)).deleteById(userId)
+    }
+
+    @Test
     fun `replace rejects a body user that does not match the path user`() {
         val input = InterestContextInput(userId = "22222222-2222-2222-2222-222222222222")
 

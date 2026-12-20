@@ -43,6 +43,7 @@ class InterestContextService(
     @Transactional
     fun delete(userId: UUID) {
         clearExisting(userId)
+        signals.deleteByUserId(userId)
         contexts.deleteById(userId)
     }
 

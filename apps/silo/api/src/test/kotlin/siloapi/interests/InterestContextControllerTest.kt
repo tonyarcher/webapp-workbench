@@ -5,6 +5,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -168,5 +169,21 @@ class InterestContextControllerTest {
                 .content("""{"userId":"$userId","interests":[$interests],"mutedKeys":[],"sourceRefs":[]}"""),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.error").value("too many interests"))
+    }
+
+    @Test
+    fun `internal export returns stored context`() {
+        whenever(service.exportFor(userId)).thenReturn(sampleContext(userId))
+        mvc.perform(get("/internal/users/$userId/interest-context").header("X-Silo-Token", "test-token"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.userId").value(userId.toString()))
+    }
+
+    @Test
+    fun `internal delete requires token and delegates`() {
+        mvc.perform(delete("/internal/users/$userId/interest-context")).andExpect(status().isUnauthorized)
+        mvc.perform(delete("/internal/users/$userId/interest-context").header("X-Silo-Token", "test-token"))
+            .andExpect(status().isOk)
+        org.mockito.kotlin.verify(service).delete(userId)
     }
 }
