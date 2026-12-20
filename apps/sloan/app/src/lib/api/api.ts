@@ -51,7 +51,7 @@ function viteApiBase(): string | undefined {
 
 function baseUrl(): string {
     try {
-        return import.meta.env.BASE_URL;
+        return import.meta.env.BASE_URL ?? '/';
     } catch {
         return '/';
     }

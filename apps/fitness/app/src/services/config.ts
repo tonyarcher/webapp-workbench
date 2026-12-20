@@ -35,7 +35,8 @@ export function parseAppConfig(json: string | null | undefined): AppConfig {
 export function resolveApiBase(configApiBase: string, viteApiBase: string | undefined, baseUrl: string): string {
     if (configApiBase) return configApiBase;
     if (viteApiBase) return viteApiBase;
-    const root = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+    const base = baseUrl ?? '/';
+    const root = base.endsWith('/') ? base : `${base}/`;
     return `${root}api`;
 }
 
