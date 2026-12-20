@@ -78,8 +78,8 @@ private fun Project.prePushFlag(name: String, default: Boolean): Boolean {
     }
 }
 
-private fun Project.prePushConfig(): PrePushConfig {
-    val mode = ((findProperty("prePushMode") as? String) ?: "simple")
+private fun Project.prePushConfig(hasChangedFiles: Boolean): PrePushConfig {
+    val mode = ((findProperty("prePushMode") as? String) ?: if (hasChangedFiles) "full" else "simple")
         .trim()
         .lowercase()
         .ifEmpty { "simple" }
@@ -121,7 +121,7 @@ fun Project.registerPrePushTasks() {
         java.io.File(path).takeIf { it.isFile }?.readLines()
     } ?: emptyList()
     val plan = computePrePushPlan(rootDir, refsLines)
-    val config = prePushConfig()
+    val config = prePushConfig(plan.files.isNotEmpty())
     // The gate's verify/toolTests steps are scoped by definition (the Python
     // step passed --changed); in-graph they read the same project property a
     // CLI -Pchanged would set.
