@@ -16,10 +16,10 @@
         "apps/eightball/*"
     ],
     "scripts": {
-        "build": "bun run --filter=* build",
-        "test": "bun run --filter=* test && bun run test:scripts",
-        "typecheck": "bun run --filter=* typecheck",
-        "lint": "oxlint apps --disable-nested-config && bun run --filter=* lint",
+        "build": "bun run --filter \"*\" build",
+        "test": "bun run --filter \"*\" test && bun run test:scripts",
+        "typecheck": "bun run --filter \"*\" typecheck",
+        "lint": "oxlint apps --disable-nested-config && bun run --filter \"*\" lint",
         "format": "biome format --write .",
         "format:check": "biome format .",
         "verify": "gradle verify -Pchanged --console=plain",
