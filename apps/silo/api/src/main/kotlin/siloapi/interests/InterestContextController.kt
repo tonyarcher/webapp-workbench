@@ -1,6 +1,7 @@
 package siloapi.interests
 
 import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
@@ -21,6 +22,24 @@ class InterestContextController(
 ) {
     @GetMapping("/users/me/interest-context", headers = ["X-Api-Version=1"])
     fun mine(): InterestContext = contexts.contextFor(currentUserId())
+
+    @GetMapping("/internal/users/{userId}/interest-context")
+    fun exportOne(
+        @PathVariable userId: String,
+        @RequestHeader(value = TOKEN_HEADER, required = false) token: String?,
+    ): InterestContext {
+        TokenGuard.require(token, configuredToken())
+        return contexts.exportFor(parseUserId(userId))
+    }
+
+    @DeleteMapping("/internal/users/{userId}/interest-context")
+    fun deleteOne(
+        @PathVariable userId: String,
+        @RequestHeader(value = TOKEN_HEADER, required = false) token: String?,
+    ) {
+        TokenGuard.require(token, configuredToken())
+        contexts.delete(parseUserId(userId))
+    }
 
     @PutMapping("/internal/users/{userId}/interest-context")
     fun replace(

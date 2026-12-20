@@ -37,6 +37,15 @@ class InterestContextService(
         return contextFor(userId)
     }
 
+    @Transactional(readOnly = true)
+    fun exportFor(userId: UUID): InterestContext = contextFor(userId)
+
+    @Transactional
+    fun delete(userId: UUID) {
+        clearExisting(userId)
+        contexts.deleteById(userId)
+    }
+
     private fun clearExisting(userId: UUID) {
         nodes.deleteByUserId(userId)
         mutes.deleteByUserId(userId)
