@@ -50,29 +50,11 @@ jobs:
                   path: ~/.cache/ms-playwright
                   key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
             - name: Install Playwright Chromium
-              run: npx playwright install --with-deps chromium
-            # npm test runs the workspace suites and then test:scripts, which is the
-            # Flyway migration guard, the doc-rot guard, and the a11y and hygiene
-            # checks. Those are buildSrc JUnit suites and do not belong to any one workspace.
-            - run: npm run typecheck
-            - run: npm test
-            - run: npm run build
-
-    bun:
-        name: Bun (install and smoke)
-        runs-on: ubuntu-26.04
-        steps:
-            - uses: actions/checkout@v7
-            - uses: oven-sh/setup-bun@v2
-              with:
-                  bun-version: '1.5.0'
-            - uses: actions/setup-node@v7
-              with:
-                  node-version: 26
-            - run: bun --version
-            - run: bun install
-            - run: bun run --cwd apps/eightball test:unit
+              run: bunx playwright install --with-deps chromium
+            # bun run test runs workspace suites and test:scripts (Flyway/doc-rot/a11y/hygiene).
             - run: bun run typecheck
+            - run: bun run test
+            - run: bun run build
 
     a11y:
         name: A11y (${{ matrix.name }})
@@ -109,7 +91,7 @@ jobs:
                   path: ~/.cache/ms-playwright
                   key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
             - name: Install Playwright Chromium
-              run: npx playwright install --with-deps chromium
+              run: bunx playwright install --with-deps chromium
             # Run from each app's own directory, where `playwright test` finds its
             # config and `npm run dev` serves that app. Run every app in the group
             # so one failure does not hide others.
