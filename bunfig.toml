@@ -1,0 +1,12 @@
+# Bun 1.5+ workspace config.
+# Keep Node/npm workflow working; this enables Bun install/run compatibility.
+
+[install]
+# Use Bun's default isolated linker (Bun 1.5+).
+
+[test]
+# Bun test can run Vitest-style tests in Bun 1.5; keep default behavior.
+
+[run]
+# Prefer package.json scripts.
+bun = true
