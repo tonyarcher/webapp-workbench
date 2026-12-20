@@ -48,32 +48,32 @@ class ArticleControllerPicksTest {
 
     @Test
     fun rankedPicksTrimsToSerializedByteCeiling() {
-        val feedId = UUID.randomUUID()
-        val big = (1..120).map { i ->
-            ArticlePickJson(
-                id = "a$i",
-                feedId = feedId,
-                title = "t".repeat(300),
-                link = "https://example.com/${"x".repeat(1200)}",
-                domain = "example.com",
-                author = "author",
-                summary = "s".repeat(3000),
-                excerpt = "e".repeat(3000),
-                image = "https://img.example.com/${"i".repeat(1200)}",
-                canonicalUrl = "https://example.com/${"c".repeat(1200)}",
-                publishedAt = java.time.Instant.parse("2026-12-13T12:00:00Z"),
-                score = 1.0,
-                matchedTerms = listOf("climate"),
-                reason = "term: climate",
-                reasons = listOf(PickReason(code = "term", value = "climate")),
-            )
-        }
+        val big = bigPickPayloads(UUID.randomUUID())
         whenever(picks.picks(any(), any(), any(), any(), any())).thenReturn(big)
-        val response = controller.rankedPicks(listOf("climate"), null, 168, 100, 10)
-        val body = response.body ?: emptyList()
-        val mapper = com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules()
+        val body = controller.rankedPicks(listOf("climate"), null, 168, 100, 10).body ?: emptyList()
+        val bytes = com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().writeValueAsBytes(body)
         kotlin.test.assertTrue(body.size < big.size)
-        kotlin.test.assertTrue(mapper.writeValueAsBytes(body).size <= MAX_PICKS_RESPONSE_BYTES)
+        kotlin.test.assertTrue(bytes.size <= MAX_PICKS_RESPONSE_BYTES)
         kotlin.test.assertTrue(body.all { it.reasons.isNotEmpty() })
+    }
+
+    private fun bigPickPayloads(feedId: UUID): List<ArticlePickJson> = (1..120).map { i ->
+        ArticlePickJson(
+            id = "a$i",
+            feedId = feedId,
+            title = "t".repeat(300),
+            link = "https://example.com/${"x".repeat(1200)}",
+            domain = "example.com",
+            author = "author",
+            summary = "s".repeat(3000),
+            excerpt = "e".repeat(3000),
+            image = "https://img.example.com/${"i".repeat(1200)}",
+            canonicalUrl = "https://example.com/${"c".repeat(1200)}",
+            publishedAt = java.time.Instant.parse("2026-12-13T12:00:00Z"),
+            score = 1.0,
+            matchedTerms = listOf("climate"),
+            reason = "term: climate",
+            reasons = listOf(PickReason(code = "term", value = "climate")),
+        )
     }
 }
