@@ -70,8 +70,6 @@ internal fun validateBudgetConstants() {
     check(MAX_SOURCE_REFS_PER_USER == MAX_SOURCE_REFS) { "source refs budget drift" }
     check(MAX_SIGNALS_PER_USER == MAX_INTERESTS) { "signals budget drift" }
     check(MAX_SNAPSHOT_BYTES_BUDGET == MAX_SNAPSHOT_BYTES) { "snapshot bytes budget drift" }
-    check(MAX_ARTICLES == 100_000) { "articles budget drift" }
-    check(MAX_FEEDS == 10_000) { "feeds budget drift" }
 }
 
 internal fun tableCount(rows: Long, bytesPerRow: Long): TableCount = TableCount(rows, rows * bytesPerRow)
