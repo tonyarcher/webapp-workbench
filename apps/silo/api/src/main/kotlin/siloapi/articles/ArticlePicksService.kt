@@ -8,6 +8,8 @@ import java.time.Instant
 import java.util.Locale
 import java.util.UUID
 
+data class PickReason(val code: String, val value: String? = null)
+
 /** One ranked pick: the article fields plus why it scored. */
 data class ArticlePickJson(
     val id: String,
@@ -24,12 +26,15 @@ data class ArticlePickJson(
     val score: Double,
     val matchedTerms: List<String>,
     val reason: String,
+    val reasons: List<PickReason>,
 )
 
 private const val CANDIDATE_WINDOW = 300
 private const val MAX_INTEREST_HITS = 3
+private const val MAX_MATCHED_TERMS = 3
 private const val INTEREST_WEIGHT = 0.2
 private const val MIN_TOKEN_LENGTH = 3
+internal const val MAX_PICKS_RESPONSE_BYTES = 256_000
 private val TERM_TOKEN_SPLIT = Regex("[^\\p{L}\\p{N}]+")
 
 /**
@@ -84,8 +89,9 @@ class ArticlePicksService(private val articles: ArticleRepo) {
     private data class Scored(val pick: ArticlePickJson, val publishedAt: Instant)
 
     private fun score(article: ArticleEntity, terms: List<String>, now: Instant, since: Instant): Scored? {
-        val value = recency(article, now, since) + matched(article, terms).size * INTEREST_WEIGHT
-        return Scored(toPick(article, value, matched(article, terms)), article.publishedAt)
+        val matched = matched(article, terms)
+        val value = recency(article, now, since) + matched.size * INTEREST_WEIGHT
+        return Scored(toPick(article, value, matched), article.publishedAt)
     }
 
     private fun recency(article: ArticleEntity, now: Instant, since: Instant): Double {
@@ -100,11 +106,15 @@ class ArticlePicksService(private val articles: ArticleRepo) {
         // headline; a term hits when any of its words does.
         return terms.filter { term ->
             term.split(TERM_TOKEN_SPLIT).any { token -> token.length >= MIN_TOKEN_LENGTH && title.contains(token) }
-        }.take(MAX_INTEREST_HITS)
+        }.take(MAX_MATCHED_TERMS)
     }
 
     private fun toPick(article: ArticleEntity, value: Double, matched: List<String>): ArticlePickJson {
         val reason = matched.firstOrNull()?.let { "term: $it" } ?: "recent"
+        val reasons = buildList {
+            matched.forEach { add(PickReason(code = "term", value = it)) }
+            if (isEmpty()) add(PickReason(code = "recent"))
+        }
         return ArticlePickJson(
             id = article.id,
             feedId = article.feedId,
@@ -120,6 +130,7 @@ class ArticlePicksService(private val articles: ArticleRepo) {
             score = value,
             matchedTerms = matched,
             reason = reason,
+            reasons = reasons,
         )
     }
 }

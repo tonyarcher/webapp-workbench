@@ -78,5 +78,30 @@ class ArticlePicksServiceTest {
         assertEquals(1, result.size)
         assertEquals(listOf("climate policy"), result[0].matchedTerms)
         assertEquals("term: climate policy", result[0].reason)
+        assertEquals(listOf(PickReason(code = "term", value = "climate policy")), result[0].reasons)
+    }
+
+    @Test
+    fun everyPickHasAReasonAndMaxLimitStaysBounded() {
+        val feed = UUID.randomUUID()
+        val rows = (1..120).map { i -> article("a$i", feed, "Story $i climate", i.toLong()) }
+        whenever(articles.findByPublishedAtGreaterThanEqualOrderByPublishedAtDesc(any(), any<Pageable>()))
+            .thenReturn(rows)
+        val result = service.picks(listOf("climate"), emptyList(), 168, 100, 100)
+        assertTrue(result.isNotEmpty())
+        assertTrue(result.all { it.reasons.isNotEmpty() })
+        assertTrue(result.all { it.reason.isNotBlank() })
+        assertTrue(result.size <= 100)
+    }
+
+    @Test
+    fun noMatchReturnsRecentReason() {
+        val feed = UUID.randomUUID()
+        whenever(articles.findByPublishedAtGreaterThanEqualOrderByPublishedAtDesc(any(), any<Pageable>()))
+            .thenReturn(listOf(article("a1", feed, "Unrelated headline", 2)))
+        val result = service.picks(listOf("climate"), emptyList(), 168, 10, 2)
+        assertEquals("recent", result[0].reason)
+        assertEquals(listOf(PickReason(code = "recent")), result[0].reasons)
+        assertTrue(result[0].matchedTerms.isEmpty())
     }
 }

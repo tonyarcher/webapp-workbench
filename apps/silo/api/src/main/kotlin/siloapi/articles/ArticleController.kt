@@ -1,5 +1,6 @@
 package siloapi.articles
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.data.domain.PageRequest
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
@@ -21,7 +22,11 @@ private const val MIN_PER_FEED_CAP = 1
 private const val MAX_PER_FEED_CAP = 10
 
 @RestController
-class ArticleController(private val articles: ArticleRepo, private val picks: ArticlePicksService) {
+class ArticleController(
+    private val articles: ArticleRepo,
+    private val picks: ArticlePicksService,
+    private val mapper: ObjectMapper = ObjectMapper().findAndRegisterModules(),
+) {
     @GetMapping("/articles", headers = ["X-Api-Version=1"])
     fun byFeed(@RequestParam feedId: String, @RequestParam(required = false) limit: Int?): List<ArticleJson> {
         val parsed = parseFeedId(feedId)
@@ -64,7 +69,15 @@ class ArticleController(private val articles: ArticleRepo, private val picks: Ar
         )
         return org.springframework.http.ResponseEntity.ok()
             .header("Cache-Control", CACHE_CONTROL)
-            .body(result)
+            .body(trimToBytes(result))
+    }
+
+    private fun trimToBytes(items: List<ArticlePickJson>): List<ArticlePickJson> {
+        val out = items.toMutableList()
+        while (out.isNotEmpty() && mapper.writeValueAsBytes(out).size > MAX_PICKS_RESPONSE_BYTES) {
+            out.removeLast()
+        }
+        return out
     }
 
     @GetMapping("/articles/{id}", headers = ["X-Api-Version=1"])
