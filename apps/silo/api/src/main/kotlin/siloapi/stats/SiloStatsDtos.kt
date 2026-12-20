@@ -31,6 +31,8 @@ data class SiloStats(
     val budgets: SiloBudgets = SiloBudgets(),
     val lastPruneAt: String? = null,
     val lastPublishAt: String? = null,
+    val articlesPruned: Long = 0,
+    val feedsPruned: Long = 0,
 )
 
 data class PerUserStats(

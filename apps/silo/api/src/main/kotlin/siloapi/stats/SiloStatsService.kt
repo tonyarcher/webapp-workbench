@@ -14,6 +14,7 @@ import siloapi.interests.MAX_MUTED_KEYS
 import siloapi.interests.MAX_SNAPSHOT_BYTES
 import siloapi.interests.MAX_SOURCE_REFS
 import siloapi.interests.SourceRefRepo
+import siloapi.library.LibraryPruner
 import kotlin.math.round
 
 @Service
@@ -25,25 +26,32 @@ class SiloStatsService(
     private val mutes: InterestMuteRepo,
     private val refs: SourceRefRepo,
     private val contexts: InterestContextRepo,
+    private val pruner: LibraryPruner? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     @Transactional(readOnly = true)
-    fun stats(): SiloStats = SiloStats(
-        feeds = tableCount(feeds.count(), FEED_ROW_BYTES),
-        articles = tableCount(articles.count(), ARTICLE_ROW_BYTES),
-        interestNodes = tableCount(nodes.count(), INTEREST_NODE_ROW_BYTES),
-        interestSignals = tableCount(signals.count(), INTEREST_SIGNAL_ROW_BYTES),
-        interestMutes = tableCount(mutes.count(), INTEREST_MUTE_ROW_BYTES),
-        sourceRefs = tableCount(refs.count(), SOURCE_REF_ROW_BYTES),
-        interestContexts = tableCount(contexts.count(), INTEREST_CONTEXT_ROW_BYTES),
-        perUser = PerUserStats(
-            interests = userRowStats(nodes.count(), nodes.countDistinctUsers(), nodes.maxRowsPerUser()),
-            signals = userRowStats(signals.count(), signals.countDistinctUsers(), signals.maxRowsPerUser()),
-            mutes = userRowStats(mutes.count(), mutes.countDistinctUsers(), mutes.maxRowsPerUser()),
-            sourceRefs = userRowStats(refs.count(), refs.countDistinctUsers(), refs.maxRowsPerUser()),
-        ),
-    )
+    fun stats(): SiloStats {
+        val prune = pruner?.stats()
+        return SiloStats(
+            feeds = tableCount(feeds.count(), FEED_ROW_BYTES),
+            articles = tableCount(articles.count(), ARTICLE_ROW_BYTES),
+            interestNodes = tableCount(nodes.count(), INTEREST_NODE_ROW_BYTES),
+            interestSignals = tableCount(signals.count(), INTEREST_SIGNAL_ROW_BYTES),
+            interestMutes = tableCount(mutes.count(), INTEREST_MUTE_ROW_BYTES),
+            sourceRefs = tableCount(refs.count(), SOURCE_REF_ROW_BYTES),
+            interestContexts = tableCount(contexts.count(), INTEREST_CONTEXT_ROW_BYTES),
+            perUser = PerUserStats(
+                interests = userRowStats(nodes.count(), nodes.countDistinctUsers(), nodes.maxRowsPerUser()),
+                signals = userRowStats(signals.count(), signals.countDistinctUsers(), signals.maxRowsPerUser()),
+                mutes = userRowStats(mutes.count(), mutes.countDistinctUsers(), mutes.maxRowsPerUser()),
+                sourceRefs = userRowStats(refs.count(), refs.countDistinctUsers(), refs.maxRowsPerUser()),
+            ),
+            lastPruneAt = prune?.lastPrunedAt?.toString(),
+            articlesPruned = prune?.articlesPruned ?: 0,
+            feedsPruned = prune?.feedsPruned ?: 0,
+        )
+    }
 
     @Transactional(readOnly = true)
     fun logSummary(event: String) {

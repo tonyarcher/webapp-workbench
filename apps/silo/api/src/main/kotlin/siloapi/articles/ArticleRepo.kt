@@ -20,4 +20,16 @@ interface ArticleRepo : JpaRepository<ArticleEntity, String> {
         feedIds: Collection<java.util.UUID>,
         pageable: Pageable,
     ): List<ArticleEntity>
+
+    fun findByPublishedAtBeforeOrderByPublishedAtAsc(cutoff: java.time.Instant, pageable: Pageable): List<ArticleEntity>
+
+    fun findByPublishedAtBeforeAndIdNotInOrderByPublishedAtAsc(
+        cutoff: java.time.Instant,
+        excludedIds: Collection<String>,
+        pageable: Pageable,
+    ): List<ArticleEntity>
+
+    fun findByOrderByPublishedAtAsc(pageable: Pageable): List<ArticleEntity>
+
+    fun findByIdNotInOrderByPublishedAtAsc(excludedIds: Collection<String>, pageable: Pageable): List<ArticleEntity>
 }
