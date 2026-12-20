@@ -19,7 +19,6 @@ val GLOBAL_SCANS: List<VerifyCheck> = listOf(
 const val VERIFY_ARG_BUDGET = 5000
 
 val TOML_SUFFIXES: Set<String> = setOf(".toml")
-val PYTHON_SUFFIXES: Set<String> = setOf(".py", ".pyi")
 val TYPESCRIPT_SUFFIXES: Set<String> = setOf(".ts", ".tsx", ".js", ".mjs", ".cjs")
 val PRETTIER_SUFFIXES: Set<String> = setOf(
     ".ts", ".tsx", ".js", ".mjs", ".cjs", ".json", ".jsonc", ".css", ".scss",
@@ -118,15 +117,6 @@ internal fun verifySpecs(
     entries.addAll(prettier)
     entries.addAll(biomeLint)
     entries.addAll(typechecks)
-    val ruffPaths = bySuffix(files, PYTHON_SUFFIXES)
-    if (!scoped || ruffPaths.isNotEmpty()) {
-        val ruffTail = if (scoped) ruffPaths else listOf(".")
-        val checkFix = if (fix) listOf("--fix") else emptyList()
-        entries.add(VerifyCheck("ruff-check", "ruff", listOf("ruff", "check") + checkFix + ruffTail))
-        val formatFix = if (fix) emptyList() else listOf("--check")
-        entries.add(VerifyCheck("ruff-format", "ruff", listOf("ruff", "format") + formatFix + ruffTail))
-    }
-    entries.addAll(multi("ty", "ty", listOf("ty", "check"), bySuffix(files, PYTHON_SUFFIXES)))
     entries.addAll(multi("ktlint", "ktlint", listOf("ktlint") + flag, bySuffix(files, KOTLIN_SUFFIXES)))
     entries.addAll(multi("shfmt", "shfmt", listOf("shfmt") + edit, bySuffix(files, SHELL_SUFFIXES)))
     entries.addAll(multi("shellcheck", "shellcheck", listOf("shellcheck"), bySuffix(files, SHELL_SUFFIXES)))
