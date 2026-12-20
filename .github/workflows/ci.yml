@@ -40,7 +40,7 @@ jobs:
               with:
                   node-version: 26
             - run: bun install --frozen-lockfile
-            # npm ci installs the Playwright package but not its browser binaries, and
+            # bun install installs the Playwright package but not its browser binaries, and
             # @web/test-runner launches real Chromium. Cache the downloaded browsers to
             # avoid re-fetching them on every run; --with-deps still ensures the
             # required system libraries are present.
@@ -60,7 +60,7 @@ jobs:
         name: A11y (${{ matrix.name }})
         runs-on: ubuntu-26.04
         strategy:
-            # Audits are grouped to avoid repeating npm ci and Playwright setup for
+            # Audits are grouped to avoid repeating bun install and Playwright setup for
             # every app. Each app still boots its own dev server on its own port,
             # and all apps in a group run even if one fails. Groups run in parallel.
             fail-fast: false
@@ -93,7 +93,7 @@ jobs:
             - name: Install Playwright Chromium
               run: bunx playwright install --with-deps chromium
             # Run from each app's own directory, where `playwright test` finds its
-            # config and `npm run dev` serves that app. Run every app in the group
+            # config and `bun run dev` serves that app. Run every app in the group
             # so one failure does not hide others.
             - name: Run axe audits
               shell: bash
@@ -101,7 +101,7 @@ jobs:
                   failed=0
                   for dir in ${{ matrix.dirs }}; do
                       echo "::group::axe audit $dir"
-                      if ! (cd "$dir" && npm run test:e2e); then
+                      if ! (cd "$dir" && bun run test:e2e); then
                           echo "::error::axe audit failed: $dir"
                           failed=1
                       fi
