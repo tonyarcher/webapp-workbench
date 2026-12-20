@@ -235,6 +235,21 @@ a.wire-chip:focus-visible {
     color: var(--text);
 }
 
+.wire-reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 4px;
+}
+
+.wire-reason {
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+    border-radius: 999px;
+    color: var(--text-dim);
+    font-size: 11px;
+    padding: 2px 8px;
+}
+
 .wire-original {
     color: var(--accent);
     font-size: 13px;

@@ -12,6 +12,20 @@ export interface WireCardHost {
     onToggleExpand: (item: CanonicalItem) => void;
 }
 
+function pickReasons(item: CanonicalItem): string[] {
+    const raw = item.extras['pickReasons'];
+    if (!Array.isArray(raw)) return [];
+    const out: string[] = [];
+    for (const entry of raw) {
+        if (typeof entry !== 'object' || entry === null) continue;
+        const code = (entry as Record<string, unknown>)['code'];
+        const value = (entry as Record<string, unknown>)['value'];
+        if (code === 'recent') out.push('Recent');
+        else if (code === 'term' && typeof value === 'string' && value) out.push(value);
+    }
+    return out;
+}
+
 export function handleLabel(item: CanonicalItem): string {
     if (item.software === 'mastodon') return '@' + (item.author.address || item.author.name);
     if (item.software === 'unknown') return '@' + item.instanceHost;
@@ -144,6 +158,12 @@ export function renderCard(host: WireCardHost, item: CanonicalItem): HTMLElement
     foot.appendChild(toggle);
     card.append(head, text);
     if (showExcerpt) card.appendChild(make('p', 'wire-excerpt', excerpt));
+    const reasons = pickReasons(item);
+    if (reasons.length > 0) {
+        const row = make('div', 'wire-reasons');
+        for (const reason of reasons) row.appendChild(make('span', 'wire-reason', reason));
+        card.appendChild(row);
+    }
     card.append(foot);
     if (expanded) card.appendChild(renderExpanded(item));
     return card;

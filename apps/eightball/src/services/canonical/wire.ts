@@ -386,8 +386,16 @@ export function siloArticleToCanonical(article: SiloArticleWire): CanonicalItem 
     return item;
 }
 
+interface PickReasonWire {
+    code: string;
+    value?: string | null;
+}
+
 interface SiloPickWire extends SiloArticleWire {
     matchedTerms?: string[];
+    reason?: string;
+    reasons?: PickReasonWire[];
+    score?: number;
 }
 
 /**
@@ -417,6 +425,9 @@ export async function fetchSiloPicks(
             const pick = entry as SiloPickWire;
             const item = siloArticleToCanonical(pick);
             if (Array.isArray(pick.matchedTerms)) item.extras['matchedTerms'] = pick.matchedTerms;
+            if (typeof pick.reason === 'string') item.extras['pickReason'] = pick.reason;
+            if (Array.isArray(pick.reasons)) item.extras['pickReasons'] = pick.reasons;
+            if (typeof pick.score === 'number') item.extras['pickScore'] = pick.score;
             return item;
         });
         return items;
