@@ -1,1 +1,4 @@
-{"pick":["summary","excerpt","body","content","html","description"],"feedback":["title","url","body","summary","excerpt","content"]}
+{
+    "pick": ["summary", "excerpt", "body", "content", "html", "description"],
+    "feedback": ["title", "url", "body", "summary", "excerpt", "content"]
+}

@@ -1,12 +1,12 @@
 {
-  "id": "article-1",
-  "feedId": "11111111-1111-1111-1111-111111111111",
-  "title": "Example story",
-  "link": "https://example.com/story",
-  "domain": "example.com",
-  "publishedAt": "2026-12-20T00:00:00Z",
-  "score": 1.2,
-  "matchedTerms": ["climate"],
-  "reason": "term: climate",
-  "reasons": [{"code":"term","value":"climate"}]
+    "id": "article-1",
+    "feedId": "11111111-1111-1111-1111-111111111111",
+    "title": "Example story",
+    "link": "https://example.com/story",
+    "domain": "example.com",
+    "publishedAt": "2026-12-20T00:00:00Z",
+    "score": 1.2,
+    "matchedTerms": ["climate"],
+    "reason": "term: climate",
+    "reasons": [{ "code": "term", "value": "climate" }]
 }

@@ -10,6 +10,8 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
+private const val WINDOW_SECONDS = 60L
+
 @Component
 class SiloRateLimitFilter : OncePerRequestFilter() {
     internal var limitPerMinute: Int = 120
@@ -31,7 +33,7 @@ class SiloRateLimitFilter : OncePerRequestFilter() {
         val count = window.count(now)
         if (count > limitPerMinute) {
             response.status = HttpStatus.TOO_MANY_REQUESTS.value()
-            response.setHeader("Retry-After", "60")
+            response.setHeader("Retry-After", WINDOW_SECONDS.toString())
             response.contentType = "application/json"
             response.writer.write("""{"error":"rate limited"}""")
             return
@@ -42,7 +44,7 @@ class SiloRateLimitFilter : OncePerRequestFilter() {
     private class Window(@Volatile var start: Long, val hits: AtomicInteger) {
         @Synchronized
         fun count(now: Long): Int {
-            if (now - start >= 60) {
+            if (now - start >= WINDOW_SECONDS) {
                 start = now
                 hits.set(0)
             }

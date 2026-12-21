@@ -1,7 +1,20 @@
 {
-  "userId": "11111111-1111-1111-1111-111111111111",
-  "builtAt": "2026-12-20T00:00:00Z",
-  "interests": [{"kind":"TOPIC","key":"climate","label":"Climate","weight":1,"origin":"manual","enabled":true}],
-  "mutedKeys": ["sports"],
-  "sourceRefs": [{"sourceKind":"timesup_article","sourceId":"article-1","url":"https://example.com/story","title":"Example story","publishedAt":"2026-12-20T00:00:00Z","score":1.2,"reason":"term: climate","interestKey":"climate"}]
+    "userId": "11111111-1111-1111-1111-111111111111",
+    "builtAt": "2026-12-20T00:00:00Z",
+    "interests": [
+        { "kind": "TOPIC", "key": "climate", "label": "Climate", "weight": 1, "origin": "manual", "enabled": true }
+    ],
+    "mutedKeys": ["sports"],
+    "sourceRefs": [
+        {
+            "sourceKind": "timesup_article",
+            "sourceId": "article-1",
+            "url": "https://example.com/story",
+            "title": "Example story",
+            "publishedAt": "2026-12-20T00:00:00Z",
+            "score": 1.2,
+            "reason": "term: climate",
+            "interestKey": "climate"
+        }
+    ]
 }
