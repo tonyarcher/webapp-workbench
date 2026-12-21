@@ -143,7 +143,6 @@ private fun SourceRefInput.toEntity(userId: UUID, now: Instant): SourceRefEntity
     createdAt = now,
 )
 
-
 private const val MAX_FEEDBACK_KIND_LENGTH = 32
 private const val MAX_FEEDBACK_KEY_LENGTH = 255
 private val FEEDBACK_ACTIONS = setOf("more", "less", "mute", "open", "dismiss")

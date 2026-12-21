@@ -186,4 +186,21 @@ class InterestContextControllerTest {
             .andExpect(status().isOk)
         org.mockito.kotlin.verify(service).delete(userId)
     }
+
+    @Test
+    fun `feedback requires token and delegates`() {
+        val body = """{"kind":"topic","key":"climate","action":"more"}"""
+        mvc.perform(
+            put("/internal/users/$userId/interest-feedback")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body),
+        ).andExpect(status().isUnauthorized)
+        mvc.perform(
+            put("/internal/users/$userId/interest-feedback")
+                .header("X-Silo-Token", "test-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body),
+        ).andExpect(status().isOk)
+        org.mockito.kotlin.verify(service).recordFeedback(org.mockito.kotlin.eq(userId), org.mockito.kotlin.any())
+    }
 }
