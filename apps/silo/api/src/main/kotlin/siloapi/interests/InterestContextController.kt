@@ -41,6 +41,16 @@ class InterestContextController(
         contexts.delete(parseUserId(userId))
     }
 
+    @PutMapping("/internal/users/{userId}/interest-feedback")
+    fun feedback(
+        @PathVariable userId: String,
+        @RequestHeader(value = TOKEN_HEADER, required = false) token: String?,
+        @RequestBody body: InterestFeedbackInput,
+    ) {
+        TokenGuard.require(token, configuredToken())
+        contexts.recordFeedback(parseUserId(userId), body)
+    }
+
     @PutMapping("/internal/users/{userId}/interest-context")
     fun replace(
         @PathVariable userId: String,

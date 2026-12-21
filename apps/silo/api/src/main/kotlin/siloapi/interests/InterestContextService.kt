@@ -1,8 +1,10 @@
 package siloapi.interests
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import siloapi.web.ApiException
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
@@ -45,6 +47,32 @@ class InterestContextService(
         clearExisting(userId)
         signals.deleteByUserId(userId)
         contexts.deleteById(userId)
+    }
+
+    @Transactional
+    fun recordFeedback(userId: UUID, input: InterestFeedbackInput) {
+        val kind = input.kind.trim()
+        val key = input.key.trim().lowercase()
+        val action = input.action.trim().lowercase()
+        if (kind.isEmpty() || kind.length > 32) throw ApiException(HttpStatus.BAD_REQUEST, "feedback kind required")
+        if (key.isEmpty() || key.length > 255) throw ApiException(HttpStatus.BAD_REQUEST, "feedback key required")
+        if (action !in
+            setOf("more", "less", "mute", "open", "dismiss")
+        ) {
+            throw ApiException(HttpStatus.BAD_REQUEST, "invalid feedback action")
+        }
+        val now = Instant.now(clock)
+        val prior = signals.findById(InterestSignalId(userId = userId, kind = kind, key = key)).orElse(null)
+        signals.save(
+            InterestSignalEntity(
+                userId = userId,
+                kind = kind,
+                key = key,
+                actionCount = (prior?.actionCount ?: 0) + 1,
+                lastAction = action,
+                updatedAt = now,
+            ),
+        )
     }
 
     private fun clearExisting(userId: UUID) {
