@@ -147,6 +147,18 @@ class InterestContextServiceTest {
     }
 
     @Test
+    fun `recordFeedback updates aggregates only and never touches nodes or mutes`() {
+        whenever(
+            signals.findById(InterestSignalId(userId = userId, kind = "topic", key = "climate")),
+        ).thenReturn(java.util.Optional.empty())
+        service.recordFeedback(userId, InterestFeedbackInput(kind = "topic", key = "climate", action = "more"))
+        verify(signals).save(any<InterestSignalEntity>())
+        verify(nodes, org.mockito.kotlin.never()).deleteByUserId(any<UUID>())
+        verify(mutes, org.mockito.kotlin.never()).deleteByUserId(any<UUID>())
+        verify(refs, org.mockito.kotlin.never()).deleteByUserId(any<UUID>())
+    }
+
+    @Test
     fun `delete removes all per-user rows and is idempotent`() {
         service.delete(userId)
         service.delete(userId)
