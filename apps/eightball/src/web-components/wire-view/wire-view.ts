@@ -55,6 +55,7 @@ export class WireView extends WireViewProps implements WireCardHost {
     /** Story-order salt; reseeded on Home/refresh. Test seam. */
     salt = 0;
     private siloContext: SiloInterestContext | null = null;
+    private siloContextKey = '';
 
     private rendered = false;
     private root!: HTMLDivElement;
@@ -95,6 +96,7 @@ export class WireView extends WireViewProps implements WireCardHost {
         this.expandedKey = null;
         this.seenIds = new Set<string>();
         this.siloContext = null;
+        this.siloContextKey = '';
     }
 
     private appendItems(incoming: CanonicalItem[]): void {
@@ -144,12 +146,16 @@ export class WireView extends WireViewProps implements WireCardHost {
         const signedIn = this.signedInOverride ?? !!token;
         const context = await loadSiloContext(this.fetchContext, token).catch(() => null);
         if (generation !== this.generation) return;
-        if (context) {
+        const contextKey = context?.builtAt ?? '';
+        if (context && contextKey !== this.siloContextKey) {
             this.siloContext = context;
+            this.siloContextKey = contextKey;
             const applied = applyInterestContext(this.items, context, this.salt);
             for (const item of applied) this.seenIds.add(item.canonicalId);
             this.items = applied;
             this.requestUpdate('siloContext', null);
+        } else if (context) {
+            this.siloContext = context;
         }
         await this.applyTimesUpPicks(generation, signedIn);
     }

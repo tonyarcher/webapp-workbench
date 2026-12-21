@@ -48,6 +48,7 @@ export interface SiloSourceRef {
 
 /** Per-user (signed-in) or aggregated (anon) Silo interest context (#598). */
 export interface SiloInterestContext {
+    builtAt?: string | null;
     interests: SiloInterestNode[];
     mutedKeys: string[];
     sourceRefs: SiloSourceRef[];
