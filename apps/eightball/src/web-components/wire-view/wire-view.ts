@@ -147,7 +147,7 @@ export class WireView extends WireViewProps implements WireCardHost {
         const context = await loadSiloContext(this.fetchContext, token).catch(() => null);
         if (generation !== this.generation) return;
         const contextKey = context?.builtAt ?? '';
-        if (context && contextKey !== this.siloContextKey) {
+        if (context && (this.siloContext === null || contextKey !== this.siloContextKey)) {
             this.siloContext = context;
             this.siloContextKey = contextKey;
             const applied = applyInterestContext(this.items, context, this.salt);
