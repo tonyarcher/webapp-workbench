@@ -21,6 +21,7 @@ Eightball (fediverse vertical scroll). Shared TypeScript / CSS / workflow: repo-
 - No raw IndexedDB in components. Go through `src/db/`.
 - Every `href` and `src` derived from instance, post, or community data goes
   through `safeUrl()` in `src/services/url.ts`.
+- Wire reads Silo slim picks/reasons and bounded interest context only; local mutes, chain, mix, salt, brake, and fallback stay local. No new Silo endpoints for hands/clusters/search.
 - The `eb-*` elements in `src/web-components/` are local UI. The shared piece is
   `vertical-scroll-component`, not these screens; other apps must not import them.
 - After editing `apps/vertical-scroll-component`, rebuild it before this app
