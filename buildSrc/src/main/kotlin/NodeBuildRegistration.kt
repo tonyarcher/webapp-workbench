@@ -12,19 +12,23 @@ import org.gradle.kotlin.dsl.register
  */
 
 fun Project.registerNodeBuildTasks() {
-    val npmCommand = if (System.getProperty("os.name").lowercase().contains("windows")) {
-        "npm.cmd"
-    } else {
-        "npm"
+    val windows = System.getProperty("os.name").lowercase().contains("windows")
+    val bunCommand = if (windows) "bun.exe" else "bun"
+    val npmCommand = if (windows) "npm.cmd" else "npm"
+    val useBun = try {
+        ProcessBuilder(bunCommand, "--version").start().waitFor() == 0
+    } catch (_: Exception) {
+        false
     }
+    val jsCommand = if (useBun) bunCommand else npmCommand
 
     // Install before anything else: workspace `prepare` scripts build package
     // `dist/` output that the apps compile against.
     tasks.register<Exec>("npmInstall") {
         group = "build"
-        description = "npm install at the repo root (workspace prepare scripts build package dist/)"
+        description = "Install JS deps at the repo root (workspace prepare scripts build package dist/)"
         workingDir = rootDir
-        commandLine(npmCommand, "install")
+        commandLine(jsCommand, "install")
     }
 
     // One Exec per JavaScript workspace, named for the workspace rather than the
@@ -96,8 +100,10 @@ fun Project.registerNodeBuildTasks() {
                     // reason it is registered rather than skipped.
                     val script = if (isLast) mapping.buildScript else "build"
                     if (!isLast && !hasBuildScript(workspace)) {
-                        commandLine(npmCommand, "--version")
+                        commandLine(jsCommand, "--version")
                         doLast { logger.info("$workspace has no build script; nothing to build") }
+                    } else if (useBun) {
+                        commandLine(bunCommand, "run", "--filter", workspace, script)
                     } else {
                         commandLine(npmCommand, "run", script, "-w", workspace)
                     }
