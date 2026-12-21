@@ -54,13 +54,8 @@ class InterestContextService(
         val kind = input.kind.trim()
         val key = input.key.trim().lowercase()
         val action = input.action.trim().lowercase()
-        if (kind.isEmpty() || kind.length > 32) throw ApiException(HttpStatus.BAD_REQUEST, "feedback kind required")
-        if (key.isEmpty() || key.length > 255) throw ApiException(HttpStatus.BAD_REQUEST, "feedback key required")
-        if (action !in
-            setOf("more", "less", "mute", "open", "dismiss")
-        ) {
-            throw ApiException(HttpStatus.BAD_REQUEST, "invalid feedback action")
-        }
+        val error = feedbackError(kind, key, action)
+        if (error != null) throw ApiException(HttpStatus.BAD_REQUEST, error)
         val now = Instant.now(clock)
         val prior = signals.findById(InterestSignalId(userId = userId, kind = kind, key = key)).orElse(null)
         signals.save(
@@ -147,3 +142,15 @@ private fun SourceRefInput.toEntity(userId: UUID, now: Instant): SourceRefEntity
     reason = reason,
     createdAt = now,
 )
+
+
+private const val MAX_FEEDBACK_KIND_LENGTH = 32
+private const val MAX_FEEDBACK_KEY_LENGTH = 255
+private val FEEDBACK_ACTIONS = setOf("more", "less", "mute", "open", "dismiss")
+
+private fun feedbackError(kind: String, key: String, action: String): String? {
+    if (kind.isEmpty() || kind.length > MAX_FEEDBACK_KIND_LENGTH) return "feedback kind required"
+    if (key.isEmpty() || key.length > MAX_FEEDBACK_KEY_LENGTH) return "feedback key required"
+    if (action !in FEEDBACK_ACTIONS) return "invalid feedback action"
+    return null
+}
