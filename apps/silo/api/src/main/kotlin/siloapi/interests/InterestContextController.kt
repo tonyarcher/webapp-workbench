@@ -28,7 +28,7 @@ class InterestContextController(
         @PathVariable userId: String,
         @RequestHeader(value = TOKEN_HEADER, required = false) token: String?,
     ): InterestContext {
-        TokenGuard.require(token, configuredToken())
+        TokenGuard.requireAny(token, configuredToken(), System.getenv("SILO_READ_TOKEN").orEmpty())
         return contexts.exportFor(parseUserId(userId))
     }
 

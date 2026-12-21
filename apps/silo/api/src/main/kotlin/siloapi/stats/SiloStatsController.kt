@@ -14,7 +14,7 @@ class SiloStatsController(
 ) {
     @GetMapping("/internal/stats")
     fun get(@RequestHeader(value = TOKEN_HEADER, required = false) token: String?): SiloStats {
-        TokenGuard.require(token, configuredToken())
+        TokenGuard.requireAny(token, configuredToken(), System.getenv("SILO_READ_TOKEN").orEmpty())
         return stats.stats()
     }
 }
