@@ -294,11 +294,28 @@ internal fun runVerifyChecks(
     return if (strict && missing.isNotEmpty()) 1 else 0
 }
 
+private fun expandToModules(root: java.io.File, files: List<java.io.File>): List<java.io.File> {
+    val roots = files.mapNotNull { file ->
+        val rel = file.relativeTo(root).invariantSeparatorsPath
+        val parts = rel.split("/")
+        when {
+            parts.size >= 2 && parts[0] == "apps" -> java.io.File(root, "apps/${parts[1]}")
+            parts.size >= 2 && parts[0] == "buildSrc" -> java.io.File(root, "buildSrc")
+            parts.isNotEmpty() -> java.io.File(root, parts[0])
+            else -> null
+        }
+    }.distinct()
+    if (roots.isEmpty()) return files
+    return roots.flatMap { collectFiles(it) }.distinctBy { it.canonicalPath }.sortedBy { it.path }
+}
+
 /** Gradle entry point: read verify properties and run the selected checks. */
 fun Project.runVerify(): Int {
     val fix = findProperty("fix") != null
     val strict = findProperty("strict") != null
-    val changed = findProperty("changed") != null
+    val changedRaw = findProperty("changed")
+    val changed = changedRaw != null
+    val changedModules = changed && (changedRaw as? String)?.trim()?.lowercase() in setOf("module", "modules")
     val moduleRaw = (findProperty("module") as String?) ?: ""
     val moduleValues = moduleRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
     val modules = modulePaths(rootDir, moduleValues)
@@ -307,8 +324,13 @@ fun Project.runVerify(): Int {
     // at daemon start, so the pre-push child step passes the path as a property.
     val env = System.getenv().toMutableMap()
     (findProperty("changedFile") as? String)?.let { env["VERIFY_CHANGED_FILES_FILE"] = it }
-    val sources = selectedSources(rootDir, changed, modules, env)
-    val scope = if (scoped) "scoped" else "repository"
+    val selected = selectedSources(rootDir, changed, modules, env)
+    val sources = if (changedModules) expandToModules(rootDir, selected) else selected
+    val scope = when {
+        changedModules -> "changed-modules"
+        scoped -> "scoped"
+        else -> "repository"
+    }
     println("Scope: ${sources.size} files ($scope)")
     return runVerifyChecks(rootDir, sources, fix, strict, scoped)
 }
