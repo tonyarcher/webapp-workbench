@@ -106,7 +106,10 @@ internal fun verifySpecs(
     val typechecks: List<VerifyCheck> = if (scoped) {
         workspaceTypechecks(root, files)
     } else {
-        listOf(VerifyCheck("tsc", "npm", listOf("npm", "run", "typecheck")))
+        run {
+            val tool = endpointOnPath("bun") ?: "npm"
+            listOf(VerifyCheck("tsc", tool, listOf(tool, "run", "typecheck")))
+        }
     }
     val biomeLint: List<VerifyCheck> = if (scoped) {
         multi("biome-lint", "biome", biomeLintHead, biomePaths)

@@ -70,7 +70,9 @@ internal fun changedFiles(
     return resolveKept(root, (tracked + untracked).sorted(), skipDirs)
 }
 
-/** Typecheck only npm workspaces represented by the selected files. */
+private fun jsToolCommand(): String = endpointOnPath("bun") ?: "npm"
+
+/** Typecheck only JS workspaces represented by the selected files. */
 internal fun workspaceTypechecks(root: java.io.File, files: List<java.io.File>): List<VerifyCheck> {
     val workspaces = sortedSetOf<String>()
     var full = false
@@ -101,12 +103,14 @@ internal fun workspaceTypechecks(root: java.io.File, files: List<java.io.File>):
         }
         if (!name.isNullOrEmpty()) workspaces.add(name)
     }
-    if (full) return listOf(VerifyCheck("tsc", "npm", listOf("npm", "run", "typecheck")))
+    val tool = jsToolCommand()
+    if (full) return listOf(VerifyCheck("tsc", tool, listOf(tool, "run", "typecheck")))
     return workspaces.map { name ->
-        VerifyCheck(
-            "tsc[$name]",
-            "npm",
-            listOf("npm", "run", "typecheck", "--workspace", name, "--if-present"),
-        )
+        val argv = if (tool == "bun") {
+            listOf(tool, "run", "--filter", name, "typecheck")
+        } else {
+            listOf(tool, "run", "typecheck", "--workspace", name, "--if-present")
+        }
+        VerifyCheck("tsc[$name]", tool, argv)
     }
 }

@@ -182,7 +182,20 @@ fun Project.registerPrePushTasks() {
                 group = "verification"
                 description = "npm run $script -w $wsName (if present)"
                 workingDir = rootDir
-                commandLine(npmCommandLine(listOf("run", script, "--workspace", wsName, "--if-present")))
+                val tool =
+                    (project.findProperty("jsTool") as? String)?.trim()?.lowercase()?.takeIf {
+                        it == "bun" ||
+                            it == "npm"
+                    }
+                        ?: (endpointOnPath("bun")?.let { "bun" } ?: "npm")
+                val argv = if (tool == "bun") {
+                    listOf("run", "--filter", wsName, script)
+                } else {
+                    listOf("run", script, "--workspace", wsName, "--if-present")
+                }
+                val windows = System.getProperty("os.name").lowercase().contains("windows")
+                val cmd = if (windows) listOf("cmd", "/c", tool) + argv else listOf(tool) + argv
+                commandLine(cmd)
                 if (prior != null) dependsOn(prior)
             }
             previous = task
