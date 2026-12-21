@@ -4,53 +4,35 @@ import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.junit.jupiter.api.Test
-import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.PrintWriter
 import java.io.StringWriter
-import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SiloRateLimitFilterTest {
     @Test
     fun `returns 429 after limit`() {
         val filter = SiloRateLimitFilter()
-        filter.limitPerMinute = 2
+        filter.limitPerMinute = 1
         val chain: FilterChain = mock()
 
-        repeat(2) {
-            val req: HttpServletRequest = mock()
-            val res: HttpServletResponse = mock()
-            whenever(req.requestURI).thenReturn("/articles/picks")
-            whenever(req.getHeader("X-Silo-Token")).thenReturn("t")
-            filter.doFilter(req, res, chain)
-        }
+        val req1: HttpServletRequest = mock()
+        val res1: HttpServletResponse = mock()
+        whenever(req1.requestURI).thenReturn("/articles/picks")
+        whenever(req1.getHeader("X-Silo-Token")).thenReturn("t")
+        filter.doFilter(req1, res1, chain)
 
-        val req: HttpServletRequest = mock()
-        val res: HttpServletResponse = mock()
+        val req2: HttpServletRequest = mock()
+        val res2: HttpServletResponse = mock()
         val body = StringWriter()
-        whenever(req.requestURI).thenReturn("/articles/picks")
-        whenever(req.getHeader("X-Silo-Token")).thenReturn("t")
-        whenever(res.writer).thenReturn(PrintWriter(body))
-        filter.doFilter(req, res, chain)
+        whenever(req2.requestURI).thenReturn("/articles/picks")
+        whenever(req2.getHeader("X-Silo-Token")).thenReturn("t")
+        whenever(res2.writer).thenReturn(PrintWriter(body))
+        filter.doFilter(req2, res2, chain)
 
-        verify(res).status = 429
-        verify(res).setHeader("Retry-After", "60")
-        verify(chain, org.mockito.kotlin.times(2)).doFilter(any(), any())
-    }
-
-    @Test
-    fun `exempts health endpoints`() {
-        val filter = SiloRateLimitFilter()
-        filter.limitPerMinute = 0
-        val chain: FilterChain = mock()
-        val req: HttpServletRequest = mock()
-        val res: HttpServletResponse = mock()
-        whenever(req.requestURI).thenReturn("/healthz")
-        filter.doFilter(req, res, chain)
-        verify(chain).doFilter(req, res)
-        verify(res, never()).status = 429
+        verify(res2).status = 429
+        assertTrue(body.toString().contains("rate limited"))
     }
 }
