@@ -1,8 +1,9 @@
-import type { SiloInterestContext } from '../../services/canonical/silo-context';
+import type { SiloCapabilities, SiloInterestContext } from '../../services/canonical/silo-context';
 import {
     contextualizePage,
     fetchAggregatedContext,
     fetchInterestContext,
+    fetchSiloCapabilities,
     weaveInto,
 } from '../../services/canonical/silo-context';
 import { clampWeights, fetchSiloPicks, topHashtags } from '../../services/canonical/wire';
@@ -59,16 +60,30 @@ export function siloBase(): string {
     }
 }
 
+let capsCache: SiloCapabilities | null | undefined;
+async function capabilities(): Promise<SiloCapabilities | null> {
+    if (capsCache !== undefined) return capsCache;
+    capsCache = await fetchSiloCapabilities(siloBase().replace(/\/api$/, ''));
+    return capsCache;
+}
+
+function hasFeature(caps: SiloCapabilities | null, name: string): boolean {
+    return caps === null || caps.features.includes(name);
+}
+
 export async function loadSiloContext(
     fetchContext: PicksSeams['fetchContext'],
     token: string | null,
 ): Promise<SiloInterestContext | null> {
     if (fetchContext) return fetchContext(token ?? '');
+    const caps = await capabilities();
+    if (!hasFeature(caps, 'interest-context')) return null;
     const base = siloBase();
     if (token) {
         const perUser = await fetchInterestContext(base, token);
         if (perUser) return perUser;
     }
+    if (!hasFeature(caps, 'interest-aggregate')) return null;
     return fetchAggregatedContext(base);
 }
 
@@ -81,7 +96,10 @@ export function picksTerms(context: SiloInterestContext | null, items: Canonical
 }
 
 export async function loadPicks(fetchPicks: PicksSeams['fetchPicks'], terms: string[]): Promise<CanonicalItem[]> {
-    return fetchPicks ? fetchPicks(terms) : fetchSiloPicks(siloBase(), terms);
+    if (fetchPicks) return fetchPicks(terms);
+    const caps = await capabilities();
+    if (!hasFeature(caps, 'picks')) return [];
+    return fetchSiloPicks(siloBase(), terms);
 }
 
 export function mergeTimesUpPicks(
