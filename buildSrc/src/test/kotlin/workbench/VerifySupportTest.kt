@@ -294,7 +294,7 @@ class ScopedSpecsTest {
         val stock = java.io.File(root, "apps/sloan")
         stock.mkdirs()
         java.io.File(stock, "package.json").writeText("{\"name\":\"sloan\"}")
-        val entries = workspaceTypechecks(root, listOf(java.io.File(stock, "tsconfig.base.json")))
+        val entries = workspaceTypechecks(root, listOf(java.io.File(stock, "tsconfig.base.json")), tool = "npm")
         assertEquals(
             listOf(
                 VerifyCheck(
@@ -305,13 +305,24 @@ class ScopedSpecsTest {
             ),
             entries,
         )
+        val bunEntries = workspaceTypechecks(root, listOf(java.io.File(stock, "tsconfig.base.json")), tool = "bun")
+        assertEquals(
+            listOf(
+                VerifyCheck(
+                    "tsc[sloan]",
+                    "bun",
+                    listOf("bun", "run", "--filter", "sloan", "--if-present", "typecheck"),
+                ),
+            ),
+            bunEntries,
+        )
     }
 
     @Test
     fun rootTypeChangeChecksEveryWorkspace() {
         val root = tempDir()
         java.io.File(root, "package.json").writeText("{\"name\":\"root\"}")
-        val entries = workspaceTypechecks(root, listOf(java.io.File(root, "tsconfig.json")))
+        val entries = workspaceTypechecks(root, listOf(java.io.File(root, "tsconfig.json")), tool = "npm")
         assertEquals(
             listOf(VerifyCheck("tsc", "npm", listOf("npm", "run", "typecheck"))),
             entries,

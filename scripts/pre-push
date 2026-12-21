@@ -4,8 +4,9 @@
 # Install (once per clone): cp scripts/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
 # Bypass once: git push --no-verify
 #
-# Modes (-PprePushMode Gradle property; default: simple):
-#   simple (default): diff --check + unit tests for changed workspaces/APIs
+# Modes (-PprePushMode Gradle property or PRE_PUSH_MODE):
+#   default: full for pushes with changed files, simple otherwise (see PrePushTask.kt)
+#   simple: diff --check + tests for changed workspaces/APIs
 #   full: CI-style gates (verify, toolTests, detekt/checkAll, typecheck, build, e2e)
 # Override individual gates with -PprePush* Gradle properties (see buildSrc PrePushTask.kt).
 #

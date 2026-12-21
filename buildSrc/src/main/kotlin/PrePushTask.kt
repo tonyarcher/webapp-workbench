@@ -10,7 +10,7 @@ import org.gradle.kotlin.dsl.register
  * a Gradle daemon deadlocks on the project lock, so prePush is now a
  * lifecycle task wired at configuration time: git diff checks become Exec
  * tasks, verify/toolTests/checkAll/api tasks become real dependencies, and
- * per-workspace npm steps become chained Exec tasks. The plan (ranges,
+ * per-workspace JS steps become chained Exec tasks. The plan (ranges,
  * files, workspaces, APIs) is computed only when prePush is requested.
  * Tool tests are buildSrc JUnit suites run via the nested wrapper (-p
  * buildSrc is a different project, so no lock conflict); no Python runs.
@@ -25,12 +25,6 @@ internal fun gradleWrapperArgs(root: java.io.File): List<String> {
     } else {
         listOf(java.io.File(root, "gradlew").absolutePath, "--no-daemon")
     }
-}
-
-private fun npmCommandLine(args: List<String>): List<String> {
-    val windows = System.getProperty("os.name")?.lowercase()?.contains("windows") == true
-    val npm = endpointOnPath("npm") ?: "npm"
-    return if (windows) listOf("cmd", "/c", npm) + args else listOf(npm) + args
 }
 
 data class PrePushPlan(
@@ -165,7 +159,7 @@ fun Project.registerPrePushTasks() {
     if (config.checkAll && plan.buildInputs) gateTasks.add("checkAll")
     if (config.verify && "apps.json" in plan.files) gateTasks.add("projects")
 
-    // Per-workspace npm chain (simple default: build + test on changed workspaces).
+    // Per-workspace JS chain (simple default: test on changed workspaces; full adds typecheck/build).
     val wsScripts = buildList {
         if (config.typecheck) add("typecheck")
         if (config.build) add("build")
@@ -176,20 +170,20 @@ fun Project.registerPrePushTasks() {
     for (wsName in orderedWorkspaces(catalog, plan.workspaces.keys)) {
         var previous: org.gradle.api.tasks.TaskProvider<Exec>? = null
         for (script in wsScripts) {
-            val taskName = "prePushNpm-" + wsName.replace("@", "").replace("/", "-") + "-" + script.replace(":", "-")
+            val taskName = "prePushJs-" + wsName.replace("@", "").replace("/", "-") + "-" + script.replace(":", "-")
             val prior = previous
+            val tool =
+                (findProperty("jsTool") as? String)?.trim()?.lowercase()?.takeIf {
+                    it == "bun" ||
+                        it == "npm"
+                }
+                    ?: (endpointOnPath("bun")?.let { "bun" } ?: "npm")
             val task = tasks.register<Exec>(taskName) {
                 group = "verification"
-                description = "npm run $script -w $wsName (if present)"
+                description = "$tool run $script for $wsName (if present)"
                 workingDir = rootDir
-                val tool =
-                    (project.findProperty("jsTool") as? String)?.trim()?.lowercase()?.takeIf {
-                        it == "bun" ||
-                            it == "npm"
-                    }
-                        ?: (endpointOnPath("bun")?.let { "bun" } ?: "npm")
                 val argv = if (tool == "bun") {
-                    listOf("run", "--filter", wsName, script)
+                    listOf("run", "--filter", wsName, "--if-present", script)
                 } else {
                     listOf("run", script, "--workspace", wsName, "--if-present")
                 }

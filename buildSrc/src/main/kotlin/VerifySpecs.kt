@@ -107,7 +107,7 @@ internal fun verifySpecs(
         workspaceTypechecks(root, files)
     } else {
         run {
-            val tool = endpointOnPath("bun") ?: "npm"
+            val tool = jsToolCommand()
             listOf(VerifyCheck("tsc", tool, listOf(tool, "run", "typecheck")))
         }
     }

@@ -48,7 +48,7 @@ jobs:
               uses: actions/cache@v6
               with:
                   path: ~/.cache/ms-playwright
-                  key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+                  key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
             - name: Install Playwright Chromium
               run: bunx playwright install --with-deps chromium
             # bun run test runs workspace suites and test:scripts (Flyway/doc-rot/a11y/hygiene).
@@ -89,7 +89,7 @@ jobs:
               uses: actions/cache@v6
               with:
                   path: ~/.cache/ms-playwright
-                  key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+                  key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
             - name: Install Playwright Chromium
               run: bunx playwright install --with-deps chromium
             # Run from each app's own directory, where `playwright test` finds its
