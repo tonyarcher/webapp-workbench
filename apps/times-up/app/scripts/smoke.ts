@@ -77,6 +77,7 @@ await import('./reading/smoke-commands.js');
 await import('./syncing/smoke-coalesce.js');
 await import('./platform/smoke-settings.js');
 await import('./feeds/smoke-mute.js');
+await import('./feeds/smoke-keyword-bundles.js');
 await import('./syncing/smoke-mute-sync.js');
 await import('./syncing/smoke-notes-sync.js');
 await import('./content/smoke-reading-progress.js');

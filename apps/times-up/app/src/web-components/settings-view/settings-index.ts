@@ -161,6 +161,20 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
         keywords: 'mute filters rules list hide words',
         target: '[data-setting="mute-rules"]',
     },
+    {
+        id: 'keyword-bundles',
+        section: 'mute-filters',
+        label: 'Keyword bundles',
+        keywords: 'bundles keywords promotion folder scope feedly mute less more',
+        target: '[data-setting="bundles"]',
+    },
+    {
+        id: 'add-keyword-bundle',
+        section: 'mute-filters',
+        label: 'Add keyword bundle',
+        keywords: 'bundles keywords add create new group',
+        target: '[data-setting="add-bundle"]',
+    },
     // Privacy
     {
         id: 'learning-signals',

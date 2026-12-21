@@ -1,3 +1,5 @@
+import { getScopedItem, setScopedItem } from '../account-scope';
+
 export type KeywordVolume = 'more' | 'less' | 'mute';
 export type KeywordSpin = 'positive' | 'balanced' | 'negative' | 'any';
 
@@ -8,6 +10,9 @@ export interface KeywordPreference {
     updatedAt: number;
 }
 
+// Account-scoped like every other per-account store: getScopedItem adopts a
+// legacy per-browser value once for the first account that reads it, then
+// removes the unscoped key so it cannot leak into the next account (#217).
 const STORAGE_KEY = 'times-up:keyword-preferences:v1';
 const MAX_ITEMS = 300;
 
@@ -31,7 +36,7 @@ function clean(value: unknown): KeywordPreference | null {
 
 export function loadKeywordPreferences(): KeywordPreference[] {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = getScopedItem(STORAGE_KEY);
         if (!raw) return [];
         const parsed = JSON.parse(raw) as unknown;
         if (!Array.isArray(parsed)) return [];
@@ -46,7 +51,7 @@ export function loadKeywordPreferences(): KeywordPreference[] {
 
 function save(items: KeywordPreference[]): void {
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, MAX_ITEMS)));
+        setScopedItem(STORAGE_KEY, JSON.stringify(items.slice(0, MAX_ITEMS)));
     } catch {
         // storage unavailable; keep in-memory behavior best-effort
     }

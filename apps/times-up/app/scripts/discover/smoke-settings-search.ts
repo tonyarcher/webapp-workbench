@@ -73,6 +73,19 @@ import { assert } from '../smoke-assert';
         'two words must both match',
     );
 
+    assert(
+        searchSettings('keyword bundles').some((entry) => entry.id === 'keyword-bundles'),
+        '"keyword bundles" finds the bundle editor',
+    );
+    assert(
+        searchSettings('add keyword bundle').some((entry) => entry.id === 'add-keyword-bundle'),
+        '"add keyword bundle" finds the add control',
+    );
+    assert(
+        searchSettings('feedly promotion').some((entry) => entry.id === 'keyword-bundles'),
+        'bundle keywords reach promotion and feedly queries',
+    );
+
     // Every tab owns at least one entry, so the search is not a shortcut for
     // one panel.
     for (const section of ['general', 'organize', 'mute-filters', 'privacy', 'stats', 'glossary']) {
