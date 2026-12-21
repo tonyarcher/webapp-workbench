@@ -1,18 +1,19 @@
 import { Virtualizer } from '@tanstack/virtual-core';
-import { beginReset, loadSettled, pageRequested, type LoadStep } from './article-list-load-state';
-import { loadFolderPageAction, loadSearchPageAction, loadSinglePageAction } from './article-list-paging';
-import { interestingActiveFor, loadInterestingBatchAction } from '../interesting/article-list-interesting';
-import { applyResumeAction, insertArticleForReveal } from '../interaction/article-list-targets';
-import { folderFeedsOf } from '../view/article-list-view-scope';
-import { virtualizerOptionsFor } from '../view/article-list-virtualizer';
 import { fetchLibrary, libraryKey, markLibraryStructureChanged, queryClient } from '../../../packages/data/query';
-import { clearSelectionAction } from '../interaction/article-list-selection';
+import { remapIndexById } from '../../../packages/util/list-order';
 import { dedupArticles } from '../../../services/feeds/article-dedup';
+import { rankArticlesByHot } from '../../../services/filters/keyword-ranking';
 import { partitionPriorityArticles } from '../../../services/reading/priority-inbox';
 import { activeSnoozedIds, loadSnoozed } from '../../../services/reading/snooze';
-import { loadLocalFallback } from './article-list-offline';
-
+import { clearSelectionAction } from '../interaction/article-list-selection';
+import { applyResumeAction, insertArticleForReveal } from '../interaction/article-list-targets';
+import { interestingActiveFor, loadInterestingBatchAction } from '../interesting/article-list-interesting';
+import { folderFeedsOf } from '../view/article-list-view-scope';
+import { virtualizerOptionsFor } from '../view/article-list-virtualizer';
+import { beginReset, type LoadStep, loadSettled, pageRequested } from './article-list-load-state';
 import type { LoadingHost } from './article-list-loading-host';
+import { loadLocalFallback } from './article-list-offline';
+import { loadFolderPageAction, loadSearchPageAction, loadSinglePageAction } from './article-list-paging';
 
 export type { LoadingHost };
 
@@ -92,7 +93,24 @@ function applyLoadedItems(host: LoadingHost): void {
     applyPriorityFilter(host);
     if (host.deepLinkArticle) host.items = insertArticleForReveal(host.items, host.deepLinkArticle, host.sort);
     host.items = dedupArticles(host.items);
+    rerankHot(host);
     applyResumeAction(host as never);
+}
+
+/**
+ * Keyword volume/spin is ranking evidence, not a filter: it only reorders the
+ * hot list, and the base hot score stays the fallback when nothing matches.
+ * Reordering moves rows under index-based state, so remap the cursor, the
+ * selection anchor, and the auto-mark boundary by article id.
+ */
+function rerankHot(host: LoadingHost): void {
+    if (host.sort !== 'hot') return;
+    const previous = host.items;
+    const next = rankArticlesByHot(previous);
+    host.cursor = remapIndexById(previous, next, host.cursor);
+    host.selectAnchor = remapIndexById(previous, next, host.selectAnchor);
+    host.lastAutoMark = remapIndexById(previous, next, host.lastAutoMark);
+    host.items = next;
 }
 
 function applyPriorityFilter(host: LoadingHost): void {

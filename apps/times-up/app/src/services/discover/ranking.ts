@@ -216,3 +216,67 @@ function clamp01(value: number): number {
     if (!Number.isFinite(value)) return 0;
     return Math.min(1, Math.max(0, value));
 }
+
+const HOT_VOLUME_SIGNAL = 'keywordVolume';
+const HOT_SPIN_SIGNAL = 'keywordSpin';
+
+/** Preference signals that can nudge the base hot score. Adding one here is
+ * the whole extension point: rankHot reads it by id and the weights are data. */
+export const HOT_SIGNAL_IDS = [HOT_VOLUME_SIGNAL, HOT_SPIN_SIGNAL] as const;
+export type HotSignalId = (typeof HOT_SIGNAL_IDS)[number];
+
+/** Raw signed strength per signal, before weights. Absent means no evidence. */
+export type HotSignals = Partial<Record<HotSignalId, number>>;
+
+/**
+ * Weights are data, not code, so a future slider UI can retune ranking per
+ * reader without editing the math. A zero or missing weight disables a signal.
+ */
+export interface HotSignalConfig {
+    weights: Partial<Record<HotSignalId, number>>;
+}
+
+export const DEFAULT_HOT_SIGNAL_CONFIG: HotSignalConfig = {
+    weights: { [HOT_VOLUME_SIGNAL]: 0.2, [HOT_SPIN_SIGNAL]: 0.1 },
+};
+
+export interface HotRankResult {
+    /** Base hot plus every weighted contribution; always finite. */
+    score: number;
+    /** The untouched base, kept so callers can fall back to it. */
+    base: number;
+    contributions: Partial<Record<HotSignalId, number>>;
+}
+
+/**
+ * Blend pluggable signals onto an existing hot score. The base score is the
+ * fallback: no evidence, a zero weight, or a non-finite input returns it
+ * unchanged. Signals are summed in HOT_SIGNAL_IDS order so the result is
+ * deterministic.
+ */
+function contributionFor(id: HotSignalId, signals: HotSignals, config: HotSignalConfig): number | undefined {
+    const weight = config.weights[id];
+    const raw = signals[id];
+    if (!weight || !raw || !Number.isFinite(raw)) return undefined;
+    const contribution = weight * raw;
+    return Number.isFinite(contribution) ? contribution : undefined;
+}
+
+export function rankHot(
+    baseHot: number,
+    signals: HotSignals = {},
+    config: HotSignalConfig = DEFAULT_HOT_SIGNAL_CONFIG,
+): HotRankResult {
+    const base = Number.isFinite(baseHot) ? baseHot : 0;
+    const contributions: Partial<Record<HotSignalId, number>> = {};
+    let delta = 0;
+    for (const id of HOT_SIGNAL_IDS) {
+        const contribution = contributionFor(id, signals, config);
+        if (contribution === undefined) continue;
+        contributions[id] = contribution;
+        delta += contribution;
+    }
+    const blended = base + delta;
+    const score = delta !== 0 && Number.isFinite(blended) ? blended : base;
+    return { score, base, contributions };
+}
