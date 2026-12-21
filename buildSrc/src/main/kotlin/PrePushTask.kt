@@ -169,7 +169,12 @@ fun Project.registerPrePushTasks() {
     val catalog = allWorkspaces(rootDir)
     for (wsName in orderedWorkspaces(catalog, plan.workspaces.keys)) {
         var previous: org.gradle.api.tasks.TaskProvider<Exec>? = null
+        val manifest = catalog[wsName]?.first?.let { java.io.File(it, "package.json") }
         for (script in wsScripts) {
+            val declared = manifest?.let {
+                (packageJson(it)?.get("scripts") as? Map<*, *>)?.containsKey(script) == true
+            } ?: true
+            if (!declared) continue
             val taskName = "prePushJs-" + wsName.replace("@", "").replace("/", "-") + "-" + script.replace(":", "-")
             val prior = previous
             val tool =

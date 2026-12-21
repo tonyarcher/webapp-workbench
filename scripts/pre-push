@@ -17,4 +17,8 @@ refs_file=$(mktemp) || exit 1
 trap 'rm -f "$refs_file"' EXIT INT TERM
 cat > "$refs_file"
 cd "$(git rev-parse --show-toplevel)" || exit 1
-./gradlew prePush -PprePushRefsFile="$refs_file" --console=plain
+if [ -n "${PRE_PUSH_MODE:-}" ]; then
+    ./gradlew prePush -PprePushRefsFile="$refs_file" -PprePushMode="$PRE_PUSH_MODE" --console=plain
+else
+    ./gradlew prePush -PprePushRefsFile="$refs_file" --console=plain
+fi
