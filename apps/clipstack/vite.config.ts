@@ -35,5 +35,7 @@ export default defineConfig({
         // No sourcemaps in the published bundle: nothing consumes them, and
         // `true` embeds full source in the object store.
         sourcemap: false,
+        // ES2022 targets support modulepreload; drop Vite's polyfill.
+        modulePreload: { polyfill: false },
     },
 });

@@ -2,7 +2,7 @@
     display: block;
     width: 100%;
     box-sizing: border-box;
-    font-family: 'Outfit', sans-serif;
+    font-family: var(--font-sans, system-ui, sans-serif);
 }
 
 .field-diagram-card {

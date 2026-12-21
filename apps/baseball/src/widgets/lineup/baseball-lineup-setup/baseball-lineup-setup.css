@@ -10,7 +10,7 @@
     background: transparent;
     backdrop-filter: none;
     z-index: auto;
-    font-family: 'Outfit', sans-serif;
+    font-family: var(--font-sans, system-ui, sans-serif);
     box-sizing: border-box;
 }
 
@@ -27,7 +27,7 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    font-family: 'Outfit', sans-serif;
+    font-family: var(--font-sans, system-ui, sans-serif);
     box-sizing: border-box;
 }
 

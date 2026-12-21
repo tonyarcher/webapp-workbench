@@ -25,7 +25,7 @@
         0 8px 32px rgba(0, 0, 0, 0.5),
         inset 0 0 15px rgba(0, 0, 0, 0.6);
     color: var(--text-primary, #f5f7fa);
-    font-family: 'Outfit', sans-serif;
+    font-family: var(--font-sans, system-ui, sans-serif);
 }
 
 .scoreboard-header {
@@ -106,7 +106,7 @@
 }
 
 .team-led-score {
-    font-family: 'Share Tech Mono', monospace;
+    font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 2rem;
     font-weight: 900;
     color: var(--accent-yellow, #ffcc00);
@@ -114,7 +114,7 @@
 }
 
 .count-display {
-    font-family: 'Share Tech Mono', monospace;
+    font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 1rem;
     font-weight: 700;
     color: var(--accent-green-glow, #00e676);
@@ -358,7 +358,7 @@
     justify-content: center;
     text-align: center;
     padding: 0.1rem;
-    font-family: 'Share Tech Mono', monospace;
+    font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 0.55rem;
     line-height: 1.05;
     font-weight: 800;
@@ -489,7 +489,7 @@
 .wire-sign .jersey-num {
     fill: var(--fig-core);
     stroke: none;
-    font-family: 'Outfit', sans-serif;
+    font-family: var(--font-sans, system-ui, sans-serif);
     font-size: 8px;
     font-weight: 800;
 }

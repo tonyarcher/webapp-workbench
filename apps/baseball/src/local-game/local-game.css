@@ -8,7 +8,7 @@
     background: rgba(22, 26, 36, 0.85);
     border: 1px solid var(--border-active);
     color: var(--text-secondary);
-    font-family: 'Share Tech Mono', monospace;
+    font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 0.7rem;
     letter-spacing: 0.5px;
     pointer-events: none;
@@ -63,7 +63,7 @@
 .sim-last-play {
     font-weight: 700;
     color: var(--accent-green, #00b050);
-    font-family: 'Share Tech Mono', monospace;
+    font-family: var(--font-mono, ui-monospace, monospace);
 }
 
 .sim-active-play {
@@ -75,7 +75,7 @@
 }
 
 .sim-badge {
-    font-family: 'Share Tech Mono', monospace;
+    font-family: var(--font-mono, ui-monospace, monospace);
     font-weight: 800;
     letter-spacing: 1px;
     color: var(--accent-yellow, #ffcc00);
@@ -142,7 +142,7 @@
 
 .event-id {
     color: var(--text-secondary);
-    font-family: 'Share Tech Mono', monospace;
+    font-family: var(--font-mono, ui-monospace, monospace);
 }
 
 .engine-badge {
@@ -152,7 +152,7 @@
     border-radius: 999px;
     background: rgba(0, 176, 80, 0.15);
     color: var(--accent-green, #00b050);
-    font-family: 'Share Tech Mono', monospace;
+    font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 0.8rem;
     vertical-align: middle;
 }

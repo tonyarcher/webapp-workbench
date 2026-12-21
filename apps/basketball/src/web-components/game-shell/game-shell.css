@@ -162,7 +162,7 @@
 
 .overlay pre {
     margin: 0;
-    font-family: 'Share Tech Mono', monospace;
+    font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 13px;
 }
 

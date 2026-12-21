@@ -31,6 +31,8 @@ export default defineConfig({
     base: process.env.APP_BASE_PATH ?? '/',
     build: {
         target: 'es2022',
+        // ES2022 targets support modulepreload; drop Vite's polyfill.
+        modulePreload: { polyfill: false },
     },
     server: {
         proxy: {

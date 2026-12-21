@@ -16,5 +16,7 @@ export default defineConfig({
     build: {
         target: 'es2022',
         sourcemap: false,
+        // ES2022 targets support modulepreload; drop Vite's polyfill.
+        modulePreload: { polyfill: false },
     },
 });

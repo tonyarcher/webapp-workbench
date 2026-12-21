@@ -22,6 +22,10 @@ export default defineConfig({
         __APP_VERSION__: JSON.stringify(version),
         __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
     },
+    build: {
+        // ES2022 targets support modulepreload; drop Vite's polyfill.
+        modulePreload: { polyfill: false },
+    },
     test: {
         include: ['src/**/*.test.ts'],
         coverage: {

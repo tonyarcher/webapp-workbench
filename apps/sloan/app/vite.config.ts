@@ -13,6 +13,10 @@ export default defineConfig({
         __BUILD_NUMBER__: JSON.stringify(gitBuildNumber()),
     },
     base: process.env['APP_BASE_PATH'] ?? '/',
+    build: {
+        // ES2022 targets support modulepreload; drop Vite's polyfill.
+        modulePreload: { polyfill: false },
+    },
     server: {
         port: 3000,
         proxy: {
