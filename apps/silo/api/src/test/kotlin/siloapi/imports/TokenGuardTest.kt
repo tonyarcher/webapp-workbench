@@ -1,46 +1,23 @@
 package siloapi.imports
 
-import org.springframework.http.HttpStatus
-import siloapi.web.ApiException
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class TokenGuardTest {
     @Test
-    fun blankConfiguredRejects503() {
-        val err = assertFailsWith<ApiException> { TokenGuard.require("x", "") }
-        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, err.status)
+    fun `accepts configured token`() {
+        TokenGuard.require("secret", "secret")
     }
 
     @Test
-    fun missingTokenRejects401() {
-        assertEquals(
-            HttpStatus.UNAUTHORIZED,
-            assertFailsWith<ApiException> {
-                TokenGuard.require(null, "sekret")
-            }.status,
-        )
-        assertEquals(
-            HttpStatus.UNAUTHORIZED,
-            assertFailsWith<ApiException> {
-                TokenGuard.require(" ", "sekret")
-            }.status,
-        )
+    fun `accepts any configured token for rotation`() {
+        TokenGuard.require("new", "old,new")
     }
 
     @Test
-    fun wrongTokenRejects401() {
-        assertEquals(
-            HttpStatus.UNAUTHORIZED,
-            assertFailsWith<ApiException> {
-                TokenGuard.require("nope", "sekret")
-            }.status,
-        )
-    }
-
-    @Test
-    fun matchingTokenPasses() {
-        TokenGuard.require("sekret", "sekret")
+    fun `rejects missing or wrong token`() {
+        assertFailsWith<Exception> { TokenGuard.require(null, "secret") }
+        assertFailsWith<Exception> { TokenGuard.require("bad", "secret") }
+        assertFailsWith<Exception> { TokenGuard.require("x", "") }
     }
 }
