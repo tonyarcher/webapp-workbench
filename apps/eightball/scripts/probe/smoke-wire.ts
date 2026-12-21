@@ -13,6 +13,8 @@ import {
 import { condenseItem, dealWireHand, itemsRelated, siloArticleToCanonical } from '../../src/services/canonical/wire';
 import type { CanonicalItem } from '../../src/types';
 import { assert, makePost } from '../smoke-helpers';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const HAND_MIN = 5;
 const HAND_MAX = 9;
@@ -416,4 +418,15 @@ export async function runWireTests(): Promise<void> {
         mutedPage.some((item) => item.canonicalId === fillerA.canonicalId),
         'non-muted item remains',
     );
+
+    // Contract fixture (#660): pick shape has required keys and no forbidden body fields.
+    const pickFixture = JSON.parse(
+        readFileSync(join(process.cwd(), '..', 'silo', 'contracts', 'pick.json'), 'utf8'),
+    ) as Record<string, unknown>;
+    for (const key of ['id', 'feedId', 'title', 'link', 'domain', 'publishedAt', 'score', 'reasons']) {
+        assert(key in pickFixture, `pick contract has ${key}`);
+    }
+    for (const key of ['summary', 'excerpt', 'body', 'content', 'html', 'description']) {
+        assert(!(key in pickFixture), `pick contract forbids ${key}`);
+    }
 }
