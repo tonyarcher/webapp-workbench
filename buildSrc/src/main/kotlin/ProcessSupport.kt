@@ -68,7 +68,7 @@ private const val CLOSE_JOIN_MS = 1_000L
  * timeout just ended. Closing the stream on the deadline unblocks the pump.
  */
 private fun drainAfterKill(process: Process): String {
-    if (!process.waitFor(KILL_DRAIN_SECONDS, java.util.concurrent.TimeUnit.SECONDS)) return ""
+    val exited = process.waitFor(KILL_DRAIN_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
     val sink = java.io.ByteArrayOutputStream()
     val pump = Thread {
         try {
@@ -84,6 +84,7 @@ private fun drainAfterKill(process: Process): String {
         runCatching { process.inputStream.close() }
         pump.join(CLOSE_JOIN_MS)
     }
+    if (!exited) process.destroyForcibly()
     return synchronized(sink) { sink.toString(Charsets.UTF_8) }
 }
 

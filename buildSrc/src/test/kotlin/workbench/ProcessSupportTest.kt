@@ -7,14 +7,18 @@ import kotlin.test.assertTrue
 class ProcessSupportTest {
     private val windows = System.getProperty("os.name").lowercase().contains("windows")
 
-    /** A child that blocks on stdin, so the timeout is the only way it ends. */
+    /** A child that blocks forever, so the timeout is the only way it ends. */
     private fun blockingBuilder(echoFirst: Boolean = false): ProcessBuilder {
         val command = if (windows) {
-            listOf("cmd", "/c", if (echoFirst) "echo $PARTIAL_LINE & pause" else "pause")
+            listOf(
+                "cmd",
+                "/c",
+                if (echoFirst) "echo $PARTIAL_LINE & ping -n 60 127.0.0.1 >nul" else "ping -n 60 127.0.0.1 >nul",
+            )
         } else {
-            listOf("sh", "-c", if (echoFirst) "echo $PARTIAL_LINE; read line" else "read line")
+            listOf("sh", "-c", if (echoFirst) "echo $PARTIAL_LINE; exec sleep 60" else "exec sleep 60")
         }
-        return ProcessBuilder(command).redirectInput(ProcessBuilder.Redirect.PIPE)
+        return ProcessBuilder(command)
     }
 
     @Test
