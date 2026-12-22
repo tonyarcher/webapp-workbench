@@ -38,9 +38,18 @@ internal fun s3StepError(step: String, code: Int, output: String): String {
     return "$step timed out after ${S3_COMMAND_TIMEOUT_SECONDS}s (object store unresponsive)$suffix"
 }
 
-/** One store command, always bounded by S3_COMMAND_TIMEOUT_SECONDS. */
-private fun Project.runS3Process(command: List<String>, env: Map<String, String> = emptyMap()): Pair<Int, String> =
-    runProcess(command, env = env, timeoutSeconds = S3_COMMAND_TIMEOUT_SECONDS)
+/**
+ * One store command, always bounded by S3_COMMAND_TIMEOUT_SECONDS. A timeout
+ * keeps the command and any partial client output, so the error names what
+ * hung instead of only "timed out".
+ */
+private fun Project.runS3Process(command: List<String>, env: Map<String, String> = emptyMap()): Pair<Int, String> {
+    val (code, output) = runProcess(command, env = env, timeoutSeconds = S3_COMMAND_TIMEOUT_SECONDS)
+    if (code != PROCESS_TIMEOUT_EXIT) return code to output
+    val trace = "command: ${command.joinToString(" ")}"
+    val partial = output.trim()
+    return code to if (partial.isEmpty()) trace else "$trace; output: $partial"
+}
 
 /**
  * Create the store bucket, then mirror an app's dist/ into it, gated on

@@ -8,8 +8,12 @@ class ProcessSupportTest {
     private val windows = System.getProperty("os.name").lowercase().contains("windows")
 
     /** A child that blocks on stdin, so the timeout is the only way it ends. */
-    private fun blockingBuilder(): ProcessBuilder {
-        val command = if (windows) listOf("cmd", "/c", "pause") else listOf("sh", "-c", "read line")
+    private fun blockingBuilder(echoFirst: Boolean = false): ProcessBuilder {
+        val command = if (windows) {
+            listOf("cmd", "/c", if (echoFirst) "echo $PARTIAL_LINE & pause" else "pause")
+        } else {
+            listOf("sh", "-c", if (echoFirst) "echo $PARTIAL_LINE; read line" else "read line")
+        }
         return ProcessBuilder(command).redirectInput(ProcessBuilder.Redirect.PIPE)
     }
 
@@ -24,7 +28,15 @@ class ProcessSupportTest {
         assertTrue(elapsedMs < MAX_TIMEOUT_WAIT_MS, "timeout returns promptly, took ${elapsedMs}ms")
     }
 
+    @Test
+    fun timeoutKeepsTheChildsPartialOutput() {
+        val (code, output) = runCaptured(blockingBuilder(echoFirst = true), TIMEOUT_SECONDS)
+        assertEquals(PROCESS_TIMEOUT_EXIT, code)
+        assertTrue(output.contains(PARTIAL_LINE), "partial output survives the kill, got: $output")
+    }
+
     private companion object {
+        const val PARTIAL_LINE = "partial-output"
         const val TIMEOUT_SECONDS = 1L
         const val NANOS_PER_MS = 1_000_000L
         const val MAX_TIMEOUT_WAIT_MS = 30_000L

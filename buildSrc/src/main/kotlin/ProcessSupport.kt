@@ -54,11 +54,48 @@ fun runInherited(builder: ProcessBuilder, timeoutSeconds: Long): Pair<Int, Strin
     return process.waitFor() to ""
 }
 
+/** How long to let a killed child finish dying before draining its pipes. */
+private const val KILL_DRAIN_SECONDS = 5L
+private const val KILL_DRAIN_MS = KILL_DRAIN_SECONDS * 1000
+
+/** After closing the pipe, how long to let the pump thread notice. */
+private const val CLOSE_JOIN_MS = 1_000L
+
+/**
+ * Whatever the child wrote before it was killed. The read runs on a pump
+ * thread with a deadline: a grandchild can inherit the pipe and keep it open
+ * after the child is gone, so an unbounded read would reintroduce the hang the
+ * timeout just ended. Closing the stream on the deadline unblocks the pump.
+ */
+private fun drainAfterKill(process: Process): String {
+    if (!process.waitFor(KILL_DRAIN_SECONDS, java.util.concurrent.TimeUnit.SECONDS)) return ""
+    val sink = java.io.ByteArrayOutputStream()
+    val pump = Thread {
+        try {
+            process.inputStream.copyTo(sink)
+        } catch (_: java.io.IOException) {
+            // The kill closes the pipe; keep what was copied.
+        }
+    }
+    pump.isDaemon = true
+    pump.start()
+    pump.join(KILL_DRAIN_MS)
+    if (pump.isAlive) {
+        runCatching { process.inputStream.close() }
+        pump.join(CLOSE_JOIN_MS)
+    }
+    return synchronized(sink) { sink.toString(Charsets.UTF_8) }
+}
+
 /** Captured-output run: waits, reads everything, reports the exit code. */
 fun runCaptured(builder: ProcessBuilder, timeoutSeconds: Long): Pair<Int, String> {
     builder.redirectErrorStream(true)
     val (process, failure) = startAndWait(builder, timeoutSeconds)
-    if (failure != null) return failure
+    if (failure != null) {
+        val (code, reason) = failure
+        val partial = process?.let { drainAfterKill(it) }.orEmpty().trim()
+        return code to if (partial.isEmpty()) reason else "$reason: $partial"
+    }
     val output = process!!.inputStream.bufferedReader().readText()
     return process.waitFor() to output
 }
