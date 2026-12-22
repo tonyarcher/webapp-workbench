@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.springframework.http.HttpStatus
@@ -30,7 +31,9 @@ class McpServerArticleReadTest {
     @Test
     fun searchDelegates() {
         authenticated()
-        whenever(articles.search(any(), any())).thenReturn(mapOf("articles" to emptyList<Any>()))
+        whenever(
+            articles.search(any(), any(), anyOrNull(), anyOrNull()),
+        ).thenReturn(mapOf("articles" to emptyList<Any>()))
         assertTrue(textOf(tools.searchArticles("q")).contains("\"articles\""))
     }
 

@@ -29,6 +29,8 @@ class McpInterestTools(
         val result = lane.build(userId)
         return mapOf(
             "builtAt" to result.builtAt,
+            "count" to result.rows.size,
+            "emptyReason" to result.emptyReason,
             "rows" to result.rows.map {
                 mapOf(
                     "articleId" to it.articleId,

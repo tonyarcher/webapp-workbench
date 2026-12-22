@@ -87,6 +87,16 @@ class McpInterestToolsTest {
     }
 
     @Test
+    fun emptyPromotionsExplainWhy() {
+        whenever(lane.build(userId)).thenReturn(LaneResult(1, emptyList(), "promotion lane is disabled"))
+
+        val promotions = tools.promotions(userId) as Map<*, *>
+
+        assertEquals(0, promotions["count"])
+        assertEquals("promotion lane is disabled", promotions["emptyReason"])
+    }
+
+    @Test
     fun importStatusOmitsFingerprints() {
         val batch = ImportBatchEntity(
             id = UUID.randomUUID(),

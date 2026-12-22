@@ -14,6 +14,9 @@ private const val NANOS_PER_MILLI = 1_000_000L
 private const val GENERAL_PERSPECTIVE = "general"
 private const val RECENT_HOURS = 24L
 private const val SINGLE_SOURCE_REASON = "single source"
+private const val LANE_DISABLED_REASON = "promotion lane is disabled"
+private const val NO_CANDIDATES_REASON = "no candidate articles in the last 7 days"
+private const val FILTERED_REASON = "all candidates were filtered out"
 
 data class LaneRow(
     val articleId: String,
@@ -26,7 +29,8 @@ data class LaneRow(
     val highlight: String? = null,
 )
 
-data class LaneResult(val builtAt: Long, val rows: List<LaneRow>)
+/** [emptyReason] explains an empty lane instead of leaving the client to guess. */
+data class LaneResult(val builtAt: Long, val rows: List<LaneRow>, val emptyReason: String? = null)
 
 /**
  * R8 daily promotion lane. Candidates come from interest-topic matches and
@@ -54,14 +58,21 @@ class PromotionLaneService(
     @Synchronized
     fun build(userId: UUID, limit: Int = 20): LaneResult {
         val now = clock.instant()
-        if (!flags.flags().promotionEnabled) return LaneResult(now.toEpochMilli(), emptyList())
+        if (!flags.flags().promotionEnabled) {
+            return LaneResult(now.toEpochMilli(), emptyList(), LANE_DISABLED_REASON)
+        }
         val dayKey = userId.toString() + ":" + now.toString().take(10)
         cache[dayKey]?.let { return it }
         val started = System.nanoTime()
         val since = now.minus(Duration.ofDays(7))
         val candidates = candidates(userId, since)
         val lane = rank(userId, candidates, now, since, limit)
-        val result = LaneResult(now.toEpochMilli(), lane)
+        val emptyReason = if (lane.isEmpty()) {
+            if (candidates.ids.isEmpty()) NO_CANDIDATES_REASON else FILTERED_REASON
+        } else {
+            null
+        }
+        val result = LaneResult(now.toEpochMilli(), lane, emptyReason)
         try {
             actionLog.record(userId, "promotion", lane.size, candidates.ids.size, elapsedMillis(started))
         } catch (_: Exception) {}

@@ -16,9 +16,11 @@ class McpServerArticleTools(
     @McpTool(name = "search_articles", description = "Search articles with the reader's query operators.")
     fun searchArticles(
         @McpToolParam(description = "Query text with the reader's operators.", required = true) q: String,
+        @McpToolParam(description = "Maximum rows (default 10, max 50).", required = false) limit: Int? = null,
+        @McpToolParam(description = "Rows to skip (default 0, max 500).", required = false) offset: Int? = null,
     ): CallToolOutcome {
         val principal = principals.current()
-        return serverResult(mapper, articles.search(principal.userId, q))
+        return serverResult(mapper, articles.search(principal.userId, q, limit, offset))
     }
 
     @McpTool(name = "open_summary", description = "Title, summary and excerpt for one article. No body.")

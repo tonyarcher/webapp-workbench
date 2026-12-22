@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component
 import timesupapi.ai.AiHighlightService
 import timesupapi.articles.ArticleEntity
 import timesupapi.articles.ArticleListQuery
+import timesupapi.articles.ArticleListRow
 import timesupapi.articles.ArticleRepo
 import timesupapi.articles.ArticleScope
 import timesupapi.articles.ArticleSort
@@ -18,6 +19,18 @@ import timesupapi.storage.BodyStore
 import java.util.UUID
 
 private const val SEARCH_LIMIT = 10
+private const val MAX_SEARCH_LIMIT = 50
+private const val MAX_SEARCH_OFFSET = 500
+
+/** Resolved paging window for a search call. */
+internal data class SearchWindow(val start: Int, val size: Int)
+
+/** Clamp a client window: a huge offset must not scan the whole article table. */
+internal fun searchWindow(limit: Int?, offset: Int?): SearchWindow {
+    val size = (limit ?: SEARCH_LIMIT).coerceIn(1, MAX_SEARCH_LIMIT)
+    val start = (offset ?: 0).coerceIn(0, MAX_SEARCH_OFFSET)
+    return SearchWindow(start, size)
+}
 
 @Component
 class McpArticleTools(
@@ -27,7 +40,8 @@ class McpArticleTools(
     private val bodies: BodyStore,
     private val highlights: AiHighlightService,
 ) {
-    fun search(userId: UUID, q: String): Any {
+    fun search(userId: UUID, q: String, limit: Int? = null, offset: Int? = null): Any {
+        val window = searchWindow(limit, offset)
         val spec = DefaultArticleFilter.spec(
             userId,
             ArticleScope.All,
@@ -38,19 +52,21 @@ class McpArticleTools(
             parseSearchQueryText(q),
         )
         val sort = Sort.by("publishedAt").descending().and(Sort.by("id").descending())
-        val rows = listQuery.findAll(spec, PageRequest.of(0, SEARCH_LIMIT, sort))
+        val rows = listQuery.findAll(spec, PageRequest.of(0, window.start + window.size, sort)).drop(window.start)
         return mapOf(
-            "articles" to rows.map { row ->
-                mapOf(
-                    "id" to row.id,
-                    "title" to row.title,
-                    "summary" to row.summary,
-                    "excerpt" to row.excerpt,
-                    "published" to row.publishedAt.toEpochMilli(),
-                )
-            },
+            "limit" to window.size,
+            "offset" to window.start,
+            "articles" to rows.map(::articleRow),
         )
     }
+
+    private fun articleRow(row: ArticleListRow): Map<String, Any?> = mapOf(
+        "id" to row.id,
+        "title" to row.title,
+        "summary" to row.summary,
+        "excerpt" to row.excerpt,
+        "published" to row.publishedAt.toEpochMilli(),
+    )
 
     fun summary(userId: UUID, articleId: String): Any {
         val article = owned(userId, articleId)
