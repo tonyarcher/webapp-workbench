@@ -9,3 +9,8 @@
 # braces 3.0.3 is still in the tree through the test runner and now carries no
 # advisory. If one lands again, add the ignore back with a reason and an
 # expiry.
+
+[[IgnoredVulns]]
+id = "GHSA-hmmp-q352-cg4j"
+reason = "koa is a transitive dev/test-server dependency (@web/dev-server); not shipped to browser or container. No fixed version available."
+ignoreUntil = 2027-01-31
