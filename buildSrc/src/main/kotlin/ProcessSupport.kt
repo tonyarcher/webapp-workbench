@@ -9,13 +9,20 @@ import org.gradle.api.Project
  * git/tbls/tool invocations. Split out of DeploySupport.kt at the 500-line
  * ceiling; behaviour unchanged.
  */
-/** Start and wait for a process; 1 + "timed out" when it outlives the limit. */
+/**
+ * Exit code every process helper reports when the timeout killed the child.
+ * Kept distinct from 1 (a start failure or the child's own failure) so callers
+ * can name a timeout instead of showing an empty generic error.
+ */
+internal const val PROCESS_TIMEOUT_EXIT: Int = -1
+
+/** Start and wait for a process; PROCESS_TIMEOUT_EXIT + "timed out" when it outlives the limit. */
 fun startAndWait(builder: ProcessBuilder, timeoutSeconds: Long): Pair<Process?, Pair<Int, String>?> = try {
     val process = builder.start()
     val units = java.util.concurrent.TimeUnit.SECONDS
     if (timeoutSeconds > 0 && !process.waitFor(timeoutSeconds, units)) {
         process.destroyForcibly()
-        process to (1 to "timed out")
+        process to (PROCESS_TIMEOUT_EXIT to "timed out")
     } else {
         process to null
     }
@@ -42,7 +49,7 @@ fun runInherited(builder: ProcessBuilder, timeoutSeconds: Long): Pair<Int, Strin
     }
     if (timeoutSeconds > 0 && process.isAlive) {
         process.destroyForcibly()
-        return 1 to "timed out"
+        return PROCESS_TIMEOUT_EXIT to "timed out"
     }
     return process.waitFor() to ""
 }
@@ -93,7 +100,7 @@ internal fun runCapture(
     }
     if (!finished) {
         process.destroyForcibly()
-        return ProcResult(-1, stdoutText, stderrText)
+        return ProcResult(PROCESS_TIMEOUT_EXIT, stdoutText, stderrText)
     }
     outThread.join(5000)
     errThread.join(5000)

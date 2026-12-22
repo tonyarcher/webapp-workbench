@@ -129,16 +129,6 @@ fun mcHostEnv(alias: String, endpoint: String, accessKey: String, secretKey: Str
     return mapOf("MC_HOST_$alias" to "$scheme://$accessKey:$secretKey@$host")
 }
 
-/** The store credentials: S3_ACCESS_KEY/S3_SECRET_KEY. */
-private fun storeCredentials(env: Map<String, String>): Pair<String, String> {
-    val access = env["S3_ACCESS_KEY"]?.trim().orEmpty()
-    val secret = env["S3_SECRET_KEY"]?.trim().orEmpty()
-    return access to secret
-}
-
-/** The alias `mc` is given the store under; the name is local to one publish run. */
-private const val MC_ALIAS: String = "workbench"
-
 /** `aws s3 mb` that creates the bucket, adding `--endpoint-url` only when set. */
 fun s3MakeBucketCommand(bucket: String, endpoint: String = ""): List<String> {
     val command = mutableListOf("aws", "s3", "mb", "s3://${bucket.trimEnd('/')}")
@@ -156,71 +146,6 @@ fun mcMakeBucketCommand(alias: String, bucket: String): List<String> =
 /** True when `aws s3 mb` failed only because the bucket already belongs to us. */
 fun alreadyOwnsBucket(output: String): Boolean =
     output.contains("BucketAlreadyOwnedByYou") || output.contains("BucketAlreadyExists")
-
-/**
- * Create the store bucket, then mirror an app's dist/ into it, gated on
- * S3_BUCKET. Before uploading, renders the document's `#app-config` block with
- * the app's API origin and uploads that rendered document over Vite's raw
- * index.html (which ships the same-origin `""` default), so the built dist/
- * stays host-independent. Prefers the AWS CLI and falls back to the `mc` S3
- * client, so a host with either one can publish without the other. The bucket
- * is created here rather than by a compose seeder, so the publish and the
- * store stay on the same credentials and there is no second image to keep in
- * sync.
- */
-fun Project.publishAppAssets(env: Map<String, String>, app: S3App) {
-    val bucket = env["S3_BUCKET"]?.trim().orEmpty()
-    if (bucket.isEmpty()) {
-        println("==> S3 publish skipped (S3_BUCKET not set)")
-        return
-    }
-    val key = s3KeyPrefix(env["S3_PREFIX"].orEmpty(), app.basePath)
-    val endpoint = env["S3_ENDPOINT"]?.trim().orEmpty()
-    val html = file("${app.distDir}/index.html").readText()
-    requireAssetsFitBase(app.id, app.basePath, html)
-    val rendered = renderAppConfig(html, app.apiBase, app.identityBase)
-    val renderedFile = java.io.File.createTempFile("app-config-", ".html").also { it.writeText(rendered) }
-    try {
-        val (mcAccess, mcSecret) = storeCredentials(env)
-        val mcCreds = endpoint.isNotBlank() && mcAccess.isNotBlank() && mcSecret.isNotBlank()
-        when (publishTool(System.getenv("PATH"), System.getProperty("os.name"), mcCreds)) {
-            PublishTool.AWS -> {
-                // `aws s3 mb` is not idempotent; an owned bucket is not an error.
-                val (mbCode, mbOut) = runProcess(s3MakeBucketCommand(bucket, endpoint))
-                if (mbCode != 0 && !alreadyOwnsBucket(mbOut)) {
-                    error("S3 bucket create failed: ${mbOut.trim()}")
-                }
-                val (code, out) = runProcess(s3SyncCommand(bucket, key, app.distDir, endpoint))
-                if (code != 0) error("S3 publish failed: ${out.trim()}")
-                val (cpCode, cpOut) = runProcess(s3CopyCommand(bucket, key, renderedFile.absolutePath, endpoint))
-                if (cpCode != 0) error("S3 document publish failed: ${cpOut.trim()}")
-            }
-
-            PublishTool.MC -> {
-                if (!mcCreds) {
-                    error("mc publish needs S3_ENDPOINT plus S3_ACCESS_KEY/S3_SECRET_KEY")
-                }
-                val hostEnv = mcHostEnv(MC_ALIAS, endpoint, mcAccess, mcSecret)
-                val (mbCode, mbOut) = runProcess(mcMakeBucketCommand(MC_ALIAS, bucket), env = hostEnv)
-                if (mbCode != 0) error("S3 bucket create failed: ${mbOut.trim()}")
-                val (code, out) = runProcess(mcMirrorCommand(MC_ALIAS, bucket, key, app.distDir), env = hostEnv)
-                if (code != 0) error("S3 publish failed: ${out.trim()}")
-                val (cpCode, cpOut) = runProcess(
-                    mcCopyCommand(MC_ALIAS, bucket, key, renderedFile.absolutePath),
-                    env = hostEnv,
-                )
-                if (cpCode != 0) error("S3 document publish failed: ${cpOut.trim()}")
-            }
-
-            PublishTool.NONE ->
-                error("no S3 publish tool on PATH: install the AWS CLI (`aws`) or the `mc` S3 client")
-        }
-    } finally {
-        renderedFile.delete()
-    }
-    val via = if (endpoint.isEmpty()) "" else " (endpoint $endpoint)"
-    println("==> published ${app.distDir} -> s3://$bucket/$key$via")
-}
 
 /**
  * Static apps the S3 asset origin does not serve, even though they ship a

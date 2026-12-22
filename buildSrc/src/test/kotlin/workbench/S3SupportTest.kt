@@ -524,4 +524,16 @@ class S3SupportTest {
     fun storeUpstreamPointsAtTheSeaweedFsS3Port() {
         assertEquals("http://seaweedfs:8333", STORE_UPSTREAM)
     }
+
+    @Test
+    fun s3StepErrorNamesATimeoutInsteadOfAnEmptyFailure() {
+        assertEquals(
+            "S3 bucket create timed out after ${S3_COMMAND_TIMEOUT_SECONDS}s (object store unresponsive)",
+            s3StepError("S3 bucket create", -1, ""),
+        )
+        assertEquals(
+            "S3 publish failed: mc: access denied",
+            s3StepError("S3 publish", 1, "mc: access denied\n"),
+        )
+    }
 }

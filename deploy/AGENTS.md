@@ -132,6 +132,11 @@ unset `S3_BUCKET` fails the deploy rather than falling back.
   assets, so that is the intended exposure — but it is why the identity cannot be
   dropped. The host port is `STORE_HOST_PORT`-overridable because the deploy
   tunnel's store forward claims the same port for a remote deploy.
+- Before setting `S3_ENDPOINT` / `STORE_HOST_PORT` for a local deploy, read the
+  port the store actually published (`docker port deploy-seaweedfs-1`). Port
+  9000 is normally SeaweedFS itself, not a conflict: pointing the endpoint at
+  an unused port makes the publish step fail with a connection refused. Only
+  move the port when another process really holds 9000.
 
 **Asset-origin account rows:** the asset origin is a new browser origin, so each
 app served from it needs an `oauth_redirect_uris` row for its client (the app
@@ -175,6 +180,16 @@ S3Support.schemaDocsToken); the hello page links it as Schemas.
   admin role on the user-web app. Bootstrap the first admin by SQL
   (see deploy/.env.example). Unset (the default) keeps /schemas/ public
   like every other static app.
+
+## Storage maintenance
+
+Docker never garbage-collects, so the daemon's disk grows with every deploy
+(images and build cache). The cleanup job lives in the ops-scripts repo, not
+here: cron/docker/cleanup.py, documented in its cron/docker/README.md. Run it
+when `docker system df` shows large reclaimable space or a deploy hits disk
+pressure. SeaweedFS and Postgres are infrastructure: the store holds only
+republished assets and the databases are small, so reclaim Docker images and
+build cache before touching either.
 
 ## Secrets
 
