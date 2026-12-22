@@ -18,9 +18,9 @@ export default defineConfig({
                 'src/sim/types.ts',
             ],
             thresholds: {
-                lines: 80,
-                functions: 80,
-                branches: 80,
+                lines: 85,
+                functions: 85,
+                branches: 85,
                 statements: 80,
             },
         },

@@ -133,9 +133,11 @@ afterEvaluate {
     // wiring above stays identical everywhere:
     //   extra.set("jacocoExcludes", listOf(".../**", ...))
     //   extra.set("jacocoBranchMinimum", "0.80")   // small CRUD APIs only
+    //   extra.set("jacocoLineMinimum", "0.85")     // when the module measures above it
     val excludes =
         (extra.properties["jacocoExcludes"] as? List<*>)?.map { it.toString() } ?: emptyList()
     val branchMinimum = extra.properties["jacocoBranchMinimum"]?.toString() ?: "0.80"
+    val lineMinimum = extra.properties["jacocoLineMinimum"]?.toString()
 
     fun filteredClassDirectories(dirs: org.gradle.api.file.FileCollection) =
         files(dirs.files.map { dir -> fileTree(dir) { exclude(excludes) } })
@@ -145,6 +147,9 @@ afterEvaluate {
     }
     val lineTask = tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification").get()
     lineTask.classDirectories.setFrom(filteredClassDirectories(lineTask.classDirectories))
+    if (lineMinimum != null) {
+        lineTask.violationRules.rules.single().limits.single().minimum = lineMinimum.toBigDecimal()
+    }
     jacocoBranchCoverageVerification.configure {
         classDirectories.setFrom(lineTask.classDirectories)
         violationRules {

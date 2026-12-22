@@ -16,7 +16,9 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     environment("SPRING_PROFILES_ACTIVE", "dev")
 }
 
+// Branch sits at 81.7%, so only the line floor ratchets.
 extra.set("jacocoBranchMinimum", "0.80")
+extra.set("jacocoLineMinimum", "0.85")
 extra.set(
     "jacocoExcludes",
     listOf(

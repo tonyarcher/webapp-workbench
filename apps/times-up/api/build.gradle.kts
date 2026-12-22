@@ -4,9 +4,9 @@ plugins {
 
 group = "timesupapi"
 
-// Branch floor matches the default 0.80; kept explicit because this module's
-// slice tests and large jacocoExcludes list make a higher floor a coverage chase.
-extra.set("jacocoBranchMinimum", "0.80")
+// Measured 95.8% lines / 90.0% branches; the floor ratchets up, never down.
+extra.set("jacocoBranchMinimum", "0.85")
+extra.set("jacocoLineMinimum", "0.85")
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-cache")

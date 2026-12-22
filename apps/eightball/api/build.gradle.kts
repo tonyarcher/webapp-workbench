@@ -26,7 +26,9 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     }
 }
 
+// Branch sits at 79.2%, so only the line floor ratchets.
 extra.set("jacocoBranchMinimum", "0.80")
+extra.set("jacocoLineMinimum", "0.85")
 extra.set(
     "jacocoExcludes",
     listOf(
