@@ -8,6 +8,7 @@ import timesupapi.feeds.FeedEntity
 import timesupapi.feeds.FeedRepo
 import timesupapi.feeds.FeedSyncEntity
 import timesupapi.feeds.FeedSyncRepo
+import timesupapi.fetch.RobotsBlockedException
 import java.util.Optional
 import java.util.UUID
 import kotlin.test.Test
@@ -92,6 +93,43 @@ class IngestSyncTest {
         assertNull(row.lastError)
         assertEquals("e1", row.etag)
         verify(sync).save(row)
+    }
+
+    @Test
+    fun robotsBlockRecordsPolicyStateOnAWeeklyRecheck() {
+        val row = FeedSyncEntity(feedId = feedId, consecutiveFailures = 2)
+        whenever(sync.findById(feedId)).thenReturn(Optional.of(row))
+        val before = java.time.Instant.now()
+        ingest.saveError(feedId, RobotsBlockedException.MESSAGE)
+        assertTrue(!row.blockedByRobotsAt!!.isBefore(before))
+        assertEquals(2, row.consecutiveFailures)
+        assertTrue(row.nextAttemptAt!!.isAfter(before.plus(java.time.Duration.ofDays(6))))
+    }
+
+    @Test
+    fun robotsBlockKeepsTheOriginalBlockDate() {
+        val first = java.time.Instant.parse("2026-12-01T00:00:00Z")
+        val row = FeedSyncEntity(feedId = feedId, blockedByRobotsAt = first)
+        whenever(sync.findById(feedId)).thenReturn(Optional.of(row))
+        ingest.saveError(feedId, RobotsBlockedException.MESSAGE)
+        assertEquals(first, row.blockedByRobotsAt)
+    }
+
+    @Test
+    fun aNonRobotsFailureClearsTheRobotsBlock() {
+        val row = FeedSyncEntity(feedId = feedId, blockedByRobotsAt = java.time.Instant.now())
+        whenever(sync.findById(feedId)).thenReturn(Optional.of(row))
+        ingest.saveError(feedId, "HTTP 500")
+        assertNull(row.blockedByRobotsAt)
+        assertEquals(1, row.consecutiveFailures)
+    }
+
+    @Test
+    fun successClearsRobotsBlock() {
+        val row = FeedSyncEntity(feedId = feedId, blockedByRobotsAt = java.time.Instant.now())
+        whenever(sync.findById(feedId)).thenReturn(Optional.of(row))
+        ingest.saveOk(feedId, null, null)
+        assertNull(row.blockedByRobotsAt)
     }
 
     @Test

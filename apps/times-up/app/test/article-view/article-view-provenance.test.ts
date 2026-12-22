@@ -91,4 +91,33 @@ describe('article-view provenance pinning', () => {
         expect(text).to.contain('Next attempt');
         wrap.remove();
     });
+
+    it('names a robots block distinctly from a transient failure', () => {
+        const wrap = render(
+            stubHost({
+                sourceInfo: {
+                    feedId: 'feed-1',
+                    connectorId: 'rss',
+                    connectorVersion: '1',
+                    sourceKind: 'rss',
+                    lastRunAt: '2026-12-01T10:00:00Z',
+                    lastError: 'blocked by robots.txt',
+                    nextAttemptAt: '2026-12-08T10:00:00Z',
+                    consecutiveFailures: 4,
+                    blockedByRobotsAt: '2026-12-01T10:00:00Z',
+                    capabilities: {
+                        supportsPush: false,
+                        supportsAuth: false,
+                        supportsIncremental: true,
+                        bestEffort: true,
+                    },
+                },
+            }),
+        );
+        const text = wrap.textContent || '';
+        expect(text).to.contain("Blocked by the site's robots.txt since");
+        expect(text).not.to.contain('consecutive failures');
+        expect(text).not.to.contain('Last error');
+        wrap.remove();
+    });
 });

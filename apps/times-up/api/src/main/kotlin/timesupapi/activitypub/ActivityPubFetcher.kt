@@ -3,6 +3,7 @@ package timesupapi.activitypub
 import timesupapi.fetch.PinnedResponse
 import timesupapi.fetch.PinnedTransport
 import timesupapi.fetch.PublicDnsResolver
+import timesupapi.fetch.RobotsBlockedException
 import timesupapi.fetch.RobotsGate
 import timesupapi.fetch.SocketPinnedTransport
 import timesupapi.fetch.sendPinned
@@ -41,7 +42,7 @@ internal class PinnedActivityPubFetcher(
     override fun getJson(url: String, etag: String?, lastModified: String?): FetchedJson {
         var current = url
         repeat(MAX_FETCH_HOPS) { hop ->
-            if (robots?.beforeRequest(current) == false) throw IllegalStateException("blocked by robots.txt")
+            if (robots?.beforeRequest(current) == false) throw RobotsBlockedException()
             val resp = send(current, apHeaders(etag, lastModified))
             val loc = resp.headers["location"]?.firstOrNull()
             if (resp.status in 300..399 && loc != null) {

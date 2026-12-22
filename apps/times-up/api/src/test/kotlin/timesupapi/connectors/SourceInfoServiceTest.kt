@@ -65,6 +65,21 @@ class SourceInfoServiceTest {
     }
 
     @Test
+    fun reportsRobotsBlockDate() {
+        val feed = FeedEntity(id = fid, sourceKind = "rss")
+        whenever(feeds.findById(fid)).thenReturn(Optional.of(feed))
+        whenever(subs.existsByUserIdAndFeedId(uid, fid)).thenReturn(true)
+        val blocked = Instant.parse("2026-12-01T00:00:00Z")
+        whenever(syncRows.findById(fid)).thenReturn(
+            Optional.of(FeedSyncEntity(feedId = fid, blockedByRobotsAt = blocked)),
+        )
+
+        val info = service.info(uid, fid.toString())
+
+        assertEquals(blocked, info.blockedByRobotsAt)
+    }
+
+    @Test
     fun unknownConnectorFallsBackToBestEffort() {
         val feed = FeedEntity(id = fid, sourceKind = "scrape")
         whenever(feeds.findById(fid)).thenReturn(Optional.of(feed))

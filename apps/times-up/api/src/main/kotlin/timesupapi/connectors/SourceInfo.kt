@@ -11,5 +11,7 @@ data class SourceInfo(
     val lastError: String?,
     val nextAttemptAt: Instant? = null,
     val consecutiveFailures: Int = 0,
+    /** When the site's robots.txt started blocking this feed; null when not blocked. */
+    val blockedByRobotsAt: Instant? = null,
     val capabilities: ConnectorCapabilities,
 )

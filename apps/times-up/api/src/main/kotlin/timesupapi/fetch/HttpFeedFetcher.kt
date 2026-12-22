@@ -54,7 +54,7 @@ class HttpFeedFetcher(
     }
 
     private fun ensureAllowed(url: String) {
-        if (robots?.beforeRequest(url) == false) throw IllegalStateException("blocked by robots.txt")
+        if (robots?.beforeRequest(url) == false) throw RobotsBlockedException()
     }
 
     private fun send(url: String, headers: Map<String, String>): PinnedResponse = try {

@@ -37,6 +37,7 @@ class SourceInfoService(
             lastError = sync?.lastError,
             nextAttemptAt = sync?.nextAttemptAt,
             consecutiveFailures = sync?.consecutiveFailures ?: 0,
+            blockedByRobotsAt = sync?.blockedByRobotsAt,
             capabilities = registry.getOrNull(connectorId)?.capabilities
                 ?: ConnectorCapabilities(bestEffort = true),
         )

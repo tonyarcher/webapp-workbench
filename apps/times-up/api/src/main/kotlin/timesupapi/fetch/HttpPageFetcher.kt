@@ -26,7 +26,7 @@ class HttpPageFetcher(
         // redirect-heavy publishers and pin request threads for minutes.
         val sender = boundedSender(System.nanoTime() + timeoutMs * NANOS_PER_MILLI)
         repeat(MAX_FETCH_HOPS) { hop ->
-            if (robots?.beforeRequest(current) == false) throw IllegalStateException("blocked by robots.txt")
+            if (robots?.beforeRequest(current) == false) throw RobotsBlockedException()
             val resp = sender(current, hop)
             val loc = resp.headers["location"]?.firstOrNull()
             if (resp.status in 300..399 && loc != null) {

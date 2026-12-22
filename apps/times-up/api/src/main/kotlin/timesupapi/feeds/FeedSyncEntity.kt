@@ -27,4 +27,6 @@ class FeedSyncEntity(
     var movedToUrl: String? = null,
     @Column(nullable = false)
     var paused: Boolean = false,
+    @Column(name = "blocked_by_robots_at")
+    var blockedByRobotsAt: Instant? = null,
 )

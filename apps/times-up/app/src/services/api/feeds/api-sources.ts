@@ -165,6 +165,7 @@ export interface SourceInfoResult {
     lastError?: string | null;
     nextAttemptAt?: string | null;
     consecutiveFailures: number;
+    blockedByRobotsAt?: string | null;
     capabilities: ConnectorCapabilitiesResult;
 }
 

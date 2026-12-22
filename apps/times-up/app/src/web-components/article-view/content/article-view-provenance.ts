@@ -61,6 +61,11 @@ function appendSourceInfo(section: HTMLElement, info: SourceInfoResult | null): 
     if (ran) section.appendChild(el('p', 'provenance-empty', `Last fetched ${ran}`));
     const next = formatWhen(info.nextAttemptAt);
     if (next) section.appendChild(el('p', 'provenance-empty', `Next attempt ${next}`));
+    const blocked = formatWhen(info.blockedByRobotsAt);
+    if (blocked) {
+        section.appendChild(el('p', 'provenance-empty', `Blocked by the site's robots.txt since ${blocked}`));
+        return;
+    }
     if (info.consecutiveFailures > 0) {
         section.appendChild(el('p', 'provenance-empty', `${info.consecutiveFailures} consecutive failures`));
     }
