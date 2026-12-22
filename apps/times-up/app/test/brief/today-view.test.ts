@@ -8,6 +8,12 @@ const B1_ARTICLE_ORDER = 4;
 const A2_ARTICLE_ORDER = 9;
 const A1_ARTICLE_ORDER = 5;
 const A1_ARTICLE_READ_COUNT = 3;
+const HOT_TOP = 9;
+const HOT_MID = 2;
+const HOT_LOW = 1;
+const ORDER_TOP = 3;
+const ORDER_MID = 2;
+const ORDER_LOW = 1;
 
 const folderA: Folder = { id: 'fa', title: 'World', createdAt: 1 };
 const folderB: Folder = { id: 'fb', title: 'Tech', createdAt: 2 };
@@ -48,7 +54,7 @@ describe('today sections', () => {
         const articles = [
             article('a1', 'feeda', A1_ARTICLE_ORDER, A1_ARTICLE_READ_COUNT),
             article('a2', 'feeda', A2_ARTICLE_ORDER, 2),
-            article('a3', 'feeda', 1, 1),
+            article('a3', 'feeda', HOT_LOW, ORDER_LOW),
             article('b1', 'feedb', B1_ARTICLE_ORDER, 2),
         ];
         const sections = buildTodaySections(articles, [feedA, feedB], [folderA, folderB], [], 2);
@@ -87,5 +93,44 @@ describe('today sections', () => {
         );
 
         expect(sections.map((s) => s.folder.title)).to.deep.equal(['Tech']);
+    });
+
+    it('puts interesting articles first when interestingFirst is enabled', () => {
+        const hotPlain = article('a1', 'feeda', HOT_TOP, ORDER_TOP);
+        const interesting = {
+            ...article('a2', 'feeda', HOT_MID, ORDER_MID),
+            scores: { worthy: 0.8, interest: 0.9, popularityOutlook: 0.5, readability: 0.7 },
+        };
+        const starred = { ...article('a3', 'feeda', HOT_LOW, ORDER_LOW), starred: true };
+        const sections = buildTodaySections(
+            [hotPlain, interesting, starred],
+            [feedA],
+            [folderA],
+            [],
+            MAX_ARTICLES_PER_SECTION,
+            false,
+            true,
+        );
+
+        expect(sections[0]!.articles.map((a) => a.id)).to.deep.equal(['a2', 'a3', 'a1']);
+    });
+
+    it('keeps hot ordering when interestingFirst is disabled', () => {
+        const hotPlain = article('a1', 'feeda', HOT_TOP, ORDER_TOP);
+        const interesting = {
+            ...article('a2', 'feeda', HOT_MID, ORDER_MID),
+            scores: { worthy: 0.8, interest: 0.9, popularityOutlook: 0.5, readability: 0.7 },
+        };
+        const sections = buildTodaySections(
+            [hotPlain, interesting],
+            [feedA],
+            [folderA],
+            [],
+            MAX_ARTICLES_PER_SECTION,
+            false,
+            false,
+        );
+
+        expect(sections[0]!.articles.map((a) => a.id)).to.deep.equal(['a1', 'a2']);
     });
 });

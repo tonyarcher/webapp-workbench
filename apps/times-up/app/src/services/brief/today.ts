@@ -32,18 +32,34 @@ function bucketArticles(
     return buckets;
 }
 
+function isInterestingArticle(article: Article): boolean {
+    if (article.starred) return true;
+    const interest = article.scores?.interest;
+    return typeof interest === 'number' && interest > 0;
+}
+
 function orderSections(
     folders: Folder[],
     buckets: Map<string, Article[]>,
     excluded: Set<string>,
     perFolder: number,
+    interestingFirst = false,
 ): TodaySection[] {
     const sections: TodaySection[] = [];
     for (const folder of folders) {
         if (excluded.has(folder.id)) continue;
         const bucket = buckets.get(folder.id);
         if (!bucket?.length) continue;
-        const hottest = [...bucket].sort((a, b) => b.hot - a.hot || a.id.localeCompare(b.id)).slice(0, perFolder);
+        const hottest = [...bucket]
+            .sort((a, b) => {
+                if (interestingFirst) {
+                    const ia = isInterestingArticle(a) ? 1 : 0;
+                    const ib = isInterestingArticle(b) ? 1 : 0;
+                    if (ia !== ib) return ib - ia;
+                }
+                return b.hot - a.hot || a.id.localeCompare(b.id);
+            })
+            .slice(0, perFolder);
         sections.push({ folder, articles: hottest });
     }
     return sections;
@@ -56,11 +72,12 @@ export function buildTodaySections(
     excludedFolderIds: string[],
     perFolder: number,
     unreadOnly = false,
+    interestingFirst = false,
 ): TodaySection[] {
     const feedById = new Map(feeds.map((f) => [f.id, f]));
     const excluded = new Set(excludedFolderIds);
     const buckets = bucketArticles(articles, feedById, excluded, unreadOnly);
-    return orderSections(folders, buckets, excluded, perFolder);
+    return orderSections(folders, buckets, excluded, perFolder, interestingFirst);
 }
 
 /** Same visible set as j/k navigation: dedupe a feed shared by folders. */

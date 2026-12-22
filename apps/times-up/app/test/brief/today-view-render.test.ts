@@ -302,6 +302,54 @@ describe('today reading view', function () {
         }
     });
 
+    it('renders a mark-read button per section and posts only that section unread ids', async () => {
+        const stateBodies: unknown[] = [];
+        globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+            const url = String(input);
+            if (url.includes('/library/folders'))
+                return json({ folders: [folder, { id: 'f2', title: 'World', createdAt: 2 }], savedSearches: [] });
+            if (url.includes('/library/feeds'))
+                return json({ feeds: [feed, { ...feed, id: 'feed2', title: 'World Feed', folderIds: ['f2'] }] });
+            if (url.includes('/library/counts')) return json({ counts: {} });
+            if (url.includes('/saved-articles')) return json({ items: [] });
+            if (url.includes('/interests/lane')) return json({ builtAt: 1, rows: [] });
+            if (url.includes('/articles/state')) {
+                stateBodies.push(JSON.parse(String(init?.body ?? '{}')));
+                return json({ ok: true, updated: 1 });
+            }
+            if (url.includes('/articles?')) {
+                return json({
+                    items: [
+                        article,
+                        { ...article, id: 'a2', guid: 'g2', feedId: 'feed2', title: 'World story', read: 0 },
+                        { ...article, id: 'a3', guid: 'g3', feedId: 'feed2', title: 'World read', read: 1 },
+                    ],
+                    nextCursor: null,
+                });
+            }
+            if (url.includes('/excerpt')) return json({ excerpt: '' });
+            return json({});
+        };
+
+        const view = document.createElement('today-view');
+        document.body.appendChild(view);
+        try {
+            await waitFor(() => view.shadowRoot!.querySelectorAll('.today-section').length === 2);
+            const sections = [...view.shadowRoot!.querySelectorAll<HTMLElement>('.today-section')];
+            const techBtn = sections[0]!.querySelector<HTMLButtonElement>('.section-mark-btn');
+            const worldBtn = sections[1]!.querySelector<HTMLButtonElement>('.section-mark-btn');
+            expect(techBtn?.textContent).to.equal('Mark read');
+            expect(techBtn?.disabled).to.equal(false);
+            expect(worldBtn?.disabled).to.equal(false);
+
+            techBtn!.click();
+            await waitFor(() => stateBodies.length > 0);
+            expect(stateBodies[0]).to.deep.equal({ updates: [{ id: 'a1', read: true }] });
+        } finally {
+            view.remove();
+        }
+    });
+
     it('VIEW1: shows empty-day copy when nothing is unread today', async () => {
         globalThis.fetch = async (input: RequestInfo | URL) => {
             const url = String(input);

@@ -19,6 +19,7 @@ export interface TodaySettings {
     perFolder: number;
     unreadOnly: boolean;
     listView: TodayListView;
+    interestingFirst: boolean;
 }
 
 export const DEFAULT_PER_FOLDER = 5;
@@ -35,6 +36,7 @@ export function defaultTodaySettings(): TodaySettings {
         perFolder: DEFAULT_PER_FOLDER,
         unreadOnly: true,
         listView: 'medium',
+        interestingFirst: false,
     };
 }
 
@@ -76,6 +78,7 @@ export function loadTodaySettings(): TodaySettings {
             unreadOnly: true,
             // Readers who never chose another view get the new medium default.
             listView,
+            interestingFirst: typeof parsed.interestingFirst === 'boolean' ? parsed.interestingFirst : false,
         });
     } catch {
         return withBeatPerFolder(defaultTodaySettings());

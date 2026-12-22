@@ -50,7 +50,13 @@ gStorage['localStorage'] = {
 const fresh = loadTodaySettings();
 assert(fresh.listView === 'medium', 'fresh settings start in medium');
 assert(mem.get('times-up:today-medium-migrated') === '1', 'fresh install completes the migration');
-saveTodaySettings({ excludedFolderIds: ['a', 'b'], perFolder: 3, unreadOnly: true, listView: 'cards' });
+saveTodaySettings({
+    excludedFolderIds: ['a', 'b'],
+    perFolder: 3,
+    unreadOnly: true,
+    listView: 'cards',
+    interestingFirst: false,
+});
 const roundTrip = loadTodaySettings();
 assert(roundTrip.excludedFolderIds.join(',') === 'a,b', 'today settings save/load round trip');
 assert(roundTrip.perFolder === TODAY_PER_FOLDER_AMOUNT, 'today settings round trip keeps the amount');
@@ -80,7 +86,7 @@ mem.set('times-up:today-settings', JSON.stringify({ listView: 'nope' }));
 assert(loadTodaySettings().listView === 'medium', 'today settings fall back to medium for an unknown view');
 
 const pruned = pruneTodaySettings(
-    { excludedFolderIds: ['a', 'b'], perFolder: 5, unreadOnly: false, listView: 'detailed' },
+    { excludedFolderIds: ['a', 'b'], perFolder: 5, unreadOnly: false, listView: 'detailed', interestingFirst: false },
     ['a', 'c'],
 );
 assert(pruned.excludedFolderIds.join(',') === 'a', 'today settings prune deleted folder ids');

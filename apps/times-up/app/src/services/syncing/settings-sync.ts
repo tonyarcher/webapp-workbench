@@ -222,6 +222,7 @@ function collectTodaySettings(today: Record<string, unknown>): TodaySettings {
         perFolder,
         unreadOnly: true,
         listView: listView as TodaySettings['listView'],
+        interestingFirst: today['interestingFirst'] === true,
     };
 }
 

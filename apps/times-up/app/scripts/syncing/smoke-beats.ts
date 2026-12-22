@@ -67,7 +67,13 @@ assert(foldersForActiveBeat(folders)[0]?.id === FOLDER_ONE, 'folder filtering ke
 renameBeat(beat.id, RENAMED_BEAT);
 assert(activeBeat()?.name === RENAMED_BEAT, 'renameBeat renames the active beat');
 
-saveTodaySettings({ excludedFolderIds: [], perFolder: TODAY_PER_FOLDER, unreadOnly: true, listView: 'medium' });
+saveTodaySettings({
+    excludedFolderIds: [],
+    perFolder: TODAY_PER_FOLDER,
+    unreadOnly: true,
+    listView: 'medium',
+    interestingFirst: false,
+});
 assert(loadTodaySettings().perFolder === TODAY_PER_FOLDER, 'today settings read the global per-folder value');
 setBeatTodayPerFolder(beat.id, BEAT_TODAY_PER_FOLDER);
 assert(loadTodaySettings().perFolder === BEAT_TODAY_PER_FOLDER, 'the active beat today tuning wins');

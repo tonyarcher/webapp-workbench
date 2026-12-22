@@ -137,6 +137,7 @@ export class TodayView extends HTMLElement {
             this.settings.excludedFolderIds,
             this.settings.perFolder,
             this.settings.unreadOnly,
+            this.settings.interestingFirst,
         );
     }
 
@@ -188,6 +189,14 @@ export class TodayView extends HTMLElement {
         if (!ok || !this.isConnected) return;
         await this.load();
         this.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    private async onMarkSectionRead(section: TodaySection): Promise<void> {
+        const ids = section.articles.filter((a) => a.read === 0).map((a) => a.id);
+        if (!ids.length) return;
+        const ok = await markShownRead(ids);
+        if (!ok || !this.isConnected) return;
+        await this.load();
     }
 
     private paint(): void {
@@ -269,7 +278,17 @@ export class TodayView extends HTMLElement {
 
     private section(section: TodaySection): HTMLElement {
         const out = element('section', 'today-section');
-        out.appendChild(element('h3', 'section-head', section.folder.title));
+        const headRow = element('div', 'section-head-row');
+        headRow.appendChild(element('h3', 'section-head', section.folder.title));
+        const unreadCount = section.articles.filter((a) => a.read === 0).length;
+        const markBtn = element('button', 'section-mark-btn', 'Mark read');
+        markBtn.disabled = unreadCount === 0;
+        markBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            void this.onMarkSectionRead(section);
+        });
+        headRow.appendChild(markBtn);
+        out.appendChild(headRow);
         out.appendChild(buildCoverageBar(section.articles, this.feeds));
         const list = element('div', `section-articles ${this.settings.listView}`);
         for (const article of section.articles) {
