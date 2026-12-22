@@ -9,20 +9,14 @@ const APPROVED_CONFIDENCE = 0.9;
 const UNDO_WINDOW_MS = 600_000;
 const SECONDS_PER_HOUR = 3600;
 const MILLIS_PER_SECOND = 1000;
-const POLL_INTERVAL_MS = 20;
-const DEADLINE_OFFSET_MS = 300000;
+import { waitForCondition } from '../async-wait';
 
 function json(body: unknown): Response {
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + DEADLINE_OFFSET_MS;
-    while (Date.now() < deadline) {
-        if (done()) return;
-        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-    }
-    throw new Error('timed out waiting for sources settings');
+    if (!(await waitForCondition(done))) throw new Error('timed out waiting for sources settings');
 }
 
 describe('sources settings', function () {

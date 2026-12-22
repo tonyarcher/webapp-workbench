@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { clearGameState, loadGameState } from './save-state';
 import { DEFAULT_GAME_SETUP } from './game-types';
@@ -110,14 +110,17 @@ describe('GameStore', () => {
     });
 
     it('watch persist fires after debounce', async () => {
-        const store = new GameStore();
-        store.startGame({ ...DEFAULT_GAME_SETUP, mode: 'watch', simSeed: 2 });
-        store.recordEvent(PAINT);
-        store.recordEvent({ type: 'timeout', team: 'home' });
-        await new Promise((resolve) => {
-            setTimeout(resolve, SETTLE_MS);
-        });
-        await expect(loadGameState()).resolves.toMatchObject({ historyIndex: 2 });
+        vi.useFakeTimers({ toFake: ['setTimeout'] });
+        try {
+            const store = new GameStore();
+            store.startGame({ ...DEFAULT_GAME_SETUP, mode: 'watch', simSeed: 2 });
+            store.recordEvent(PAINT);
+            store.recordEvent({ type: 'timeout', team: 'home' });
+            await vi.advanceTimersByTimeAsync(SETTLE_MS);
+            await expect(loadGameState()).resolves.toMatchObject({ historyIndex: 2 });
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('notifies subscribers', () => {

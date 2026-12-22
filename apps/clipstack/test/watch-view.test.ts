@@ -180,7 +180,7 @@ describe('cs-watch-view', () => {
             view.items = [link('111111')];
             document.body.appendChild(view);
             await settle();
-            await new Promise<void>((resolve) => setTimeout(resolve, FLUSH_MS));
+            await settle();
             expect(view.shadowRoot.querySelector('vsc-scroll-viewport')).to.exist;
             view.remove();
         } finally {

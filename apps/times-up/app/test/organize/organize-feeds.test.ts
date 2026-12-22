@@ -8,20 +8,14 @@ import {
 
 const TOKEN_TTL_SECONDS = 3600;
 const MILLISECONDS_PER_SECOND = 1000;
-const POLL_INTERVAL_MS = 20;
-const TEST_DEADLINE_MS = 300000;
+import { waitForCondition } from '../async-wait';
 
 function json(body: unknown): Response {
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + TEST_DEADLINE_MS;
-    while (Date.now() < deadline) {
-        if (done()) return;
-        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-    }
-    throw new Error('timed out');
+    if (!(await waitForCondition(done))) throw new Error('timed out');
 }
 
 describe('organize feed preview', function () {

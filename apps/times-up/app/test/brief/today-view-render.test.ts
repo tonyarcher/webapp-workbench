@@ -9,8 +9,7 @@ import type { Article, Feed, Folder, SavedArticleSnapshot } from '../../src/pack
 const EXPECTED_SECTION_ARTICLE_COUNT = 3;
 const SECONDS_PER_HOUR = 3600;
 const MILLIS_PER_SECOND = 1000;
-const POLL_INTERVAL_MS = 20;
-const DEADLINE_OFFSET_MS = 1000000;
+import { waitForCondition } from '../async-wait';
 
 const folder: Folder = { id: 'f1', title: 'Tech', createdAt: 1 };
 const feed: Feed = {
@@ -52,12 +51,7 @@ function todayKey(): string {
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + DEADLINE_OFFSET_MS;
-    while (Date.now() < deadline) {
-        if (done()) return;
-        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-    }
-    throw new Error('timed out waiting for Today view');
+    if (!(await waitForCondition(done))) throw new Error('timed out waiting for Today view');
 }
 
 describe('today reading view', function () {

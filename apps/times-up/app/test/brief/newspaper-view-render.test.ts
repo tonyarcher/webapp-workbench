@@ -11,8 +11,7 @@ const EXPECTED_LEAD_EXCERPTS = 2;
 const EXPECTED_RANKED_ROWS = 2;
 const TOKEN_TTL_SECONDS = 3600;
 const MILLISECONDS_PER_SECOND = 1000;
-const POLL_INTERVAL_MS = 20;
-const TEST_DEADLINE_MS = 500000;
+import { waitForCondition } from '../async-wait';
 const EXCERPT_ID_6 = 6;
 const EXCERPT_ID_5 = 5;
 const EXCERPT_ID_4 = 4;
@@ -127,12 +126,7 @@ function stubFetch(
 }
 
 async function waitFor(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + TEST_DEADLINE_MS;
-    while (Date.now() < deadline) {
-        if (done()) return;
-        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-    }
-    throw new Error('timed out waiting for newspaper view');
+    if (!(await waitForCondition(done))) throw new Error('timed out waiting for newspaper view');
 }
 
 describe('newspaper view render', function () {

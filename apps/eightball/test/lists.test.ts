@@ -9,8 +9,6 @@ import { community, post, settle, shadow, shadowAll } from './helpers';
 
 const MAX_RENDER_ATTEMPTS = 20;
 const COMMUNITY_ID = 7;
-const POLL_INTERVAL_MS = 25;
-const RENDER_WAIT_MS = 30;
 const CALLS_AFTER_AUTO_LIMIT = 4;
 const CALLS_AFTER_FORCED_FETCH = 5;
 
@@ -88,7 +86,6 @@ describe('eb-post-list', () => {
         list.nsfwFilter = 'Include';
         document.body.appendChild(list);
         for (let attempt = 0; attempt < MAX_RENDER_ATTEMPTS && !shadow(list, '.list-scroller'); attempt++) {
-            await new Promise<void>((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
             await settle();
         }
 
@@ -158,10 +155,8 @@ describe('eb-community-list', () => {
         list.software = 'lemmy';
         list.nsfwFilter = 'Include';
         document.body.appendChild(list);
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        await new Promise<void>((resolve) => setTimeout(resolve, RENDER_WAIT_MS));
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        await settle();
+        await settle();
 
         expect(shadow(list, '.search-input')?.getAttribute('placeholder')).to.equal('Search communities');
         expect(shadowAll(list, 'eb-community-card').length).to.be.greaterThan(0);

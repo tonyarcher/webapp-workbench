@@ -395,8 +395,7 @@ describe('eb-wire-view', () => {
             document.body.appendChild(view);
             await settle();
             await settle();
-            const RANK_SETTLE_MS = 50;
-            await new Promise<void>((resolve) => setTimeout(resolve, RANK_SETTLE_MS));
+            await settle();
             expect(shadowAll(view, '.wire-card').length).to.be.greaterThan(0);
             view.remove();
         } finally {

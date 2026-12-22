@@ -9,7 +9,6 @@ const UNAVAILABLE_LONG_MS = 150;
 const UNAVAILABLE_MEDIUM_MS = 40;
 const ITEM_ID_3 = 3;
 const ITEM_ID_4 = 4;
-const SETTLE_WAIT_MS = 80;
 
 const PHOTO_MS = VideoAutoAdvance.PHOTO_MS;
 const UNAVAILABLE_MS = VideoAutoAdvance.UNAVAILABLE_MS;
@@ -90,14 +89,16 @@ describe('video auto-advance timers', () => {
         element.addEventListener('playback-ended', () => ended++);
 
         element.handleParsedMessage({ type: 'time', currentTime: 1, duration: 10 });
-        await new Promise<void>((resolve) => setTimeout(resolve, SETTLE_WAIT_MS));
-        expect(ended, 'progress cancels the timer').to.equal(0);
+        await settle();
+        expect(element.auto.unavailableTimer, 'progress cancels the timer').to.equal(null);
+        expect(ended, 'no end emitted after progress').to.equal(0);
 
         element.sawPlaybackProgress = false;
         await settle();
         element.active = false;
-        await new Promise<void>((resolve) => setTimeout(resolve, SETTLE_WAIT_MS));
-        expect(ended, 'deactivation cancels the timer').to.equal(0);
+        await settle();
+        expect(element.auto.unavailableTimer, 'deactivation cancels the timer').to.equal(null);
+        expect(ended, 'no end emitted after deactivation').to.equal(0);
         element.remove();
     });
 });
