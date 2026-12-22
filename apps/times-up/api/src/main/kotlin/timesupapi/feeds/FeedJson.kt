@@ -56,9 +56,10 @@ private fun jsonItem(item: JsonNode, fallback: Long, feedTitle: String, index: I
 
 private fun jsonSummary(item: JsonNode, plain: String?, html: String?): String? {
     val tags = item.path("tags").array().mapNotNull { it.text() }
-    val text = stripHtml(item.textOf("summary") ?: plain ?: html)
+    val clean = stripHtml(item.textOf("summary") ?: plain ?: html)
+    val text = if (isBoilerplateSummary(clean)) null else clean.take(SUMMARY_CHARS).ifEmpty { null }
     return listOfNotNull(
-        text.take(SUMMARY_CHARS).ifEmpty { null },
+        text,
         tags.joinToString(" ") { "#$it" }.ifEmpty { null },
     ).joinToString(" ").ifEmpty { null }
 }
