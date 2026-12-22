@@ -3,6 +3,7 @@ package timesupapi.interests
 import org.springframework.stereotype.Service
 import timesupapi.ai.AiService
 import timesupapi.ai.SummaryLength
+import timesupapi.ai.untrustedBlock
 import java.security.MessageDigest
 import java.time.Clock
 import java.util.UUID
@@ -54,7 +55,9 @@ class ImportanceService(private val ai: AiService, private val flags: InterestFl
         val joined = inp.interests.joinToString(", ")
         val prompt = buildPrompt(joined, inp)
         return try {
-            val raw = ai.summarize(userId, inp.title, prompt, SummaryLength.BRIEF)
+            // The scoring instruction is ours; only the article material is
+            // untrusted, and buildPrompt frames it.
+            val raw = ai.summarize(userId, null, prompt, SummaryLength.BRIEF, frameAsUntrusted = false)
             val score = parseScore(raw)
             val matched = inp.interests.firstOrNull {
                 inp.title.lowercase().contains(it.lowercase()) ||
@@ -90,7 +93,7 @@ class ImportanceService(private val ai: AiService, private val flags: InterestFl
 
     private fun buildPrompt(joined: String, inp: ImportanceInput): String {
         val head = "Rate 0.0-1.0 how much this article matters to these interests: $joined."
-        val body = "Title: ${inp.title}\nExcerpt: ${inp.excerpt.take(400)}"
+        val body = untrustedBlock("Title: ${inp.title}\nExcerpt: ${inp.excerpt.take(400)}")
         return "$head\n$body"
     }
 

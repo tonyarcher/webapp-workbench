@@ -28,10 +28,7 @@ class ProcessSupportTest {
     }
 }
 
-private class FakeProcess(
-    private val exitsOnTimeout: Boolean,
-    output: String,
-) : Process() {
+private class FakeProcess(private val exitsOnTimeout: Boolean, output: String) : Process() {
     var forciblyDestroyed: Boolean = false
         private set
     private val input = ByteArrayInputStream(output.toByteArray())
@@ -42,7 +39,9 @@ private class FakeProcess(
     override fun getErrorStream(): InputStream = InputStream.nullInputStream()
     override fun waitFor(): Int = 0
     override fun exitValue(): Int = exitCode ?: 0
-    override fun destroy() { exitCode = -1 }
+    override fun destroy() {
+        exitCode = -1
+    }
     override fun destroyForcibly(): Process {
         forciblyDestroyed = true
         exitCode = -1

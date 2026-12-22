@@ -17,7 +17,11 @@ import org.gradle.api.Project
 internal const val PROCESS_TIMEOUT_EXIT: Int = -1
 
 /** Start and wait for a process; PROCESS_TIMEOUT_EXIT + "timed out" when it outlives the limit. */
-fun startAndWait(builder: ProcessBuilder, timeoutSeconds: Long = 0, timeoutMillis: Long = 0): Pair<Process?, Pair<Int, String>?> =
+fun startAndWait(
+    builder: ProcessBuilder,
+    timeoutSeconds: Long = 0,
+    timeoutMillis: Long = 0,
+): Pair<Process?, Pair<Int, String>?> =
     startAndWait(timeoutSeconds = timeoutSeconds, timeoutMillis = timeoutMillis) { builder.start() }
 
 internal fun startAndWait(
@@ -102,11 +106,7 @@ fun runCaptured(builder: ProcessBuilder, timeoutSeconds: Long = 0, timeoutMillis
     return runCaptured(timeoutSeconds = timeoutSeconds, timeoutMillis = timeoutMillis) { builder.start() }
 }
 
-internal fun runCaptured(
-    timeoutSeconds: Long = 0,
-    timeoutMillis: Long = 0,
-    start: () -> Process,
-): Pair<Int, String> {
+internal fun runCaptured(timeoutSeconds: Long = 0, timeoutMillis: Long = 0, start: () -> Process): Pair<Int, String> {
     val (process, failure) = startAndWait(timeoutSeconds = timeoutSeconds, timeoutMillis = timeoutMillis, start = start)
     if (failure != null) {
         val (code, reason) = failure
