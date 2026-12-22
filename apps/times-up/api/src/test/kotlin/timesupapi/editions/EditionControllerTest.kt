@@ -4,24 +4,13 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
-import timesupapi.editions.EDITION_FAILED
-import timesupapi.editions.EDITION_READY
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -40,24 +29,7 @@ private const val RICH_BODY = """{"generatedAt":1700000000000,"opinion":{"text":
     {"id":"s2","title":"T2","articleIds":[]}
 ]}"""
 
-@WebMvcTest(EditionController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class EditionControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var service: EditionService
-
-    @MockitoBean
-    lateinit var editions: EditionRepo
-
+class EditionControllerTest : WebSliceTestBase() {
     private val now: Instant = Instant.parse("2026-09-13T12:00:00Z")
 
     private fun auth(uid: UUID) {
@@ -82,7 +54,7 @@ class EditionControllerTest {
         val uid = UUID.randomUUID()
         auth(uid)
         val built = row(EDITION_READY)
-        whenever(service.buildEdition(any(), any(), any())).thenReturn(built)
+        whenever(editionService.buildEdition(any(), any(), any())).thenReturn(built)
 
         mvc.post("/editions/build?windowHours=48") {
             header("X-Api-Version", "1")
@@ -92,26 +64,26 @@ class EditionControllerTest {
             jsonPath("$.id") { value(built.id.toString()) }
             jsonPath("$.status") { value(EDITION_READY) }
         }
-        verify(service).buildEdition(eq(uid), eq(48L), eq(12))
+        verify(editionService).buildEdition(eq(uid), eq(48L), eq(12))
     }
 
     @Test
     fun buildDefaultsTo24Hours() {
         val uid = UUID.randomUUID()
         auth(uid)
-        whenever(service.buildEdition(any(), any(), any())).thenReturn(row(EDITION_READY))
+        whenever(editionService.buildEdition(any(), any(), any())).thenReturn(row(EDITION_READY))
 
         mvc.post("/editions/build") {
             header("X-Api-Version", "1")
             header("Authorization", "Bearer t")
         }.andExpect { status { isOk() } }
-        verify(service).buildEdition(eq(uid), eq(24L), eq(12))
+        verify(editionService).buildEdition(eq(uid), eq(24L), eq(12))
     }
 
     @Test
     fun buildRejectsBadWindow() {
         auth(UUID.randomUUID())
-        whenever(service.buildEdition(any(), any(), any())).thenReturn(row(EDITION_READY))
+        whenever(editionService.buildEdition(any(), any(), any())).thenReturn(row(EDITION_READY))
 
         for (raw in listOf("0", "169", "abc")) {
             val res = mvc.post("/editions/build?windowHours=$raw") {
@@ -126,7 +98,7 @@ class EditionControllerTest {
     @Test
     fun buildRejectsBadSectionCount() {
         auth(UUID.randomUUID())
-        whenever(service.buildEdition(any(), any(), any())).thenReturn(row(EDITION_READY))
+        whenever(editionService.buildEdition(any(), any(), any())).thenReturn(row(EDITION_READY))
 
         for (raw in listOf("0", "13", "abc")) {
             val res = mvc.post("/editions/build?sectionCount=$raw") {
@@ -142,13 +114,13 @@ class EditionControllerTest {
     fun buildAcceptsSectionCount() {
         val uid = UUID.randomUUID()
         auth(uid)
-        whenever(service.buildEdition(any(), any(), any())).thenReturn(row(EDITION_READY))
+        whenever(editionService.buildEdition(any(), any(), any())).thenReturn(row(EDITION_READY))
 
         mvc.post("/editions/build?sectionCount=5") {
             header("X-Api-Version", "1")
             header("Authorization", "Bearer t")
         }.andExpect { status { isOk() } }
-        verify(service).buildEdition(eq(uid), eq(24L), eq(5))
+        verify(editionService).buildEdition(eq(uid), eq(24L), eq(5))
     }
 
     @Test

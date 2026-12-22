@@ -5,32 +5,17 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 import timesupapi.articles.ArticleEntity
-import timesupapi.articles.ArticleRepo
 import timesupapi.feeds.FeedEntity
-import timesupapi.feeds.FeedRepo
-import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
-import timesupapi.storage.BodyStore
-import timesupapi.storage.SnapshotStore
-import timesupapi.webhooks.WebhookFiringService
+import timesupapi.platform.WebSliceTestBase
 import java.time.Instant
 import java.util.Optional
 import java.util.UUID
@@ -42,31 +27,7 @@ private fun boardJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(BoardController::class, BoardEntryController::class, BoardEntryExportController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class BoardControllerTest {
-    @Autowired lateinit var mvc: MockMvc
-
-    @MockitoBean lateinit var decoder: JwtDecoder
-
-    @MockitoBean lateinit var users: UserRepo
-
-    @MockitoBean lateinit var boards: BoardRepo
-
-    @MockitoBean lateinit var entries: BoardEntryRepo
-
-    @MockitoBean lateinit var articles: ArticleRepo
-
-    @MockitoBean lateinit var feeds: FeedRepo
-
-    @MockitoBean lateinit var subs: SubscriptionRepo
-
-    @MockitoBean lateinit var bodyStore: BodyStore
-
-    @MockitoBean lateinit var snapshots: SnapshotStore
-
-    @MockitoBean lateinit var webhooks: WebhookFiringService
-
+class BoardControllerTest : WebSliceTestBase() {
     @BeforeEach
     fun emptySummaries() {
         whenever(entries.findSummariesByBoardIdOrderBySortOrderAscAddedAtAsc(any())).thenReturn(emptyList())

@@ -2,28 +2,18 @@ package timesupapi.ask
 
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
 private fun askJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
@@ -33,20 +23,7 @@ private fun askJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(AskController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class AskControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var service: AskService
+class AskControllerTest : WebSliceTestBase() {
 
     private fun stubAuth(uid: UUID) {
         whenever(decoder.decode(any())).thenReturn(askJwt("u1"))
@@ -56,7 +33,7 @@ class AskControllerTest {
     }
 
     private fun stubAsk(uid: UUID) {
-        whenever(service.ask(any(), any<String>(), any(), isNull(), isNull(), any())).thenReturn(
+        whenever(askService.ask(any(), any<String>(), any(), isNull(), isNull(), any())).thenReturn(
             listOf(AskResult(articleId = "a1", title = "Story", text = "excerpt", score = 0.9)),
         )
     }
@@ -73,7 +50,7 @@ class AskControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"question":"what happened"}"""),
         )
-        verify(service).ask(any(), any(), any(), isNull(), isNull(), any())
+        verify(askService).ask(any(), any(), any(), isNull(), isNull(), any())
         actions.andExpect(status().isOk())
             .andExpect(jsonPath("$.results[0].title").value("Story"))
     }

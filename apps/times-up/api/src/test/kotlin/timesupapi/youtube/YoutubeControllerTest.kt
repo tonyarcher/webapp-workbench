@@ -6,28 +6,13 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.SimpleTransactionStatus
 import timesupapi.feeds.FeedEntity
-import timesupapi.feeds.FeedRepo
-import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.ingest.IngestService
-import timesupapi.ingest.IngestSync
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
-import timesupapi.platform.TransactionConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
 private const val CHANNEL_ID = "UC12345678901234567890ab"
@@ -42,42 +27,7 @@ private val CHANNEL = YoutubeSource(
 )
 private const val FEED_URL = "https://www.youtube.com/feeds/videos.xml?channel_id=$CHANNEL_ID"
 
-@WebMvcTest(YoutubeController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class, TransactionConfig::class)
-class YoutubeControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var resolver: YoutubeResolver
-
-    @MockitoBean
-    lateinit var feeds: FeedRepo
-
-    @MockitoBean
-    lateinit var subs: SubscriptionRepo
-
-    @MockitoBean
-    lateinit var sync: IngestSync
-
-    @MockitoBean
-    lateinit var ingest: IngestService
-
-    @MockitoBean
-    lateinit var transactionManager: PlatformTransactionManager
-
-    @MockitoBean
-    lateinit var policies: timesupapi.policy.SourcePolicyService
-
-    @MockitoBean
-    lateinit var audit: timesupapi.policy.AuditService
-
+class YoutubeControllerTest : WebSliceTestBase() {
     @BeforeEach
     fun stubTransactions() {
         whenever(transactionManager.getTransaction(any())).thenReturn(SimpleTransactionStatus())
@@ -106,7 +56,7 @@ class YoutubeControllerTest {
     @Test
     fun resolveReturnsChannelWithoutWriting() {
         stubAuth()
-        whenever(resolver.resolve("@alicefilms")).thenReturn(CHANNEL)
+        whenever(youtubeResolver.resolve("@alicefilms")).thenReturn(CHANNEL)
         postTo("/sources/youtube/resolve", """{"input":"@alicefilms"}""").andExpect {
             status { isOk() }
             jsonPath("$.kind") { value("channel") }
@@ -120,7 +70,7 @@ class YoutubeControllerTest {
     @Test
     fun followCreatesFeedSubscribesAndIngests() {
         stubAuth()
-        whenever(resolver.resolve("@alicefilms")).thenReturn(CHANNEL)
+        whenever(youtubeResolver.resolve("@alicefilms")).thenReturn(CHANNEL)
         whenever(feeds.findByXmlUrl(FEED_URL)).thenReturn(null)
         whenever(feeds.saveAndFlush(any<FeedEntity>())).thenAnswer {
             val entity: FeedEntity = it.getArgument(0)
@@ -138,7 +88,7 @@ class YoutubeControllerTest {
     @Test
     fun followRaceConvergesOnExistingFeed() {
         stubAuth()
-        whenever(resolver.resolve("@alicefilms")).thenReturn(CHANNEL)
+        whenever(youtubeResolver.resolve("@alicefilms")).thenReturn(CHANNEL)
         val existing = FeedEntity(id = UUID.randomUUID(), xmlUrl = FEED_URL, sourceKind = "youtube")
         whenever(feeds.findByXmlUrl(FEED_URL)).thenReturn(null, existing)
         whenever(feeds.saveAndFlush(any<FeedEntity>())).thenThrow(
@@ -159,6 +109,6 @@ class YoutubeControllerTest {
             contentType = MediaType.APPLICATION_JSON
             content = """{"input":"@alicefilms"}"""
         }.andExpect { status { isUnauthorized() } }
-        verify(resolver, never()).resolve(any())
+        verify(youtubeResolver, never()).resolve(any())
     }
 }

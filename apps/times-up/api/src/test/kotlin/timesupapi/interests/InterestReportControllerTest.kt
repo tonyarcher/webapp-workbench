@@ -5,23 +5,14 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
 import timesupapi.platform.ApiException
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
 private fun reportJwt(): Jwt = Jwt.withTokenValue("tok")
@@ -30,24 +21,7 @@ private fun reportJwt(): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(InterestReportController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class InterestReportControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var reports: InterestReportService
-
-    @MockitoBean
-    lateinit var flags: InterestFlagsService
-
+class InterestReportControllerTest : WebSliceTestBase() {
     @Test
     fun `json and text reports require auth and the api version`() {
         val userId = auth()

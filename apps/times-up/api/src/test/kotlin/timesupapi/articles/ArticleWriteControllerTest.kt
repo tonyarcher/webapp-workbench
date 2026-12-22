@@ -4,22 +4,11 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.interests.SourceRepo
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
 private fun writeJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
@@ -29,29 +18,7 @@ private fun writeJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(ArticleWriteController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class ArticleWriteControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var articles: ArticleRepo
-
-    @MockitoBean
-    lateinit var states: ArticleStateRepo
-
-    @MockitoBean
-    lateinit var subs: SubscriptionRepo
-
-    @MockitoBean
-    lateinit var sources: SourceRepo
+class ArticleWriteControllerTest : WebSliceTestBase() {
 
     private fun stubAuth(uid: UUID) {
         whenever(decoder.decode(any())).thenReturn(writeJwt("u1"))

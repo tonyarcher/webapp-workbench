@@ -3,19 +3,9 @@ import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import timesupapi.ingest.IngestSync
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
 import java.util.UUID
 
 private fun opmlJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
@@ -33,33 +23,7 @@ private fun opmlXml(): String = """<opml version="2.0"><body>""" +
     """<outline type="rss" text="B" xmlUrl="https://b.example/rss"/>""" +
     """</body></opml>"""
 
-@WebMvcTest(OpmlController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class, OpmlImportService::class)
-class OpmlControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var folders: FolderRepo
-
-    @MockitoBean
-    lateinit var feeds: FeedRepo
-
-    @MockitoBean
-    lateinit var memberships: FolderFeedRepo
-
-    @MockitoBean
-    lateinit var sync: IngestSync
-
-    @MockitoBean
-    lateinit var subs: SubscriptionRepo
-
+class OpmlControllerTest : OpmlWebSliceTestBase() {
     private fun stubAuth(uid: UUID) {
         whenever(decoder.decode(any())).thenReturn(opmlJwt("u1"))
         whenever(users.findBySubject("u1")).thenReturn(

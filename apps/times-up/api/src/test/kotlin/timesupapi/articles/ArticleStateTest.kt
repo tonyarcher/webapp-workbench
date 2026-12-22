@@ -2,23 +2,12 @@ package timesupapi.articles
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
 import timesupapi.interests.SourceEntity
-import timesupapi.interests.SourceRepo
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.Optional
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -31,29 +20,7 @@ private fun stateJwt(sub: String): org.springframework.security.oauth2.jwt.Jwt =
         .claim("aud", listOf("times-up"))
         .build()
 
-@WebMvcTest(ArticleWriteController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class ArticleStateTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var articles: ArticleRepo
-
-    @MockitoBean
-    lateinit var states: ArticleStateRepo
-
-    @MockitoBean
-    lateinit var subs: SubscriptionRepo
-
-    @MockitoBean
-    lateinit var sources: SourceRepo
+class ArticleStateTest : WebSliceTestBase() {
 
     private fun auth(uid: UUID) {
         whenever(decoder.decode(any())).thenReturn(stateJwt("u1"))

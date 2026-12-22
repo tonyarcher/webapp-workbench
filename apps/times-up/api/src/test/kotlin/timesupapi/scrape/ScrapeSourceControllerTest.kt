@@ -2,33 +2,15 @@ package timesupapi.scrape
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.SimpleTransactionStatus
-import org.springframework.transaction.support.TransactionTemplate
 import timesupapi.feeds.FeedEntity
-import timesupapi.feeds.FeedRepo
-import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.fetch.PageFetcher
-import timesupapi.ingest.IngestService
-import timesupapi.ingest.IngestSync
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
-import timesupapi.platform.TransactionConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
 private const val PAGE_HTML = """
@@ -36,42 +18,7 @@ private const val PAGE_HTML = """
     <article class="post"><h2><a href="/two">Two</a></h2></article>
 """
 
-@WebMvcTest(ScrapeSourceController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class, TransactionConfig::class)
-class ScrapeSourceControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var feeds: FeedRepo
-
-    @MockitoBean
-    lateinit var subs: SubscriptionRepo
-
-    @MockitoBean
-    lateinit var sync: IngestSync
-
-    @MockitoBean
-    lateinit var ingest: IngestService
-
-    @MockitoBean
-    lateinit var pages: PageFetcher
-
-    @MockitoBean
-    lateinit var transactionManager: PlatformTransactionManager
-
-    @MockitoBean
-    lateinit var policies: timesupapi.policy.SourcePolicyService
-
-    @MockitoBean
-    lateinit var audit: timesupapi.policy.AuditService
-
+class ScrapeSourceControllerTest : WebSliceTestBase() {
     @BeforeEach
     fun stubTransactions() {
         whenever(transactionManager.getTransaction(any())).thenReturn(SimpleTransactionStatus())
@@ -187,7 +134,7 @@ class ScrapeSourceControllerTest {
         }
         verify(feeds, org.mockito.kotlin.never()).save(any())
         verify(subs, org.mockito.kotlin.never()).save(any())
-        verify(sync, org.mockito.kotlin.never()).ensureRow(any())
+        verify(ingestSync, org.mockito.kotlin.never()).ensureRow(any())
     }
 
     @Test

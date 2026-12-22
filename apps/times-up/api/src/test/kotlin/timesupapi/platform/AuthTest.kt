@@ -4,35 +4,16 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
-import timesupapi.articles.ArticleRepo
-import timesupapi.boards.SavedSearchRepo
-import timesupapi.feeds.FeedController
-import timesupapi.feeds.FeedDeleteController
 import timesupapi.feeds.FeedEntity
-import timesupapi.feeds.FeedRepo
-import timesupapi.feeds.FeedSyncRepo
-import timesupapi.feeds.FolderFeedRepo
-import timesupapi.feeds.FolderRepo
-import timesupapi.feeds.LibraryController
 import timesupapi.feeds.LibraryJson
-import timesupapi.feeds.LibraryService
-import timesupapi.feeds.MembershipService
 import timesupapi.feeds.SubscriptionEntity
-import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
 import java.util.Optional
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -45,42 +26,7 @@ private fun jwt(sub: String, name: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(LibraryController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class AuthTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var folders: FolderRepo
-
-    @MockitoBean
-    lateinit var feeds: FeedRepo
-
-    @MockitoBean
-    lateinit var memberships: FolderFeedRepo
-
-    @MockitoBean
-    lateinit var sync: FeedSyncRepo
-
-    @MockitoBean
-    lateinit var articles: ArticleRepo
-
-    @MockitoBean
-    lateinit var subs: SubscriptionRepo
-
-    @MockitoBean
-    lateinit var savedSearches: SavedSearchRepo
-
-    @MockitoBean
-    lateinit var service: LibraryService
-
+class AuthTest : WebSliceTestBase() {
     @Test
     fun libraryWithoutTokenIs401() {
         val result = mvc.get("/library") {
@@ -106,7 +52,7 @@ class AuthTest {
         whenever(users.findBySubject("idp-1")).thenReturn(null)
         val saved = UserEntity(id = UUID.randomUUID(), label = "identity", subject = "idp-1", username = "alice")
         whenever(users.save(any<UserEntity>())).thenReturn(saved)
-        whenever(service.library(any())).thenReturn(LibraryJson(emptyList(), emptyList()))
+        whenever(libraryService.library(any())).thenReturn(LibraryJson(emptyList(), emptyList()))
 
         val result = mvc.get("/library") {
             header("X-Api-Version", "1")
@@ -132,7 +78,7 @@ class AuthTest {
         )
         whenever(decoder.decode(any())).thenReturn(jwt("idp-2", "bob"))
         whenever(users.findBySubject("idp-2")).thenReturn(existing)
-        whenever(service.library(any())).thenReturn(LibraryJson(emptyList(), emptyList()))
+        whenever(libraryService.library(any())).thenReturn(LibraryJson(emptyList(), emptyList()))
 
         val result = mvc.get("/library") {
             header("X-Api-Version", "1")
@@ -154,7 +100,7 @@ class AuthTest {
         whenever(decoder.decode(any())).thenReturn(jwt("idp-3", "carol"))
         whenever(users.findBySubject("idp-3")).thenReturn(existing)
         whenever(users.save(any<UserEntity>())).thenAnswer { it.getArgument<UserEntity>(0) }
-        whenever(service.library(any())).thenReturn(LibraryJson(emptyList(), emptyList()))
+        whenever(libraryService.library(any())).thenReturn(LibraryJson(emptyList(), emptyList()))
         val oldSeen = existing.lastSeenAt!!
 
         val result = mvc.get("/library") {
@@ -169,51 +115,7 @@ class AuthTest {
     }
 }
 
-@WebMvcTest(FeedController::class, FeedDeleteController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class SharedPoolTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var feeds: FeedRepo
-
-    @MockitoBean
-    lateinit var folders: FolderRepo
-
-    @MockitoBean
-    lateinit var memberships: FolderFeedRepo
-
-    @MockitoBean
-    lateinit var sync: timesupapi.ingest.IngestSync
-
-    @MockitoBean
-    lateinit var poller: timesupapi.poller.FeedPoller
-
-    @MockitoBean
-    lateinit var articleRepo: ArticleRepo
-
-    @MockitoBean
-    lateinit var syncRows: FeedSyncRepo
-
-    @MockitoBean
-    lateinit var subs: SubscriptionRepo
-
-    @MockitoBean
-    lateinit var membershipService: MembershipService
-
-    @MockitoBean
-    lateinit var policies: timesupapi.policy.SourcePolicyService
-
-    @MockitoBean
-    lateinit var audit: timesupapi.policy.AuditService
-
+class SharedPoolTest : WebSliceTestBase() {
     private fun asUser(sub: String, id: UUID) {
         whenever(decoder.decode(any())).thenReturn(jwt(sub, sub))
         whenever(users.findBySubject(sub)).thenReturn(UserEntity(id = id, subject = sub))
@@ -232,8 +134,8 @@ class SharedPoolTest {
             subscribed.add(entity.userId to entity.feedId)
             entity
         }
-        whenever(articleRepo.countUnread(any(), any())).thenReturn(0L)
-        whenever(syncRows.findById(feedId)).thenReturn(Optional.empty())
+        whenever(articles.countUnread(any(), any())).thenReturn(0L)
+        whenever(feedSyncRepo.findById(feedId)).thenReturn(Optional.empty())
         whenever(membershipService.ownedFolderIds(any(), any())).thenReturn(emptyList())
     }
 
@@ -365,8 +267,8 @@ class SharedPoolTest {
             e
         }
         whenever(subs.existsByUserIdAndFeedId(any(), any())).thenReturn(false, true)
-        whenever(articleRepo.countUnread(any(), any())).thenReturn(0L)
-        whenever(syncRows.findById(feedId)).thenReturn(Optional.empty())
+        whenever(articles.countUnread(any(), any())).thenReturn(0L)
+        whenever(feedSyncRepo.findById(feedId)).thenReturn(Optional.empty())
         whenever(membershipService.ownedFolderIds(any(), any())).thenReturn(emptyList())
         whenever(feeds.findById(feedId)).thenReturn(
             Optional.of(FeedEntity(id = feedId, xmlUrl = "https://new.example/rss", title = "new.example")),

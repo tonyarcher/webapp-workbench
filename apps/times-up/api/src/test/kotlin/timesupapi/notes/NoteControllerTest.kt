@@ -6,24 +6,14 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.data.domain.Pageable
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
-import timesupapi.articles.ArticleRepo
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -36,19 +26,7 @@ private fun noteJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(NoteController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class NoteControllerTest {
-    @Autowired lateinit var mvc: MockMvc
-
-    @MockitoBean lateinit var decoder: JwtDecoder
-
-    @MockitoBean lateinit var users: UserRepo
-
-    @MockitoBean lateinit var notes: UserNoteRepo
-
-    @MockitoBean lateinit var articles: ArticleRepo
-
+class NoteControllerTest : WebSliceTestBase() {
     private val uid = UUID.randomUUID()
 
     private fun auth() {

@@ -6,22 +6,13 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import timesupapi.articles.ArticleListRow
 import timesupapi.articles.ArticleScoreEntity
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -33,21 +24,7 @@ private fun frontJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(FrontPageController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class FrontPageControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var frontPage: FrontPageService
-
+class FrontPageControllerTest : WebSliceTestBase() {
     private fun auth(uid: UUID) {
         whenever(decoder.decode(any())).thenReturn(frontJwt("u1"))
         whenever(users.findBySubject("u1")).thenReturn(UserEntity(id = uid, subject = "u1"))

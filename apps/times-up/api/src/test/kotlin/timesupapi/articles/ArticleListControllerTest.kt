@@ -2,23 +2,11 @@ package timesupapi.articles
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
-import timesupapi.clusters.TopicClusterMemberRepo
-import timesupapi.clusters.TopicClusterRepo
-import timesupapi.feeds.AffinityRepo
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 import kotlin.test.assertEquals
 
@@ -29,38 +17,7 @@ private fun listJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(ArticleListController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class ArticleListControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var listQuery: ArticleListQuery
-
-    @MockitoBean
-    lateinit var states: ArticleStateRepo
-
-    @MockitoBean
-    lateinit var scores: ArticleScoreRepo
-
-    @MockitoBean
-    lateinit var affinity: AffinityRepo
-
-    @MockitoBean
-    lateinit var clusterMembers: TopicClusterMemberRepo
-
-    @MockitoBean
-    lateinit var clusters: TopicClusterRepo
-
-    @MockitoBean
-    lateinit var searchMetrics: SearchMetricsRecorder
+class ArticleListControllerTest : WebSliceTestBase() {
 
     private fun auth(uid: UUID) {
         whenever(decoder.decode(any())).thenReturn(listJwt("u1"))

@@ -5,30 +5,16 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import timesupapi.articles.ArticleEntity
-import timesupapi.articles.ArticleRepo
 import timesupapi.feeds.FeedEntity
-import timesupapi.feeds.FeedRepo
-import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
-import timesupapi.storage.BodyStore
-import timesupapi.storage.SnapshotStore
+import timesupapi.platform.WebSliceTestBase
 import java.time.Instant
 import java.util.Optional
 import java.util.UUID
@@ -42,36 +28,7 @@ private fun savedJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(SavedArticleController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class SavedArticleControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var saved: SavedArticleRepo
-
-    @MockitoBean
-    lateinit var articles: ArticleRepo
-
-    @MockitoBean
-    lateinit var feeds: FeedRepo
-
-    @MockitoBean
-    lateinit var subs: SubscriptionRepo
-
-    @MockitoBean
-    lateinit var bodyStore: BodyStore
-
-    @MockitoBean
-    lateinit var snapshots: SnapshotStore
-
+class SavedArticleControllerTest : WebSliceTestBase() {
     @BeforeEach
     fun emptySummaries() {
         whenever(saved.findSummariesByUserIdOrderBySavedAtDesc(any())).thenReturn(emptyList())

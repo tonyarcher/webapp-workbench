@@ -5,27 +5,15 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import timesupapi.articles.ArticleEntity
-import timesupapi.articles.ArticleRepo
-import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
 import timesupapi.platform.ApiException
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
-import timesupapi.storage.BodyStore
+import timesupapi.platform.WebSliceTestBase
 import java.util.Optional
 import java.util.UUID
 
@@ -36,33 +24,7 @@ private fun aiJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(AiController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class AiControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var ai: AiService
-
-    @MockitoBean
-    lateinit var articles: ArticleRepo
-
-    @MockitoBean
-    lateinit var subs: SubscriptionRepo
-
-    @MockitoBean
-    lateinit var highlights: AiHighlightService
-
-    @MockitoBean
-    lateinit var bodyStore: BodyStore
-
+class AiControllerTest : WebSliceTestBase() {
     private fun stubAuth() {
         whenever(decoder.decode(any())).thenReturn(aiJwt("u1"))
         whenever(users.findBySubject("u1")).thenReturn(

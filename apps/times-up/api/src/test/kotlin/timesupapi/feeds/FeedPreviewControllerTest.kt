@@ -3,31 +3,13 @@ package timesupapi.feeds
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
-@WebMvcTest(FeedPreviewController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class FeedPreviewControllerTest {
-    @Autowired lateinit var mvc: MockMvc
-
-    @MockitoBean lateinit var decoder: JwtDecoder
-
-    @MockitoBean lateinit var users: UserRepo
-
-    @MockitoBean lateinit var service: FeedPreviewService
-
+class FeedPreviewControllerTest : WebSliceTestBase() {
     private fun stubAuth() {
         whenever(decoder.decode(any())).thenReturn(
             Jwt.withTokenValue(
@@ -51,7 +33,7 @@ class FeedPreviewControllerTest {
             averageIntervalHours = 24,
             recentItems = listOf(FeedPreviewItem("Hello", 1_700_000_000_000L, "https://example.com/1")),
         )
-        whenever(service.preview("https://example.com/feed")).thenReturn(preview)
+        whenever(feedPreviewService.preview("https://example.com/feed")).thenReturn(preview)
         mvc.post("/feeds/preview") {
             header("X-Api-Version", "1")
             header("Authorization", "Bearer good")

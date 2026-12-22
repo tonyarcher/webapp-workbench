@@ -4,25 +4,14 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
 private fun hooksJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
@@ -32,21 +21,7 @@ private fun hooksJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(WebhooksController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class WebhooksControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var service: WebhooksService
-
+class WebhooksControllerTest : WebSliceTestBase() {
     private val uid: UUID = UUID.randomUUID()
     private val hookId: UUID = UUID.randomUUID()
 
@@ -69,7 +44,7 @@ class WebhooksControllerTest {
     @Test
     fun listReturnsHooks() {
         stubAuth()
-        whenever(service.list(uid)).thenReturn(listOf(hookJson()))
+        whenever(webhooksService.list(uid)).thenReturn(listOf(hookJson()))
         mvc.get("/webhooks") {
             header("X-Api-Version", "1")
             header("Authorization", "Bearer good")
@@ -82,7 +57,7 @@ class WebhooksControllerTest {
     @Test
     fun createReturnsSecretOnce() {
         stubAuth()
-        whenever(service.create(eq(uid), any())).thenReturn(WebhookCreatedJson(hookJson(), "sekret"))
+        whenever(webhooksService.create(eq(uid), any())).thenReturn(WebhookCreatedJson(hookJson(), "sekret"))
         mvc.post("/webhooks") {
             header("X-Api-Version", "1")
             header("Authorization", "Bearer good")
@@ -97,7 +72,7 @@ class WebhooksControllerTest {
     @Test
     fun updateReturnsHook() {
         stubAuth()
-        whenever(service.update(eq(uid), eq(hookId), any())).thenReturn(hookJson())
+        whenever(webhooksService.update(eq(uid), eq(hookId), any())).thenReturn(hookJson())
         mvc.patch("/webhooks/$hookId") {
             header("X-Api-Version", "1")
             header("Authorization", "Bearer good")
@@ -112,7 +87,7 @@ class WebhooksControllerTest {
     @Test
     fun deliveriesAndDeleteRoutes() {
         stubAuth()
-        whenever(service.deliveryLog(uid, hookId)).thenReturn(emptyList())
+        whenever(webhooksService.deliveryLog(uid, hookId)).thenReturn(emptyList())
         mvc.get("/webhooks/$hookId/deliveries") {
             header("X-Api-Version", "1")
             header("Authorization", "Bearer good")

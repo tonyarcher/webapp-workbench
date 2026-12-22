@@ -3,18 +3,10 @@ package timesupapi.fetch
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 
 private fun proxyJwt(): Jwt = Jwt.withTokenValue("tok")
     .header("alg", "RS256")
@@ -22,17 +14,7 @@ private fun proxyJwt(): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(ImageProxyController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class ImageProxyControllerTest {
-    @Autowired lateinit var mvc: MockMvc
-
-    @MockitoBean lateinit var decoder: JwtDecoder
-
-    @MockitoBean lateinit var images: ImageProxyService
-
-    @MockitoBean lateinit var users: timesupapi.feeds.UserRepo
-
+class ImageProxyControllerTest : WebSliceTestBase() {
     private fun auth() {
         whenever(decoder.decode(any())).thenReturn(proxyJwt())
         whenever(users.findBySubject("u1")).thenReturn(

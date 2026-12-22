@@ -4,20 +4,10 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import timesupapi.ingest.IngestSync
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
-import timesupapi.poller.FeedPoller
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -29,27 +19,7 @@ private fun syncJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(SyncController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class SyncControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var subs: SubscriptionRepo
-
-    @MockitoBean
-    lateinit var sync: IngestSync
-
-    @MockitoBean
-    lateinit var poller: FeedPoller
-
+class SyncControllerTest : WebSliceTestBase() {
     private fun asUser(sub: String, id: UUID, feeds: List<UUID>) {
         whenever(decoder.decode(any())).thenReturn(syncJwt(sub))
         whenever(users.findBySubject(sub)).thenReturn(UserEntity(id = id, subject = sub))

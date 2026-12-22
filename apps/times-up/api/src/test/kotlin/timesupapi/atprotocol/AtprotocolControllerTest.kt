@@ -6,28 +6,13 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.SimpleTransactionStatus
 import timesupapi.feeds.FeedEntity
-import timesupapi.feeds.FeedRepo
-import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.ingest.IngestService
-import timesupapi.ingest.IngestSync
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
-import timesupapi.platform.TransactionConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
 private val ACTOR = AtprotocolActor(
@@ -38,42 +23,7 @@ private val ACTOR = AtprotocolActor(
     avatarUrl = "https://cdn.bsky.app/avatar.jpg",
 )
 
-@WebMvcTest(AtprotocolController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class, TransactionConfig::class)
-class AtprotocolControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var resolver: AtprotocolResolver
-
-    @MockitoBean
-    lateinit var feeds: FeedRepo
-
-    @MockitoBean
-    lateinit var subs: SubscriptionRepo
-
-    @MockitoBean
-    lateinit var sync: IngestSync
-
-    @MockitoBean
-    lateinit var ingest: IngestService
-
-    @MockitoBean
-    lateinit var transactionManager: PlatformTransactionManager
-
-    @MockitoBean
-    lateinit var policies: timesupapi.policy.SourcePolicyService
-
-    @MockitoBean
-    lateinit var audit: timesupapi.policy.AuditService
-
+class AtprotocolControllerTest : WebSliceTestBase() {
     @BeforeEach
     fun stubTransactions() {
         whenever(transactionManager.getTransaction(any())).thenReturn(SimpleTransactionStatus())
@@ -102,7 +52,7 @@ class AtprotocolControllerTest {
     @Test
     fun resolveReturnsActorWithoutWriting() {
         stubAuth()
-        whenever(resolver.resolve("@alice.bsky.social")).thenReturn(ACTOR)
+        whenever(atprotocolResolver.resolve("@alice.bsky.social")).thenReturn(ACTOR)
         postTo("/sources/atprotocol/resolve", """{"handle":"@alice.bsky.social"}""").andExpect {
             status { isOk() }
             jsonPath("$.did") { value("did:plc:alice123") }
@@ -115,7 +65,7 @@ class AtprotocolControllerTest {
     @Test
     fun followCreatesFeedSubscribesAndIngests() {
         stubAuth()
-        whenever(resolver.resolve("@alice.bsky.social")).thenReturn(ACTOR)
+        whenever(atprotocolResolver.resolve("@alice.bsky.social")).thenReturn(ACTOR)
         whenever(feeds.findByXmlUrl("at://did:plc:alice123")).thenReturn(null)
         whenever(feeds.saveAndFlush(any<FeedEntity>())).thenAnswer {
             val entity: FeedEntity = it.getArgument(0)
@@ -133,7 +83,7 @@ class AtprotocolControllerTest {
     @Test
     fun followRaceConvergesOnExistingFeed() {
         stubAuth()
-        whenever(resolver.resolve("@alice.bsky.social")).thenReturn(ACTOR)
+        whenever(atprotocolResolver.resolve("@alice.bsky.social")).thenReturn(ACTOR)
         val existing = FeedEntity(id = UUID.randomUUID(), xmlUrl = "at://did:plc:alice123", sourceKind = "atprotocol")
         whenever(feeds.findByXmlUrl("at://did:plc:alice123")).thenReturn(null, existing)
         whenever(feeds.saveAndFlush(any<FeedEntity>())).thenThrow(
@@ -150,7 +100,7 @@ class AtprotocolControllerTest {
     @Test
     fun followReusesExistingFeed() {
         stubAuth()
-        whenever(resolver.resolve("@alice.bsky.social")).thenReturn(ACTOR)
+        whenever(atprotocolResolver.resolve("@alice.bsky.social")).thenReturn(ACTOR)
         val existing = FeedEntity(id = UUID.randomUUID(), xmlUrl = "at://did:plc:alice123", sourceKind = "atprotocol")
         whenever(feeds.findByXmlUrl("at://did:plc:alice123")).thenReturn(existing)
         whenever(subs.existsByUserIdAndFeedId(any(), any())).thenReturn(true)
@@ -168,6 +118,6 @@ class AtprotocolControllerTest {
             contentType = MediaType.APPLICATION_JSON
             content = """{"handle":"@alice.bsky.social"}"""
         }.andExpect { status { isUnauthorized() } }
-        verify(resolver, never()).resolve(any())
+        verify(atprotocolResolver, never()).resolve(any())
     }
 }

@@ -2,39 +2,14 @@ package timesupapi.feeds
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.put
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
 /** Folder rename is a write on an owned row: validate, scope, then save. */
-@WebMvcTest(LibraryController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class FolderRenameControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var folders: FolderRepo
-
-    @MockitoBean
-    lateinit var service: LibraryService
-
+class FolderRenameControllerTest : WebSliceTestBase() {
     private val uid = UUID.randomUUID()
 
     private fun stubAuth() {

@@ -6,30 +6,15 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.SimpleTransactionStatus
 import timesupapi.feeds.FeedEntity
-import timesupapi.feeds.FeedRepo
-import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.ingest.IngestService
-import timesupapi.ingest.IngestSync
 import timesupapi.platform.ApiException
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
-import timesupapi.platform.TransactionConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
 private val SUB = RedditSource(
@@ -41,42 +26,7 @@ private val SUB = RedditSource(
 )
 private const val LISTING_URL = "https://www.reddit.com/r/programming/hot.json?raw_json=1"
 
-@WebMvcTest(RedditController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class, TransactionConfig::class)
-class RedditControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var resolver: RedditResolver
-
-    @MockitoBean
-    lateinit var feeds: FeedRepo
-
-    @MockitoBean
-    lateinit var subs: SubscriptionRepo
-
-    @MockitoBean
-    lateinit var sync: IngestSync
-
-    @MockitoBean
-    lateinit var ingest: IngestService
-
-    @MockitoBean
-    lateinit var transactionManager: PlatformTransactionManager
-
-    @MockitoBean
-    lateinit var policies: timesupapi.policy.SourcePolicyService
-
-    @MockitoBean
-    lateinit var audit: timesupapi.policy.AuditService
-
+class RedditControllerTest : WebSliceTestBase() {
     @BeforeEach
     fun stubTransactions() {
         whenever(transactionManager.getTransaction(any())).thenReturn(SimpleTransactionStatus())
@@ -105,7 +55,7 @@ class RedditControllerTest {
     @Test
     fun resolveReturnsSourceWithoutWriting() {
         stubAuth()
-        whenever(resolver.resolve("r/programming")).thenReturn(SUB)
+        whenever(redditResolver.resolve("r/programming")).thenReturn(SUB)
         postTo("/sources/reddit/resolve", """{"input":"r/programming"}""").andExpect {
             status { isOk() }
             jsonPath("$.kind") { value("subreddit") }
@@ -118,7 +68,9 @@ class RedditControllerTest {
     @Test
     fun resolveWithoutCredentialsIsServiceUnavailable() {
         stubAuth()
-        whenever(resolver.resolve(any())).thenThrow(ApiException(HttpStatus.SERVICE_UNAVAILABLE, REDDIT_NOT_CONFIGURED))
+        whenever(
+            redditResolver.resolve(any()),
+        ).thenThrow(ApiException(HttpStatus.SERVICE_UNAVAILABLE, REDDIT_NOT_CONFIGURED))
         postTo("/sources/reddit/resolve", """{"input":"r/programming"}""").andExpect {
             status { isServiceUnavailable() }
         }
@@ -127,7 +79,7 @@ class RedditControllerTest {
     @Test
     fun followCreatesFeedSubscribesAndIngests() {
         stubAuth()
-        whenever(resolver.resolve("r/programming")).thenReturn(SUB)
+        whenever(redditResolver.resolve("r/programming")).thenReturn(SUB)
         whenever(feeds.findByXmlUrl(LISTING_URL)).thenReturn(null)
         whenever(feeds.saveAndFlush(any<FeedEntity>())).thenAnswer {
             val entity: FeedEntity = it.getArgument(0)
@@ -145,7 +97,9 @@ class RedditControllerTest {
     @Test
     fun followWithoutCredentialsStillCreatesFeed() {
         stubAuth()
-        whenever(resolver.resolve(any())).thenThrow(ApiException(HttpStatus.SERVICE_UNAVAILABLE, REDDIT_NOT_CONFIGURED))
+        whenever(
+            redditResolver.resolve(any()),
+        ).thenThrow(ApiException(HttpStatus.SERVICE_UNAVAILABLE, REDDIT_NOT_CONFIGURED))
         whenever(feeds.findByXmlUrl(LISTING_URL)).thenReturn(null)
         whenever(feeds.saveAndFlush(any<FeedEntity>())).thenAnswer {
             val entity: FeedEntity = it.getArgument(0)
@@ -162,7 +116,7 @@ class RedditControllerTest {
     @Test
     fun followRaceConvergesOnExistingFeed() {
         stubAuth()
-        whenever(resolver.resolve("r/programming")).thenReturn(SUB)
+        whenever(redditResolver.resolve("r/programming")).thenReturn(SUB)
         val existing = FeedEntity(id = UUID.randomUUID(), xmlUrl = LISTING_URL, sourceKind = "reddit")
         whenever(feeds.findByXmlUrl(LISTING_URL)).thenReturn(null, existing)
         whenever(feeds.saveAndFlush(any<FeedEntity>())).thenThrow(
@@ -183,6 +137,6 @@ class RedditControllerTest {
             contentType = MediaType.APPLICATION_JSON
             content = """{"input":"r/programming"}"""
         }.andExpect { status { isUnauthorized() } }
-        verify(resolver, never()).resolve(any())
+        verify(redditResolver, never()).resolve(any())
     }
 }

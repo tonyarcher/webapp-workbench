@@ -3,24 +3,14 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
-import timesupapi.boards.SavedSearchController
 import timesupapi.boards.SavedSearchEntity
-import timesupapi.boards.SavedSearchRepo
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
 private fun libJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
@@ -30,27 +20,7 @@ private fun libJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(LibraryController::class, SavedSearchController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class LibraryControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var folders: FolderRepo
-
-    @MockitoBean
-    lateinit var savedSearches: SavedSearchRepo
-
-    @MockitoBean
-    lateinit var service: LibraryService
-
+class LibraryControllerTest : WebSliceTestBase() {
     private fun stubAuth(uid: UUID) {
         whenever(decoder.decode(any())).thenReturn(libJwt("u1"))
         whenever(users.findBySubject("u1")).thenReturn(
@@ -77,7 +47,7 @@ class LibraryControllerTest {
         val uid = UUID.randomUUID()
         val feedA = UUID.randomUUID()
         stubAuth(uid)
-        whenever(service.library(uid)).thenReturn(
+        whenever(libraryService.library(uid)).thenReturn(
             LibraryJson(listOf(folderJson(UUID.randomUUID())), listOf(feedJson(feedA, "https://a.example/rss"))),
         )
 
@@ -94,8 +64,8 @@ class LibraryControllerTest {
     fun foldersEndpointReturnsFoldersAlone() {
         val uid = UUID.randomUUID()
         stubAuth(uid)
-        whenever(service.folders(uid)).thenReturn(listOf(folderJson(UUID.randomUUID())))
-        whenever(service.savedSearches(uid)).thenReturn(emptyList())
+        whenever(libraryService.folders(uid)).thenReturn(listOf(folderJson(UUID.randomUUID())))
+        whenever(libraryService.savedSearches(uid)).thenReturn(emptyList())
 
         mvc.get("/library/folders") {
             header("X-Api-Version", "1")
@@ -111,7 +81,7 @@ class LibraryControllerTest {
     fun feedsEndpointReturnsNamesAlone() {
         val uid = UUID.randomUUID()
         stubAuth(uid)
-        whenever(service.feeds(uid)).thenReturn(listOf(feedJson(UUID.randomUUID(), "https://a.example/rss")))
+        whenever(libraryService.feeds(uid)).thenReturn(listOf(feedJson(UUID.randomUUID(), "https://a.example/rss")))
 
         mvc.get("/library/feeds") {
             header("X-Api-Version", "1")
@@ -128,7 +98,7 @@ class LibraryControllerTest {
         val uid = UUID.randomUUID()
         val feedA = UUID.randomUUID()
         stubAuth(uid)
-        whenever(service.counts(uid)).thenReturn(LibraryCountsJson(mapOf(feedA.toString() to 7), emptyMap()))
+        whenever(libraryService.counts(uid)).thenReturn(LibraryCountsJson(mapOf(feedA.toString() to 7), emptyMap()))
 
         mvc.get("/library/counts") {
             header("X-Api-Version", "1")

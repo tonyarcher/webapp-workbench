@@ -4,21 +4,10 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.time.Instant
 import java.util.UUID
 
@@ -29,27 +18,14 @@ private fun similarJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(SimilarFeedsController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class SimilarFeedsControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var service: SimilarFeedsService
+class SimilarFeedsControllerTest : WebSliceTestBase() {
 
     private fun stubSimilar(uid: UUID, feedA: UUID, feedC: UUID) {
         whenever(decoder.decode(any())).thenReturn(similarJwt("u1"))
         whenever(users.findBySubject("u1")).thenReturn(
             UserEntity(id = uid, label = "identity", subject = "u1", username = "alice"),
         )
-        whenever(service.similar(eq(uid), eq(feedA), any<Instant>())).thenReturn(
+        whenever(similarFeedsService.similar(eq(uid), eq(feedA), any<Instant>())).thenReturn(
             SimilarFeedsJson(
                 feedId = feedA.toString(),
                 feedTitle = "Feed A",

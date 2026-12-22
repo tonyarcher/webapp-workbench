@@ -3,32 +3,16 @@ package timesupapi.activitypub
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.SimpleTransactionStatus
 import timesupapi.feeds.FeedEntity
-import timesupapi.feeds.FeedRepo
-import timesupapi.feeds.SubscriptionRepo
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.ingest.IngestService
-import timesupapi.ingest.IngestSync
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
-import timesupapi.platform.TransactionConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 import kotlin.test.assertEquals
 
@@ -41,42 +25,7 @@ private val ACTOR = ActorDoc(
     iconUrl = "https://example.social/avatar.png",
 )
 
-@WebMvcTest(ActivityPubController::class, timesupapi.scrape.ClientItemsController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class, TransactionConfig::class)
-class ActivityPubControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var resolver: ActivityPubResolver
-
-    @MockitoBean
-    lateinit var feeds: FeedRepo
-
-    @MockitoBean
-    lateinit var subs: SubscriptionRepo
-
-    @MockitoBean
-    lateinit var sync: IngestSync
-
-    @MockitoBean
-    lateinit var ingest: IngestService
-
-    @MockitoBean
-    lateinit var transactionManager: PlatformTransactionManager
-
-    @MockitoBean
-    lateinit var policies: timesupapi.policy.SourcePolicyService
-
-    @MockitoBean
-    lateinit var audit: timesupapi.policy.AuditService
-
+class ActivityPubControllerTest : WebSliceTestBase() {
     @BeforeEach
     fun stubTransactions() {
         whenever(transactionManager.getTransaction(any())).thenReturn(SimpleTransactionStatus())
@@ -105,7 +54,7 @@ class ActivityPubControllerTest {
     @Test
     fun resolveReturnsActorWithoutWriting() {
         stubAuth()
-        whenever(resolver.resolve("@alice@example.social")).thenReturn(ACTOR)
+        whenever(activityPubResolver.resolve("@alice@example.social")).thenReturn(ACTOR)
         postTo("/sources/activitypub/resolve", """{"handle":"@alice@example.social"}""").andExpect {
             status { isOk() }
             jsonPath("$.actorId") { value("https://example.social/users/alice") }
@@ -119,7 +68,7 @@ class ActivityPubControllerTest {
     @Test
     fun followCreatesFeedSubscribesAndIngests() {
         stubAuth()
-        whenever(resolver.resolve("@alice@example.social")).thenReturn(ACTOR)
+        whenever(activityPubResolver.resolve("@alice@example.social")).thenReturn(ACTOR)
         whenever(feeds.findByXmlUrl(ACTOR.actorId)).thenReturn(null)
         whenever(feeds.saveAndFlush(any<FeedEntity>())).thenAnswer {
             val entity: FeedEntity = it.getArgument(0)
@@ -137,7 +86,7 @@ class ActivityPubControllerTest {
     @Test
     fun followRaceConvergesOnExistingFeed() {
         stubAuth()
-        whenever(resolver.resolve("@alice@example.social")).thenReturn(ACTOR)
+        whenever(activityPubResolver.resolve("@alice@example.social")).thenReturn(ACTOR)
         val existing = FeedEntity(id = UUID.randomUUID(), xmlUrl = ACTOR.actorId, sourceKind = "activitypub")
         whenever(feeds.findByXmlUrl(ACTOR.actorId)).thenReturn(null, existing)
         whenever(feeds.saveAndFlush(any<FeedEntity>())).thenThrow(
@@ -154,7 +103,7 @@ class ActivityPubControllerTest {
     @Test
     fun followReusesExistingFeed() {
         stubAuth()
-        whenever(resolver.resolve("@alice@example.social")).thenReturn(ACTOR)
+        whenever(activityPubResolver.resolve("@alice@example.social")).thenReturn(ACTOR)
         val existing = FeedEntity(id = UUID.randomUUID(), xmlUrl = ACTOR.actorId, sourceKind = "activitypub")
         whenever(feeds.findByXmlUrl(ACTOR.actorId)).thenReturn(existing)
         whenever(subs.existsByUserIdAndFeedId(any(), any())).thenReturn(true)
@@ -172,7 +121,7 @@ class ActivityPubControllerTest {
             contentType = MediaType.APPLICATION_JSON
             content = """{"handle":"@alice@example.social"}"""
         }.andExpect { status { isUnauthorized() } }
-        verify(resolver, never()).resolve(any())
+        verify(activityPubResolver, never()).resolve(any())
     }
 
     @Test

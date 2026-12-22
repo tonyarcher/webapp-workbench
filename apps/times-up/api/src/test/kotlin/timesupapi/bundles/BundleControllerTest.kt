@@ -3,32 +3,14 @@ package timesupapi.bundles
 import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import timesupapi.feeds.FeedEntity
-import timesupapi.feeds.FeedRepo
-import timesupapi.feeds.FolderFeedRepo
-import timesupapi.feeds.FolderRepo
-import timesupapi.feeds.OpmlImportService
-import timesupapi.feeds.SubscriptionEntity
-import timesupapi.feeds.SubscriptionRepo
+import timesupapi.feeds.OpmlWebSliceTestBase
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.ingest.IngestSync
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
 import java.util.UUID
 
 private fun bundleJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
@@ -38,25 +20,7 @@ private fun bundleJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(BundleController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class, OpmlImportService::class)
-class BundleControllerTest {
-    @Autowired lateinit var mvc: MockMvc
-
-    @MockitoBean lateinit var decoder: JwtDecoder
-
-    @MockitoBean lateinit var users: UserRepo
-
-    @MockitoBean lateinit var folders: FolderRepo
-
-    @MockitoBean lateinit var feeds: FeedRepo
-
-    @MockitoBean lateinit var memberships: FolderFeedRepo
-
-    @MockitoBean lateinit var sync: IngestSync
-
-    @MockitoBean lateinit var subs: SubscriptionRepo
-
+class BundleControllerTest : OpmlWebSliceTestBase() {
     private fun stubAuth(uid: UUID) {
         whenever(decoder.decode(any())).thenReturn(bundleJwt("u1"))
         whenever(users.findBySubject("u1")).thenReturn(

@@ -1,21 +1,12 @@
 package timesupapi.feeds
 
-import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
 private fun migrateJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
@@ -25,17 +16,7 @@ private fun migrateJwt(sub: String): Jwt = Jwt.withTokenValue("tok")
     .claim("aud", listOf("times-up"))
     .build()
 
-@WebMvcTest(MigrateController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class MigrateControllerTest {
-    @Autowired lateinit var mvc: MockMvc
-
-    @MockitoBean lateinit var decoder: JwtDecoder
-
-    @MockitoBean lateinit var users: UserRepo
-
-    @MockitoBean lateinit var migrate: MigrateService
-
+class MigrateControllerTest : WebSliceTestBase() {
     private fun stubAuth(uid: UUID) {
         whenever(decoder.decode(any())).thenReturn(migrateJwt("u1"))
         whenever(users.findBySubject("u1")).thenReturn(

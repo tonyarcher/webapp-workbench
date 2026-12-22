@@ -3,37 +3,14 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
-@WebMvcTest(ScrapeController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class ScrapeControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var service: PageScrapeService
-
+class ScrapeControllerTest : WebSliceTestBase() {
     private fun stubAuth() {
         whenever(decoder.decode(any())).thenReturn(
             Jwt.withTokenValue("tok")
@@ -76,7 +53,7 @@ class ScrapeControllerTest {
     @Test
     fun returnsCandidates() {
         stubAuth()
-        whenever(service.preview(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(pageScrapeService.preview(anyOrNull(), anyOrNull())).thenReturn(
             ScrapePreviewResult(
                 html = "<article>One</article>",
                 baseUrl = "https://example.com/blog",
@@ -102,7 +79,7 @@ class ScrapeControllerTest {
     @Test
     fun passesTheSelectorThrough() {
         stubAuth()
-        whenever(service.preview(anyOrNull(), anyOrNull())).thenReturn(
+        whenever(pageScrapeService.preview(anyOrNull(), anyOrNull())).thenReturn(
             ScrapePreviewResult("<p>x</p>", "https://example.com/blog", null, emptyList()),
         )
         preview("""{"url":"https://example.com/blog","selector":".stories"}""").andExpect {
@@ -113,7 +90,7 @@ class ScrapeControllerTest {
     @Test
     fun validationErrorUsesErrorEnvelope() {
         stubAuth()
-        whenever(service.preview(anyOrNull(), anyOrNull())).thenThrow(
+        whenever(pageScrapeService.preview(anyOrNull(), anyOrNull())).thenThrow(
             timesupapi.platform.ApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid page URL"),
         )
         preview("""{"url":"javascript:alert(1)"}""").andExpect {

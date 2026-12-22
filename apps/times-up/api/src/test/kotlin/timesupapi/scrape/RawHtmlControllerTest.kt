@@ -2,39 +2,15 @@ package timesupapi.scrape
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
 import timesupapi.feeds.UserEntity
-import timesupapi.feeds.UserRepo
-import timesupapi.fetch.PageFetcher
-import timesupapi.platform.IdentityUser
-import timesupapi.platform.RequestIdFilter
-import timesupapi.platform.SecurityConfig
+import timesupapi.platform.WebSliceTestBase
 import java.util.UUID
 
 /** Browser-render fetch: raw page HTML (scripts intact) for the in-browser renderer. */
-@WebMvcTest(RawHtmlController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class)
-class RawHtmlControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var pages: PageFetcher
-
+class RawHtmlControllerTest : WebSliceTestBase() {
     private fun stubAuth() {
         whenever(decoder.decode(any())).thenReturn(
             Jwt.withTokenValue("tok")
