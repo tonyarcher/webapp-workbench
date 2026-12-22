@@ -9,6 +9,7 @@ import timesupapi.ai.AiQuotaService
 import timesupapi.ai.AiService
 import timesupapi.ai.DecisionBackend
 import timesupapi.ai.SummaryLength
+import timesupapi.ai.untrustedBlock
 import timesupapi.articles.ArticleListQuery
 import timesupapi.articles.ArticleScope
 import timesupapi.articles.ArticleSort
@@ -374,16 +375,20 @@ private fun opinionText(ai: AiService, config: AiConfig, userId: UUID, sections:
     if (config.provider == "decision") return null
     val usable = sections.mapNotNull { it.summary }.take(3)
     if (usable.isEmpty()) return null
-    val joined = usable.joinToString(
-        """
+    // The instruction stays outside the markers; the section summaries are
+    // model output over untrusted articles, so they are framed as data.
+    val joined = untrustedBlock(
+        usable.joinToString(
+            """
 
 ---
 
 """,
+        ),
     )
     val prompt = (EDITION_OPINION_PROMPT + "\n\n" + joined).take(config.maxInputChars)
     return try {
-        ai.summarize(userId, EDITION_OPINION_TITLE, prompt, SummaryLength.STANDARD)
+        ai.summarize(userId, EDITION_OPINION_TITLE, prompt, SummaryLength.STANDARD, frameAsUntrusted = false)
             .takeUnless(::echoesOpinionPrompt)
     } catch (_: Exception) {
         null

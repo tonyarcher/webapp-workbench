@@ -40,7 +40,7 @@ class ImportanceServiceTest {
     )
 
     private fun stubAi(answer: String) {
-        whenever(ai.summarize(eq(userId), anyOrNull(), any(), eq(SummaryLength.BRIEF))).thenReturn(answer)
+        whenever(ai.summarize(eq(userId), anyOrNull(), any(), eq(SummaryLength.BRIEF), any())).thenReturn(answer)
     }
 
     @Test
@@ -62,7 +62,7 @@ class ImportanceServiceTest {
 
     @Test
     fun `falls back to interest hits when the model call fails`() {
-        whenever(ai.summarize(eq(userId), anyOrNull(), any(), eq(SummaryLength.BRIEF)))
+        whenever(ai.summarize(eq(userId), anyOrNull(), any(), eq(SummaryLength.BRIEF), any()))
             .thenThrow(RuntimeException("model down"))
         val result = service.score(userId, listOf(input()))
         assertEquals(1.0, result.single().score, 1e-9)
@@ -73,7 +73,7 @@ class ImportanceServiceTest {
         stubAi("0.3")
         service.score(userId, listOf(input()))
         service.score(userId, listOf(input()))
-        verify(ai, times(1)).summarize(eq(userId), anyOrNull(), any(), eq(SummaryLength.BRIEF))
+        verify(ai, times(1)).summarize(eq(userId), anyOrNull(), any(), eq(SummaryLength.BRIEF), any())
     }
 
     @Test
@@ -95,7 +95,7 @@ class ImportanceServiceTest {
 
     @Test
     fun `fallback with no interests scores zero`() {
-        whenever(ai.summarize(eq(userId), anyOrNull(), any(), eq(SummaryLength.BRIEF)))
+        whenever(ai.summarize(eq(userId), anyOrNull(), any(), eq(SummaryLength.BRIEF), any()))
             .thenThrow(RuntimeException("model down"))
         val bare = ImportanceInput("a8", "Energy story", "about energy", emptyList())
         val scored = service.score(userId, listOf(bare)).single()
@@ -115,6 +115,6 @@ class ImportanceServiceTest {
 
         assertEquals(0.9, first.score, 1e-9)
         assertEquals(0.0, second.score, 1e-9)
-        verify(ai, times(1)).summarize(eq(userId), anyOrNull(), any(), eq(SummaryLength.BRIEF))
+        verify(ai, times(1)).summarize(eq(userId), anyOrNull(), any(), eq(SummaryLength.BRIEF), any())
     }
 }

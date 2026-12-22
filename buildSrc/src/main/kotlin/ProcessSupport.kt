@@ -17,10 +17,17 @@ import org.gradle.api.Project
 internal const val PROCESS_TIMEOUT_EXIT: Int = -1
 
 /** Start and wait for a process; PROCESS_TIMEOUT_EXIT + "timed out" when it outlives the limit. */
-fun startAndWait(builder: ProcessBuilder, timeoutSeconds: Long): Pair<Process?, Pair<Int, String>?> = try {
-    val process = builder.start()
-    val units = java.util.concurrent.TimeUnit.SECONDS
-    if (timeoutSeconds > 0 && !process.waitFor(timeoutSeconds, units)) {
+fun startAndWait(builder: ProcessBuilder, timeoutSeconds: Long = 0, timeoutMillis: Long = 0): Pair<Process?, Pair<Int, String>?> =
+    startAndWait(timeoutSeconds = timeoutSeconds, timeoutMillis = timeoutMillis) { builder.start() }
+
+internal fun startAndWait(
+    timeoutSeconds: Long = 0,
+    timeoutMillis: Long = 0,
+    start: () -> Process,
+): Pair<Process?, Pair<Int, String>?> = try {
+    val process = start()
+    val limitMillis = if (timeoutMillis > 0) timeoutMillis else timeoutSeconds * 1000
+    if (limitMillis > 0 && !process.waitFor(limitMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) {
         process.destroyForcibly()
         process to (PROCESS_TIMEOUT_EXIT to "timed out")
     } else {
@@ -34,7 +41,7 @@ fun startAndWait(builder: ProcessBuilder, timeoutSeconds: Long): Pair<Process?, 
  * Stream child output through println. inheritIO() attaches to the Gradle
  * daemon, not the terminal that ran the deploy, so compose looked frozen.
  */
-fun runInherited(builder: ProcessBuilder, timeoutSeconds: Long): Pair<Int, String> {
+fun runInherited(builder: ProcessBuilder, timeoutSeconds: Long = 0, timeoutMillis: Long = 0): Pair<Int, String> {
     builder.redirectErrorStream(true)
     val process = try {
         builder.start()
@@ -47,7 +54,8 @@ fun runInherited(builder: ProcessBuilder, timeoutSeconds: Long): Pair<Int, Strin
             System.out.flush()
         }
     }
-    if (timeoutSeconds > 0 && process.isAlive) {
+    val limitMillis = if (timeoutMillis > 0) timeoutMillis else timeoutSeconds * 1000
+    if (limitMillis > 0 && process.isAlive) {
         process.destroyForcibly()
         return PROCESS_TIMEOUT_EXIT to "timed out"
     }
@@ -89,9 +97,17 @@ private fun drainAfterKill(process: Process): String {
 }
 
 /** Captured-output run: waits, reads everything, reports the exit code. */
-fun runCaptured(builder: ProcessBuilder, timeoutSeconds: Long): Pair<Int, String> {
+fun runCaptured(builder: ProcessBuilder, timeoutSeconds: Long = 0, timeoutMillis: Long = 0): Pair<Int, String> {
     builder.redirectErrorStream(true)
-    val (process, failure) = startAndWait(builder, timeoutSeconds)
+    return runCaptured(timeoutSeconds = timeoutSeconds, timeoutMillis = timeoutMillis) { builder.start() }
+}
+
+internal fun runCaptured(
+    timeoutSeconds: Long = 0,
+    timeoutMillis: Long = 0,
+    start: () -> Process,
+): Pair<Int, String> {
+    val (process, failure) = startAndWait(timeoutSeconds = timeoutSeconds, timeoutMillis = timeoutMillis, start = start)
     if (failure != null) {
         val (code, reason) = failure
         val partial = process?.let { drainAfterKill(it) }.orEmpty().trim()
@@ -149,13 +165,14 @@ fun Project.runProcess(
     env: Map<String, String> = emptyMap(),
     inherit: Boolean = false,
     timeoutSeconds: Long = 0,
+    timeoutMillis: Long = 0,
 ): Pair<Int, String> {
     val builder = ProcessBuilder(command).directory(rootDir)
     if (env.isNotEmpty()) builder.environment().putAll(env)
     return if (inherit) {
-        runInherited(builder, timeoutSeconds)
+        runInherited(builder, timeoutSeconds = timeoutSeconds, timeoutMillis = timeoutMillis)
     } else {
-        runCaptured(builder, timeoutSeconds)
+        runCaptured(builder, timeoutSeconds = timeoutSeconds, timeoutMillis = timeoutMillis)
     }
 }
 

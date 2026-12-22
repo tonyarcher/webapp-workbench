@@ -1,48 +1,59 @@
 package workbench
 
+import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ProcessSupportTest {
-    private val windows = System.getProperty("os.name").lowercase().contains("windows")
-
-    /** A child that blocks forever, so the timeout is the only way it ends. */
-    private fun blockingBuilder(echoFirst: Boolean = false): ProcessBuilder {
-        val command = if (windows) {
-            listOf(
-                "cmd",
-                "/c",
-                if (echoFirst) "echo $PARTIAL_LINE & ping -n 60 127.0.0.1 >nul" else "ping -n 60 127.0.0.1 >nul",
-            )
-        } else {
-            listOf("sh", "-c", if (echoFirst) "echo $PARTIAL_LINE; exec sleep 60" else "exec sleep 60")
-        }
-        return ProcessBuilder(command)
-    }
-
     @Test
     fun timeoutReportsTheSharedTimeoutExitCode() {
-        val started = System.nanoTime()
-        val (process, failure) = startAndWait(blockingBuilder(), TIMEOUT_SECONDS)
-        val elapsedMs = (System.nanoTime() - started) / NANOS_PER_MS
-        process?.destroyForcibly()
+        val process = FakeProcess(exitsOnTimeout = false, output = "")
+        val (returned, failure) = startAndWait(timeoutMillis = 1) { process }
+        assertEquals(process, returned)
         assertEquals(PROCESS_TIMEOUT_EXIT, failure?.first)
         assertTrue(failure?.second?.contains("timed out") == true, "timeout detail names the cause")
-        assertTrue(elapsedMs < MAX_TIMEOUT_WAIT_MS, "timeout returns promptly, took ${elapsedMs}ms")
+        assertTrue(process.forciblyDestroyed, "timed out process is killed")
     }
 
     @Test
     fun timeoutKeepsTheChildsPartialOutput() {
-        val (code, output) = runCaptured(blockingBuilder(echoFirst = true), TIMEOUT_SECONDS)
+        val process = FakeProcess(exitsOnTimeout = false, output = "partial-output\n")
+        val (code, output) = runCaptured(timeoutMillis = 1) { process }
         assertEquals(PROCESS_TIMEOUT_EXIT, code)
-        assertTrue(output.contains(PARTIAL_LINE), "partial output survives the kill, got: $output")
+        assertTrue(output.contains("partial-output"), "partial output survives the kill, got: $output")
+    }
+}
+
+private class FakeProcess(
+    private val exitsOnTimeout: Boolean,
+    output: String,
+) : Process() {
+    var forciblyDestroyed: Boolean = false
+        private set
+    private val input = ByteArrayInputStream(output.toByteArray())
+    private var exitCode: Int? = null
+
+    override fun getOutputStream(): OutputStream = OutputStream.nullOutputStream()
+    override fun getInputStream(): InputStream = input
+    override fun getErrorStream(): InputStream = InputStream.nullInputStream()
+    override fun waitFor(): Int = 0
+    override fun exitValue(): Int = exitCode ?: 0
+    override fun destroy() { exitCode = -1 }
+    override fun destroyForcibly(): Process {
+        forciblyDestroyed = true
+        exitCode = -1
+        return this
     }
 
-    private companion object {
-        const val PARTIAL_LINE = "partial-output"
-        const val TIMEOUT_SECONDS = 2L
-        const val NANOS_PER_MS = 1_000_000L
-        const val MAX_TIMEOUT_WAIT_MS = 30_000L
+    override fun waitFor(timeout: Long, unit: TimeUnit): Boolean {
+        if (exitsOnTimeout) {
+            exitCode = 0
+            return true
+        }
+        return false
     }
 }

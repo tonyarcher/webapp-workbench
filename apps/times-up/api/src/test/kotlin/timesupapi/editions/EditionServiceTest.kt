@@ -23,6 +23,8 @@ import timesupapi.ai.AiQuotaRepo
 import timesupapi.ai.AiQuotaService
 import timesupapi.ai.AiService
 import timesupapi.ai.DecisionBackend
+import timesupapi.ai.UNTRUSTED_BEGIN
+import timesupapi.ai.UNTRUSTED_END
 import timesupapi.articles.ArticleListQuery
 import timesupapi.articles.ArticleListRow
 import timesupapi.editions.EDITION_READY
@@ -147,7 +149,7 @@ class EditionServiceTest {
     }
 
     private fun stubAi(responses: Map<String, String> = emptyMap(), failTitles: Set<String> = emptySet()) {
-        whenever(ai.summarize(any(), anyOrNull(), any(), any())).thenAnswer { inv ->
+        whenever(ai.summarize(any(), anyOrNull(), any(), any(), any())).thenAnswer { inv ->
             val title = inv.getArgument<String?>(1) ?: ""
             if (title in failTitles) throw ApiException(HttpStatus.BAD_GATEWAY, "server AI failed")
             responses[title] ?: "summary for $title"
@@ -385,7 +387,7 @@ class EditionServiceTest {
 
         assertEquals(EDITION_READY, row.status)
         assertTrue(bodyOf(row).path("opinion").isNull, "no opinion is invented by an extractive backend")
-        verify(ai, never()).summarize(any(), eq(EDITION_OPINION_TITLE), any(), any())
+        verify(ai, never()).summarize(any(), eq(EDITION_OPINION_TITLE), any(), any(), any())
     }
 
     @Test
@@ -404,6 +406,24 @@ class EditionServiceTest {
 
         assertEquals(EDITION_READY, row.status)
         assertTrue(bodyOf(row).path("opinion").isNull, "the prompt is never persisted")
+    }
+
+    @Test
+    fun `opinion prompt frames summaries but keeps the instruction outside`() {
+        stubQuota()
+        stubWindow(listOf(serviceArticle("a1", "story-1", UUID.randomUUID())))
+        stubAi(mapOf(EDITION_OPINION_TITLE to "Opinion: framed."))
+
+        service().buildEdition(SERVICE_UID, 24, 12)
+
+        val captor = argumentCaptor<String>()
+        verify(ai).summarize(any(), eq(EDITION_OPINION_TITLE), captor.capture(), any(), any())
+        val prompt = captor.firstValue
+        assertTrue(
+            prompt.indexOf("Write a brief editorial opinion") < prompt.indexOf(UNTRUSTED_BEGIN),
+            prompt,
+        )
+        assertTrue(prompt.contains(UNTRUSTED_END), prompt)
     }
 
     @Test

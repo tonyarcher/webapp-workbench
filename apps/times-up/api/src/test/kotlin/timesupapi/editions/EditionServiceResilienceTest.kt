@@ -119,7 +119,7 @@ class EditionServiceResilienceTest {
         val err = assertFailsWith<ApiException> { service().buildEdition(RESILIENCE_UID, 24, 12) }
 
         assertEquals(HttpStatus.TOO_MANY_REQUESTS.value(), err.status.value())
-        verify(ai, never()).summarize(any(), anyOrNull(), any(), any())
+        verify(ai, never()).summarize(any(), anyOrNull(), any(), any(), any())
         val saved = argumentCaptor<EditionEntity>()
         verify(editions, times(2)).save(saved.capture())
         assertEquals(EDITION_FAILED, saved.lastValue.status)
@@ -149,7 +149,7 @@ class EditionServiceResilienceTest {
         whenever(articles.findExcerpts(any())).thenReturn(emptyMap())
         whenever(affinity.findAllById(any<Iterable<AffinityId>>())).thenReturn(emptyList())
         whenever(folderFeeds.findByFeedIdIn(any<Collection<UUID>>())).thenReturn(emptyList())
-        whenever(ai.summarize(any(), anyOrNull(), any(), any())).thenReturn("s")
+        whenever(ai.summarize(any(), anyOrNull(), any(), any(), any())).thenReturn("s")
         whenever(editions.save(any<EditionEntity>())).thenAnswer { it.getArgument<EditionEntity>(0) }
         val old = (1..8).map {
             EditionEntity(status = EDITION_READY, createdAt = RESILIENCE_NOW.minusSeconds(it * 60L))
@@ -182,7 +182,7 @@ class EditionServiceResilienceTest {
         val body = bodyOf(row)
         assertEquals(0, body.path("sections").size())
         assertTrue(body.path("opinion").isNull)
-        verify(ai, never()).summarize(any(), anyOrNull(), any(), any())
+        verify(ai, never()).summarize(any(), anyOrNull(), any(), any(), any())
     }
 
     @Test
@@ -193,7 +193,7 @@ class EditionServiceResilienceTest {
         whenever(articles.findExcerpts(any())).thenReturn(emptyMap())
         whenever(affinity.findAllById(any<Iterable<AffinityId>>())).thenReturn(emptyList())
         whenever(folderFeeds.findByFeedIdIn(any<Collection<UUID>>())).thenReturn(emptyList())
-        whenever(ai.summarize(any(), anyOrNull(), any(), any())).thenReturn("s")
+        whenever(ai.summarize(any(), anyOrNull(), any(), any(), any())).thenReturn("s")
         whenever(editions.save(any<EditionEntity>())).thenAnswer { it.getArgument<EditionEntity>(0) }
         whenever(editions.findByUserId(any(), any<Sort>())).thenReturn(emptyList())
         doCallRealMethod().whenever(editions).deleteOld(any(), any())
@@ -211,7 +211,7 @@ class EditionServiceResilienceTest {
         whenever(articles.findExcerpts(any())).thenReturn(emptyMap())
         whenever(affinity.findAllById(any<Iterable<AffinityId>>())).thenReturn(emptyList())
         whenever(folderFeeds.findByFeedIdIn(any<Collection<UUID>>())).thenReturn(emptyList())
-        whenever(ai.summarize(any(), anyOrNull(), any(), any())).thenAnswer { inv ->
+        whenever(ai.summarize(any(), anyOrNull(), any(), any(), any())).thenAnswer { inv ->
             if ((inv.getArgument<String?>(1) ?: "") ==
                 "Editorial opinion"
             ) {
@@ -246,7 +246,7 @@ class EditionServiceResilienceTest {
 
         assertEquals(EDITION_READY, row.status)
         assertTrue(bodyOf(row).path("sections")[0].path("summary").isNull)
-        verify(ai, never()).summarize(any(), anyOrNull(), any(), any())
+        verify(ai, never()).summarize(any(), anyOrNull(), any(), any(), any())
     }
 
     @Test

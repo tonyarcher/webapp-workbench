@@ -88,7 +88,7 @@ class AiControllerTest {
     @Test
     fun summarizeReturnsText() {
         stubAuth()
-        whenever(ai.summarize(any(), anyOrNull(), any(), any())).thenReturn("- a\n- b")
+        whenever(ai.summarize(any(), anyOrNull(), any(), any(), any())).thenReturn("- a\n- b")
 
         mvc.post("/ai/summarize") {
             header("X-Api-Version", "1")
@@ -104,7 +104,7 @@ class AiControllerTest {
     @Test
     fun summarizeForwardsLength() {
         stubAuth()
-        whenever(ai.summarize(any(), anyOrNull(), any(), any())).thenReturn("- a")
+        whenever(ai.summarize(any(), anyOrNull(), any(), any(), any())).thenReturn("- a")
 
         mvc.post("/ai/summarize") {
             header("X-Api-Version", "1")
@@ -114,7 +114,7 @@ class AiControllerTest {
         }.andExpect {
             status { isOk() }
         }
-        verify(ai).summarize(any(), anyOrNull(), eq("body"), eq(SummaryLength.BRIEF))
+        verify(ai).summarize(any(), anyOrNull(), eq("body"), eq(SummaryLength.BRIEF), any())
     }
 
     @Test
@@ -135,7 +135,7 @@ class AiControllerTest {
     fun quotaErrorSurfaces429() {
         stubAuth()
         whenever(
-            ai.summarize(any(), anyOrNull(), any(), any()),
+            ai.summarize(any(), anyOrNull(), any(), any(), any()),
         ).thenThrow(ApiException(HttpStatus.TOO_MANY_REQUESTS, "hourly AI budget used"))
 
         mvc.post("/ai/summarize") {
