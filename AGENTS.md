@@ -131,6 +131,32 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
 7. Large research: dispatch `explore`. Large self-contained implementation: dispatch `general`
    with a precise spec, then read the diff yourself — do not blindly trust it.
 
+## Filing issues
+
+Agents can and should file issues. A real finding that is not fixed in the
+current change belongs in the tracker, not only in chat: a bug you noticed, a
+missing test or gate, an infra gap, a stale backlog entry, a design question.
+
+- Search first: `gh issue list --state all --search "<words>"`. If one exists,
+  comment the new evidence instead of opening a duplicate.
+- One problem per issue. Write for someone starting cold: **Context** (what
+  happened, where, file:line and command output), **Scope** (concrete work and
+  what is out), **Done when** (a check someone can run). Link related issues.
+- Redact secrets, tokens, cookies, and personal data. Never paste `.env`
+  values or article payloads.
+- Labels: `bug`, `enhancement`, `documentation`, `roadmap` for planned work,
+  `explore` for spikes, plus the app label (`times-up`, `silo`, `eightball`).
+- Do not file an issue for work you are about to do in this change. File the
+  follow-ups you are deliberately leaving behind.
+- When the user reports a bug in chat, file it with the fix and put the number
+  in the commit subject (`fix(times-up): ... (#123)`) so the commit and the
+  issue stay attached.
+- When work lands, comment the commit and evidence, then close it or move it to
+  review. Before starting an issue, check whether the code already does it: a
+  code-complete issue that was never closed is backlog rot.
+- `gh issue create --title "..." --body-file <file> --label <label>`,
+  `gh issue comment N --body ...`, `gh issue close N`.
+
 ## App module vs shared module
 
 Default to an **app-local module**. A Lit custom element is an implementation detail, not a
