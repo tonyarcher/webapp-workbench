@@ -18,6 +18,7 @@ import {
     type KeywordSpin,
     type KeywordVolume,
 } from '../../services/storage/keyword-preferences';
+import { rankKeywordCandidates } from '../../services/discover/keywords';
 
 function node<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -264,9 +265,11 @@ export class InterestsSettings extends HTMLElement {
 
     private paintKeywordRadar(): void {
         if (!this.root) return;
-        const prefs = loadKeywordPreferences();
-        const prefMap = new Map(prefs.map((p) => [p.key, p]));
-        const candidates = this.keywordCandidates();
+        const candidates = rankKeywordCandidates(
+            this.wirePicks.map((pick) => pick.interest),
+            this.sourcePicks.map((pick) => pick.sourceLabel),
+            loadKeywordPreferences(),
+        );
         this.root.appendChild(node('h4', undefined, `Keyword radar (${candidates.length})`));
         this.root.appendChild(
             node(
@@ -276,7 +279,8 @@ export class InterestsSettings extends HTMLElement {
             ),
         );
         const list = node('div', 'keyword-radar');
-        for (const key of candidates) {
+        for (const candidate of candidates) {
+            const key = candidate.key;
             const row = node('div', 'keyword-row');
             row.append(node('span', 'keyword-key', key));
             const controls = node('div', 'keyword-controls');
@@ -284,7 +288,7 @@ export class InterestsSettings extends HTMLElement {
             for (const option of ['more', 'less', 'mute'] as const) {
                 const item = node('option', undefined, option);
                 item.value = option;
-                if ((prefMap.get(key)?.volume ?? 'more') === option) item.selected = true;
+                if (candidate.volume === option) item.selected = true;
                 volume.appendChild(item);
             }
             volume.addEventListener('change', () => {
@@ -295,7 +299,7 @@ export class InterestsSettings extends HTMLElement {
             for (const option of ['any', 'positive', 'balanced', 'negative'] as const) {
                 const item = node('option', undefined, option);
                 item.value = option;
-                if ((prefMap.get(key)?.spin ?? 'any') === option) item.selected = true;
+                if (candidate.spin === option) item.selected = true;
                 spin.appendChild(item);
             }
             spin.addEventListener('change', () => {
@@ -308,37 +312,6 @@ export class InterestsSettings extends HTMLElement {
         }
         if (!candidates.length) list.appendChild(node('p', undefined, 'No keyword candidates yet.'));
         this.root.appendChild(list);
-    }
-
-    private keywordCandidates(): string[] {
-        const counts = new Map<string, number>();
-        const add = (raw: string | undefined | null) => {
-            const key = raw?.trim().toLowerCase();
-            if (!key) return;
-            counts.set(key, (counts.get(key) ?? 0) + 1);
-        };
-        for (const pick of this.wirePicks) add(pick.interest);
-        const minKeywordLength = 4;
-        for (const pick of this.sourcePicks) {
-            for (const part of pick.sourceLabel.split(/[^\p{L}\p{N}]+/u)) {
-                if (part.length >= minKeywordLength) add(part);
-            }
-        }
-        const prefs = new Map(loadKeywordPreferences().map((p) => [p.key, p]));
-        const maxCandidates = 40;
-        const moreRank = 2;
-        const lessRank = 1;
-        const muteRank = 0;
-        const volumeRank = (key: string): number => {
-            const volume = prefs.get(key)?.volume ?? 'more';
-            if (volume === 'more') return moreRank;
-            if (volume === 'less') return lessRank;
-            return muteRank;
-        };
-        return [...counts.entries()]
-            .sort((a, b) => volumeRank(b[0]) - volumeRank(a[0]) || b[1] - a[1] || a[0].localeCompare(b[0]))
-            .slice(0, maxCandidates)
-            .map(([key]) => key);
     }
 
     private pickButton(pick: SourcePick): HTMLButtonElement {
