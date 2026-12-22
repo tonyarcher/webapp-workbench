@@ -219,7 +219,21 @@ fun Project.registerPrePushTasks() {
                 }
             }
         }
-        if (config.apiTest) gateTasks.add(":$service:test")
+        if (config.apiTest) {
+            gateTasks.add(":$service:test")
+            // The budget reads the JUnit XML those tests leave behind.
+            tasks.named("testBudget").configure { mustRunAfter(":$service:test") }
+            gateTasks.add("testBudget")
+        }
+    }
+    // Ordered after the tests is not enough: a scoped run leaves older XML
+    // beside the fresh files, so the budget also needs the run's scope and
+    // start time. Only a pre-push invocation filters; a standalone testBudget
+    // reads whatever is on disk.
+    val prePushRequested = gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "prePush" }
+    if (plan.apis.isNotEmpty() && prePushRequested) {
+        extensions.extraProperties["testBudgetSince"] = System.currentTimeMillis().toString()
+        extensions.extraProperties["testBudgetServices"] = plan.apis.joinToString(",")
     }
 
     val prePushTask = tasks.register("prePush") {

@@ -22,6 +22,19 @@ fun Project.registerVerifyTasks() {
         }
     }
 
+    tasks.register("testBudget") {
+        group = "verification"
+        description =
+            "Fail when a test class exceeds its duration budget (reads apps/*/api/build/test-results; run the API tests first)"
+        notCompatibleWithConfigurationCache("testBudget reads JUnit XML at execution time")
+        doLast {
+            val since = (project.findProperty("testBudgetSince") as? String)?.toLongOrNull()
+            val services = (project.findProperty("testBudgetServices") as? String)
+                ?.split(",")?.filter { it.isNotEmpty() } ?: emptyList()
+            if (runTestBudget(services, since) != 0) error("slow-test budget failed")
+        }
+    }
+
     // Ordering only: a standalone `gradle buildAll` must not need a tunnel, but
     // inside a deploy graph preflight always completes before any build task.
     tasks.named("buildAll").configure { mustRunAfter("deployPreflight") }
