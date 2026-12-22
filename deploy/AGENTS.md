@@ -42,6 +42,10 @@ server`). A local volume can be removed and re-seeded; one holding real data
 - The gateway strips each app's prefix. Routes are hand-authored in
   `default.conf.template`; only some apps carry a `basePath` in `apps.json`, so
   adding an app means editing both.
+- The gateway applies per-client-IP flood limits (`limit_req`/`limit_conn`)
+  keyed on `$binary_remote_addr`; auth locations use a stricter zone than the
+  rest. If a reverse proxy is ever put in front, add `real_ip` or every client
+  shares one bucket.
 
 ## Services
 

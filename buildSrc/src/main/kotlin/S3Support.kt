@@ -294,6 +294,10 @@ fun assetServerBlock(apps: List<S3App>, env: Map<String, String>, tls: Boolean, 
     if (tls) lines.add("    listen 443 ssl;")
     lines.add("    server_name $host;")
     lines.add("    server_tokens off;")
+    // Same per-client flood limits as the API origin; the zones are declared
+    // in the gateway template (one http context).
+    lines.add("    limit_conn connperip 30;")
+    lines.add("    limit_req zone=perip burst=100 nodelay;")
     lines.add("")
     lines.add("    access_log /dev/stdout app_json;")
     lines.add("    error_log /dev/stderr warn;")

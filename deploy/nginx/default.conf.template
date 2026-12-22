@@ -66,6 +66,14 @@ gzip_vary on;
 gzip_types text/plain text/css application/json application/javascript text/xml application/xml text/javascript image/svg+xml;
 gzip_min_length 1024;
 
+# Per-client-IP flood limits. Clients reach the gateway directly, so
+# $binary_remote_addr is the real peer; a reverse proxy added in front would
+# need real_ip or every client would share one bucket. The general burst
+# covers one page load (dozens of assets at once); auth is deliberately tight.
+limit_req_zone $binary_remote_addr zone=perip:10m rate=50r/s;
+limit_req_zone $binary_remote_addr zone=auth:10m rate=5r/s;
+limit_conn_zone $binary_remote_addr zone=connperip:10m;
+
 @@TLS_REDIRECT@@
 # Fediverse mirror vhosts (B3 live-evidence instances). Plain HTTP is
 # redirected to HTTPS by the TLS_REDIRECT server above (server_name _,
@@ -76,6 +84,8 @@ server {
     server_name gts.thinkpad.lan;
 @@TLS_CERTS@@
     server_tokens off;
+    limit_conn connperip 30;
+    limit_req zone=perip burst=100 nodelay;
     access_log /dev/stdout app_json;
     error_log /dev/stderr warn;
     resolver 127.0.0.11 valid=30s ipv6=off;
@@ -98,6 +108,8 @@ server {
     server_name lemmy.thinkpad.lan;
 @@TLS_CERTS@@
     server_tokens off;
+    limit_conn connperip 30;
+    limit_req zone=perip burst=100 nodelay;
     access_log /dev/stdout app_json;
     error_log /dev/stderr warn;
     resolver 127.0.0.11 valid=30s ipv6=off;
@@ -119,6 +131,8 @@ server {
 @@TLS_LISTEN_DEFAULT@@
     server_name _;
     server_tokens off;
+    limit_conn connperip 30;
+    limit_req zone=perip burst=100 nodelay;
 
     # stdout/stderr, not a file in the image. A file is destroyed the moment the
     # container is recreated, which is exactly when you need the log: during the
@@ -247,6 +261,9 @@ server {
     }
 
     location /auth/ {
+        # Sign-in and account flows are the brute-force target: stricter than
+        # the server-wide limit, with a small burst for one form post.
+        limit_req zone=auth burst=10 nodelay;
         # CSP read from apps/user/app's source: every API call is the
         # origin-absolute /user-api/ prefix ('self'), there is no external
         # script or origin, and index.html carries an inline <style>

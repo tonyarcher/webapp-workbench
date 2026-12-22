@@ -130,6 +130,8 @@ class S3SupportTest {
         // the style-src default carries 'unsafe-inline' (see CspPolicy.Emit).
         assertTrue(block.contains("style-src 'self' 'unsafe-inline';"), block)
         assertTrue(block.contains("connect-src https://api.example.com"), block)
+        assertTrue(block.contains("limit_conn connperip 30;"), block)
+        assertTrue(block.contains("limit_req zone=perip burst=100 nodelay;"), block)
         assertFalse(block.contains("listen 443 ssl;"), block)
     }
 

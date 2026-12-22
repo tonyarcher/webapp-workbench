@@ -63,6 +63,23 @@ class GatewaySupportTest {
         assertTrue("ssl_ecdh_curve" !in lines, lines)
     }
 
+    @Test
+    fun gatewayTemplateDeclaresEdgeFloodLimits() {
+        var dir: java.io.File? = java.io.File(System.getProperty("user.dir")).absoluteFile
+        while (dir != null && !java.io.File(dir, "apps.json").isFile) dir = dir.parentFile
+        assertTrue(dir != null, "repo root not found from user.dir")
+        val template = java.io.File(dir, "deploy/nginx/default.conf.template").readText()
+        val required = listOf(
+            "limit_req_zone \$binary_remote_addr zone=perip:10m rate=50r/s;",
+            "limit_req_zone \$binary_remote_addr zone=auth:10m rate=5r/s;",
+            "limit_conn_zone \$binary_remote_addr zone=connperip:10m;",
+            "limit_conn connperip 30;",
+            "limit_req zone=perip burst=100 nodelay;",
+            "limit_req zone=auth burst=10 nodelay;",
+        )
+        for (directive in required) assertTrue(directive in template, "missing: \$directive")
+    }
+
     private fun launcherCatalog(): AppCatalog {
         val dir = java.io.File.createTempFile("catalog", "").also {
             it.delete()
