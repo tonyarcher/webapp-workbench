@@ -82,7 +82,7 @@ unset `S3_BUCKET` fails the deploy rather than falling back.
   `index.html`. When the AWS CLI is not on PATH it falls back to the `mc`
   client (`mc mirror --overwrite --remove` + `mc cp`), reading
   `S3_ACCESS_KEY`/`S3_SECRET_KEY` and handing them to `mc` in
-  `MC_HOST_<alias>` rather than argv. See `buildSrc/.../S3Support.kt`. The
+  `MC_HOST_<alias>` rather than argv. See `buildSrc/.../S3Publish.kt`. The
   bucket is created by the publish rather than a one-shot seeder service, so
   there is no second store image to keep in sync. Either path needs a live
   store and credentials, so neither is exercised by a local check.

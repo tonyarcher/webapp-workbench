@@ -110,6 +110,9 @@ services:
         # application-prod.yml, or compose SIGKILLs mid-request.
         stop_grace_period: 30s
         environment:
+            # Containers have no memory limit, so the JVM would size its heap
+            # against all host RAM. Cap it at 15% for every API.
+            JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=15}
             # application-prod.yml: quiet framework logs, gzip, graceful shutdown.
             SPRING_PROFILES_ACTIVE: prod
             # JsonLog reads this; the app JSON lines are separate from the
@@ -209,6 +212,9 @@ services:
         # application-prod.yml, or compose SIGKILLs mid-request.
         stop_grace_period: 30s
         environment:
+            # Containers have no memory limit, so the JVM would size its heap
+            # against all host RAM. Cap it at 15% for every API.
+            JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=15}
             # application-prod.yml: quiet framework logs, gzip, graceful shutdown.
             SPRING_PROFILES_ACTIVE: prod
             # JsonLog reads this; the app JSON lines are separate from the
@@ -241,6 +247,9 @@ services:
         # application-prod.yml, or compose SIGKILLs mid-request.
         stop_grace_period: 30s
         environment:
+            # Containers have no memory limit, so the JVM would size its heap
+            # against all host RAM. Cap it at 15% for every API.
+            JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=15}
             # application-prod.yml: quiet framework logs, gzip, graceful shutdown.
             SPRING_PROFILES_ACTIVE: prod
             # JsonLog reads this; the app JSON lines are separate from the
@@ -272,6 +281,9 @@ services:
         # application-prod.yml, or compose SIGKILLs mid-request.
         stop_grace_period: 30s
         environment:
+            # Containers have no memory limit, so the JVM would size its heap
+            # against all host RAM. Cap it at 15% for every API.
+            JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=15}
             # application-prod.yml: quiet framework logs, gzip, graceful shutdown.
             SPRING_PROFILES_ACTIVE: prod
             # JsonLog reads this; the app JSON lines are separate from the
@@ -307,6 +319,9 @@ services:
         # application-prod.yml, or compose SIGKILLs mid-request.
         stop_grace_period: 30s
         environment:
+            # Containers have no memory limit, so the JVM would size its heap
+            # against all host RAM. Cap it at 15% for every API.
+            JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=15}
             # application-prod.yml: quiet framework logs, gzip, graceful shutdown.
             SPRING_PROFILES_ACTIVE: prod
             # JsonLog reads this; the app JSON lines are separate from the
@@ -331,6 +346,9 @@ services:
             dockerfile: deploy/silo-api/Dockerfile
         stop_grace_period: 30s
         environment:
+            # Containers have no memory limit, so the JVM would size its heap
+            # against all host RAM. Cap it at 15% for every API.
+            JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=15}
             SPRING_PROFILES_ACTIVE: prod
             LOG_LEVEL: ${LOG_LEVEL:-info}
             PORT: 3000
@@ -359,6 +377,9 @@ services:
         # application-prod.yml, or compose SIGKILLs mid-request.
         stop_grace_period: 30s
         environment:
+            # Containers have no memory limit, so the JVM would size its heap
+            # against all host RAM. Cap it at 15% for every API.
+            JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=15}
             # application-prod.yml: quiet framework logs, gzip, graceful shutdown.
             SPRING_PROFILES_ACTIVE: prod
             # JsonLog reads this; the app JSON lines are separate from the
@@ -394,6 +415,9 @@ services:
         # application-prod.yml, or compose SIGKILLs mid-request.
         stop_grace_period: 30s
         environment:
+            # Containers have no memory limit, so the JVM would size its heap
+            # against all host RAM. Cap it at 15% for every API.
+            JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=15}
             # application-prod.yml: quiet framework logs, gzip, graceful shutdown.
             SPRING_PROFILES_ACTIVE: prod
             # JsonLog reads this; the app JSON lines are separate from the
