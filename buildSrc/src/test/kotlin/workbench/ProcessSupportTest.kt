@@ -37,7 +37,7 @@ class ProcessSupportTest {
 
     private companion object {
         const val PARTIAL_LINE = "partial-output"
-        const val TIMEOUT_SECONDS = 1L
+        const val TIMEOUT_SECONDS = 2L
         const val NANOS_PER_MS = 1_000_000L
         const val MAX_TIMEOUT_WAIT_MS = 30_000L
     }
