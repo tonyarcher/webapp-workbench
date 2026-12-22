@@ -351,8 +351,11 @@ private fun runBuildSrcTests(root: java.io.File, classFilters: List<String>): In
     }
     println("tool tests: " + argv.joinToString(" "))
     val builder = ProcessBuilder(argv).directory(root)
-    builder.inheritIO()
-    return builder.start().waitFor()
+    builder.redirectErrorStream(true)
+    builder.redirectInput(ProcessBuilder.Redirect.INHERIT)
+    val process = builder.start()
+    process.inputStream.bufferedReader().forEachLine { println(it) }
+    return process.waitFor()
 }
 
 /**
