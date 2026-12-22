@@ -1,11 +1,7 @@
-import { fetchLibrary, fetchSavedArticlesList } from '../../packages/data/query';
-import { safeHttpUrl } from '../../services/feeds/parser';
-import { articleImage } from '../../services/content/image';
-import { articleVideo, watchUrlFor } from '../../services/content/video';
+import { queryClient, savedArticlesKey } from '../../packages/data/query';
+import { fetchSavedArticlesList } from '../../packages/data/query';
+import { cachedTodayPage, loadTodayData } from './today-view-data';
 import { markShownRead } from '../../packages/data/mutations';
-import { domainOf } from '../../services/url';
-import { formatDate } from '../../packages/util/dates';
-import { readMinutes } from '../../packages/util/reading-time';
 import {
     loadTodaySettings,
     pruneTodaySettings,
@@ -17,26 +13,17 @@ import { buildTodaySections, visibleTodayArticles, type TodaySection } from '../
 import { openPromotedArticle, TodayPromotedController } from './today-view-promoted';
 import { TodayClock } from './today-view-clock';
 import { buildCoverageBar } from './today-view-coverage';
-import '../lazy-img/lazy-img';
-import { LazyMedia } from '../lazy-media';
-import '../video-header/video-header';
 import type { Article, Feed, Folder } from '../../packages/core/types';
-import {
-    bookmarkButton as buildBookmarkButton,
-    onArticleStarred as applyArticleStarred,
-    refreshBookmarks as applySavedArticles,
-    starButton as buildStarButton,
-} from './today-view-actions';
-import { chevronIcon, cleanSummary, element, updateExpandHandle } from './today-view-dom';
+import { onArticleStarred as applyArticleStarred, refreshBookmarks as applySavedArticles } from './today-view-actions';
+import { element } from './today-view-dom';
+import { renderTodayItem } from './today-view-items';
 import styles from './today-view.css?inline';
-import { articlesApi } from '../../services/api';
-import { excerptsApi } from '../../services/api/articles/api-excerpts';
 
 /** Today's Feedly-shaped view: one capped section per folder, newest first. */
 export class TodayView extends HTMLElement {
     articles: Article[] = [];
     private folders: Folder[] = [];
-    private feeds: Feed[] = [];
+    feeds: Feed[] = [];
     savedIds = new Set<string>();
     private settings: TodaySettings = loadTodaySettings();
     private clock = new TodayClock(() => {
@@ -46,7 +33,7 @@ export class TodayView extends HTMLElement {
     private loading = true;
     private failed = false;
     root: HTMLDivElement | null = null;
-    private generation = 0;
+    generation = 0;
     private promoted = new TodayPromotedController(
         () => this.clock.today,
         () => this.paint(),
@@ -92,30 +79,28 @@ export class TodayView extends HTMLElement {
     };
 
     private onFeedsRefreshed = (): void => {
-        void this.load();
+        void this.load(true);
     };
 
     private onDataChanged = (): void => {
         void this.load();
     };
 
-    private async load(): Promise<void> {
+    private async load(force = false): Promise<void> {
         const gen = ++this.generation;
-        this.loading = true;
-        this.failed = false;
-        this.paint();
+        const since = this.clock.today.getTime();
+        if (!force && !cachedTodayPage(since)) {
+            this.loading = true;
+            this.failed = false;
+            this.paint();
+        }
         try {
-            const [library, page, saved] = await Promise.all([
-                fetchLibrary(),
-                articlesApi.page({ since: this.clock.today.getTime(), sort: 'newest', limit: 10_000 }),
-                fetchSavedArticlesList().catch(() => []),
-                this.promoted.load(),
-            ]);
+            const data = await loadTodayData(since, this.promoted, force);
             if (gen !== this.generation || !this.isConnected) return;
-            this.folders = library.folders;
-            this.feeds = library.feeds;
-            this.articles = page.items;
-            this.savedIds = new Set(saved.map((item) => item.articleId).filter((id): id is string => Boolean(id)));
+            this.folders = data.folders;
+            this.feeds = data.feeds;
+            this.articles = data.articles;
+            this.savedIds = new Set(data.saved.map((item) => item.articleId).filter((id): id is string => Boolean(id)));
             this.settings = pruneTodaySettings(
                 loadTodaySettings(),
                 this.folders.map((f) => f.id),
@@ -152,7 +137,7 @@ export class TodayView extends HTMLElement {
         window.dispatchEvent(new CustomEvent('today-settings-changed'));
     }
 
-    private openArticle(article: Article): void {
+    openArticle(article: Article): void {
         const items = this.visibleArticles();
         this.dispatchEvent(
             new CustomEvent('open-article', {
@@ -172,7 +157,11 @@ export class TodayView extends HTMLElement {
     private onSavedArticlesChanged = async (): Promise<void> => {
         const gen = this.generation;
         try {
-            const items = await fetchSavedArticlesList();
+            await queryClient.invalidateQueries({ queryKey: savedArticlesKey });
+            const items = await queryClient.fetchQuery({
+                queryKey: savedArticlesKey,
+                queryFn: () => fetchSavedArticlesList(),
+            });
             if (gen !== this.generation || !this.isConnected) return;
             applySavedArticles(this, items);
         } catch {
@@ -299,216 +288,7 @@ export class TodayView extends HTMLElement {
     }
 
     private item(article: Article, view: TodayListView): HTMLElement {
-        if (view === 'medium') return this.medium(article);
-        if (view === 'cards') return this.card(article);
-        if (view === 'headline') return this.headline(article);
-        return this.detailed(article);
-    }
-
-    private unreadDot(article: Article): HTMLElement | null {
-        return article.read === 0 ? element('span', 'unread-dot') : null;
-    }
-
-    private titleButton(article: Article, className: string): HTMLElement {
-        const button = element('button', `${className} title-open`, article.title);
-        button.addEventListener('click', (e) => {
-            e.stopPropagation();
-            this.openArticle(article);
-        });
-        return button;
-    }
-
-    private starButton(article: Article, className = 'star'): HTMLElement {
-        return buildStarButton(this, article, className);
-    }
-
-    private bookmarkButton(article: Article): HTMLElement {
-        return buildBookmarkButton(this, article);
-    }
-
-    private meta(article: Article): HTMLElement {
-        const row = element('div', 'meta');
-        const feed = this.feeds.find((f) => f.id === article.feedId);
-        if (feed) row.appendChild(element('span', 'feed-label', feed.title));
-        row.appendChild(element('span', undefined, domainOf(article.link)));
-        row.appendChild(element('span', undefined, formatDate(article.published)));
-        if (article.author) row.appendChild(element('span', undefined, `by ${article.author}`));
-        const link = safeHttpUrl(article.link);
-        if (link) {
-            const a = element('a', 'orig-link', 'original ↗');
-            a.href = link;
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
-            row.appendChild(a);
-        }
-        return row;
-    }
-
-    /** pointer-only: the row body opens on pointer; the title button is the keyboard path. */
-    private medium(article: Article): HTMLElement {
-        const row = element('article', `medium-row ${article.read ? 'read' : ''}`);
-        row.addEventListener('click', () => this.openArticle(article));
-        const copy = element('div', 'medium-copy');
-        const eyebrow = element('div', 'medium-eyebrow');
-        const dot = this.unreadDot(article);
-        if (dot) eyebrow.appendChild(dot);
-        const feed = this.feeds.find((f) => f.id === article.feedId);
-        if (feed) eyebrow.appendChild(element('span', 'feed-label', feed.title));
-        eyebrow.appendChild(element('span', undefined, domainOf(article.link)));
-        eyebrow.appendChild(element('span', undefined, formatDate(article.published)));
-        const top = element('div', 'medium-top');
-        top.appendChild(this.titleButton(article, 'medium-title'));
-        copy.appendChild(eyebrow);
-        copy.appendChild(top);
-        const summary = cleanSummary(article.summary);
-        if (summary) copy.appendChild(element('p', 'medium-summary', summary));
-        const footer = element('div', 'medium-footer');
-        const minutes = readMinutes(article.content, article.summary, article.bodyWords);
-        if (minutes > 0) footer.appendChild(element('span', 'read-time', `${minutes} min read`));
-        const link = safeHttpUrl(article.link);
-        if (link) {
-            const a = element('a', 'orig-link', 'original ↗');
-            a.href = link;
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
-            a.addEventListener('click', (e) => e.stopPropagation());
-            footer.appendChild(a);
-        }
-        copy.appendChild(footer);
-        row.appendChild(copy);
-        const media = element('div', 'medium-media');
-        const image = articleImage(article, feed?.icon);
-        media.appendChild(new LazyMedia('medium-img', article, image).build());
-        row.appendChild(media);
-        const actions = element('div', 'medium-actions');
-        actions.appendChild(this.starButton(article, 'star star-overlay'));
-        actions.appendChild(this.bookmarkButton(article));
-        row.appendChild(actions);
-        let expandHandle: HTMLButtonElement | undefined;
-        if (summary || article.content) {
-            const expand = element('button', 'expand-handle');
-            expandHandle = expand;
-            expand.type = 'button';
-            expand.disabled = true;
-            expand.dataset['direction'] = 'down';
-            expand.appendChild(chevronIcon('down'));
-            expand.setAttribute('aria-label', 'Show more');
-            expand.setAttribute('aria-expanded', 'false');
-            expand.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const expanded = row.classList.toggle('expanded');
-                const direction = expanded ? 'up' : 'down';
-                expand.dataset['direction'] = direction;
-                expand.replaceChildren(chevronIcon(direction));
-                expand.setAttribute('aria-label', expanded ? 'Show less' : 'Show more');
-                expand.setAttribute('aria-expanded', String(expanded));
-            });
-            row.appendChild(expand);
-            updateExpandHandle(row, expand);
-        }
-        if (!summary) void this.excerptInto(copy, article, 'row-excerpt medium-excerpt', expandHandle);
-        return row;
-    }
-
-    /** pointer-only: the row body opens on pointer; the title button is the keyboard path. */
-    private detailed(article: Article): HTMLElement {
-        const row = element('div', `row ${article.read ? 'read' : ''}`);
-        row.addEventListener('click', () => this.openArticle(article));
-        const body = element('div', 'detail-body');
-        const image = articleImage(article);
-        if (image) {
-            const img = element('img', 'detail-img');
-            img.src = image;
-            img.alt = '';
-            img.loading = 'lazy';
-            body.appendChild(img);
-        }
-        const text = element('div', 'detail-text');
-        const top = element('div', 'row-top');
-        const dot = this.unreadDot(article);
-        if (dot) top.appendChild(dot);
-        top.appendChild(this.titleButton(article, 'title'));
-        top.appendChild(this.starButton(article));
-        text.appendChild(top);
-        text.appendChild(this.meta(article));
-        const detailSummary = cleanSummary(article.summary);
-        if (detailSummary) text.appendChild(element('div', 'summary', detailSummary));
-        body.appendChild(text);
-        row.appendChild(body);
-        void this.excerptInto(row, article);
-        return row;
-    }
-
-    /** pointer-only: the row body opens on pointer; the title button is the keyboard path. */
-    private headline(article: Article): HTMLElement {
-        const row = element('div', `row headline ${article.read ? 'read' : ''}`);
-        row.addEventListener('click', () => this.openArticle(article));
-        const top = element('div', 'row-top');
-        const dot = this.unreadDot(article);
-        if (dot) top.appendChild(dot);
-        const feed = this.feeds.find((f) => f.id === article.feedId);
-        if (feed) top.appendChild(element('span', 'feed-label', feed.title));
-        top.appendChild(this.titleButton(article, 'title'));
-        top.appendChild(element('span', 'headline-date', formatDate(article.published)));
-        top.appendChild(this.starButton(article));
-        row.appendChild(top);
-        return row;
-    }
-
-    /** pointer-only: the card body opens on pointer; the title button is the keyboard path. */
-    private card(article: Article): HTMLElement {
-        const card = element('div', `grid-card ${article.read ? 'read' : ''}`);
-        card.addEventListener('click', () => this.openArticle(article));
-        const media = element('div', 'grid-card-media');
-        const video = articleVideo(article);
-        const link = safeHttpUrl(article.link);
-        if (video) {
-            const header = document.createElement('video-header') as HTMLElement & {
-                video: typeof video;
-                videoTitle: string;
-                videoLink: string | undefined;
-            };
-            header.className = 'grid-card-img';
-            header.video = video;
-            header.videoTitle = article.title;
-            header.videoLink = watchUrlFor(video, link);
-            media.appendChild(header);
-        } else {
-            const feed = this.feeds.find((f) => f.id === article.feedId);
-            media.appendChild(new LazyMedia('grid-card-img', article, articleImage(article, feed?.icon)).build());
-        }
-        card.appendChild(media);
-        const body = element('div', 'grid-card-body');
-        const titleRow = element('div', 'grid-card-title-row');
-        const dot = this.unreadDot(article);
-        if (dot) titleRow.appendChild(dot);
-        titleRow.appendChild(this.titleButton(article, 'grid-card-title'));
-        titleRow.appendChild(this.starButton(article));
-        body.appendChild(titleRow);
-        const cardSummary = cleanSummary(article.summary);
-        if (cardSummary) body.appendChild(element('div', 'grid-card-summary', cardSummary));
-        body.appendChild(this.meta(article));
-        card.appendChild(body);
-        void this.excerptInto(card, article);
-        return card;
-    }
-
-    private async excerptInto(
-        host: HTMLElement,
-        article: Article,
-        className = 'row-excerpt',
-        handle?: HTMLButtonElement,
-    ): Promise<void> {
-        const gen = this.generation;
-        try {
-            const text = await excerptsApi.article(article.id);
-            if (gen !== this.generation || !this.isConnected || !text) return;
-            const node = element('div', className, text);
-            host.appendChild(node);
-            if (handle) updateExpandHandle(handle.parentElement ?? node, handle);
-        } catch {
-            // Excerpt is optional; the row keeps its compact shape.
-        }
+        return renderTodayItem(this, article, view);
     }
 }
 

@@ -3,6 +3,7 @@ import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import { element } from './today-view-dom';
 import { articleDetailApi } from '../../services/api';
 import { interestsApi } from '../../services/api/system/api-interests';
+import { promotedLaneKey, queryClient } from '../../packages/data/query';
 
 export class TodayPromotedController {
     private rows: LaneRow[] = [];
@@ -20,10 +21,15 @@ export class TodayPromotedController {
         this.dismissed = loadDismissedLane(laneDayKey(date));
     }
 
-    async load(): Promise<LaneRow[]> {
-        this.rows = await interestsApi
-            .lane()
-            .then((lane) => lane.rows)
+    async load(force = false): Promise<LaneRow[]> {
+        if (force) {
+            await queryClient.invalidateQueries({ queryKey: promotedLaneKey() });
+        }
+        this.rows = await queryClient
+            .fetchQuery({
+                queryKey: promotedLaneKey(),
+                queryFn: () => interestsApi.lane().then((lane) => lane.rows),
+            })
             .catch(() => []);
         return this.rows;
     }
