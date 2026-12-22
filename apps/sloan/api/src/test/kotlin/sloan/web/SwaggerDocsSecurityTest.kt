@@ -1,13 +1,7 @@
 package sloan.web
 
 import org.junit.jupiter.api.Test
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.mock.env.MockEnvironment
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -42,15 +36,7 @@ class SwaggerDocsParsingTest {
  * application.yml kept the schema from being public. This pins the default
  * (unset SWAGGER_ENABLED) to deny them.
  */
-@WebMvcTest(ApiRootController::class)
-@Import(SecurityConfig::class, RequestIdFilter::class)
-class SwaggerDocsDeniedTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
+class SwaggerDocsDeniedTest : WebSliceTestBase() {
     @Test
     fun schemaIsDeniedWhenSwaggerIsDisabled() {
         for (path in listOf("/v3/api-docs", "/swagger-ui.html", "/swagger-ui/", "/webjars/x.js")) {

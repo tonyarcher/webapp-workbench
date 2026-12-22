@@ -1,21 +1,13 @@
 package eightballapi.web
 
 import eightballapi.persist.UserEntity
-import eightballapi.persist.UserRepo
 import eightballapi.persist.UserSettingsEntity
-import eightballapi.persist.UserSettingsRepo
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
 import java.time.Instant
@@ -23,21 +15,7 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@WebMvcTest(SettingsController::class, MeController::class, CapabilitiesController::class)
-@Import(SecurityConfig::class, IdentityUser::class)
-class SettingsRoutesTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var settingsRepo: UserSettingsRepo
-
+class SettingsRoutesTest : WebSliceTestBase() {
     private val uid: UUID = UUID.fromString("11111111-1111-1111-1111-111111111111")
 
     private fun auth() {

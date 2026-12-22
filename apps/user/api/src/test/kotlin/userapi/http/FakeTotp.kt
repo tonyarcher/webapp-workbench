@@ -51,4 +51,11 @@ class FakeTotpStore : TotpStore {
     override fun deleteChallenge(tokenHash: String) {
         challenges.remove(tokenHash)
     }
+
+    fun reset() {
+        pending.clear()
+        enabled.clear()
+        backups.clear()
+        challenges.clear()
+    }
 }

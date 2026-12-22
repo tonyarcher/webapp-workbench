@@ -60,6 +60,13 @@ class FakeAccountStore : AccountStore {
         val user = users[id] ?: return
         users[id] = user.copy(totpEnabled = enabled)
     }
+
+    /** Drop every row so a cached Spring context does not leak state into the next test. */
+    fun reset() {
+        users.clear()
+        byName.clear()
+        sessions.clear()
+    }
 }
 
 class FakeAppAccessStore(private val userIdOf: (String) -> UUID?) : AppAccessStore {
@@ -86,5 +93,9 @@ class FakeAppAccessStore(private val userIdOf: (String) -> UUID?) : AppAccessSto
     /** Seed one grant directly, for grants the test user already holds. */
     fun put(userId: UUID, username: String, app: String, role: String) {
         rows[userId to app] = StoredAppAccess(UUID.randomUUID(), username, app, role)
+    }
+
+    fun reset() {
+        rows.clear()
     }
 }

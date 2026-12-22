@@ -5,46 +5,16 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import sloan.ai.AiConfig
-import sloan.ai.AiQuotaService
-import sloan.parse.OrderParseProvider
 import sloan.parse.ParsedOrder
-import sloan.persist.UserRepo
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@WebMvcTest(ParseController::class)
-@Import(TestApiConfig::class, RequestIdFilter::class, SecurityConfig::class, IdentityUser::class)
-class ParseControllerTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
-    @MockitoBean
-    lateinit var aiConfig: AiConfig
-
-    @MockitoBean
-    lateinit var quotas: AiQuotaService
-
-    @MockitoBean
-    lateinit var provider: OrderParseProvider
-
+class ParseControllerTest : WebSliceTestBase() {
     private fun auth() {
         val uid = UUID.randomUUID()
         whenever(decoder.decode(any())).thenReturn(
@@ -86,7 +56,7 @@ class ParseControllerTest {
         assertTrue(res.response.contentAsString.contains("\"intent\":false"))
         assertTrue(res.response.contentAsString.contains(""""symbol":"AAPL""""))
         verify(quotas, never()).consume(any(), any(), any())
-        verify(provider, never()).parse(any())
+        verify(orderParser, never()).parse(any())
     }
 
     @Test
@@ -95,7 +65,7 @@ class ParseControllerTest {
         whenever(aiConfig.provider).thenReturn("decision")
         whenever(aiConfig.decisionApiKey).thenReturn("k")
         whenever(aiConfig.maxInputChars).thenReturn(8_000)
-        whenever(provider.parse(any())).thenReturn(ParsedOrder(true, "buy", "AAPL", 10, "model"))
+        whenever(orderParser.parse(any())).thenReturn(ParsedOrder(true, "buy", "AAPL", 10, "model"))
 
         assertTrue(postParse("buy 10 AAPL").contains(""""method":"model""""))
         verify(quotas).consume(any(), any(), any())
@@ -118,7 +88,7 @@ class ParseControllerTest {
         whenever(aiConfig.provider).thenReturn("decision")
         whenever(aiConfig.decisionApiKey).thenReturn("k")
         whenever(aiConfig.maxInputChars).thenReturn(8_000)
-        whenever(provider.parse(any())).thenAnswer { throw sloan.ai.AiException("down") }
+        whenever(orderParser.parse(any())).thenAnswer { throw sloan.ai.AiException("down") }
 
         assertTrue(postParse("buy 10 AAPL").contains(""""method":"code""""))
     }

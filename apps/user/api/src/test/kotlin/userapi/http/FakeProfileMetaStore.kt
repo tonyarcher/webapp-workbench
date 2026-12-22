@@ -13,4 +13,8 @@ class FakeProfileMetaStore : ProfileMetaStore {
     override fun write(userId: UUID, meta: StoredProfileMeta) {
         rows[userId] = meta
     }
+
+    fun reset() {
+        rows.clear()
+    }
 }

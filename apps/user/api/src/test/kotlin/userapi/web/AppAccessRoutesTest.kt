@@ -1,86 +1,19 @@
 package userapi.web
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import org.mockito.kotlin.mock
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Configuration
-import org.springframework.context.annotation.Import
-import org.springframework.test.annotation.DirtiesContext
-import org.springframework.test.web.servlet.MockMvc
-import userapi.Settings
-import userapi.accounts.AccountServices
 import userapi.domain.ADMIN_APP
-import userapi.http.FakeAccountStore
-import userapi.http.FakeAppAccessStore
-import userapi.http.PlainHasher
 import userapi.http.TestCookies
 import userapi.http.bodyText
 import userapi.http.deleteWithCookies
 import userapi.http.expectStatus
 import userapi.http.getWithCookies
 import userapi.http.postJson
-import userapi.settingsForTest
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneOffset
 import java.util.UUID
-import javax.sql.DataSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@WebMvcTest(AppAccessController::class, AccountController::class)
-@Import(
-    SecurityConfig::class,
-    RequestIdFilter::class,
-    AccountController::class,
-    AppAccessController::class,
-    ErrorAdvice::class,
-)
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
-class AppAccessRoutesTest {
-    @Configuration
-    class TestBeans {
-        @Bean
-        fun settings(): Settings = settingsForTest(cookieSecure = false)
-
-        @Bean
-        fun clock(): Clock = Clock.fixed(Instant.parse("2026-09-11T17:00:00Z"), ZoneOffset.UTC)
-
-        @Bean
-        fun dataSource(): DataSource = mock()
-
-        @Bean
-        fun fakeAccounts(): FakeAccountStore = FakeAccountStore()
-
-        @Bean
-        fun fakeAccess(accounts: FakeAccountStore): FakeAppAccessStore =
-            FakeAppAccessStore { name -> accounts.findByUsername(name)?.id }
-
-        @Bean
-        fun services(clock: Clock, accounts: FakeAccountStore, access: FakeAppAccessStore): AccountServices =
-            AccountServices(
-                store = accounts,
-                hasher = PlainHasher(),
-                limiter = testLimiter(limit = 100),
-                clock = clock,
-                appAccess = access,
-            )
-    }
-
-    @Autowired
-    private lateinit var mvc: MockMvc
-
-    @Autowired
-    private lateinit var mapper: ObjectMapper
-
-    @Autowired
-    private lateinit var accounts: FakeAccountStore
-
-    @Autowired
-    private lateinit var access: FakeAppAccessStore
+class AppAccessRoutesTest : WebSliceTestBase() {
 
     @Test
     fun meAccessRequiresSession() {
@@ -98,7 +31,7 @@ class AppAccessRoutesTest {
     @Test
     fun meAccessOkWithGrant() {
         val cookies = signedIn("alice")
-        access.put(userId("alice"), "alice", "schema-docs", "editor")
+        appAccessStore.put(userId("alice"), "alice", "schema-docs", "editor")
         val result = mvc.getWithCookies(cookies, "/me/access?app=schema-docs")
         result.expectStatus(200)
         assertTrue(result.bodyText().contains(""""role":"editor""""))
@@ -130,7 +63,7 @@ class AppAccessRoutesTest {
     @Test
     fun adminGrantListRevokeFlow() {
         val admin = signedIn("alice")
-        access.put(userId("alice"), "alice", ADMIN_APP, "admin")
+        appAccessStore.put(userId("alice"), "alice", ADMIN_APP, "admin")
         signedIn("bob")
         val granted = mvc.postJson(
             admin,
@@ -155,7 +88,7 @@ class AppAccessRoutesTest {
     @Test
     fun adminGrantValidation() {
         val admin = signedIn("alice")
-        access.put(userId("alice"), "alice", ADMIN_APP, "admin")
+        appAccessStore.put(userId("alice"), "alice", ADMIN_APP, "admin")
         assertEquals(
             404,
             mvc.postJson(admin, "/admin/app-access", csrf = true, json = grantJson("carol", "schema-docs", "viewer"))
@@ -181,7 +114,7 @@ class AppAccessRoutesTest {
     @Test
     fun grantWithoutCsrfIsForbidden() {
         val admin = signedIn("alice")
-        access.put(userId("alice"), "alice", ADMIN_APP, "admin")
+        appAccessStore.put(userId("alice"), "alice", ADMIN_APP, "admin")
         val result = mvc.postJson(
             admin,
             "/admin/app-access",
@@ -194,7 +127,7 @@ class AppAccessRoutesTest {
     @Test
     fun revokeWithoutCsrfIsForbidden() {
         val admin = signedIn("alice")
-        access.put(userId("alice"), "alice", ADMIN_APP, "admin")
+        appAccessStore.put(userId("alice"), "alice", ADMIN_APP, "admin")
         val granted = mvc.postJson(
             admin,
             "/admin/app-access",
@@ -207,7 +140,7 @@ class AppAccessRoutesTest {
         assertEquals(403, result.response.status)
     }
 
-    private fun userId(username: String) = accounts.findByUsername(username)!!.id
+    private fun userId(username: String) = accountStore.findByUsername(username)!!.id
 
     private fun signedIn(username: String): TestCookies {
         val cookies = TestCookies()

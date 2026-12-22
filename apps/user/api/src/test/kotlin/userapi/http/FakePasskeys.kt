@@ -57,6 +57,12 @@ class FakePasskeyStore : PasskeyStore {
     }
 
     override fun countForUser(userId: UUID): Int = rows.values.count { it.userId == userId }
+
+    fun reset() {
+        handles.clear()
+        names.clear()
+        rows.clear()
+    }
 }
 
 class FakeChallengeStore : WebauthnChallengeStore {
@@ -69,5 +75,9 @@ class FakeChallengeStore : WebauthnChallengeStore {
     override fun takeChallenge(id: String, now: Instant): WebauthnChallenge? {
         val pair = rows.remove(id) ?: return null
         return if (pair.second.isAfter(now)) pair.first else null
+    }
+
+    fun reset() {
+        rows.clear()
     }
 }

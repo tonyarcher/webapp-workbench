@@ -2,17 +2,10 @@ package sloan.web
 
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
-import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.security.oauth2.jwt.Jwt
-import org.springframework.security.oauth2.jwt.JwtDecoder
-import org.springframework.test.context.bean.override.mockito.MockitoBean
-import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import sloan.persist.UserEntity
-import sloan.persist.UserRepo
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,18 +18,7 @@ private fun marketJwt(sub: String): Jwt = Jwt
     .claim("aud", listOf("sloan"))
     .build()
 
-@WebMvcTest(MarketController::class)
-@Import(TestApiConfig::class, RequestIdFilter::class, SecurityConfig::class, IdentityUser::class)
-class MarketControllerBranchTest {
-    @Autowired
-    lateinit var mvc: MockMvc
-
-    @MockitoBean
-    lateinit var decoder: JwtDecoder
-
-    @MockitoBean
-    lateinit var users: UserRepo
-
+class MarketControllerBranchTest : WebSliceTestBase() {
     private fun auth() {
         val id = UUID.randomUUID()
         whenever(decoder.decode(any())).thenReturn(marketJwt("u1"))

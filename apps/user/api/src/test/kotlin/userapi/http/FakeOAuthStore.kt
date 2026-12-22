@@ -89,4 +89,12 @@ class FakeOAuthStore : OAuthStore {
     override fun revokeFamily(familyId: UUID) {
         refresh.replaceAll { _, v -> if (v.familyId == familyId) v.copy(revoked = true) else v }
     }
+
+    /** Keep registered clients, drop issued keys, codes and refresh tokens. */
+    fun reset() {
+        keys.clear()
+        codes.clear()
+        refresh.clear()
+        refreshExp.clear()
+    }
 }
