@@ -97,6 +97,13 @@ class TunnelTest {
     }
 
     @Test
+    fun defaultStoreTunnelPortAvoidsTheLocalStorePort() {
+        val defaults = tunnelPortsFrom(emptyMap())
+        assertEquals(19000, defaults.storeLocal)
+        assertEquals(9000, defaults.storeRemote)
+    }
+
+    @Test
     fun plansForwardsAndSkipsBusyPorts() {
         val open = planTunnelForwards(ports()) { false }
         assertEquals(
@@ -117,6 +124,37 @@ class TunnelTest {
         val busy = planTunnelForwards(ports()) { it == 9000 || it == 15432 }
         assertEquals(listOf("-L", "2375:/var/run/docker.sock"), busy.args)
         assertEquals(2, busy.notes.size)
+    }
+
+    @Test
+    fun upFailsLoudlyWhenTheStoreForwardIsRequiredButBusy() {
+        val recorder = Recorder()
+        val started = mutableListOf<List<String>>()
+        var dockerTunnelUp = false
+        val code = runTunnel(
+            "up",
+            TunnelDeps(
+                config = config,
+                ports = ports(),
+                isListening = { port ->
+                    if (port == ports().local) dockerTunnelUp else port == ports().storeLocal
+                },
+                clearPort = {},
+                startProcess = { args ->
+                    started += args
+                    dockerTunnelUp = true
+                    FakeProcess(42)
+                },
+                sleep = {},
+                out = { recorder.out += it },
+                err = { recorder.err += it },
+            ),
+            requireStore = true,
+        )
+        assertEquals(1, code)
+        assertTrue(recorder.err.any { it.contains("object-store forward is required") })
+        // Docker-tunnel recovery still starts ssh; only the publish is refused.
+        assertEquals(1, started.size)
     }
 
     @Test

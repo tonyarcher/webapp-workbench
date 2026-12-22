@@ -118,6 +118,14 @@ fun Project.gatewayEnv(): Map<String, String> {
     // in the environment used to blank the file's value, which then reached the
     // rendered config as an unexpanded `${PUBLIC_ORIGIN}` and crash-looped nginx.
     System.getenv().forEach { (key, value) -> if (value.isNotEmpty()) merged[key] = value }
+    // A remote deploy publishing to a loopback store must use the SSH tunnel,
+    // never whatever local process holds the same port. A blank endpoint means
+    // real AWS (no --endpoint-url), so leave it and non-loopback hosts alone.
+    val endpoint = merged["S3_ENDPOINT"]?.trim().orEmpty()
+    val remote = wantsRemote(deployTokens().toSet(), System.getenv("DOCKER_HOST") ?: "", System.getenv("DEPLOY_TARGET"))
+    if (remote && endpoint.isNotEmpty() && isLoopback(splitEndpoint(endpoint, 0).first)) {
+        merged["S3_ENDPOINT"] = "http://127.0.0.1:${tunnelPortsFrom(System.getenv()).storeLocal}"
+    }
     return merged
 }
 

@@ -22,7 +22,9 @@ private const val DEFAULT_SSH_PORT = "22"
 private const val DEFAULT_KEY = "\$HOME/.ssh/id_ed25519"
 private const val DEFAULT_LOCAL_PORT = 2375
 private const val DEFAULT_REMOTE_SOCK = "/var/run/docker.sock"
-private const val DEFAULT_STORE_LOCAL = 9000
+
+/** Remote store forward local port; distinct from the local SeaweedFS port (9000) so both can run. */
+private const val DEFAULT_STORE_LOCAL = 19000
 private const val DEFAULT_STORE_REMOTE = 9000
 private const val DEFAULT_PG_LOCAL = 15432
 private const val DEFAULT_PG_REMOTE = 15432
@@ -287,7 +289,7 @@ private fun defaultTunnelDeps(
     }, sleep, out, err)
 }
 
-internal fun runTunnel(action: String, deps: TunnelDeps): Int = when (action) {
+internal fun runTunnel(action: String, deps: TunnelDeps, requireStore: Boolean = false): Int = when (action) {
     "down" -> {
         deps.clearPort(deps.ports.local)
         deps.out("tunnel on :${deps.ports.local} cleared")
@@ -304,7 +306,7 @@ internal fun runTunnel(action: String, deps: TunnelDeps): Int = when (action) {
         0
     }
 
-    "up" -> runTunnelUp(deps)
+    "up" -> runTunnelUp(deps, requireStore)
 
     else -> {
         deps.err(USAGE)
@@ -328,7 +330,7 @@ private fun destroyProcess(process: TunnelProcessHandle) {
     process.waitFor()
 }
 
-private fun runTunnelUp(deps: TunnelDeps): Int {
+private fun runTunnelUp(deps: TunnelDeps, requireStore: Boolean = false): Int {
     val ports = deps.ports
     val config = deps.config
     deps.clearPort(ports.local)
@@ -359,6 +361,17 @@ private fun runTunnelUp(deps: TunnelDeps): Int {
                         "  postgres forwarded: POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=${ports.pgLocal}",
                     )
                 }
+                if (requireStore && !plan.storeForwarded) {
+                    deps.err(
+                        "error: the object-store forward is required for publishing, " +
+                            "but local port ${ports.storeLocal} is busy.",
+                    )
+                    deps.err(
+                        "  Stop whatever holds it (a local SeaweedFS?) " +
+                            "or set STORE_TUNNEL_PORT and S3_ENDPOINT to a free port.",
+                    )
+                    return 1
+                }
                 return 0
             }
             destroyProcess(process)
@@ -379,6 +392,7 @@ internal fun runTunnel(
     home: String = env["HOME"]?.takeIf { it.isNotEmpty() } ?: System.getProperty("user.home").orEmpty(),
     out: (String) -> Unit = { println(it) },
     err: (String) -> Unit = { System.err.println(it) },
+    requireStore: Boolean = false,
 ): Int {
     val deps = try {
         defaultTunnelDeps(root, env, windows, home, out, err)
@@ -386,5 +400,5 @@ internal fun runTunnel(
         err(error.message ?: "tunnel configuration error")
         return 1
     }
-    return runTunnel(action, deps)
+    return runTunnel(action, deps, requireStore)
 }

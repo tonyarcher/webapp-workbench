@@ -34,6 +34,7 @@ internal fun pgForwardEndpoint(seedEnv: Map<String, String>): Pair<String, Int> 
 }
 
 /** Host-side store endpoint, or null when blank (real AWS needs no forward). */
+
 internal fun storeEndpointFrom(endpoint: String?): Pair<String, Int>? {
     if (endpoint.isNullOrEmpty()) return null
     val defaultPort = if (endpoint.startsWith("https://")) 443 else 80
@@ -82,8 +83,14 @@ internal fun endpointOnPath(name: String): String? {
 private fun Project.tunnelEndpoint(): Pair<String, Int> =
     splitEndpoint(System.getenv("DOCKER_TUNNEL") ?: TUNNEL_DEFAULT, 2375)
 
-private fun Project.tunnelUp(): Boolean {
-    val code = runTunnel(rootDir, "up", out = { println(it) }, err = { System.err.println(it) })
+private fun Project.tunnelUp(requireStore: Boolean): Boolean {
+    val code = runTunnel(
+        rootDir,
+        "up",
+        out = { println(it) },
+        err = { System.err.println(it) },
+        requireStore = requireStore,
+    )
     return code == 0
 }
 
@@ -92,7 +99,7 @@ fun Project.deployPreflight() {
     val tokens = deployTokens().toSet()
     if (!wantsRemote(tokens, System.getenv("DOCKER_HOST") ?: "", System.getenv("DEPLOY_TARGET"))) return
     val probe = { host: String, port: Int -> tcpOpen(host, port, PROBE_TIMEOUT_MS) }
-    val heal = { tunnelUp() }
+    val heal = { tunnelUp(wantsPublish(tokens)) }
     val (host, port) = tunnelEndpoint()
     if (!ensureOpen("remote Docker tunnel", host, port, probe, heal)) {
         error(

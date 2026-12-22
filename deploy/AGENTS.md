@@ -130,13 +130,15 @@ unset `S3_BUCKET` fails the deploy rather than falling back.
   plain `proxy_pass`, which sends no AWS signature, so without anonymous read
   every asset would answer 403. The store is loopback-only and holds public
   assets, so that is the intended exposure — but it is why the identity cannot be
-  dropped. The host port is `STORE_HOST_PORT`-overridable because the deploy
-  tunnel's store forward claims the same port for a remote deploy.
-- Before setting `S3_ENDPOINT` / `STORE_HOST_PORT` for a local deploy, read the
-  port the store actually published (`docker port deploy-seaweedfs-1`). Port
-  9000 is normally SeaweedFS itself, not a conflict: pointing the endpoint at
-  an unused port makes the publish step fail with a connection refused. Only
-  move the port when another process really holds 9000.
+  dropped. The host port is `STORE_HOST_PORT`-overridable. A remote deploy
+  forwards the store to `STORE_TUNNEL_PORT` (default 19000, distinct from the
+  local store's 9000) and rewrites `S3_ENDPOINT` to that tunnel port, so a
+  local store cannot receive a remote publish.
+- For a local deploy, read the port the store actually published
+  (`docker port deploy-seaweedfs-1`) before setting `S3_ENDPOINT` /
+  `STORE_HOST_PORT`. Port 9000 is normally SeaweedFS itself, not a conflict:
+  pointing the endpoint at an unused port makes the publish step fail with a
+  connection refused. Only move the port when another process really holds it.
 
 **Asset-origin account rows:** the asset origin is a new browser origin, so each
 app served from it needs an `oauth_redirect_uris` row for its client (the app
