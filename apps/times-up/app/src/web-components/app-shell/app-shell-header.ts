@@ -4,6 +4,7 @@ import { appConfig, resolveIdentityBase } from '../../services/config';
 import { getAccessToken } from '../../services/auth';
 import { requestAddFeed } from '../../services/feeds/add-feed-intent';
 import { saveCurrentSessionWithPrompt } from './sessions-capture';
+import { attachScrollArrows } from '../scroll-arrows';
 import type { AccountMenuHost, MenuAnchor } from 'gateway-umbrella';
 
 export interface AppShellHeaderHost {
@@ -28,7 +29,6 @@ export interface HeaderNodes {
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 export function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string): HTMLElementTagNameMap[K] {
     const node = document.createElement(tag);
@@ -125,19 +125,6 @@ export function buildSignIn(host: AppShellHeaderHost): SignInNodes {
     return { header, main, error };
 }
 
-function scrollByStep(node: HTMLElement, dir: number): void {
-    const SCROLL_STEP = 160;
-    const behavior: ScrollBehavior = window.matchMedia(REDUCED_MOTION_QUERY).matches ? 'auto' : 'smooth';
-    node.scrollBy({ left: dir * SCROLL_STEP, behavior });
-}
-
-function syncScrollButtons(scroller: HTMLElement, left: HTMLButtonElement, right: HTMLButtonElement): void {
-    const max = scroller.scrollWidth - scroller.clientWidth;
-    const EDGE = 4;
-    left.style.display = scroller.scrollLeft > EDGE ? '' : 'none';
-    right.style.display = scroller.scrollLeft < max - EDGE ? '' : 'none';
-}
-
 export function buildHeader(host: AppShellHeaderHost): HeaderNodes {
     const header = element('header');
     const account = document.createElement('wb-account-menu') as HeaderNodes['account'];
@@ -148,7 +135,7 @@ export function buildHeader(host: AppShellHeaderHost): HeaderNodes {
     account.addEventListener('close', () => {
         account.open = false;
     });
-    const actions = element('div', 'header-actions-scroll');
+    const actions = element('div', 'header-actions-scroll scroll-row');
     actions.tabIndex = 0;
     actions.append(
         buildSearchButton(),
@@ -156,21 +143,9 @@ export function buildHeader(host: AppShellHeaderHost): HeaderNodes {
         buildSaveSessionButton(),
         buildAddFeedButton(),
     );
-    const left = element('button', 'header-scroll-btn') as HTMLButtonElement;
-    left.type = 'button';
-    left.textContent = '‹';
-    left.setAttribute('aria-label', 'Scroll menu left');
-    left.style.display = 'none';
-    const right = element('button', 'header-scroll-btn') as HTMLButtonElement;
-    right.type = 'button';
-    right.textContent = '›';
-    right.setAttribute('aria-label', 'Scroll menu right');
-    right.style.display = 'none';
-    left.addEventListener('click', () => scrollByStep(actions, -1));
-    right.addEventListener('click', () => scrollByStep(actions, 1));
-    actions.addEventListener('scroll', () => syncScrollButtons(actions, left, right));
-    const resizeObserver = new ResizeObserver(() => syncScrollButtons(actions, left, right));
-    header.append(brandButton(), element('div', 'spacer'), left, actions, right, appsButton(), account);
+    const scroll = attachScrollArrows(actions);
+    const resizeObserver = new ResizeObserver(() => scroll.sync());
+    header.append(brandButton(), element('div', 'spacer'), scroll.left, actions, scroll.right, appsButton(), account);
     resizeObserver.observe(header);
     return { root: header, account, resizeObserver };
 }

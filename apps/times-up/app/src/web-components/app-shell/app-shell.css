@@ -64,40 +64,7 @@ header .sub {
 }
 
 .header-actions-scroll {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
     flex: 1 1 320px;
-}
-
-.header-actions-scroll > * {
-    flex: none;
-}
-
-.header-actions-scroll::-webkit-scrollbar {
-    display: none;
-}
-
-.header-scroll-btn {
-    flex: none;
-    border: 1px solid var(--border);
-    background: var(--panel-bg);
-    color: var(--text-muted);
-    cursor: pointer;
-    padding: 2px 8px;
-    border-radius: 6px;
-    font: inherit;
-    font-size: 14px;
-    line-height: 1.2;
-}
-
-.header-scroll-btn:hover {
-    color: var(--text);
-    background: var(--hover);
 }
 
 .signin {

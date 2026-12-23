@@ -29,7 +29,8 @@
     display: flex;
     gap: 8px;
     align-items: center;
-    margin-left: auto;
+    justify-content: flex-end;
+    flex: 1 1 auto;
 }
 
 .btn {
@@ -1047,7 +1048,7 @@ button.title-open:hover {
     }
 
     .toolbar .actions {
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
     }
 }
 

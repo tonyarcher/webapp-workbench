@@ -71,6 +71,7 @@ import '../focus-view/focus-view';
 import '../shortcuts-dialog/shortcuts-dialog';
 import '../command-palette/command-palette';
 import styles from './app-shell.css?inline';
+import scrollArrowStyles from '../scroll-arrows.css?inline';
 import { articleDetailApi } from '../../services/api';
 
 /** Install a reactive accessor. Assignments request the same batched paint Lit used to. */
@@ -135,7 +136,7 @@ export class AppShell extends HTMLElement {
         const shadow = this.attachShadow({ mode: 'open' });
         this.renderRoot = shadow;
         const sheet = new CSSStyleSheet();
-        sheet.replaceSync(styles);
+        sheet.replaceSync(styles + scrollArrowStyles);
         shadow.adoptedStyleSheets = [sheet];
         defineReactive(this, 'route', { kind: 'all' } satisfies View);
         defineReactive(this, 'article', null as Article | null);

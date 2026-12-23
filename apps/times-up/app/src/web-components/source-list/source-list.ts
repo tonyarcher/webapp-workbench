@@ -15,6 +15,7 @@ import '../interesting-menu/interesting-menu';
 import '../saved-search-menu/saved-search-menu';
 import '../today-menu/today-menu';
 import styles from './source-list.css?inline';
+import scrollArrowStyles from '../scroll-arrows.css?inline';
 import {
     beatStrictnessAction,
     beatTodayPerFolderAction,
@@ -76,7 +77,7 @@ function menuNodes(menus: SourceListMenus): HTMLElement[] {
  * element as an explicitly typed host (`this as never`).
  */
 export class SourceList extends HTMLElement implements ReactiveControllerHost {
-    static styles = { cssText: styles };
+    static styles = { cssText: styles + scrollArrowStyles };
 
     private _view: View = { kind: 'all' };
     get view(): View {

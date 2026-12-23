@@ -9,6 +9,7 @@ import type { ArticleSort, ListViewType } from '../../../../packages/core/types'
 import { el } from '../../interaction/article-list-dom';
 import type { ArticleListRenderHost } from '../article-list-render';
 import { togglePriorityOnly } from '../../interaction/article-list-host-handlers';
+import { attachScrollArrows } from '../../../scroll-arrows';
 
 /** Search box and field scope. Body text is no longer stored locally, so the
  *  server searches title, summary, author, domain, link and the excerpt head;
@@ -44,7 +45,7 @@ function renderSearchBox(host: ArticleListRenderHost): HTMLElement {
 export function renderToolbar(host: ArticleListRenderHost): HTMLElement {
     const toolbar = el('div', 'toolbar');
     toolbar.appendChild(el('h2', undefined, host.viewTitle()));
-    const actions = el('div', 'actions');
+    const actions = el('div', 'actions scroll-row');
     if (host.view.kind === 'search') actions.appendChild(renderSearchBox(host));
     const freshness = renderFreshness(host);
     if (freshness) actions.appendChild(freshness);
@@ -141,7 +142,8 @@ export function renderToolbar(host: ArticleListRenderHost): HTMLElement {
     }
     refresh.addEventListener('click', host.onRefresh.bind(host));
     actions.appendChild(refresh);
-    toolbar.appendChild(actions);
+    const scroll = attachScrollArrows(actions);
+    toolbar.append(scroll.left, actions, scroll.right);
     return toolbar;
 }
 

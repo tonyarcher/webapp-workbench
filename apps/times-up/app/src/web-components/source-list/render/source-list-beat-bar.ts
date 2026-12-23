@@ -1,6 +1,7 @@
 import { append, el } from './source-list-dom';
 import type { SourceListRenderHost } from './source-list-render';
 import type { Beat } from '../../../services/beats/beats';
+import { attachScrollArrows } from '../../scroll-arrows';
 
 function beatTuningControls(host: SourceListRenderHost, beat: Beat): HTMLElement {
     const bar = el('div', 'beat-tuning');
@@ -84,7 +85,10 @@ export function renderBeatBox(host: SourceListRenderHost): HTMLElement {
     deleteButton.title = 'Delete beat';
     deleteButton.disabled = host.activeBeatId === null;
     deleteButton.addEventListener('click', () => host.onBeatDelete());
-    append(body, select, createButton, renameButton, deleteButton);
+    const controls = el('div', 'beat-controls scroll-row');
+    append(controls, select, createButton, renameButton, deleteButton);
+    const scroll = attachScrollArrows(controls);
+    append(body, scroll.left, controls, scroll.right);
     if (active) append(body, beatTuningControls(host, active));
     box.appendChild(body);
     return box;
