@@ -116,7 +116,6 @@ export abstract class ArticleListBase extends HTMLElement implements ReactiveCon
         this.anchors = {
             toolbar: anchor(shadow),
             selection: anchor(shadow),
-            hint: anchor(shadow),
             advanced: anchor(shadow),
             slideshow: anchor(shadow),
             loadError: anchor(shadow),

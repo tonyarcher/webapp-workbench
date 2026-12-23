@@ -2,7 +2,6 @@ import type { Virtualizer } from '@tanstack/virtual-core';
 import type { ListViewType, View } from '../../../packages/core/types';
 import {
     renderAdvancedMenu,
-    renderInterestingHint,
     renderLoadError,
     renderScroll,
     renderSelectionBar,
@@ -19,7 +18,6 @@ import { renderSlideshowSection } from '../slideshow/article-list-slideshow-rend
 export interface Regions {
     toolbar: Comment;
     selection: Comment;
-    hint: Comment;
     advanced: Comment;
     slideshow: Comment;
     loadError: Comment;
@@ -57,9 +55,8 @@ export function mountRegion(host: PaintHost, anchorNode: Comment, node: Node | n
 /** Paint every region from the current state, in the same order as before. */
 export function paint(host: PaintHost): void {
     const renderHost = host as never;
-    const { toolbar, selection, hint, advanced, slideshow, loadError } = host.anchors;
+    const { toolbar, selection, advanced, slideshow, loadError } = host.anchors;
     mountRegion(host, toolbar, renderToolbar(renderHost));
-    mountRegion(host, hint, renderInterestingHint(renderHost));
     const prevAdvanced = host.regionNodes.get(advanced);
     mountRegion(host, advanced, renderAdvancedMenu(renderHost, prevAdvanced));
     if (host.listView === 'slideshow') {
