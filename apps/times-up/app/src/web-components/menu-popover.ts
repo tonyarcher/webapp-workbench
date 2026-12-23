@@ -8,9 +8,67 @@
 export interface MenuAnchor {
     x: number;
     y: number;
+    width?: number;
+    height?: number;
+}
+
+export interface MenuSize {
+    width: number;
+    height: number;
+}
+
+export interface MenuViewport {
+    width: number;
+    height: number;
+}
+
+/** Where a menu goes and how tall it may grow before it scrolls. */
+export interface MenuPlacement {
+    left: number;
+    top: number;
+    maxHeight: number;
 }
 
 const GAP = 8;
+
+/**
+ * Pick a side with real estate rather than a fixed corner: prefer the anchor's
+ * left edge and the space below, flip or right-align when that overflows, and
+ * only cap the height (so the menu scrolls) when neither side fits.
+ */
+export function menuPlacement(anchor: MenuAnchor, size: MenuSize, viewport: MenuViewport): MenuPlacement {
+    const anchorRight = anchor.x + (anchor.width ?? 0);
+    const anchorTop = anchor.y - (anchor.height ?? 0);
+
+    let left = Math.max(GAP, anchor.x);
+    if (left + size.width > viewport.width - GAP) {
+        const rightAligned = anchorRight - size.width;
+        left = rightAligned >= GAP ? rightAligned : Math.max(GAP, viewport.width - size.width - GAP);
+    }
+
+    const belowTop = anchor.y + GAP;
+    const spaceBelow = viewport.height - belowTop - GAP;
+    const spaceAbove = anchorTop - GAP * 2;
+    const aboveTop = anchorTop - GAP - size.height;
+
+    if (size.height <= spaceBelow) return { left, top: belowTop, maxHeight: spaceBelow };
+    if (size.height <= spaceAbove) return { left, top: aboveTop, maxHeight: spaceAbove };
+    if (spaceBelow >= spaceAbove) return { left, top: belowTop, maxHeight: Math.max(0, spaceBelow) };
+    return { left, top: Math.max(GAP, aboveTop), maxHeight: Math.max(0, spaceAbove) };
+}
+
+/** Position a shown popover and let it scroll when the space is short. */
+export function placePopover(node: HTMLElement, anchor: MenuAnchor): void {
+    const placement = menuPlacement(
+        anchor,
+        { width: node.offsetWidth, height: node.offsetHeight },
+        { width: window.innerWidth, height: window.innerHeight },
+    );
+    node.style.left = `${placement.left}px`;
+    node.style.top = `${placement.top}px`;
+    node.style.maxHeight = `${placement.maxHeight}px`;
+    node.style.overflowY = 'auto';
+}
 
 /** One menu node's popover behavior: anchor, placement, and close wiring. */
 export class PopoverMenu {
@@ -32,7 +90,7 @@ export class PopoverMenu {
                 }
             });
             window.addEventListener('resize', () => {
-                if (node.matches(':popover-open') && this.anchor) this.place(this.anchor);
+                if (node.matches(':popover-open') && this.anchor) placePopover(node, this.anchor);
             });
         }
     }
@@ -53,7 +111,9 @@ export class PopoverMenu {
     static anchorFromEvent(event: MouseEvent): MenuAnchor {
         const button = event.currentTarget as HTMLElement | null;
         const rect = button?.getBoundingClientRect();
-        if (rect && (rect.width > 0 || rect.height > 0)) return { x: rect.left, y: rect.bottom };
+        if (rect && (rect.width > 0 || rect.height > 0)) {
+            return { x: rect.left, y: rect.bottom, width: rect.width, height: rect.height };
+        }
         return { x: event.clientX, y: event.clientY };
     }
 
@@ -66,21 +126,11 @@ export class PopoverMenu {
         if (anchor) this.place(anchor);
     }
 
-    /** Measure the shown popover, then clamp or flip it into the viewport. */
     private place(anchor: MenuAnchor): void {
-        const node = this.node;
-        if (!node.matches(':popover-open')) {
-            node.dataset['showing'] = 'true';
-            node.showPopover();
+        if (!this.node.matches(':popover-open')) {
+            this.node.dataset['showing'] = 'true';
+            this.node.showPopover();
         }
-        const width = node.offsetWidth;
-        const height = node.offsetHeight;
-        const maxX = Math.max(GAP, window.innerWidth - width - GAP);
-        const maxY = Math.max(GAP, window.innerHeight - height - GAP);
-        const below = anchor.y + GAP;
-        const above = anchor.y - height - GAP;
-        const y = below + height <= window.innerHeight - GAP ? below : Math.min(above, maxY);
-        node.style.left = `${Math.min(Math.max(GAP, anchor.x), maxX)}px`;
-        node.style.top = `${Math.max(GAP, Math.min(y, maxY))}px`;
+        placePopover(this.node, anchor);
     }
 }

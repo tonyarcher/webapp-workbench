@@ -1,5 +1,6 @@
 import { CATCH_UP_BUDGETS, DEFAULT_CATCH_UP_BUDGET } from '../../services/reading/catch-up';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
+import { placePopover } from '../menu-popover';
 import styles from './advanced-menu.css?inline';
 
 const FIVE_PER_PAGE = 5;
@@ -233,28 +234,9 @@ export class AdvancedMenu extends HTMLElement {
 
     private openPopover(): void {
         if (!this.menuEl) return;
-        this.menuEl.style.left = `${this._anchor?.x ?? 0}px`;
-        this.menuEl.style.top = `${this._anchor?.y ?? 0}px`;
         const pop = this.menuEl as HTMLElement & { showPopover?: () => void; hidePopover?: () => void };
         if (!this.menuEl.matches(':popover-open') && typeof pop.showPopover === 'function') pop.showPopover();
-        this.clampPosition();
-    }
-
-    private clampPosition(): void {
-        const el = this.menuEl;
-        if (!el) return;
-        const margin = 8;
-        const rect = el.getBoundingClientRect();
-        let left = rect.left;
-        let top = rect.top;
-        if (rect.right > window.innerWidth - margin) {
-            left = Math.max(margin, window.innerWidth - rect.width - margin);
-        }
-        if (rect.bottom > window.innerHeight - margin) {
-            top = Math.max(margin, (this._anchor?.y ?? top) - rect.height - 10);
-        }
-        if (left !== rect.left) el.style.left = `${left}px`;
-        if (top !== rect.top) el.style.top = `${top}px`;
+        placePopover(this.menuEl, this._anchor ?? { x: 0, y: 0 });
     }
 
     private render(): void {

@@ -1,10 +1,7 @@
-import { PopoverMenu } from '../menu-popover';
+import { PopoverMenu, type MenuAnchor } from '../menu-popover';
 import styles from './feed-menu.css?inline';
 
-export interface MenuAnchor {
-    x: number;
-    y: number;
-}
+export type { MenuAnchor };
 
 export class FeedMenu extends HTMLElement {
     private feed: { id: string; title: string } | null = null;
