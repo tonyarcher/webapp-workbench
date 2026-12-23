@@ -10,6 +10,7 @@ import { renderBoardPicker, renderSpeedReadOverlay, renderSummaryPanel } from '.
 import { FeedFoldersMenu } from '../../feed-folders-menu/feed-folders-menu';
 import { el, appendAll } from './article-view-dom';
 import { buildContentNodes } from '../content/article-view-content';
+import { renderCritiqueSection } from '../content/critique/article-view-critique';
 import {
     buildHighlightBar,
     handleHighlightClick,
@@ -125,6 +126,7 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
         appendAll(bodyDiv, buildCompanionNodes(this));
         appendAll(bodyDiv, buildNoteSection(this as never, a));
         appendAll(bodyDiv, buildDuplicatesLine(this.duplicatesState));
+        appendAll(bodyDiv, renderCritiqueSection(this));
         nodes.push(bodyDiv);
 
         nodes.push(

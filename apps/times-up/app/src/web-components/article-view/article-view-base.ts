@@ -16,6 +16,7 @@ import {
     type ReadingDepth,
     type ReadingDepthSettings,
 } from '../../services/content/reading-depth';
+import type { CritiqueMode } from './content/critique/article-view-critique';
 import { ArticleClusterState } from './content/article-view-cluster';
 import { ArticleDuplicatesState } from './content/article-view-duplicates';
 
@@ -69,6 +70,12 @@ export abstract class ArticleViewBase extends HTMLElement {
     companionLoading = false;
     companionResults: AskResult[] | null = null;
     companionError: string | null = null;
+    critiqueOpen = false;
+    critiqueRequest = 0;
+    critiqueLoading = false;
+    critiqueMode: CritiqueMode | null = null;
+    critiqueText: string | null = null;
+    critiqueError: string | null = null;
     summaryOpen = false;
     summaryRequest = 0;
     summaryLoading = false;
@@ -145,6 +152,14 @@ export abstract class ArticleViewBase extends HTMLElement {
     /** paint() is synchronous, so consumers can await a resolved promise. */
     get updateComplete(): Promise<void> {
         return Promise.resolve();
+    }
+
+    closeCritique(): void {
+        // Dismissing invalidates the in-flight request, as with the summary.
+        this.critiqueRequest += 1;
+        this.critiqueOpen = false;
+        this.critiqueLoading = false;
+        this.paint();
     }
 
     closeSummary(): void {

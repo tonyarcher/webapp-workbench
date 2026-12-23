@@ -18,7 +18,9 @@ import {
     onToggleSaved as onToggleSavedAction,
     enqueueListen as enqueueListenAction,
     summarizeOpenArticle as summarizeOpenArticleAction,
+    runCritique as runCritiqueAction,
 } from '../chrome/article-view-actions';
+import type { CritiqueMode } from '../content/critique/article-view-critique';
 import {
     explainTerm as explainTermAction,
     saveTermHit as saveTermHitAction,
@@ -84,4 +86,6 @@ export abstract class ArticleViewReadingStage extends ArticleViewContentStage {
     enqueueListen = (): void => enqueueListenAction(this as never);
 
     onSummarize = (): Promise<void> => summarizeOpenArticleAction(this as never);
+
+    onCritique = (mode: CritiqueMode): Promise<void> => runCritiqueAction(this as never, mode);
 }

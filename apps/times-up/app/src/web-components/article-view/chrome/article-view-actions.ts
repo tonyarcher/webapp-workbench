@@ -19,3 +19,4 @@ export {
 } from './actions/article-view-actions-provenance';
 export { emitClose, resetArticleTransientState } from './actions/article-view-actions-lifecycle';
 export { summarizeOpenArticle } from './actions/article-view-actions-summary';
+export { runCritique } from './actions/article-view-actions-critique';

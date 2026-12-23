@@ -1,4 +1,5 @@
 import type { ArticleKeyword } from '../../../../services/discover/keywords';
+import type { CritiqueMode } from '../../content/critique/article-view-critique';
 import type { Article, ArticleHighlight, AskResult, Board, RowHighlight } from '../../../../packages/core/types';
 import type { HighlightAnchor } from '../../../../services/highlights/highlight-anchor';
 import { type ArticleProvenance } from '../../../../services/api/articles/api-provenance';
@@ -41,6 +42,12 @@ export interface ArticleViewActionsHost {
     companionLoading: boolean;
     companionResults: AskResult[] | null;
     companionError: string | null;
+    critiqueOpen: boolean;
+    critiqueRequest: number;
+    critiqueLoading: boolean;
+    critiqueMode: CritiqueMode | null;
+    critiqueText: string | null;
+    critiqueError: string | null;
     summaryOpen: boolean;
     summaryRequest: number;
     summaryLoading: boolean;
