@@ -37,7 +37,11 @@ function renderSearchBox(host: ArticleListRenderHost): HTMLElement {
 
 export function renderToolbar(host: ArticleListRenderHost): HTMLElement {
     const toolbar = el('div', 'toolbar');
-    toolbar.appendChild(el('h2', undefined, host.viewTitle()));
+    const title = host.viewTitle();
+    const watermark = el('div', 'watermark', title);
+    watermark.setAttribute('aria-hidden', 'true');
+    toolbar.appendChild(watermark);
+    toolbar.appendChild(el('h2', 'sr-only', title));
     const actions = el('div', 'actions scroll-row');
     if (host.view.kind === 'search') actions.appendChild(renderSearchBox(host));
     const freshness = renderFreshness(host);

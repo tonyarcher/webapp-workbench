@@ -16,9 +16,21 @@
     flex: none;
 }
 
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
 /* The view title is a quiet watermark behind the actions, not a column:
    toolbar buttons get the full width and the title never pushes them. */
-.toolbar h2 {
+.toolbar .watermark {
     position: absolute;
     left: 16px;
     top: 50%;
@@ -29,7 +41,7 @@
     font-size: 24px;
     font-weight: 700;
     letter-spacing: 0.01em;
-    opacity: 0.1;
+    color: var(--text-muted);
     pointer-events: none;
     user-select: none;
     text-overflow: ellipsis;
