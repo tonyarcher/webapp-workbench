@@ -1,0 +1,315 @@
+{
+    "tokenCases": [
+        {
+            "title": "The Climate, 2026!",
+            "words": ["climate"]
+        },
+        {
+            "title": "A short climate plan",
+            "words": ["short", "climate", "plan"]
+        },
+        {
+            "title": "Up vs Down",
+            "words": ["down"]
+        },
+        {
+            "title": "!!!",
+            "words": []
+        }
+    ],
+    "scoreCases": [
+        {
+            "id": "a1",
+            "title": "The Climate, 2026!",
+            "wordMap": {
+                "climate": 2
+            },
+            "score": 2
+        },
+        {
+            "id": "a2",
+            "title": "climate climate",
+            "wordMap": {
+                "climate": 2
+            },
+            "score": 2
+        },
+        {
+            "id": "a3",
+            "title": "A short climate plan",
+            "wordMap": {
+                "climate": 2
+            },
+            "score": 0.6666666666666666
+        },
+        {
+            "id": "a4",
+            "title": "Local markets",
+            "wordMap": {
+                "climate": 2
+            },
+            "score": 0
+        },
+        {
+            "id": "a5",
+            "title": "good bad",
+            "wordMap": {
+                "good": 2,
+                "bad": -1
+            },
+            "score": 0.5
+        }
+    ],
+    "selectionCases": [
+        {
+            "name": "small batches keep every positive",
+            "articles": [
+                {
+                    "id": "a3",
+                    "title": "A short climate plan"
+                },
+                {
+                    "id": "a1",
+                    "title": "The Climate, 2026!"
+                },
+                {
+                    "id": "a2",
+                    "title": "climate climate"
+                },
+                {
+                    "id": "a4",
+                    "title": "Local markets"
+                }
+            ],
+            "wordMap": {
+                "climate": 2
+            },
+            "strictness": 50,
+            "expectedIds": ["a1", "a2", "a3"]
+        },
+        {
+            "name": "default strictness keeps just over half",
+            "articles": [
+                {
+                    "id": "b01",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b02",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b03",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b04",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b05",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b06",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b07",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b08",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b09",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b10",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b11",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b12",
+                    "title": "alpha"
+                }
+            ],
+            "wordMap": {
+                "alpha": 2
+            },
+            "strictness": 50,
+            "expectedIds": ["b01", "b02", "b03", "b04", "b05", "b06", "b07"]
+        },
+        {
+            "name": "strict keeps a tenth",
+            "articles": [
+                {
+                    "id": "b01",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b02",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b03",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b04",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b05",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b06",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b07",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b08",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b09",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b10",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b11",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b12",
+                    "title": "alpha"
+                }
+            ],
+            "wordMap": {
+                "alpha": 2
+            },
+            "strictness": 100,
+            "expectedIds": ["b01", "b02"]
+        },
+        {
+            "name": "loose keeps everything",
+            "articles": [
+                {
+                    "id": "b01",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b02",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b03",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b04",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b05",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b06",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b07",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b08",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b09",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b10",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b11",
+                    "title": "alpha"
+                },
+                {
+                    "id": "b12",
+                    "title": "alpha"
+                }
+            ],
+            "wordMap": {
+                "alpha": 2
+            },
+            "strictness": 0,
+            "expectedIds": ["b01", "b02", "b03", "b04", "b05", "b06", "b07", "b08", "b09", "b10", "b11", "b12"]
+        },
+        {
+            "name": "positive ranking filters zero and negative",
+            "articles": [
+                {
+                    "id": "c1",
+                    "title": "good bad"
+                },
+                {
+                    "id": "c2",
+                    "title": "good"
+                },
+                {
+                    "id": "c3",
+                    "title": "bad"
+                },
+                {
+                    "id": "c4",
+                    "title": "zero"
+                },
+                {
+                    "id": "c5",
+                    "title": "good good bad"
+                }
+            ],
+            "wordMap": {
+                "good": 2,
+                "bad": -1,
+                "zero": 0
+            },
+            "strictness": 50,
+            "expectedIds": ["c2", "c5", "c1"]
+        }
+    ],
+    "clampCases": [
+        {
+            "input": 150,
+            "expected": 100
+        },
+        {
+            "input": -5,
+            "expected": 0
+        },
+        {
+            "input": 33.6,
+            "expected": 34
+        },
+        {
+            "input": 50,
+            "expected": 50
+        }
+    ]
+}

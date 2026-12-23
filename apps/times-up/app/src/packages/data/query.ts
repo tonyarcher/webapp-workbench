@@ -2,7 +2,8 @@ import { QueryClient, QueryObserver, type QueryObserverResult } from '@tanstack/
 import { getDb, getSavedArticles } from '../../db/db';
 import { authEpoch } from '../../services/auth';
 import type { Article, Feed, Folder, SavedArticleSnapshot, SavedSearch } from '../core/types';
-import { articlesApi, libraryApi } from '../../services/api';
+import { articlesApi, homeApi, libraryApi } from '../../services/api';
+import type { HomeRequest, HomeResponse } from '../../services/api';
 import { savedApi } from '../../services/api';
 import { alertsApi } from '../../services/api/system/api-alerts';
 import { clustersApi } from '../../services/api/discover/api-clusters';
@@ -250,6 +251,20 @@ export function promotedLaneKey() {
     return ['interests', 'lane'] as const;
 }
 
+/** One aggregate home request. The key is the whole request body, so a mode,
+ *  strictness or word-map change is a different cache entry. */
+export function homeKey(body: HomeRequest) {
+    return ['home', body] as const;
+}
+
+export function fetchHome(body: HomeRequest) {
+    return queryClient.fetchQuery({ queryKey: homeKey(body), queryFn: () => homeApi.sections(body) });
+}
+
+export function invalidateHome() {
+    return queryClient.invalidateQueries({ queryKey: ['home'] });
+}
+
 /**
  * One article page. The key carries every parameter the request closes over,
  * so a view switch back to the same feed/folder/sort/cursor reuses the page
@@ -376,6 +391,15 @@ export function updateArticlesInCache(articleId: string, patch: Partial<Article>
             queryClient.setQueryData(query.queryKey, { ...data, items: next });
         }
     }
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: ['home'] })) {
+        const data = query.state.data as HomeResponse | undefined;
+        if (!data?.sections) continue;
+        const sections = data.sections.map((section) => ({
+            ...section,
+            articles: section.articles.map((a) => (a.id === articleId ? { ...a, ...patch } : a)),
+        }));
+        queryClient.setQueryData(query.queryKey, { ...data, sections });
+    }
 }
 
 export function invalidateLibrary(options?: { countsOnly?: boolean }) {
@@ -391,7 +415,10 @@ export function invalidateLibrary(options?: { countsOnly?: boolean }) {
 }
 
 export function invalidateArticles() {
-    return queryClient.invalidateQueries({ queryKey: ['articles'] });
+    return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['articles'] }),
+        queryClient.invalidateQueries({ queryKey: ['home'] }),
+    ]);
 }
 
 export function invalidateFrontPage() {

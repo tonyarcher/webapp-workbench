@@ -1,4 +1,4 @@
-import { libraryKey, queryClient, type LibraryData } from '../../packages/data/query';
+import { fetchHome, invalidateHome, libraryKey, queryClient, type LibraryData } from '../../packages/data/query';
 import { saveInterestingCount, loadInterestingCount } from './interesting-counts';
 import {
     loadInterestingOrder,
@@ -7,32 +7,18 @@ import {
     orderedInterestingFolderIds,
 } from './interesting-settings';
 import { interestingWordMapOf } from '../../web-components/article-list/interesting/article-list-interesting';
-import { invalidateStarredTitles, loadStarredTitles, type StarredSeed } from './interesting-starred';
+import { invalidateStarredTitles, loadStarredTitles } from './interesting-starred';
 import { selectInteresting } from './interesting-words';
 import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../filters/mute-rules';
-import type { Article, Feed } from '../../packages/core/types';
-import { articlesApi } from '../api';
+import type { Article } from '../../packages/core/types';
 
 const MODEL_CHANGE_DELAY_MS = 800;
 const DATA_CHANGE_DELAY_MS = 1200;
 const VISIBILITY_DELAY_MS = 300;
 const INITIAL_REFRESH_DELAY_MS = 600;
 
-interface InterestingViewSettings {
-    unreadOnly: boolean;
-}
-
-interface BatchEntry {
-    at: number;
-    articles: Article[];
-    unreadOnly: boolean;
-}
-
-const BATCH_TTL_MS = 45_000;
 const DEBOUNCE_MS = 1_500;
-const CONCURRENCY = 2;
 
-const batchCache = new Map<string, BatchEntry>();
 let timer: number | null = null;
 let running = false;
 let queued = false;
@@ -41,12 +27,10 @@ let started = false;
 let refreshGen = 0;
 let unsubscribeCache: (() => void) | null = null;
 
-function feedLookup(): FeedFolderLookup {
+function libraryFolderIds(fallback: string[]): string[] {
     const lib = queryClient.getQueryData(libraryKey) as LibraryData | undefined;
-    const feeds = lib?.feeds ?? [];
-    const out: Record<string, readonly string[]> = {};
-    for (const feed of feeds as Feed[]) out[feed.id] = feed.folderIds;
-    return out;
+    const ids = (lib?.folders ?? []).map((folder) => (folder as { id: string }).id);
+    return ids.length ? ids : fallback;
 }
 
 function enabledFolderIds(): string[] {
@@ -72,40 +56,9 @@ function enabledFolderIds(): string[] {
     return out;
 }
 
-function interestingViewSettings(): InterestingViewSettings {
-    // Interesting shows unread articles only; read rows still feed the word
-    // map from likes, but they never appear in the view.
-    return { unreadOnly: true };
-}
-
-async function fetchBatch(folderId: string, unreadOnly: boolean): Promise<Article[]> {
-    const res = await articlesApi.page({
-        scope: `folder:${folderId}`,
-        sort: 'newest',
-        limit: 200,
-        unreadOnly,
-    });
-    return res.items;
-}
-
-async function getBatch(folderId: string, refetch: boolean): Promise<Article[]> {
-    const unreadOnly = interestingViewSettings().unreadOnly;
-    // Honor the TTL: read-state writes schedule a refetch (onDataChange),
-    // so a pass that only recomputes counts reuses batches younger than TTL
-    // instead of refetching every folder on every event.
-    const mustRefetch = refetch;
-    const now = Date.now();
-    const cached = batchCache.get(folderId);
-    if (!mustRefetch && cached && cached.unreadOnly === unreadOnly && now - cached.at < BATCH_TTL_MS)
-        return cached.articles;
-    const articles = await fetchBatch(folderId, unreadOnly);
-    batchCache.set(folderId, { at: Date.now(), articles, unreadOnly });
-    return articles;
-}
-
-/** Drop a folder's batch so the next recompute sees fresh read flags. */
-export function invalidateInterestingBatch(folderId: string): void {
-    batchCache.delete(folderId);
+/** Drop the aggregate so the next recompute sees fresh read flags. */
+export function invalidateInterestingBatch(_folderId: string): void {
+    void invalidateHome();
 }
 
 export function computeCount(
@@ -127,18 +80,6 @@ export function computeCount(
     return selectInteresting(filtered, wordMap, strictness).length;
 }
 
-async function runPool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
-    let i = 0;
-    const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-        while (i < items.length) {
-            const idx = i++;
-            const item = items[idx];
-            if (item !== undefined) await fn(item);
-        }
-    });
-    await Promise.all(workers);
-}
-
 async function refreshNow(refetch: boolean): Promise<void> {
     if (running) {
         queued = true;
@@ -155,26 +96,48 @@ async function refreshNow(refetch: boolean): Promise<void> {
             if (gen !== refreshGen) break;
             const ids = enabledFolderIds();
             if (!ids.length) break;
-            const lookup = feedLookup();
-            // One likes fetch per pass, shared by every folder's badge.
-            const starred: StarredSeed[] = await loadStarredTitles();
+            if (doRefetch) await invalidateHome();
             if (gen !== refreshGen) break;
-            await runPool(ids, CONCURRENCY, async (folderId) => {
+            const starred = await loadStarredTitles();
+            if (gen !== refreshGen) break;
+            const wordMap = interestingWordMapOf([], starred);
+            const allFolderIds = libraryFolderIds(ids);
+            // Strictness is per folder; one aggregate call per distinct value
+            // keeps each folder's exact bar without a request per folder.
+            const groups = new Map<number, string[]>();
+            for (const id of ids)
+                groups.set(loadInterestingStrictness(id), [...(groups.get(loadInterestingStrictness(id)) ?? []), id]);
+            for (const [strictness, groupIds] of groups) {
+                const group = new Set(groupIds);
                 try {
-                    if (gen !== refreshGen) return;
-                    const batch = await getBatch(folderId, doRefetch);
-                    if (gen !== refreshGen) return;
-                    const count = computeCount(folderId, batch, lookup, starred);
-                    if (gen !== refreshGen) return;
-                    if (loadInterestingCount(folderId) !== count) saveInterestingCount(folderId, count);
+                    const home = await fetchHome({
+                        mode: 'interesting',
+                        perFolder: 1,
+                        candidateLimit: 200,
+                        unreadOnly: true,
+                        excludedFolderIds: allFolderIds.filter((id) => !group.has(id)),
+                        wordMap,
+                        strictness,
+                    });
+                    if (gen !== refreshGen) break;
+                    const matched = new Map(home.sections.map((section) => [section.folderId, section.matched]));
+                    for (const folderId of groupIds) {
+                        const count = matched.get(folderId) ?? 0;
+                        if (loadInterestingCount(folderId) !== count) saveInterestingCount(folderId, count);
+                    }
                 } catch {
-                    // best effort: keep stale count
+                    // Best effort: keep the last badge on a failed aggregate.
                 }
-            });
+            }
         } while (queued && gen === refreshGen);
     } finally {
         if (gen === refreshGen) running = false;
     }
+}
+
+/** Run one counts pass now instead of waiting for the debounce. */
+export async function refreshInterestingCounts(refetch = false): Promise<void> {
+    await refreshNow(refetch);
 }
 
 function schedule(refetch: boolean, delay = DEBOUNCE_MS): void {
@@ -252,7 +215,6 @@ export function stopInterestingCountsRefresh(): void {
     }
     unsubscribeCache?.();
     unsubscribeCache = null;
-    batchCache.clear();
     running = false;
     queued = false;
     forceRefetch = false;

@@ -25,6 +25,17 @@ class ArticleListQuery(private val em: EntityManager) {
         return query.resultList
     }
 
+    /** Full list projection for an already-reduced id set (home sections). */
+    fun findByIds(ids: Collection<String>): List<ArticleListRow> {
+        if (ids.isEmpty()) return emptyList()
+        val cb = em.criteriaBuilder
+        val cq = cb.createQuery(ArticleListRow::class.java)
+        val root = cq.from(ArticleEntity::class.java)
+        cq.select(select(cb, root))
+        cq.where(root.get<String>("id").`in`(ids))
+        return em.createQuery(cq).resultList
+    }
+
     /** Excerpt, or stored summary as fallback, for cited article ids only. */
     fun findExcerpts(ids: Collection<String>): Map<String, String> {
         if (ids.isEmpty()) return emptyMap()

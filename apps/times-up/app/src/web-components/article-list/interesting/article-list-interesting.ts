@@ -1,4 +1,4 @@
-import { mergeStarredWordMap, selectInteresting } from '../../../services/interests/interesting-words';
+import { mergeStarredWordMap } from '../../../services/interests/interesting-words';
 import {
     loadInterestingStrictness,
     loadWordMap,
@@ -9,8 +9,8 @@ import { isSignalEnabled } from '../../../services/interests/learning-signals';
 import { saveInterestingCount } from '../../../services/interests/interesting-counts';
 import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../../../services/filters/mute-rules';
 import { needScore } from '../../../services/discover/ranking';
-import type { Article, ArticleSort, Feed, View } from '../../../packages/core/types';
-import { fetchArticlePage } from '../../../packages/data/query';
+import type { Article, ArticleSort, Feed, Folder, View } from '../../../packages/core/types';
+import { fetchHome } from '../../../packages/data/query';
 
 /** Bounded newest batch the ✨ Interesting folder view ranks at once. */
 export const INTERESTING_BATCH = 200;
@@ -27,7 +27,7 @@ interface InterestingHost {
     mutedHidden: number;
     sort: ArticleSort;
     interestingStrictness?: number;
-    library?: { data?: { feeds: Feed[] } };
+    library?: { data?: { feeds: Feed[]; folders: Folder[] } };
 }
 
 function lookupFromFeeds(feeds: readonly Feed[] | undefined): FeedFolderLookup {
@@ -107,33 +107,41 @@ function sortInteresting(items: Article[], sort: ArticleSort): Article[] {
  */
 export async function loadInterestingBatchAction(host: InterestingHost, gen: number): Promise<void> {
     if (host.view.kind !== 'interesting') return;
+    const viewFolderId = host.view.id;
     // Interesting ranks recent articles by learned relevance. Server-side
     // unreadOnly filtering starves the candidate pool once items are read, so
     // always fetch the full recent batch and apply hide-read client-side.
     // Likes come from the cached global search in parallel: the model must see
     // older likes even when they fall outside this folder's recent batch.
-    const [res, starred] = await Promise.all([
-        fetchArticlePage({
-            scope: `folder:${host.view.id}`,
-            sort: 'newest',
-            limit: INTERESTING_BATCH,
-            unreadOnly: false,
-        }),
-        loadStarredTitles().catch(() => [] as StarredSeed[]),
-    ]);
+    // The aggregate ranks every folder in one request. Send the same effective
+    // word map the local ranker used: cached weights plus older starred seeds.
+    const starred = await loadStarredTitles().catch(() => [] as StarredSeed[]);
     if (gen !== host.gen) return;
-    const visible = res.items.filter((a) => a.read === 0);
+    const wordMap = interestingWordMapOf([], starred);
+    const strictness = host.interestingStrictness ?? loadInterestingStrictness(viewFolderId);
+    const folders = host.library?.data?.folders ?? [];
+    const excludedFolderIds = folders.filter((folder) => folder.id !== viewFolderId).map((folder) => folder.id);
+    const home = await fetchHome({
+        mode: 'interesting',
+        perFolder: INTERESTING_BATCH,
+        candidateLimit: INTERESTING_BATCH,
+        unreadOnly: true,
+        excludedFolderIds,
+        wordMap,
+        strictness,
+    });
+    if (gen !== host.gen) return;
+    const section = home.sections.find((row) => row.folderId === viewFolderId);
+    // The aggregate already ranks unread rows; keep the guard so a read row
+    // can never reappear through a stale cache entry.
+    const selected = (section?.articles ?? []).filter((a) => a.read === 0);
     const lookup = lookupFromFeeds(host.library?.data?.feeds);
-    const filtered = filterMutedArticles(visible, loadMuteRules(), lookup);
-    host.mutedHidden = visible.length - filtered.length;
-    const wordMap = interestingWordMapOf(filtered, starred);
-    const strictness = host.interestingStrictness ?? loadInterestingStrictness(host.view.id);
-    const selected = selectInteresting(filtered, wordMap, strictness);
-    const ordered = sortInteresting(selected, host.sort);
-    host.items = ordered;
-    // The badge sits beside All (unread only), so count only unread rows even
-    // though the ranking pool still holds read articles.
-    saveInterestingCount(host.view.id, ordered.filter((a) => a.read === 0).length);
+    const filtered = filterMutedArticles(selected, loadMuteRules(), lookup);
+    host.mutedHidden = selected.length - filtered.length;
+    host.items = sortInteresting(filtered, host.sort);
+    // The server applies the model to the whole candidate window, so its
+    // matched count is the badge even though the page shows only a slice.
+    saveInterestingCount(viewFolderId, section?.matched ?? 0);
     host.hasMoreSingle = false;
     host.cursors.clear();
 }

@@ -22,6 +22,8 @@ import timesupapi.articles.ArticleRepo
 import timesupapi.articles.ArticleScoreRepo
 import timesupapi.articles.ArticleStateRepo
 import timesupapi.articles.ArticleWriteController
+import timesupapi.articles.HomeController
+import timesupapi.articles.HomeService
 import timesupapi.articles.SearchMetricsRecorder
 import timesupapi.ask.AskController
 import timesupapi.ask.AskService
@@ -141,6 +143,7 @@ import timesupapi.youtube.YoutubeResolver
         ArticleImageController::class,
         ArticleListController::class,
         ArticleWriteController::class,
+        HomeController::class,
         AskController::class,
         AtprotocolController::class,
         BoardController::class,
@@ -242,6 +245,8 @@ open class WebSliceTestBase {
     @MockitoBean lateinit var clusters: TopicClusterRepo
 
     @MockitoBean lateinit var searchMetrics: SearchMetricsRecorder
+
+    @MockitoBean lateinit var homeService: HomeService
 
     @MockitoBean lateinit var saved: SavedArticleRepo
 

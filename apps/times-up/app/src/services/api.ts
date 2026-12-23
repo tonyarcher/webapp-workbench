@@ -5,6 +5,8 @@ export type { ArticlePageParams, ArticleStateUpdate } from './api/articles/api-a
 export { articlesApi } from './api/articles/api-articles';
 export { correctionsApi } from './api/articles/api-corrections';
 export { excerptsApi } from './api/articles/api-excerpts';
+export { homeApi } from './api/articles/api-home';
+export type { HomeRequest, HomeResponse, HomeSection } from './api/articles/api-home';
 export { provenanceApi } from './api/articles/api-provenance';
 export * from './api/boards/api-boards';
 export type { BundleFeedJson, BundleJson } from './api/boards/api-bundles';

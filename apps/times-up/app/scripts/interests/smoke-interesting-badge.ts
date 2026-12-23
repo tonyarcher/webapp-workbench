@@ -3,6 +3,9 @@
 import { assert } from '../smoke-assert';
 import * as f from './smoke-interesting-fixtures';
 
+const TOKEN_TTL_SECONDS = 900;
+const MILLIS_PER_SECOND = 1000;
+
 // ---- the badge counts interesting unread, never read rows ----
 {
     const { computeCount } = await import('../../src/services/interests/interesting-counts-refresh');
@@ -45,4 +48,79 @@ import * as f from './smoke-interesting-fixtures';
         'the transient hide-read switch no longer changes the badge',
     );
     setInterestingHideRead('f1', false);
+}
+
+// ---- one aggregate request covers every enabled Interesting folder ----
+{
+    const { refreshInterestingCounts } = await import('../../src/services/interests/interesting-counts-refresh');
+    const { loadInterestingCount } = await import('../../src/services/interests/interesting-counts');
+    const { queryClient } = await import('../../src/packages/data/query');
+    const { saveInterestingShadow, saveInterestingOrder, saveInterestingStrictness } = await import(
+        '../../src/services/interests/interesting-settings'
+    );
+    const shims = globalThis as Record<string, unknown>;
+    const realFetch = shims['fetch'];
+    const realWindow = shims['window'];
+    const mem = new Map<string, string>();
+    shims['localStorage'] = {
+        getItem: (k: string) => mem.get(k) ?? null,
+        setItem: (k: string, v: string) => void mem.set(k, String(v)),
+        removeItem: (k: string) => void mem.delete(k),
+    };
+    shims['window'] = { dispatchEvent: () => false };
+    mem.set(
+        'times-up.auth.tokens',
+        JSON.stringify({
+            access: 't',
+            refresh: 'r',
+            exp: Math.floor(Date.now() / MILLIS_PER_SECOND) + TOKEN_TTL_SECONDS,
+        }),
+    );
+    let homeCalls = 0;
+    shims['fetch'] = async (url: unknown) => {
+        if (String(url).includes('/articles/home')) {
+            homeCalls += 1;
+            return new Response(
+                JSON.stringify({
+                    generatedAt: 1,
+                    sections: [
+                        { folderId: 'f1', title: 'One', matched: 1, articles: [] },
+                        { folderId: 'f2', title: 'Two', matched: 2, articles: [] },
+                    ],
+                }),
+                { status: 200, headers: { 'Content-Type': 'application/json' } },
+            );
+        }
+        return new Response(JSON.stringify({ items: [], nextCursor: null }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+        });
+    };
+    try {
+        queryClient.clear();
+        saveInterestingShadow({ f1: true, f2: true });
+        saveInterestingOrder(['f1', 'f2']);
+        saveInterestingStrictness('f1', 0);
+        saveInterestingStrictness('f2', 0);
+        queryClient.setQueryData(['library'], {
+            folders: [
+                { id: 'f1', title: 'One', createdAt: 0 },
+                { id: 'f2', title: 'Two', createdAt: 1 },
+            ],
+            feeds: [],
+            savedSearches: [],
+        });
+        await refreshInterestingCounts(true);
+        assert(homeCalls === 1, 'one aggregate call covers every Interesting folder');
+        assert(loadInterestingCount('f1') === 1, 'the first folder badge comes from the aggregate matched count');
+        assert(loadInterestingCount('f2') === 2, 'the second folder badge comes from the aggregate matched count');
+        await refreshInterestingCounts(false);
+        assert(homeCalls === 1, 'a pass without a data change reuses the aggregate');
+        await refreshInterestingCounts(true);
+        assert(homeCalls === 2, 'a forced pass drops the aggregate');
+    } finally {
+        shims['fetch'] = realFetch;
+        shims['window'] = realWindow;
+        queryClient.clear();
+    }
 }
