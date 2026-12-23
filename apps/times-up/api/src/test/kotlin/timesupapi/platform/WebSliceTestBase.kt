@@ -112,6 +112,8 @@ import timesupapi.storage.SnapshotStore
 import timesupapi.usage.TrendsController
 import timesupapi.usage.TrendsService
 import timesupapi.usage.UsageEnabled
+import timesupapi.viewsettings.ViewSettingsController
+import timesupapi.viewsettings.ViewSettingsService
 import timesupapi.webhooks.WebhookFiringService
 import timesupapi.webhooks.WebhooksController
 import timesupapi.webhooks.WebhooksService
@@ -185,6 +187,7 @@ import timesupapi.youtube.YoutubeResolver
         WebhooksController::class,
         WebsubStatusController::class,
         YoutubeController::class,
+        ViewSettingsController::class,
     ],
 )
 @Import(SecurityConfig::class, RequestIdFilter::class, IdentityUser::class, TransactionConfig::class)
@@ -325,4 +328,6 @@ open class WebSliceTestBase {
     @MockitoBean lateinit var feedSyncRepo: FeedSyncRepo
 
     @MockitoBean lateinit var membershipService: MembershipService
+
+    @MockitoBean lateinit var viewSettingsService: ViewSettingsService
 }
