@@ -176,34 +176,19 @@ Do **not** extract because it is a custom element, because it “might be reused
 because the folder is named `web-components`. Prefer a function in `src/services/` (or
 `src/local-game/`) over a new workspace.
 
-Existing split:
+A shared directory is not a goal in itself: put code with the thing it serves, and keep it
+under `apps/` when it outgrows one. When starting a feature: implement it in the app. Extract
+on the second consumer, not the first.
 
-- `apps/user/umbrella` — gateway-wide UI (`wb-apps-button` apps launcher) beside
-  the identity service whose profile meta it reads/writes. Vanilla DOM, no Lit:
-  consumers include vanilla apps. `client/` stays headless.
-- `apps/user/client` — the OIDC/session client, beside the identity service that defines the
-  protocol. Two or more apps authenticate with it. Source-only; it exports `src/index.ts`
-  and has no build step.
-- `apps/sloan/shared/` — contract for that app’s client/server, not a monorepo library.
+## Agent tools
 
-`packages/` and `libs/` are both gone. Every single-consumer package was folded into its app, and
-the genuinely shared ones sit under `apps/` beside what they serve: scorebook and scoreboard
-widgets are `apps/baseball/src/widgets/`, and the identity client is `apps/user/client/`. A
-shared directory is not a goal in itself — put code with the thing it serves, and keep it
-under `apps/` when it outgrows one.
-
-When starting a feature: implement it in the app. Extract on the second consumer, not the first.
-
-## Agent tools (Python)
-
-Python 3 is the language for tools **you** write to get work done: one-off analysis, fixture
-generators, data munging, log scraping, experiments. Prefer the stdlib. Do not add Python as
-an app runtime or a workspace dependency.
-
-- Do not reach for Node, bash, or PowerShell for a new helper unless you are extending an
-  existing npm/build script (e.g. `scripts/*.mjs`, `stamp-sw.mjs`, `write-sw.mjs`).
-- Scratch scripts stay out of the repo unless the user wants them kept. Kept helpers go in
-  root `tools/` as `.py` files, not inside an app.
+Temp/scratch scripts are `.mjs` run with node, stdlib only (user-wide rule). Do not add
+Python as an app runtime or a workspace dependency. Do not reach for bash or PowerShell for
+a new helper unless you are extending an existing npm/build script (e.g.
+`scripts/*.mjs`, `stamp-sw.mjs`, `write-sw.mjs`). Scratch scripts stay out of the repo;
+kept helpers go in root `tools/` (existing `.ts`/`.py` helpers stay as they are), never
+inside an app. Database work is Kotlin module code or `psql` script files, not ad-hoc
+scripting from `.mjs` or Python scratch files.
 
 ## Shared conventions (Vite + Lit)
 
@@ -362,7 +347,6 @@ No other app has an audit, so the rules below are on you until one does.
 - Floating promises: `void` plus `.catch(...)`. IndexedDB writes await `tx.done`. Multi-store writes use one transaction.
 - Async work is owned by the UI object that started it (`AbortSignal` + `isConnected`). Headless helpers must not run a loop against the shared game/store. After every `await`, recheck mode and that the element is still connected.
 - Untrusted URLs (`href` / `src`) pass through `safeUrl()` (app or `vertical-scroll-component`).
-- Do not log tokens, secrets, or raw sample/PII payloads.
 
 ### Logging
 
@@ -389,7 +373,7 @@ or a shared logging workspace until a second language needs the same code.
 ## Kotlin
 
 - `allWarningsAsErrors` on every API module. Fix the warning instead of suppressing it.
-- Prefer Jakarta EE APIs over Spring equivalents wherever a Jakarta analog exists; use Spring types only where no Jakarta analog exists (DI, scheduling, Security, Spring MVC) or Spring Data repositories, which sit on JPA.
+- Jakarta-first wherever an analog exists (user-wide rule). Spring Data repositories are the JPA exception.
 - Explicit types on `const val` declarations. No `explicitApi()` on internal services.
 - `-Xjsr305=strict` plus progressive mode on every API module.
 - Detekt floors live in each API's `detekt.yml`. Split rather than suppress.
