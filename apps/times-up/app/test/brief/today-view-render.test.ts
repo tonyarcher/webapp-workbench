@@ -44,6 +44,11 @@ function json(body: unknown): Response {
     });
 }
 
+function home(items: Article[]): Response {
+    const sections = items.length ? [{ folderId: 'f1', title: 'Tech', matched: 0, articles: items }] : [];
+    return json({ generatedAt: 1, sections });
+}
+
 function todayKey(): string {
     const date = new Date();
     date.setHours(0, 0, 0, 0);
@@ -96,9 +101,9 @@ describe('today reading view', function () {
             if (url.includes('/interests/lane')) return json({ builtAt: 1, rows: laneRows });
             if (url.includes('/articles/lane1')) return json({ ...article, id: 'lane1', title: 'Promoted story' });
             if (url.includes('/articles/state')) return json({ ok: true, updated: 1 });
-            if (url.includes('/articles?')) {
+            if (url.includes('/articles/home')) {
                 articlePageFetches++;
-                return json({ items: [article, read, short], nextCursor: null });
+                return home([article, read, short]);
             }
             if (url.includes('/excerpt')) return json({ excerpt: '' });
             return json({});
@@ -249,7 +254,7 @@ describe('today reading view', function () {
             if (url.includes('/saved-articles')) return json({ items: [] });
             if (url.includes('/interests/lane')) return json({ builtAt: 1, rows: [] });
             if (url.includes('/articles/state')) return json({ ok: true, updated: 1 });
-            if (url.includes('/articles?')) return json({ items: articles, nextCursor: null });
+            if (url.includes('/articles/home')) return home(articles);
             if (url.includes('/excerpt')) return json({ excerpt: '' });
             return json({});
         };
@@ -311,15 +316,12 @@ describe('today reading view', function () {
                 stateBodies.push(JSON.parse(String(init?.body ?? '{}')));
                 return json({ ok: true, updated: 1 });
             }
-            if (url.includes('/articles?')) {
-                return json({
-                    items: [
-                        article,
-                        { ...article, id: 'a2', guid: 'g2', feedId: 'feed2', title: 'World story', read: 0 },
-                        { ...article, id: 'a3', guid: 'g3', feedId: 'feed2', title: 'World read', read: 1 },
-                    ],
-                    nextCursor: null,
-                });
+            if (url.includes('/articles/home')) {
+                return home([
+                    article,
+                    { ...article, id: 'a2', guid: 'g2', feedId: 'feed2', title: 'World story', read: 0 },
+                    { ...article, id: 'a3', guid: 'g3', feedId: 'feed2', title: 'World read', read: 1 },
+                ]);
             }
             if (url.includes('/excerpt')) return json({ excerpt: '' });
             return json({});
@@ -352,7 +354,7 @@ describe('today reading view', function () {
             if (url.includes('/library/counts')) return json({ counts: {} });
             if (url.includes('/saved-articles')) return json({ items: [] });
             if (url.includes('/interests/lane')) return json({ builtAt: 1, rows: [] });
-            if (url.includes('/articles?')) return json({ items: [], nextCursor: null });
+            if (url.includes('/articles/home')) return home([]);
             if (url.includes('/excerpt')) return json({ excerpt: '' });
             return json({});
         };

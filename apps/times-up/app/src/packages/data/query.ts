@@ -243,10 +243,6 @@ export function frontPageKey(params: { since?: number; unreadOnly?: boolean; lim
     return ['front-page', params] as const;
 }
 
-export function todayArticlesKey(since: number) {
-    return ['articles', 'today', since] as const;
-}
-
 export function promotedLaneKey() {
     return ['interests', 'lane'] as const;
 }

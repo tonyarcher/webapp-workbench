@@ -1,4 +1,4 @@
-import { queryClient, savedArticlesKey, todayArticlesKey } from '../../packages/data/query';
+import { queryClient, savedArticlesKey } from '../../packages/data/query';
 import { fetchSavedArticlesList } from '../../packages/data/query';
 import { cachedTodayPage, loadTodayData } from './today-view-data';
 import { markShownRead } from '../../packages/data/mutations';
@@ -69,13 +69,22 @@ export class TodayView extends HTMLElement {
         const stored = loadTodaySettings();
         // Only prune when folders are known; pruning against [] during the
         // first load would drop exclusions the reader just set in the menu.
-        this.settings = this.folders.length
+        const next = this.folders.length
             ? pruneTodaySettings(
                   stored,
                   this.folders.map((f) => f.id),
               )
             : stored;
-        this.paint();
+        const previous = this.settings;
+        this.settings = next;
+        // Only the fields the aggregate request carries need a refetch;
+        // per-folder cap and list view are applied locally at paint time.
+        const homeChanged =
+            previous.unreadOnly !== next.unreadOnly ||
+            previous.interestingFirst !== next.interestingFirst ||
+            previous.excludedFolderIds.join('\u0000') !== next.excludedFolderIds.join('\u0000');
+        if (homeChanged) void this.load(true);
+        else this.paint();
     };
 
     private onFeedsRefreshed = (): void => {
@@ -83,23 +92,23 @@ export class TodayView extends HTMLElement {
     };
 
     private onDataChanged = async (): Promise<void> => {
-        // A read flip changes rows this page already cached. Drop just the
-        // Today page so the reload sees it; saved articles and the promoted
+        // A read flip changes rows this page already cached. Drop the home
+        // aggregate so the reload sees it; saved articles and the promoted
         // lane did not change.
-        await queryClient.invalidateQueries({ queryKey: todayArticlesKey(this.clock.today.getTime()) });
+        await queryClient.invalidateQueries({ queryKey: ['home'] });
         await this.load();
     };
 
     private async load(force = false): Promise<void> {
         const gen = ++this.generation;
         const since = this.clock.today.getTime();
-        if (!force && !cachedTodayPage(since)) {
+        if (!force && !(await cachedTodayPage(since, this.settings))) {
             this.loading = true;
             this.failed = false;
             this.paint();
         }
         try {
-            const data = await loadTodayData(since, this.promoted, force);
+            const data = await loadTodayData(since, this.promoted, force, this.settings);
             if (gen !== this.generation || !this.isConnected) return;
             this.folders = data.folders;
             this.feeds = data.feeds;
