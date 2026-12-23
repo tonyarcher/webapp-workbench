@@ -82,12 +82,12 @@ class HomeService(
         rows: List<HomeCandidateRow>,
         options: HomeOptions,
     ): ReducedSection {
-        // Interesting shows unread rows only. The candidate query already
-        // filters them when asked; keep the guard for callers that pass read
-        // rows through.
-        val unread = rows.filter { !it.readFlag }.map { InterestingItem(it.articleId, it.title) }
+        // The candidate query filters unread when asked, and the Interesting
+        // view always asks, so these rows are the ranking pool the old client
+        // fetched a whole folder for.
+        val items = rows.map { InterestingItem(it.articleId, it.title) }
         val strictness = folder.id?.let(options::strictnessFor) ?: options.strictness
-        val selected = selectInteresting(unread, options.wordMap, strictness)
+        val selected = selectInteresting(items, options.wordMap, strictness)
         return ReducedSection(folder, selected.size, selected.take(options.perFolder).map { it.id })
     }
 

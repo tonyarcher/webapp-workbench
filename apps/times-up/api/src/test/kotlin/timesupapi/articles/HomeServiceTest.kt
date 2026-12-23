@@ -34,8 +34,6 @@ class HomeServiceTest {
         override val title: String,
         override val hot: Float = 0f,
         override val publishedAt: Instant = Instant.EPOCH,
-        override val readFlag: Boolean = false,
-        override val starredFlag: Boolean = false,
     ) : HomeCandidateRow
 
     @Test
@@ -64,7 +62,6 @@ class HomeServiceTest {
         whenever(homeQuery.newestCandidates(any(), any(), any(), any())).thenReturn(
             listOf(
                 Candidate(world, "a1", "climate win"),
-                Candidate(world, "a2", "climate loss", readFlag = true),
                 Candidate(world, "a3", "oil prices"),
             ),
         )
