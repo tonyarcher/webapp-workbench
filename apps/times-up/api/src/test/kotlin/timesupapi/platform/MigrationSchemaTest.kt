@@ -142,4 +142,25 @@ class MigrationSchemaTest {
         assertTrue(sql.contains("unique (user_id, article_id)"))
         assertTrue(sql.contains("updated_at"))
     }
+
+    @Test
+    fun postgresTuningGuardsExtensionAndTightensHotTableAutovacuum() {
+        val sql = checkNotNull(javaClass.getResourceAsStream("/db/migration/V79__postgres_tuning.sql"))
+            .bufferedReader().use { it.readText() }
+        assertTrue(sql.contains("current_setting('shared_preload_libraries') like '%pg_stat_statements%'"))
+        assertTrue(sql.contains("create extension if not exists pg_stat_statements"))
+        for (table in listOf(
+            "articles",
+            "article_topics",
+            "article_state",
+            "article_evidence",
+            "article_bodies",
+            "interest_action_log",
+        )) {
+            assertTrue(
+                sql.contains("alter table $table set (autovacuum_vacuum_scale_factor = 0.05"),
+                "missing autovacuum tuning for $table",
+            )
+        }
+    }
 }

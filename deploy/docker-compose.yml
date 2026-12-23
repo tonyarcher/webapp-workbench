@@ -79,6 +79,27 @@ services:
         build:
             context: .
             dockerfile: postgres/Dockerfile
+        # Tuned for the 16 GB host (see docs/postgres-store-evaluation.md).
+        # shared_buffers 3 GB lifts the cache hit ratio above 99% for the ~2 GB
+        # Times Up database; pg_stat_statements needs the preload plus V79's
+        # CREATE EXTENSION; the autovacuum settings keep the hot tables from
+        # carrying dead tuples past 10%.
+        command:
+            - postgres
+            - -c
+            - shared_buffers=3GB
+            - -c
+            - effective_cache_size=10GB
+            - -c
+            - work_mem=16MB
+            - -c
+            - maintenance_work_mem=512MB
+            - -c
+            - shared_preload_libraries=pg_stat_statements
+            - -c
+            - autovacuum_naptime=15s
+            - -c
+            - autovacuum_vacuum_cost_limit=1000
         environment:
             POSTGRES_USER: ${POSTGRES_USER:-rss}
             POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rss}

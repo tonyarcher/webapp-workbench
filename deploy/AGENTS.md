@@ -52,6 +52,15 @@ server`). A local volume can be removed and re-seeded; one holding real data
 Identity is `user-api`. Every other API is its own compose service with its own
 database. **Do not route product data through `user-api`.**
 
+Postgres is tuned in compose `command` flags for the 16 GB host:
+`shared_buffers=3GB`, `effective_cache_size=10GB`, `work_mem=16MB`,
+`maintenance_work_mem=512MB`, `shared_preload_libraries=pg_stat_statements`,
+`autovacuum_naptime=15s`, `autovacuum_vacuum_cost_limit=1000`. Revisit those
+sizes if the host memory changes. V79 creates `pg_stat_statements` in
+`times_up` when the library is preloaded and lowers autovacuum thresholds on
+the hot Times Up tables; the extension needs a Postgres restart after the
+preload setting changes.
+
 OAuth redirect URIs live in the `oauth_redirect_uris` table, and WebAuthn
 origins come from `WEBAUTHN_ORIGINS`. If the origin is not localhost or
 127.0.0.1, add matching redirect rows for it — **do not expect the Kotlin to
