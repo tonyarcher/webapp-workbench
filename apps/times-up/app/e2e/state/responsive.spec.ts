@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 const EXPANDED_SIDEBAR_MIN_WIDTH = 100;
 const RESIZE_SETTLE_DELAY_MS = 250;
-const COLLAPSED_SIDEBAR_WIDTH = 20;
+const COLLAPSED_SIDEBAR_WIDTH = 32;
 const MOBILE_VIEWPORT_HEIGHT = 600;
 const MOBILE_VIEWPORT_WIDTH = 390;
 const AUTH_TOKEN_TTL_SECONDS = 3600;
