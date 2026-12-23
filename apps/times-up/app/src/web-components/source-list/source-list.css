@@ -207,6 +207,11 @@ button.item {
     white-space: nowrap;
 }
 
+/* Folder names are structure, not another row: give them more weight. */
+.item[data-folder-id] .label {
+    font-weight: 600;
+}
+
 /* The folder disclosure glyph. It is a button, so the UA chrome comes off and
    the glyph keeps the metrics it had as a span. */
 .icon {
@@ -262,6 +267,11 @@ button.item {
 
 .feed-row[data-feed-id] {
     cursor: grab;
+}
+
+/* Unread feeds read at full strength; read ones stay muted. */
+.feed-row.has-unread {
+    color: var(--text);
 }
 
 .feed-row:hover {
