@@ -84,7 +84,8 @@ export function actionIcon(
         | 'external'
         | 'more'
         | 'share'
-        | 'search',
+        | 'search'
+        | 'summarize',
 ): SVGElement {
     switch (name) {
         case 'back':
@@ -180,6 +181,11 @@ export function actionIcon(
             return svgNode('svg', STROKED, [
                 svgNode('circle', { cx: '10.5', cy: '10.5', r: '6.5' }),
                 svgNode('path', { d: 'M15.5 15.5L21 21' }),
+            ]);
+        case 'summarize':
+            return svgNode('svg', STROKED, [
+                svgNode('path', { d: 'M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z' }),
+                svgNode('path', { d: 'M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z' }),
             ]);
     }
 }

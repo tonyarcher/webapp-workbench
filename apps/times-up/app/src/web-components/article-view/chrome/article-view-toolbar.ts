@@ -28,6 +28,16 @@ export function buildToolbar(host: ArticleViewToolbarHost, a: Article, link: str
     }
 
     toolbar.appendChild(el('div', 'spacer'));
+    toolbar.appendChild(
+        iconButton(actionIcon('summarize'), {
+            ...(host.summaryOpen ? { className: 'active' } : {}),
+            label: 'Summarize article',
+            title: 'Summarize article',
+            pressed: host.summaryOpen,
+            disabled: host.summaryLoading,
+            onClick: () => void host.onSummarize(),
+        }),
+    );
     toolbar.appendChild(buildDepthControl(host));
     toolbar.appendChild(
         iconButton(actionIcon('search'), {

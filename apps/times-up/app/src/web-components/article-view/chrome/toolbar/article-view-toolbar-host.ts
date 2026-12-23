@@ -32,5 +32,9 @@ export interface ArticleViewToolbarHost {
     focusMode: ArticleFocus;
     readingDepth: ReadingDepth;
     onReadingDepthChange(depth: ReadingDepth): void;
+    summaryOpen: boolean;
+    summaryLoading: boolean;
+    onSummarize(): Promise<void>;
+    closeSummary(): void;
     paint(): void;
 }

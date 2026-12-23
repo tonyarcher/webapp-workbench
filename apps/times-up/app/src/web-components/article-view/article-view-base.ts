@@ -69,6 +69,11 @@ export abstract class ArticleViewBase extends HTMLElement {
     companionLoading = false;
     companionResults: AskResult[] | null = null;
     companionError: string | null = null;
+    summaryOpen = false;
+    summaryRequest = 0;
+    summaryLoading = false;
+    summaryText: string | null = null;
+    summaryError: string | null = null;
     readingDepthSession: ReadingDepth | null = null;
     readingDepthSettings: ReadingDepthSettings = loadReadingDepthSettings();
     feedFolderById: Map<string, string | null> = new Map();
@@ -140,6 +145,15 @@ export abstract class ArticleViewBase extends HTMLElement {
     /** paint() is synchronous, so consumers can await a resolved promise. */
     get updateComplete(): Promise<void> {
         return Promise.resolve();
+    }
+
+    closeSummary(): void {
+        // Invalidate the in-flight request so its result cannot repaint the
+        // panel after the user dismissed it.
+        this.summaryRequest += 1;
+        this.summaryOpen = false;
+        this.summaryLoading = false;
+        this.paint();
     }
 
     protected abstract paint(): void;

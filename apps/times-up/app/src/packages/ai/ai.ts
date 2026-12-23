@@ -1,5 +1,11 @@
 import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import { aiApi } from '../../services/api';
+import { completeWithAi } from './providers';
+import { SUMMARY_SYSTEM_PROMPT, summaryPrompt } from './summary-prompt';
+import type { SummaryLength } from './summary-prompt';
+
+export { SUMMARY_LENGTHS } from './summary-prompt';
+export type { SummaryLength } from './summary-prompt';
 
 export type AiAvailability = 'readily' | 'after-download' | 'no' | 'unsupported';
 
@@ -38,9 +44,9 @@ function languageModel(): LanguageModelGlobal | undefined {
 function hasCreator(): boolean {
     return Boolean(
         typeof languageModel()?.create === 'function' ||
-            aiWindow.model?.create ||
-            aiWindow.ai?.languageModel?.create ||
-            typeof aiWindow.ai?.createTextSession === 'function',
+        aiWindow.model?.create ||
+        aiWindow.ai?.languageModel?.create ||
+        typeof aiWindow.ai?.createTextSession === 'function',
     );
 }
 
@@ -283,11 +289,6 @@ export async function runAiPrompt(prompt: string, systemPrompt?: string): Promis
     }
 }
 
-/** Summarizes an article body into concise bullets. */
-export type SummaryLength = 'brief' | 'standard' | 'deep';
-
-export const SUMMARY_LENGTHS: readonly SummaryLength[] = ['brief', 'standard', 'deep'];
-
 const SUMMARY_LENGTH_KEY = 'times-up:summary-length';
 
 export function defaultSummaryLength(): SummaryLength {
@@ -312,34 +313,12 @@ export function saveSummaryLength(length: SummaryLength): void {
     }
 }
 
-function bulletInstruction(length: SummaryLength): string {
-    switch (length) {
-        case 'brief':
-            return 'Summarize the following article in 3 short bullet points.';
-        case 'deep':
-            return 'Summarize the following article in 8-10 short bullet points.';
-        case 'standard':
-        default:
-            return 'Summarize the following article in 4-6 short bullet points.';
-    }
-}
-
 export async function summarizeArticle(
     title: string,
     body: string,
     length: SummaryLength = 'standard',
 ): Promise<string> {
-    const systemPrompt = 'You summarize news articles concisely and neutrally. Never invent facts.';
-    const prompt = [
-        bulletInstruction(length),
-        `Write in the same language as the article itself.`,
-        `Include the key facts, any notable figures, and the conclusion.`,
-        ``,
-        `Title: ${title}`,
-        ``,
-        body,
-    ].join('\n');
-    return runAiPrompt(prompt, systemPrompt);
+    return runAiPrompt(summaryPrompt(title, body, length), SUMMARY_SYSTEM_PROMPT);
 }
 
 let cachedServerAvailable: boolean | undefined;
@@ -376,17 +355,10 @@ export async function summarizeWithServer(
 }
 
 /**
- * Best available summary: the server model when the admin configured one,
- * otherwise the on-device model. A server failure falls back to local so a
- * down model host never blocks reading.
+ * Best available summary through the provider layer: Chrome's on-device model
+ * first, then the parked server model when the user enabled it. A provider that
+ * fails falls through to the next one.
  */
 export async function summarizeBest(title: string, body: string, length: SummaryLength = 'standard'): Promise<string> {
-    if (await serverSummaryAvailable()) {
-        try {
-            return await summarizeWithServer(title, body, length);
-        } catch {
-            // fall through to local
-        }
-    }
-    return summarizeArticle(title, body, length);
+    return completeWithAi({ kind: 'summarize', title, body, length });
 }

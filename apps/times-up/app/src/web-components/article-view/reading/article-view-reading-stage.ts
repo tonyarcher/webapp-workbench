@@ -17,6 +17,7 @@ import {
     onToggleRead as onToggleReadAction,
     onToggleSaved as onToggleSavedAction,
     enqueueListen as enqueueListenAction,
+    summarizeOpenArticle as summarizeOpenArticleAction,
 } from '../chrome/article-view-actions';
 import {
     explainTerm as explainTermAction,
@@ -81,4 +82,6 @@ export abstract class ArticleViewReadingStage extends ArticleViewContentStage {
     onToggleSaved = (): Promise<void> => onToggleSavedAction(this as never);
 
     enqueueListen = (): void => enqueueListenAction(this as never);
+
+    onSummarize = (): Promise<void> => summarizeOpenArticleAction(this as never);
 }

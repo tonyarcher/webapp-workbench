@@ -6,7 +6,7 @@ import { buildNoteSection } from '../content/article-view-notes';
 import { stripTags } from '../../../packages/util/text';
 import type { Board } from '../../../packages/core/types';
 import { PERCENT } from '../signals/article-view-signals';
-import { renderBoardPicker, renderSpeedReadOverlay } from './article-view-overlays';
+import { renderBoardPicker, renderSpeedReadOverlay, renderSummaryPanel } from './article-view-overlays';
 import { FeedFoldersMenu } from '../../feed-folders-menu/feed-folders-menu';
 import { el, appendAll } from './article-view-dom';
 import { buildContentNodes } from '../content/article-view-content';
@@ -108,6 +108,7 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
         progress.appendChild(progressSpan);
         nodes.push(progress);
         nodes.push(...this.buildToolbar(a, link));
+        nodes.push(...renderSummaryPanel(this));
         if (this.find.open) nodes.push(this.find.bar);
 
         const bodyDiv = el('div', 'body');

@@ -1082,3 +1082,38 @@ mark.hl-pink {
     cursor: pointer;
     color: var(--text);
 }
+
+.ai-summary-panel {
+    margin: 12px 16px;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-2, var(--surface));
+}
+
+.ai-summary-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.ai-summary-head h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.ai-summary-text {
+    white-space: pre-wrap;
+    line-height: 1.5;
+}
+
+.ai-summary-loading,
+.ai-summary-error {
+    margin: 0;
+}
+
+.ai-summary-error {
+    color: var(--danger, #b3261e);
+}

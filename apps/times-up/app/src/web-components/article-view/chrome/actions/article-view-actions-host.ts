@@ -41,6 +41,11 @@ export interface ArticleViewActionsHost {
     companionLoading: boolean;
     companionResults: AskResult[] | null;
     companionError: string | null;
+    summaryOpen: boolean;
+    summaryRequest: number;
+    summaryLoading: boolean;
+    summaryText: string | null;
+    summaryError: string | null;
     readingDepth: ReadingDepth;
     readingDepthSession: ReadingDepth | null;
     readingDepthSettings: ReadingDepthSettings;

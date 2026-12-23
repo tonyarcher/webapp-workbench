@@ -17,6 +17,11 @@ export function resetArticleTransientState(host: ArticleViewActionsHost): void {
     host.companionLoading = false;
     host.companionResults = null;
     host.companionError = null;
+    host.summaryOpen = false;
+    host.summaryRequest += 1;
+    host.summaryLoading = false;
+    host.summaryText = null;
+    host.summaryError = null;
     host.readingDepthSession = null;
     resetTermState(host as never);
     host.provenanceLoading = false;
