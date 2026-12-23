@@ -64,7 +64,7 @@ class HomeOptionsTest {
 
     @Test
     fun rejectsAnOversizedWordMap() {
-        val map = (1..501).associate { "w$it" to 1.0 }
+        val map = (1..2001).associate { "w$it" to 1.0 }
         assertFailsWith<ApiException> { parseHomeOptions(HomeRequest(wordMap = map)) }
     }
 }

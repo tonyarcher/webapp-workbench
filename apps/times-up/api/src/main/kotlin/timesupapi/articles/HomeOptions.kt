@@ -7,7 +7,7 @@ import java.util.UUID
 
 private const val MAX_PER_FOLDER = 200
 private const val MAX_CANDIDATES = 500
-private const val MAX_WORD_MAP = 500
+private const val MAX_WORD_MAP = 2000
 private const val DEFAULT_PER_FOLDER = 3
 private const val DEFAULT_CANDIDATES = 200
 
