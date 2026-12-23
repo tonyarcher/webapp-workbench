@@ -1,4 +1,5 @@
-// Server AI smoke: server summarize preferred, local fallback on failure or no server.
+// Server AI smoke: direct server summarize works, while summarizeBest prefers
+// Chrome and leaves the parked server alone unless the user enables it.
 import { assert } from '../smoke-assert';
 
 const TOKEN_TTL_SECONDS = 900;
@@ -6,7 +7,8 @@ const MILLISECONDS_PER_SECOND = 1000;
 
 // ---- server AI summarize: use when available, local fallback ----
 {
-    const { resetServerAi, summarizeBest, summarizeWithServer } = await import('../../src/packages/ai/ai');
+    const { resetAiAvailability, resetServerAi, summarizeBest, summarizeWithServer } =
+        await import('../../src/packages/ai/ai');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -51,8 +53,9 @@ const MILLISECONDS_PER_SECOND = 1000;
         }
         throw new Error('unexpected ' + path);
     };
+    let chromeAvailability = 'available';
     (shims as Record<string, unknown>)['LanguageModel'] = {
-        availability: async () => 'available',
+        availability: async () => chromeAvailability,
         create: async () => ({ prompt: async () => 'LOCAL', destroy: () => {} }),
     };
     try {
@@ -71,22 +74,27 @@ const MILLISECONDS_PER_SECOND = 1000;
             'server AI sends the Bearer token',
         );
 
+        resetAiAvailability();
         resetServerAi();
-        assert((await summarizeBest('T', 'body')) === '- server', 'best uses the server when available');
-
-        summarizeMode = 'fail';
-        resetServerAi();
-        assert((await summarizeBest('T', 'body')) === 'LOCAL', 'best falls back to local when the server fails');
-
-        summarizeMode = 'ok';
-        serverAvailable = false;
-        resetServerAi();
-        const before = seen.length;
-        assert((await summarizeBest('T', 'body')) === 'LOCAL', 'best uses local when no server is configured');
+        const beforeChromeFirst = seen.length;
+        assert((await summarizeBest('T', 'body')) === 'LOCAL', 'best uses Chrome when it is available');
         assert(
-            !seen.slice(before).some((s) => s.url.endsWith('/api/ai/summarize')),
-            'no summarize call without a server',
+            !seen.slice(beforeChromeFirst).some((s) => s.url.endsWith('/api/ai/summarize')),
+            'Chrome first does not call the server',
         );
+
+        // The server provider is parked and disabled by default, so with no
+        // Chrome there is nothing to answer.
+        chromeAvailability = 'no';
+        resetAiAvailability();
+        resetServerAi();
+        let noProvider = false;
+        try {
+            await summarizeBest('T', 'body');
+        } catch {
+            noProvider = true;
+        }
+        assert(noProvider, 'the parked server is not used by default');
     } finally {
         (shims as Record<string, unknown>)['LanguageModel'] = realLM;
         shims['fetch'] = realFetch;

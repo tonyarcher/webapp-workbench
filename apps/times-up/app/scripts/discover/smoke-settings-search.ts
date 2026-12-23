@@ -7,7 +7,7 @@ import { assert } from '../smoke-assert';
 // ---- the index is well formed ----
 {
     const ids = new Set<string>();
-    const sections = new Set(['general', 'organize', 'mute-filters', 'privacy', 'stats', 'glossary']);
+    const sections = new Set(['general', 'organize', 'mute-filters', 'privacy', 'stats', 'glossary', 'ai-connections']);
     for (const entry of SETTINGS_INDEX) {
         assert(!ids.has(entry.id), `setting id ${entry.id} is unique`);
         ids.add(entry.id);
