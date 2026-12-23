@@ -1,4 +1,5 @@
 import type { Article } from '../../../packages/core/types';
+import { authEpoch } from '../../auth';
 import { authedFetch, errorMessage } from '../api-client';
 import { ApiDomain } from '../api-domain';
 import { parseServerStats, type StatsSummary } from '../../export/stats-export';
@@ -58,12 +59,30 @@ export class ArticlesApi extends ApiDomain {
     recordAffinity(articleId: string, amount: number): Promise<{ ok: true }> {
         return this.post('/affinity', { articleId, amount });
     }
-    async body(articleId: string): Promise<string | null> {
+    body(articleId: string): Promise<string | null> {
+        const key = `${authEpoch()}:${articleId}`;
+        const pending = bodyReads.get(key);
+        if (pending) return pending;
+        const read = this.readBody(articleId).finally(() => bodyReads.delete(key));
+        bodyReads.set(key, read);
+        return read;
+    }
+
+    private async readBody(articleId: string): Promise<string | null> {
         const res = await authedFetch(`/articles/${encodeURIComponent(articleId)}/body.raw`);
         if (res.status === NOT_FOUND_STATUS) return null;
         if (!res.ok) throw new Error(await errorMessage(res));
         return res.text();
     }
 }
+
+/**
+ * Body reads in flight, by auth epoch and article id. Two views can ask for
+ * the same stored body at once (opening an article while key lines refresh),
+ * and without this they each hit the gzip route. Results are deliberately not
+ * retained: extraction can replace a short body with the full text, so a
+ * later read must see the server's current copy.
+ */
+const bodyReads = new Map<string, Promise<string | null>>();
 
 export const articlesApi = new ArticlesApi();

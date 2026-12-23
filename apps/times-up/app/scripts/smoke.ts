@@ -122,6 +122,7 @@ await import('./views/smoke-sidebar.js');
 await import('./views/smoke-article-panel.js');
 await import('./content/smoke-body-load.js');
 await import('./content/smoke-excerpts.js');
+await import('./content/smoke-body-cache.js');
 await import('./export/smoke-provenance.js');
 await import('./api/smoke-clusters.js');
 await import('./alerts/smoke-alerts.js');

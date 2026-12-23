@@ -11,6 +11,15 @@
 // it carries the runtime config block (the API origin) the publish renders
 // per environment, so it must never be served from a stale precached copy.
 // A successful navigation caches the document only as the offline fallback.
+//
+// Cache policy by resource:
+// | Resource                         | Policy                                  | Store            |
+// | -------------------------------- | --------------------------------------- | ---------------- |
+// | Hashed app shell / static assets | precache on install, then cache-first    | CACHE            |
+// | Navigation document              | network-first (no-store), offline copy  | CACHE (index)    |
+// | API and authenticated requests   | bypass the worker cache entirely        | browser HTTP     |
+// | Article images (any origin)      | cache-first, bounded to 500 entries     | IMAGE_CACHE      |
+// | Background token / unread head   | explicit stashes, never the shell cache | BG_AUTH, BG_SYNC |
 
 const MS_PER_SECOND = 1000;
 const MAX_FETCHED_URLS = 50;

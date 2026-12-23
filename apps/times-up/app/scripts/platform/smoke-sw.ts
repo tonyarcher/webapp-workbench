@@ -33,6 +33,8 @@ const syncHandlers = new Map<string, SyncHandler>();
 const origin = 'https://reader.example';
 let cacheLookups = 0;
 const fetchCalls: string[] = [];
+const fetchInits: unknown[] = [];
+let staticHit: Response | undefined;
 let fetchImpl: (input: unknown, init?: unknown) => Promise<Response> = async () => new Response('network');
 let clientsList: Array<{ postMessage?: () => void }> = [];
 const shownNotifications: Array<{ title: string; options: { actions?: Array<{ action: string; title: string }> } }> =
@@ -75,12 +77,13 @@ runInNewContext(source, {
     btoa,
     fetch: async (input: unknown, init?: unknown) => {
         fetchCalls.push(typeof input === 'string' ? input : ((input as { url: string }).url ?? String(input)));
+        fetchInits.push(init);
         return fetchImpl(input, init);
     },
     caches: {
         match: async () => {
             cacheLookups++;
-            return undefined;
+            return staticHit;
         },
         open: async (name: string) => memoryCache(name),
     },
@@ -182,6 +185,46 @@ const quotaImage = await dispatchFetch({
     headers: { has: () => false },
 });
 assert((await quotaImage.text()) === 'img-bytes', 'quota failure still delivers the network image');
+
+// ---- static and navigation policy ----
+staticHit = new Response('cached-asset');
+fetchCalls.length = 0;
+const cachedAsset = await dispatchFetch({
+    method: 'GET',
+    url: `${origin}/times-up/assets/app.js`,
+    mode: 'cors',
+    headers: { has: () => false },
+});
+assert((await cachedAsset.text()) === 'cached-asset', 'a cached static asset is served from cache');
+assert(fetchCalls.length === 0, 'a cached static asset does not hit the network');
+staticHit = undefined;
+
+fetchImpl = async () => new Response('document');
+fetchInits.length = 0;
+const navigation = await dispatchFetch({
+    method: 'GET',
+    url: `${origin}/times-up/`,
+    mode: 'navigate',
+    headers: { has: () => false },
+});
+assert((await navigation.text()) === 'document', 'a navigation returns the network document');
+assert(
+    (fetchInits.at(-1) as { cache?: string } | undefined)?.cache === 'no-store',
+    'navigation bypasses the HTTP cache so a stale document cannot pin deleted assets',
+);
+
+staticHit = new Response('offline-shell');
+fetchImpl = async () => {
+    throw new Error('offline');
+};
+const offline = await dispatchFetch({
+    method: 'GET',
+    url: `${origin}/times-up/`,
+    mode: 'navigate',
+    headers: { has: () => false },
+});
+assert((await offline.text()) === 'offline-shell', 'an offline navigation falls back to the cached shell');
+staticHit = undefined;
 
 // ---- background sync (H1): wakes clients, else fetches unread ----
 async function dispatchSync(tag: string): Promise<void> {
