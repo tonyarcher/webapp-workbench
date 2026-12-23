@@ -8,7 +8,7 @@ import type { Article, Feed } from '../../packages/core/types';
 import type { TodayListView } from '../../services/brief/today-settings';
 import { bookmarkButton as buildBookmarkButton, starButton as buildStarButton } from './today-view-actions';
 import { chevronIcon, cleanSummary, element, updateExpandHandle } from './today-view-dom';
-import { excerptsApi } from '../../services/api/articles/api-excerpts';
+import { loadArticleExcerpt } from '../../services/filters/excerpts';
 import { LazyMedia } from '../lazy-media';
 import '../lazy-img/lazy-img';
 import '../video-header/video-header';
@@ -226,7 +226,7 @@ export async function excerptInto(
 ): Promise<void> {
     const gen = host.generation;
     try {
-        const text = await excerptsApi.article(article.id);
+        const text = await loadArticleExcerpt(article.id);
         if (gen !== host.generation || !host.isConnected || !text) return;
         const node = element('div', className, text);
         target.appendChild(node);

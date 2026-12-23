@@ -3,7 +3,7 @@ import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../..
 import { needScore } from '../../../../services/discover/ranking';
 import { interleaveArticles } from '../../../../packages/util/feed-mix';
 import type { Article, ArticleSort, Feed } from '../../../../packages/core/types';
-import { articlesApi } from '../../../../services/api';
+import { fetchArticlePage } from '../../../../packages/data/query';
 
 export const FEEDS_PER_BATCH = 12;
 
@@ -60,7 +60,7 @@ export async function fetchOneFeed(
     lastHasMore: Map<string, boolean>,
 ): Promise<void> {
     const acc = pages.get(feed.id) ?? [];
-    const res = await articlesApi.page({
+    const res = await fetchArticlePage({
         scope: `feed:${feed.id}`,
         unreadOnly: ctx.unreadOnly || ctx.hideRead,
         sort: ctx.sort,
@@ -130,7 +130,7 @@ export async function fetchSinglePage(
     const key = feedId ?? 'all';
     const cursor = cursors.get(key);
     const scope = feedId ? `feed:${feedId}` : undefined;
-    const res = await articlesApi.page({
+    const res = await fetchArticlePage({
         scope,
         unreadOnly: unreadOnly || hideRead,
         sort,
@@ -161,7 +161,7 @@ export async function fetchFolderPage(
     priorityOnly = false,
 ): Promise<{ items: Article[]; hasMore: boolean; nextCursor?: string | undefined; mutedHidden: number }> {
     const cursor = cursors.get(folderKey);
-    const res = await articlesApi.page({
+    const res = await fetchArticlePage({
         scope: folderKey,
         unreadOnly: unreadOnly || hideRead,
         sort,

@@ -2,8 +2,10 @@ import { QueryClient, QueryObserver, type QueryObserverResult } from '@tanstack/
 import { getDb, getSavedArticles } from '../../db/db';
 import { authEpoch } from '../../services/auth';
 import type { Article, Feed, Folder, SavedArticleSnapshot, SavedSearch } from '../core/types';
-import { libraryApi } from '../../services/api';
+import { articlesApi, libraryApi } from '../../services/api';
 import { savedApi } from '../../services/api';
+import { alertsApi } from '../../services/api/system/api-alerts';
+import { clustersApi } from '../../services/api/discover/api-clusters';
 
 const FIVE_MINUTES_MS = 300_000;
 const TWO_MINUTES_MS = 120_000;
@@ -246,6 +248,66 @@ export function todayArticlesKey(since: number) {
 
 export function promotedLaneKey() {
     return ['interests', 'lane'] as const;
+}
+
+/**
+ * One article page. The key carries every parameter the request closes over,
+ * so a view switch back to the same feed/folder/sort/cursor reuses the page
+ * instead of re-running the fan-out. Keys live under 'articles' so the read
+ * mutations' invalidateArticles() drops them with the rest.
+ */
+export interface ArticlePageQuery {
+    scope?: string | undefined;
+    unreadOnly?: boolean | undefined;
+    sort?: 'hot' | 'newest' | 'oldest' | 'need' | undefined;
+    limit?: number | undefined;
+    cursor?: string | undefined;
+    since?: number | undefined;
+    q?: string | undefined;
+}
+
+export function articlePageKey(params: ArticlePageQuery) {
+    return ['articles', 'page', params] as const;
+}
+
+export function fetchArticlePage(params: ArticlePageQuery) {
+    return queryClient.fetchQuery({
+        queryKey: articlePageKey(params),
+        queryFn: () => articlesApi.page(params),
+    });
+}
+
+/**
+ * Shared reads for the clusters and alerts surfaces. The alerts inbox, the
+ * brief, the cluster notifier and the article view all ask for the same
+ * top-N list; one key means one request per freshness window instead of a
+ * duplicate burst per view switch.
+ */
+export function alertsKey() {
+    return ['alerts'] as const;
+}
+
+export function clusterTopKey(limit: number) {
+    return ['clusters', 'top', limit] as const;
+}
+
+export function clusterMembersKey(clusterId: string) {
+    return ['clusters', 'members', clusterId] as const;
+}
+
+export function fetchAlerts() {
+    return queryClient.fetchQuery({ queryKey: alertsKey(), queryFn: () => alertsApi.alerts() });
+}
+
+export function fetchTopClusters(limit: number) {
+    return queryClient.fetchQuery({ queryKey: clusterTopKey(limit), queryFn: () => clustersApi.top(limit) });
+}
+
+export function fetchClusterMembers(clusterId: string) {
+    return queryClient.fetchQuery({
+        queryKey: clusterMembersKey(clusterId),
+        queryFn: () => clustersApi.members(clusterId),
+    });
 }
 
 export class QueryController<T = unknown> implements ReactiveController {

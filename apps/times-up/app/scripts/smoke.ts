@@ -89,6 +89,7 @@ await import('./api/smoke-server-ai.js');
 await import('./data/smoke-query.js');
 await import('./syncing/smoke-fetch-races.js');
 await import('./data/smoke-mutations.js');
+await import('./data/smoke-refresh-cache.js');
 await import('./views/smoke-article-list-load.js');
 await import('./reading/smoke-palette.js');
 await import('./platform/smoke-auth.js');

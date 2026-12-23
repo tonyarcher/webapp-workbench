@@ -1,7 +1,7 @@
 import { type ArticleCluster, type ClusterMember } from '../../../services/api/discover/api-clusters';
 import { navigate } from '../../../packages/core/router';
 import { el } from '../chrome/article-view-dom';
-import { clustersApi } from '../../../services/api/discover/api-clusters';
+import { fetchClusterMembers } from '../../../packages/data/query';
 
 interface ClusterHost {
     articleId(): string | null;
@@ -44,7 +44,7 @@ export class ArticleClusterState {
         const clusterId = this.cluster.id;
         const articleId = this.articleId;
         try {
-            const members = await clustersApi.members(clusterId);
+            const members = await fetchClusterMembers(clusterId);
             if (this.articleId !== articleId || this.host.articleId() !== articleId) return;
             this.members = members;
         } catch {

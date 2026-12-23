@@ -1,4 +1,4 @@
-import { queryClient, savedArticlesKey } from '../../packages/data/query';
+import { queryClient, savedArticlesKey, todayArticlesKey } from '../../packages/data/query';
 import { fetchSavedArticlesList } from '../../packages/data/query';
 import { cachedTodayPage, loadTodayData } from './today-view-data';
 import { markShownRead } from '../../packages/data/mutations';
@@ -82,8 +82,12 @@ export class TodayView extends HTMLElement {
         void this.load(true);
     };
 
-    private onDataChanged = (): void => {
-        void this.load();
+    private onDataChanged = async (): Promise<void> => {
+        // A read flip changes rows this page already cached. Drop just the
+        // Today page so the reload sees it; saved articles and the promoted
+        // lane did not change.
+        await queryClient.invalidateQueries({ queryKey: todayArticlesKey(this.clock.today.getTime()) });
+        await this.load();
     };
 
     private async load(force = false): Promise<void> {

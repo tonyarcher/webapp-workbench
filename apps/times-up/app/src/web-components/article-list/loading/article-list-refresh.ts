@@ -1,4 +1,5 @@
 import { refreshFeed, refreshFolder, syncAllFeeds } from '../../../packages/data/mutations';
+import { invalidateArticles } from '../../../packages/data/query';
 import { toastApiError } from '../../../services/platform/toast';
 import { feedsForView, viewRefreshKeyOf } from '../view/article-list-view-scope';
 import { resetList } from './article-list-loading';
@@ -113,6 +114,10 @@ async function runRefreshJob(host: RefreshHost, key: string): Promise<void> {
                 feedsForView(view, { feeds: host.libraryFeeds() }).map((f) => f.id),
                 startedAt,
             );
+            // The pre-ingest reset repopulated the article page cache. Drop
+            // it again or the post-ingest reload returns those stale rows and
+            // the refresh finishes without the articles it just ingested.
+            await invalidateArticles();
             if (sameView(host.view, view)) await host.reset();
         }
     } catch (err) {

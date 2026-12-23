@@ -25,7 +25,7 @@ import { getScopedItem, setScopedItem } from '../../services/account-scope';
 import { articleDetailApi } from '../../services/api';
 import type { Edition, EditionExcerpt, EditionMeta, EditionSection } from '../../packages/core/types';
 import styles from './brief-view.css?inline';
-import { clustersApi } from '../../services/api/discover/api-clusters';
+import { alertsKey, clusterTopKey, fetchTopClusters, queryClient } from '../../packages/data/query';
 
 const TOP_CLUSTER_COUNT = 20;
 const MAX_CLUSTERS_SHOWN = 5;
@@ -85,7 +85,7 @@ export class BriefView extends HTMLElement {
         try {
             const [nextEditions, clusters, corrections] = await Promise.all([
                 fetchEditions(10),
-                clustersApi.top(TOP_CLUSTER_COUNT),
+                fetchTopClusters(TOP_CLUSTER_COUNT),
                 correctionsApi.list().catch(() => [] as CorrectionRow[]),
             ]);
             this.corrections = corrections;
@@ -112,6 +112,10 @@ export class BriefView extends HTMLElement {
     }
 
     refresh(): void {
+        // An explicit refresh drops the shared reads first; otherwise the
+        // 5-minute query cache turns the button into a no-op.
+        void queryClient.invalidateQueries({ queryKey: alertsKey() });
+        void queryClient.invalidateQueries({ queryKey: clusterTopKey(TOP_CLUSTER_COUNT) });
         void this.load();
     }
 

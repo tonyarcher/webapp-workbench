@@ -6,9 +6,8 @@ import { navigate } from '../../packages/core/router';
 import { formatDate } from '../../packages/util/dates';
 import type { Article } from '../../packages/core/types';
 import { el } from './alerts-view-dom';
-import { alertsApi } from '../../services/api/system/api-alerts';
+import { fetchAlerts, fetchClusterMembers, fetchTopClusters } from '../../packages/data/query';
 import styles from './alerts-view.css?inline';
-import { clustersApi } from '../../services/api/discover/api-clusters';
 
 /** A small in-app alerts inbox. Each hit deep-links to the source row. */
 export class AlertsView extends HTMLElement {
@@ -42,7 +41,7 @@ export class AlertsView extends HTMLElement {
         this.loadError = false;
         this.paint();
         try {
-            const groups = await alertsApi.alerts();
+            const groups = await fetchAlerts();
             if (gen !== this.generation || !this.isConnected) return;
             this.groups = groups;
         } catch {
@@ -53,7 +52,7 @@ export class AlertsView extends HTMLElement {
         }
         // Breaking clusters are additive: their fetch never fails the inbox.
         try {
-            const clusters = await clustersApi.top(CLUSTER_FETCH_LIMIT);
+            const clusters = await fetchTopClusters(CLUSTER_FETCH_LIMIT);
             if (gen !== this.generation || !this.isConnected) return;
             this.breaking = breakingClusters(clusters);
         } catch {
@@ -74,8 +73,7 @@ export class AlertsView extends HTMLElement {
         this.expanded = [...this.expanded, id];
         if (!this.members[id] && !this.membersLoading.includes(id)) {
             this.membersLoading = [...this.membersLoading, id];
-            void clustersApi
-                .members(id)
+            void fetchClusterMembers(id)
                 .then((members) => {
                     if (gen !== this.generation || !this.isConnected) return;
                     this.members = { ...this.members, [id]: members };

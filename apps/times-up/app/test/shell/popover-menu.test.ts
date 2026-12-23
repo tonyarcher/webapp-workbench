@@ -31,7 +31,9 @@ describe('PopoverMenu', () => {
     it('places below the anchor and clamps to the right edge', () => {
         const menu = makeMenu(() => undefined);
         menu.sync(true, { x: window.innerWidth - EDGE_INSET_PX, y: ANCHOR_Y });
-        expect(node?.style.left).to.equal(`${window.innerWidth - (node?.offsetWidth ?? 0) - GAP_PX}px`);
+        // A width-less anchor right-aligns the menu to the anchor point, not
+        // to a fixed edge inset; the menu stays inside the viewport either way.
+        expect(node?.style.left).to.equal(`${window.innerWidth - EDGE_INSET_PX - (node?.offsetWidth ?? 0)}px`);
         expect(node?.style.top).to.equal(`${ANCHOR_Y + GAP_PX}px`);
     });
 
@@ -49,6 +51,11 @@ describe('PopoverMenu', () => {
         });
         button.click();
         button.remove();
-        expect(captured).to.deep.equal({ x: TRIGGER_LEFT_PX, y: TRIGGER_TOP_PX + TRIGGER_HEIGHT_PX });
+        expect(captured).to.deep.equal({
+            x: TRIGGER_LEFT_PX,
+            y: TRIGGER_TOP_PX + TRIGGER_HEIGHT_PX,
+            width: TRIGGER_WIDTH_PX,
+            height: TRIGGER_HEIGHT_PX,
+        });
     });
 });

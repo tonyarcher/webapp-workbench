@@ -17,7 +17,7 @@ import { scopedAccountKey } from '../account-scope';
 // handful reach 5+ members, and fresh bursts sit at growth 1.0 while stale
 // giants decay toward 0. Both bars keep evergreen giants quiet.
 
-import { clustersApi } from '../api/discover/api-clusters';
+import { fetchTopClusters } from '../../packages/data/query';
 import { PollingNotifier } from '../polling-notifier';
 import { safeLocalStorage } from '../storage/local-storage';
 import { type AlertNotificationPayload, alertNotificationGate, showAlertNotification } from './alert-notifications';
@@ -165,7 +165,7 @@ export async function runClusterAlertCheck(deps: ClusterCheckDeps): Promise<Clus
     });
     if (gate === 'unsupported' || gate === 'blocked' || gate === 'quiet') return gate;
 
-    const fetchClusters = deps.fetchClusters ?? (() => clustersApi.top(CLUSTER_FETCH_LIMIT));
+    const fetchClusters = deps.fetchClusters ?? (() => fetchTopClusters(CLUSTER_FETCH_LIMIT));
     const show = deps.show ?? showAlertNotification;
     let clusters: ReadonlyArray<ClusterLike>;
     try {
