@@ -4,9 +4,9 @@ import { assert } from '../smoke-assert';
 
 const TOKEN_TTL_SECONDS = 900;
 const MILLIS_PER_SECOND = 1000;
-const SHARED_READ_CALLS = 1;
-const RETAINED_READ_CALLS = 2;
-const SECOND_ARTICLE_CALLS = 3;
+const SHARED_READ_CALLS: number = 1;
+const RETAINED_READ_CALLS: number = 2;
+const SECOND_ARTICLE_CALLS: number = 3;
 
 const shims = globalThis as Record<string, unknown>;
 const realFetch = shims['fetch'];

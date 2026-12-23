@@ -5,14 +5,15 @@ import * as f from './smoke-interesting-fixtures';
 
 const TOKEN_TTL_SECONDS = 900;
 const MILLIS_PER_SECOND = 1000;
+const ONE_HOME_CALL: number = 1;
+const TWO_HOME_CALLS: number = 2;
 
 // ---- the badge counts interesting unread, never read rows ----
 {
     const { computeCount } = await import('../../src/services/interests/interesting-counts-refresh');
     const { setInterestingHideRead } = await import('../../src/services/interests/interesting-counts');
-    const { saveWordMap, saveInterestingStrictness } = await import(
-        '../../src/services/interests/interesting-settings'
-    );
+    const { saveWordMap, saveInterestingStrictness } =
+        await import('../../src/services/interests/interesting-settings');
 
     const shims = globalThis as Record<string, unknown>;
     const mem = new Map<string, string>();
@@ -55,9 +56,8 @@ const MILLIS_PER_SECOND = 1000;
     const { refreshInterestingCounts } = await import('../../src/services/interests/interesting-counts-refresh');
     const { loadInterestingCount } = await import('../../src/services/interests/interesting-counts');
     const { queryClient } = await import('../../src/packages/data/query');
-    const { saveInterestingShadow, saveInterestingOrder, saveInterestingStrictness } = await import(
-        '../../src/services/interests/interesting-settings'
-    );
+    const { saveInterestingShadow, saveInterestingOrder, saveInterestingStrictness } =
+        await import('../../src/services/interests/interesting-settings');
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];
@@ -111,13 +111,13 @@ const MILLIS_PER_SECOND = 1000;
             savedSearches: [],
         });
         await refreshInterestingCounts(true);
-        assert(homeCalls === 1, 'one aggregate call covers every Interesting folder');
+        assert(homeCalls === ONE_HOME_CALL, 'one aggregate call covers every Interesting folder');
         assert(loadInterestingCount('f1') === 1, 'the first folder badge comes from the aggregate matched count');
         assert(loadInterestingCount('f2') === 2, 'the second folder badge comes from the aggregate matched count');
         await refreshInterestingCounts(false);
-        assert(homeCalls === 1, 'a pass without a data change reuses the aggregate');
+        assert(homeCalls === ONE_HOME_CALL, 'a pass without a data change reuses the aggregate');
         await refreshInterestingCounts(true);
-        assert(homeCalls === 2, 'a forced pass drops the aggregate');
+        assert(homeCalls === TWO_HOME_CALLS, 'a forced pass drops the aggregate');
     } finally {
         shims['fetch'] = realFetch;
         shims['window'] = realWindow;
