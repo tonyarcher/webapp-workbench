@@ -101,33 +101,29 @@ async function refreshNow(refetch: boolean): Promise<void> {
             const starred = await loadStarredTitles();
             if (gen !== refreshGen) break;
             const wordMap = interestingWordMapOf([], starred);
-            const allFolderIds = libraryFolderIds(ids);
-            // Strictness is per folder; one aggregate call per distinct value
-            // keeps each folder's exact bar without a request per folder.
-            const groups = new Map<number, string[]>();
-            for (const id of ids)
-                groups.set(loadInterestingStrictness(id), [...(groups.get(loadInterestingStrictness(id)) ?? []), id]);
-            for (const [strictness, groupIds] of groups) {
-                const group = new Set(groupIds);
-                try {
-                    const home = await fetchHome({
-                        mode: 'interesting',
-                        perFolder: 1,
-                        candidateLimit: 200,
-                        unreadOnly: true,
-                        excludedFolderIds: allFolderIds.filter((id) => !group.has(id)),
-                        wordMap,
-                        strictness,
-                    });
-                    if (gen !== refreshGen) break;
-                    const matched = new Map(home.sections.map((section) => [section.folderId, section.matched]));
-                    for (const folderId of groupIds) {
-                        const count = matched.get(folderId) ?? 0;
-                        if (loadInterestingCount(folderId) !== count) saveInterestingCount(folderId, count);
-                    }
-                } catch {
-                    // Best effort: keep the last badge on a failed aggregate.
+            const enabled = new Set(ids);
+            // Strictness is per folder, so send the map: one aggregate covers
+            // them all with each folder's exact bar.
+            const strictnessByFolder: Record<string, number> = {};
+            for (const id of ids) strictnessByFolder[id] = loadInterestingStrictness(id);
+            try {
+                const home = await fetchHome({
+                    mode: 'interesting',
+                    perFolder: 1,
+                    candidateLimit: 200,
+                    unreadOnly: true,
+                    excludedFolderIds: libraryFolderIds(ids).filter((id) => !enabled.has(id)),
+                    wordMap,
+                    strictnessByFolder,
+                });
+                if (gen !== refreshGen) break;
+                const matched = new Map(home.sections.map((section) => [section.folderId, section.matched]));
+                for (const folderId of ids) {
+                    const count = matched.get(folderId) ?? 0;
+                    if (loadInterestingCount(folderId) !== count) saveInterestingCount(folderId, count);
                 }
+            } catch {
+                // Best effort: keep the last badge on a failed aggregate.
             }
         } while (queued && gen === refreshGen);
     } finally {

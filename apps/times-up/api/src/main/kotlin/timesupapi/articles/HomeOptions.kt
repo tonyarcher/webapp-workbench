@@ -5,7 +5,7 @@ import timesupapi.platform.ApiException
 import java.time.Instant
 import java.util.UUID
 
-private const val MAX_PER_FOLDER = 20
+private const val MAX_PER_FOLDER = 200
 private const val MAX_CANDIDATES = 500
 private const val MAX_WORD_MAP = 500
 private const val DEFAULT_PER_FOLDER = 3
@@ -23,8 +23,12 @@ data class HomeOptions(
     val excluded: Set<UUID>,
     val wordMap: Map<String, Double>,
     val strictness: Double,
+    val strictnessByFolder: Map<String, Double>,
     val interestingFirst: Boolean,
-)
+) {
+    /** Per-folder strictness when supplied, else the request-wide value. */
+    fun strictnessFor(folderId: UUID): Double = strictnessByFolder[folderId.toString()] ?: strictness
+}
 
 fun parseHomeOptions(body: HomeRequest): HomeOptions = HomeOptions(
     mode = parseMode(body.mode),
@@ -35,6 +39,7 @@ fun parseHomeOptions(body: HomeRequest): HomeOptions = HomeOptions(
     excluded = parseExcluded(body.excludedFolderIds),
     wordMap = parseWordMap(body.wordMap),
     strictness = clampInterestingStrictness(body.strictness).toDouble(),
+    strictnessByFolder = parseStrictnessByFolder(body.strictnessByFolder),
     interestingFirst = body.interestingFirst ?: false,
 )
 
@@ -56,6 +61,18 @@ private fun parseExcluded(raw: List<String>?): Set<UUID> {
             UUID.fromString(it)
         }.getOrElse { throw ApiException(HttpStatus.BAD_REQUEST, "invalid folder id") }
     }.toSet()
+}
+
+private fun parseStrictnessByFolder(raw: Map<String, Double>?): Map<String, Double> {
+    if (raw.isNullOrEmpty()) return emptyMap()
+    val out = LinkedHashMap<String, Double>()
+    for ((folderId, strictness) in raw) {
+        if (!strictness.isFinite()) throw ApiException(HttpStatus.BAD_REQUEST, "invalid strictness")
+        val id = runCatching { UUID.fromString(folderId) }
+            .getOrElse { throw ApiException(HttpStatus.BAD_REQUEST, "invalid folder id") }
+        out[id.toString()] = clampInterestingStrictness(strictness).toDouble()
+    }
+    return out
 }
 
 private fun parseWordMap(raw: Map<String, Double>?): Map<String, Double> {

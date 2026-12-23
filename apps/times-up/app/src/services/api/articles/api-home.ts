@@ -11,6 +11,7 @@ export interface HomeRequest {
     excludedFolderIds?: string[] | undefined;
     wordMap?: Record<string, number> | undefined;
     strictness?: number | undefined;
+    strictnessByFolder?: Record<string, number> | undefined;
     interestingFirst?: boolean | undefined;
 }
 

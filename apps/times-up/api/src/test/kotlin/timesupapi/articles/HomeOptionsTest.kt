@@ -33,6 +33,7 @@ class HomeOptionsTest {
                 excludedFolderIds = listOf(folder.toString()),
                 wordMap = mapOf("climate" to 2.5, "oil" to -1.0),
                 strictness = 150.0,
+                strictnessByFolder = mapOf(folder.toString() to 25.0),
                 interestingFirst = true,
             ),
         )
@@ -44,13 +45,15 @@ class HomeOptionsTest {
         assertEquals(setOf(folder), options.excluded)
         assertEquals(mapOf("climate" to 2.5, "oil" to -1.0), options.wordMap)
         assertEquals(100.0, options.strictness)
+        assertEquals(25.0, options.strictnessFor(folder))
+        assertEquals(100.0, options.strictnessFor(UUID.randomUUID()))
         assertEquals(true, options.interestingFirst)
     }
 
     @Test
     fun rejectsOutOfBoundsAndBadIds() {
         assertFailsWith<ApiException> { parseHomeOptions(HomeRequest(perFolder = 0)) }
-        assertFailsWith<ApiException> { parseHomeOptions(HomeRequest(perFolder = 21)) }
+        assertFailsWith<ApiException> { parseHomeOptions(HomeRequest(perFolder = 201)) }
         assertFailsWith<ApiException> { parseHomeOptions(HomeRequest(candidateLimit = 0)) }
         assertFailsWith<ApiException> { parseHomeOptions(HomeRequest(candidateLimit = 501)) }
         assertFailsWith<ApiException> { parseHomeOptions(HomeRequest(mode = "everything")) }

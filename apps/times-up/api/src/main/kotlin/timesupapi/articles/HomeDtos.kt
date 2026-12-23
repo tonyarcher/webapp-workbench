@@ -10,6 +10,7 @@ data class HomeRequest(
     val excludedFolderIds: List<String>? = null,
     val wordMap: Map<String, Double>? = null,
     val strictness: Double? = null,
+    val strictnessByFolder: Map<String, Double>? = null,
     val interestingFirst: Boolean? = null,
 )
 

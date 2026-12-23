@@ -86,7 +86,8 @@ class HomeService(
         // filters them when asked; keep the guard for callers that pass read
         // rows through.
         val unread = rows.filter { !it.readFlag }.map { InterestingItem(it.articleId, it.title) }
-        val selected = selectInteresting(unread, options.wordMap, options.strictness)
+        val strictness = folder.id?.let(options::strictnessFor) ?: options.strictness
+        val selected = selectInteresting(unread, options.wordMap, strictness)
         return ReducedSection(folder, selected.size, selected.take(options.perFolder).map { it.id })
     }
 
