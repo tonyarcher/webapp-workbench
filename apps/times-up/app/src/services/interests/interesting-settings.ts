@@ -266,6 +266,23 @@ export function adjustWordWeight(word: string, delta: number): void {
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('interesting-model-changed'));
 }
 
+/** Whether Interesting ranks unread rows only (the default) or includes read ones. */
+export function loadInterestingUnreadOnly(): boolean {
+    try {
+        return getScopedItem('times-up:interesting-unread-only') !== '0';
+    } catch {
+        return true;
+    }
+}
+export function saveInterestingUnreadOnly(unreadOnly: boolean): void {
+    try {
+        setScopedItem('times-up:interesting-unread-only', unreadOnly ? '1' : '0');
+    } catch {
+        /* storage unavailable; the toggle just won't persist */
+    }
+    scheduleSettingsPush();
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('interesting-settings-changed'));
+}
 /** Mirror of the folder hide-read toggle owned by source-list.ts. */
 export function isHideReadFolder(folderId: string): boolean {
     try {

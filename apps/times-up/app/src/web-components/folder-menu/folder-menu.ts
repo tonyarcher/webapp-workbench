@@ -72,7 +72,7 @@ export class FolderMenu extends HTMLElement {
                     new CustomEvent('unread-only-change', {
                         bubbles: true,
                         composed: true,
-                        detail: { checked: cb.checked },
+                        detail: cb.checked,
                     }),
                 ),
             );

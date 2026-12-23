@@ -25,9 +25,11 @@ import {
     loadInterestingOrder,
     loadInterestingShadow,
     loadInterestingStrictnessMap,
+    loadInterestingUnreadOnly,
     saveInterestingOrder,
     saveInterestingShadow,
     saveInterestingStrictnessMap,
+    saveInterestingUnreadOnly,
 } from '../interests/interesting-settings';
 import {
     DEFAULT_PER_FOLDER,
@@ -65,6 +67,7 @@ export const SYNCED_SETTING_KEYS: string[] = [
     'interesting-shadow',
     'interesting-order',
     'interesting-strictness',
+    'interesting-unread-only',
     'views-order',
     'feed-sort',
     'today-settings',
@@ -117,6 +120,7 @@ export function collectSyncedSettings(): Record<string, unknown> {
         'interesting-shadow': loadInterestingShadow(),
         'interesting-order': loadInterestingOrder(),
         'interesting-strictness': loadInterestingStrictnessMap(),
+        'interesting-unread-only': loadInterestingUnreadOnly(),
         'views-order': loadViewsOrder(),
         'feed-sort': loadFeedSort(),
         'today-settings': loadTodaySettings(),
@@ -159,6 +163,11 @@ export function applySyncedSettings(map: unknown): string[] {
         }
         saveInterestingStrictnessMap(next);
         applied.push('interesting-strictness');
+    }
+    const unreadOnly = map['interesting-unread-only'];
+    if (typeof unreadOnly === 'boolean') {
+        saveInterestingUnreadOnly(unreadOnly);
+        applied.push('interesting-unread-only');
     }
     const views = stringArray(map['views-order']);
     if (views !== null) {
@@ -269,6 +278,7 @@ export function clearSyncedSettings(): void {
         INTERESTING_SHADOW_KEY,
         INTERESTING_ORDER_KEY,
         INTERESTING_STRICTNESS_KEY,
+        'times-up:interesting-unread-only',
         VIEWS_ORDER_KEY,
         FEED_SORT_KEY,
         TODAY_SETTINGS_KEY,

@@ -1,4 +1,8 @@
-import { loadInterestingOrder, loadInterestingShadow } from '../../../services/interests/interesting-settings';
+import {
+    loadInterestingOrder,
+    loadInterestingShadow,
+    loadInterestingUnreadOnly,
+} from '../../../services/interests/interesting-settings';
 import { loadTodaySettings } from '../../../services/brief/today-settings';
 import { loadViewsOrder } from '../../../services/views-order';
 import type { View } from '../../../packages/core/types';
@@ -50,6 +54,7 @@ export function initViewState(host: SourceList): void {
     defineReactive(host, 'ignoredFolders', loadIgnoredFolders());
     defineReactive(host, 'interestingShadow', loadInterestingShadow());
     defineReactive(host, 'interestingOrder', loadInterestingOrder());
+    defineReactive(host, 'interestingUnreadOnly', loadInterestingUnreadOnly());
     defineReactive(host, 'viewsOrder', loadViewsOrder());
     defineReactive(host, 'todaySettings', loadTodaySettings());
 }
@@ -65,6 +70,7 @@ export function reloadSyncedSettings(host: SourceList): void {
     host.ignoredFolders = loadIgnoredFolders();
     host.interestingShadow = loadInterestingShadow();
     host.interestingOrder = loadInterestingOrder();
+    host.interestingUnreadOnly = loadInterestingUnreadOnly();
     host.viewsOrder = loadViewsOrder();
     host.todaySettings = loadTodaySettings();
     host.requestUpdate();

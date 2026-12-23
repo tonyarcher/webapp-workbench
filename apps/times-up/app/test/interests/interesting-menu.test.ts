@@ -3,9 +3,12 @@ import '../test-setup';
 import { expect } from '@esm-bundle/chai';
 import '../../src/web-components/interesting-menu/interesting-menu';
 
+const EXPECTED_CHECKBOXES = 3;
+
 type MenuElement = HTMLElement & {
     folders: Array<{ id: string; title: string }>;
     shadow: Record<string, true>;
+    unreadOnly: boolean;
     open: boolean;
     anchor: { x: number; y: number } | null;
 };
@@ -28,12 +31,23 @@ describe('interesting-menu', () => {
         document.body.replaceChildren();
     });
 
-    it('lists every folder with its include state checked', () => {
+    it('lists the unread toggle and every folder with its include state checked', () => {
         const { root } = openMenu({ f1: true });
         const boxes = root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-        expect(boxes.length).to.equal(2);
+        expect(boxes.length).to.equal(EXPECTED_CHECKBOXES);
         expect(boxes[0]!.checked).to.equal(true);
-        expect(boxes[0]!.getAttribute('aria-label')).to.equal('Include Tech in Interesting');
-        expect(boxes[1]!.checked).to.equal(false);
+        expect(boxes[0]!.getAttribute('aria-label')).to.equal('Show unread Interesting only');
+        expect(boxes[1]!.checked).to.equal(true);
+        expect(boxes[1]!.getAttribute('aria-label')).to.equal('Include Tech in Interesting');
+        expect(boxes[2]!.checked).to.equal(false);
+    });
+
+    it('emits the unread toggle as a boolean', () => {
+        const { menu, root } = openMenu();
+        const seen: unknown[] = [];
+        menu.addEventListener('unread-only-change', (e) => seen.push((e as CustomEvent).detail));
+        const box = root.querySelector<HTMLInputElement>('input[aria-label="Show unread Interesting only"]');
+        box!.click();
+        expect(seen).to.deep.equal([false]);
     });
 });

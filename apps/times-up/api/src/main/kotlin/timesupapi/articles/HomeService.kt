@@ -1,5 +1,6 @@
 package timesupapi.articles
 
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
 import timesupapi.clusters.TopicClusterMemberRepo
 import timesupapi.clusters.TopicClusterRepo
@@ -28,6 +29,7 @@ class HomeService(
     private val clusterMembers: TopicClusterMemberRepo,
     private val clusters: TopicClusterRepo,
 ) {
+    @Cacheable(cacheNames = ["home"], key = "#userId.toString() + ':' + #body.hashCode()")
     fun build(userId: UUID, body: HomeRequest): HomeJson {
         val options = parseHomeOptions(body)
         val folderRows = folders.findByUserIdOrderBySortOrderAscCreatedAtAsc(userId)

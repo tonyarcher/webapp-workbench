@@ -24,6 +24,7 @@ import {
     orderedInterestingFolderIds,
     saveInterestingOrder,
     saveInterestingShadow,
+    saveInterestingUnreadOnly,
 } from '../../../services/interests/interesting-settings';
 import { pruneTodaySettings, saveTodaySettings, type TodaySettings } from '../../../services/brief/today-settings';
 import { DEFAULT_VIEWS_ORDER, saveViewsOrder } from '../../../services/views-order';
@@ -46,6 +47,7 @@ export interface ActionHost extends MenuHost {
     ignoredFolders?: Record<string, boolean>;
     interestingShadow: Record<string, true>;
     interestingOrder: string[];
+    interestingUnreadOnly: boolean;
     viewsOrder?: string[];
     todaySettings: TodaySettings;
     toggleIgnored?(id: string): void;
@@ -105,6 +107,11 @@ export function folderMenuUnreadOnlyAction(host: ActionHost, e: Event): void {
             detail: { key: folder.id, unreadOnly: (e as CustomEvent<boolean>).detail },
         }),
     );
+}
+
+export function interestingUnreadOnlyAction(host: ActionHost, unreadOnly: boolean): void {
+    host.interestingUnreadOnly = unreadOnly;
+    saveInterestingUnreadOnly(unreadOnly);
 }
 
 export function interestingIncludeAction(host: ActionHost, folderId: string, enabled: boolean): void {

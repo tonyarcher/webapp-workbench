@@ -4,6 +4,7 @@ import {
     loadInterestingOrder,
     loadInterestingShadow,
     loadInterestingStrictness,
+    loadInterestingUnreadOnly,
     orderedInterestingFolderIds,
 } from './interesting-settings';
 import { interestingWordMapOf } from '../../web-components/article-list/interesting/article-list-interesting';
@@ -111,7 +112,7 @@ async function refreshNow(refetch: boolean): Promise<void> {
                     mode: 'interesting',
                     perFolder: 1,
                     candidateLimit: 200,
-                    unreadOnly: true,
+                    unreadOnly: loadInterestingUnreadOnly(),
                     excludedFolderIds: libraryFolderIds(ids).filter((id) => !enabled.has(id)),
                     wordMap,
                     strictnessByFolder,

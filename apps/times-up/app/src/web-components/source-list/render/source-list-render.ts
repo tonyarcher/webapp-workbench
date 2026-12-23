@@ -10,6 +10,7 @@ import {
     folderMenuRefreshAction,
     folderMenuUnreadOnlyAction,
     interestingIncludeAction,
+    interestingUnreadOnlyAction,
     menuDeleteAction,
     menuFoldersChangeAction,
     menuRefreshAction,
@@ -433,6 +434,9 @@ function interestingMenu(host: SourceListRenderHost): HTMLElement {
         const detail = (e as CustomEvent<{ id: string; checked: boolean }>).detail;
         interestingIncludeAction(host, detail.id, detail.checked);
     });
+    menu.addEventListener('unread-only-change', (e) => {
+        interestingUnreadOnlyAction(host, (e as CustomEvent<boolean>).detail);
+    });
     return menu;
 }
 
@@ -515,6 +519,7 @@ function updateInterestingMenu(menu: HTMLElement, host: SourceListRenderHost, fo
     Object.assign(menu, {
         folders,
         shadow: { ...host.interestingShadow },
+        unreadOnly: host.interestingUnreadOnly,
         open: host.interestingMenuOpen,
         anchor: host.interestingMenuAnchor,
     });

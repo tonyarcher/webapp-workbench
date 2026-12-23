@@ -115,6 +115,7 @@ for (const key of [
     'times-up:interesting-shadow',
     'times-up:interesting-order',
     'times-up:interesting-strictness',
+    'times-up:interesting-unread-only',
     'times-up:views-order',
     'times-up:feed-sort',
     'times-up:today-settings',

@@ -47,7 +47,9 @@ function interestingOpenButton(name: string, count: number | undefined, onSelect
     const glyph = el('span', 'icon', '\u2661');
     glyph.setAttribute('aria-hidden', 'true');
     append(open, glyph, el('span', 'label', name));
-    if (count && count > 0) append(open, el('span', 'badge', count));
+    // A fuzzy aggregate may legitimately be zero; show it rather than making
+    // the badge (and the row's only status cue) vanish.
+    if (count !== undefined) append(open, el('span', 'badge', count));
     return open;
 }
 

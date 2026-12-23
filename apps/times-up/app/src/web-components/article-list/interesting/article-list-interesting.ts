@@ -1,6 +1,7 @@
 import { mergeStarredWordMap } from '../../../services/interests/interesting-words';
 import {
     loadInterestingStrictness,
+    loadInterestingUnreadOnly,
     loadWordMap,
     loadWordMapIds,
 } from '../../../services/interests/interesting-settings';
@@ -121,20 +122,21 @@ export async function loadInterestingBatchAction(host: InterestingHost, gen: num
     const strictness = host.interestingStrictness ?? loadInterestingStrictness(viewFolderId);
     const folders = host.library?.data?.folders ?? [];
     const excludedFolderIds = folders.filter((folder) => folder.id !== viewFolderId).map((folder) => folder.id);
+    const unreadOnly = loadInterestingUnreadOnly();
     const home = await fetchHome({
         mode: 'interesting',
         perFolder: INTERESTING_BATCH,
         candidateLimit: INTERESTING_BATCH,
-        unreadOnly: true,
+        unreadOnly,
         excludedFolderIds,
         wordMap,
         strictness,
     });
     if (gen !== host.gen) return;
     const section = home.sections.find((row) => row.folderId === viewFolderId);
-    // The aggregate already ranks unread rows; keep the guard so a read row
-    // can never reappear through a stale cache entry.
-    const selected = (section?.articles ?? []).filter((a) => a.read === 0);
+    // When unread-only is on, guard against a read row from a stale cache
+    // entry. When it is off, read rows are part of the Interesting list.
+    const selected = (section?.articles ?? []).filter((a) => !unreadOnly || a.read === 0);
     const lookup = lookupFromFeeds(host.library?.data?.feeds);
     const filtered = filterMutedArticles(selected, loadMuteRules(), lookup);
     host.mutedHidden = selected.length - filtered.length;

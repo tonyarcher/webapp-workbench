@@ -6,6 +6,7 @@ import type { Folder } from '../../packages/core/types';
 export class InterestingMenu extends HTMLElement {
     private _folders: Folder[] = [];
     private _shadow: Record<string, true> = {};
+    private _unreadOnly = true;
     private _open = false;
     private _anchor: MenuAnchor | null = null;
     private root: HTMLDivElement | null = null;
@@ -23,6 +24,14 @@ export class InterestingMenu extends HTMLElement {
     }
     set shadow(v: Record<string, true>) {
         this._shadow = v;
+        this.paint();
+    }
+
+    get unreadOnly(): boolean {
+        return this._unreadOnly;
+    }
+    set unreadOnly(v: boolean) {
+        this._unreadOnly = v;
         this.paint();
     }
 
@@ -66,6 +75,24 @@ export class InterestingMenu extends HTMLElement {
             this.root.appendChild(head);
             const actions = document.createElement('div');
             actions.className = 'actions';
+            const unreadRow = document.createElement('label');
+            unreadRow.className = 'action';
+            const unreadBox = document.createElement('input');
+            unreadBox.type = 'checkbox';
+            unreadBox.checked = this._unreadOnly;
+            unreadBox.setAttribute('aria-label', 'Show unread Interesting only');
+            unreadBox.addEventListener('change', () => {
+                this.dispatchEvent(
+                    new CustomEvent('unread-only-change', {
+                        detail: unreadBox.checked,
+                        bubbles: true,
+                        composed: true,
+                    }),
+                );
+            });
+            unreadRow.appendChild(unreadBox);
+            unreadRow.appendChild(document.createTextNode(' Show unread only'));
+            actions.appendChild(unreadRow);
             if (!this._folders.length) {
                 const empty = document.createElement('div');
                 empty.className = 'note';

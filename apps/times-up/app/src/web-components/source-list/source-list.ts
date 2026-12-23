@@ -95,6 +95,7 @@ export class SourceList extends HTMLElement implements ReactiveControllerHost {
     declare ignoredFolders: Record<string, boolean>;
     declare interestingShadow: Record<string, true>;
     declare interestingOrder: string[];
+    declare interestingUnreadOnly: boolean;
     declare viewsOrder: string[];
     declare feedListMenuOpen: boolean;
     declare feedListMenuAnchor: MenuAnchor | null;
