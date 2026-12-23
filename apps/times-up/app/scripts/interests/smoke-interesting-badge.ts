@@ -12,8 +12,9 @@ const TWO_HOME_CALLS: number = 2;
 {
     const { computeCount } = await import('../../src/services/interests/interesting-counts-refresh');
     const { setInterestingHideRead } = await import('../../src/services/interests/interesting-counts');
-    const { saveWordMap, saveInterestingStrictness } =
-        await import('../../src/services/interests/interesting-settings');
+    const { saveWordMap, saveInterestingStrictness } = await import(
+        '../../src/services/interests/interesting-settings'
+    );
 
     const shims = globalThis as Record<string, unknown>;
     const mem = new Map<string, string>();
@@ -56,8 +57,9 @@ const TWO_HOME_CALLS: number = 2;
     const { refreshInterestingCounts } = await import('../../src/services/interests/interesting-counts-refresh');
     const { loadInterestingCount } = await import('../../src/services/interests/interesting-counts');
     const { queryClient } = await import('../../src/packages/data/query');
-    const { saveInterestingShadow, saveInterestingOrder, saveInterestingStrictness } =
-        await import('../../src/services/interests/interesting-settings');
+    const { saveInterestingShadow, saveInterestingOrder, saveInterestingStrictness } = await import(
+        '../../src/services/interests/interesting-settings'
+    );
     const shims = globalThis as Record<string, unknown>;
     const realFetch = shims['fetch'];
     const realWindow = shims['window'];

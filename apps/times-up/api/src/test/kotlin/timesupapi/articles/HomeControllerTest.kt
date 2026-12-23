@@ -18,13 +18,13 @@ class HomeControllerTest : WebSliceTestBase() {
         whenever(users.findBySubject("u1")).thenReturn(UserEntity(id = uid, subject = "u1"))
     }
 
-    private fun body(): String = """{"mode":"today","perFolder":3}"""
+    private val body = """{"mode":"today","perFolder":3}"""
 
     @Test
     fun requiresAuth() {
         mvc.post("/articles/home") {
             contentType = MediaType.APPLICATION_JSON
-            content = body()
+            content = body
         }.andExpect { status { isUnauthorized() } }
     }
 
@@ -34,7 +34,7 @@ class HomeControllerTest : WebSliceTestBase() {
         mvc.post("/articles/home") {
             header("Authorization", "Bearer t")
             contentType = MediaType.APPLICATION_JSON
-            content = body()
+            content = body
         }.andExpect { status { isNotFound() } }
     }
 
@@ -49,7 +49,7 @@ class HomeControllerTest : WebSliceTestBase() {
             header("X-Api-Version", "1")
             header("Authorization", "Bearer t")
             contentType = MediaType.APPLICATION_JSON
-            content = body()
+            content = body
         }.andExpect {
             status { isOk() }
             jsonPath("$.sections[0].title") { value("World") }
