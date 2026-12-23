@@ -26,6 +26,28 @@ class FeedIdentityMigrationTest {
     }
 
     @Test
+    fun `v6 enables pg_stat_statements and autovacuum thresholds for churning tables`() {
+        val sql = File(migrationDir, "V6__postgres_tuning.sql").readText()
+        assertTrue(
+            sql.contains("current_setting('shared_preload_libraries') like '%pg_stat_statements%'", ignoreCase = true),
+        )
+        assertTrue(sql.contains("create extension if not exists pg_stat_statements", ignoreCase = true))
+        assertTrue(
+            sql.contains(
+                "alter table articles set (autovacuum_vacuum_scale_factor = 0.05, autovacuum_analyze_scale_factor = 0.05)",
+                ignoreCase = true,
+            ),
+        )
+        assertTrue(
+            sql.contains(
+                "alter table feeds set (autovacuum_vacuum_scale_factor = 0.05, autovacuum_analyze_scale_factor = 0.05)",
+                ignoreCase = true,
+            ),
+        )
+        assertTrue(!sql.contains("interest_nodes", ignoreCase = true))
+    }
+
+    @Test
     fun `migration versions are unique`() {
         val versions = migrationDir.listFiles().orEmpty()
             .map { it.name.substringBefore("__") }
@@ -43,6 +65,7 @@ class FeedIdentityMigrationTest {
             "V3__topic_signals.sql" to -95928658,
             "V4__feed_identity.sql" to 1096428431,
             "V5__interest_signal_aggregates.sql" to -1274636277,
+            "V6__postgres_tuning.sql" to 147561860,
         )
         for ((name, expected) in applied) {
             val checksum = flywayChecksum(File(migrationDir, name))

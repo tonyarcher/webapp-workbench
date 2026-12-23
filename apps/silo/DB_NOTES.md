@@ -53,19 +53,18 @@ same ideas:
   own append-only `interest_action_log`, which V79 tunes instead of replacing,
   so do not treat the two shapes as interchangeable across services.
 
-## Concrete follow-ups worth doing in Silo
+## Follow-ups and checks
 
-1. **Create the `pg_stat_statements` extension in `silo`.** The library is
-   preloaded cluster-wide, but each database needs its own
-   `CREATE EXTENSION`. Add the guarded pattern from
+1. **`pg_stat_statements` extension (done in V6, [#704](https://github.com/tonyarcher/webapp-workbench/issues/704)).**
+   The library is preloaded cluster-wide, but each database needs its own
+   `CREATE EXTENSION`. [`V6__postgres_tuning.sql`](api/src/main/resources/db/migration/V6__postgres_tuning.sql)
+   uses the guarded pattern from
    [`V79__postgres_tuning.sql`](../times-up/api/src/main/resources/db/migration/V79__postgres_tuning.sql)
-   (only when preloaded) so stock-Postgres dev databases still migrate. Without
-   it, Silo queries cannot be ranked by total time.
-2. **Lower autovacuum thresholds on `articles` and `feeds`.** `articles` is at
-   10.4% dead tuples; the other tables have no meaningful churn. Set
+   (only when preloaded) so stock-Postgres dev databases still migrate.
+2. **Autovacuum thresholds (done in V6, #704).** `articles` was at 10.4% dead
+   tuples; the other tables have no meaningful churn. V6 sets
    `autovacuum_vacuum_scale_factor=0.05` and
-   `autovacuum_analyze_scale_factor=0.05` on those two tables only. This is
-   cheap insurance as the library grows toward the 100,000-article cap.
+   `autovacuum_analyze_scale_factor=0.05` on `articles` and `feeds` only.
 3. **Re-measure after [`#703`](https://github.com/tonyarcher/webapp-workbench/issues/703) settles.**
    The prod crash loop inflated `flyway_schema_history` scans and host CPU.
    Once Silo stays up, capture `pg_stat_statements` and `pg_stat_user_indexes`
