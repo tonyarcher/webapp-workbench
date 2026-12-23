@@ -46,6 +46,12 @@ export function attachScrollArrows(scroller: HTMLElement): ScrollArrows {
     left.addEventListener('click', () => scrollByStep(scroller, -1));
     right.addEventListener('click', () => scrollByStep(scroller, 1));
     scroller.addEventListener('scroll', onScroll, { passive: true });
+    // A row can be measured before its final layout (detached render, late
+    // fonts). Re-sync when the user reaches for it, so the arrows are never
+    // stale at the moment they matter.
+    scroller.addEventListener('pointerenter', onScroll, { passive: true });
+    scroller.addEventListener('focusin', onScroll);
+    scroller.addEventListener('touchstart', onScroll, { passive: true });
     sync();
     // Callers attach before the row is mounted, when layout reads as zero.
     // One deferred resync catches the first real layout without keeping an
@@ -54,6 +60,9 @@ export function attachScrollArrows(scroller: HTMLElement): ScrollArrows {
     const disconnect = (): void => {
         cancelAnimationFrame(layoutFrame);
         scroller.removeEventListener('scroll', onScroll);
+        scroller.removeEventListener('pointerenter', onScroll);
+        scroller.removeEventListener('focusin', onScroll);
+        scroller.removeEventListener('touchstart', onScroll);
         left.remove();
         right.remove();
     };

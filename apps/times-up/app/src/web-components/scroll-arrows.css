@@ -29,6 +29,10 @@
     line-height: 1.2;
 }
 
+.scroll-arrow[hidden] {
+    display: none;
+}
+
 .scroll-arrow:hover {
     color: var(--text);
     background: var(--hover);

@@ -504,7 +504,7 @@ nav.drag-over {
 @media (max-width: 700px) {
     :host {
         --sidebar-width: min(280px, 78vw);
-        width: 16px;
+        width: 32px;
     }
 
     :host(:hover),
@@ -528,11 +528,11 @@ nav.drag-over {
     :host::before {
         content: '≡';
         font-family: system-ui, sans-serif;
-        font-size: 16px;
+        font-size: 18px;
         position: absolute;
         top: 10px;
         left: 0;
-        width: 16px;
+        width: 32px;
         text-align: center;
         color: var(--text-muted);
     }
