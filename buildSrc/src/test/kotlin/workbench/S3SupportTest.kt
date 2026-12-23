@@ -52,8 +52,19 @@ class S3SupportTest {
             assertTrue(block.contains("proxy_http_version 1.1;"), block)
             assertTrue(block.contains("proxy_buffer_size 32k;"), block)
             assertTrue(block.contains("proxy_buffers 16 32k;"), block)
+            // The meta proxy is a proxied location too: same trust-boundary rule.
+            assertTrue(block.contains("proxy_set_header X-Forwarded-For \$remote_addr;"), block)
+            assertTrue(block.contains("proxy_set_header Forwarded \"\";"), block)
             assertTrue(block.contains("proxy_busy_buffers_size 64k;"), block)
         }
+    }
+
+    @Test
+    fun proxiedLocationsSanitizeForwardedHeaders() {
+        val block = appLocationsToken(listOf(readerApp("")), mapOf("S3_BUCKET" to "workbench-assets"))
+        assertTrue(block.contains("proxy_set_header X-Forwarded-For \$remote_addr;"), block)
+        assertTrue(block.contains("proxy_set_header Forwarded \"\";"), block)
+        assertFalse(block.contains("\$proxy_add_x_forwarded_for"), block)
     }
 
     @Test

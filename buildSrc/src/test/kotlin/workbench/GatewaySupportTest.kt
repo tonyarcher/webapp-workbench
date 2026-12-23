@@ -3,6 +3,7 @@ package workbench
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class GatewaySupportTest {
@@ -41,7 +42,24 @@ class GatewaySupportTest {
             assertTrue("rewrite ^${route.publicPath}(.*)\$ /\$1 break;" in block, block)
             assertTrue("proxy_pass \$${route.upstreamVar};" in block, block)
             assertTrue("proxy_set_header X-Request-ID \$request_id;" in block, block)
+            // The gateway is the trust boundary: it asserts the peer address and
+            // drops the RFC-7239 alternative rather than passing client values on.
+            assertTrue("proxy_set_header X-Forwarded-For \$remote_addr;" in block, block)
+            assertTrue("proxy_set_header Forwarded \"\";" in block, block)
         }
+    }
+
+    @Test
+    fun gatewayTemplateSanitizesForwardedHeaders() {
+        var dir: java.io.File? = java.io.File(System.getProperty("user.dir")).absoluteFile
+        while (dir != null && !java.io.File(dir, "apps.json").isFile) dir = dir.parentFile
+        assertTrue(dir != null, "repo root not found from user.dir")
+        val template = java.io.File(dir, "deploy/nginx/default.conf.template").readText()
+        assertFalse(template.contains("\$proxy_add_x_forwarded_for"), "client chain would survive")
+        val asserted = Regex("proxy_set_header X-Forwarded-For \\\$remote_addr;").findAll(template).count()
+        val dropped = Regex("proxy_set_header Forwarded \"\";").findAll(template).count()
+        assertTrue(asserted > 0, "no X-Forwarded-For assertion found")
+        assertEquals(asserted, dropped, "every proxied location must drop Forwarded too")
     }
 
     @Test

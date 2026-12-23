@@ -125,8 +125,9 @@ internal fun apiRoutesToken(specs: Map<String, ApiRouteSpec>): String =
             route.readTimeout?.let { appendLine("        proxy_read_timeout $it;") }
             appendLine("        proxy_set_header Host \$host;")
             appendLine("        proxy_set_header X-Real-IP \$remote_addr;")
-            appendLine("        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;")
+            appendLine("        proxy_set_header X-Forwarded-For \$remote_addr;")
             appendLine("        proxy_set_header X-Forwarded-Proto \$scheme;")
+            appendLine("        proxy_set_header Forwarded \"\";")
             appendLine("        proxy_set_header X-Request-ID \$request_id;")
             append("    }")
         }

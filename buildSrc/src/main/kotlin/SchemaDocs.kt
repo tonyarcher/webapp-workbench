@@ -20,6 +20,8 @@ private fun schemaDocsAuthLocations(): List<String> = listOf(
     "        proxy_pass_request_body off;",
     "        proxy_set_header Content-Length \"\";",
     "        proxy_set_header Host \$host;",
+    "        proxy_set_header X-Forwarded-For \$remote_addr;",
+    "        proxy_set_header Forwarded \"\";",
     "    }",
     "",
     "    location @schema_docs_login {",

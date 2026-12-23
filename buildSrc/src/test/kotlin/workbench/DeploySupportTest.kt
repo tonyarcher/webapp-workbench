@@ -2,6 +2,7 @@ package workbench
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class DeploySupportTest {
     @Test
@@ -13,6 +14,13 @@ class DeploySupportTest {
         assertEquals(true, schemaDocsAutoRun(listOf("user-api"), apis, bucket))
         assertEquals(true, schemaDocsAutoRun(emptyList(), apis, bucket))
         assertEquals(false, schemaDocsAutoRun(listOf("football"), apis, bucket))
+    }
+
+    @Test
+    fun schemaDocsAuthSubrequestSanitizesForwardedHeaders() {
+        val token = schemaDocsToken(mapOf("S3_BUCKET" to "b", "SCHEMA_DOCS_REQUIRE_LOGIN" to "1"))
+        assertTrue("proxy_set_header X-Forwarded-For \$remote_addr;" in token, token)
+        assertTrue("proxy_set_header Forwarded \"\";" in token, token)
     }
 
     @Test

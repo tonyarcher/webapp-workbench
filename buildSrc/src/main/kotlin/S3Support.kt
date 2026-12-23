@@ -257,8 +257,9 @@ internal fun proxyLocation(
     add("        proxy_http_version 1.1;")
     add("        proxy_set_header Host \$host;")
     add("        proxy_set_header X-Real-IP \$remote_addr;")
-    add("        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;")
+    add("        proxy_set_header X-Forwarded-For \$remote_addr;")
     add("        proxy_set_header X-Forwarded-Proto \$scheme;")
+    add("        proxy_set_header Forwarded \"\";")
     add("        proxy_set_header X-Request-ID \$request_id;")
     headers.forEach { add("        $it") }
     add("    }")
@@ -343,6 +344,8 @@ private fun metaProxyLocation(basePath: String, proxy: MetaProxy): List<String> 
     "        proxy_set_header User-Agent \"${proxy.userAgent}\";",
     "        proxy_set_header Referer \"${proxy.referer}\";",
     "        proxy_set_header Accept \"text/html,application/json\";",
+    "        proxy_set_header X-Forwarded-For \$remote_addr;",
+    "        proxy_set_header Forwarded \"\";",
     "        proxy_set_header X-Request-ID \$request_id;",
     "        add_header Cache-Control \"public, max-age=3600\";",
     "        add_header X-Content-Type-Options \"nosniff\" always;",

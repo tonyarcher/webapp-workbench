@@ -97,8 +97,14 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Overwrite, never append: an appended chain would carry client-supplied
+        # hops through the trust boundary. The gateway is the edge, so the peer
+        # address is the only client address it may assert.
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # RFC-7239 alternative. Nothing downstream consumes it, and a client
+        # must never be able to set it, so drop it rather than forward it.
+        proxy_set_header Forwarded "";
         proxy_set_header X-Request-ID $request_id;
     }
 }
@@ -121,8 +127,14 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Overwrite, never append: an appended chain would carry client-supplied
+        # hops through the trust boundary. The gateway is the edge, so the peer
+        # address is the only client address it may assert.
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # RFC-7239 alternative. Nothing downstream consumes it, and a client
+        # must never be able to set it, so drop it rather than forward it.
+        proxy_set_header Forwarded "";
         proxy_set_header X-Request-ID $request_id;
     }
 }
@@ -230,8 +242,14 @@ server {
         proxy_send_timeout 300s;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Overwrite, never append: an appended chain would carry client-supplied
+        # hops through the trust boundary. The gateway is the edge, so the peer
+        # address is the only client address it may assert.
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # RFC-7239 alternative. Nothing downstream consumes it, and a client
+        # must never be able to set it, so drop it rather than forward it.
+        proxy_set_header Forwarded "";
         proxy_set_header X-Request-ID $request_id;
     }
 
@@ -255,8 +273,14 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Overwrite, never append: an appended chain would carry client-supplied
+        # hops through the trust boundary. The gateway is the edge, so the peer
+        # address is the only client address it may assert.
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # RFC-7239 alternative. Nothing downstream consumes it, and a client
+        # must never be able to set it, so drop it rather than forward it.
+        proxy_set_header Forwarded "";
         proxy_set_header X-Request-ID $request_id;
     }
 
@@ -283,8 +307,14 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Overwrite, never append: an appended chain would carry client-supplied
+        # hops through the trust boundary. The gateway is the edge, so the peer
+        # address is the only client address it may assert.
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # RFC-7239 alternative. Nothing downstream consumes it, and a client
+        # must never be able to set it, so drop it rather than forward it.
+        proxy_set_header Forwarded "";
         proxy_set_header X-Request-ID $request_id;
     }
 
@@ -301,8 +331,14 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Overwrite, never append: an appended chain would carry client-supplied
+        # hops through the trust boundary. The gateway is the edge, so the peer
+        # address is the only client address it may assert.
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # RFC-7239 alternative. Nothing downstream consumes it, and a client
+        # must never be able to set it, so drop it rather than forward it.
+        proxy_set_header Forwarded "";
         proxy_set_header X-Request-ID $request_id;
         client_max_body_size 512m;
     }
