@@ -24,7 +24,6 @@ const MILLISECONDS_PER_SECOND = 1000;
         }),
     );
     const seen: Array<{ url: string; auth: string | null; body: string | null }> = [];
-    let summarizeMode: 'ok' | 'fail' = 'ok';
     let serverAvailable = true;
     shims['fetch'] = async (url: unknown, init?: { headers?: Record<string, string>; body?: unknown }) => {
         const path = String(url);
@@ -40,12 +39,6 @@ const MILLISECONDS_PER_SECOND = 1000;
             });
         }
         if (path.endsWith('/api/ai/summarize')) {
-            if (summarizeMode === 'fail') {
-                return new Response(JSON.stringify({ error: 'internal error' }), {
-                    status: 500,
-                    headers: { 'Content-Type': 'application/json' },
-                });
-            }
             return new Response(JSON.stringify({ summary: '- server' }), {
                 status: 200,
                 headers: { 'Content-Type': 'application/json' },
