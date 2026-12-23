@@ -55,6 +55,8 @@ export type {
     YoutubeResolveResult,
 } from './api/feeds/api-sources';
 export { sourcesApi } from './api/feeds/api-sources';
+export { viewSettingsApi } from './api/view-settings/api-view-settings';
+export type { ViewSettingsDocument } from './api/view-settings/api-view-settings';
 export type {
     AdminAccessResult,
     AdminAlertOpsRow,

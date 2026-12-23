@@ -1,9 +1,5 @@
 import { apiFetch } from '../api/api-client';
-import {
-    SIDEBAR_SECTIONS_KEY,
-    loadSidebarSections,
-    saveSidebarSections,
-} from '../../web-components/source-list/render/source-list-sections';
+import { viewSettingsApi } from '../api';
 import {
     DEFAULT_VIEW_SETTINGS_KEY,
     VIEW_SETTINGS_KEY,
@@ -14,6 +10,11 @@ import {
     saveViewSettingsMap,
     type ViewSettings,
 } from '../../web-components/article-list/view/article-list-settings';
+import {
+    SIDEBAR_SECTIONS_KEY,
+    loadSidebarSections,
+    saveSidebarSections,
+} from '../../web-components/source-list/render/source-list-sections';
 import {
     clearSettingsDirtyMarker,
     hasPendingSettingsPush,
@@ -266,6 +267,15 @@ export function applySyncedSettings(map: unknown): string[] {
     return applied;
 }
 
+function collectViewSettings(): Record<string, Record<string, unknown>> {
+    const out: Record<string, Record<string, unknown>> = {};
+    for (const [key, value] of Object.entries(readViewSettings()))
+        out[key] = value as unknown as Record<string, unknown>;
+    // Keep the default row under a stable key so the per-view API owns it.
+    out['default'] = readDefaultViewSettings() as unknown as Record<string, unknown>;
+    return out;
+}
+
 function collectTodaySettings(today: Record<string, unknown>): TodaySettings {
     const excluded = stringArray(today['excludedFolderIds']) ?? [];
     const perFolder = typeof today['perFolder'] === 'number' ? today['perFolder'] : DEFAULT_PER_FOLDER;
@@ -290,9 +300,18 @@ export async function pullSettings(): Promise<void> {
         }
         if (hasPendingSettingsPush() || hasUnsyncedSettingsChange() || settingsGeneration() !== before) return;
         const body = (await apiFetch('/settings')) as { settings?: unknown };
+        const viewBody = await viewSettingsApi.fetch().catch(() => ({ settings: {} }));
         // A local change during the in-flight pull means the local copy is newer.
         if (hasPendingSettingsPush() || hasUnsyncedSettingsChange() || settingsGeneration() !== before) return;
-        const applied = withSettingsPushSuppressed(() => applySyncedSettings(body.settings ?? {}));
+        const applied = withSettingsPushSuppressed(() => {
+            const merged = applySyncedSettings(body.settings ?? {});
+            applySyncedSettings({ 'view-settings': viewBody.settings });
+            const localViewSettings = collectViewSettings();
+            if (Object.keys(localViewSettings).length && !Object.keys(viewBody.settings ?? {}).length) {
+                void viewSettingsApi.save(localViewSettings);
+            }
+            return merged;
+        });
         if (typeof window !== 'undefined') {
             // The open article list reads view settings at load time; a pulled
             // change must reload it, not wait for the next navigation.
@@ -311,6 +330,8 @@ export async function pushSettingsNow(): Promise<void> {
     const generation = settingsGeneration();
     try {
         await apiFetch('/settings', { method: 'PUT', body: JSON.stringify({ settings: collectSyncedSettings() }) });
+        const viewSettings = collectViewSettings();
+        if (Object.keys(viewSettings).length) await viewSettingsApi.save(viewSettings);
         markSettingsSynced(generation);
     } catch (err) {
         console.warn('settings push failed; will retry on the next change', err);
