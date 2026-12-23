@@ -1,4 +1,4 @@
-import { loadViewsOrder } from '../../../services/views-order';
+import { BOTTOM_VIEW_KEYS, loadViewsOrder } from '../../../services/views-order';
 import { renderBeatBox } from './source-list-beat-bar';
 import type { Beat } from '../../../services/beats/beats';
 import type { Feed, Folder, SavedSearch, View } from '../../../packages/core/types';
@@ -11,6 +11,7 @@ import {
     folderMenuUnreadOnlyAction,
     interestingIncludeAction,
     interestingUnreadOnlyAction,
+    sidebarSectionToggleAction,
     menuDeleteAction,
     menuFoldersChangeAction,
     menuRefreshAction,
@@ -38,7 +39,8 @@ import {
     openSavedSearchMenuAction,
 } from '../interaction/source-list-menus';
 import { renderInterestingSection } from '../feeds/source-list-interesting-section';
-import { renderViews } from '../feeds/source-list-nav';
+import { dropZone, renderNavError, renderViews, viewRow } from '../feeds/source-list-nav';
+import { sectionVisible, sidebarSectionOptions } from './source-list-sections';
 import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from './source-list-settings';
 
 /**
@@ -130,49 +132,48 @@ export function renderNav(host: SourceListRenderHost, folders: Folder[], uncateg
     // tree, then the remaining views. Settings lives in the account menu so
     // it does not push reading destinations down.
     const fragment = document.createDocumentFragment();
-    const order = host.viewsOrder ?? loadViewsOrder();
+    const order = (host.viewsOrder ?? loadViewsOrder()).filter(
+        (key) => key !== 'interesting' || sectionVisible(host.sidebarSections, 'interesting'),
+    );
     append(
         fragment,
         renderNavError(host),
-        renderViews(host, order, () =>
-            renderInterestingSection(
-                {
-                    interestingShadow: host.interestingShadow,
-                    interestingOrder: host.interestingOrder,
-                    collapsed: host.collapsed,
-                    toggleInterestingSection: () => host.toggleInterestingSection(),
-                    onOpenMenu: (e) => openInterestingMenuAction(host, e),
-                    menuIcon: () => host.menuIcon(),
-                    interestingCount: (id) => host.interestingCount(id),
-                    isActive: (view) => host.isActive(view),
-                    select: (view) => host.select(view),
-                    onDragStart: (e, kind, id) => host.onDragStart(e, kind, id),
-                },
-                folders,
-            ),
+        renderViews(
+            host,
+            order.filter((key) => !BOTTOM_VIEW_KEYS.includes(key)),
+            () =>
+                renderInterestingSection(
+                    {
+                        interestingShadow: host.interestingShadow,
+                        interestingOrder: host.interestingOrder,
+                        collapsed: host.collapsed,
+                        toggleInterestingSection: () => host.toggleInterestingSection(),
+                        onOpenMenu: (e) => openInterestingMenuAction(host, e),
+                        menuIcon: () => host.menuIcon(),
+                        interestingCount: (id) => host.interestingCount(id),
+                        isActive: (view) => host.isActive(view),
+                        select: (view) => host.select(view),
+                        onDragStart: (e, kind, id) => host.onDragStart(e, kind, id),
+                    },
+                    folders,
+                ),
         ),
-        renderBeatBox(host),
-        ...folders.map((folder) => folderRow(host, folder)),
-        renderUncategorized(host, uncategorized),
-        dropZone(),
-        renderSavedSearches(host, host.libraryData.savedSearches),
     );
+    if (sectionVisible(host.sidebarSections, 'beats')) fragment.appendChild(renderBeatBox(host));
+    if (sectionVisible(host.sidebarSections, 'folders')) {
+        append(fragment, ...folders.map((folder) => folderRow(host, folder)));
+    }
+    // Unfoldered feeds are navigation, not part of the folder tree.
+    append(fragment, renderUncategorized(host, uncategorized), dropZone());
+    const saved = sectionVisible(host.sidebarSections, 'saved-searches')
+        ? renderSavedSearches(host, host.libraryData.savedSearches)
+        : null;
+    if (saved) fragment.appendChild(saved);
+    // Bottom-pinned rows are fixed by design, so they are not drag sources.
+    for (const key of order.filter((k) => BOTTOM_VIEW_KEYS.includes(k))) {
+        fragment.appendChild(viewRow(host, key, false));
+    }
     return fragment;
-}
-
-function dropZone(): HTMLElement {
-    const zone = el('div', 'drop-zone', 'Drop here to move out of folders');
-    zone.setAttribute('data-no-folder', '');
-    return zone;
-}
-
-function renderNavError(host: SourceListRenderHost): HTMLElement | null {
-    if (!host.library.error) return null;
-    const banner = el('div', 'nav-error', 'Could not load feeds. ');
-    const retry = el('button', undefined, 'Retry');
-    retry.addEventListener('click', () => host.onRetryLibrary());
-    banner.appendChild(retry);
-    return banner;
 }
 
 function savedSearchView(search: SavedSearch): View {
@@ -411,7 +412,10 @@ function savedSearchMenu(host: SourceListRenderHost): HTMLElement {
 function feedListMenu(host: SourceListRenderHost): HTMLElement {
     const menu = document.createElement('feed-list-menu');
     menu.addEventListener('close', () => closeFeedListMenuAction(host));
-    menu.addEventListener('add-feed', () => host.onAddFeed());
+    menu.addEventListener('section-toggle', (e) => {
+        const detail = (e as CustomEvent<{ key: string; visible: boolean }>).detail;
+        sidebarSectionToggleAction(host, detail.key, detail.visible);
+    });
     menu.addEventListener('sort-change', (e) => feedSortChangeAction(host, e));
     menu.addEventListener('sort-folders', () => void sortFoldersAction(host));
     menu.addEventListener('refresh-all', () => void refreshAllAction(host));
@@ -491,6 +495,7 @@ function updatePanelMenus(menus: SourceListMenus, host: SourceListRenderHost, fo
         open: host.feedListMenuOpen,
         anchor: host.feedListMenuAnchor,
         feedSort: host.feedSort,
+        sections: sidebarSectionOptions(host.sidebarSections),
     });
     Object.assign(menus.today, {
         open: host.todayMenuOpen,

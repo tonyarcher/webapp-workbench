@@ -45,13 +45,28 @@ function viewOf(key: string): View {
 
 /** A draggable static view row. The outer div carries the drop target id and
  * the insertion line; the inner button keeps the open action keyboard-safe. */
-function viewRow(host: SourceListRenderHost, key: string): HTMLElement {
+export function dropZone(): HTMLElement {
+    const zone = el('div', 'drop-zone', 'Drop here to move out of folders');
+    zone.setAttribute('data-no-folder', '');
+    return zone;
+}
+
+export function renderNavError(host: SourceListRenderHost): HTMLElement | null {
+    if (!host.library.error) return null;
+    const banner = el('div', 'nav-error', 'Could not load feeds. ');
+    const retry = el('button', undefined, 'Retry');
+    retry.addEventListener('click', () => host.onRetryLibrary());
+    banner.appendChild(retry);
+    return banner;
+}
+
+export function viewRow(host: SourceListRenderHost, key: string, draggable = true): HTMLElement {
     const meta = VIEW_META[key] ?? { glyph: '', label: key };
     const view = viewOf(key);
     const row = el('div', itemClass(host, view));
     row.setAttribute('data-view-id', key);
-    row.draggable = true;
-    row.addEventListener('dragstart', (e) => host.onDragStart(e, 'view', key));
+    row.draggable = draggable;
+    if (draggable) row.addEventListener('dragstart', (e) => host.onDragStart(e, 'view', key));
     row.addEventListener('click', () => host.select(view));
     const open = el('button', 'item-open');
     open.addEventListener('click', (e) => {

@@ -37,6 +37,7 @@ import {
     closeSavedSearchMenuAction,
 } from './source-list-menus';
 import { saveAutoHide, saveCollapsed, saveFeedSort, saveHideReadByFolder } from '../render/source-list-settings';
+import { saveSidebarSections } from '../render/source-list-sections';
 
 /** Menu command state the sidebar actions read and update on the component. */
 export interface ActionHost extends MenuHost {
@@ -48,6 +49,7 @@ export interface ActionHost extends MenuHost {
     interestingShadow: Record<string, true>;
     interestingOrder: string[];
     interestingUnreadOnly: boolean;
+    sidebarSections: Record<string, boolean>;
     viewsOrder?: string[];
     todaySettings: TodaySettings;
     toggleIgnored?(id: string): void;
@@ -107,6 +109,11 @@ export function folderMenuUnreadOnlyAction(host: ActionHost, e: Event): void {
             detail: { key: folder.id, unreadOnly: (e as CustomEvent<boolean>).detail },
         }),
     );
+}
+
+export function sidebarSectionToggleAction(host: ActionHost, key: string, visible: boolean): void {
+    host.sidebarSections = { ...host.sidebarSections, [key]: visible };
+    saveSidebarSections(host.sidebarSections);
 }
 
 export function interestingUnreadOnlyAction(host: ActionHost, unreadOnly: boolean): void {

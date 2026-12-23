@@ -19,6 +19,10 @@ import {
 } from '../../src/services/interests/interesting-settings';
 import { loadFeedSort, saveFeedSort } from '../../src/web-components/source-list/render/source-list-settings';
 import { loadTodaySettings } from '../../src/services/brief/today-settings';
+import {
+    readDefaultViewSettings,
+    readViewSettings,
+} from '../../src/web-components/article-list/view/article-list-settings';
 import { loadQuietHours } from '../../src/services/alerts/quiet-hours';
 import { loadViewsOrder, saveViewsOrder } from '../../src/services/views-order';
 import {
@@ -30,7 +34,7 @@ import { assert } from '../smoke-assert';
 
 const QUIET_START_MINUTE_LATE = 1380;
 const TODAY_PER_FOLDER_SETTING = 3;
-const VALID_SETTING_KEY_COUNT = 7;
+const VALID_SETTING_KEY_COUNT = 9;
 
 const mem = new Map<string, string>();
 const priorStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -61,6 +65,19 @@ const applied = applySyncedSettings({
     'hide-read-by-folder': { f1: true },
     'ignored-folders': { f9: false },
     'today-settings': { excludedFolderIds: ['f1'], perFolder: 3, listView: 'cards' },
+    'view-settings': {
+        'folder:f1': {
+            listView: 'cards',
+            sort: 'newest',
+            pageSize: 50,
+            maxCardCols: 4,
+            unreadOnly: true,
+            hideRead: false,
+            markOnScroll: true,
+            priorityOnly: false,
+        },
+    },
+    'default-view-settings': { listView: 'headline', sort: 'oldest' },
 });
 assert(applied.length === VALID_SETTING_KEY_COUNT, 'every valid key applies');
 assert(loadInterestingShadow()['f1'] === true, 'shadow applies');
@@ -71,6 +88,8 @@ assert(loadViewsOrder()[0] === 'today', 'views order applies');
 assert(loadHideReadByFolder()['f1'] === true, 'hide-read applies');
 assert(loadIgnoredFolders()['f9'] === false, 'ignored folders applies');
 assert(loadTodaySettings().perFolder === TODAY_PER_FOLDER_SETTING, 'today settings apply');
+assert(readViewSettings()['folder:f1']?.listView === 'cards', 'per-view settings apply');
+assert(readDefaultViewSettings().listView === 'headline', 'default view settings apply');
 assert(loadQuietHours().enabled === false, 'quiet hours absent from map stays default');
 const quietApplied = applySyncedSettings({
     'quiet-hours': { enabled: true, startMinute: 1380, endMinute: 420, timeZone: 'America/Denver' },
@@ -116,6 +135,9 @@ for (const key of [
     'times-up:interesting-order',
     'times-up:interesting-strictness',
     'times-up:interesting-unread-only',
+    'times-up:view-settings',
+    'times-up:default-view-settings',
+    'times-up:sidebar-sections',
     'times-up:views-order',
     'times-up:feed-sort',
     'times-up:today-settings',

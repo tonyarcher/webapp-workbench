@@ -1,4 +1,5 @@
-import { getScopedItem, removeScopedItem, setScopedItem } from '../../../services/account-scope';
+import { getScopedItem, setScopedItem } from '../../../services/account-scope';
+import { scheduleSettingsPush } from '../../../services/alerts/settings-push';
 import type { ArticleSort, ListViewType, View } from '../../../packages/core/types';
 import { viewKeyOf } from './article-list-view-scope';
 
@@ -99,6 +100,19 @@ export function saveDefaultViewSettings(settings: ViewSettings): void {
     } catch {
         // storage unavailable; the defaults just do not persist
     }
+    scheduleSettingsPush();
+}
+
+/** Replace the per-view map (already-normalized entries) and queue a sync push. */
+export function saveViewSettingsMap(map: Record<string, ViewSettings>): void {
+    const normalized: Record<string, ViewSettings> = {};
+    for (const [key, value] of Object.entries(map)) normalized[key] = normalizeViewSettings(value);
+    try {
+        setScopedItem(VIEW_SETTINGS_KEY, JSON.stringify(normalized));
+    } catch {
+        // storage unavailable; the per-view settings just do not persist
+    }
+    scheduleSettingsPush();
 }
 
 /** Settings a view should use: its own saved values, else the reading defaults. */
@@ -113,11 +127,10 @@ export function readViewSettingsFor(view: View): ViewSettings {
  */
 export function applyDefaultToAllViews(settings: ViewSettings): void {
     saveDefaultViewSettings(settings);
-    try {
-        removeScopedItem(VIEW_SETTINGS_KEY);
-    } catch {
-        // storage unavailable; the badges just keep their old overrides
-    }
+    // An empty map clears the overrides and still pushes the deletion to the
+    // account document; removing the local key alone would leave the server's
+    // old overrides to come back on the next pull.
+    saveViewSettingsMap({});
 }
 
 interface SettingsHost {
@@ -177,4 +190,5 @@ export function saveViewSettingsFor(host: SettingsHost): void {
     } catch {
         // ignore
     }
+    scheduleSettingsPush();
 }

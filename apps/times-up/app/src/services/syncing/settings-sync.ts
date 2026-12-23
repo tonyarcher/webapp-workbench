@@ -1,5 +1,20 @@
 import { apiFetch } from '../api/api-client';
 import {
+    SIDEBAR_SECTIONS_KEY,
+    loadSidebarSections,
+    saveSidebarSections,
+} from '../../web-components/source-list/render/source-list-sections';
+import {
+    DEFAULT_VIEW_SETTINGS_KEY,
+    VIEW_SETTINGS_KEY,
+    normalizeViewSettings,
+    readDefaultViewSettings,
+    readViewSettings,
+    saveDefaultViewSettings,
+    saveViewSettingsMap,
+    type ViewSettings,
+} from '../../web-components/article-list/view/article-list-settings';
+import {
     clearSettingsDirtyMarker,
     hasPendingSettingsPush,
     hasUnsyncedSettingsChange,
@@ -68,6 +83,9 @@ export const SYNCED_SETTING_KEYS: string[] = [
     'interesting-order',
     'interesting-strictness',
     'interesting-unread-only',
+    'view-settings',
+    'default-view-settings',
+    'sidebar-sections',
     'views-order',
     'feed-sort',
     'today-settings',
@@ -121,6 +139,9 @@ export function collectSyncedSettings(): Record<string, unknown> {
         'interesting-order': loadInterestingOrder(),
         'interesting-strictness': loadInterestingStrictnessMap(),
         'interesting-unread-only': loadInterestingUnreadOnly(),
+        'view-settings': readViewSettings(),
+        'default-view-settings': readDefaultViewSettings(),
+        'sidebar-sections': loadSidebarSections(),
         'views-order': loadViewsOrder(),
         'feed-sort': loadFeedSort(),
         'today-settings': loadTodaySettings(),
@@ -168,6 +189,29 @@ export function applySyncedSettings(map: unknown): string[] {
     if (typeof unreadOnly === 'boolean') {
         saveInterestingUnreadOnly(unreadOnly);
         applied.push('interesting-unread-only');
+    }
+    const viewSettings = map['view-settings'];
+    if (isRecord(viewSettings)) {
+        const next: Record<string, ViewSettings> = {};
+        for (const [key, entry] of Object.entries(viewSettings)) {
+            if (isRecord(entry)) next[key] = normalizeViewSettings(entry);
+        }
+        saveViewSettingsMap(next);
+        applied.push('view-settings');
+    }
+    const defaultView = map['default-view-settings'];
+    if (isRecord(defaultView)) {
+        saveDefaultViewSettings(normalizeViewSettings(defaultView));
+        applied.push('default-view-settings');
+    }
+    const sidebarSections = map['sidebar-sections'];
+    if (isRecord(sidebarSections)) {
+        const next: Record<string, boolean> = {};
+        for (const [key, entry] of Object.entries(sidebarSections)) {
+            if (typeof entry === 'boolean') next[key] = entry;
+        }
+        saveSidebarSections(next);
+        applied.push('sidebar-sections');
     }
     const views = stringArray(map['views-order']);
     if (views !== null) {
@@ -248,8 +292,13 @@ export async function pullSettings(): Promise<void> {
         const body = (await apiFetch('/settings')) as { settings?: unknown };
         // A local change during the in-flight pull means the local copy is newer.
         if (hasPendingSettingsPush() || hasUnsyncedSettingsChange() || settingsGeneration() !== before) return;
-        withSettingsPushSuppressed(() => applySyncedSettings(body.settings ?? {}));
+        const applied = withSettingsPushSuppressed(() => applySyncedSettings(body.settings ?? {}));
         if (typeof window !== 'undefined') {
+            // The open article list reads view settings at load time; a pulled
+            // change must reload it, not wait for the next navigation.
+            if (applied.includes('view-settings') || applied.includes('default-view-settings')) {
+                window.dispatchEvent(new CustomEvent('view-settings-changed'));
+            }
             window.dispatchEvent(new CustomEvent('settings-synced'));
         }
     } catch (err) {
@@ -279,6 +328,9 @@ export function clearSyncedSettings(): void {
         INTERESTING_ORDER_KEY,
         INTERESTING_STRICTNESS_KEY,
         'times-up:interesting-unread-only',
+        VIEW_SETTINGS_KEY,
+        DEFAULT_VIEW_SETTINGS_KEY,
+        SIDEBAR_SECTIONS_KEY,
         VIEWS_ORDER_KEY,
         FEED_SORT_KEY,
         TODAY_SETTINGS_KEY,

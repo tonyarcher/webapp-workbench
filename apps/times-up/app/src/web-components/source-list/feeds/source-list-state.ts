@@ -8,6 +8,7 @@ import { loadViewsOrder } from '../../../services/views-order';
 import type { View } from '../../../packages/core/types';
 import type { MenuAnchor } from '../../feed-menu/feed-menu';
 import type { SourceList } from '../source-list';
+import { loadSidebarSections } from '../render/source-list-sections';
 import {
     loadAutoHide,
     loadCollapsed,
@@ -55,6 +56,7 @@ export function initViewState(host: SourceList): void {
     defineReactive(host, 'interestingShadow', loadInterestingShadow());
     defineReactive(host, 'interestingOrder', loadInterestingOrder());
     defineReactive(host, 'interestingUnreadOnly', loadInterestingUnreadOnly());
+    defineReactive(host, 'sidebarSections', loadSidebarSections());
     defineReactive(host, 'viewsOrder', loadViewsOrder());
     defineReactive(host, 'todaySettings', loadTodaySettings());
 }
@@ -71,6 +73,7 @@ export function reloadSyncedSettings(host: SourceList): void {
     host.interestingShadow = loadInterestingShadow();
     host.interestingOrder = loadInterestingOrder();
     host.interestingUnreadOnly = loadInterestingUnreadOnly();
+    host.sidebarSections = loadSidebarSections();
     host.viewsOrder = loadViewsOrder();
     host.todaySettings = loadTodaySettings();
     host.requestUpdate();

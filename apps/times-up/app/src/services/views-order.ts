@@ -34,6 +34,9 @@ export const DEFAULT_VIEWS_ORDER: string[] = [
 /** Views pinned in the top group, above Interesting. */
 export const TOP_VIEW_KEYS: string[] = ['all', 'today'];
 
+/** Views rendered after the folder tree; Notes is reference material, not a feed. */
+export const BOTTOM_VIEW_KEYS: string[] = ['notes'];
+
 export const VIEWS_ORDER_KEY = 'times-up:views-order';
 
 function knownKeys(): Set<string> {
