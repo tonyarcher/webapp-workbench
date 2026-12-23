@@ -660,11 +660,12 @@ services:
         security_opt:
             - no-new-privileges:true
         healthcheck:
-            # TCP probe, not HTTP: anonymous GET / on the S3 port answers
-            # 403, and BusyBox wget reports HTTP errors as exit 1, the same
-            # code as a refused connection, so an HTTP probe cannot tell
-            # "serving" from "down" in this image. nc -z can.
-            test: ['CMD-SHELL', 'nc -z -w 3 127.0.0.1 8333']
+            # Readiness, not just a socket: send one HTTP request and require a
+            # status line back. wget cannot do this (BusyBox treats the S3 API's
+            # 403 on an anonymous GET as exit 1, the same as a refused
+            # connection), but nc can. No credentials, and a hung S3 handler
+            # behind an open port answers nothing.
+            test: ['CMD-SHELL', 'printf "GET / HTTP/1.0\r\n\r\n" | nc -w 3 127.0.0.1 8333 | grep -q "HTTP/"']
             interval: 10s
             timeout: 5s
             retries: 12
