@@ -8,6 +8,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
+private const val EXPECTED_SETTING_COUNT = 5
+
 class SettingsSupportTest {
     private val mapper = ObjectMapper()
 
@@ -34,6 +36,24 @@ class SettingsSupportTest {
         )
         assertTrue(validated.upserts.containsKey("beats"))
         assertTrue(validated.deletes.isEmpty())
+    }
+
+    @Test
+    fun everyCollectedKeyIsAccepted() {
+        // briefing-schedule is collected by the client on every push; when the
+        // server forgot it, the whole settings PUT failed with 400 and nothing
+        // synced (hide-read looked stuck).
+        val validated = validateSettingsInput(
+            mapOf(
+                "briefing-schedule" to mapOf("enabled" to false),
+                "view-settings" to mapOf("folder:f1" to mapOf("sort" to "newest")),
+                "default-view-settings" to mapOf("listView" to "cards"),
+                "sidebar-sections" to mapOf("beats" to false),
+                "interesting-unread-only" to true,
+            ),
+            mapper,
+        )
+        assertEquals(EXPECTED_SETTING_COUNT, validated.upserts.size)
     }
 
     @Test

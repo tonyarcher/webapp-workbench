@@ -24,6 +24,7 @@ val ALLOWED_SETTING_KEYS: Set<String> = setOf(
     "quiet-hours",
     "reading-depth",
     "notifications-enabled",
+    "briefing-schedule",
     "beats",
 )
 
