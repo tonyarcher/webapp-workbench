@@ -1,33 +1,25 @@
-import { DEFAULT_INTERESTING_STRICTNESS, topWords } from '../../../../services/interests/interesting-words';
+import { topWords } from '../../../../services/interests/interesting-words';
 import { interestingWordMapOf } from '../../interesting/article-list-interesting';
 import type { MenuAnchor } from '../../../feed-menu/feed-menu';
 import { el } from '../../interaction/article-list-dom';
 import type { ArticleListRenderHost } from '../article-list-render';
 import { actionButton } from './article-list-chrome-toolbar';
+import {
+    canUndoCatchUp,
+    runCatchUpAction,
+    setCatchUpBudget,
+    undoCatchUpAction,
+} from '../../loading/article-list-catch-up';
 
 const TOP_WORDS_TO_SHOW = 3;
 
 export function renderInterestingHint(host: ArticleListRenderHost): HTMLElement | null {
     if (!host.interestingActive()) return null;
-    const strictness = host.interestingStrictness ?? DEFAULT_INTERESTING_STRICTNESS;
     const words = topWords(interestingWordMapOf(host.items), TOP_WORDS_TO_SHOW);
     const hint = !words.length
         ? 'Star articles to teach this filter.'
         : `✨ ${words.map((w) => `${w.word} · ${w.score}`).join(', ')} · showing ${host.items.length}`;
     const bar = el('div', 'interesting-bar');
-    const label = el('label', 'interesting-selectivity');
-    label.appendChild(el('span', undefined, 'Selectivity'));
-    const range = document.createElement('input');
-    range.type = 'range';
-    range.min = '0';
-    range.max = '100';
-    range.step = '5';
-    range.value = String(strictness);
-    range.setAttribute('aria-label', 'Interesting selectivity');
-    range.title = 'Higher hides more; lower shows more';
-    range.addEventListener('change', host.onInterestingStrictness.bind(host));
-    label.appendChild(range);
-    bar.appendChild(label);
     const text = el('div', 'interesting-hint', hint);
     text.title = 'Top learned words';
     bar.appendChild(text);
@@ -50,7 +42,17 @@ export function renderAdvancedMenu(host: ArticleListRenderHost, existing?: Node)
     (menu as unknown as { marking: boolean }).marking = host.marking;
     (menu as unknown as { pageSize: number }).pageSize = host.pageSize;
     (menu as unknown as { scopeLabel: string }).scopeLabel = host.scopeLabel();
+    (menu as unknown as { interesting: boolean }).interesting = host.interestingActive();
+    (menu as unknown as { strictness: number }).strictness = host.interestingStrictness;
+    (menu as unknown as { catchUpBudget: number }).catchUpBudget = host.catchUpBudget;
+    (menu as unknown as { canUndoCatchUp: boolean }).canUndoCatchUp = canUndoCatchUp(host.view);
     if (menu !== existing) {
+        menu.addEventListener('strictness-change', host.onInterestingStrictness.bind(host));
+        menu.addEventListener('catch-up', () => void runCatchUpAction(host));
+        menu.addEventListener('undo-catch-up', () => void undoCatchUpAction(host));
+        menu.addEventListener('catch-up-budget-change', (e) =>
+            setCatchUpBudget(host, (e as CustomEvent<number>).detail),
+        );
         menu.addEventListener('unread-change', host.onAdvancedUnread.bind(host));
         menu.addEventListener('mark-scroll-change', host.onAdvancedMarkScroll.bind(host));
         menu.addEventListener('mark-before', host.onMarkBefore.bind(host));

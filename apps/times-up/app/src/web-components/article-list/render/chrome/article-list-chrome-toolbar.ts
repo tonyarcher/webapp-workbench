@@ -1,10 +1,3 @@
-import {
-    canUndoCatchUp,
-    runCatchUpAction,
-    setCatchUpBudget,
-    undoCatchUpAction,
-} from '../../loading/article-list-catch-up';
-import { CATCH_UP_BUDGETS } from '../../../../services/reading/catch-up';
 import type { ArticleSort, ListViewType } from '../../../../packages/core/types';
 import { el } from '../../interaction/article-list-dom';
 import type { ArticleListRenderHost } from '../article-list-render';
@@ -111,34 +104,16 @@ export function renderToolbar(host: ArticleListRenderHost): HTMLElement {
         priority.title = 'Show only articles combining interest, worthiness, and recency';
         actions.appendChild(priority);
     }
-    // Minutes stay beside the button they size; the select shows the budget,
-    // so the button label does not repeat it.
-    const catchUpGroup = el('span', 'catch-up-group');
-    const catchUpBudget = labeledSelect(
-        'catch-up-budget',
-        'Catch-up minutes',
-        host.catchUpBudget,
-        CATCH_UP_BUDGETS.map((minutes) => [String(minutes), `${minutes} min`]),
-        (e) => setCatchUpBudget(host, Number((e.target as HTMLSelectElement).value)),
-    );
-    catchUpBudget.title = 'Minutes of unread reading to keep in this folder';
-    catchUpGroup.append(
-        catchUpBudget,
-        actionButton('btn', 'Catch me up', () => void runCatchUpAction(host)),
-    );
-    actions.appendChild(catchUpGroup);
-    if (canUndoCatchUp(host.view)) {
-        actions.appendChild(actionButton('btn', 'Undo catch-up', () => void undoCatchUpAction(host)));
-    }
     actions.appendChild(actionButton('btn', 'Advanced', host.onToggleAdvanced.bind(host)));
     const refresh = el('button', 'btn refresh');
+    refresh.title = 'Refresh';
+    refresh.setAttribute('aria-label', host.refreshing ? 'Refreshing' : 'Refresh');
     if (host.refreshing) {
         const spinner = el('span', 'spinner');
         spinner.setAttribute('aria-hidden', 'true');
         refresh.appendChild(spinner);
-        refresh.appendChild(document.createTextNode('Refreshing…'));
     } else {
-        refresh.textContent = 'Refresh';
+        refresh.textContent = '↻';
     }
     refresh.addEventListener('click', host.onRefresh.bind(host));
     actions.appendChild(refresh);

@@ -1,3 +1,4 @@
+import { CATCH_UP_BUDGETS, DEFAULT_CATCH_UP_BUDGET } from '../../services/reading/catch-up';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
 import styles from './advanced-menu.css?inline';
 
@@ -22,6 +23,7 @@ const PAGE_SIZE_OPTIONS: readonly number[] = [
 ];
 
 const HOUR = 3_600_000;
+const DEFAULT_STRICTNESS = 50;
 
 const AGE_OPTIONS: { label: string; age: number | null }[] = [
     { label: 'Older than 1 hour', age: HOUR },
@@ -33,6 +35,19 @@ const AGE_OPTIONS: { label: string; age: number | null }[] = [
     { label: 'All time', age: null },
 ];
 
+/**
+ * Index to focus after a navigation key, or null when the key is not one.
+ * `current` is -1 when focus is outside the item list.
+ */
+export function nextItemIndex(current: number, length: number, key: string): number | null {
+    if (!length) return null;
+    if (key === 'Home') return 0;
+    if (key === 'End') return length - 1;
+    if (key !== 'ArrowDown' && key !== 'ArrowUp') return null;
+    if (current === -1) return 0;
+    return (current + (key === 'ArrowDown' ? 1 : -1) + length) % length;
+}
+
 export class AdvancedMenu extends HTMLElement {
     private _open = false;
     private _anchor: MenuAnchor | null = null;
@@ -42,6 +57,10 @@ export class AdvancedMenu extends HTMLElement {
     private _scopeLabel = '';
     private _marking = false;
     private _pageSize = 50;
+    private _strictness = DEFAULT_STRICTNESS;
+    private _interesting = false;
+    private _catchUpBudget = DEFAULT_CATCH_UP_BUDGET;
+    private _canUndoCatchUp = false;
     private menuEl: HTMLDivElement | null = null;
 
     get open(): boolean {
@@ -106,6 +125,42 @@ export class AdvancedMenu extends HTMLElement {
         if (this.isConnected) this.render();
     }
 
+    get strictness(): number {
+        return this._strictness;
+    }
+    set strictness(value: number) {
+        if (this._strictness === value) return;
+        this._strictness = value;
+        if (this.isConnected) this.render();
+    }
+
+    get interesting(): boolean {
+        return this._interesting;
+    }
+    set interesting(value: boolean) {
+        if (this._interesting === value) return;
+        this._interesting = value;
+        if (this.isConnected) this.render();
+    }
+
+    get catchUpBudget(): number {
+        return this._catchUpBudget;
+    }
+    set catchUpBudget(value: number) {
+        if (this._catchUpBudget === value) return;
+        this._catchUpBudget = value;
+        if (this.isConnected) this.render();
+    }
+
+    get canUndoCatchUp(): boolean {
+        return this._canUndoCatchUp;
+    }
+    set canUndoCatchUp(value: boolean) {
+        if (this._canUndoCatchUp === value) return;
+        this._canUndoCatchUp = value;
+        if (this.isConnected) this.render();
+    }
+
     get marking(): boolean {
         return this._marking;
     }
@@ -144,8 +199,26 @@ export class AdvancedMenu extends HTMLElement {
     };
 
     private onKeyDown = (e: KeyboardEvent): void => {
-        if (this._open && e.key === 'Escape') this.emitClose();
+        if (!this._open) return;
+        if (e.key === 'Escape') {
+            this.emitClose();
+            return;
+        }
+        const items = this.focusableItems();
+        const active = this.shadowRoot?.activeElement as HTMLElement | null;
+        const next = nextItemIndex(active ? items.indexOf(active) : -1, items.length, e.key);
+        if (next === null) return;
+        e.preventDefault();
+        items[next]?.focus();
     };
+
+    /** Everything reachable with Tab inside the open menu, in DOM order. */
+    private focusableItems(): HTMLElement[] {
+        if (!this.menuEl) return [];
+        return Array.from(this.menuEl.querySelectorAll<HTMLElement>('button, select, input')).filter(
+            (node) => !(node as HTMLButtonElement).disabled,
+        );
+    }
 
     private emitClose(): void {
         this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true }));
@@ -186,12 +259,39 @@ export class AdvancedMenu extends HTMLElement {
 
     private render(): void {
         if (!this.menuEl) return;
-        this.menuEl.replaceChildren(
-            this.renderDisplay(),
-            this.renderFilter(),
-            this.renderMark(),
-            this.renderDefaults(),
-        );
+        const sections = [this.renderDisplay(), this.renderFilter()];
+        const interesting = this.renderInteresting();
+        if (interesting) sections.push(interesting);
+        sections.push(this.renderCatchUp(), this.renderMark(), this.renderDefaults());
+        this.menuEl.replaceChildren(...sections);
+    }
+
+    private renderInteresting(): HTMLElement | null {
+        if (!this._interesting) return null;
+        const section = document.createElement('div');
+        section.className = 'section';
+        const h = document.createElement('h3');
+        h.textContent = 'Interesting';
+        const label = document.createElement('label');
+        label.className = 'filter';
+        const text = document.createElement('span');
+        text.textContent = 'Selectivity';
+        const range = document.createElement('input');
+        range.type = 'range';
+        range.min = '0';
+        range.max = '100';
+        range.step = '5';
+        range.value = String(this._strictness);
+        range.setAttribute('aria-label', 'Interesting selectivity');
+        range.title = 'Higher hides more; lower shows more';
+        range.addEventListener('change', () => {
+            this.dispatchEvent(
+                new CustomEvent('strictness-change', { detail: Number(range.value), bubbles: true, composed: true }),
+            );
+        });
+        label.append(text, range);
+        section.append(h, label);
+        return section;
     }
 
     private labeledSelect(
@@ -237,6 +337,53 @@ export class AdvancedMenu extends HTMLElement {
                     ),
             ),
         );
+        return section;
+    }
+
+    private renderCatchUp(): HTMLElement {
+        const section = document.createElement('div');
+        section.className = 'section';
+        const h = document.createElement('h3');
+        h.textContent = 'Catch up';
+        const label = document.createElement('label');
+        label.className = 'filter';
+        const text = document.createElement('span');
+        text.textContent = 'Minutes to keep';
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', 'Catch-up minutes');
+        for (const minutes of CATCH_UP_BUDGETS) {
+            const option = document.createElement('option');
+            option.value = String(minutes);
+            option.textContent = `${minutes} min`;
+            select.appendChild(option);
+        }
+        select.value = String(this._catchUpBudget);
+        select.addEventListener('change', () => {
+            this.dispatchEvent(
+                new CustomEvent('catch-up-budget-change', {
+                    detail: Number(select.value),
+                    bubbles: true,
+                    composed: true,
+                }),
+            );
+        });
+        label.append(text, select);
+        const run = document.createElement('button');
+        run.className = 'mark-opt';
+        run.textContent = 'Catch me up';
+        run.addEventListener('click', () => {
+            this.dispatchEvent(new CustomEvent('catch-up', { bubbles: true, composed: true }));
+        });
+        section.append(h, label, run);
+        if (this._canUndoCatchUp) {
+            const undo = document.createElement('button');
+            undo.className = 'mark-opt';
+            undo.textContent = 'Undo catch-up';
+            undo.addEventListener('click', () => {
+                this.dispatchEvent(new CustomEvent('undo-catch-up', { bubbles: true, composed: true }));
+            });
+            section.appendChild(undo);
+        }
         return section;
     }
 

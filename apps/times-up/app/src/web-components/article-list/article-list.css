@@ -7,6 +7,7 @@
 }
 
 .toolbar {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -15,12 +16,22 @@
     flex: none;
 }
 
+/* The view title is a quiet watermark behind the actions, not a column:
+   toolbar buttons get the full width and the title never pushes them. */
 .toolbar h2 {
-    font-size: 16px;
-    font-weight: 600;
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    max-width: calc(100% - 32px);
     margin: 0;
-    flex: 0 0 auto;
-    min-width: 88px;
+    overflow: hidden;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    opacity: 0.1;
+    pointer-events: none;
+    user-select: none;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -214,25 +225,6 @@
     min-width: 0;
     padding: 0;
     border-bottom: none;
-}
-
-.interesting-selectivity {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--text-muted);
-    white-space: nowrap;
-}
-
-.interesting-selectivity input[type='range'] {
-    width: 120px;
-    accent-color: var(--accent);
-}
-
-.interesting-selectivity input[type='range']:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
 }
 
 .freshness {
@@ -1038,13 +1030,9 @@ button.title-open:hover {
 
 @media (max-width: 700px) {
     .toolbar {
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         gap: 6px;
         padding: 8px 10px;
-    }
-
-    .toolbar h2 {
-        flex: 1 1 100%;
     }
 
     .toolbar .actions {

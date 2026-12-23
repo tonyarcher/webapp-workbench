@@ -76,7 +76,7 @@ export function setSortPref(host: any, sort: ArticleSort): void {
 
 export function onInterestingStrictness(host: any, e: Event): void {
     if (host.view.kind !== 'interesting') return;
-    const next = clampInterestingStrictness(Number((e.target as HTMLInputElement).value));
+    const next = clampInterestingStrictness((e as CustomEvent<number>).detail);
     host.interestingStrictness = next;
     saveInterestingStrictness(host.view.id, next);
 }
