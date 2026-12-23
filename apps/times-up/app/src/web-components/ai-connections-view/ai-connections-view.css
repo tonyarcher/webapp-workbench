@@ -33,6 +33,23 @@
     font-size: 12px;
 }
 
+.providers {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 20px;
+}
+
+.providers h3 {
+    margin-top: 0;
+}
+
+.consent {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+}
+
 .issue {
     display: flex;
     gap: 8px;

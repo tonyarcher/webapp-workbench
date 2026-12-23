@@ -1,6 +1,11 @@
-import { type McpClientInfo, type McpIssuedClient } from '../../services/api';
+import {
+    type AiProviderStatus,
+    isProviderEnabled,
+    providerStatuses,
+    setProviderEnabled,
+} from '../../packages/ai/providers';
+import { type McpClientInfo, type McpIssuedClient, mcpApi } from '../../services/api';
 import styles from './ai-connections-view.css?inline';
-import { mcpApi } from '../../services/api';
 
 const MAX_CLIENT_NAME_LENGTH = 80;
 
@@ -9,6 +14,7 @@ export class AiConnectionsView extends HTMLElement {
     private root: HTMLDivElement | null = null;
     private clients: McpClientInfo[] = [];
     private issued: McpIssuedClient | null = null;
+    private providerStates: AiProviderStatus[] = [];
     private error: string | null = null;
     private loading = true;
 
@@ -28,7 +34,12 @@ export class AiConnectionsView extends HTMLElement {
         this.loading = true;
         this.paint();
         try {
-            this.clients = await mcpApi.clients();
+            const [clients, providerStates] = await Promise.all([
+                mcpApi.clients(),
+                providerStatuses().catch(() => [] as AiProviderStatus[]),
+            ]);
+            this.clients = clients;
+            this.providerStates = providerStates;
             this.error = null;
         } catch {
             this.error = 'Could not load AI connections.';
@@ -91,9 +102,40 @@ export class AiConnectionsView extends HTMLElement {
             alert.textContent = this.error;
             root.appendChild(alert);
         }
+        root.appendChild(this.providerPanel());
         root.appendChild(this.tokenPanel());
         root.appendChild(this.issueForm());
         root.appendChild(this.clientList());
+    }
+
+    private providerPanel(): HTMLElement {
+        const section = document.createElement('section');
+        section.className = 'providers';
+        section.setAttribute('data-setting', 'server-ai');
+        const heading = document.createElement('h3');
+        heading.textContent = 'AI providers';
+        section.appendChild(heading);
+        const chromeAvailable = this.providerStates.find((status) => status.id === 'chrome')?.available === true;
+        const statusLine = document.createElement('p');
+        statusLine.className = 'intro';
+        statusLine.textContent = chromeAvailable
+            ? 'On-device Chrome AI is available and answers first.'
+            : 'On-device Chrome AI is not available right now. The server can answer as a fallback.';
+        section.appendChild(statusLine);
+        const toggle = document.createElement('label');
+        toggle.className = 'consent';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = isProviderEnabled('server');
+        checkbox.setAttribute('aria-label', 'Server AI (Jev)');
+        checkbox.addEventListener('change', () => setProviderEnabled('server', checkbox.checked));
+        toggle.append(checkbox, document.createTextNode(' Server AI (Jev)'));
+        section.appendChild(toggle);
+        const hint = document.createElement('p');
+        hint.className = 'intro';
+        hint.textContent = 'On-device Chrome AI is preferred. The server is a fallback and only runs when this is on.';
+        section.appendChild(hint);
+        return section;
     }
 
     private tokenPanel(): HTMLElement {

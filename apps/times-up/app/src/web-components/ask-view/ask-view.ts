@@ -1,10 +1,9 @@
-import { buildAskRequest, syncedScopeId, type AskScopeKind } from '../../services/ask';
-import { libraryApi } from '../../services/api';
 import type { AskResult, Board, Feed, Folder } from '../../packages/core/types';
+import { articleDetailApi, boardsApi, libraryApi } from '../../services/api';
+import { type AskScopeKind, buildAskRequest, syncedScopeId } from '../../services/ask';
+import { type AskAnswer, runAsk } from '../../services/local-ask/ask-answer';
 import styles from './ask-view.css?inline';
-import { askApi } from '../../services/api';
-import { articleDetailApi } from '../../services/api';
-import { boardsApi } from '../../services/api';
+import { renderAskAnswer } from './ask-view-answer';
 
 const PERCENT = 100;
 
@@ -17,8 +16,9 @@ const SCOPE_KINDS: Array<{ kind: AskScopeKind; label: string }> = [
 
 /**
  * Ask-your-feeds (N3): scoped question over the reader's own library.
- * Results are cited verbatim excerpts; opening one loads the exact row in
- * the article panel. No generated answer text exists on either side.
+ * With Chrome's on-device model the answer is generated locally from numbered
+ * sources and cites them; the server path returns cited verbatim excerpts.
+ * Opening a cited row loads the exact article in the article panel.
  */
 export class AskView extends HTMLElement {
     private root: HTMLDivElement | null = null;
@@ -26,6 +26,8 @@ export class AskView extends HTMLElement {
     private feeds: Feed[] = [];
     private boards: Board[] = [];
     private results: AskResult[] | null = null;
+    private answer: AskAnswer | null = null;
+    private guidance: string | null = null;
     private loading = false;
     private error: string | null = null;
     private question = '';
@@ -90,17 +92,24 @@ export class AskView extends HTMLElement {
         if ('error' in build) {
             this.error = build.error;
             this.results = null;
+            this.answer = null;
+            this.guidance = null;
             this.paint();
             return;
         }
         const generation = ++this.searchGeneration;
         this.loading = true;
         this.error = null;
+        this.answer = null;
+        this.guidance = null;
+        this.results = null;
         this.paint();
         try {
-            const results = await askApi.ask(build.request);
+            const outcome = await runAsk(build.request);
             if (!this.isConnected || generation !== this.searchGeneration) return;
-            this.results = results;
+            if (outcome.kind === 'answer') this.answer = outcome.answer;
+            else if (outcome.kind === 'results') this.results = outcome.results;
+            else this.guidance = outcome.message;
         } catch {
             if (!this.isConnected || generation !== this.searchGeneration) return;
             this.error = 'Ask failed. Try again.';
@@ -258,6 +267,8 @@ export class AskView extends HTMLElement {
 
     private buildResults(): HTMLElement {
         if (this.loading) return this.node('div', 'empty', 'Searching your feeds…');
+        if (this.answer) return renderAskAnswer(this.answer);
+        if (this.guidance) return this.node('div', 'empty', this.guidance);
         if (!this.results)
             return this.node(
                 'div',

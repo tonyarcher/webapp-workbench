@@ -267,6 +267,14 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
         keywords: 'privacy storage purge old cold bodies object store articles',
         target: '[data-setting="purge"]',
     },
+    // AI connections
+    {
+        id: 'server-ai',
+        section: 'ai-connections',
+        label: 'Server AI (Jev)',
+        keywords: 'ai server jev fallback chrome on-device provider',
+        target: '[data-setting="server-ai"]',
+    },
     // Stats
     {
         id: 'mastery-stats',
