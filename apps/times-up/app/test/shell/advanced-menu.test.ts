@@ -1,8 +1,6 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
 
-const LARGE_PAGE_SIZE = 500;
-const PAGE_SIZE = 100;
 const ITEMS = ['a', 'b', 'c', 'd'];
 const FIRST = 0;
 const SECOND = 1;
@@ -16,7 +14,6 @@ import { nextItemIndex } from '../../src/web-components/advanced-menu/advanced-m
 import '../../src/web-components/advanced-menu/advanced-menu';
 
 type AdvancedMenuElement = HTMLElement & {
-    pageSize: number;
     open: boolean;
     catchUpBudget: number;
     canUndoCatchUp: boolean;
@@ -39,15 +36,12 @@ describe('advanced-menu display section', () => {
         return el;
     }
 
-    it('renders the page-size and catch-up selects with their current values', () => {
+    it('renders the catch-up select with its current value', () => {
         const el = fixture();
-        el.pageSize = PAGE_SIZE;
         const selects = el.shadowRoot?.querySelectorAll('select');
-        expect(selects?.length).to.equal(2);
-        expect(selects?.[0]?.value).to.equal('100');
-        expect(selects?.[0]?.getAttribute('aria-label')).to.equal('Articles shown at a time');
-        expect(selects?.[1]?.getAttribute('aria-label')).to.equal('Catch-up minutes');
-        expect(selects?.[1]?.value).to.equal('5');
+        expect(selects?.length).to.equal(1);
+        expect(selects?.[0]?.getAttribute('aria-label')).to.equal('Catch-up minutes');
+        expect(selects?.[0]?.value).to.equal('5');
     });
 
     it('renders the Interesting section only when interesting is on and emits its value', () => {
@@ -89,15 +83,5 @@ describe('advanced-menu display section', () => {
         select.value = '30';
         select.dispatchEvent(new Event('change'));
         expect(seen).to.deep.equal(['run', 'undo', 'budget:30']);
-    });
-
-    it('emits page-size-change with the numeric detail', () => {
-        const el = fixture();
-        const seen: number[] = [];
-        el.addEventListener('page-size-change', (e) => seen.push((e as CustomEvent<number>).detail));
-        const select = el.shadowRoot?.querySelectorAll('select')[0] as HTMLSelectElement;
-        select.value = '500';
-        select.dispatchEvent(new Event('change'));
-        expect(seen).to.deep.equal([LARGE_PAGE_SIZE]);
     });
 });

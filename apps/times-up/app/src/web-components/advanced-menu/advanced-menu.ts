@@ -3,25 +3,10 @@ import type { MenuAnchor } from '../feed-menu/feed-menu';
 import { placePopover } from '../menu-popover';
 import styles from './advanced-menu.css?inline';
 
-const FIVE_PER_PAGE = 5;
-const TEN_PER_PAGE = 10;
-const TWENTY_PER_PAGE = 20;
-const FIFTY_PER_PAGE = 50;
-const HUNDRED_PER_PAGE = 100;
-const FIVE_HUNDRED_PER_PAGE = 500;
 const TWELVE_HOURS = 12;
 const THREE_DAYS = 3;
 const SEVEN_DAYS = 7;
 const THIRTY_DAYS = 30;
-
-const PAGE_SIZE_OPTIONS: readonly number[] = [
-    FIVE_PER_PAGE,
-    TEN_PER_PAGE,
-    TWENTY_PER_PAGE,
-    FIFTY_PER_PAGE,
-    HUNDRED_PER_PAGE,
-    FIVE_HUNDRED_PER_PAGE,
-];
 
 const HOUR = 3_600_000;
 const DEFAULT_STRICTNESS = 50;
@@ -57,7 +42,6 @@ export class AdvancedMenu extends HTMLElement {
     private _markOnScroll = false;
     private _scopeLabel = '';
     private _marking = false;
-    private _pageSize = 50;
     private _strictness = DEFAULT_STRICTNESS;
     private _interesting = false;
     private _catchUpBudget = DEFAULT_CATCH_UP_BUDGET;
@@ -114,15 +98,6 @@ export class AdvancedMenu extends HTMLElement {
     set scopeLabel(value: string) {
         if (this._scopeLabel === value) return;
         this._scopeLabel = value;
-        if (this.isConnected) this.render();
-    }
-
-    get pageSize(): number {
-        return this._pageSize;
-    }
-    set pageSize(value: number) {
-        if (this._pageSize === value) return;
-        this._pageSize = value;
         if (this.isConnected) this.render();
     }
 
@@ -241,7 +216,7 @@ export class AdvancedMenu extends HTMLElement {
 
     private render(): void {
         if (!this.menuEl) return;
-        const sections = [this.renderDisplay(), this.renderFilter()];
+        const sections = [this.renderFilter()];
         const interesting = this.renderInteresting();
         if (interesting) sections.push(interesting);
         sections.push(this.renderCatchUp(), this.renderMark(), this.renderDefaults());
@@ -273,52 +248,6 @@ export class AdvancedMenu extends HTMLElement {
         });
         label.append(text, range);
         section.append(h, label);
-        return section;
-    }
-
-    private labeledSelect(
-        labelText: string,
-        ariaLabel: string,
-        value: number,
-        options: ReadonlyArray<readonly [string, string]>,
-        onChange: (value: number) => void,
-    ): HTMLLabelElement {
-        const label = document.createElement('label');
-        label.className = 'filter';
-        const text = document.createElement('span');
-        text.textContent = labelText;
-        const select = document.createElement('select');
-        select.setAttribute('aria-label', ariaLabel);
-        for (const [val, textOf] of options) {
-            const option = document.createElement('option');
-            option.value = val;
-            option.textContent = textOf;
-            select.appendChild(option);
-        }
-        select.value = String(value);
-        select.addEventListener('change', (e) => onChange(Number((e.target as HTMLSelectElement).value)));
-        label.append(text, select);
-        return label;
-    }
-
-    private renderDisplay(): HTMLElement {
-        const section = document.createElement('div');
-        section.className = 'section';
-        const h = document.createElement('h3');
-        h.textContent = 'Display';
-        section.appendChild(h);
-        section.appendChild(
-            this.labeledSelect(
-                'Articles at a time',
-                'Articles shown at a time',
-                this._pageSize,
-                PAGE_SIZE_OPTIONS.map((n) => [String(n), String(n)] as const),
-                (value) =>
-                    this.dispatchEvent(
-                        new CustomEvent('page-size-change', { detail: value, bubbles: true, composed: true }),
-                    ),
-            ),
-        );
         return section;
     }
 

@@ -12,6 +12,7 @@ describe('article-list toolbar catch-up group', () => {
     });
 
     function fixture(budget = 10) {
+        let resets = 0;
         const host = {
             view: { kind: 'all' },
             viewTitle: () => 'All',
@@ -31,11 +32,14 @@ describe('article-list toolbar catch-up group', () => {
             onRefresh: async () => {},
             onSearchQuery: () => {},
             onSearchScope: () => {},
+            reset: async () => {
+                resets += 1;
+            },
         };
         const rendered = renderToolbar(host as unknown as ArticleListRenderHost);
         document.body.append(rendered);
         toolbar = rendered;
-        return { host, rendered };
+        return { host, rendered, resets: () => resets };
     }
 
     it('keeps catch-up controls out of the toolbar', () => {
@@ -51,8 +55,13 @@ describe('article-list toolbar catch-up group', () => {
         expect(refresh.getAttribute('aria-label')).to.equal('Refresh');
     });
 
-    it('keeps page size out of the toolbar', () => {
-        const { rendered } = fixture();
-        expect(rendered.querySelector('[aria-label="Articles shown at a time"]')).to.equal(null);
+    it('puts page size in the toolbar and reloads live on change', () => {
+        const { rendered, resets } = fixture();
+        const select = rendered.querySelector('[aria-label="Articles at a time"]') as HTMLSelectElement;
+        expect(select).not.to.equal(null);
+        expect(select.value).to.equal('50');
+        select.value = '100';
+        select.dispatchEvent(new Event('change'));
+        expect(resets()).to.equal(1);
     });
 });

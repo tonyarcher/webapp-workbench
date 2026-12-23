@@ -40,7 +40,6 @@ export function renderAdvancedMenu(host: ArticleListRenderHost, existing?: Node)
     (menu as unknown as { hideUnread: boolean }).hideUnread = host.interestingActive();
     (menu as unknown as { markOnScroll: boolean }).markOnScroll = host.markOnScroll;
     (menu as unknown as { marking: boolean }).marking = host.marking;
-    (menu as unknown as { pageSize: number }).pageSize = host.pageSize;
     (menu as unknown as { scopeLabel: string }).scopeLabel = host.scopeLabel();
     (menu as unknown as { interesting: boolean }).interesting = host.interestingActive();
     (menu as unknown as { strictness: number }).strictness = host.interestingStrictness;
@@ -57,10 +56,6 @@ export function renderAdvancedMenu(host: ArticleListRenderHost, existing?: Node)
         menu.addEventListener('mark-scroll-change', host.onAdvancedMarkScroll.bind(host));
         menu.addEventListener('mark-before', host.onMarkBefore.bind(host));
         menu.addEventListener('apply-all', () => host.onApplyAllViews());
-        menu.addEventListener('page-size-change', (e) => {
-            host.pageSize = (e as CustomEvent<number>).detail;
-            host.saveViewSettings();
-        });
         menu.addEventListener('close', () => {
             host.advancedOpen = false;
         });

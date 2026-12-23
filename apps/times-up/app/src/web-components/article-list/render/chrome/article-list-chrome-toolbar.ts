@@ -3,6 +3,7 @@ import { el } from '../../interaction/article-list-dom';
 import type { ArticleListRenderHost } from '../article-list-render';
 import { togglePriorityOnly } from '../../interaction/article-list-host-handlers';
 import { attachScrollArrows } from '../../../scroll-arrows';
+import { PAGE_SIZES } from '../../view/article-list-settings';
 
 /** Search box and field scope. Body text is no longer stored locally, so the
  *  server searches title, summary, author, domain, link and the excerpt head;
@@ -101,6 +102,21 @@ export function renderToolbar(host: ArticleListRenderHost): HTMLElement {
         select.title = 'Maximum card columns';
         actions.appendChild(select);
     }
+    actions.appendChild(
+        labeledSelect(
+            'page-size',
+            'Articles at a time',
+            host.pageSize,
+            PAGE_SIZES.map((n) => [String(n), String(n)] as [string, string]),
+            (e) => {
+                host.pageSize = Number((e.target as HTMLSelectElement).value);
+                host.saveViewSettings();
+                // Page size changes the loaded window, so reload now instead of
+                // waiting for the next navigation to notice the new setting.
+                void host.reset();
+            },
+        ),
+    );
     actions.appendChild(actionButton('btn', 'Mark shown as read', host.onMarkShownRead.bind(host)));
     if (host.view.kind === 'folder' || host.view.kind === 'feed') {
         const priority = actionButton('btn', 'Must-read only', () => togglePriorityOnly(host));
