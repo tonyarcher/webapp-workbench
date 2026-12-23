@@ -60,6 +60,7 @@ private data class PrePushConfig(
     val e2e: Boolean,
     val apiDetekt: Boolean,
     val apiTest: Boolean,
+    val testScope: String,
 )
 
 private fun Project.prePushFlag(name: String, default: Boolean): Boolean {
@@ -73,11 +74,15 @@ private fun Project.prePushFlag(name: String, default: Boolean): Boolean {
 }
 
 private fun Project.prePushConfig(hasChangedFiles: Boolean): PrePushConfig {
-    val mode = ((findProperty("prePushMode") as? String) ?: if (hasChangedFiles) "full" else "simple")
+    val mode = ((findProperty("prePushMode") as? String) ?: "simple")
         .trim()
         .lowercase()
         .ifEmpty { "simple" }
     val full = mode == "full" || mode == "ci"
+    val testScope = ((findProperty("prePushTestScope") as? String) ?: if (full) "full" else "changed")
+        .trim()
+        .lowercase()
+        .ifEmpty { if (full) "full" else "changed" }
     return PrePushConfig(
         mode = mode,
         diffCheck = prePushFlag("prePushDiffCheck", true),
@@ -90,6 +95,7 @@ private fun Project.prePushConfig(hasChangedFiles: Boolean): PrePushConfig {
         e2e = prePushFlag("prePushE2e", full),
         apiDetekt = prePushFlag("prePushApiDetekt", full),
         apiTest = prePushFlag("prePushApiTest", true),
+        testScope = testScope,
     )
 }
 
@@ -160,16 +166,20 @@ fun Project.registerPrePushTasks() {
     if (config.verify && "apps.json" in plan.files) gateTasks.add("projects")
 
     // Per-workspace JS chain (simple default: test on changed workspaces; full adds typecheck/build).
-    val wsScripts = buildList {
-        if (config.typecheck) add("typecheck")
-        if (config.build) add("build")
-        if (config.test) add("test")
-        if (config.e2e && plan.files.any { "/e2e/" in "/$it" }) add("test:e2e")
-    }
     val catalog = allWorkspaces(rootDir)
     for (wsName in orderedWorkspaces(catalog, plan.workspaces.keys)) {
         var previous: org.gradle.api.tasks.TaskProvider<Exec>? = null
-        val manifest = catalog[wsName]?.first?.let { java.io.File(it, "package.json") }
+        val wsDir = catalog[wsName]?.first
+        val manifest = wsDir?.let { java.io.File(it, "package.json") }
+        val wsScripts = buildList {
+            if (config.typecheck) add("typecheck")
+            if (config.build) add("build")
+            if (config.test) {
+                val focused = config.testScope == "changed" && wsDir != null && workspaceHasScript(wsDir, "test:unit")
+                add(if (focused) "test:unit" else "test")
+            }
+            if (config.e2e && plan.files.any { "/e2e/" in "/$it" }) add("test:e2e")
+        }
         for (script in wsScripts) {
             val declared = manifest?.let {
                 (packageJson(it)?.get("scripts") as? Map<*, *>)?.containsKey(script) == true

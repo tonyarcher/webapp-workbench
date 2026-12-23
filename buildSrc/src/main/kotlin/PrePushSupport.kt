@@ -301,3 +301,13 @@ internal fun kotlinTestClasses(root: java.io.File, files: List<String>, service:
     }
     return classes.sorted()
 }
+
+internal fun workspaceHasScript(dir: java.io.File, script: String): Boolean {
+    val data = try {
+        packageJson(java.io.File(dir, "package.json"))
+    } catch (_: Exception) {
+        null
+    } ?: return false
+    val scripts = data["scripts"] as? Map<*, *> ?: return false
+    return scripts[script] is String
+}

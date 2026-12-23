@@ -7,7 +7,8 @@
         "dev": "node scripts/write-version-history.mjs && vite",
         "build": "node scripts/write-version-history.mjs && tsc --noEmit && vite build && node scripts/write-sw.mjs",
         "preview": "vite preview",
-        "test": "node scripts/write-version-history.mjs && bun scripts/smoke.ts && bun scripts/api/smoke-bundles.ts && bun scripts/db/db-smoke.ts && bun run test:browser",
+        "test:unit": "node scripts/write-version-history.mjs && bun scripts/smoke.ts && bun scripts/api/smoke-bundles.ts && bun scripts/db/db-smoke.ts",
+        "test": "bun run test:unit && bun run test:browser",
         "test:browser": "wtr",
         "typecheck": "node scripts/write-version-history.mjs && tsc --noEmit -p tsconfig.test.json",
         "test:e2e": "playwright test"
