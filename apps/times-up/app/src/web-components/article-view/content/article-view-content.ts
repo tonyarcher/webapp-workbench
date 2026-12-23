@@ -1,17 +1,16 @@
-import { noteOriginal } from '../../../packages/data/mutations';
 import { navigate } from '../../../packages/core/router';
-import { detectLanguage, LANGUAGE_NAMES } from '../../../services/discover/language';
-import type { ReadingDepth } from '../../../services/content/reading-depth';
-import type { ArticleKeyword } from '../../../services/discover/keywords';
-import { domainOf } from '../../../services/url';
+import type { Article, RowHighlight } from '../../../packages/core/types';
+import { noteOriginal } from '../../../packages/data/mutations';
 import { formatDate } from '../../../packages/util/dates';
 import { readMinutes } from '../../../packages/util/reading-time';
-import type { Article, RowHighlight } from '../../../packages/core/types';
-import { whyLineFor, worthMinutesVerdict } from '../signals/article-view-signals';
-import { el, appendAll } from '../chrome/article-view-dom';
 import { bodyLoadStatus } from '../../../services/content/body-load';
-import { VideoHeader } from '../../video-header/video-header';
 import type { ArticleVideo } from '../../../services/content/video';
+import type { ArticleKeyword } from '../../../services/discover/keywords';
+import { detectLanguage, LANGUAGE_NAMES } from '../../../services/discover/language';
+import { domainOf } from '../../../services/url';
+import { VideoHeader } from '../../video-header/video-header';
+import { appendAll, el } from '../chrome/article-view-dom';
+import { whyLineFor, worthMinutesVerdict } from '../signals/article-view-signals';
 
 /**
  * State and handlers the content builders read. The component passes itself
@@ -23,7 +22,6 @@ export interface ArticleViewContentHost {
     highlightsOn: boolean;
     keyLines: RowHighlight | null;
     keyLinesLoading: boolean;
-    readingDepth: ReadingDepth;
     onToggleKeyLines(): void;
 }
 
@@ -101,8 +99,7 @@ export function buildKeyLines(host: ArticleViewContentHost): Node[] {
     if (settledEmpty) section.appendChild(el('p', 'key-why', 'No key lines found for this article.'));
     if (has && result) {
         const list = el('ul');
-        const excerpts = host.readingDepth === 'skim' ? result.excerpts.slice(0, 1) : result.excerpts;
-        for (const e of excerpts) {
+        for (const e of result.excerpts) {
             const li = el('li');
             li.appendChild(el('blockquote', undefined, e.text));
             list.appendChild(li);
@@ -129,8 +126,6 @@ export function buildContentNodes(
     body: string,
     video: ArticleVideo | undefined,
     bodyLoading: boolean,
-    depth: ReadingDepth = 'standard',
-    onShowFullBody?: () => void,
 ): Node[] {
     const nodes: Node[] = [];
     const loadStatus = bodyLoadStatus(a, bodyLoading);
@@ -147,16 +142,6 @@ export function buildContentNodes(
         header.video = video;
         header.videoTitle = a.title;
         nodes.push(header);
-    }
-    if (depth === 'skim') {
-        if (a.summary) nodes.push(el('div', 'content-summary', a.summary));
-        if (onShowFullBody) {
-            const showFull = el('button', 'skim-more', 'Show full article');
-            showFull.type = 'button';
-            showFull.addEventListener('click', onShowFullBody);
-            nodes.push(showFull);
-        }
-        return nodes;
     }
     if (body) {
         const content = el('div', 'content');

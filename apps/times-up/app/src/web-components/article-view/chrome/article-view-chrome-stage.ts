@@ -1,35 +1,34 @@
-import { sanitizeHtml, safeHttpUrl } from '../../../services/feeds/parser';
-import { isSnapshotArticle } from '../../../services/syncing/saved-queue';
-import { articleVideo } from '../../../services/content/video';
-import { persistReadingProgress as persistArticleReadingProgress } from '../reading/article-view-progress';
-import { buildNoteSection } from '../content/article-view-notes';
-import { stripTags } from '../../../packages/util/text';
 import type { Board } from '../../../packages/core/types';
-import { PERCENT } from '../signals/article-view-signals';
-import { renderBoardPicker, renderSpeedReadOverlay, renderSummaryPanel } from './article-view-overlays';
+import { stripTags } from '../../../packages/util/text';
+import { articleVideo } from '../../../services/content/video';
+import { safeHttpUrl, sanitizeHtml } from '../../../services/feeds/parser';
+import { isSnapshotArticle } from '../../../services/syncing/saved-queue';
 import { FeedFoldersMenu } from '../../feed-folders-menu/feed-folders-menu';
-import { el, appendAll } from './article-view-dom';
+import { buildClusterLine } from '../content/article-view-cluster';
 import { buildContentNodes } from '../content/article-view-content';
-import { renderCritiqueSection } from '../content/critique/article-view-critique';
+import { buildDuplicatesLine } from '../content/article-view-duplicates';
 import {
     buildHighlightBar,
     handleHighlightClick,
     handleHighlightSelection,
     wrapArticleHighlights,
 } from '../content/article-view-highlights';
+import { buildNoteSection } from '../content/article-view-notes';
 import { buildProvenance as buildProvenanceNodes } from '../content/article-view-provenance';
-import { buildCompanion as buildCompanionNodes } from '../signals/article-view-companion';
-import { loadFeedFoldersAction } from '../reading/article-view-reading-depth';
 import { buildTermsSection } from '../content/article-view-terms';
-import { buildClusterLine } from '../content/article-view-cluster';
-import { buildDuplicatesLine } from '../content/article-view-duplicates';
+import { renderCritiqueSection } from '../content/critique/article-view-critique';
+import { ensureExplainButton as ensureExplainButtonAction } from '../reading/article-view-explain';
+import { persistReadingProgress as persistArticleReadingProgress } from '../reading/article-view-progress';
+import { buildCompanion as buildCompanionNodes } from '../signals/article-view-companion';
+import { PERCENT } from '../signals/article-view-signals';
+import { ArticleViewSignalsStage } from '../signals/article-view-signals-stage';
 import {
+    createBoardFromPicker as createBoardFromPickerAction,
     openBoardPicker as openBoardPickerAction,
     toggleBoardMembership as toggleBoardMembershipAction,
-    createBoardFromPicker as createBoardFromPickerAction,
 } from './article-view-actions';
-import { ensureExplainButton as ensureExplainButtonAction } from '../reading/article-view-explain';
-import { ArticleViewSignalsStage } from '../signals/article-view-signals-stage';
+import { appendAll, el } from './article-view-dom';
+import { renderBoardPicker, renderSpeedReadOverlay, renderSummaryPanel } from './article-view-overlays';
 
 export class ArticleViewChromeStage extends ArticleViewSignalsStage {
     connectedCallback(): void {
@@ -62,7 +61,6 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
         document.addEventListener('selectionchange', this.onSelectionChange);
         this.addEventListener('mouseup', this.onHighlightSelection);
         this.addEventListener('click', this.onHighlightMarkClick);
-        void loadFeedFoldersAction(this as never);
         this.paint();
     }
 
@@ -118,7 +116,7 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
         appendAll(bodyDiv, buildTermsSection(this as never));
         appendAll(bodyDiv, buildClusterLine(this.clusterState));
         appendAll(bodyDiv, this.buildKeyLines());
-        appendAll(bodyDiv, buildContentNodes(a, body, video, this.bodyLoading, this.readingDepth, this.onShowFullBody));
+        appendAll(bodyDiv, buildContentNodes(a, body, video, this.bodyLoading));
         appendAll(bodyDiv, buildHighlightBar(this as never));
         const contentEl = bodyDiv.querySelector<HTMLElement>('.content');
         if (contentEl) wrapArticleHighlights(contentEl, this.articleHighlights);

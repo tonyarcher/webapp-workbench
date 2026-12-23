@@ -1,14 +1,12 @@
-import { pinBoardEvidence } from '../../../../packages/data/mutations';
 import type { Board } from '../../../../packages/core/types';
+import { pinBoardEvidence } from '../../../../packages/data/mutations';
+import { askApi, boardsApi, sourcesApi } from '../../../../services/api';
+import { type EvidenceItem, provenanceApi } from '../../../../services/api/articles/api-provenance';
+import { provenanceToMarkdown } from '../../../../services/export/provenance-export';
 import { toastError, toastInfo } from '../../../../services/platform/toast';
-import { type EvidenceItem } from '../../../../services/api/articles/api-provenance';
+import { companionSeedQuestion } from '../../signals/article-view-companion';
 import { articleKeywords } from '../../signals/article-view-signals';
 import { copyText } from '../article-view-copy';
-import { provenanceToMarkdown } from '../../../../services/export/provenance-export';
-import { companionSeedQuestion } from '../../signals/article-view-companion';
-import { askApi, sourcesApi } from '../../../../services/api';
-import { provenanceApi } from '../../../../services/api/articles/api-provenance';
-import { boardsApi } from '../../../../services/api';
 import type { ArticleViewActionsHost } from './article-view-actions-host';
 
 export async function refreshProvenanceAction(host: ArticleViewActionsHost): Promise<void> {
@@ -26,10 +24,6 @@ export async function refreshProvenanceAction(host: ArticleViewActionsHost): Pro
         if (!host.isConnected || host.article?.id !== id) return;
         host.provenance = null;
     } finally {
-        if (host.article?.id === id && host.readingDepth === 'deep') {
-            host.companionOpen = true;
-            void refreshCompanionAction(host);
-        }
         if (host.isConnected && host.article?.id === id) {
             host.provenanceLoading = false;
             host.paint();

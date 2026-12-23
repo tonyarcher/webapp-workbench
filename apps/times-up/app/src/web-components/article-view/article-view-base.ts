@@ -1,24 +1,18 @@
-import { areHighlightsEnabled } from '../../services/content/highlights';
-import type { ArticleKeyword } from '../../services/discover/keywords';
-import type { ArticleProvenance } from '../../services/api/articles/api-provenance';
-import type { SourceInfoResult } from '../../services/api';
-import type { GlossaryHit } from '../../services/discover/glossary';
 import type { Article, ArticleHighlight, AskResult, Board, RowHighlight } from '../../packages/core/types';
+import type { SourceInfoResult } from '../../services/api';
+import type { ArticleProvenance } from '../../services/api/articles/api-provenance';
+import { areHighlightsEnabled } from '../../services/content/highlights';
+import type { GlossaryHit } from '../../services/discover/glossary';
+import type { ArticleKeyword } from '../../services/discover/keywords';
 import type { HighlightAnchor } from '../../services/highlights/highlight-anchor';
 import { recordUsage } from '../../services/storage/usage';
 import { FeedFoldersMenu } from '../feed-folders-menu/feed-folders-menu';
 import { SimilarView } from '../similar-view/similar-view';
-import { ArticleFind } from './reading/article-view-find';
-import { ArticleFocus } from './reading/article-view-focus';
-import {
-    loadReadingDepthSettings,
-    readingDepthFor,
-    type ReadingDepth,
-    type ReadingDepthSettings,
-} from '../../services/content/reading-depth';
-import type { CritiqueMode } from './content/critique/article-view-critique';
 import { ArticleClusterState } from './content/article-view-cluster';
 import { ArticleDuplicatesState } from './content/article-view-duplicates';
+import type { CritiqueMode } from './content/critique/article-view-critique';
+import { ArticleFind } from './reading/article-view-find';
+import { ArticleFocus } from './reading/article-view-focus';
 
 const OLDER_ARTICLE_THRESHOLD_MS = 31_536_000_000;
 
@@ -81,15 +75,7 @@ export abstract class ArticleViewBase extends HTMLElement {
     summaryLoading = false;
     summaryText: string | null = null;
     summaryError: string | null = null;
-    readingDepthSession: ReadingDepth | null = null;
-    readingDepthSettings: ReadingDepthSettings = loadReadingDepthSettings();
-    feedFolderById: Map<string, string | null> = new Map();
 
-    get readingDepth(): ReadingDepth {
-        if (this.readingDepthSession) return this.readingDepthSession;
-        const folderId = this.article ? (this.feedFolderById.get(this.article.feedId) ?? null) : null;
-        return readingDepthFor(this.readingDepthSettings, folderId);
-    }
     explainedTerm: string | null = null;
     termHits: GlossaryHit[] = [];
     termLoading = false;

@@ -1,8 +1,7 @@
-import { type ReadingDepth } from '../../../../services/content/reading-depth';
-import type { SnoozeWindow } from '../../../../services/reading/snooze';
-import type { ArticleFocus } from '../../reading/article-view-focus';
-import { type MenuAnchor } from '../../../menu-popover';
 import type { Article } from '../../../../packages/core/types';
+import type { SnoozeWindow } from '../../../../services/reading/snooze';
+import { type MenuAnchor } from '../../../menu-popover';
+import type { ArticleFocus } from '../../reading/article-view-focus';
 
 /**
  * State and handlers the toolbar builders read. The component passes itself
@@ -30,8 +29,6 @@ export interface ArticleViewToolbarHost {
     onReaderModeForFeed(): void;
     onSnooze(when: SnoozeWindow): void;
     focusMode: ArticleFocus;
-    readingDepth: ReadingDepth;
-    onReadingDepthChange(depth: ReadingDepth): void;
     summaryOpen: boolean;
     summaryLoading: boolean;
     onSummarize(): Promise<void>;

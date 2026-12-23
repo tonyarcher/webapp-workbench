@@ -1,13 +1,13 @@
 import { navigate } from '../../packages/core/router';
-import { boardsKey, libraryKey, queryClient, type LibraryData } from '../../packages/data/query';
+import type { Article, View } from '../../packages/core/types';
 import { addToBoard } from '../../packages/data/mutations';
+import { boardsKey, type LibraryData, libraryKey, queryClient } from '../../packages/data/query';
+import { switchBeatByIndex } from '../../services/beats/beats';
 import { buildCommands, type Command, type CommandContext } from '../../services/reading/commands';
 import { isModalOpen } from '../../services/reading/modal-guard';
-import { switchBeatByIndex } from '../../services/beats/beats';
 import { overlayShortcut } from '../../services/reading/shortcuts';
-import type { Article, View } from '../../packages/core/types';
-import type { ArticleView } from '../article-view/article-view';
 import type { ArticleList } from '../article-list/article-list';
+import type { ArticleView } from '../article-view/article-view';
 import type { AskView } from '../ask-view/ask-view';
 import type { BriefView } from '../brief-view/brief-view';
 
@@ -110,6 +110,15 @@ export function handleShellKeyDown(host: AppShellKeyboardHost, e: KeyboardEvent)
         host.openPalette();
         return;
     }
+    if (host.article && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
+        // Leave editable fields (and other views' inputs) to the browser.
+        if (shouldIgnoreKey()) return;
+        // Keep the browser's find out of it: the article has its own.
+        e.preventDefault();
+        const view = host.renderRoot.querySelector('article-view') as ArticleView | null;
+        view?.openFind();
+        return;
+    }
     const beatDigit = e.altKey && !e.metaKey && !e.ctrlKey ? /^Digit([0-9])$/.exec(e.code) : null;
     if (beatDigit?.[1] !== undefined && !shouldIgnoreKey()) {
         e.preventDefault();
@@ -117,6 +126,12 @@ export function handleShellKeyDown(host: AppShellKeyboardHost, e: KeyboardEvent)
         return;
     }
     if (host.article && e.key === 'Escape') {
+        // The open find bar takes Escape before the article closes.
+        const view = host.renderRoot.querySelector('article-view') as ArticleView | null;
+        if (view?.closeFind()) {
+            e.preventDefault();
+            return;
+        }
         host.closeArticle();
         return;
     }

@@ -1,7 +1,6 @@
 import type { Article } from '../../../packages/core/types';
+import { appendAll, el, iconButton } from './article-view-dom';
 import { actionIcon } from './article-view-icons';
-import { el, appendAll, iconButton } from './article-view-dom';
-import { buildDepthControl } from './toolbar/article-view-toolbar-depth';
 import type { ArticleViewToolbarHost } from './toolbar/article-view-toolbar-host';
 import { buildOpenOriginal, buildShareButtons } from './toolbar/article-view-toolbar-share';
 import { buildStateButtons } from './toolbar/article-view-toolbar-state';
@@ -38,7 +37,6 @@ export function buildToolbar(host: ArticleViewToolbarHost, a: Article, link: str
             onClick: () => void host.onSummarize(),
         }),
     );
-    toolbar.appendChild(buildDepthControl(host));
     toolbar.appendChild(
         iconButton(actionIcon('search'), {
             label: 'Find in article',

@@ -1,32 +1,30 @@
-import { safeHttpUrl } from '../../../services/feeds/parser';
-import { handleProgressScroll } from './article-view-progress';
+import type { Article } from '../../../packages/core/types';
 import { noteOriginal } from '../../../packages/data/mutations';
 import type { GlossaryHit } from '../../../services/discover/glossary';
-import type { Article } from '../../../packages/core/types';
-import { buildToolbar as buildToolbarNodes } from '../chrome/article-view-toolbar';
+import { safeHttpUrl } from '../../../services/feeds/parser';
 import {
-    buildTitle as buildTitleNodes,
-    buildMeta as buildMetaNodes,
-    buildKeyLines as buildKeyLinesNodes,
-} from '../content/article-view-content';
-import { onReadingDepthChangeAction, onShowFullBodyAction } from './article-view-reading-depth';
-import { type ReadingDepth } from '../../../services/content/reading-depth';
-import {
-    onStar as onStarAction,
+    enqueueListen as enqueueListenAction,
     onDerank as onDerankAction,
+    onStar as onStarAction,
     onToggleRead as onToggleReadAction,
     onToggleSaved as onToggleSavedAction,
-    enqueueListen as enqueueListenAction,
-    summarizeOpenArticle as summarizeOpenArticleAction,
     runCritique as runCritiqueAction,
+    summarizeOpenArticle as summarizeOpenArticleAction,
 } from '../chrome/article-view-actions';
+import { buildToolbar as buildToolbarNodes } from '../chrome/article-view-toolbar';
+import {
+    buildKeyLines as buildKeyLinesNodes,
+    buildMeta as buildMetaNodes,
+    buildTitle as buildTitleNodes,
+} from '../content/article-view-content';
+import { ArticleViewContentStage } from '../content/article-view-content-stage';
 import type { CritiqueMode } from '../content/critique/article-view-critique';
 import {
     explainTerm as explainTermAction,
-    saveTermHit as saveTermHitAction,
     onSelectionChange as onSelectionChangeAction,
+    saveTermHit as saveTermHitAction,
 } from './article-view-explain';
-import { ArticleViewContentStage } from '../content/article-view-content-stage';
+import { handleProgressScroll } from './article-view-progress';
 
 export abstract class ArticleViewReadingStage extends ArticleViewContentStage {
     onSavedArticlesChanged = () => {
@@ -42,6 +40,18 @@ export abstract class ArticleViewReadingStage extends ArticleViewContentStage {
     };
 
     toggleFind = (): void => this.find.toggle();
+
+    openFind = (): void => {
+        if (this.find.open) this.find.focusInput();
+        else this.find.toggle();
+    };
+
+    /** Closes an open find bar; false when nothing was open. */
+    closeFind = (): boolean => {
+        if (!this.find.open) return false;
+        this.find.close();
+        return true;
+    };
 
     keyboardStar = (): void => void this.onStar();
 
@@ -62,10 +72,6 @@ export abstract class ArticleViewReadingStage extends ArticleViewContentStage {
     onOpenTermSource = (articleId: string): void => this.openClusterMember(articleId);
 
     onSelectionChange = (): void => onSelectionChangeAction(this as never);
-
-    onReadingDepthChange = (depth: ReadingDepth): void => onReadingDepthChangeAction(this as never, depth);
-
-    onShowFullBody = (): void => onShowFullBodyAction(this as never);
 
     buildToolbar = (a: Article, link: string | undefined): Node[] => buildToolbarNodes(this as never, a, link);
 
