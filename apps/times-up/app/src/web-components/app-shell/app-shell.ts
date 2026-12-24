@@ -324,7 +324,13 @@ export class AppShell extends HTMLElement {
         this.article = article;
         this.resume = { view: JSON.stringify(this.route), id: article.id };
         this.syncArticleUrl(article.id);
-        void markOpenedRead(article, (id) => this.syncReadState(id, 1));
+        void markOpenedRead(article, (id) => {
+            this.syncReadState(id, 1);
+            // Lists, Interesting badges, and Today read the same event as
+            // bulk mark-read; without it a card opened from a video poster
+            // stays visually unread until the next reload.
+            window.dispatchEvent(new CustomEvent('article-read', { detail: { id, read: 1 } }));
+        });
     }
 
     private async resolveDeepLink(): Promise<void> {

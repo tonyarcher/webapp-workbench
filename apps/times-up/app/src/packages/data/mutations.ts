@@ -306,9 +306,9 @@ export async function markArticleRead(articleId: string): Promise<boolean> {
 }
 
 /**
- * Persist the read flag when a reader opens an article, without touching the
- * cached article pages or broadcasting `article-read`. The row stays visible in
- * the current unread-only list until the next refresh, as requested.
+ * Persist the read flag when a reader opens an article, without clearing cached
+ * article pages. The caller broadcasts `article-read` so open lists patch the
+ * row in place; the row stays visible until the next refresh.
  */
 export async function markArticleReadOnOpen(articleId: string): Promise<boolean> {
     try {
