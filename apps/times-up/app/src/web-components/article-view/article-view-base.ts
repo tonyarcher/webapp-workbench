@@ -130,6 +130,7 @@ export abstract class ArticleViewBase extends HTMLElement {
     sanitizedBody: { id: string; source: string | undefined; html: string } | null = null;
     protected root: ShadowRoot | null = null;
     protected styleEl: HTMLStyleElement | null = null;
+    protected pillStyleEl: HTMLStyleElement | null = null;
     protected feedFoldersMenu: FeedFoldersMenu | null = null;
     protected similarView: SimilarView | null = null;
     protected readonly find = new ArticleFind(this, () => this.paint());

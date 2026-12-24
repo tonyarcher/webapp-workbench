@@ -41,6 +41,7 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
             this.root = shadow;
             this.styleEl = style;
             ensureKeywordPillStyles(shadow);
+            this.pillStyleEl = shadow.querySelector('style[data-keyword-pill-styles]');
         }
         // This element is only created while an article is open, so
         // connectedCallback is exactly "the dialog opened". The host is the
@@ -87,6 +88,7 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
         if (!a) {
             root.replaceChildren(
                 ...(this.styleEl ? [this.styleEl] : []),
+                ...(this.pillStyleEl ? [this.pillStyleEl] : []),
                 ...(this.feedFoldersMenu ? [this.feedFoldersMenu] : []),
             );
             return;
@@ -167,6 +169,7 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
         const findFocused = this.find.focused;
         root.replaceChildren(
             ...(this.styleEl ? [this.styleEl] : []),
+            ...(this.pillStyleEl ? [this.pillStyleEl] : []),
             ...nodes,
             ...(this.feedFoldersMenu ? [this.feedFoldersMenu] : []),
         );

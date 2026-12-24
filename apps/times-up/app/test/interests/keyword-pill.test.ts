@@ -69,6 +69,7 @@ describe('keyword pill handles', () => {
         expect(pills.length).to.equal(CARD_KEYWORD_COUNT);
         const words = [...pills].map((pill) => pill.querySelector('span')?.textContent ?? '');
         expect(words.some((word) => /quantum|chips|grid|storage/i.test(word))).to.equal(true);
+        expect(words).not.to.include('according');
         expect(card.querySelectorAll('.card-keywords button.keyword-corner').length).to.equal(CARD_CORNER_COUNT);
     });
 });
