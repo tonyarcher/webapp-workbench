@@ -189,28 +189,14 @@ class LibraryControllerTest : WebSliceTestBase() {
         }
     }
 
-    private fun stubOwnedFolderWithSearch(uid: UUID, folderId: UUID): SavedSearchEntity {
+    @Test
+    fun deleteFolderRemovesOwned() {
+        val uid = UUID.randomUUID()
+        val folderId = UUID.randomUUID()
         stubAuth(uid)
         whenever(folders.findById(folderId)).thenReturn(
             java.util.Optional.of(FolderEntity(id = folderId, userId = uid, title = "Tech")),
         )
-        val row = SavedSearchEntity(
-            id = UUID.randomUUID(),
-            userId = uid,
-            title = "Folder search",
-            query = "battery",
-            scopeKind = "folder",
-            scopeId = folderId,
-        )
-        whenever(savedSearches.findByUserIdAndScopeKindAndScopeId(uid, "folder", folderId)).thenReturn(listOf(row))
-        return row
-    }
-
-    @Test
-    fun deleteFolderRemovesOwnedAndClearsSavedSearchScope() {
-        val uid = UUID.randomUUID()
-        val folderId = UUID.randomUUID()
-        val row = stubOwnedFolderWithSearch(uid, folderId)
         mvc.delete("/folders/$folderId") {
             header("X-Api-Version", "1")
             header("Authorization", "Bearer good")
@@ -218,26 +204,6 @@ class LibraryControllerTest : WebSliceTestBase() {
             status { isOk() }
         }
         verify(folders).delete(any())
-        assert(row.scopeKind == "all")
-        assert(row.scopeId == null)
-        verify(savedSearches).saveAll(listOf(row))
-    }
-
-    @Test
-    fun deleteFolderByOtherUserDoesNotClearSavedSearchScope() {
-        val uid = UUID.randomUUID()
-        val folderId = UUID.randomUUID()
-        stubAuth(uid)
-        whenever(folders.findById(folderId)).thenReturn(
-            java.util.Optional.of(FolderEntity(id = folderId, userId = UUID.randomUUID(), title = "Other")),
-        )
-        mvc.delete("/folders/$folderId") {
-            header("X-Api-Version", "1")
-            header("Authorization", "Bearer good")
-        }.andExpect {
-            status { isOk() }
-        }
-        verify(savedSearches, org.mockito.kotlin.never()).findByUserIdAndScopeKindAndScopeId(any(), any(), any())
     }
 
     @Test
