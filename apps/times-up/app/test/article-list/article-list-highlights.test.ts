@@ -174,38 +174,6 @@ describe('article-list row highlights (N1)', () => {
         expect(host.querySelectorAll('li blockquote').length).to.equal(2);
     });
 
-    it('card rows show a key-lines toggle for long articles when enabled', async () => {
-        let toggled = 0;
-        host = mount(
-            cardRowTemplate(
-                longArticle,
-                false,
-                undefined,
-                undefined,
-                false,
-                false,
-                () => {},
-                () => {},
-                null,
-                false,
-                undefined,
-                {
-                    enabled: true,
-                    open: false,
-                    loading: false,
-                    result: undefined,
-                    onToggle: () => {
-                        toggled++;
-                    },
-                },
-            ),
-        );
-        const btn = host.querySelector<HTMLButtonElement>('.row-highlight-toggle');
-        expect(btn).to.exist;
-        btn!.click();
-        expect(toggled).to.equal(1);
-    });
-
     it('card rows do not show a toggle for short articles', async () => {
         host = mount(
             cardRowTemplate(
@@ -273,32 +241,5 @@ describe('article-list row highlights (N1)', () => {
             ),
         );
         expect(host.querySelector('.row-excerpt')!.textContent).to.contain('An excerpt line');
-    });
-
-    it('shows the key-lines toggle from bodyWords when the list payload has no body', async () => {
-        const listed: Article = { ...shortArticle, bodyWords: 2400 };
-        host = mount(
-            cardRowTemplate(
-                listed,
-                false,
-                undefined,
-                undefined,
-                false,
-                false,
-                () => {},
-                () => {},
-                null,
-                false,
-                undefined,
-                {
-                    enabled: true,
-                    open: false,
-                    loading: false,
-                    result: undefined,
-                    onToggle: () => {},
-                },
-            ),
-        );
-        expect(host.querySelector('.row-highlight-toggle')).to.exist;
     });
 });

@@ -595,8 +595,8 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 14px 16px 16px;
+    gap: 12px;
+    padding: 18px 16px 16px;
     cursor: auto;
 }
 
@@ -622,8 +622,8 @@
 .grid-card-title {
     flex: 1;
     min-width: 0;
-    font-size: 20px;
-    line-height: 1.3;
+    font-size: 22px;
+    line-height: 1.25;
     font-weight: 700;
     color: inherit;
     text-decoration: none;

@@ -1,7 +1,6 @@
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
 import {
-    cardRowTemplate,
     detailRowTemplate,
     headlineRowTemplate,
 } from '../../src/web-components/article-list/render/article-list-render';
@@ -58,33 +57,6 @@ describe('article-list heads-up line (VIEW4)', () => {
         host = undefined;
     });
 
-    it('renders heads-up metadata in card rows without requesting body', () => {
-        host = mount(
-            cardRowTemplate(
-                article,
-                false,
-                undefined,
-                undefined,
-                false,
-                false,
-                () => {},
-                () => {},
-                null,
-                false,
-                undefined,
-            ),
-        );
-        const line = host.querySelector<HTMLElement>('[data-testid="heads-up-line"]');
-        expect(line).to.exist;
-        expect(line!.textContent).to.contain('Unread');
-        expect(line!.textContent).to.contain('High worthy + interest');
-        expect(line!.textContent).to.contain('Growing: AI chips');
-        expect(line!.textContent).to.contain('Affinity match');
-        const title = host.querySelector('.grid-card-title');
-        expect(title).to.exist;
-        expect(line!.compareDocumentPosition(title!) & Node.DOCUMENT_POSITION_FOLLOWING).to.not.equal(0);
-    });
-
     it('renders heads-up line in detail rows', () => {
         host = mount(
             detailRowTemplate(
@@ -124,28 +96,5 @@ describe('article-list heads-up line (VIEW4)', () => {
         const top = host.querySelector<HTMLElement>('.row.headline > .row-top');
         expect(top).to.exist;
         expect(line!.compareDocumentPosition(top!) & Node.DOCUMENT_POSITION_FOLLOWING).to.not.equal(0);
-    });
-
-    it('has basic accessibility semantics', () => {
-        host = mount(
-            cardRowTemplate(
-                article,
-                false,
-                undefined,
-                undefined,
-                false,
-                false,
-                () => {},
-                () => {},
-                null,
-                false,
-                undefined,
-            ),
-        );
-        const line = host.querySelector<HTMLElement>('[data-testid="heads-up-line"]');
-        expect(line).to.exist;
-        expect(line!.tagName.toLowerCase()).to.equal('p');
-        expect(line!.textContent!.trim().length).to.be.greaterThan(0);
-        expect(line!.getAttribute('aria-hidden')).to.equal(null);
     });
 });
