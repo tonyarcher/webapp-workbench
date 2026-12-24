@@ -622,9 +622,10 @@
 .grid-card .grid-card-title.title-open {
     flex: 1;
     min-width: 0;
-    font-size: 22px;
-    line-height: 1.25;
-    font-weight: 800;
+    font-size: 17px;
+    line-height: 1.3;
+    font-weight: 700;
+    letter-spacing: 0.01em;
     color: var(--accent);
     text-decoration: none;
     display: -webkit-box;
