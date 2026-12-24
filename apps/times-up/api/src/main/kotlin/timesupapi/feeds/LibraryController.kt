@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import timesupapi.boards.SavedSearchRepo
+import timesupapi.boards.clearDeletedScope
 import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
 import timesupapi.platform.isUuid
@@ -26,6 +28,7 @@ class LibraryController(
     private val user: IdentityUser,
     private val folders: FolderRepo,
     private val library: LibraryService,
+    private val savedSearches: SavedSearchRepo,
 ) {
     @GetMapping("/library/recent", headers = ["X-Api-Version=1"])
     fun recent(@RequestParam(defaultValue = "30") days: Int): FeedRecentListJson =
@@ -75,9 +78,14 @@ class LibraryController(
     }
 
     @DeleteMapping("/folders/{id}", headers = ["X-Api-Version=1"])
+    @Transactional
     fun deleteFolder(@PathVariable id: String): OkBody {
         if (!isUuid(id)) throw ApiException(HttpStatus.BAD_REQUEST, "invalid folder id")
-        folders.findById(UUID.fromString(id)).filter { it.userId == user.id }.ifPresent { folders.delete(it) }
+        val folderId = UUID.fromString(id)
+        folders.findById(folderId).filter { it.userId == user.id }.ifPresent {
+            folders.delete(it)
+            savedSearches.clearDeletedScope(user.id, "folder", folderId)
+        }
         return OkBody()
     }
 

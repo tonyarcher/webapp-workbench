@@ -26,7 +26,7 @@ class SavedSearchService(private val savedSearches: SavedSearchRepo, private val
         return articles.count(spec).toInt().coerceAtLeast(0)
     }
 
-    private fun scopeOf(row: SavedSearchEntity): ArticleScope = when (row.scopeKind) {
+    internal fun scopeOf(row: SavedSearchEntity): ArticleScope = when (row.scopeKind) {
         "feed" -> row.scopeId?.let { ArticleScope.Feed(it) } ?: ArticleScope.All
         "folder" -> row.scopeId?.let { ArticleScope.Folder(it) } ?: ArticleScope.All
         else -> ArticleScope.All

@@ -10,6 +10,8 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import timesupapi.articles.ArticlePickRepo
 import timesupapi.articles.ArticleStateRepo
+import timesupapi.boards.SavedSearchEntity
+import timesupapi.boards.SavedSearchRepo
 import timesupapi.feeds.FeedEntity
 import timesupapi.feeds.FeedRepo
 import timesupapi.ingest.IngestSync
@@ -35,6 +37,7 @@ class ApprovalServiceTest {
     private val states: ArticleStateRepo = mock()
     private val bodies: ArticleBodyRepo = mock()
     private val bodyObjects: BodyObjectClient = mock()
+    private val savedSearches: SavedSearchRepo = mock()
     private val userId = UUID.randomUUID()
     private val sourceId = UUID.randomUUID()
     private val feedId = UUID.randomUUID()
@@ -51,6 +54,7 @@ class ApprovalServiceTest {
         states,
         bodies,
         bodyObjects,
+        savedSearches,
     ).also { it.clock = Clock.fixed(now, ZoneOffset.UTC) }
 
     @Test
@@ -97,11 +101,16 @@ class ApprovalServiceTest {
         whenever(states.countByArticleIdIn(listOf("a1"))).thenReturn(0)
         whenever(bodies.findStorageKeysByArticleIds(listOf("a1"))).thenReturn(listOf("body-key"))
         whenever(bodies.countByStorageKey("body-key")).thenReturn(0)
+        val row = SavedSearchEntity(id = UUID.randomUUID(), userId = userId, scopeKind = "feed", scopeId = feedId)
+        whenever(savedSearches.findByScopeKindAndScopeId("feed", feedId)).thenReturn(listOf(row))
 
         assertTrue(service().undo(userId, approvalId))
 
         verify(sources).unlinkFeed(userId, sourceId, feedId)
         verify(feeds).deleteById(feedId)
+        verify(savedSearches).saveAll(listOf(row))
+        assertEquals("all", row.scopeKind)
+        assertEquals(null, row.scopeId)
         verify(bodyObjects).delete("body-key")
     }
 

@@ -6,6 +6,8 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
+import timesupapi.boards.SavedSearchRepo
+import timesupapi.boards.clearDeletedScope
 import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
 import timesupapi.platform.isUuid
@@ -18,6 +20,7 @@ class FeedDeleteController(
     private val feeds: FeedRepo,
     private val subs: SubscriptionRepo,
     private val membershipService: MembershipService,
+    private val savedSearches: SavedSearchRepo,
 ) {
     @DeleteMapping("/feeds", headers = ["X-Api-Version=1"])
     @Transactional
@@ -47,7 +50,10 @@ class FeedDeleteController(
         subs.deleteByUserIdAndFeedId(user.id, feedId)
         membershipService.removeOwnMemberships(user.id, feedId)
         if (subs.countByFeedId(feedId) == 0L) {
+            savedSearches.clearDeletedScope("feed", feedId)
             feeds.findById(feedId).ifPresent { feeds.delete(it) }
+        } else {
+            savedSearches.clearDeletedScope(user.id, "feed", feedId)
         }
     }
 }

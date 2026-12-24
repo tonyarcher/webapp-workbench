@@ -55,16 +55,19 @@ fun mergeViewSettings(existing: Map<String, Any?>, patch: Map<String, Any?>): Mu
  */
 fun validateViewSettings(settings: Map<String, Any?>) {
     for ((field, value) in settings) {
-        if (value == null) continue
-        when (field) {
-            "listView" -> requireOneOf(field, value, LIST_VIEWS)
-            "density" -> requireOneOf(field, value, DENSITIES)
-            "sort" -> requireOneOf(field, value, SORTS)
-            "pageSize" -> requireInt(field, value, 1, MAX_PAGE_SIZE)
-            "maxCardCols" -> requireInt(field, value, MIN_CARD_COLS, MAX_CARD_COLS)
-            in BOOLEAN_FIELDS -> if (value !is Boolean) throw invalid(field)
-            else -> Unit
-        }
+        if (value != null) validateViewSetting(field, value)
+    }
+}
+
+private fun validateViewSetting(field: String, value: Any?) {
+    when (field) {
+        "listView" -> requireOneOf(field, value, LIST_VIEWS)
+        "density" -> requireOneOf(field, value, DENSITIES)
+        "sort" -> requireOneOf(field, value, SORTS)
+        "pageSize" -> requireInt(field, value, 1, MAX_PAGE_SIZE)
+        "maxCardCols" -> requireInt(field, value, MIN_CARD_COLS, MAX_CARD_COLS)
+        in BOOLEAN_FIELDS -> if (value !is Boolean) throw invalid(field)
+        else -> Unit
     }
 }
 

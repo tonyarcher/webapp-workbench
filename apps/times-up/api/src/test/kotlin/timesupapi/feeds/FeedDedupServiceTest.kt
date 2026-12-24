@@ -16,6 +16,8 @@ import timesupapi.articles.ArticleStateId
 import timesupapi.articles.ArticleStateRepo
 import timesupapi.boards.BoardEntryRepo
 import timesupapi.boards.SavedArticleRepo
+import timesupapi.boards.SavedSearchEntity
+import timesupapi.boards.SavedSearchRepo
 import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
 import timesupapi.storage.ArticleBodyRepo
@@ -35,6 +37,7 @@ class FeedDedupServiceTest {
     private val savedArticles: SavedArticleRepo = mock()
     private val boardEntries: BoardEntryRepo = mock()
     private val pendingStates: PendingStateRepo = mock()
+    private val savedSearches: SavedSearchRepo = mock()
     private val service =
         FeedDedupService(
             user,
@@ -48,6 +51,7 @@ class FeedDedupServiceTest {
             savedArticles,
             boardEntries,
             pendingStates,
+            savedSearches,
         )
     private val uid = UUID.randomUUID()
 
@@ -116,6 +120,46 @@ class FeedDedupServiceTest {
         verify(states).save(any<ArticleStateEntity>())
         verify(states).deleteAllInBatch(any<List<ArticleStateEntity>>())
         verify(subs).deleteByUserIdAndFeedId(uid, dup)
+    }
+
+    @Test
+    fun mergeClearsSavedSearchScopeForRemovedDuplicate() {
+        val survivor = UUID.randomUUID()
+        val dup = UUID.randomUUID()
+        val folderId = UUID.randomUUID()
+        val ownRow = SavedSearchEntity(id = UUID.randomUUID(), userId = uid, scopeKind = "feed", scopeId = dup)
+        val otherRow = SavedSearchEntity(
+            id = UUID.randomUUID(),
+            userId = UUID.randomUUID(),
+            scopeKind = "feed",
+            scopeId = dup,
+        )
+        stubMergeHappyPath(survivor, dup, folderId)
+        whenever(savedSearches.findByScopeKindAndScopeId("feed", dup)).thenReturn(listOf(ownRow, otherRow))
+
+        service.merge(FeedMergeBody(survivor.toString(), listOf(dup.toString())))
+
+        assertEquals(listOf("all", "all"), listOf(ownRow.scopeKind, otherRow.scopeKind))
+        assertEquals(listOf(null, null), listOf(ownRow.scopeId, otherRow.scopeId))
+        verify(savedSearches).saveAll(listOf(ownRow, otherRow))
+    }
+
+    @Test
+    fun mergeClearsOnlyUsersScopeWhenDuplicateFeedStillHasSubscribers() {
+        val survivor = UUID.randomUUID()
+        val dup = UUID.randomUUID()
+        val folderId = UUID.randomUUID()
+        val row = SavedSearchEntity(id = UUID.randomUUID(), userId = uid, scopeKind = "feed", scopeId = dup)
+        stubMergeHappyPath(survivor, dup, folderId)
+        whenever(subs.countByFeedId(dup)).thenReturn(1L)
+        whenever(savedSearches.findByUserIdAndScopeKindAndScopeId(uid, "feed", dup)).thenReturn(listOf(row))
+
+        service.merge(FeedMergeBody(survivor.toString(), listOf(dup.toString())))
+
+        assertEquals("all", row.scopeKind)
+        assertEquals(null, row.scopeId)
+        verify(savedSearches).saveAll(listOf(row))
+        verify(savedSearches, org.mockito.kotlin.never()).findByScopeKindAndScopeId(any(), any())
     }
 
     private fun stubMergeHappyPath(survivor: UUID, dup: UUID, folderId: UUID) {

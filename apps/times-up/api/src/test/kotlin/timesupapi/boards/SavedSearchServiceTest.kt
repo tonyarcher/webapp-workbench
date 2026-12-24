@@ -7,6 +7,8 @@ import org.mockito.kotlin.whenever
 import org.springframework.data.jpa.domain.Specification
 import timesupapi.articles.ArticleEntity
 import timesupapi.articles.ArticleRepo
+import timesupapi.articles.ArticleScope
+import timesupapi.platform.toJson
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -69,6 +71,26 @@ class SavedSearchServiceTest {
             ),
         )
         assertEquals(2, service.unreadMap(uid).size)
+    }
+
+    @Test
+    fun clearedScopeCountsAndListsAsAll() {
+        val row = SavedSearchEntity(
+            id = UUID.randomUUID(),
+            userId = uid,
+            title = "Folder search",
+            query = "battery",
+            scopeKind = "folder",
+            scopeId = UUID.randomUUID(),
+        )
+        whenever(savedSearches.findByUserIdAndScopeKindAndScopeId(uid, "folder", row.scopeId!!)).thenReturn(listOf(row))
+        savedSearches.clearDeletedScope(uid, "folder", row.scopeId!!)
+        assertEquals(ArticleScope.All, service.scopeOf(row))
+        stubRows(row, count = 4L)
+        assertEquals(4, service.unreadMap(uid)[row.id.toString()])
+        val json = row.toJson()
+        assertEquals("all", json.scopeKind)
+        assertEquals(null, json.scopeId)
     }
 
     @Test

@@ -20,6 +20,7 @@ import timesupapi.boards.BoardEntryEntity
 import timesupapi.boards.BoardEntryRepo
 import timesupapi.boards.SavedArticleEntity
 import timesupapi.boards.SavedArticleRepo
+import timesupapi.boards.SavedSearchRepo
 import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
 import timesupapi.storage.ArticleBodyEntity
@@ -42,7 +43,7 @@ class FeedDedupServiceBranchTest {
     private val pendingStates: PendingStateRepo = mock()
     private val service = FeedDedupService(
         user, feeds, subs, folders, memberships,
-        articles, states, bodies, savedArticles, boardEntries, pendingStates,
+        articles, states, bodies, savedArticles, boardEntries, pendingStates, mock<SavedSearchRepo>(),
     )
     private val uid = UUID.randomUUID()
 

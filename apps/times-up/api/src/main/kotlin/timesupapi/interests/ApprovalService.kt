@@ -7,6 +7,8 @@ import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import timesupapi.articles.ArticlePickRepo
 import timesupapi.articles.ArticleStateRepo
+import timesupapi.boards.SavedSearchRepo
+import timesupapi.boards.clearDeletedScope
 import timesupapi.feeds.FeedEntity
 import timesupapi.feeds.FeedRepo
 import timesupapi.ingest.IngestSync
@@ -102,6 +104,7 @@ class ApprovalService(
     private val states: ArticleStateRepo,
     private val bodies: ArticleBodyRepo,
     private val bodyObjects: BodyObjectClient,
+    private val savedSearches: SavedSearchRepo,
 ) {
     internal var clock: Clock = Clock.systemUTC()
 
@@ -147,6 +150,7 @@ class ApprovalService(
         }
         val storageKeys = bodies.findStorageKeysByArticleIds(articleIds).filterNotNull().distinct()
         sources.unlinkFeed(userId, approval.sourceId, approval.feedId)
+        savedSearches.clearDeletedScope("feed", approval.feedId)
         feeds.deleteById(approval.feedId)
         scheduleBodyCleanup(storageKeys, bodies, bodyObjects)
         approval.undoneAt = clock.instant()

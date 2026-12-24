@@ -10,6 +10,8 @@ import timesupapi.articles.ArticleStateId
 import timesupapi.articles.ArticleStateRepo
 import timesupapi.boards.BoardEntryRepo
 import timesupapi.boards.SavedArticleRepo
+import timesupapi.boards.SavedSearchRepo
+import timesupapi.boards.clearDeletedScope
 import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
 import timesupapi.platform.isUuid
@@ -34,6 +36,7 @@ class FeedDedupService(
     private val savedArticles: SavedArticleRepo,
     private val boardEntries: BoardEntryRepo,
     private val pendingStates: PendingStateRepo,
+    private val savedSearches: SavedSearchRepo,
 ) {
     fun detect(): FeedDuplicatesJson {
         val feedIds = subs.findFeedIdsByUserId(user.id)
@@ -65,7 +68,12 @@ class FeedDedupService(
                 pendingStates.save(row)
             }
             subs.deleteByUserIdAndFeedId(user.id, dupId)
-            if (subs.countByFeedId(dupId) == 0L) feeds.findById(dupId).ifPresent { feeds.delete(it) }
+            if (subs.countByFeedId(dupId) == 0L) {
+                savedSearches.clearDeletedScope("feed", dupId)
+                feeds.findById(dupId).ifPresent { feeds.delete(it) }
+            } else {
+                savedSearches.clearDeletedScope(user.id, "feed", dupId)
+            }
             merged += dupId.toString()
         }
         return FeedMergeJson(survivorId.toString(), merged, movedFolders, remappedStates)

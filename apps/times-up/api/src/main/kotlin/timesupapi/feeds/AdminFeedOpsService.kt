@@ -4,6 +4,8 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import timesupapi.boards.SavedSearchRepo
+import timesupapi.boards.clearDeletedScope
 import timesupapi.platform.ApiException
 import timesupapi.policy.AuditService
 import timesupapi.poller.FeedPoller
@@ -62,6 +64,7 @@ class AdminFeedOpsService(
     private val poller: FeedPoller,
     private val audit: AuditService,
     private val memberships: MembershipService,
+    private val savedSearches: SavedSearchRepo,
 ) {
     internal var clock: Clock = Clock.systemUTC()
 
@@ -157,6 +160,7 @@ class AdminFeedOpsService(
         for (feedId in found) {
             subs.findByFeedId(feedId).forEach { sub -> memberships.removeOwnMemberships(sub.userId, feedId) }
             subs.deleteByFeedId(feedId)
+            savedSearches.clearDeletedScope("feed", feedId)
             feeds.findById(feedId).ifPresent { feeds.delete(it) }
         }
         audit.record(userId, "admin.feeds.bulkRemove", "feeds=${found.size}")

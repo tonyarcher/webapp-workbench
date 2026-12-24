@@ -13,6 +13,8 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.data.domain.Pageable
+import timesupapi.boards.SavedSearchEntity
+import timesupapi.boards.SavedSearchRepo
 import timesupapi.platform.ApiException
 import timesupapi.policy.AuditService
 import timesupapi.poller.FeedPoller
@@ -39,7 +41,8 @@ class AdminFeedOpsServiceTest {
     lateinit var audit: AuditService
 
     private val poller: FeedPoller = mock()
-    private val service by lazy { AdminFeedOpsService(feeds, syncRows, subs, poller, audit, mock()) }
+    private val savedSearches: SavedSearchRepo = mock()
+    private val service by lazy { AdminFeedOpsService(feeds, syncRows, subs, poller, audit, mock(), savedSearches) }
     private val userId = UUID.randomUUID()
     private val feedId: UUID = UUID.randomUUID()
 
@@ -268,20 +271,27 @@ class AdminFeedOpsServiceTest {
         assertFailsWith<ApiException> { service.skipMoved(userId, feedId) }
     }
 
+    private fun stubBulkRemove(first: FeedEntity, other: UUID, second: FeedEntity, row: SavedSearchEntity) {
+        whenever(feeds.findAllById(any<List<UUID>>())).thenReturn(listOf(first, second))
+        whenever(subs.countByFeedId(feedId)).thenReturn(1L)
+        whenever(subs.countByFeedId(other)).thenReturn(1L)
+        whenever(feeds.articleCounts(any())).thenReturn(emptyList())
+        whenever(subs.findByFeedId(feedId)).thenReturn(listOf(SubscriptionEntity(userId = userId, feedId = feedId)))
+        whenever(subs.findByFeedId(other)).thenReturn(emptyList())
+        whenever(feeds.findById(feedId)).thenReturn(Optional.of(first))
+        whenever(feeds.findById(other)).thenReturn(Optional.of(second))
+        whenever(savedSearches.findByScopeKindAndScopeId("feed", feedId)).thenReturn(listOf(row))
+        whenever(savedSearches.findByScopeKindAndScopeId("feed", other)).thenReturn(emptyList())
+    }
+
     @Test
     fun bulkRemoveApplyDeletesMembershipsSubsAndFeed() {
         val other = UUID.randomUUID()
         val first = feed()
         val second = FeedEntity(id = other, xmlUrl = "https://b.example/x", title = "B")
-        whenever(feeds.findAllById(any<List<UUID>>())).thenReturn(listOf(first, second))
-        whenever(subs.countByFeedId(feedId)).thenReturn(1L)
-        whenever(subs.countByFeedId(other)).thenReturn(1L)
-        whenever(feeds.articleCounts(any())).thenReturn(emptyList())
-        val sub = SubscriptionEntity(userId = userId, feedId = feedId)
-        whenever(subs.findByFeedId(feedId)).thenReturn(listOf(sub))
-        whenever(subs.findByFeedId(other)).thenReturn(emptyList())
-        whenever(feeds.findById(feedId)).thenReturn(Optional.of(first))
-        whenever(feeds.findById(other)).thenReturn(Optional.of(second))
+        val row =
+            SavedSearchEntity(id = UUID.randomUUID(), userId = UUID.randomUUID(), scopeKind = "feed", scopeId = feedId)
+        stubBulkRemove(first, other, second, row)
         val preview = service.previewBulkRemove(listOf(feedId, other))
 
         service.applyBulkRemove(userId, listOf(feedId, other), preview.confirmToken)
@@ -289,6 +299,9 @@ class AdminFeedOpsServiceTest {
         verify(subs).deleteByFeedId(feedId)
         verify(feeds).delete(first)
         verify(feeds).delete(second)
+        verify(savedSearches).saveAll(listOf(row))
+        assertEquals("all", row.scopeKind)
+        assertEquals(null, row.scopeId)
         verify(audit).record(eq(userId), eq("admin.feeds.bulkRemove"), eq("feeds=2"))
     }
 
