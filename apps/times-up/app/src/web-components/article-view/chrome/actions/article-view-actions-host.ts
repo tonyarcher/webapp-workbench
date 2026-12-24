@@ -36,6 +36,7 @@ export interface ArticleViewActionsHost {
     highlightBarOpen: boolean;
     provenance: ArticleProvenance | null;
     provenanceLoading: boolean;
+    provenanceOpen: boolean;
     sourceInfo: SourceInfoResult | null;
     companionOpen: boolean;
     companionLoading: boolean;

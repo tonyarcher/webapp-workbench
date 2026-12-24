@@ -1,10 +1,6 @@
 import { refreshArticleNote as refreshArticleNoteAction } from './article-view-notes';
 import { loadArticleHighlights as loadArticleHighlightsAction } from './article-view-highlights';
-import {
-    refreshKeyLines as refreshKeyLinesAction,
-    refreshProvenanceAction,
-    resetArticleTransientState as resetArticleTransientStateAction,
-} from '../chrome/article-view-actions';
+import { resetArticleTransientState as resetArticleTransientStateAction } from '../chrome/article-view-actions';
 import {
     beginArticleProgress,
     flushProgressOnSwitch,
@@ -84,13 +80,7 @@ export function onArticleChanged(articleView: ArticleView): void {
         const current = host.article;
         const snapshot = current !== null && isSnapshotArticle(current);
         const serverBacked = current !== null && !snapshot;
-        if ((serverBacked || snapshot) && current && host.highlightsOn) {
-            void refreshKeyLinesAction(host as never);
-        } else if (current && !current.content) {
-            void host.ensureRichContent(current);
-        }
         if (serverBacked) {
-            void refreshProvenanceAction(host as never);
             void refreshCluster(host);
             void host.refreshSavedState();
             void refreshArticleNoteAction(host as never);

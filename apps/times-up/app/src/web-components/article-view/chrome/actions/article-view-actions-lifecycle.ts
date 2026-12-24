@@ -30,6 +30,8 @@ export function resetArticleTransientState(host: ArticleViewActionsHost): void {
     host.summaryError = null;
     resetTermState(host as never);
     host.provenanceLoading = false;
+    host.provenanceOpen = false;
+    host.highlightsOn = false;
     host.evidencePickerFor = null;
     host.evidenceBoards = [];
     resetArticleNoteState(host as never);

@@ -12,7 +12,9 @@ import { el } from '../chrome/article-view-dom';
 export interface ProvenanceHost {
     provenance: ArticleProvenance | null;
     provenanceLoading: boolean;
+    provenanceOpen: boolean;
     sourceInfo: SourceInfoResult | null;
+    onToggleProvenance(): void;
     /** Evidence id whose board picker is open, if any. */
     evidencePickerFor: string | null;
     evidenceBoards: Board[];
@@ -23,19 +25,26 @@ export interface ProvenanceHost {
 
 /** Evidence section for the article panel. All text comes from the API as verbatim slices. */
 export function buildProvenance(host: ProvenanceHost): Node[] {
-    const data = host.provenance;
-    if (!data) {
-        return host.provenanceLoading ? [el('div', 'skl skl-short')] : [];
-    }
     const section = el('section', 'provenance');
     section.setAttribute('aria-label', 'Evidence');
-
     const head = el('div', 'provenance-head');
     head.appendChild(el('h2', undefined, 'Evidence'));
+    const toggle = el('button', 'btn provenance-toggle', host.provenanceOpen ? 'Hide' : 'Run evidence');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', String(host.provenanceOpen));
+    toggle.addEventListener('click', host.onToggleProvenance);
+    head.appendChild(toggle);
+    section.appendChild(head);
+    if (!host.provenanceOpen) return [section];
+    if (host.provenanceLoading) {
+        section.appendChild(el('div', 'skl skl-short'));
+        return [section];
+    }
+    const data = host.provenance;
+    if (!data) return [section];
     const copy = el('button', 'provenance-copy', 'Copy markdown');
     copy.addEventListener('click', host.onCopyProvenance);
-    head.appendChild(copy);
-    section.appendChild(head);
+    section.appendChild(copy);
 
     const origin = data.source.sourceKind ?? data.source.connectorId;
     section.appendChild(el('p', 'provenance-source', `${data.source.feedTitle}${origin ? ` · ${origin}` : ''}`));

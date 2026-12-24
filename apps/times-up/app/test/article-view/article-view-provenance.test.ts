@@ -48,9 +48,11 @@ describe('article-view provenance pinning', () => {
         return {
             provenance: provenance(),
             provenanceLoading: false,
+            provenanceOpen: true,
             sourceInfo: null,
             evidencePickerFor: null,
             evidenceBoards: [],
+            onToggleProvenance: () => {},
             onCopyProvenance: () => {},
             onToggleEvidencePicker: (item) => toggled.push(item),
             onPinEvidence: (board, item) => pinned.push({ board, item }),
@@ -59,6 +61,28 @@ describe('article-view provenance pinning', () => {
             ...overrides,
         };
     }
+
+    it('starts collapsed and expands only when clicked', () => {
+        let toggles = 0;
+        const wrap = render(
+            stubHost({
+                provenanceOpen: false,
+                onToggleProvenance: () => {
+                    toggles++;
+                },
+            }),
+        );
+        const text = wrap.textContent || '';
+        expect(text).to.contain('Evidence');
+        expect(text).not.to.contain('A verbatim quote.');
+        const button = wrap.querySelector<HTMLButtonElement>('button.provenance-toggle');
+        expect(button).not.to.equal(null);
+        expect(button!.textContent).to.contain('Run evidence');
+        expect(button!.getAttribute('aria-expanded')).to.equal('false');
+        button!.click();
+        expect(toggles).to.equal(1);
+        wrap.remove();
+    });
 
     it('renders source bookkeeping when present', () => {
         const wrap = render(

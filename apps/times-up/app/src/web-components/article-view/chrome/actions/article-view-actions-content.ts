@@ -20,7 +20,7 @@ export async function refreshKeyLines(host: ArticleViewActionsHost): Promise<voi
         return;
     }
     const result = await loadRowHighlights(current.id);
-    if (host.article?.id !== a.id) return;
+    if (host.article?.id !== a.id || !host.highlightsOn) return;
     host.keyLines = result;
     host.keyLinesLoading = false;
     host.paint();

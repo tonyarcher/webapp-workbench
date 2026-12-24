@@ -1,7 +1,6 @@
 import type { Article, ArticleHighlight, AskResult, Board, RowHighlight } from '../../packages/core/types';
 import type { SourceInfoResult } from '../../services/api';
 import type { ArticleProvenance } from '../../services/api/articles/api-provenance';
-import { areHighlightsEnabled } from '../../services/content/highlights';
 import type { GlossaryHit } from '../../services/discover/glossary';
 import type { ArticleKeyword } from '../../services/discover/keywords';
 import type { HighlightAnchor } from '../../services/highlights/highlight-anchor';
@@ -55,9 +54,10 @@ export abstract class ArticleViewBase extends HTMLElement {
     /** Decision-model-selected key lines for the open article. */
     keyLines: RowHighlight | null = null;
     keyLinesLoading = false;
-    /** Extractive evidence for the open article; loaded on article change. */
+    /** Extractive evidence for the open article; loaded only on expand. */
     provenance: ArticleProvenance | null = null;
     provenanceLoading = false;
+    provenanceOpen = false;
     /** Connector bookkeeping for the open article's feed (source-info). */
     sourceInfo: SourceInfoResult | null = null;
     companionOpen = false;
@@ -102,7 +102,7 @@ export abstract class ArticleViewBase extends HTMLElement {
         openMember: (id) => this.openClusterMember(id),
     });
     bodyLoading = false;
-    highlightsOn = areHighlightsEnabled();
+    highlightsOn = false;
     /** C5 reader highlights for the open article, re-anchored on paint. */
     articleHighlights: ArticleHighlight[] = [];
     activeHighlightId: string | null = null;

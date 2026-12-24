@@ -12,6 +12,7 @@ import type { ArticleViewActionsHost } from './article-view-actions-host';
 export async function refreshProvenanceAction(host: ArticleViewActionsHost): Promise<void> {
     const id = host.article?.id;
     if (!id) return;
+    host.provenanceOpen = true;
     host.provenanceLoading = true;
     host.sourceInfo = null;
     host.paint();
@@ -28,6 +29,15 @@ export async function refreshProvenanceAction(host: ArticleViewActionsHost): Pro
             host.provenanceLoading = false;
             host.paint();
         }
+    }
+}
+
+export function toggleProvenanceAction(host: ArticleViewActionsHost): void {
+    host.provenanceOpen = !host.provenanceOpen;
+    if (host.provenanceOpen && !host.provenance && !host.provenanceLoading) {
+        void refreshProvenanceAction(host);
+    } else {
+        host.paint();
     }
 }
 

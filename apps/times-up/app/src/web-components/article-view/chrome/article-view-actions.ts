@@ -16,6 +16,7 @@ export {
     refreshProvenanceAction,
     toggleCompanionAction,
     toggleEvidencePicker,
+    toggleProvenanceAction,
 } from './actions/article-view-actions-provenance';
 export { emitClose, resetArticleTransientState } from './actions/article-view-actions-lifecycle';
 export { summarizeOpenArticle } from './actions/article-view-actions-summary';

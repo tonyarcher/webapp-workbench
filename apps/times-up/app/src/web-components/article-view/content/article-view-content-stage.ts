@@ -8,6 +8,7 @@ import type { MenuAnchor } from '../../menu-popover';
 import {
     emitClose as emitCloseAction,
     toggleEvidencePicker as toggleEvidencePickerAction,
+    toggleProvenanceAction,
     pinEvidenceToBoard as pinEvidenceToBoardAction,
     copyProvenance as copyProvenanceAction,
 } from '../chrome/article-view-actions';
@@ -64,6 +65,8 @@ export abstract class ArticleViewContentStage extends ArticleViewBase {
         this.feedFoldersMenu.anchor = anchor;
         this.feedFoldersMenu.open = true;
     }
+
+    onToggleProvenance = (): void => toggleProvenanceAction(this as never);
 
     onToggleEvidencePicker = (item: EvidenceItem): void => toggleEvidencePickerAction(this as never, item);
 
