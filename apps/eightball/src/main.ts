@@ -1,5 +1,6 @@
 import './web-components/app-shell/app-shell';
 import './styles/global.css';
+import './styles/accents.css';
 import { completeMastodonCallback, syncSettingsFromCompanion } from './mutations';
 import { applyTheme, parseAppConfig, setAppConfig } from './services/workbench/config';
 import { loadSettings } from './db/settings';
