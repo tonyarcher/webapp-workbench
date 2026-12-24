@@ -4,8 +4,20 @@
     position: relative;
     height: 100%;
     background: var(--panel-bg);
+    color: var(--text);
+    font-family: var(--font-family);
+    font-size: 14px;
     overflow-y: auto;
     box-sizing: border-box;
+}
+
+button {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
 }
 
 .read-progress {
@@ -921,6 +933,7 @@ h1 a:hover {
 }
 .meta-author-link {
     font: inherit;
+    color: var(--text-muted);
     background: none;
     border: none;
     cursor: pointer;
@@ -944,7 +957,22 @@ h1 a:hover {
     margin: 0;
 }
 .companion-toggle {
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel-bg);
+    color: var(--text);
     cursor: pointer;
+}
+
+.companion-toggle:hover {
+    background: var(--hover);
+}
+
+.companion-toggle:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
 }
 .companion-list {
     list-style: none;
@@ -958,7 +986,12 @@ h1 a:hover {
 .companion-open {
     font-weight: 700;
     text-align: left;
+    color: var(--accent);
     cursor: pointer;
+}
+
+.companion-open:hover {
+    text-decoration: underline;
 }
 .companion-badge {
     display: inline-block;
