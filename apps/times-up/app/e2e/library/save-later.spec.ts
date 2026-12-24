@@ -110,11 +110,11 @@ test('the card image saves the article and active stars are gold', async ({ page
     const starColor = await dialog
         .getByRole('button', { name: 'Unstar', exact: true })
         .evaluate((node) => getComputedStyle(node).color);
-    expect(starColor).toBe('rgb(245, 158, 11)');
+    expect(starColor).toBe('rgb(180, 83, 9)');
     await dialog.getByRole('button', { name: 'Back', exact: true }).click();
     const cardStar = page.locator('.card-action.star[aria-pressed="true"]');
     await expect(cardStar).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await expect(cardStar).toHaveCSS('color', 'rgb(245, 158, 11)');
+    await expect(cardStar).toHaveCSS('color', 'rgb(180, 83, 9)');
     await expect(page.locator('.card-action.star[aria-pressed="false"]').first()).toHaveCSS(
         'background-color',
         'rgb(255, 255, 255)',
