@@ -12,6 +12,8 @@ class ViewSettingsSupportTest {
     @Test
     fun parsesViewKeys() {
         assertEquals(ViewKey("all", ""), parseViewKey("all"))
+        assertEquals(ViewKey("default", ""), parseViewKey("default"))
+        assertEquals("default", storageKeyOf("default", ""))
         assertEquals(ViewKey("folder", folder.toString()), parseViewKey("folder:" + folder.toString().uppercase()))
         assertEquals(ViewKey("saved-search", folder.toString()), parseViewKey("saved-search:" + folder))
         assertFailsWith<ApiException> { parseViewKey("folder:nope") }

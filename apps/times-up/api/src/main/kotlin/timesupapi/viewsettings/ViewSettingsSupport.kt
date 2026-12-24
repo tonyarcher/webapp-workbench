@@ -9,6 +9,7 @@ private const val MAX_PAGE_SIZE = 1000
 private const val MIN_CARD_COLS = 2
 private const val MAX_CARD_COLS = 6
 const val ALL_VIEW_KIND = "all"
+const val DEFAULT_VIEW_KIND = "default"
 
 private val UUID_KINDS = setOf("folder", "feed", "interesting", "saved-search")
 private val LIST_VIEWS = setOf("detailed", "headline", "cards", "slideshow")
@@ -16,14 +17,15 @@ private val DENSITIES = setOf("comfortable", "compact")
 private val SORTS = setOf("hot", "newest", "oldest", "need")
 private val BOOLEAN_FIELDS = setOf("unreadOnly", "hideRead", "markOnScroll", "priorityOnly")
 
-/** A parsed view key: "folder:<uuid>", "feed:<uuid>", "interesting:<uuid>", "saved-search:<id>", or "all". */
+/** A parsed view key: "folder:<uuid>", "feed:<uuid>", "interesting:<uuid>", "saved-search:<id>", "all", or "default". */
 data class ViewKey(val kind: String, val id: String) {
     val storageKey: String
-        get() = if (kind == ALL_VIEW_KIND) ALL_VIEW_KIND else "$kind:$id"
+        get() = if (kind == ALL_VIEW_KIND || kind == DEFAULT_VIEW_KIND) kind else "$kind:$id"
 }
 
 fun parseViewKey(raw: String): ViewKey {
     if (raw == ALL_VIEW_KIND) return ViewKey(ALL_VIEW_KIND, "")
+    if (raw == DEFAULT_VIEW_KIND) return ViewKey(DEFAULT_VIEW_KIND, "")
     val kind = raw.substringBefore(':', "")
     val value = raw.substringAfter(':', "")
     if (kind in UUID_KINDS) {
@@ -35,7 +37,8 @@ fun parseViewKey(raw: String): ViewKey {
     throw ApiException(HttpStatus.BAD_REQUEST, "invalid view key")
 }
 
-fun storageKeyOf(kind: String, id: String): String = if (kind == ALL_VIEW_KIND) ALL_VIEW_KIND else "$kind:$id"
+fun storageKeyOf(kind: String, id: String): String =
+    if (kind == ALL_VIEW_KIND || kind == DEFAULT_VIEW_KIND) kind else "$kind:$id"
 
 /** JSON merge-patch: a null field removes it, everything else replaces it. */
 fun mergeViewSettings(existing: Map<String, Any?>, patch: Map<String, Any?>): MutableMap<String, Any?> {
