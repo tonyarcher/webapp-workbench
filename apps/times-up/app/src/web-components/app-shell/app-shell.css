@@ -13,9 +13,9 @@
 header {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 6px 16px;
-    min-height: 48px;
+    gap: 10px;
+    padding: 4px 12px;
+    min-height: 42px;
     border-bottom: 1px solid var(--border);
     background: var(--panel-bg);
     flex: none;
@@ -292,7 +292,7 @@ main {
 @media (max-width: 700px) {
     header {
         gap: 6px;
-        padding: 0 8px;
+        padding: 4px 8px;
     }
 
     header h1 {
