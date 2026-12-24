@@ -122,6 +122,7 @@ export interface HighlightNoteEntry extends ArticleHighlight {
 
 export type ArticleSort = 'hot' | 'newest' | 'oldest' | 'need';
 export type ListViewType = 'detailed' | 'headline' | 'cards' | 'slideshow';
+export type ListDensity = 'comfortable' | 'compact';
 export type FeedSort = 'alpha' | 'unread';
 
 export type SearchScopeKind = 'all' | 'folder' | 'feed';

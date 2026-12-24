@@ -1,7 +1,7 @@
 import { areHighlightsEnabled } from '../../../services/content/highlights';
 import { DEFAULT_INTERESTING_STRICTNESS } from '../../../services/interests/interesting-settings';
 import { DEFAULT_CATCH_UP_BUDGET } from '../../../services/reading/catch-up';
-import type { Article, ArticleSort, ListViewType, View } from '../../../packages/core/types';
+import type { Article, ArticleSort, ListDensity, ListViewType, View } from '../../../packages/core/types';
 import type { MenuAnchor } from '../../feed-menu/feed-menu';
 import type { ArticleListBase } from '../article-list-base';
 import { initialLoadState } from '../loading/article-list-load-state';
@@ -47,6 +47,7 @@ export function defineArticleListProps(host: ArticleListBase): void {
     defineReactive(host, 'sort', 'hot' as ArticleSort);
     defineReactive(host, 'cursor', -1);
     defineReactive(host, 'listView', 'detailed' as ListViewType);
+    defineReactive(host, 'density', DEFAULT_VIEW_SETTINGS.density as ListDensity);
     defineReactive(host, 'maxCardCols', DEFAULT_VIEW_SETTINGS.maxCardCols);
     defineReactive(host, 'cols', DEFAULT_CARD_COLS);
     defineReactive(host, 'pageSize', DEFAULT_PAGE_SIZE);

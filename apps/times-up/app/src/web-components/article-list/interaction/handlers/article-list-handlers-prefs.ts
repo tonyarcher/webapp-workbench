@@ -31,6 +31,7 @@ export function saveViewSettings(host: any): void {
 export function applyAllViewsAction(host: any): void {
     const settings = normalizeViewSettings({
         listView: host.listView,
+        density: host.density,
         sort: host.sort,
         pageSize: host.pageSize,
         maxCardCols: host.maxCardCols,

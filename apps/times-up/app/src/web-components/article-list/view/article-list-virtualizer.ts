@@ -1,8 +1,12 @@
 import { elementScroll, observeElementOffset, observeElementRect, type Virtualizer } from '@tanstack/virtual-core';
-import type { ListViewType } from '../../../packages/core/types';
+import type { ListDensity, ListViewType } from '../../../packages/core/types';
 
-const HEADLINE_ROW_HEIGHT = 46;
-const STANDARD_ROW_HEIGHT = 82;
+const COMPACT_HEADLINE_ROW_HEIGHT = 46;
+const COMFORTABLE_HEADLINE_ROW_HEIGHT = 54;
+const COMPACT_STANDARD_ROW_HEIGHT = 82;
+// Comfortable adds vertical padding and row/text gaps; estimate high so freshly
+// mounted rows do not overlap before the ResizeObserver measures them.
+const COMFORTABLE_STANDARD_ROW_HEIGHT = 100;
 
 export const CARD_MIN_WIDTH = 240;
 export const CARD_HEIGHT = 470;
@@ -13,16 +17,19 @@ export const DEFAULT_CARD_COLS = 3;
 export function virtualizerOptionsFor(host: {
     items: { id: string }[];
     listView: ListViewType;
+    density: ListDensity;
     cols: number;
     scrollElRef: { value: HTMLDivElement | null };
     requestUpdate(): void;
 }) {
     const cards = host.listView === 'cards';
+    const compact = host.density === 'compact';
+    const headlineHeight = compact ? COMPACT_HEADLINE_ROW_HEIGHT : COMFORTABLE_HEADLINE_ROW_HEIGHT;
+    const standardHeight = compact ? COMPACT_STANDARD_ROW_HEIGHT : COMFORTABLE_STANDARD_ROW_HEIGHT;
     return {
         count: cards ? Math.max(1, Math.ceil(host.items.length / Math.max(1, host.cols))) : host.items.length,
         getScrollElement: () => host.scrollElRef.value ?? null,
-        estimateSize: () =>
-            cards ? CARD_ROW_HEIGHT : host.listView === 'headline' ? HEADLINE_ROW_HEIGHT : STANDARD_ROW_HEIGHT,
+        estimateSize: () => (cards ? CARD_ROW_HEIGHT : host.listView === 'headline' ? headlineHeight : standardHeight),
         getItemKey: (index: number) => (cards ? `row:${index}` : (host.items[index]?.id ?? index)),
         overscan: 8,
         scrollEndThreshold: 300,

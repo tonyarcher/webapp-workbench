@@ -12,6 +12,7 @@ const val ALL_VIEW_KIND = "all"
 
 private val UUID_KINDS = setOf("folder", "feed", "interesting", "saved-search")
 private val LIST_VIEWS = setOf("detailed", "headline", "cards", "slideshow")
+private val DENSITIES = setOf("comfortable", "compact")
 private val SORTS = setOf("hot", "newest", "oldest", "need")
 private val BOOLEAN_FIELDS = setOf("unreadOnly", "hideRead", "markOnScroll", "priorityOnly")
 
@@ -54,6 +55,7 @@ fun validateViewSettings(settings: Map<String, Any?>) {
         if (value == null) continue
         when (field) {
             "listView" -> requireOneOf(field, value, LIST_VIEWS)
+            "density" -> requireOneOf(field, value, DENSITIES)
             "sort" -> requireOneOf(field, value, SORTS)
             "pageSize" -> requireInt(field, value, 1, MAX_PAGE_SIZE)
             "maxCardCols" -> requireInt(field, value, MIN_CARD_COLS, MAX_CARD_COLS)

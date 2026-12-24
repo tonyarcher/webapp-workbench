@@ -282,6 +282,7 @@ assert(
     mem.delete('times-up:default-view-settings');
 
     assert(readDefaultViewSettings().listView === 'detailed', 'reading defaults start as Detailed');
+    assert(readDefaultViewSettings().density === 'comfortable', 'reading defaults start comfortable');
     assert(
         readDefaultViewSettings().pageSize === DEFAULT_VIEW_SETTINGS.pageSize,
         'reading defaults use the built-in page size',
@@ -290,6 +291,7 @@ assert(
     saveDefaultViewSettings({
         ...DEFAULT_VIEW_SETTINGS,
         listView: 'cards',
+        density: 'compact',
         pageSize: 20,
         maxCardCols: 2,
         unreadOnly: true,
@@ -300,10 +302,12 @@ assert(
     assert(readDefaultViewSettings().maxCardCols === 2, 'reading defaults round-trip the card columns');
     assert(readDefaultViewSettings().hideRead === true, 'reading defaults round-trip the hide-read filter');
     assert(readDefaultViewSettings().priorityOnly === true, 'reading defaults round-trip the must-read filter');
+    assert(readDefaultViewSettings().density === 'compact', 'reading defaults round-trip density');
 
     const freshHost = () => ({
         view: { kind: 'folder' as 'folder' | 'feed' | 'interesting', id: 'fresh' },
         listView: 'detailed' as 'detailed' | 'headline' | 'cards',
+        density: 'compact' as 'comfortable' | 'compact',
         sort: 'hot' as 'hot' | 'newest' | 'oldest',
         pageSize: 50,
         maxCardCols: 4,
@@ -316,6 +320,7 @@ assert(
     const fresh = freshHost();
     loadViewSettingsFor(fresh as never);
     assert(fresh.listView === 'cards', 'an untouched view picks up the reading defaults');
+    assert(fresh.density === 'compact', 'an untouched view picks up the default density');
     assert(fresh.unreadOnly === true, 'an untouched view picks up the default unread filter');
     assert(fresh.hideRead === false, 'normal views ignore the default hide-read filter');
     assert(fresh.priorityOnly === true, 'an untouched view picks up the default must-read filter');
@@ -362,10 +367,12 @@ assert(
 
     const clamped = normalizeViewSettings({
         listView: 'bogus' as never,
+        density: 'roomy' as never,
         pageSize: 999,
         maxCardCols: 99,
         sort: 'bad' as never,
     });
+    assert(clamped.density === 'comfortable', 'unknown density falls back to comfortable');
     assert(
         clamped.listView === 'detailed' && clamped.pageSize === FALLBACK_PAGE_SIZE,
         'invalid list view and page size fall back',

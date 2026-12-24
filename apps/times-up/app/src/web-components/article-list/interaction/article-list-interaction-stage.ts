@@ -5,6 +5,7 @@ import { bulkDerankAction, bulkMarkReadAction, bulkStarAction, clearSelectionAct
 import { onRowClickAction, toggleSelectCursorAction, toggleStarCursorAction } from '../loading/article-list-cursor';
 import { showShortcutsAction } from './article-list-keyboard';
 import {
+    advancedDensityAction,
     advancedMarkScrollAction,
     advancedUnreadAction,
     onSearchQueryAction,
@@ -80,6 +81,8 @@ export class ArticleListInteractionStage extends ArticleListViewStage {
     onAdvancedUnread = (e: Event): void => advancedUnreadAction(this as never, e);
 
     onAdvancedMarkScroll = (e: Event): void => advancedMarkScrollAction(this as never, e);
+
+    onAdvancedDensity = (e: Event): void => advancedDensityAction(this as never, e);
 
     onSearchQuery = (q: string): void => onSearchQueryAction(this, q);
 

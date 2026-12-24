@@ -11,7 +11,7 @@ import { DwellTracker } from './view/article-list-dwell';
 import { attachHostListeners, teardownHost } from './loading/article-list-lifecycle';
 import { anchor, paint as paintRegions, type Regions } from './view/article-list-paint';
 import { refreshSavedArticles } from './slideshow/article-list-slideshow';
-import type { Article, ArticleSort, Feed, Folder, ListViewType, View } from '../../packages/core/types';
+import type { Article, ArticleSort, Feed, Folder, ListDensity, ListViewType, View } from '../../packages/core/types';
 import { createRowExcerptObserver, observeVisibleRows } from './render/article-list-row-excerpts';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
 import type { RowHighlight } from '../../packages/core/types';
@@ -39,6 +39,7 @@ export abstract class ArticleListBase extends HTMLElement implements ReactiveCon
     declare sort: ArticleSort;
     declare cursor: number;
     declare listView: ListViewType;
+    declare density: ListDensity;
     declare maxCardCols: number;
     declare cols: number;
     declare pageSize: number;

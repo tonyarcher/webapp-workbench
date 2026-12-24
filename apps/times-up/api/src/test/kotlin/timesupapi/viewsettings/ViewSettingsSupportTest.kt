@@ -33,6 +33,7 @@ class ViewSettingsSupportTest {
         validateViewSettings(
             mapOf(
                 "listView" to "cards",
+                "density" to "compact",
                 "sort" to "need",
                 "pageSize" to 100,
                 "maxCardCols" to 6,
@@ -41,6 +42,7 @@ class ViewSettingsSupportTest {
             ),
         )
         assertFailsWith<ApiException> { validateViewSettings(mapOf("listView" to "grid")) }
+        assertFailsWith<ApiException> { validateViewSettings(mapOf("density" to "roomy")) }
         assertFailsWith<ApiException> { validateViewSettings(mapOf("sort" to "sideways")) }
         assertFailsWith<ApiException> { validateViewSettings(mapOf("pageSize" to 0)) }
         assertFailsWith<ApiException> { validateViewSettings(mapOf("pageSize" to 12.5)) }

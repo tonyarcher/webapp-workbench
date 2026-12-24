@@ -1,6 +1,6 @@
 import { getScopedItem, setScopedItem } from '../../../services/account-scope';
 import { scheduleSettingsPush } from '../../../services/alerts/settings-push';
-import type { ArticleSort, ListViewType, View } from '../../../packages/core/types';
+import type { ArticleSort, ListDensity, ListViewType, View } from '../../../packages/core/types';
 import { viewKeyOf } from './article-list-view-scope';
 
 const FIVE_PER_PAGE = 5;
@@ -23,6 +23,7 @@ export const VIEW_SETTINGS_KEY = 'times-up:view-settings';
 export const DEFAULT_VIEW_SETTINGS_KEY = 'times-up:default-view-settings';
 export interface ViewSettings {
     listView: ListViewType;
+    density: ListDensity;
     sort: ArticleSort;
     pageSize: number;
     maxCardCols: number;
@@ -35,6 +36,7 @@ export interface ViewSettings {
 /** Built-in reading defaults, used until the reader saves their own. */
 export const DEFAULT_VIEW_SETTINGS: ViewSettings = {
     listView: 'detailed',
+    density: 'comfortable',
     sort: 'hot',
     pageSize: DEFAULT_PAGE_SIZE,
     maxCardCols: 4,
@@ -54,6 +56,7 @@ export function normalizeViewSettings(input: Partial<ViewSettings> | null | unde
         input?.listView === 'headline' || input?.listView === 'cards' || input?.listView === 'slideshow'
             ? input.listView
             : 'detailed';
+    const density: ListDensity = input?.density === 'compact' ? 'compact' : 'comfortable';
     const sort: ArticleSort =
         input?.sort === 'newest' || input?.sort === 'oldest' || input?.sort === 'need' ? input.sort : 'hot';
     const maxCardCols =
@@ -62,6 +65,7 @@ export function normalizeViewSettings(input: Partial<ViewSettings> | null | unde
             : DEFAULT_VIEW_SETTINGS.maxCardCols;
     return {
         listView,
+        density,
         sort,
         pageSize: clampPageSize(input?.pageSize),
         maxCardCols,
@@ -136,6 +140,7 @@ export function applyDefaultToAllViews(settings: ViewSettings): void {
 interface SettingsHost {
     view: View;
     listView: ListViewType;
+    density: ListDensity;
     sort: ArticleSort;
     pageSize: number;
     maxCardCols: number;
@@ -149,6 +154,7 @@ interface SettingsHost {
 function applyViewSettings(host: SettingsHost, saved: ViewSettings): void {
     const settings = normalizeViewSettings(saved);
     host.listView = settings.listView;
+    host.density = settings.density;
     host.sort = settings.sort;
     host.pageSize = settings.pageSize;
     host.maxCardCols = settings.maxCardCols;
@@ -177,6 +183,7 @@ export function saveViewSettingsFor(host: SettingsHost): void {
     const map = readViewSettings();
     map[viewKeyOf(host.view)] = {
         listView: host.listView,
+        density: host.density,
         sort: host.sort,
         pageSize: host.pageSize,
         maxCardCols: host.maxCardCols,

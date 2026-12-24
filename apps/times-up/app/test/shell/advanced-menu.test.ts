@@ -19,6 +19,7 @@ type AdvancedMenuElement = HTMLElement & {
     canUndoCatchUp: boolean;
     interesting: boolean;
     strictness: number;
+    density: 'comfortable' | 'compact';
 };
 
 describe('advanced-menu display section', () => {
@@ -38,10 +39,23 @@ describe('advanced-menu display section', () => {
 
     it('renders the catch-up select with its current value', () => {
         const el = fixture();
-        const selects = el.shadowRoot?.querySelectorAll('select');
-        expect(selects?.length).to.equal(1);
-        expect(selects?.[0]?.getAttribute('aria-label')).to.equal('Catch-up minutes');
-        expect(selects?.[0]?.value).to.equal('5');
+        const select = el.shadowRoot?.querySelector('[aria-label="Catch-up minutes"]') as HTMLSelectElement;
+        expect(select.value).to.equal('5');
+    });
+
+    it('renders density options and emits the chosen density', () => {
+        const el = fixture();
+        const select = el.shadowRoot?.querySelector('[aria-label="List density"]') as HTMLSelectElement;
+        expect(select.value).to.equal('comfortable');
+        const seen: string[] = [];
+        el.addEventListener('density-change', (e) => seen.push((e as CustomEvent<string>).detail));
+        select.value = 'compact';
+        select.dispatchEvent(new Event('change'));
+        expect(seen).to.deep.equal(['compact']);
+        el.density = 'compact';
+        expect((el.shadowRoot?.querySelector('[aria-label="List density"]') as HTMLSelectElement).value).to.equal(
+            'compact',
+        );
     });
 
     it('renders the Interesting section only when interesting is on and emits its value', () => {

@@ -39,6 +39,7 @@ export function renderAdvancedMenu(host: ArticleListRenderHost, existing?: Node)
         : host.unreadOnly;
     (menu as unknown as { hideUnread: boolean }).hideUnread = host.interestingActive();
     (menu as unknown as { markOnScroll: boolean }).markOnScroll = host.markOnScroll;
+    (menu as unknown as { density: string }).density = host.density;
     (menu as unknown as { marking: boolean }).marking = host.marking;
     (menu as unknown as { scopeLabel: string }).scopeLabel = host.scopeLabel();
     (menu as unknown as { interesting: boolean }).interesting = host.interestingActive();
@@ -54,6 +55,7 @@ export function renderAdvancedMenu(host: ArticleListRenderHost, existing?: Node)
         );
         menu.addEventListener('unread-change', host.onAdvancedUnread.bind(host));
         menu.addEventListener('mark-scroll-change', host.onAdvancedMarkScroll.bind(host));
+        menu.addEventListener('density-change', host.onAdvancedDensity.bind(host));
         menu.addEventListener('mark-before', host.onMarkBefore.bind(host));
         menu.addEventListener('apply-all', () => host.onApplyAllViews());
         menu.addEventListener('close', () => {

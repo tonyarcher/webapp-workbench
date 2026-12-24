@@ -1,5 +1,5 @@
 import type { Virtualizer } from '@tanstack/virtual-core';
-import type { Article, ArticleSort, ListViewType, View } from '../../../packages/core/types';
+import type { Article, ArticleSort, ListDensity, ListViewType, View } from '../../../packages/core/types';
 import type { MenuAnchor } from '../../feed-menu/feed-menu';
 import type { HighlightHost } from './article-list-render-highlights';
 
@@ -22,6 +22,7 @@ export interface ArticleListRenderHost extends HighlightHost {
     priorityHidden: number;
     sort: ArticleSort;
     listView: ListViewType;
+    density: ListDensity;
     slideshowIndex: number;
     maxCardCols: number;
     pageSize: number;
@@ -66,6 +67,7 @@ export interface ArticleListRenderHost extends HighlightHost {
     onRefresh(): Promise<void>;
     onAdvancedUnread(e: Event): void;
     onAdvancedMarkScroll(e: Event): void;
+    onAdvancedDensity(e: Event): void;
     onApplyAllViews(): void;
     onMarkBefore(e: Event): Promise<void>;
     onRetryLibrary(): void;

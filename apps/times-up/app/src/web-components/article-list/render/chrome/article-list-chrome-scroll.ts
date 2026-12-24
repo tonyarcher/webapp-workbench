@@ -15,6 +15,7 @@ export function renderScroll(
     scrollEl: HTMLDivElement,
 ): void {
     scrollEl.style.setProperty('--cols', String(host.cols));
+    scrollEl.dataset['density'] = host.density;
     const viewport = el('div', 'viewport');
     viewport.style.height = `${host.virtualizer?.getTotalSize() ?? 0}px`;
     append(viewport, ...renderVirtualRows(host, virtualItems, showFeed));

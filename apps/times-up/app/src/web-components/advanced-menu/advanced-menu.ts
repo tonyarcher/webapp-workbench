@@ -1,4 +1,5 @@
 import { CATCH_UP_BUDGETS, DEFAULT_CATCH_UP_BUDGET } from '../../services/reading/catch-up';
+import type { ListDensity } from '../../packages/core/types';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
 import { placePopover } from '../menu-popover';
 import styles from './advanced-menu.css?inline';
@@ -40,6 +41,7 @@ export class AdvancedMenu extends HTMLElement {
     private _unreadOnly = false;
     private _hideUnread = false;
     private _markOnScroll = false;
+    private _density: ListDensity = 'comfortable';
     private _scopeLabel = '';
     private _marking = false;
     private _strictness = DEFAULT_STRICTNESS;
@@ -89,6 +91,15 @@ export class AdvancedMenu extends HTMLElement {
     set markOnScroll(value: boolean) {
         if (this._markOnScroll === value) return;
         this._markOnScroll = value;
+        if (this.isConnected) this.render();
+    }
+
+    get density(): ListDensity {
+        return this._density;
+    }
+    set density(value: ListDensity) {
+        if (this._density === value) return;
+        this._density = value;
         if (this.isConnected) this.render();
     }
 
@@ -216,11 +227,42 @@ export class AdvancedMenu extends HTMLElement {
 
     private render(): void {
         if (!this.menuEl) return;
-        const sections = [this.renderFilter()];
+        const sections = [this.renderFilter(), this.renderLayout()];
         const interesting = this.renderInteresting();
         if (interesting) sections.push(interesting);
         sections.push(this.renderCatchUp(), this.renderMark(), this.renderDefaults());
         this.menuEl.replaceChildren(...sections);
+    }
+
+    private renderLayout(): HTMLElement {
+        const section = document.createElement('div');
+        section.className = 'section';
+        const h = document.createElement('h3');
+        h.textContent = 'Layout';
+        const label = document.createElement('label');
+        label.className = 'filter';
+        const text = document.createElement('span');
+        text.textContent = 'Density';
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', 'List density');
+        for (const [value, labelText] of [
+            ['comfortable', 'Comfortable'],
+            ['compact', 'Compact'],
+        ] as const) {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = labelText;
+            select.appendChild(option);
+        }
+        select.value = this._density;
+        select.addEventListener('change', () => {
+            this.dispatchEvent(
+                new CustomEvent('density-change', { detail: select.value, bubbles: true, composed: true }),
+            );
+        });
+        label.append(text, select);
+        section.append(h, label);
+        return section;
     }
 
     private renderInteresting(): HTMLElement | null {

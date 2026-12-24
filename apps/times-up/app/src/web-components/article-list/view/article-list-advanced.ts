@@ -1,3 +1,4 @@
+import type { ListDensity } from '../../../packages/core/types';
 import type { MenuAnchor } from '../../feed-menu/feed-menu';
 import { setSearchQuery, setSearchScope, type SearchHost } from '../interaction/article-list-search';
 
@@ -15,6 +16,7 @@ export interface AdvancedHost {
     advancedAnchor: MenuAnchor | null;
     unreadOnly: boolean;
     markOnScroll: boolean;
+    density: ListDensity;
     saveViewSettings(): void;
 }
 
@@ -43,5 +45,11 @@ export function advancedUnreadAction(
 
 export function advancedMarkScrollAction(host: AdvancedHost, e: Event): void {
     host.markOnScroll = (e as CustomEvent<boolean>).detail;
+    host.saveViewSettings();
+}
+
+export function advancedDensityAction(host: AdvancedHost, e: Event): void {
+    const density = (e as CustomEvent<string>).detail;
+    host.density = density === 'compact' ? 'compact' : 'comfortable';
     host.saveViewSettings();
 }

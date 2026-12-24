@@ -385,6 +385,19 @@
     gap: 0;
 }
 
+.scroll[data-density='comfortable'] .row:not(.cards):not(.headline) {
+    padding: 16px;
+    gap: 7px;
+}
+
+.scroll[data-density='comfortable'] .row.headline {
+    padding: 12px 16px;
+}
+
+.scroll[data-density='comfortable'] .row:not(.cards):not(.headline) .detail-text {
+    gap: 5px;
+}
+
 .row.cards {
     display: grid;
     grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
