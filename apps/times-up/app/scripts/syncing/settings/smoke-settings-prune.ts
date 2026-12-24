@@ -1,12 +1,7 @@
 // Settings pruning after folder/feed/search/board deletes and library
 // reloads, plus server view-settings deletions and pull event propagation.
 import { assert } from '../../smoke-assert';
-import {
-    applySyncedSettings,
-    collectSyncedSettings,
-    pullSettings,
-    pushSettingsNow,
-} from '../../../src/services/syncing/settings-sync';
+import { applySyncedSettings, pullSettings, pushSettingsNow } from '../../../src/services/syncing/settings-sync';
 import {
     pruneSettingsAgainstLastLibrary,
     pruneSettingsAgainstLibrary,
@@ -205,6 +200,7 @@ try {
     const serverSettings = { 'today-settings': { excludedFolderIds: ['f2'], perFolder: 3, listView: 'medium' } };
     const priorFetch = globalThis.fetch;
     let viewPutBody: { settings?: Record<string, unknown> } | null = null;
+    const savedViewPatch = () => viewPutBody;
     let viewGetBody: unknown = { settings: { default: folderView, 'feed:stale': folderView } };
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
@@ -234,7 +230,7 @@ try {
     assert(loadTodaySettings().perFolder === TODAY_PER_FOLDER, 'pulled Today settings apply locally');
     assert(!('feed:stale' in readViewSettings()), 'pull reconciliation drops a stale view row');
     await pushSettingsNow();
-    assert(viewPutBody?.settings?.['feed:stale'] === null, 'pushing settings deletes the stale server view row');
+    assert(savedViewPatch()?.settings?.['feed:stale'] === null, 'pushing settings deletes the stale server view row');
 
     // A malformed view-settings response is not an empty server map: local rows
     // must survive and must not be tombstoned for deletion.
@@ -247,7 +243,7 @@ try {
     assert('folder:f2' in readViewSettings(), 'malformed view-settings response keeps local rows');
     await pushSettingsNow();
     assert(
-        viewPutBody?.settings?.['folder:f2'] !== null && viewPutBody?.settings?.['folder:f2'] !== undefined,
+        savedViewPatch()?.settings?.['folder:f2'] !== null && savedViewPatch()?.settings?.['folder:f2'] !== undefined,
         'malformed response does not tombstone local rows for deletion',
     );
     globalThis.fetch = priorFetch;
