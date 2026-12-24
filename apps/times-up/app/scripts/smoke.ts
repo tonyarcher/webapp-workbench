@@ -152,6 +152,7 @@ await import('./alerts/smoke-quiet-hours.js');
 await import('./briefing/smoke-briefing-schedule.js');
 await import('./alerts/smoke-web-push.js');
 await import('./syncing/smoke-settings-sync.js');
+await import('./syncing/settings/smoke-settings-prune.js');
 await import('./alerts/smoke-alert-notifications.js');
 await import('./syncing/smoke-background-sync.js');
 await import('./reading/smoke-catch-up.js');

@@ -2,6 +2,7 @@ import { invalidateBoard, invalidateBoards } from './query';
 import { toastApiError, toastInfo } from '../../services/platform/toast';
 import { enqueueOutbox } from '../../services/syncing/outbox';
 import { boardsApi } from '../../services/api';
+import { pruneSettingsForRemoved } from '../../services/syncing/settings/settings-prune-sync';
 
 export async function createBoard(title: string): Promise<import('../core/types').Board | null> {
     try {
@@ -28,6 +29,7 @@ export async function renameBoard(id: string, title: string): Promise<boolean> {
 export async function removeBoard(id: string): Promise<boolean> {
     try {
         await boardsApi.delete(id);
+        pruneSettingsForRemoved({ boardIds: [id] });
         await invalidateBoards();
         await invalidateBoard(id);
         return true;

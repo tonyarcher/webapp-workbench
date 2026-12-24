@@ -70,6 +70,9 @@ import {
     parseReadingDepthSettings,
     saveReadingDepthSettings,
 } from '../content/reading-depth';
+import { viewSettingsSyncPatch } from './settings/settings-prune';
+import { pruneSettingsAgainstLastLibrary, resetSettingsPruneLibrary } from './settings/settings-prune-sync';
+import { clearDeletedViewKeys, forgetDeletedViewKeys, loadDeletedViewKeys } from './settings/view-setting-deletions';
 
 /**
  * Account-owned UI settings, synced across a reader's devices Feedly-style:
@@ -300,24 +303,31 @@ export async function pullSettings(): Promise<void> {
         }
         if (hasPendingSettingsPush() || hasUnsyncedSettingsChange() || settingsGeneration() !== before) return;
         const body = (await apiFetch('/settings')) as { settings?: unknown };
-        const viewBody = await viewSettingsApi.fetch().catch(() => ({ settings: {} }));
+        const viewBody = await viewSettingsApi.fetch().catch(() => null);
+        // A malformed or partial response is not proof that every saved view row
+        // was removed; treating it as empty would wipe local and then server rows.
+        const serverViews = isRecord(viewBody?.settings) ? viewBody.settings : null;
         // A local change during the in-flight pull means the local copy is newer.
         if (hasPendingSettingsPush() || hasUnsyncedSettingsChange() || settingsGeneration() !== before) return;
         const applied = withSettingsPushSuppressed(() => {
             const merged = applySyncedSettings(body.settings ?? {});
-            applySyncedSettings({ 'view-settings': viewBody.settings });
+            if (serverViews) applySyncedSettings({ 'view-settings': serverViews });
             const localViewSettings = collectViewSettings();
-            if (Object.keys(localViewSettings).length && !Object.keys(viewBody.settings ?? {}).length) {
+            if (serverViews && Object.keys(localViewSettings).length && !Object.keys(serverViews).length) {
                 void viewSettingsApi.save(localViewSettings);
             }
             return merged;
         });
+        // A stale id from another device is dropped once the full library is
+        // known; the prune saves through the normal savers and queues a push.
+        pruneSettingsAgainstLastLibrary();
         if (typeof window !== 'undefined') {
             // The open article list reads view settings at load time; a pulled
             // change must reload it, not wait for the next navigation.
             if (applied.includes('view-settings') || applied.includes('default-view-settings')) {
                 window.dispatchEvent(new CustomEvent('view-settings-changed'));
             }
+            if (applied.includes('today-settings')) window.dispatchEvent(new CustomEvent('today-settings-changed'));
             window.dispatchEvent(new CustomEvent('settings-synced'));
         }
     } catch (err) {
@@ -331,7 +341,10 @@ export async function pushSettingsNow(): Promise<void> {
     try {
         await apiFetch('/settings', { method: 'PUT', body: JSON.stringify({ settings: collectSyncedSettings() }) });
         const viewSettings = collectViewSettings();
-        if (Object.keys(viewSettings).length) await viewSettingsApi.save(viewSettings);
+        const deletedViewKeys = loadDeletedViewKeys();
+        const patch = viewSettingsSyncPatch(viewSettings, deletedViewKeys);
+        if (Object.keys(patch).length) await viewSettingsApi.save(patch);
+        if (settingsGeneration() === generation) forgetDeletedViewKeys(deletedViewKeys);
         markSettingsSynced(generation);
     } catch (err) {
         console.warn('settings push failed; will retry on the next change', err);
@@ -344,6 +357,8 @@ export async function pushSettingsNow(): Promise<void> {
  * lands. Device chrome (width, auto-hide, collapse) is untouched.
  */
 export function clearSyncedSettings(): void {
+    resetSettingsPruneLibrary();
+    clearDeletedViewKeys();
     for (const key of [
         INTERESTING_SHADOW_KEY,
         INTERESTING_ORDER_KEY,

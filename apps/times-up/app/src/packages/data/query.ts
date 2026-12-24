@@ -7,6 +7,7 @@ import type { HomeRequest, HomeResponse } from '../../services/api';
 import { savedApi } from '../../services/api';
 import { alertsApi } from '../../services/api/system/api-alerts';
 import { clustersApi } from '../../services/api/discover/api-clusters';
+import { pruneSettingsAgainstLibrary } from '../../services/syncing/settings/settings-prune-sync';
 
 const FIVE_MINUTES_MS = 300_000;
 const TWO_MINUTES_MS = 120_000;
@@ -146,6 +147,12 @@ const cachedLibrary = () => queryClient.getQueryData(libraryKey) as LibraryData 
  * so a full folders+feeds reload happens only on structural invalidations.
  */
 export async function fetchLibrary(): Promise<LibraryData> {
+    const library = await fetchLibraryData();
+    pruneSettingsAgainstLibrary(library);
+    return library;
+}
+
+async function fetchLibraryData(): Promise<LibraryData> {
     const prev = cachedLibrary();
     const prevUnread = new Map((prev?.feeds ?? []).map((f) => [f.id, f.unread] as const));
     const prevSavedUnread = new Map((prev?.savedSearches ?? []).map((s) => [s.id, s.unread] as const));

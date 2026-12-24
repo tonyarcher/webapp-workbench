@@ -2,6 +2,7 @@ import { getScopedItem, setScopedItem } from '../../../services/account-scope';
 import { scheduleSettingsPush } from '../../../services/alerts/settings-push';
 import type { ArticleSort, ListDensity, ListViewType, View } from '../../../packages/core/types';
 import { viewKeyOf } from './article-list-view-scope';
+import { rememberDeletedViewKeys } from '../../../services/syncing/settings/view-setting-deletions';
 
 const FIVE_PER_PAGE = 5;
 const TEN_PER_PAGE = 10;
@@ -111,6 +112,8 @@ export function saveDefaultViewSettings(settings: ViewSettings): void {
 export function saveViewSettingsMap(map: Record<string, ViewSettings>): void {
     const normalized: Record<string, ViewSettings> = {};
     for (const [key, value] of Object.entries(map)) normalized[key] = normalizeViewSettings(value);
+    const removed = Object.keys(readViewSettings()).filter((key) => !(key in normalized));
+    if (removed.length) rememberDeletedViewKeys(removed);
     try {
         setScopedItem(VIEW_SETTINGS_KEY, JSON.stringify(normalized));
     } catch {

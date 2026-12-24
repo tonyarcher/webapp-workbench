@@ -13,7 +13,12 @@ import {
     type LibraryData,
 } from './query';
 import type { Article, Feed } from '../core/types';
-import { accrueEngagement, adjustWordMap, isDeranked, setDeranked } from '../../services/interests/interesting-settings';
+import {
+    accrueEngagement,
+    adjustWordMap,
+    isDeranked,
+    setDeranked,
+} from '../../services/interests/interesting-settings';
 import { isSignalEnabled } from '../../services/interests/learning-signals';
 import { invalidateStarredTitles } from '../../services/interests/interesting-starred';
 import {
@@ -30,11 +35,7 @@ import {
 } from '../../services/interests/engagement';
 import { STAR_WORD_WEIGHT } from '../../services/interests/interesting-words';
 import { queueOrReport } from '../../services/syncing/outbox';
-import {
-    markAllRead as markAllReadDb,
-    markReadBefore as markReadBeforeDb,
-    setArticleRead,
-} from '../../db/db';
+import { markAllRead as markAllReadDb, markReadBefore as markReadBeforeDb, setArticleRead } from '../../db/db';
 
 /** Best-effort local mirror of a read flip so offline stats keep readAt. */
 async function stampLocalRead(work: Promise<unknown>): Promise<void> {
@@ -48,6 +49,7 @@ async function stampLocalRead(work: Promise<unknown>): Promise<void> {
 import { isSharedSnapshotId } from '../../services/export/shared-links';
 import { libraryApi } from '../../services/api';
 import { opmlApi } from '../../services/api';
+import { pruneSettingsForRemoved } from '../../services/syncing/settings/settings-prune-sync';
 
 const STARRED_AFFINITY_SCORE = 4;
 
@@ -119,18 +121,21 @@ export async function exportOpmlFile(): Promise<string> {
 
 export async function deleteFeeds(ids: string[]) {
     await feedsApi.deleteMany(ids);
+    pruneSettingsForRemoved({ feedIds: ids });
     await invalidateLibrary();
     await invalidateArticles();
 }
 
 export async function deleteFeed(feedId: string) {
     await feedsApi.delete(feedId);
+    pruneSettingsForRemoved({ feedIds: [feedId] });
     await invalidateLibrary();
     await invalidateArticles();
 }
 
 export async function deleteFolder(folderId: string) {
     await libraryApi.deleteFolder(folderId);
+    pruneSettingsForRemoved({ folderIds: [folderId] });
     await invalidateLibrary();
     await invalidateArticles();
 }
@@ -243,6 +248,7 @@ export async function removeSavedSearch(id: string) {
     }
     try {
         await libraryApi.deleteSavedSearch(id);
+        pruneSettingsForRemoved({ savedSearchIds: [id] });
     } finally {
         bustCounts();
         await invalidateLibrary();

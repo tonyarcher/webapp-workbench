@@ -1,7 +1,8 @@
 /**
  * Today view configuration. Stored as an exclusion list so a fresh install
  * starts with every folder included; unchecking a folder adds its id here.
- * New folders are automatically included, deleted ones are pruned on load.
+ * New folders are automatically included, deleted ones are pruned when the
+ * library loads and when settings are saved.
  */
 import { getScopedItem, setScopedItem } from '../account-scope';
 import { todayPerFolderForActiveBeat } from '../beats/beats';
