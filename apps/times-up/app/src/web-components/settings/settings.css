@@ -528,3 +528,37 @@ textarea {
     background: var(--input-bg);
     color: var(--text);
 }
+
+.accent-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.accent-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.accent-opt.active {
+    border-color: var(--accent);
+    background: var(--active-bg);
+    color: var(--active-text);
+}
+
+.accent-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+}
