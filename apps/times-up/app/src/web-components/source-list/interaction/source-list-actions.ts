@@ -112,8 +112,11 @@ export function folderMenuUnreadOnlyAction(host: ActionHost, e: Event): void {
 }
 
 export function sidebarSectionToggleAction(host: ActionHost, key: string, visible: boolean): void {
-    host.sidebarSections = { ...host.sidebarSections, [key]: visible };
-    saveSidebarSections(host.sidebarSections);
+    const next = { ...host.sidebarSections };
+    if (visible) delete next[key];
+    else next[key] = false;
+    host.sidebarSections = next;
+    saveSidebarSections(next);
 }
 
 export function interestingUnreadOnlyAction(host: ActionHost, unreadOnly: boolean): void {

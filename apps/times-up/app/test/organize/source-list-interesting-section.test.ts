@@ -5,6 +5,7 @@ import {
     type InterestingSectionHost,
 } from '../../src/web-components/source-list/feeds/source-list-interesting-section';
 import type { Folder } from '../../src/packages/core/types';
+import { interestingFolderRowKey } from '../../src/web-components/source-list/render/source-list-row-options';
 
 const folder: Folder = { id: 'f1', title: 'Tech', createdAt: 1 };
 const POSITIVE_BADGE = 3;
@@ -56,6 +57,15 @@ describe('Interesting sidebar section', () => {
 
     it('omits the badge when no count is known yet', () => {
         expect(mount(host(undefined)).querySelector('.badge')).to.equal(null);
+    });
+
+    it('hides a folder row turned off in the sidebar row options', () => {
+        const root = mount({
+            ...host(2),
+            sidebarSections: { [interestingFolderRowKey('f1')]: false },
+        });
+        expect(root.querySelector('.section-label')?.textContent).to.equal('Interesting');
+        expect(root.querySelector('.item[data-interesting-id="f1"]')).to.equal(null);
     });
 
     it('keeps the header and hides only the rows when collapsed', () => {

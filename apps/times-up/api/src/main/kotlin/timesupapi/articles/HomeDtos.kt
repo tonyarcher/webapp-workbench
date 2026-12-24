@@ -14,7 +14,7 @@ data class HomeRequest(
     val interestingFirst: Boolean? = null,
 )
 
-/** One folder's reduced section. [matched] is the Interesting count in the candidate window. */
+/** One folder's reduced section. [matched] is the unread Interesting count in the candidate window. */
 data class HomeSectionJson(val folderId: String, val title: String, val matched: Int, val articles: List<ArticleJson>)
 
 data class HomeJson(val generatedAt: Long, val sections: List<HomeSectionJson>)

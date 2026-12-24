@@ -18,7 +18,7 @@ export function buildSessionsSection(host: SessionsPanelHost): HTMLElement {
     if (host.sessions.length === 0) {
         const empty = document.createElement('p');
         empty.className = 'sessions-empty';
-        empty.textContent = 'No saved sessions yet. Use Save session in the header while researching.';
+        empty.textContent = 'No saved sessions yet.';
         section.appendChild(empty);
         return section;
     }

@@ -119,8 +119,8 @@ const TWO_HOME_CALLS: number = 2;
         await refreshInterestingCounts(true);
         assert(homeCalls === ONE_HOME_CALL, 'one aggregate call covers every Interesting folder');
         assert(
-            homeBodies.every((body) => body['unreadOnly'] === true),
-            'badge counts always ask for unread-only rows regardless of the section toggle',
+            homeBodies.every((body) => body['unreadOnly'] === false),
+            'badge counts rank the same full batch as the list and filter read rows server-side',
         );
         assert(loadInterestingCount('f1') === 1, 'the first folder badge comes from the aggregate matched count');
         assert(loadInterestingCount('f2') === 2, 'the second folder badge comes from the aggregate matched count');

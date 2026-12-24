@@ -18,6 +18,10 @@ import {
     saveInterestingShadow,
 } from '../../src/services/interests/interesting-settings';
 import { loadFeedSort, saveFeedSort } from '../../src/web-components/source-list/render/source-list-settings';
+import {
+    loadSidebarSections,
+    saveSidebarSections,
+} from '../../src/web-components/source-list/render/source-list-sections';
 import { loadTodaySettings } from '../../src/services/brief/today-settings';
 import {
     readDefaultViewSettings,
@@ -28,13 +32,14 @@ import { loadViewsOrder, saveViewsOrder } from '../../src/services/views-order';
 import {
     folderMenuUnreadOnlyAction,
     interestingIncludeAction,
+    sidebarSectionToggleAction,
 } from '../../src/web-components/source-list/interaction/source-list-actions';
 import type { ActionHost } from '../../src/web-components/source-list/interaction/source-list-actions';
 import { assert } from '../smoke-assert';
 
 const QUIET_START_MINUTE_LATE = 1380;
 const TODAY_PER_FOLDER_SETTING = 3;
-const VALID_SETTING_KEY_COUNT = 9;
+const VALID_SETTING_KEY_COUNT = 10;
 
 const mem = new Map<string, string>();
 const priorStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -62,6 +67,14 @@ const applied = applySyncedSettings({
     'interesting-order': ['f1'],
     'feed-sort': 'unread',
     'views-order': ['today', 'all'],
+    'sidebar-sections': {
+        today: false,
+        'folder:f1': false,
+        'feed:fd1': false,
+        'saved-search:s1': false,
+        'interesting-folder:f1': false,
+        beats: false,
+    },
     'hide-read-by-folder': { f1: true },
     'ignored-folders': { f9: false },
     'today-settings': { excludedFolderIds: ['f1'], perFolder: 3, listView: 'cards' },
@@ -85,6 +98,11 @@ assert(!('f2' in loadInterestingShadow()), 'non-true shadow entries are dropped'
 assert(loadInterestingOrder().join(',') === 'f1', 'interesting order applies');
 assert(loadFeedSort() === 'unread', 'feed sort applies');
 assert(loadViewsOrder()[0] === 'today', 'views order applies');
+assert(loadSidebarSections()['folder:f1'] === false, 'hidden folder row applies');
+assert(loadSidebarSections()['feed:fd1'] === false, 'hidden feed row applies');
+assert(loadSidebarSections()['saved-search:s1'] === false, 'hidden saved search row applies');
+assert(loadSidebarSections()['interesting-folder:f1'] === false, 'hidden Interesting folder row applies');
+assert(loadSidebarSections()['today'] === false, 'hidden view row applies');
 assert(loadHideReadByFolder()['f1'] === true, 'hide-read applies');
 assert(loadIgnoredFolders()['f9'] === false, 'ignored folders applies');
 assert(loadTodaySettings().perFolder === TODAY_PER_FOLDER_SETTING, 'today settings apply');
@@ -109,6 +127,10 @@ saveHideReadByFolder({});
 const collected = collectSyncedSettings();
 assert(collected['feed-sort'] === 'alpha', 'collect reads the feed sort');
 assert((collected['views-order'] as string[]).slice(0, 2).join(',') === 'all,today', 'collect reads the views order');
+assert(
+    (collected['sidebar-sections'] as Record<string, boolean>)['feed:fd1'] === false,
+    'collect reads the hidden sidebar rows',
+);
 
 // ---- the folder toggles persist off as well as on ----
 const menuHost = {
@@ -126,6 +148,14 @@ assert(!('f1' in menuHost.interestingShadow), 'disabling Interesting sticks off'
 assert(!('f1' in JSON.parse(mem.get('times-up:interesting-shadow') ?? '{}')), 'disabling Interesting persists off');
 folderMenuUnreadOnlyAction(menuHost, new CustomEvent('unread-only-change', { detail: false }));
 assert(menuHost.hideReadByFolder['f1'] === false, 'hide-read off persists as false');
+const sidebarHost = { ...menuHost, sidebarSections: {} } as unknown as ActionHost;
+sidebarSectionToggleAction(sidebarHost, 'feed:fd1', false);
+assert(sidebarHost.sidebarSections['feed:fd1'] === false, 'hiding a feed row updates the host map');
+assert(loadSidebarSections()['feed:fd1'] === false, 'hiding a feed row persists to synced storage');
+sidebarSectionToggleAction(sidebarHost, 'feed:fd1', true);
+assert(!('feed:fd1' in sidebarHost.sidebarSections), 'showing a feed row removes the hidden key');
+assert(!('feed:fd1' in loadSidebarSections()), 'showing a feed row persists the removal');
+saveSidebarSections({});
 
 // ---- sign-out clearing drops every synced key ----
 saveInterestingShadow({ f1: true });

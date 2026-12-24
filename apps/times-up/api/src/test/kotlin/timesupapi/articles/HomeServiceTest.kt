@@ -34,6 +34,7 @@ class HomeServiceTest {
         override val title: String,
         override val hot: Float = 0f,
         override val publishedAt: Instant = Instant.EPOCH,
+        override val wasRead: Boolean = false,
     ) : HomeCandidateRow
 
     @Test
@@ -77,6 +78,33 @@ class HomeServiceTest {
         assertEquals(1, worldSection.matched)
         assertEquals(listOf("a1"), worldSection.articles.map { it.id })
         assertEquals(0, res.sections.first { it.folderId == tech.toString() }.matched)
+    }
+
+    @Test
+    fun interestingMatchedCountsOnlyUnreadSelectedRows() {
+        stubFolders()
+        whenever(homeQuery.newestCandidates(any(), any(), any(), any())).thenReturn(
+            listOf(
+                Candidate(world, "a1", "climate win"),
+                Candidate(world, "a2", "climate read", wasRead = true),
+            ),
+        )
+        stubHydration(listOf("a1", "a2"))
+
+        val res = service.build(
+            userId,
+            HomeRequest(
+                mode = "interesting",
+                perFolder = 2,
+                unreadOnly = false,
+                strictness = 0.0,
+                wordMap = mapOf("climate" to 2.0),
+            ),
+        )
+
+        val worldSection = res.sections.first { it.folderId == world.toString() }
+        assertEquals(1, worldSection.matched)
+        assertEquals(2, worldSection.articles.size)
     }
 
     @Test

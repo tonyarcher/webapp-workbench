@@ -48,12 +48,39 @@ class SettingsSupportTest {
                 "briefing-schedule" to mapOf("enabled" to false),
                 "view-settings" to mapOf("folder:f1" to mapOf("sort" to "newest")),
                 "default-view-settings" to mapOf("listView" to "cards"),
-                "sidebar-sections" to mapOf("beats" to false),
+                "sidebar-sections" to mapOf(
+                    "today" to false,
+                    "folder:f1" to false,
+                    "feed:fd1" to false,
+                    "saved-search:s1" to false,
+                    "interesting-folder:f1" to false,
+                    "beats" to false,
+                ),
                 "interesting-unread-only" to true,
             ),
             mapper,
         )
         assertEquals(EXPECTED_SETTING_COUNT, validated.upserts.size)
+    }
+
+    @Test
+    fun sidebarRowVisibilityKeysAccepted() {
+        val validated = validateSettingsInput(
+            mapOf(
+                "sidebar-sections" to mapOf(
+                    "today" to false,
+                    "folder:f1" to false,
+                    "feed:fd1" to false,
+                    "saved-search:s1" to false,
+                    "interesting-folder:f1" to false,
+                ),
+            ),
+            mapper,
+        )
+        val json = validated.upserts["sidebar-sections"]
+        assertTrue(json != null)
+        assertTrue(json.contains("\"folder:f1\":false"))
+        assertTrue(json.contains("\"feed:fd1\":false"))
     }
 
     @Test

@@ -40,7 +40,8 @@ import {
 } from '../interaction/source-list-menus';
 import { renderInterestingSection } from '../feeds/source-list-interesting-section';
 import { dropZone, renderNavError, renderViews, viewRow } from '../feeds/source-list-nav';
-import { sectionVisible, sidebarSectionOptions } from './source-list-sections';
+import { sectionVisible } from './source-list-sections';
+import { sidebarRowOptions, visibleFeeds, visibleFolders, visibleSavedSearches } from './source-list-row-options';
 import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from './source-list-settings';
 
 /**
@@ -128,13 +129,10 @@ export function renderHead(host: SourceListRenderHost): DocumentFragment {
 }
 
 export function renderNav(host: SourceListRenderHost, folders: Folder[], uncategorized: Feed[]): DocumentFragment {
-    // Reading order: All and Today pinned above Interesting, then the feed
-    // tree, then the remaining views. Settings lives in the account menu so
-    // it does not push reading destinations down.
+    // Reading order: All and Today pinned above Interesting, then the feed tree,
+    // then remaining views; Settings lives in the account menu so it does not push them down.
     const fragment = document.createDocumentFragment();
-    const order = (host.viewsOrder ?? loadViewsOrder()).filter(
-        (key) => key !== 'interesting' || sectionVisible(host.sidebarSections, 'interesting'),
-    );
+    const order = (host.viewsOrder ?? loadViewsOrder()).filter((key) => sectionVisible(host.sidebarSections, key));
     append(
         fragment,
         renderNavError(host),
@@ -147,6 +145,7 @@ export function renderNav(host: SourceListRenderHost, folders: Folder[], uncateg
                         interestingShadow: host.interestingShadow,
                         interestingOrder: host.interestingOrder,
                         interestingUnreadOnly: host.interestingUnreadOnly,
+                        sidebarSections: host.sidebarSections,
                         collapsed: host.collapsed,
                         toggleInterestingSection: () => host.toggleInterestingSection(),
                         onOpenMenu: (e) => openInterestingMenuAction(host, e),
@@ -162,7 +161,7 @@ export function renderNav(host: SourceListRenderHost, folders: Folder[], uncateg
     );
     if (sectionVisible(host.sidebarSections, 'beats')) fragment.appendChild(renderBeatBox(host));
     if (sectionVisible(host.sidebarSections, 'folders')) {
-        append(fragment, ...folders.map((folder) => folderRow(host, folder)));
+        append(fragment, ...visibleFolders(host, folders).map((folder) => folderRow(host, folder)));
     }
     // Unfoldered feeds are navigation, not part of the folder tree.
     append(fragment, renderUncategorized(host, uncategorized), dropZone());
@@ -214,13 +213,13 @@ function savedSearchRow(host: SourceListRenderHost, search: SavedSearch): HTMLEl
 }
 
 function renderSavedSearches(host: SourceListRenderHost, searches: SavedSearch[]): DocumentFragment | null {
-    if (!searches.length) return null;
     const fragment = document.createDocumentFragment();
+    const visible = visibleSavedSearches(host, searches);
+    if (!visible.length) return null;
     fragment.appendChild(el('div', 'section-label', 'Saved searches'));
-    for (const search of searches) fragment.appendChild(savedSearchRow(host, search));
+    for (const search of visible) fragment.appendChild(savedSearchRow(host, search));
     return fragment;
 }
-
 function folderToggle(isCollapsed: boolean, onToggle: (id: string) => void, folderId: string): HTMLButtonElement {
     // A real button rather than a span with a click handler: this is the only
     // way to collapse a folder, and the arrow glyph says nothing to a screen
@@ -290,7 +289,7 @@ function folderRow(host: SourceListRenderHost, folder: Folder): HTMLElement {
     );
     if (isCollapsed) return wrapper;
     const children = el('div', 'folder-children');
-    for (const feed of host.folderFeeds(folder.id)) children.appendChild(feedRow(host, feed));
+    for (const feed of visibleFeeds(host, host.folderFeeds(folder.id))) children.appendChild(feedRow(host, feed));
     wrapper.appendChild(children);
     return wrapper;
 }
@@ -340,10 +339,11 @@ function feedRow(host: SourceListRenderHost, feed: Feed): HTMLElement {
 }
 
 function renderUncategorized(host: SourceListRenderHost, uncategorized: Feed[]): DocumentFragment | null {
-    if (!uncategorized.length) return null;
+    const visible = visibleFeeds(host, uncategorized);
+    if (!visible.length) return null;
     const fragment = document.createDocumentFragment();
     fragment.appendChild(el('div', 'section-label', 'No folder'));
-    for (const feed of uncategorized) fragment.appendChild(feedRow(host, feed));
+    for (const feed of visible) fragment.appendChild(feedRow(host, feed));
     return fragment;
 }
 
@@ -496,7 +496,7 @@ function updatePanelMenus(menus: SourceListMenus, host: SourceListRenderHost, fo
         open: host.feedListMenuOpen,
         anchor: host.feedListMenuAnchor,
         feedSort: host.feedSort,
-        sections: sidebarSectionOptions(host.sidebarSections),
+        sections: sidebarRowOptions(host),
     });
     Object.assign(menus.today, {
         open: host.todayMenuOpen,

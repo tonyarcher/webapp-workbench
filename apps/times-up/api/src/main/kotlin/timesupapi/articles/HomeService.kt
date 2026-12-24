@@ -84,13 +84,18 @@ class HomeService(
         rows: List<HomeCandidateRow>,
         options: HomeOptions,
     ): ReducedSection {
-        // The candidate query filters unread when asked. Badge refreshes ask
-        // for unread-only rows; the Interesting view itself fetches the full
-        // batch so its per-view unread filter can run client-side.
+        // The Interesting view and the badge refresher both fetch the full
+        // batch (server-side unread filtering would starve a read-filled recent
+        // window); the client filters unread, so the badge counts the unread
+        // subset of the same candidates the list ranks.
         val items = rows.map { InterestingItem(it.articleId, it.title) }
         val strictness = folder.id?.let(options::strictnessFor) ?: options.strictness
         val selected = selectInteresting(items, options.wordMap, strictness)
-        return ReducedSection(folder, selected.size, selected.take(options.perFolder).map { it.id })
+        // The badge is always the unread Interesting count, so read rows still
+        // ranked in the full batch never inflate it.
+        val readIds = rows.filter { it.wasRead }.mapTo(HashSet()) { it.articleId }
+        val matched = selected.count { it.id !in readIds }
+        return ReducedSection(folder, matched, selected.take(options.perFolder).map { it.id })
     }
 
     private fun hydrate(userId: UUID, ids: List<String>): Map<String, ArticleJson> {

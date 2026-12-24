@@ -3,13 +3,10 @@ import { navigate } from '../../packages/core/router';
 import { appConfig, resolveIdentityBase } from '../../services/config';
 import { getAccessToken } from '../../services/auth';
 import { requestAddFeed } from '../../services/feeds/add-feed-intent';
-import { saveCurrentSessionWithPrompt } from './sessions-capture';
-import { attachScrollArrows } from '../scroll-arrows';
 import type { AccountMenuHost, MenuAnchor } from 'gateway-umbrella';
 
 export interface AppShellHeaderHost {
     onSignIn: () => void;
-    openPalette: () => void;
 }
 
 export interface SignInNodes {
@@ -25,7 +22,6 @@ export interface HeaderNodes {
         open: boolean;
         anchor: MenuAnchor | null;
     };
-    resizeObserver: ResizeObserver;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -125,7 +121,7 @@ export function buildSignIn(host: AppShellHeaderHost): SignInNodes {
     return { header, main, error };
 }
 
-export function buildHeader(host: AppShellHeaderHost): HeaderNodes {
+export function buildHeader(): HeaderNodes {
     const header = element('header');
     const account = document.createElement('wb-account-menu') as HeaderNodes['account'];
     account.addEventListener('open-account', ((e: CustomEvent<MenuAnchor>) => {
@@ -135,55 +131,11 @@ export function buildHeader(host: AppShellHeaderHost): HeaderNodes {
     account.addEventListener('close', () => {
         account.open = false;
     });
-    const actions = element('div', 'header-actions-scroll scroll-row');
-    actions.tabIndex = 0;
-    actions.append(
-        buildSearchButton(),
-        buildCommandsButton(() => host.openPalette()),
-        buildSaveSessionButton(),
-        buildAddFeedButton(),
-    );
-    const scroll = attachScrollArrows(actions);
-    const resizeObserver = new ResizeObserver(() => scroll.sync());
-    header.append(brandButton(), element('div', 'spacer'), scroll.left, actions, scroll.right, appsButton(), account);
-    resizeObserver.observe(header);
-    return { root: header, account, resizeObserver };
+    header.append(brandButton(), element('div', 'spacer'), buildAddFeedButton(), appsButton(), account);
+    return { root: header, account };
 }
 
-/** Header icon buttons for the app shell. */
-export function buildSaveSessionButton(): HTMLButtonElement {
-    const button = document.createElement('button');
-    button.className = 'gear search-nav save-session';
-    button.type = 'button';
-    button.title = 'Save research session';
-    button.setAttribute('aria-label', 'Save research session');
-    button.textContent = '🔖';
-    button.addEventListener('click', () => saveCurrentSessionWithPrompt());
-    return button;
-}
-
-export function buildSearchButton(): HTMLButtonElement {
-    const button = document.createElement('button');
-    button.className = 'gear search-nav';
-    button.type = 'button';
-    button.title = 'Search';
-    button.setAttribute('aria-label', 'Search');
-    button.textContent = '🔎';
-    button.addEventListener('click', () => navigate({ kind: 'search' }));
-    return button;
-}
-
-export function buildCommandsButton(onOpen: () => void): HTMLButtonElement {
-    const button = document.createElement('button');
-    button.className = 'gear search-nav commands-btn';
-    button.type = 'button';
-    button.title = 'Search commands (Ctrl+K)';
-    button.setAttribute('aria-label', 'Search commands');
-    button.textContent = 'Commands';
-    button.addEventListener('click', onOpen);
-    return button;
-}
-
+/** Header buttons for the app shell. */
 export function buildAddFeedButton(): HTMLButtonElement {
     const button = document.createElement('button');
     button.className = 'add-feed';

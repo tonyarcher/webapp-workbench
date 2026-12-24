@@ -148,7 +148,7 @@ export class ShellDom {
     constructor(shadow: ShadowRoot, host: AppShellRenderHost) {
         this.host = host;
         this.signIn = buildSignIn(host);
-        this.header = buildHeader(host);
+        this.header = buildHeader();
         this.sourceList = document.createElement('source-list') as HTMLElement & { view: View };
         this.main = element('main');
         this.layout = element('div', 'layout');
@@ -163,14 +163,6 @@ export class ShellDom {
             this.dialogs.palette,
             this.dialogs.toasts,
         );
-    }
-
-    connect(): void {
-        this.header.resizeObserver.observe(this.header.root);
-    }
-
-    disconnect(): void {
-        this.header.resizeObserver.disconnect();
     }
 
     render(): void {

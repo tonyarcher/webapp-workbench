@@ -89,6 +89,28 @@ class SettingsControllerTest : WebSliceTestBase() {
     }
 
     @Test
+    fun putPersistsSidebarRowVisibility() {
+        auth()
+        whenever(settings.findByUserId(uid)).thenReturn(emptyList())
+        whenever(settings.save(any<UserSettingEntity>())).thenAnswer { it.arguments[0] }
+        mvc.put("/settings") {
+            header("X-Api-Version", "1")
+            header("Authorization", "Bearer good")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"settings":{"sidebar-sections":{"today":false,"feed:fd1":false,"folder:f1":false}}}"""
+        }.andExpect { status { isOk() } }
+        val saved = argumentCaptor<UserSettingEntity>()
+        verify(settings).save(saved.capture())
+        assertTrue(
+            saved.allValues.any {
+                it.settingKey == "sidebar-sections" &&
+                    it.userId == uid &&
+                    it.value.contains("\"feed:fd1\":false")
+            },
+        )
+    }
+
+    @Test
     fun putRejectsUnknownKeys() {
         auth()
         mvc.put("/settings") {

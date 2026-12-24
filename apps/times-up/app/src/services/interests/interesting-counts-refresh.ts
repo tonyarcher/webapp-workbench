@@ -111,9 +111,11 @@ async function refreshNow(refetch: boolean): Promise<void> {
                     mode: 'interesting',
                     perFolder: 1,
                     candidateLimit: 200,
-                    // The badge is always the unread Interesting count, no
-                    // matter which sidebar or list-view filters are on.
-                    unreadOnly: true,
+                    // Use the same full batch the list ranks; the server's
+                    // matched count is the unread subset, so the badge agrees
+                    // with the list's Unread only filter and ignores the
+                    // section toggle.
+                    unreadOnly: false,
                     excludedFolderIds: libraryFolderIds(ids).filter((id) => !enabled.has(id)),
                     wordMap,
                     strictnessByFolder,

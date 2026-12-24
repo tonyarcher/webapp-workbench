@@ -1,4 +1,5 @@
 package timesupapi.articles
+import org.springframework.cache.annotation.CacheEvict
 import org.springframework.http.HttpStatus
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.PostMapping
@@ -24,6 +25,7 @@ class ArticleWriteController(
     private val sources: SourceRepo,
 ) {
     @PostMapping("/articles/state", headers = ["X-Api-Version=1"])
+    @CacheEvict(cacheNames = ["home"], allEntries = true)
     @Transactional
     fun updateState(@RequestBody body: StateListBody): StateResult {
         val updates = body.updates ?: throw ApiException(HttpStatus.BAD_REQUEST, "updates array is required")
@@ -40,6 +42,7 @@ class ArticleWriteController(
     }
 
     @PostMapping("/articles/read-before", headers = ["X-Api-Version=1"])
+    @CacheEvict(cacheNames = ["home"], allEntries = true)
     @Transactional
     fun readBefore(@RequestBody body: ReadBeforeBody): OkBody {
         val cutoff = body.cutoff ?: throw ApiException(HttpStatus.BAD_REQUEST, "cutoff (epoch ms) is required")
@@ -52,6 +55,7 @@ class ArticleWriteController(
     }
 
     @PostMapping("/articles/read-all", headers = ["X-Api-Version=1"])
+    @CacheEvict(cacheNames = ["home"], allEntries = true)
     @Transactional
     fun readAll(@RequestBody body: ReadAllBody?): OkBody {
         val feedId = body?.feedId

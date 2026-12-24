@@ -13,6 +13,7 @@ interface HomeCandidateRow {
     val title: String
     val hot: Float
     val publishedAt: Instant
+    val wasRead: Boolean
 }
 
 /**
@@ -56,11 +57,16 @@ private const val CANDIDATES_HEAD = """
                a.id AS article_id,
                a.title AS title,
                a.hot AS hot,
-               a.published_at AS published_at
+               a.published_at AS published_at,
+               a.is_read AS is_read
         FROM folder_feeds ff
         JOIN folders f ON f.id = ff.folder_id AND f.user_id = :userId
         JOIN LATERAL (
-            SELECT a.id, a.title, a.hot, a.published_at
+            SELECT a.id, a.title, a.hot, a.published_at,
+                   EXISTS (
+                       SELECT 1 FROM article_state st
+                       WHERE st.article_id = a.id AND st.user_id = :userId AND st.read
+                   ) AS is_read
             FROM articles a
             WHERE a.feed_id = ff.feed_id AND a.published_at >= :since
               AND (
@@ -76,14 +82,14 @@ private const val CANDIDATES_MID = """
             LIMIT :candidateLimit
         ) a ON true
     ), ranked AS (
-        SELECT folder_id, article_id, title, hot, published_at,
+        SELECT folder_id, article_id, title, hot, published_at, is_read,
                row_number() OVER (PARTITION BY folder_id ORDER BY """
 
 private const val CANDIDATES_TAIL = """) AS rn
         FROM feed_top
     )
     SELECT folder_id AS "folderId", article_id AS "articleId", title, hot,
-           published_at AS "publishedAt"
+           published_at AS "publishedAt", is_read AS "wasRead"
     FROM ranked WHERE rn <= :candidateLimit
 """
 

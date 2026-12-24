@@ -46,11 +46,6 @@ export function saveSidebarSections(next: Record<string, boolean>): void {
 }
 
 /** Optional-row semantics: a missing entry is visible. */
-export function sectionVisible(map: Record<string, boolean> | undefined, key: SidebarSectionKey): boolean {
+export function sectionVisible(map: Record<string, boolean> | undefined, key: string): boolean {
     return map?.[key] !== false;
-}
-
-/** Rows for the feed-list options menu, in catalog order. */
-export function sidebarSectionOptions(map: Record<string, boolean> | undefined) {
-    return SIDEBAR_SECTIONS.map((section) => ({ ...section, visible: sectionVisible(map, section.key) }));
 }

@@ -41,6 +41,7 @@
     font-size: 24px;
     font-weight: 700;
     letter-spacing: 0.01em;
+    z-index: 0;
     color: var(--text-muted);
     pointer-events: none;
     user-select: none;
@@ -48,12 +49,26 @@
     white-space: nowrap;
 }
 
+/* The actions row may shrink beside the watermark on narrow widths; it
+   scrolls inside its own opaque box, so controls never spill over the title. */
 .toolbar .actions {
+    position: relative;
+    z-index: 1;
     display: flex;
     gap: 8px;
     align-items: center;
-    justify-content: flex-end;
-    flex: 1 1 auto;
+    margin-left: auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    background: var(--bg);
+}
+
+.toolbar .actions::-webkit-scrollbar {
+    display: none;
 }
 
 .btn {
@@ -68,6 +83,14 @@
 }
 
 .btn:hover {
+    background: var(--hover);
+}
+
+.toolbar .btn {
+    background: var(--panel-bg);
+}
+
+.toolbar .btn:hover {
     background: var(--hover);
 }
 

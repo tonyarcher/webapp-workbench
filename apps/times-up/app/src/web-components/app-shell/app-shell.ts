@@ -71,7 +71,6 @@ import '../focus-view/focus-view';
 import '../shortcuts-dialog/shortcuts-dialog';
 import '../command-palette/command-palette';
 import styles from './app-shell.css?inline';
-import scrollArrowStyles from '../scroll-arrows.css?inline';
 import { articleDetailApi } from '../../services/api';
 
 /** Install a reactive accessor. Assignments request the same batched paint Lit used to. */
@@ -136,7 +135,7 @@ export class AppShell extends HTMLElement {
         const shadow = this.attachShadow({ mode: 'open' });
         this.renderRoot = shadow;
         const sheet = new CSSStyleSheet();
-        sheet.replaceSync(styles + scrollArrowStyles);
+        sheet.replaceSync(styles);
         shadow.adoptedStyleSheets = [sheet];
         defineReactive(this, 'route', { kind: 'all' } satisfies View);
         defineReactive(this, 'article', null as Article | null);
@@ -223,7 +222,6 @@ export class AppShell extends HTMLElement {
             void pullSettings();
             void this.resolveDeepLink();
         }
-        this.shell?.connect();
         this.requestUpdate();
     }
 
@@ -256,7 +254,6 @@ export class AppShell extends HTMLElement {
         window.removeEventListener('search-query', this.onSearchQuery);
         window.removeEventListener('pagehide', this.onPageHide);
         this.unsubscribe?.();
-        this.shell?.disconnect();
     }
 
     private onShowShortcuts = () => {

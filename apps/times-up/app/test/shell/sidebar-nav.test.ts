@@ -3,10 +3,24 @@
 // in the account menu, not the sidebar.
 import '../test-setup';
 import { expect } from '@esm-bundle/chai';
-import type { Feed, Folder } from '../../src/packages/core/types';
+import type { Feed, Folder, SavedSearch } from '../../src/packages/core/types';
+import {
+    feedRowKey,
+    folderRowKey,
+    interestingFolderRowKey,
+    savedSearchRowKey,
+} from '../../src/web-components/source-list/render/source-list-row-options';
 import { renderNav, type SourceListRenderHost } from '../../src/web-components/source-list/render/source-list-render';
 
 const folder: Folder = { id: 'f1', title: 'Tech', createdAt: 1 };
+const search: SavedSearch = {
+    id: 's1',
+    title: 'Saved search',
+    query: 'rust',
+    scopeKind: 'all',
+    createdAt: 1,
+    unread: 0,
+};
 const feed: Feed = {
     id: 'fd1',
     title: 'Ars Technica',
@@ -60,6 +74,52 @@ function rowLabels(root: HTMLElement): string[] {
 describe('source-list nav order', () => {
     afterEach(() => {
         document.body.replaceChildren();
+    });
+
+    it('hides rows marked hidden in the sidebar options', () => {
+        const root = render(
+            host({
+                interestingShadow: { f1: true },
+                folderFeeds: () => [feed],
+                libraryData: { folders: [folder], feeds: [feed], savedSearches: [search] },
+                sidebarSections: { today: false, 'saved-searches': false },
+            }),
+        );
+        expect(rowLabels(root)).not.to.include('Today');
+        expect(rowLabels(root)).to.include('All');
+        expect(rowLabels(root)).not.to.include('Saved search');
+    });
+
+    it('hides an individually disabled folder, feed, saved search, and Interesting folder', () => {
+        const root = render(
+            host({
+                interestingShadow: { f1: true },
+                folderFeeds: () => [feed],
+                libraryData: { folders: [folder], feeds: [feed], savedSearches: [search] },
+                sidebarSections: {
+                    [folderRowKey('f1')]: false,
+                    [feedRowKey('fd1')]: false,
+                    [savedSearchRowKey('s1')]: false,
+                    [interestingFolderRowKey('f1')]: false,
+                },
+            }),
+        );
+        expect(rowLabels(root)).not.to.include('Tech');
+        expect(rowLabels(root)).not.to.include('Ars Technica');
+        expect(rowLabels(root)).not.to.include('Saved search');
+        expect(rowLabels(root)).not.to.include('Interesting in Tech');
+        expect(root.querySelector('.section-label')).not.to.equal(null);
+    });
+
+    it('hides a feed row while keeping its folder row', () => {
+        const root = render(
+            host({
+                folderFeeds: () => [feed],
+                sidebarSections: { [feedRowKey('fd1')]: false },
+            }),
+        );
+        expect(rowLabels(root)).to.include('Tech');
+        expect(rowLabels(root)).not.to.include('Ars Technica');
     });
 
     it('renders every view above Interesting and the feed tree', () => {

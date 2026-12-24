@@ -5,6 +5,7 @@ export interface FeedListSection {
     key: string;
     label: string;
     visible: boolean;
+    group?: string | undefined;
 }
 
 export class FeedListMenu extends HTMLElement {
@@ -55,13 +56,21 @@ export class FeedListMenu extends HTMLElement {
         if (open) {
             const actions = document.createElement('div');
             actions.className = 'actions';
+            let lastGroup: string | undefined;
             for (const section of this._sections) {
+                if (section.group !== undefined && section.group !== lastGroup) {
+                    const heading = document.createElement('h3');
+                    heading.className = 'group-title';
+                    heading.textContent = section.group;
+                    actions.appendChild(heading);
+                    lastGroup = section.group;
+                }
                 const row = document.createElement('label');
                 row.className = 'action';
                 const box = document.createElement('input');
                 box.type = 'checkbox';
                 box.checked = section.visible;
-                box.setAttribute('aria-label', `Show ${section.label} section`);
+                box.setAttribute('aria-label', `Show ${section.label}`);
                 box.addEventListener('change', () => {
                     this.dispatchEvent(
                         new CustomEvent('section-toggle', {

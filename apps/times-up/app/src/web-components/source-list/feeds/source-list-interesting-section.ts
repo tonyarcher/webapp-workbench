@@ -1,12 +1,15 @@
 import { orderedInterestingFolderIds } from '../../../services/interests/interesting-settings';
 import type { Folder, View } from '../../../packages/core/types';
 import { append, el } from '../render/source-list-dom';
+import { interestingFolderRowKey } from '../render/source-list-row-options';
+import { sectionVisible } from '../render/source-list-sections';
 
 /** Narrow host surface the Interesting section needs. */
 export interface InterestingSectionHost {
     interestingShadow: Record<string, true>;
     interestingOrder: string[];
     interestingUnreadOnly?: boolean;
+    sidebarSections?: Record<string, boolean> | undefined;
     collapsed: Record<string, boolean>;
     toggleInterestingSection(): void;
     onOpenMenu(e: MouseEvent): void;
@@ -108,6 +111,7 @@ export function renderInterestingSection(host: InterestingSectionHost, folders: 
     fragment.appendChild(interestingLabelRow(host, collapsed));
     if (!collapsed) {
         for (const folder of enabled) {
+            if (!sectionVisible(host.sidebarSections, interestingFolderRowKey(folder.id))) continue;
             const count = host.interestingCount(folder.id);
             if (count === 0 && !showEmpty) continue;
             const active = host.isActive({ kind: 'interesting', id: folder.id });
