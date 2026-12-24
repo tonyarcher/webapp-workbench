@@ -39,6 +39,7 @@ import {
     openSavedSearchMenuAction,
 } from '../interaction/source-list-menus';
 import { renderInterestingSection } from '../feeds/source-list-interesting-section';
+import { feedOpenControl } from '../feeds/source-list-feed-open-button';
 import { dropZone, renderNavError, renderViews, viewRow } from '../feeds/source-list-nav';
 import { sectionVisible } from './source-list-sections';
 import { sidebarRowOptions, visibleFeeds, visibleFolders, visibleSavedSearches } from './source-list-row-options';
@@ -294,29 +295,6 @@ function folderRow(host: SourceListRenderHost, folder: Folder): HTMLElement {
     return wrapper;
 }
 
-function feedOpenButton(feed: Feed, onSelect: (feed: Feed) => void): HTMLButtonElement {
-    const button = el('button', 'feed-open');
-    button.addEventListener('click', (e) => {
-        e.stopPropagation();
-        onSelect(feed);
-    });
-    const label = el('span', 'label', feed.title);
-    label.title = feed.lastError ? `${feed.title} — ${feed.lastError}` : feed.title;
-    append(button, el('span', 'dot'), label);
-    if (feed.unread > 0) append(button, el('span', 'badge', feed.unread));
-    const status = feed.status ?? 'ok';
-    if (feed.lastError || status !== 'ok') {
-        const error = el('span', `feed-error ${status}`, status === 'unreachable' ? '⚠' : '△');
-        error.setAttribute('aria-label', status === 'unreachable' ? 'Feed unreachable' : 'Feed stale');
-        error.title =
-            status === 'unreachable'
-                ? `${feed.title} — unreachable after ${feed.consecutiveFailures ?? 1} tries: ${feed.lastError ?? 'unknown error'}. Refresh from Feed options to retry.`
-                : `${feed.title} — ${feed.lastError ?? 'no recent update'}`;
-        button.appendChild(error);
-    }
-    return button;
-}
-
 function feedActions(host: SourceListRenderHost, feed: Feed): HTMLButtonElement {
     const button = el('button', 'menu-btn', '⋯');
     button.title = 'Feed options';
@@ -332,7 +310,7 @@ function feedRow(host: SourceListRenderHost, feed: Feed): HTMLElement {
     row.addEventListener('click', () => host.select({ kind: 'feed', id: feed.id }));
     append(
         row,
-        feedOpenButton(feed, (target) => host.select({ kind: 'feed', id: target.id })),
+        feedOpenControl(feed, (target) => host.select({ kind: 'feed', id: target.id })),
         feedActions(host, feed),
     );
     return row;
