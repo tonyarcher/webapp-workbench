@@ -1,0 +1,92 @@
+.keyword-pill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--panel-bg);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.keyword-pill:hover,
+.keyword-pill:focus-within {
+    padding: 5px 14px;
+    color: var(--text);
+    border-color: var(--accent);
+}
+
+.keyword-pill[data-volume='more'] {
+    color: var(--accent);
+}
+
+.keyword-pill[data-spin='positive'] {
+    border-color: var(--accent);
+}
+
+.keyword-pill[data-spin='negative'] {
+    border-color: var(--danger);
+}
+
+.keyword-corner {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--panel-bg);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 10px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+}
+
+.keyword-pill:hover .keyword-corner,
+.keyword-pill:focus-within .keyword-corner {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.keyword-corner:hover,
+.keyword-corner:focus-visible {
+    color: var(--accent);
+    border-color: var(--accent);
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+}
+
+.keyword-corner.tl {
+    top: -7px;
+    left: -7px;
+}
+.keyword-corner.tr {
+    top: -7px;
+    right: -7px;
+}
+.keyword-corner.bl {
+    bottom: -7px;
+    left: -7px;
+}
+.keyword-corner.br {
+    bottom: -7px;
+    right: -7px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .keyword-corner {
+        transition: none;
+    }
+}

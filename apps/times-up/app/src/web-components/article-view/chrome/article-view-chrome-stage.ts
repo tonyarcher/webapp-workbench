@@ -28,6 +28,7 @@ import {
     toggleBoardMembership as toggleBoardMembershipAction,
 } from './article-view-actions';
 import { appendAll, el } from './article-view-dom';
+import { ensureKeywordPillStyles } from '../../keyword-pill/keyword-pill';
 import { renderBoardPicker, renderSpeedReadOverlay, renderSummaryPanel } from './article-view-overlays';
 
 export class ArticleViewChromeStage extends ArticleViewSignalsStage {
@@ -39,6 +40,7 @@ export class ArticleViewChromeStage extends ArticleViewSignalsStage {
             shadow.appendChild(style);
             this.root = shadow;
             this.styleEl = style;
+            ensureKeywordPillStyles(shadow);
         }
         // This element is only created while an article is open, so
         // connectedCallback is exactly "the dialog opened". The host is the

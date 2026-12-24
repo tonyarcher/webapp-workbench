@@ -10,6 +10,7 @@ import { detectLanguage, LANGUAGE_NAMES } from '../../../services/discover/langu
 import { domainOf } from '../../../services/url';
 import { VideoHeader } from '../../video-header/video-header';
 import { appendAll, el } from '../chrome/article-view-dom';
+import { renderKeywordPill } from '../../keyword-pill/keyword-pill';
 import { whyLineFor, worthMinutesVerdict } from '../signals/article-view-signals';
 
 /**
@@ -72,7 +73,7 @@ export function buildKeywords(host: ArticleViewContentHost): Node[] {
     const box = el('div', 'keywords');
     box.setAttribute('aria-label', 'Article keywords');
     box.appendChild(el('span', 'keywords-label', 'Keywords'));
-    for (const k of host.keywords) box.appendChild(el('span', 'keyword', k.word));
+    for (const k of host.keywords) box.appendChild(renderKeywordPill(k.word));
     return [box];
 }
 

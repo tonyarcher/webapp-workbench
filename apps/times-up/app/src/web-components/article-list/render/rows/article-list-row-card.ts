@@ -10,11 +10,30 @@ import { highlightArgs, renderRowHighlights, type RowHighlightRenderState } from
 import { groupIsUnread } from '../../../../services/feeds/article-dedup';
 import { coverageBadge } from '../article-list-render-dedup';
 import { renderRowExcerpt } from '../article-list-render-excerpts';
+import { articleKeywordsOf } from '../../../../services/discover/keywords';
+import { keywordPreferenceScoreMap, renderKeywordPill } from '../../../keyword-pill/keyword-pill';
 import type { ArticleListRenderHost } from '../article-list-render';
 import { LazyMedia } from '../../../lazy-media';
 import { cardActions } from './article-list-row-buttons';
 
 import { openButton, qualityBadge, correctionBadge } from './article-list-row-badges';
+
+const CARD_KEYWORD_COUNT = 3;
+
+function cardKeywords(article: Article): HTMLElement | null {
+    const top = articleKeywordsOf(
+        article.title,
+        article.summary,
+        article.content,
+        keywordPreferenceScoreMap(),
+        CARD_KEYWORD_COUNT,
+    );
+    if (!top.length) return null;
+    const row = el('div', 'card-keywords');
+    row.setAttribute('aria-label', 'Key terms');
+    for (const keyword of top) row.appendChild(renderKeywordPill(keyword.word));
+    return row;
+}
 
 export function cardRowTemplate(
     article: Article,
@@ -59,7 +78,7 @@ export function cardRowTemplate(
     const titleRow = el('div', 'grid-card-title-row');
     titleRow.appendChild(openButton(article, 'grid-card-title title-open', onOpen));
     body.appendChild(titleRow);
-    append(body, renderRowExcerpt(excerpt));
+    append(body, cardKeywords(article), renderRowExcerpt(excerpt));
     const meta = el('div', 'meta');
     append(
         meta,

@@ -10,6 +10,7 @@ import type { LoadState } from './loading/article-list-load-state';
 import { DwellTracker } from './view/article-list-dwell';
 import { attachHostListeners, teardownHost } from './loading/article-list-lifecycle';
 import { anchor, paint as paintRegions, type Regions } from './view/article-list-paint';
+import { ensureKeywordPillStyles } from '../keyword-pill/keyword-pill';
 import { refreshSavedArticles } from './slideshow/article-list-slideshow';
 import type { Article, ArticleSort, Feed, Folder, ListDensity, ListViewType, View } from '../../packages/core/types';
 import { createRowExcerptObserver, observeVisibleRows } from './render/article-list-row-excerpts';
@@ -114,6 +115,7 @@ export abstract class ArticleListBase extends HTMLElement implements ReactiveCon
         const sheet = new CSSStyleSheet();
         sheet.replaceSync(cssText);
         shadow.adoptedStyleSheets = [sheet];
+        ensureKeywordPillStyles(shadow);
         this.anchors = {
             toolbar: anchor(shadow),
             selection: anchor(shadow),

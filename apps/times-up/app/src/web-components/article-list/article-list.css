@@ -812,6 +812,17 @@ button.feed-label:focus-visible {
     white-space: nowrap;
 }
 
+.card-keywords {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 2px 0;
+}
+
+.grid-card-body .row-excerpt {
+    -webkit-line-clamp: 6;
+}
+
 .row-excerpt {
     font-size: 13px;
     color: var(--text);
