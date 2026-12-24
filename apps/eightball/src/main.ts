@@ -3,6 +3,7 @@ import './styles/global.css';
 import './styles/accents.css';
 import { completeMastodonCallback, syncSettingsFromCompanion } from './mutations';
 import { applyTheme, parseAppConfig, setAppConfig } from './services/workbench/config';
+import { initAccent } from './services/accent';
 import { loadSettings } from './db/settings';
 import {
     browserWorkbenchDeps,
@@ -16,6 +17,7 @@ setAppConfig(parseAppConfig(document.getElementById('app-config')?.textContent))
 
 // Theme (default OS-following, stored setting wins when present).
 applyTheme((await loadSettings().catch(() => undefined))?.theme);
+initAccent();
 
 // A workbench sign-in round trip (S8) lands back here with ?code=&state=.
 // Consume it before the shell mounts; failures are recorded for the account

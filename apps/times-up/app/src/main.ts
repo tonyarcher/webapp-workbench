@@ -17,6 +17,7 @@ import './web-components/folder-menu/folder-menu';
 import './styles/global.css';
 import './styles/accents.css';
 import { initTheme } from './packages/core/theme';
+import { initAccent } from './packages/core/accent';
 import { applyReaderMode, loadReaderMode } from './services/reading/reader-mode';
 import { currentAccountId, finishLoginFromCallback } from './services/auth';
 import { parseAppConfig, setAppConfig } from './services/config';
@@ -43,6 +44,7 @@ setActiveAccount(currentAccountId());
 if (loggedIn) window.dispatchEvent(new CustomEvent('times-up-auth-changed'));
 
 initTheme();
+initAccent();
 applyReaderMode(loadReaderMode());
 // A sign-out in another tab can close IndexedDB during this best-effort maintenance.
 void recomputeHotIfNeeded().catch(() => {});
