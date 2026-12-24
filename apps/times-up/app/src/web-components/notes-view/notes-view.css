@@ -101,19 +101,19 @@
 }
 
 .hl-yellow {
-    background: #f2d24b;
+    background: var(--mark-1);
 }
 
 .hl-green {
-    background: #7bc47f;
+    background: var(--mark-2);
 }
 
 .hl-blue {
-    background: #6aa9e8;
+    background: var(--mark-3);
 }
 
 .hl-pink {
-    background: #ef9fc4;
+    background: var(--mark-4);
 }
 
 .note-text {

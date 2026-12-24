@@ -127,7 +127,7 @@
 }
 
 .interest-review-row.quarantine .interest-review-reason {
-    color: var(--danger, #b42318);
+    color: var(--danger);
 }
 
 .interest-review-main {

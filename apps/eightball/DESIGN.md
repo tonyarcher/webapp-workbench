@@ -57,6 +57,9 @@ consumed by at least one component stylesheet in `src/`.
 - Layout: `--topbar-height` — fixed top bar height, consumed by the
   shell layout.
 - Elevation: `--shadow`.
+- Accent text: `--accent-text` (accent used as small text on `--bg`/`--surface`), `--on-accent` (text/icon on an `--accent` fill), `--focus-ring` (`:focus-visible` outline).
+- Radii: `--radius-s`, `--radius-m`, `--radius-l`, `--radius-pill`.
+- Type: `--font-family` (body stack).
 - Type: the body font stack and `color-scheme` are set in
   `src/styles/global.css`, per theme.
 

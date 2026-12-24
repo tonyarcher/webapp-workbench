@@ -36,7 +36,7 @@
 .login-toggle:hover:not(:disabled),
 .login-toggle.open {
     color: var(--text);
-    border-color: var(--accent);
+    border-color: var(--accent-text);
 }
 
 .login-toggle:disabled {
@@ -72,7 +72,7 @@
     width: 260px;
     padding: 12px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-m);
     background: var(--surface);
     box-shadow: var(--shadow);
 }
@@ -80,7 +80,7 @@
 .login-dropdown input {
     padding: 7px 9px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-s);
     background: var(--bg);
     color: var(--text);
     font: inherit;
@@ -89,7 +89,7 @@
 
 .login-dropdown input:focus {
     outline: none;
-    border-color: var(--accent);
+    border-color: var(--accent-text);
 }
 
 .account-hint {
@@ -109,7 +109,7 @@
 .login-submit {
     padding: 7px 12px;
     border: 1px solid var(--accent);
-    border-radius: 6px;
+    border-radius: var(--radius-s);
     background: var(--accent);
     color: var(--on-accent);
     font: inherit;

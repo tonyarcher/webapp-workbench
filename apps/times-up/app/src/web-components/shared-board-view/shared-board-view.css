@@ -18,7 +18,7 @@
 }
 
 .meta {
-    color: var(--muted-fg, #666);
+    color: var(--text-muted);
     font-size: 0.9rem;
 }
 
@@ -29,7 +29,7 @@
 }
 
 .row {
-    border: 1px solid var(--border, #ddd);
+    border: 1px solid var(--border);
     border-radius: 8px;
     padding: 12px;
 }

@@ -14,7 +14,7 @@
 }
 .row {
     padding: 0.75rem 0;
-    border-bottom: 1px solid var(--border, #eee);
+    border-bottom: 1px solid var(--border);
 }
 .row h3 {
     margin: 0 0 0.25rem;
@@ -22,20 +22,20 @@
 }
 .meta {
     font-size: 0.8rem;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 blockquote {
     margin: 0.25rem 0;
     padding: 0.25rem 0.5rem;
-    border-left: 3px solid var(--border, #eee);
+    border-left: 3px solid var(--border);
     font-style: italic;
 }
 .empty {
     padding: 2rem;
     text-align: center;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .meta-label {
-    color: var(--muted, #888);
+    color: var(--text-muted);
     font-size: 0.85rem;
 }

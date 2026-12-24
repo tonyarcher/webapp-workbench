@@ -76,7 +76,7 @@
     color: var(--accent);
 }
 .summary-bad {
-    color: var(--danger, #dc2626);
+    color: var(--danger);
 }
 
 .list {
@@ -147,7 +147,7 @@
     background: var(--accent);
 }
 .unreachable .status-dot {
-    background: var(--danger, #dc2626);
+    background: var(--danger);
 }
 
 .feed-title {
@@ -170,11 +170,11 @@
     border-color: var(--accent);
 }
 .btn.danger {
-    color: var(--danger, #dc2626);
+    color: var(--danger);
 }
 .btn.danger:hover,
 .btn.danger:focus-visible {
-    border-color: var(--danger, #dc2626);
+    border-color: var(--danger);
 }
 
 .suggestion {

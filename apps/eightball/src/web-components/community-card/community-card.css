@@ -21,7 +21,7 @@
     flex: none;
     width: 44px;
     height: 44px;
-    border-radius: 8px;
+    border-radius: var(--radius-m);
     overflow: hidden;
     background: var(--surface-hover);
     display: flex;
@@ -55,7 +55,7 @@
 
 .community-name {
     font-size: 12px;
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .community-description {

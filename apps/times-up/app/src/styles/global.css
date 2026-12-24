@@ -2,70 +2,99 @@
     --font-family:
         -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji',
         'Segoe UI Emoji';
+    --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+    --radius-s: 6px;
+    --radius-m: 10px;
+    --radius-l: 14px;
+    --radius-pill: 999px;
+    --scrim: #000000;
+    --mark-1: #f2d24b;
+    --mark-2: #7bc47f;
+    --mark-3: #6aa9e8;
+    --mark-4: #ef9fc4;
 }
 
-/* Light */
+/* Light — paper (default) */
 :root,
 [data-theme='light'] {
     color-scheme: light;
-    --accent: #2563eb;
-    --bg: #ffffff;
+    --accent: #c2410c;
+    --accent-text: #9a3412;
+    --on-accent: #ffffff;
+    --bg: #faf7f2;
     --panel-bg: #ffffff;
-    --sidebar-bg: #fafafa;
-    --border: #e5e7eb;
-    --row-border: #f0f1f3;
-    --text: #1f2328;
-    --text-muted: #6b7280;
-    --hover: #f3f4f6;
-    --active-bg: #e8f0fe;
-    --active-text: #1d4ed8;
-    --badge-bg: #e0e7ff;
-    --badge-text: #3730a3;
+    --sidebar-bg: #f4efe6;
+    --border: #e3dccd;
+    --row-border: #ece6d8;
+    --text: #1c1917;
+    --text-muted: #655c4f;
+    --hover: #f1ead9;
+    --active-bg: #fbe9e2;
+    --active-text: #9a3412;
+    --badge-bg: #ffedd5;
+    --badge-text: #7c2d12;
     --input-bg: #ffffff;
-    --danger: #dc2626;
-    --star-color: #f59e0b;
+    --danger: #b91c1c;
+    --ok: #16a34a;
+    --star-color: #b45309;
+    --focus-ring: #c2410c;
+    --shadow: 0 1px 2px rgba(28, 25, 23, 0.08), 0 8px 24px rgba(28, 25, 23, 0.08);
 }
 
-/* Dark grey — low contrast, easy on the eyes */
+/* Dark — newsroom */
 [data-theme='dark'] {
     color-scheme: dark;
-    --accent: #539bf5;
-    --bg: #1c2128;
-    --panel-bg: #22272e;
-    --sidebar-bg: #1c2128;
-    --border: #373e47;
-    --row-border: #2d333b;
-    --text: #cdd9e5;
-    --text-muted: #8b949e;
-    --hover: #2d333b;
-    --active-bg: #14324a;
-    --active-text: #58a6ff;
-    --badge-bg: #2d333b;
-    --badge-text: #cdd9e5;
-    --input-bg: #1c2128;
-    --danger: #f47067;
-    --star-color: #f0883e;
+    --accent: #fb923c;
+    --accent-text: #fdba74;
+    --on-accent: #201207;
+    --bg: #16181d;
+    --panel-bg: #1e2128;
+    --sidebar-bg: #14161b;
+    --border: #2e333d;
+    --row-border: #262b33;
+    --text: #ede8df;
+    --text-muted: #a8a29e;
+    --hover: #262b33;
+    --active-bg: #2a1d12;
+    --active-text: #fdba74;
+    --badge-bg: #2e333d;
+    --badge-text: #fde8d7;
+    --input-bg: #12141a;
+    --danger: #f87171;
+    --ok: #4ade80;
+    --star-color: #fbbf24;
+    --focus-ring: #fb923c;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 /* Lights out OLED — pure black background */
 [data-theme='oled'] {
     color-scheme: dark;
-    --accent: #60a5fa;
+    --accent: #fb923c;
+    --accent-text: #fdba74;
+    --on-accent: #201207;
     --bg: #000000;
-    --panel-bg: #000000;
+    --panel-bg: #0a0908;
     --sidebar-bg: #000000;
-    --border: #1f1f1f;
-    --row-border: #161616;
-    --text: #f2f2f2;
-    --text-muted: #8a8f98;
-    --hover: #111111;
-    --active-bg: #0a1f33;
-    --active-text: #93c5fd;
-    --badge-bg: #161616;
-    --badge-text: #d1d5db;
-    --input-bg: #0a0a0a;
+    --border: #26221c;
+    --row-border: #171410;
+    --text: #f5f0e6;
+    --text-muted: #a8a29e;
+    --hover: #14120f;
+    --active-bg: #1f150b;
+    --active-text: #fdba74;
+    --badge-bg: #171410;
+    --badge-text: #ede8df;
+    --input-bg: #0a0908;
     --danger: #f87171;
+    --ok: #4ade80;
     --star-color: #fbbf24;
+    --focus-ring: #fb923c;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+::selection {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 * {

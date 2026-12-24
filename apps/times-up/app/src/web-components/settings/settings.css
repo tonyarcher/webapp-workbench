@@ -83,16 +83,16 @@
 }
 
 .swatch.light {
-    background: #ffffff;
+    background: var(--panel-bg);
 }
 
 .swatch.dark {
-    background: #1c2128;
+    background: var(--sidebar-bg);
 }
 
 .swatch.oled {
-    background: #000000;
-    border-color: #333;
+    background: var(--bg);
+    border-color: var(--border);
 }
 
 .view-defaults {
@@ -334,7 +334,7 @@ textarea {
 .scrape-strategy[aria-pressed='true'] {
     border-color: var(--accent);
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
 }
 
 .scrape-list {

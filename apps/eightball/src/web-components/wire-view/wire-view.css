@@ -41,7 +41,7 @@
 
 .wire-home:hover,
 .wire-home:focus-visible {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
 }
 
 .wire-list {
@@ -130,14 +130,14 @@ a.wire-text-link:focus-visible {
     border: 1px solid var(--border);
     border-radius: 999px;
     background: transparent;
-    color: var(--accent);
+    color: var(--accent-text);
     font-size: 13px;
     text-decoration: none;
 }
 
 .wire-article-link:hover,
 .wire-article-link:focus-visible {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
 }
 
 .wire-card-foot {
@@ -148,7 +148,7 @@ a.wire-text-link:focus-visible {
 }
 
 .wire-source {
-    color: var(--accent);
+    color: var(--accent-text);
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.06em;
@@ -166,7 +166,7 @@ a.wire-text-link:focus-visible {
     border: 1px solid var(--border);
     border-radius: 999px;
     background: transparent;
-    color: var(--accent);
+    color: var(--accent-text);
     font: inherit;
     font-size: 13px;
     cursor: pointer;
@@ -174,7 +174,7 @@ a.wire-text-link:focus-visible {
 
 .wire-expand:hover,
 .wire-expand:focus-visible {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     color: var(--text);
 }
 
@@ -195,7 +195,7 @@ a.wire-text-link:focus-visible {
 
 .wire-full-media {
     max-width: 100%;
-    border-radius: 12px;
+    border-radius: var(--radius-l);
 }
 
 .wire-poll {
@@ -224,14 +224,14 @@ a.wire-text-link:focus-visible {
     padding: 2px 10px;
     border: 1px solid var(--border);
     border-radius: 999px;
-    color: var(--accent);
+    color: var(--accent-text);
     font-size: 12px;
     text-decoration: none;
 }
 
 a.wire-chip:hover,
 a.wire-chip:focus-visible {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     color: var(--text);
 }
 
@@ -251,7 +251,7 @@ a.wire-chip:focus-visible {
 }
 
 .wire-original {
-    color: var(--accent);
+    color: var(--accent-text);
     font-size: 13px;
     text-decoration: none;
 }

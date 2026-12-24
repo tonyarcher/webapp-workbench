@@ -130,13 +130,13 @@
 
 .icon-btn.active,
 .icon-btn[aria-pressed='true'] {
-    background: color-mix(in srgb, var(--accent, #3b82f6) 14%, transparent);
-    color: var(--accent, #3b82f6);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
 }
 
 .btn.primary {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     border-color: var(--accent);
 }
 
@@ -231,7 +231,7 @@
 
 .row.picked,
 .grid-card.picked {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus-ring);
     outline-offset: -2px;
 }
 
@@ -275,13 +275,13 @@
     border-radius: 999px;
     font-size: 11px;
     font-weight: 600;
-    color: var(--accent, #3b82f6);
-    background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .correction-retraction {
-    color: #b00;
-    background: color-mix(in srgb, #b00 12%, transparent);
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 .coverage-badge {
     flex: none;
@@ -289,12 +289,12 @@
     border-radius: 999px;
     font-size: 11px;
     font-weight: 600;
-    color: var(--accent, #3b82f6);
-    background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .coverage-badge-unmerged {
-    border: 1px dashed color-mix(in srgb, var(--accent, #3b82f6) 45%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
     cursor: pointer;
     font: inherit;
     font-size: 11px;
@@ -302,7 +302,7 @@
 }
 
 .coverage-badge-unmerged:hover {
-    background: color-mix(in srgb, var(--accent, #3b82f6) 20%, transparent);
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .dup-members {
@@ -369,7 +369,7 @@
 }
 
 .dup-open:hover {
-    color: var(--accent, #3b82f6);
+    color: var(--accent);
     text-decoration: underline;
 }
 
@@ -527,8 +527,8 @@
     justify-content: center;
     border: 0;
     border-radius: 50%;
-    background: #fff;
-    color: #1f2937;
+    background: var(--panel-bg);
+    color: var(--text);
     box-shadow: 0 1px 5px rgba(0, 0, 0, 0.25);
     font-size: 16px;
     line-height: 1;
@@ -536,20 +536,20 @@
 }
 .card-action:hover,
 .card-action:focus-visible {
-    background: #fff;
-    color: #0a66c2;
-    outline: 2px solid #0a66c2;
+    background: var(--panel-bg);
+    color: var(--accent-text);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 1px;
 }
 .card-action.star {
-    background: #fff;
-    color: #1f2937;
+    background: var(--panel-bg);
+    color: var(--text);
 }
 
 .card-action.star:hover,
 .card-action.star:focus-visible {
-    background: #fff;
-    color: #0a66c2;
+    background: var(--panel-bg);
+    color: var(--accent-text);
 }
 
 .card-action svg {
@@ -661,7 +661,7 @@
 
 .row:focus-visible,
 .grid-card:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus-ring);
     outline-offset: -2px;
 }
 
@@ -801,7 +801,7 @@ button.title-open:hover {
 }
 
 .card-action.star[aria-pressed='true'] {
-    background: #fff;
+    background: var(--panel-bg);
     color: var(--star-color);
 }
 
@@ -886,7 +886,7 @@ button.title-open:hover {
     border-radius: 999px;
     border: 1px solid var(--border);
     background: var(--surface-2, transparent);
-    color: var(--muted);
+    color: var(--text-muted);
     cursor: pointer;
 }
 
@@ -921,7 +921,7 @@ button.title-open:hover {
 .row-why {
     margin: 8px 0 0;
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
 }
 
 .row-highlights .skl {
@@ -962,7 +962,7 @@ button.title-open:hover {
 }
 .slideshow-pos {
     font-size: 13px;
-    color: var(--muted);
+    color: var(--text-muted);
     min-width: 64px;
 }
 .slideshow-progress {
@@ -976,7 +976,7 @@ button.title-open:hover {
 .slideshow-progress span {
     display: block;
     height: 100%;
-    background: var(--accent, #3b82f6);
+    background: var(--accent);
 }
 .slideshow-auto {
     display: inline-flex;
@@ -1023,7 +1023,7 @@ button.title-open:hover {
     display: flex;
     flex-wrap: wrap;
     gap: 8px 14px;
-    color: var(--muted);
+    color: var(--text-muted);
     font-size: 13px;
     margin-bottom: 16px;
 }
@@ -1045,7 +1045,7 @@ button.title-open:hover {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--muted);
+    color: var(--text-muted);
     padding: 24px;
 }
 

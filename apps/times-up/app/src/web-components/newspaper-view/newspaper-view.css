@@ -179,7 +179,7 @@
 
 .corrections-card {
     border: 1px solid var(--border);
-    border-left: 3px solid var(--accent, #3b82f6);
+    border-left: 3px solid var(--accent);
     border-radius: 8px;
     padding: 10px 12px;
     margin: 0 0 14px;
@@ -212,13 +212,13 @@
     border-radius: 999px;
     font-size: 11px;
     font-weight: 600;
-    color: var(--accent, #3b82f6);
-    background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .correction-kind-retraction {
-    color: #b00;
-    background: color-mix(in srgb, #b00 12%, transparent);
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 
 .correction-title {

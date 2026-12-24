@@ -136,7 +136,7 @@
 
 .item:focus-visible,
 .feed-row:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus-ring);
     outline-offset: -2px;
 }
 
@@ -168,7 +168,7 @@
 
 .item-open:focus-visible,
 .feed-open:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus-ring);
     outline-offset: -2px;
     border-radius: 6px;
 }
@@ -193,6 +193,7 @@ button.item {
 .item.active {
     background: var(--active-bg);
     color: var(--active-text);
+    box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .item.empty {
@@ -282,6 +283,7 @@ button.item {
 .feed-row.active {
     background: var(--active-bg);
     color: var(--active-text);
+    box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .feed-row .label {
@@ -479,7 +481,7 @@ button.item {
 .item.drag-over,
 .feed-row.drag-over,
 .section-row.drag-over {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus-ring);
     outline-offset: -2px;
     background: var(--active-bg);
 }

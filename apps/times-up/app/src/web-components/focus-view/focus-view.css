@@ -29,11 +29,11 @@
 
 .sub {
     margin: 4px 0 0;
-    color: var(--muted);
+    color: var(--text-muted);
 }
 
 .card {
-    background: var(--surface, var(--bg-elev, #fff));
+    background: var(--panel-bg);
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 16px;
@@ -54,11 +54,11 @@
 
 .hint,
 .muted {
-    color: var(--muted);
+    color: var(--text-muted);
 }
 
 .error {
-    color: var(--danger, #c00);
+    color: var(--danger);
 }
 
 .primary,
@@ -71,9 +71,9 @@
 }
 
 .primary {
-    background: var(--accent, #2563eb);
-    color: #fff;
-    border-color: var(--accent, #2563eb);
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--accent);
 }
 
 .primary:disabled {
@@ -82,7 +82,7 @@
 }
 
 .btn {
-    background: var(--surface-2, transparent);
+    background: var(--hover, transparent);
     color: inherit;
 }
 
@@ -95,7 +95,7 @@
 
 .progress {
     height: 8px;
-    background: var(--surface-2, #e5e7eb);
+    background: var(--hover);
     border-radius: 999px;
     overflow: hidden;
     margin: 12px 0 16px;
@@ -103,7 +103,7 @@
 
 .bar {
     height: 100%;
-    background: var(--accent, #2563eb);
+    background: var(--accent);
     transition: width 0.2s ease;
 }
 
@@ -131,7 +131,7 @@
 }
 
 .idx {
-    color: var(--muted);
+    color: var(--text-muted);
     font-weight: 600;
 }
 
@@ -152,18 +152,18 @@
 }
 
 .q-title:hover {
-    color: var(--accent, #2563eb);
+    color: var(--accent);
 }
 
 .q-meta,
 .q-state {
     font-size: 12px;
-    color: var(--muted);
+    color: var(--text-muted);
 }
 
 .streak {
     margin-top: 16px;
-    color: var(--muted);
+    color: var(--text-muted);
 }
 
 .done-card p {

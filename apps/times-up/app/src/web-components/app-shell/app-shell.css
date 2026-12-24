@@ -94,7 +94,7 @@ header .sub {
 .signin-card .primary {
     border: none;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     cursor: pointer;
     padding: 10px 28px;
     border-radius: 8px;
@@ -115,7 +115,7 @@ header .sub {
     gap: 6px;
     border: 1px solid var(--accent);
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font: inherit;
     font-size: 12px;
     font-weight: 600;
@@ -200,7 +200,7 @@ main {
 .article-backdrop {
     position: absolute;
     inset: 0;
-    background: color-mix(in srgb, #000 22%, transparent);
+    background: color-mix(in srgb, var(--scrim) 22%, transparent);
     cursor: pointer;
 }
 
@@ -316,4 +316,14 @@ main {
     .add-feed-text {
         display: none;
     }
+}
+
+/* Focus rings use the theme token so they stay visible on every surface. */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
 }

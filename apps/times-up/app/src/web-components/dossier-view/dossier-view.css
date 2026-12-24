@@ -17,15 +17,15 @@
     padding: 0.25rem 0.5rem;
 }
 .btn.danger {
-    color: #b00;
+    color: var(--danger);
 }
 .empty {
     padding: 2rem;
     text-align: center;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .stats-line {
-    color: var(--muted, #888);
+    color: var(--text-muted);
     font-size: 0.85rem;
     margin-bottom: 1rem;
 }
@@ -54,23 +54,23 @@
 }
 .month-label {
     flex: 0 0 5rem;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .month-bar {
     flex: 1;
     height: 8px;
     border-radius: 4px;
-    background: var(--hover, #2a2a2a);
+    background: var(--hover);
     overflow: hidden;
 }
 .month-fill {
     display: block;
     height: 100%;
-    background: var(--accent, #3b82f6);
+    background: var(--accent);
 }
 .month-count {
     flex: none;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .article-row {
     display: flex;
@@ -91,7 +91,7 @@
     text-decoration: underline;
 }
 .article-meta {
-    color: var(--muted, #888);
+    color: var(--text-muted);
     font-size: 0.8rem;
 }
 .related-chips {
@@ -111,8 +111,8 @@
 }
 .related-chip:hover,
 .related-chip:focus-visible {
-    border-color: var(--accent, #3b82f6);
-    color: var(--accent, #3b82f6);
+    border-color: var(--accent);
+    color: var(--accent);
 }
 .questions-list li {
     font-size: 0.9rem;

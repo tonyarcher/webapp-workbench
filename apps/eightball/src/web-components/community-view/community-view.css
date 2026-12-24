@@ -15,7 +15,7 @@
     width: 100%;
     max-height: 140px;
     object-fit: cover;
-    border-radius: 8px;
+    border-radius: var(--radius-m);
     margin-bottom: 10px;
     background: var(--surface-hover);
 }
@@ -65,7 +65,7 @@
 
 .community-name {
     font-size: 12px;
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .community-stats {
@@ -78,7 +78,7 @@
 .external-link {
     flex: none;
     font-size: 12px;
-    color: var(--accent);
+    color: var(--accent-text);
     text-decoration: none;
 }
 

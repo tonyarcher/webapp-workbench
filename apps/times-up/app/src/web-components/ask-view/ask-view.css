@@ -37,27 +37,27 @@ button {
 }
 input,
 select {
-    background: var(--bg, #fff);
-    border: 1px solid var(--border, #ccc);
+    background: var(--bg);
+    border: 1px solid var(--border);
     border-radius: 6px;
     padding: 0.4rem 0.5rem;
 }
 button {
-    background: var(--bg, #fff);
-    border: 1px solid var(--border, #ccc);
+    background: var(--bg);
+    border: 1px solid var(--border);
     border-radius: 6px;
     padding: 0.4rem 0.8rem;
     cursor: pointer;
 }
 :focus-visible {
-    outline: 2px solid var(--accent, #3b82f6);
+    outline: 2px solid var(--accent);
     outline-offset: 1px;
 }
 .body {
     overflow: auto;
 }
 .error {
-    color: #b91c1c;
+    color: var(--danger);
     margin: 0.5rem 0;
 }
 .list {
@@ -67,7 +67,7 @@ button {
 }
 .result {
     padding: 0.75rem 0;
-    border-bottom: 1px solid var(--border, #eee);
+    border-bottom: 1px solid var(--border);
 }
 .result-title {
     border: none;
@@ -78,7 +78,7 @@ button {
 }
 .meta {
     font-size: 0.8rem;
-    color: var(--muted, #888);
+    color: var(--text-muted);
     margin: 0.25rem 0;
 }
 .text {
@@ -87,11 +87,11 @@ button {
 .empty {
     padding: 2rem;
     text-align: center;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .answer {
     padding: 0.75rem 0;
-    border-bottom: 1px solid var(--border, #eee);
+    border-bottom: 1px solid var(--border);
 }
 .answer-text {
     white-space: pre-wrap;

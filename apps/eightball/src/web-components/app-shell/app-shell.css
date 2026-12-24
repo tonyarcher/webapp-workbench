@@ -108,7 +108,7 @@ a.brand {
 }
 
 .nav-link.active {
-    color: var(--accent);
+    color: var(--accent-text);
     background: var(--pinned-bg);
 }
 
@@ -214,4 +214,10 @@ a.brand {
 
 .retry-button:hover {
     background: var(--surface-hover);
+}
+
+.nav-link:focus-visible,
+.retry-button:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
 }

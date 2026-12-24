@@ -19,29 +19,29 @@
 }
 .row {
     padding: 0.5rem 0;
-    border-bottom: 1px solid var(--border, #eee);
+    border-bottom: 1px solid var(--border);
 }
 .term {
     font-weight: 700;
 }
 .count {
-    color: var(--muted, #888);
+    color: var(--text-muted);
     font-size: 0.8rem;
     margin-left: 0.5rem;
 }
 .ctx {
     display: block;
     font-size: 0.8rem;
-    color: var(--muted, #888);
+    color: var(--text-muted);
     margin-top: 0.25rem;
 }
 .empty {
     padding: 2rem;
     text-align: center;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .meta {
-    color: var(--muted, #888);
+    color: var(--text-muted);
     font-size: 0.85rem;
 }
 .saved-glossary {
@@ -56,7 +56,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .saved-entry {
     display: flex;
@@ -70,7 +70,7 @@
 }
 .saved-text {
     flex: 1;
-    color: var(--muted, #888);
+    color: var(--text-muted);
     font-size: 0.85rem;
 }
 .term-btn {
@@ -86,7 +86,7 @@
     flex: 1 1 100%;
     margin: 4px 0 0;
     padding-left: 12px;
-    border-left: 2px solid var(--border, #eee);
+    border-left: 2px solid var(--border);
     display: flex;
     flex-direction: column;
     gap: 6px;

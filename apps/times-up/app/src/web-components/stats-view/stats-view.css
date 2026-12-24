@@ -37,14 +37,14 @@
 }
 .card {
     padding: 0.75rem;
-    border: 1px solid var(--border, #eee);
+    border: 1px solid var(--border);
     border-radius: 0.5rem;
     display: flex;
     flex-direction: column;
 }
 .label {
     font-size: 0.8rem;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .value {
     font-size: 1.5rem;
@@ -59,16 +59,16 @@
     display: flex;
     justify-content: space-between;
     padding: 0.25rem 0;
-    border-bottom: 1px solid var(--border, #eee);
+    border-bottom: 1px solid var(--border);
 }
 .topic {
     font-weight: 600;
 }
 .count {
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .empty {
     padding: 2rem;
     text-align: center;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }

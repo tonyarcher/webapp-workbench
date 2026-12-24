@@ -9,7 +9,7 @@
     margin-bottom: 0.5rem;
 }
 .meta {
-    color: var(--muted, #888);
+    color: var(--text-muted);
     font-size: 0.85rem;
 }
 .search {
@@ -28,7 +28,7 @@
     gap: 0.5rem;
     align-items: flex-start;
     padding: 0.5rem 0;
-    border-bottom: 1px solid var(--border, #eee);
+    border-bottom: 1px solid var(--border);
 }
 .open {
     flex: 1;
@@ -45,7 +45,7 @@
     display: flex;
     gap: 0.5rem;
     font-size: 0.8rem;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .summary {
     display: block;
@@ -60,12 +60,12 @@
     padding: 0.25rem 0.5rem;
 }
 .btn.danger {
-    color: #b00;
+    color: var(--danger);
 }
 .empty {
     padding: 2rem;
     text-align: center;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .share {
     display: flex;
@@ -81,11 +81,11 @@
 .share-status {
     width: 100%;
     font-size: 0.85rem;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .evidence-tray {
     margin-top: 1rem;
-    border-top: 1px solid var(--border, #eee);
+    border-top: 1px solid var(--border);
     padding-top: 0.75rem;
 }
 .evidence-tray h3 {
@@ -93,7 +93,7 @@
     font-size: 0.95rem;
 }
 .evidence-empty {
-    color: var(--muted, #888);
+    color: var(--text-muted);
     font-size: 0.85rem;
 }
 .evidence-list {
@@ -110,7 +110,7 @@
     gap: 0.5rem;
     align-items: flex-start;
     padding: 0.5rem;
-    border: 1px solid var(--border, #eee);
+    border: 1px solid var(--border);
     border-radius: 8px;
 }
 .evidence-pin-head {
@@ -124,7 +124,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .evidence-source {
     font-size: 0.85rem;

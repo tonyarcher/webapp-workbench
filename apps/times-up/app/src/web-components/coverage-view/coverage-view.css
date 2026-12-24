@@ -14,7 +14,7 @@
 }
 .row {
     padding: 0.75rem 0;
-    border-bottom: 1px solid var(--border, #eee);
+    border-bottom: 1px solid var(--border);
 }
 .topic {
     font-weight: 700;
@@ -22,26 +22,26 @@
 }
 .meta {
     font-size: 0.8rem;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .bar {
     height: 4px;
-    background: var(--border, #eee);
+    background: var(--border);
     border-radius: 2px;
     margin: 0.25rem 0;
 }
 .bar span {
     display: block;
     height: 100%;
-    background: var(--accent, #3b82f6);
+    background: var(--accent);
     border-radius: 2px;
 }
 .nudge {
     font-size: 0.8rem;
-    color: #b45309;
+    color: var(--star-color);
 }
 .empty {
     padding: 2rem;
     text-align: center;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }

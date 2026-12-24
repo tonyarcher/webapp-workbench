@@ -8,7 +8,7 @@
 }
 
 .masthead {
-    border-bottom: 3px double var(--border);
+    border-bottom: 3px double color-mix(in srgb, var(--text) 55%, var(--border));
     padding: 20px 16px 12px;
     text-align: center;
     flex: none;
@@ -19,9 +19,10 @@
 }
 
 .nameplate {
+    font-family: var(--font-display);
     font-size: 32px;
     font-weight: 800;
-    letter-spacing: 0.02em;
+    letter-spacing: 0;
     line-height: 1.1;
 }
 
@@ -74,7 +75,7 @@
     border-radius: 999px;
     border: 1px solid var(--accent);
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     cursor: pointer;
 }
 
@@ -240,8 +241,8 @@
 }
 
 .badge.ok {
-    color: #1a7f37;
-    border-color: #1a7f37;
+    color: var(--ok);
+    border-color: var(--ok);
 }
 
 .badge.pending {

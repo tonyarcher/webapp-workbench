@@ -9,7 +9,7 @@
 }
 .now {
     padding: 0.75rem;
-    border: 1px solid var(--border, #eee);
+    border: 1px solid var(--border);
     border-radius: 0.5rem;
     margin-bottom: 1rem;
 }
@@ -42,19 +42,19 @@
 .row {
     padding: 0.4rem 0.5rem;
     cursor: pointer;
-    border-bottom: 1px solid var(--border, #eee);
+    border-bottom: 1px solid var(--border);
 }
 .row.active {
-    background: var(--hover, #f5f5f5);
+    background: var(--hover);
     font-weight: 600;
 }
 .empty {
     padding: 2rem;
     text-align: center;
-    color: var(--muted, #888);
+    color: var(--text-muted);
 }
 .meta {
-    color: var(--muted, #888);
+    color: var(--text-muted);
     font-size: 0.85rem;
 }
 .btn {
@@ -73,7 +73,7 @@
 }
 
 .btn.danger {
-    color: var(--danger, #b00);
+    color: var(--danger, var(--danger));
 }
 
 .settings select,
