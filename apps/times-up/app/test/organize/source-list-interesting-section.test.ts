@@ -9,10 +9,11 @@ import type { Folder } from '../../src/packages/core/types';
 const folder: Folder = { id: 'f1', title: 'Tech', createdAt: 1 };
 const POSITIVE_BADGE = 3;
 
-function host(count: number | undefined, collapsed = false): InterestingSectionHost {
+function host(count: number | undefined, collapsed = false, interestingUnreadOnly = false): InterestingSectionHost {
     return {
         interestingShadow: { f1: true },
         interestingOrder: ['f1'],
+        interestingUnreadOnly,
         collapsed: collapsed ? { __interesting__: true } : {},
         toggleInterestingSection: () => {},
         onOpenMenu: () => {},
@@ -31,11 +32,22 @@ function mount(h: InterestingSectionHost): HTMLElement {
 }
 
 describe('Interesting sidebar section', () => {
-    it('keeps a zero-count folder row and shows the zero badge', () => {
+    it('keeps a zero-count folder row greyed out and shows the zero badge when empty rows are shown', () => {
         const root = mount(host(0));
         const row = root.querySelector('.item[data-interesting-id="f1"]');
         expect(row).not.to.equal(null);
+        expect(row?.classList.contains('empty')).to.equal(true);
         expect(row?.querySelector('.badge')?.textContent).to.equal('0');
+    });
+
+    it('hides a zero-count folder row when the section shows unread only', () => {
+        const root = mount(host(0, false, true));
+        expect(root.querySelector('.item[data-interesting-id="f1"]')).to.equal(null);
+    });
+
+    it('keeps folders with unread when the section shows unread only', () => {
+        const root = mount(host(POSITIVE_BADGE, false, true));
+        expect(root.querySelector('.item[data-interesting-id="f1"] .badge')?.textContent).to.equal('3');
     });
 
     it('shows a positive badge', () => {

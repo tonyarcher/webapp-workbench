@@ -146,6 +146,7 @@ export function renderNav(host: SourceListRenderHost, folders: Folder[], uncateg
                     {
                         interestingShadow: host.interestingShadow,
                         interestingOrder: host.interestingOrder,
+                        interestingUnreadOnly: host.interestingUnreadOnly,
                         collapsed: host.collapsed,
                         toggleInterestingSection: () => host.toggleInterestingSection(),
                         onOpenMenu: (e) => openInterestingMenuAction(host, e),

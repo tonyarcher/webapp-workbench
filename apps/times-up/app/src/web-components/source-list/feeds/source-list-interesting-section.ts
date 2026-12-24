@@ -6,6 +6,7 @@ import { append, el } from '../render/source-list-dom';
 export interface InterestingSectionHost {
     interestingShadow: Record<string, true>;
     interestingOrder: string[];
+    interestingUnreadOnly?: boolean;
     collapsed: Record<string, boolean>;
     toggleInterestingSection(): void;
     onOpenMenu(e: MouseEvent): void;
@@ -99,13 +100,18 @@ function interestingLabelRow(host: InterestingSectionHost, collapsed: boolean): 
  */
 export function renderInterestingSection(host: InterestingSectionHost, folders: Folder[]): DocumentFragment {
     const enabled = enabledFolders(host, folders);
+    // The section's unread toggle only decides whether a folder with zero
+    // unread stays visible as a greyed-out row. It does not filter the list.
+    const showEmpty = host.interestingUnreadOnly === false;
     const collapsed = host.collapsed['__interesting__'] === true;
     const fragment = document.createDocumentFragment();
     fragment.appendChild(interestingLabelRow(host, collapsed));
     if (!collapsed) {
         for (const folder of enabled) {
+            const count = host.interestingCount(folder.id);
+            if (count === 0 && !showEmpty) continue;
             const active = host.isActive({ kind: 'interesting', id: folder.id });
-            fragment.appendChild(interestingRow(host, folder, active, host.interestingCount(folder.id)));
+            fragment.appendChild(interestingRow(host, folder, active, count));
         }
     }
     return fragment;

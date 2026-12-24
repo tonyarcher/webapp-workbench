@@ -4,7 +4,6 @@ import {
     loadInterestingOrder,
     loadInterestingShadow,
     loadInterestingStrictness,
-    loadInterestingUnreadOnly,
     orderedInterestingFolderIds,
 } from './interesting-settings';
 import { interestingWordMapOf } from '../../web-components/article-list/interesting/article-list-interesting';
@@ -112,7 +111,9 @@ async function refreshNow(refetch: boolean): Promise<void> {
                     mode: 'interesting',
                     perFolder: 1,
                     candidateLimit: 200,
-                    unreadOnly: loadInterestingUnreadOnly(),
+                    // The badge is always the unread Interesting count, no
+                    // matter which sidebar or list-view filters are on.
+                    unreadOnly: true,
                     excludedFolderIds: libraryFolderIds(ids).filter((id) => !enabled.has(id)),
                     wordMap,
                     strictnessByFolder,

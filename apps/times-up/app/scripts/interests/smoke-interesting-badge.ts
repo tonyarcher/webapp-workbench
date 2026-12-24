@@ -79,9 +79,11 @@ const TWO_HOME_CALLS: number = 2;
         }),
     );
     let homeCalls = 0;
-    shims['fetch'] = async (url: unknown) => {
+    const homeBodies: Array<Record<string, unknown>> = [];
+    shims['fetch'] = async (url: unknown, init?: RequestInit) => {
         if (String(url).includes('/articles/home')) {
             homeCalls += 1;
+            homeBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
             return new Response(
                 JSON.stringify({
                     generatedAt: 1,
@@ -100,10 +102,12 @@ const TWO_HOME_CALLS: number = 2;
     };
     try {
         queryClient.clear();
+        const { saveInterestingUnreadOnly } = await import('../../src/services/interests/interesting-settings');
         saveInterestingShadow({ f1: true, f2: true });
         saveInterestingOrder(['f1', 'f2']);
         saveInterestingStrictness('f1', 0);
         saveInterestingStrictness('f2', 0);
+        saveInterestingUnreadOnly(false);
         queryClient.setQueryData(['library'], {
             folders: [
                 { id: 'f1', title: 'One', createdAt: 0 },
@@ -114,6 +118,10 @@ const TWO_HOME_CALLS: number = 2;
         });
         await refreshInterestingCounts(true);
         assert(homeCalls === ONE_HOME_CALL, 'one aggregate call covers every Interesting folder');
+        assert(
+            homeBodies.every((body) => body['unreadOnly'] === true),
+            'badge counts always ask for unread-only rows regardless of the section toggle',
+        );
         assert(loadInterestingCount('f1') === 1, 'the first folder badge comes from the aggregate matched count');
         assert(loadInterestingCount('f2') === 2, 'the second folder badge comes from the aggregate matched count');
         await refreshInterestingCounts(false);
