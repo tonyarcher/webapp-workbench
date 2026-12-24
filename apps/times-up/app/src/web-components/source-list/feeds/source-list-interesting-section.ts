@@ -1,4 +1,5 @@
 import { orderedInterestingFolderIds } from '../../../services/interests/interesting-settings';
+import { BEST_OF_INTERESTING_ID, BEST_OF_INTERESTING_TITLE } from '../../article-list/view/article-list-view-scope';
 import type { Folder, View } from '../../../packages/core/types';
 import { append, el } from '../render/source-list-dom';
 import { interestingFolderRowKey } from '../render/source-list-row-options';
@@ -48,9 +49,7 @@ function interestingOpenButton(name: string, count: number | undefined, onSelect
         e.stopPropagation();
         onSelect();
     });
-    const glyph = el('span', 'icon', '\u2661');
-    glyph.setAttribute('aria-hidden', 'true');
-    append(open, glyph, el('span', 'label', name));
+    append(open, el('span', 'label', name));
     // A fuzzy aggregate may legitimately be zero; show it rather than making
     // the badge (and the row's only status cue) vanish.
     if (count !== undefined) append(open, el('span', 'badge', count));
@@ -97,6 +96,17 @@ function interestingLabelRow(host: InterestingSectionHost, collapsed: boolean): 
     );
     return labelRow;
 }
+function bestRow(host: InterestingSectionHost, count: number | undefined): HTMLElement {
+    const row = el('div', `item${host.isActive({ kind: 'interesting', id: BEST_OF_INTERESTING_ID }) ? ' active' : ''}`);
+    row.setAttribute('data-interesting-id', BEST_OF_INTERESTING_ID);
+    row.appendChild(
+        interestingOpenButton(BEST_OF_INTERESTING_TITLE, count, () =>
+            host.select({ kind: 'interesting', id: BEST_OF_INTERESTING_ID }),
+        ),
+    );
+    return row;
+}
+
 /**
  * The Interesting section always renders, even with no folders enabled, so
  * the include list is reachable and the header never vanishes.
@@ -110,6 +120,11 @@ export function renderInterestingSection(host: InterestingSectionHost, folders: 
     const fragment = document.createDocumentFragment();
     fragment.appendChild(interestingLabelRow(host, collapsed));
     if (!collapsed) {
+        if (enabled.length && sectionVisible(host.sidebarSections, BEST_OF_INTERESTING_ID)) {
+            const counts = enabled.map((folder) => host.interestingCount(folder.id)).filter((n) => n !== undefined);
+            const total = counts.length ? counts.reduce((sum, n) => sum + (n ?? 0), 0) : undefined;
+            fragment.appendChild(bestRow(host, total));
+        }
         for (const folder of enabled) {
             if (!sectionVisible(host.sidebarSections, interestingFolderRowKey(folder.id))) continue;
             const count = host.interestingCount(folder.id);

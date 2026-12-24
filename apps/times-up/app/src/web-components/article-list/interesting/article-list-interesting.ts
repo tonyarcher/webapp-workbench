@@ -1,8 +1,12 @@
 import { mergeStarredWordMap } from '../../../services/interests/interesting-words';
 import {
+    loadInterestingOrder,
+    loadInterestingShadow,
     loadInterestingStrictness,
+    loadInterestingStrictnessMap,
     loadWordMap,
     loadWordMapIds,
+    orderedInterestingFolderIds,
 } from '../../../services/interests/interesting-settings';
 import { loadStarredTitles, type StarredSeed } from '../../../services/interests/interesting-starred';
 import { isSignalEnabled } from '../../../services/interests/learning-signals';
@@ -10,6 +14,7 @@ import { filterMutedArticles, loadMuteRules, type FeedFolderLookup } from '../..
 import { needScore } from '../../../services/discover/ranking';
 import type { Article, ArticleSort, Feed, Folder, View } from '../../../packages/core/types';
 import { fetchHome } from '../../../packages/data/query';
+import { BEST_OF_INTERESTING_ID } from '../view/article-list-view-scope';
 
 /** Bounded newest batch the ✨ Interesting folder view ranks at once. */
 export const INTERESTING_BATCH = 200;
@@ -107,6 +112,7 @@ function sortInteresting(items: Article[], sort: ArticleSort): Article[] {
 export async function loadInterestingBatchAction(host: InterestingHost, gen: number): Promise<void> {
     if (host.view.kind !== 'interesting') return;
     const viewFolderId = host.view.id;
+    const isBestOf = viewFolderId === BEST_OF_INTERESTING_ID;
     // Interesting ranks recent articles by learned relevance. Server-side
     // unreadOnly filtering starves the candidate pool once items are read, so
     // always fetch the full recent batch and apply the view's unread filter
@@ -118,22 +124,39 @@ export async function loadInterestingBatchAction(host: InterestingHost, gen: num
     const starred = await loadStarredTitles().catch(() => [] as StarredSeed[]);
     if (gen !== host.gen) return;
     const wordMap = interestingWordMapOf([], starred);
-    const strictness = host.interestingStrictness ?? loadInterestingStrictness(viewFolderId);
     const folders = host.library?.data?.folders ?? [];
-    const excludedFolderIds = folders.filter((folder) => folder.id !== viewFolderId).map((folder) => folder.id);
     const home = await fetchHome({
         mode: 'interesting',
         perFolder: INTERESTING_BATCH,
         candidateLimit: INTERESTING_BATCH,
         unreadOnly: false,
-        excludedFolderIds,
+        excludedFolderIds: isBestOf
+            ? []
+            : folders.filter((folder) => folder.id !== viewFolderId).map((folder) => folder.id),
         wordMap,
-        strictness,
+        strictness: host.interestingStrictness ?? loadInterestingStrictness(viewFolderId),
+        strictnessByFolder: isBestOf ? loadInterestingStrictnessMap() : undefined,
     });
     if (gen !== host.gen) return;
-    const section = home.sections.find((row) => row.folderId === viewFolderId);
+    let candidates: Article[];
+    if (isBestOf) {
+        const enabled = new Set(orderedInterestingFolderIds(loadInterestingShadow(), folders, loadInterestingOrder()));
+        const seen = new Set<string>();
+        candidates = [];
+        for (const row of home.sections) {
+            if (!enabled.has(row.folderId)) continue;
+            for (const article of row.articles) {
+                if (seen.has(article.id)) continue;
+                seen.add(article.id);
+                candidates.push(article);
+            }
+        }
+    } else {
+        const section = home.sections.find((row) => row.folderId === viewFolderId);
+        candidates = section?.articles ?? [];
+    }
     const unreadOnly = host.hideRead;
-    const selected = (section?.articles ?? []).filter((a) => !unreadOnly || a.read === 0);
+    const selected = candidates.filter((a) => !unreadOnly || a.read === 0);
     const lookup = lookupFromFeeds(host.library?.data?.feeds);
     const filtered = filterMutedArticles(selected, loadMuteRules(), lookup);
     host.mutedHidden = selected.length - filtered.length;

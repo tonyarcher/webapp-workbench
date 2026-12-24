@@ -1,6 +1,7 @@
 import { refreshFeed, refreshFolder, syncAllFeeds } from '../../../packages/data/mutations';
 import { invalidateArticles } from '../../../packages/data/query';
 import { toastApiError } from '../../../services/platform/toast';
+import { BEST_OF_INTERESTING_ID } from '../view/article-list-view-scope';
 import { feedsForView, viewRefreshKeyOf } from '../view/article-list-view-scope';
 import { resetList } from './article-list-loading';
 import type { Feed, View } from '../../../packages/core/types';
@@ -139,6 +140,7 @@ function sameView(a: View, b: View): boolean {
 async function queueSync(view: View): Promise<boolean> {
     try {
         if (view.kind === 'feed') await refreshFeed(view.id);
+        else if (view.kind === 'interesting' && view.id === BEST_OF_INTERESTING_ID) await syncAllFeeds();
         else if (view.kind === 'folder' || view.kind === 'interesting') await refreshFolder(view.id);
         else await syncAllFeeds();
         return true;

@@ -111,9 +111,9 @@ export function renderToolbar(host: ArticleListRenderHost): HTMLElement {
             (e) => {
                 host.pageSize = Number((e.target as HTMLSelectElement).value);
                 host.saveViewSettings();
-                // Page size changes the loaded window, so reload now instead of
-                // waiting for the next navigation to notice the new setting.
-                void host.reset();
+                // The reactive pageSize change triggers updated() -> handleUpdate,
+                // which performs the single reset for the new view key. Calling
+                // reset() here too would queue a redundant second load.
             },
         ),
     );

@@ -1,4 +1,6 @@
 import type { Feed, Folder, View } from '../../../packages/core/types';
+export const BEST_OF_INTERESTING_ID = 'best';
+export const BEST_OF_INTERESTING_TITLE = 'Best of Interesting';
 
 const MINUTE_MS = 60_000;
 export function viewKeyOf(view: View): string {
@@ -13,6 +15,7 @@ export function viewTitleOf(view: View, library: { feeds: Feed[]; folders: Folde
     if (view.kind === 'feed') return library.feeds.find((f) => f.id === view.id)?.title ?? 'Feed';
     if (view.kind === 'folder') return library.folders.find((f) => f.id === view.id)?.title ?? 'Folder';
     if (view.kind === 'interesting') {
+        if (view.id === BEST_OF_INTERESTING_ID) return BEST_OF_INTERESTING_TITLE;
         const title = library.folders.find((f) => f.id === view.id)?.title ?? 'Folder';
         return `Interesting in ${title}`;
     }
@@ -28,13 +31,16 @@ export function scopeLabelOf(view: View, library: { feeds: Feed[]; folders: Fold
     if (!library) return '';
     if (view.kind === 'feed') return library.feeds.find((f) => f.id === view.id)?.title ?? 'Feed';
     if (view.kind === 'folder') return library.folders.find((f) => f.id === view.id)?.title ?? 'Folder';
-    if (view.kind === 'interesting')
+    if (view.kind === 'interesting') {
+        if (view.id === BEST_OF_INTERESTING_ID) return BEST_OF_INTERESTING_TITLE;
         return `Interesting in ${library.folders.find((f) => f.id === view.id)?.title ?? 'Folder'}`;
+    }
     return 'All feeds';
 }
 
 export function folderFeedsOf(view: View, library: { feeds: Feed[] } | undefined): Feed[] {
     if ((view.kind !== 'folder' && view.kind !== 'interesting') || !library) return [];
+    if (view.id === BEST_OF_INTERESTING_ID) return [...library.feeds];
     const id = view.id;
     return library.feeds.filter((f) => f.folderIds.includes(id));
 }

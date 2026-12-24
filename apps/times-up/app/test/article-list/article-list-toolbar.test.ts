@@ -3,6 +3,8 @@ import { expect } from '@esm-bundle/chai';
 import { renderToolbar } from '../../src/web-components/article-list/render/article-list-render-chrome';
 import type { ArticleListRenderHost } from '../../src/web-components/article-list/render/article-list-render';
 
+const PAGE_SIZE_100 = 100;
+
 describe('article-list toolbar catch-up group', () => {
     let toolbar: HTMLElement | undefined;
 
@@ -13,6 +15,7 @@ describe('article-list toolbar catch-up group', () => {
 
     function fixture(budget = 10) {
         let resets = 0;
+        let saved = 0;
         const host = {
             view: { kind: 'all' },
             viewTitle: () => 'All',
@@ -25,7 +28,9 @@ describe('article-list toolbar catch-up group', () => {
             refreshing: false,
             priorityOnly: false,
             searchScope: 'all',
-            saveViewSettings: () => {},
+            saveViewSettings: () => {
+                saved += 1;
+            },
             updateCols: () => {},
             onMarkShownRead: async () => {},
             onToggleAdvanced: () => {},
@@ -39,7 +44,7 @@ describe('article-list toolbar catch-up group', () => {
         const rendered = renderToolbar(host as unknown as ArticleListRenderHost);
         document.body.append(rendered);
         toolbar = rendered;
-        return { host, rendered, resets: () => resets };
+        return { host, rendered, resets: () => resets, saved: () => saved };
     }
 
     it('keeps catch-up controls out of the toolbar', () => {
@@ -55,13 +60,16 @@ describe('article-list toolbar catch-up group', () => {
         expect(refresh.getAttribute('aria-label')).to.equal('Refresh');
     });
 
-    it('puts page size in the toolbar and reloads live on change', () => {
-        const { rendered, resets } = fixture();
+    it('puts page size in the toolbar and saves it without double-resetting', () => {
+        const { host, rendered, resets, saved } = fixture();
         const select = rendered.querySelector('[aria-label="Articles at a time"]') as HTMLSelectElement;
         expect(select).not.to.equal(null);
         expect(select.value).to.equal('50');
-        select.value = '100';
+        select.value = String(PAGE_SIZE_100);
         select.dispatchEvent(new Event('change'));
-        expect(resets()).to.equal(1);
+        expect(host.pageSize).to.equal(PAGE_SIZE_100);
+        expect(saved()).to.equal(1);
+        // The reactive host performs the single reset in updated().
+        expect(resets()).to.equal(0);
     });
 });

@@ -14,19 +14,15 @@ import {
     DEFAULT_INTERESTING_STRICTNESS as WORDS_DEFAULT_STRICTNESS,
 } from './interesting-words';
 import { isSignalEnabled } from './learning-signals';
-
 const HOUR_MS = 3_600_000;
 const PRUNE_THRESHOLD = 0.125;
-
 /** Re-exported so views import settings only; the words module owns the value. */
 export const DEFAULT_INTERESTING_STRICTNESS = WORDS_DEFAULT_STRICTNESS;
-
 export const SHADOW_KEY = 'times-up:interesting-shadow';
 export const ORDER_KEY = 'times-up:interesting-order';
 export const STRICTNESS_KEY = 'times-up:interesting-strictness';
 const WORD_MAP_KEY = 'times-up:word-map';
 const HIDE_READ_KEY = 'times-up:hide-read-by-folder';
-
 /** Folder ids with the ✨ Interesting row enabled. */
 export function loadInterestingShadow(): Record<string, true> {
     try {

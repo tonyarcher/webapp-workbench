@@ -6,9 +6,15 @@ import {
 } from '../../src/web-components/source-list/feeds/source-list-interesting-section';
 import type { Folder } from '../../src/packages/core/types';
 import { interestingFolderRowKey } from '../../src/web-components/source-list/render/source-list-row-options';
+import {
+    BEST_OF_INTERESTING_ID,
+    BEST_OF_INTERESTING_TITLE,
+} from '../../src/web-components/article-list/view/article-list-view-scope';
 
 const folder: Folder = { id: 'f1', title: 'Tech', createdAt: 1 };
 const POSITIVE_BADGE = 3;
+const SECOND_COUNT = 5;
+const TOTAL_BADGE = POSITIVE_BADGE + SECOND_COUNT;
 
 function host(count: number | undefined, collapsed = false, interestingUnreadOnly = false): InterestingSectionHost {
     return {
@@ -33,6 +39,32 @@ function mount(h: InterestingSectionHost): HTMLElement {
 }
 
 describe('Interesting sidebar section', () => {
+    it('puts a Best of Interesting aggregate at the top with the total unread badge', () => {
+        let selected: string | undefined;
+        const second: Folder = { id: 'f2', title: 'Sport', createdAt: 2 };
+        const root = document.createElement('div');
+        root.append(
+            renderInterestingSection(
+                {
+                    ...host(2),
+                    interestingShadow: { f1: true, f2: true },
+                    interestingOrder: ['f1', 'f2'],
+                    interestingCount: (id) => (id === 'f1' ? POSITIVE_BADGE : SECOND_COUNT),
+                    select: (view) => {
+                        if (view.kind === 'interesting') selected = view.id;
+                    },
+                },
+                [folder, second],
+            ),
+        );
+        const rows = root.querySelectorAll('.item[data-interesting-id]');
+        expect(rows[0]?.getAttribute('data-interesting-id')).to.equal(BEST_OF_INTERESTING_ID);
+        expect(rows[0]?.querySelector('.label')?.textContent).to.equal(BEST_OF_INTERESTING_TITLE);
+        expect(rows[0]?.querySelector('.badge')?.textContent).to.equal(String(TOTAL_BADGE));
+        rows[0]?.querySelector('button.item-open')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(selected).to.equal(BEST_OF_INTERESTING_ID);
+    });
+
     it('keeps a zero-count folder row greyed out and shows the zero badge when empty rows are shown', () => {
         const root = mount(host(0));
         const row = root.querySelector('.item[data-interesting-id="f1"]');
