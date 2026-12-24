@@ -160,7 +160,8 @@ export async function loadInterestingBatchAction(host: InterestingHost, gen: num
     const lookup = lookupFromFeeds(host.library?.data?.feeds);
     const filtered = filterMutedArticles(selected, loadMuteRules(), lookup);
     host.mutedHidden = selected.length - filtered.length;
-    host.items = sortInteresting(filtered, host.sort);
+    const ranked = sortInteresting(filtered, host.sort);
+    host.items = isBestOf ? ranked.slice(0, host.pageSize) : ranked;
     host.hasMoreSingle = false;
     host.cursors.clear();
 }
