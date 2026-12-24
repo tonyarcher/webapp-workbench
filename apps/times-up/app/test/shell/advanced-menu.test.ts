@@ -72,6 +72,19 @@ describe('advanced-menu display section', () => {
         expect(seen).to.deep.equal([LOWER_STRICTNESS]);
     });
 
+    it('shows the Unread only filter in Interesting views and emits its value', () => {
+        const el = fixture();
+        el.interesting = true;
+        const checkbox = Array.from(el.shadowRoot?.querySelectorAll('label.filter') ?? [])
+            .find((label) => label.textContent?.includes('Unread only'))
+            ?.querySelector('input[type="checkbox"]') as HTMLInputElement;
+        expect(checkbox).not.to.equal(null);
+        const seen: boolean[] = [];
+        el.addEventListener('unread-change', (e) => seen.push((e as CustomEvent<boolean>).detail));
+        checkbox.click();
+        expect(seen).to.deep.equal([true]);
+    });
+
     it('computes the next focused item for navigation keys', () => {
         expect(nextItemIndex(OUTSIDE, ITEMS.length, 'ArrowDown')).to.equal(FIRST);
         expect(nextItemIndex(FIRST, ITEMS.length, 'ArrowDown')).to.equal(SECOND);

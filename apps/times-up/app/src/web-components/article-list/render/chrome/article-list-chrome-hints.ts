@@ -37,7 +37,6 @@ export function renderAdvancedMenu(host: ArticleListRenderHost, existing?: Node)
     (menu as unknown as { unreadOnly: boolean }).unreadOnly = host.interestingActive()
         ? host.hideRead
         : host.unreadOnly;
-    (menu as unknown as { hideUnread: boolean }).hideUnread = host.interestingActive();
     (menu as unknown as { markOnScroll: boolean }).markOnScroll = host.markOnScroll;
     (menu as unknown as { density: string }).density = host.density;
     (menu as unknown as { marking: boolean }).marking = host.marking;
