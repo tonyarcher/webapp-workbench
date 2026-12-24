@@ -40,6 +40,26 @@ export async function checkForSwUpdate(): Promise<boolean> {
     }
 }
 
+// A tab that just loaded already got fresh network assets (navigations are
+// network-first). A service worker activating during that boot should not
+// force a second load; only long-lived tabs need the reload to pick up a new build.
+export const SW_UPDATE_RELOAD_GRACE_MS = 10_000;
+
+export interface ControllerChangeReloadInput {
+    hadControllerAtBoot: boolean;
+    controllerchangeCount: number;
+    refreshing: boolean;
+    bootedAt: number;
+    now: number;
+}
+
+export function shouldReloadOnControllerChange(input: ControllerChangeReloadInput): boolean {
+    if (input.refreshing || input.now - input.bootedAt < SW_UPDATE_RELOAD_GRACE_MS) return false;
+    // A tab that booted uncontrolled ignores its first claim (the fresh install).
+    if (input.controllerchangeCount === 1 && !input.hadControllerAtBoot) return false;
+    return true;
+}
+
 let checking = false;
 
 function onVisibilityChange(): void {

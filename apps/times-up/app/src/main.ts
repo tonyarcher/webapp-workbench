@@ -24,7 +24,7 @@ import { parseAppConfig, setAppConfig } from './services/config';
 import { setActiveAccount } from './db/db';
 import { recomputeHotIfNeeded } from './db/db-query';
 import { captureInstallPrompt } from './services/platform/pwa-install';
-import { startSwUpdateChecks } from './services/platform/sw-updates';
+import { shouldReloadOnControllerChange, startSwUpdateChecks } from './services/platform/sw-updates';
 
 // The runtime config must be in place before anything resolves an API or
 // identity URL — including the OAuth callback below. The entry point owns this
@@ -53,10 +53,23 @@ captureInstallPrompt();
 // PWA install + offline support; registration in dev would fight HMR, so only
 // the production bundle gets the service worker.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-    const hadController = !!navigator.serviceWorker.controller;
+    const hadControllerAtBoot = !!navigator.serviceWorker.controller;
+    const bootedAt = Date.now();
+    let controllerchangeCount = 0;
     let refreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!hadController || refreshing) return;
+        controllerchangeCount += 1;
+        if (
+            !shouldReloadOnControllerChange({
+                hadControllerAtBoot,
+                controllerchangeCount,
+                refreshing,
+                bootedAt,
+                now: Date.now(),
+            })
+        ) {
+            return;
+        }
         refreshing = true;
         window.location.reload();
     });
