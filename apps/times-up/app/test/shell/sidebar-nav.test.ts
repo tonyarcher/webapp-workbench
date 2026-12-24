@@ -37,7 +37,7 @@ function host(overrides: Record<string, unknown> = {}): SourceListRenderHost {
         libraryData: { folders: [folder], savedSearches: [] },
         interestingShadow: {},
         interestingOrder: [],
-        collapsed: {},
+        collapsed: { f1: false },
         totalUnread: 0,
         interestingCount: () => 0,
         isActive: () => false,
@@ -109,6 +109,17 @@ describe('source-list nav order', () => {
         expect(rowLabels(root)).not.to.include('Saved search');
         expect(rowLabels(root)).not.to.include('Interesting in Tech');
         expect(root.querySelector('.section-label')).not.to.equal(null);
+    });
+
+    it('folds folders up by default until expanded', () => {
+        const root = render(
+            host({
+                collapsed: {},
+                folderFeeds: () => [feed],
+            }),
+        );
+        expect(rowLabels(root)).to.include('Tech');
+        expect(rowLabels(root)).not.to.include('Ars Technica');
     });
 
     it('hides a feed row while keeping its folder row', () => {

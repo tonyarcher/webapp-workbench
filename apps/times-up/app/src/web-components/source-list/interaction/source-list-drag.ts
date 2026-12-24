@@ -324,7 +324,7 @@ export async function handleFeedMove(
     const same = feed.folderIds.length === next.length && feed.folderIds.every((id, i) => id === next[i]);
     if (same) return;
     await moveFeed(feedId, target.folderId);
-    if (target.folderId && host.collapsed[target.folderId]) host.toggleFolder(target.folderId);
+    if (target.folderId && host.collapsed[target.folderId] !== false) host.toggleFolder(target.folderId);
 }
 
 /** What a drop lands on, resolved once so the indicator and the drop agree. */

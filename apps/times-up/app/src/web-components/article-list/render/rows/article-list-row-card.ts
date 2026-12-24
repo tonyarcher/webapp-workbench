@@ -14,7 +14,7 @@ import type { ArticleListRenderHost } from '../article-list-render';
 import { LazyMedia } from '../../../lazy-media';
 import { cardActions } from './article-list-row-buttons';
 
-import { feedLabel, openButton, qualityBadge, correctionBadge } from './article-list-row-badges';
+import { openButton, qualityBadge, correctionBadge } from './article-list-row-badges';
 
 export function cardRowTemplate(
     article: Article,
@@ -63,9 +63,31 @@ export function cardRowTemplate(
     const meta = el('div', 'meta');
     append(
         meta,
-        showFeed ? feedLabel(feedTitle) : null,
+        showFeed && feedTitle
+            ? (() => {
+                  const feed = el('button', 'feed-label', feedTitle);
+                  feed.type = 'button';
+                  feed.addEventListener('click', (e) => {
+                      e.stopPropagation();
+                      void import('../../../../packages/core/router').then(({ navigate }) => {
+                          navigate({ kind: 'feed', id: article.feedId });
+                      });
+                  });
+                  return feed;
+              })()
+            : null,
         coverageBadge(article),
-        el('span', 'meta-domain', domainOf(article.link)),
+        link
+            ? (() => {
+                  const anchor = document.createElement('a');
+                  anchor.className = 'meta-domain';
+                  anchor.href = link;
+                  anchor.target = '_blank';
+                  anchor.rel = 'noopener noreferrer';
+                  anchor.textContent = domainOf(article.link);
+                  return anchor;
+              })()
+            : el('span', 'meta-domain', domainOf(article.link)),
         el('span', 'meta-date', formatDate(article.published)),
         qualityBadge(article),
         correctionBadge(article),

@@ -274,7 +274,8 @@ function folderHeader(
 
 function folderRow(host: SourceListRenderHost, folder: Folder): HTMLElement {
     const wrapper = document.createElement('div');
-    const isCollapsed = Boolean(host.collapsed[folder.id]);
+    // Folders default to folded up; an explicit false means expanded.
+    const isCollapsed = host.collapsed[folder.id] !== false;
     append(
         wrapper,
         folderHeader(

@@ -84,7 +84,8 @@ async function doDeleteFolderAction(host: ActionHost, folder: Folder) {
 }
 
 export function toggleFolderAction(host: { collapsed: Record<string, boolean> }, id: string): void {
-    const next = { ...host.collapsed, [id]: !host.collapsed[id] };
+    // Missing means collapsed by default; first toggle expands.
+    const next = { ...host.collapsed, [id]: host.collapsed[id] !== false ? false : true };
     host.collapsed = next;
     saveCollapsed(next);
 }
