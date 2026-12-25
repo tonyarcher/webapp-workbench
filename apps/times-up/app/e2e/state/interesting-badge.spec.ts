@@ -77,6 +77,15 @@ test('the Interesting badge never exceeds the All unread badge', async ({ page }
             }),
         }),
     );
+    await page.route('**/api/articles/home', (route) =>
+        route.fulfill({
+            status: 200,
+            body: JSON.stringify({
+                generatedAt: now,
+                sections: [{ folderId: 'f1', title: 'Tech', matched: 3, articles: articles.slice(0, 3) }],
+            }),
+        }),
+    );
     await page.route('**/api/articles?**', (route) => {
         const url = new URL(route.request().url());
         if (url.searchParams.get('q') === 'is:starred') {
