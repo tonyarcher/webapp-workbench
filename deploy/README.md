@@ -307,15 +307,18 @@ SeaweedFS (S3); git repos and wikis live in the `forgejo-data` volume.
    register `user-api` as an OIDC authentication source once:
 
     ```sh
-    docker compose -f deploy/docker-compose.yml exec forgejo forgejo admin user create \
+    docker compose -f deploy/docker-compose.yml exec -u 1000:1000 forgejo forgejo admin user create \
       --username admin --password "<strong-password>" --email admin@example.invalid --admin
-    docker compose -f deploy/docker-compose.yml exec forgejo forgejo admin auth add-oauth \
+    docker compose -f deploy/docker-compose.yml exec -u 1000:1000 forgejo forgejo admin auth add-oauth \
       --provider openidConnect --name user-api \
       --key=gitea --secret="$GITEA_OAUTH_SECRET" \
-      --auto-discover-url="$GITEA_OAUTH_ISSUER/.well-known/openid-configuration" \
+      --auto-discover-url=http://user-api:3000/.well-known/openid-configuration \
       --scopes="openid profile"
     ```
 
+    Discovery uses the compose-internal `user-api` address: the container
+    cannot resolve the public gateway hostname, and the discovery document
+    publishes the public `authorization_endpoint` and callback for browsers.
     The redirect URI registered in `user-api` is
     `https://<host>/git/user/oauth2/user-api/callback`. Mirror a GitHub repo
     (`New Migration` or `New Mirror`). Clone over
