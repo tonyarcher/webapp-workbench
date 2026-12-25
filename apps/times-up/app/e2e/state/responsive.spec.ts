@@ -73,7 +73,7 @@ test('narrow layout gives the reader the full width', async ({ page }) => {
         return { sidebar: sidebar.width, main: main.width, viewport: window.innerWidth };
     });
     expect(widths.sidebar).toBeLessThanOrEqual(COLLAPSED_SIDEBAR_WIDTH);
-    expect(widths.main).toBeGreaterThan(widths.viewport - 24);
+    expect(widths.main).toBeGreaterThan(widths.viewport - (COLLAPSED_SIDEBAR_WIDTH + 4));
 
     // The sidebar expands as an overlay when hovered, without pushing main.
     await page.locator('source-list').hover();

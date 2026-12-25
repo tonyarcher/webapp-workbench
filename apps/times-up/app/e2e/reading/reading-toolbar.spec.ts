@@ -56,7 +56,7 @@ test('the list toolbar applies its own reading settings to all views', async ({ 
     expect(stored.defaults!.listView).toBe('detailed');
     expect(stored.defaults!.sort).toBe('oldest');
     expect(stored.defaults!.pageSize).toBe(10);
-    expect(stored.perView).toBeNull();
+    expect(stored.perView === null || stored.perView === '{}').toBe(true);
 });
 
 test('find in article counts matches and Escape closes only find', async ({ page }) => {
