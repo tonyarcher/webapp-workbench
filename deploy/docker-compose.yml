@@ -512,6 +512,7 @@ services:
             # Forgejo that looks deliverable and is not.
             FORGEJO__oauth2_client__SKIP_EMAIL_VERIFY: 'true'
             FORGEJO__oauth2_client__ENABLE_AUTO_REGISTRATION: 'true'
+            FORGEJO__oauth2_client__ACCOUNT_LINKING: 'auto'
             # S3-backed attachments, LFS, avatars, archives, and packages on
             # the same SeaweedFS endpoint as the rest of the stack.
             FORGEJO__storage__STORAGE_TYPE: minio
