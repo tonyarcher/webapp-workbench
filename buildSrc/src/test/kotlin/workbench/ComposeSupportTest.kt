@@ -121,15 +121,15 @@ class ComposeSupportTest {
 
     @Test
     fun buildableServicesExcludeImageOnlyServices() {
-        // gitea is pulled, not built: the missing-image expansion must
+        // forgejo is pulled, not built: the missing-image expansion must
         // never try to build it.
         val text = """
             services:
                 gateway:
                     build:
                         context: .
-                gitea:
-                    image: gitea/gitea:1.27.3
+                forgejo:
+                    image: codeberg.org/forgejo/forgejo:17.0.5
                 times-up-api:
                     build:
                         context: .

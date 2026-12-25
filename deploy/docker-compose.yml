@@ -26,8 +26,9 @@
 #   user-web     - nginx static, accounts landing page under /auth/.
 #   user-api     - Kotlin/Spring Boot identity API under /user-api/
 #                  (prefix stripped by the gateway). Postgres database `users`.
-#   gitea        - Go git server + wiki under /git/ (prefix stripped by the gateway).
-#                  Postgres database `gitea`. SSH on the mapped host port (VPN only).
+#   forgejo      - Community git server + wiki under /git/ (prefix stripped by the gateway).
+#                  Postgres database `forgejo`, S3-backed objects on SeaweedFS.
+#                  SSH on the mapped host port (VPN only).
 # Each app listens on port 3000 internally; the gateway strips the prefix for
 # the static apps.
 
@@ -65,7 +66,7 @@ services:
             - silo-api
             - user-web
             - user-api
-            - gitea
+            - forgejo
             - gotosocial
             - lemmy
         restart: unless-stopped
@@ -483,42 +484,54 @@ services:
         networks:
             - workbench
 
-    gitea:
+    forgejo:
         logging: *bounded-logs
-        # Pinned upstream forge. 1.27.x is a supported line; do not float to :latest.
-        image: gitea/gitea:1.27.3
+        # Pinned upstream forge. 17.0.5 fixes CVE-2026-159194 (exploited Actions
+        # secret access); do not float to :latest.
+        image: codeberg.org/forgejo/forgejo:17.0.5
         environment:
             USER_UID: '1000'
             USER_GID: '1000'
-            GITEA__server__HTTP_PORT: '3000'
-            GITEA__server__SSH_LISTEN_PORT: '22'
-            GITEA__server__ROOT_URL: ${GITEA_ROOT_URL:-${PUBLIC_ORIGIN:-http://localhost}/git/}
-            GITEA__server__SSH_DOMAIN: ${GITEA_SSH_DOMAIN:-localhost}
-            GITEA__server__SSH_PORT: ${GITEA_SSH_PORT:-2222}
-            GITEA__database__DB_TYPE: postgres
-            GITEA__database__HOST: postgres:5432
-            GITEA__database__NAME: gitea
-            GITEA__database__USER: ${POSTGRES_USER:-rss}
-            GITEA__database__PASSWD: ${POSTGRES_PASSWORD:-rss}
-            GITEA__database__SSL_MODE: disable
-            # Headless install: env seeds app.ini, Gitea migrates on boot, and the
-            # first registered user becomes admin. No web-installer step needed.
-            GITEA__security__INSTALL_LOCK: 'true'
-            # Gitea refuses to auto-create an account with an empty email, and
-            # user-api deliberately issues no email claim: accounts have no
-            # address, and inventing one from the username would put a value in
-            # front of Gitea that looks deliverable and is not. Skipping the check
-            # is the honest way to say this identity is verified by the provider
-            # and simply has no address attached.
-            GITEA__oauth2_client__SKIP_EMAIL_VERIFY: 'true'
+            FORGEJO__server__HTTP_PORT: '3000'
+            FORGEJO__server__SSH_LISTEN_PORT: '22'
+            FORGEJO__server__ROOT_URL: ${GITEA_ROOT_URL:-${PUBLIC_ORIGIN:-http://localhost}/git/}
+            FORGEJO__server__SSH_DOMAIN: ${GITEA_SSH_DOMAIN:-localhost}
+            FORGEJO__server__SSH_PORT: ${GITEA_SSH_PORT:-2222}
+            FORGEJO__server__LFS_START_SERVER: 'true'
+            FORGEJO__database__DB_TYPE: postgres
+            FORGEJO__database__HOST: postgres:5432
+            FORGEJO__database__NAME: forgejo
+            FORGEJO__database__USER: ${POSTGRES_USER:-rss}
+            FORGEJO__database__PASSWD: ${POSTGRES_PASSWORD:-rss}
+            FORGEJO__database__SSL_MODE: disable
+            # Headless install: env seeds app.ini, Forgejo migrates on boot, and
+            # the first registered user becomes admin. No web-installer step needed.
+            FORGEJO__security__INSTALL_LOCK: 'true'
+            # user-api issues no email claim: accounts have no address, and
+            # inventing one from the username would put a value in front of
+            # Forgejo that looks deliverable and is not.
+            FORGEJO__oauth2_client__SKIP_EMAIL_VERIFY: 'true'
+            FORGEJO__oauth2_client__ENABLE_AUTO_REGISTRATION: 'true'
+            # S3-backed attachments, LFS, avatars, archives, and packages on
+            # the same SeaweedFS endpoint as the rest of the stack.
+            FORGEJO__storage__STORAGE_TYPE: minio
+            FORGEJO__storage__MINIO_ENDPOINT: seaweedfs:8333
+            FORGEJO__storage__MINIO_USE_SSL: 'false'
+            FORGEJO__storage__MINIO_BUCKET: forgejo
+            FORGEJO__storage__MINIO_BUCKET_LOOKUP: path
+            FORGEJO__storage__MINIO_LOCATION: us-east-1
+            FORGEJO__storage__MINIO_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-workbench}
+            FORGEJO__storage__MINIO_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-workbench-secret}
         volumes:
-            - gitea-data:/data
+            - forgejo-data:/data
         # SSH bypasses the gateway. Bind defaults to localhost; set GITEA_SSH_BIND
         # to the VPN address (e.g. 10.13.13.1) or 0.0.0.0 behind a firewall.
         ports:
             - '${GITEA_SSH_BIND:-127.0.0.1}:${GITEA_SSH_PORT:-2222}:22'
         depends_on:
             postgres:
+                condition: service_healthy
+            seaweedfs:
                 condition: service_healthy
         restart: unless-stopped
         networks:
@@ -785,7 +798,7 @@ networks:
 
 volumes:
     pgdata:
-    gitea-data:
+    forgejo-data:
     victoria-logs-data:
     grafana-data:
     alloy-data:

@@ -1,7 +1,7 @@
 {
     "composeFile": "deploy/docker-compose.yml",
     "dockerOnly": {
-        "git": "gitea",
+        "git": "forgejo",
         "hello": "gateway",
         "logs": "grafana",
         "logstore": "victoria-logs",

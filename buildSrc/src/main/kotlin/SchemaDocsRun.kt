@@ -12,7 +12,7 @@ import org.gradle.api.Project
  */
 
 const val SCHEMA_DOCS_SERVICE = "schema-docs"
-const val SCHEMA_DOCS_DEFAULT_DATABASES = "times_up,stock,calendar,radio,silo,fitness,users,gitea"
+const val SCHEMA_DOCS_DEFAULT_DATABASES = "times_up,stock,calendar,radio,silo,fitness,users,forgejo"
 
 data class SchemaDocsConfig(
     val databases: List<String>,

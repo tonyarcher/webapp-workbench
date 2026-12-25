@@ -265,40 +265,61 @@ comes up. `pgdata` is not migrated for you.
 - A deployment holding **real data** must be migrated instead — `pg_upgrade` on
   the host, or a dump and restore. Do not delete that volume.
 
-## Gitea git + wiki
+## Forgejo git + wiki
 
-Gitea runs at `/git/` behind the gateway and renders `README.md` and
-`AGENTS.md` in the web UI. Each repo has its own wiki. Use it to mirror
-GitHub repos for fast browsing.
+Forgejo runs at `/git/` behind the gateway and renders `README.md` and
+`AGENTS.md` in the web UI. Each repo has its own wiki. Attachments, LFS,
+avatars, archives, and packages are stored in the `forgejo` bucket on
+SeaweedFS (S3); git repos and wikis live in the `forgejo-data` volume.
 
-1. Fresh `pgdata` volumes create the `gitea` database via the baked-in
-   `deploy/postgres/initdb/10-gitea.sql` (the postgres image builds from
+1. Fresh `pgdata` volumes create the `forgejo` database via the baked-in
+   `deploy/postgres/initdb/10-forgejo.sql` (the postgres image builds from
    `deploy/`, like the gateway, because remote daemons cannot use host bind
    mounts). Existing volumes need one manual step after postgres is up:
 
     ```sh
     docker compose -f deploy/docker-compose.yml up -d postgres
-    docker compose -f deploy/docker-compose.yml exec postgres psql -U ${POSTGRES_USER:-rss} -d postgres -c "SELECT 'CREATE DATABASE gitea' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'gitea')\gexec"
+    docker compose -f deploy/docker-compose.yml exec postgres psql -U ${POSTGRES_USER:-rss} -d postgres -c "SELECT 'CREATE DATABASE forgejo' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'forgejo')\gexec"
     ```
 
-2. Set in `deploy/.env`:
+    Create the S3 bucket once (idempotent): `mc mb --ignore-existing workbench/forgejo`.
+
+2. Set in `deploy/.env` (existing `GITEA_*` names are kept for the OAuth client
+   and clone URLs):
 
     ```
     GITEA_ROOT_URL=https://<host>/git/
     GITEA_SSH_DOMAIN=<vpn-host>
     GITEA_SSH_BIND=<vpn-address>
     GITEA_SSH_PORT=2222
+    GITEA_OAUTH_SECRET=<same secret as OAUTH_CLIENT_SECRETS=gitea=...>
+    GITEA_OAUTH_ISSUER=https://<host>/user-api
     ```
 
     `GITEA_SSH_BIND` defaults to `127.0.0.1`. Set it to the VPN address
     (e.g. `10.13.13.1`) or `0.0.0.0` behind a firewall, or VPN clients
     cannot reach SSH.
 
-3. Deploy: `./gradlew deploy -Pargs="gitea gateway" -Papps=gitea,gateway`. Gitea migrates its database on
+3. Deploy: `./gradlew deploy -Pargs="forgejo gateway" -Papps=forgejo,gateway`. Forgejo migrates its database on
    first boot (`INSTALL_LOCK` is true for a headless install: env seeds
    `app.ini`, so no web-installer step is needed).
-4. Open `https://<host>/git/`. Register the first user — it becomes admin.
-   Mirror a GitHub repo (`New Migration` or `New Mirror`). Clone over
-   `ssh://git@<vpn-host>:2222/<user>/<repo>.git` from the VPN.
-5. Back up both the `gitea-data` volume (repos, wiki, attachments) and a
-   `pg_dump` of the `gitea` database. One without the other cannot restore.
+4. Create the first local admin (headless install has no web installer), then
+   register `user-api` as an OIDC authentication source once:
+
+    ```sh
+    docker compose -f deploy/docker-compose.yml exec forgejo forgejo admin user create \
+      --username admin --password "<strong-password>" --email admin@example.invalid --admin
+    docker compose -f deploy/docker-compose.yml exec forgejo forgejo admin auth add-oauth \
+      --provider openidConnect --name user-api \
+      --key=gitea --secret="$GITEA_OAUTH_SECRET" \
+      --auto-discover-url="$GITEA_OAUTH_ISSUER/.well-known/openid-configuration" \
+      --scopes="openid profile"
+    ```
+
+    The redirect URI registered in `user-api` is
+    `https://<host>/git/user/oauth2/user-api/callback`. Mirror a GitHub repo
+    (`New Migration` or `New Mirror`). Clone over
+    `ssh://git@<vpn-host>:2222/<user>/<repo>.git` from the VPN.
+
+5. Back up the `forgejo` Postgres database, the `forgejo-data` volume (git
+   repos and wikis), and the `forgejo` S3 bucket. Any one alone cannot restore.

@@ -6,7 +6,7 @@
 #   `/clipstack/`, `/calendar-sync/`, `/radio-station/`, `/football/`, `/basketball/`, `/fitness/`,
 #   and `/auth/` proxy to the matching app services with the prefix stripped
 #   (static nginx apps). `/user-api/` is the identity API (prefix stripped).
-#   `/git/` is Gitea git + wiki (prefix stripped; ROOT_URL carries the public subpath).
+#   `/git/` is Forgejo git + wiki (prefix stripped; ROOT_URL carries the public subpath).
 #   `/tiktok-scroll/` 301s to `/clipstack/`.
 # - `/sloan/` proxies to the static Sloan SPA with the prefix stripped,
 #   like the other static apps. `/sloan/api/` is the sloan-api
@@ -318,14 +318,14 @@ server {
         proxy_set_header X-Request-ID $request_id;
     }
 
-    # Gitea git + wiki (prefix stripped, like the other apps). Per the Gitea
+    # Forgejo git + wiki (prefix stripped, like the other apps). Per the Forgejo
     # sub-path docs the proxy passes /git/foo as /foo; ROOT_URL still carries
     # the public /git/ subpath for links. SSH bypasses the gateway on the
     # mapped host port (VPN only).
     location /git/ {
-        set $upstream_gitea http://gitea:3000;
+        set $upstream_forgejo http://forgejo:3000;
         rewrite ^/git/(.*)$ /$1 break;
-        proxy_pass $upstream_gitea;
+        proxy_pass $upstream_forgejo;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
