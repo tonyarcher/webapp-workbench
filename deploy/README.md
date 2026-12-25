@@ -319,6 +319,11 @@ SeaweedFS (S3); git repos and wikis live in the `forgejo-data` volume.
     Discovery uses the compose-internal `user-api` address: the container
     cannot resolve the public gateway hostname, and the discovery document
     publishes the public `authorization_endpoint` and callback for browsers.
+    `user-api` issues no email claim, so Forgejo cannot auto-link the very first
+    OIDC login to the local admin by email: sign in with `user-api` once and
+    complete the **Link account** screen using the local admin username and the
+    generated password. Later logins go straight to the dashboard.
+
     The redirect URI registered in `user-api` is
     `https://<host>/git/user/oauth2/user-api/callback`. Mirror a GitHub repo
     (`New Migration` or `New Mirror`). Clone over
