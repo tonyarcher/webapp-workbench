@@ -11,22 +11,22 @@
     --active-text: #1d4ed8;
     --badge-bg: #dbeafe;
     --badge-text: #1e3a8a;
-    --pinned-bg: rgba(37,99,235,0.12);
+    --pinned-bg: rgba(37, 99, 235, 0.12);
     --pinned-fg: #1d4ed8;
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-accent='cobalt']:not([data-theme]) {
-    --accent: #60a5fa;
-    --accent-text: #93c5fd;
-    --on-accent: #0b1220;
-    --focus-ring: #60a5fa;
-    --active-bg: #1e2a4a;
-    --active-text: #93c5fd;
-    --badge-bg: #1e2a4a;
-    --badge-text: #bfdbfe;
-    --pinned-bg: rgba(96,165,250,0.16);
-    --pinned-fg: #93c5fd;
-  }
+    :root[data-accent='cobalt']:not([data-theme]) {
+        --accent: #60a5fa;
+        --accent-text: #93c5fd;
+        --on-accent: #0b1220;
+        --focus-ring: #60a5fa;
+        --active-bg: #1e2a4a;
+        --active-text: #93c5fd;
+        --badge-bg: #1e2a4a;
+        --badge-text: #bfdbfe;
+        --pinned-bg: rgba(96, 165, 250, 0.16);
+        --pinned-fg: #93c5fd;
+    }
 }
 :root[data-accent='cobalt'][data-theme='dark'],
 :root[data-accent='cobalt'][data-theme='oled'] {
@@ -38,7 +38,7 @@
     --active-text: #93c5fd;
     --badge-bg: #1e2a4a;
     --badge-text: #bfdbfe;
-    --pinned-bg: rgba(96,165,250,0.16);
+    --pinned-bg: rgba(96, 165, 250, 0.16);
     --pinned-fg: #93c5fd;
 }
 
@@ -53,22 +53,22 @@
     --active-text: #15803d;
     --badge-bg: #dcfce7;
     --badge-text: #14532d;
-    --pinned-bg: rgba(22,163,74,0.12);
+    --pinned-bg: rgba(22, 163, 74, 0.12);
     --pinned-fg: #15803d;
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-accent='emerald']:not([data-theme]) {
-    --accent: #4ade80;
-    --accent-text: #86efac;
-    --on-accent: #052e16;
-    --focus-ring: #4ade80;
-    --active-bg: #14332a;
-    --active-text: #86efac;
-    --badge-bg: #14332a;
-    --badge-text: #bbf7d0;
-    --pinned-bg: rgba(74,222,128,0.16);
-    --pinned-fg: #86efac;
-  }
+    :root[data-accent='emerald']:not([data-theme]) {
+        --accent: #4ade80;
+        --accent-text: #86efac;
+        --on-accent: #052e16;
+        --focus-ring: #4ade80;
+        --active-bg: #14332a;
+        --active-text: #86efac;
+        --badge-bg: #14332a;
+        --badge-text: #bbf7d0;
+        --pinned-bg: rgba(74, 222, 128, 0.16);
+        --pinned-fg: #86efac;
+    }
 }
 :root[data-accent='emerald'][data-theme='dark'],
 :root[data-accent='emerald'][data-theme='oled'] {
@@ -80,7 +80,7 @@
     --active-text: #86efac;
     --badge-bg: #14332a;
     --badge-text: #bbf7d0;
-    --pinned-bg: rgba(74,222,128,0.16);
+    --pinned-bg: rgba(74, 222, 128, 0.16);
     --pinned-fg: #86efac;
 }
 
@@ -95,22 +95,22 @@
     --active-text: #6d28d9;
     --badge-bg: #ede9fe;
     --badge-text: #4c1d95;
-    --pinned-bg: rgba(124,58,237,0.12);
+    --pinned-bg: rgba(124, 58, 237, 0.12);
     --pinned-fg: #6d28d9;
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-accent='violet']:not([data-theme]) {
-    --accent: #a78bfa;
-    --accent-text: #c4b5fd;
-    --on-accent: #1e1033;
-    --focus-ring: #a78bfa;
-    --active-bg: #2a1f4a;
-    --active-text: #c4b5fd;
-    --badge-bg: #2a1f4a;
-    --badge-text: #ddd6fe;
-    --pinned-bg: rgba(167,139,250,0.16);
-    --pinned-fg: #c4b5fd;
-  }
+    :root[data-accent='violet']:not([data-theme]) {
+        --accent: #a78bfa;
+        --accent-text: #c4b5fd;
+        --on-accent: #1e1033;
+        --focus-ring: #a78bfa;
+        --active-bg: #2a1f4a;
+        --active-text: #c4b5fd;
+        --badge-bg: #2a1f4a;
+        --badge-text: #ddd6fe;
+        --pinned-bg: rgba(167, 139, 250, 0.16);
+        --pinned-fg: #c4b5fd;
+    }
 }
 :root[data-accent='violet'][data-theme='dark'],
 :root[data-accent='violet'][data-theme='oled'] {
@@ -122,7 +122,7 @@
     --active-text: #c4b5fd;
     --badge-bg: #2a1f4a;
     --badge-text: #ddd6fe;
-    --pinned-bg: rgba(167,139,250,0.16);
+    --pinned-bg: rgba(167, 139, 250, 0.16);
     --pinned-fg: #c4b5fd;
 }
 
@@ -137,22 +137,22 @@
     --active-text: #be123c;
     --badge-bg: #ffe4e6;
     --badge-text: #881337;
-    --pinned-bg: rgba(225,29,72,0.12);
+    --pinned-bg: rgba(225, 29, 72, 0.12);
     --pinned-fg: #be123c;
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-accent='rose']:not([data-theme]) {
-    --accent: #fb7185;
-    --accent-text: #fda4af;
-    --on-accent: #2d0a14;
-    --focus-ring: #fb7185;
-    --active-bg: #3a1424;
-    --active-text: #fda4af;
-    --badge-bg: #3a1424;
-    --badge-text: #fecdd3;
-    --pinned-bg: rgba(251,113,133,0.16);
-    --pinned-fg: #fda4af;
-  }
+    :root[data-accent='rose']:not([data-theme]) {
+        --accent: #fb7185;
+        --accent-text: #fda4af;
+        --on-accent: #2d0a14;
+        --focus-ring: #fb7185;
+        --active-bg: #3a1424;
+        --active-text: #fda4af;
+        --badge-bg: #3a1424;
+        --badge-text: #fecdd3;
+        --pinned-bg: rgba(251, 113, 133, 0.16);
+        --pinned-fg: #fda4af;
+    }
 }
 :root[data-accent='rose'][data-theme='dark'],
 :root[data-accent='rose'][data-theme='oled'] {
@@ -164,6 +164,6 @@
     --active-text: #fda4af;
     --badge-bg: #3a1424;
     --badge-text: #fecdd3;
-    --pinned-bg: rgba(251,113,133,0.16);
+    --pinned-bg: rgba(251, 113, 133, 0.16);
     --pinned-fg: #fda4af;
 }

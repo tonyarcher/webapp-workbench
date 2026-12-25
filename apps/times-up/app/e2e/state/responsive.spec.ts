@@ -7,6 +7,7 @@ const MOBILE_VIEWPORT_HEIGHT = 600;
 const MOBILE_VIEWPORT_WIDTH = 390;
 const AUTH_TOKEN_TTL_SECONDS = 3600;
 const MILLISECONDS_PER_SECOND = 1000;
+const LAYOUT_MARGIN_PX = 4;
 
 /** Narrow screens must keep popouts inside the viewport and give the reader
  *  the full width instead of a fixed sidebar. */
@@ -73,7 +74,7 @@ test('narrow layout gives the reader the full width', async ({ page }) => {
         return { sidebar: sidebar.width, main: main.width, viewport: window.innerWidth };
     });
     expect(widths.sidebar).toBeLessThanOrEqual(COLLAPSED_SIDEBAR_WIDTH);
-    expect(widths.main).toBeGreaterThan(widths.viewport - (COLLAPSED_SIDEBAR_WIDTH + 4));
+    expect(widths.main).toBeGreaterThan(widths.viewport - (COLLAPSED_SIDEBAR_WIDTH + LAYOUT_MARGIN_PX));
 
     // The sidebar expands as an overlay when hovered, without pushing main.
     await page.locator('source-list').hover();

@@ -3,7 +3,6 @@ import './styles/global.css';
 import './styles/accents.css';
 import { completeMastodonCallback, syncSettingsFromCompanion } from './mutations';
 import { applyTheme, parseAppConfig, setAppConfig } from './services/workbench/config';
-import { initAccent } from './services/accent';
 import { loadSettings } from './db/settings';
 import {
     browserWorkbenchDeps,
@@ -12,6 +11,22 @@ import {
 } from './services/workbench/workbench-auth';
 import { checkForSwUpdate, startSwUpdateChecks } from './services/platform/sw-updates';
 
+type Accent = 'gold' | 'cobalt' | 'emerald' | 'violet' | 'rose';
+
+const ACCENT_KEY = 'eightball:accent';
+const VALID_ACCENTS: readonly Accent[] = ['gold', 'cobalt', 'emerald', 'violet', 'rose'];
+
+function initAccent(): void {
+    const saved = (localStorage.getItem(ACCENT_KEY) ?? '') as Accent;
+    const accent = VALID_ACCENTS.includes(saved) ? saved : 'gold';
+    const root = document.documentElement;
+    if (accent === 'gold') {
+        delete root.dataset['accent'];
+    } else {
+        root.dataset['accent'] = accent;
+    }
+    localStorage.setItem(ACCENT_KEY, accent);
+}
 // Runtime config (identity origin) rendered into the document at publish.
 setAppConfig(parseAppConfig(document.getElementById('app-config')?.textContent));
 

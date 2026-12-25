@@ -5,6 +5,7 @@ const READ_ITEM_THRESHOLD = 3;
 const MINUTE_IN_MS = 60_000;
 const AUTH_TOKEN_TTL_SECONDS = 3600;
 const MILLISECONDS_PER_SECOND = 1000;
+const HOT_BASE = 10;
 
 /**
  * Interesting is a subset of All: its badge must never be larger than the
@@ -62,7 +63,7 @@ test('the Interesting badge never exceeds the All unread badge', async ({ page }
         summary: 'body',
         published: now - i * MINUTE_IN_MS,
         fetchedAt: now,
-        hot: 10 - i,
+        hot: HOT_BASE - i,
         popularity: 1,
         engagement: 1,
         read: i < READ_ITEM_THRESHOLD ? 0 : 1,
@@ -73,16 +74,14 @@ test('the Interesting badge never exceeds the All unread badge', async ({ page }
             status: 200,
             body: JSON.stringify({
                 generatedAt: now,
-                sections: [{ folderId: 'f1', title: 'Tech', matched: 3, articles: articles.slice(0, 3) }],
-            }),
-        }),
-    );
-    await page.route('**/api/articles/home', (route) =>
-        route.fulfill({
-            status: 200,
-            body: JSON.stringify({
-                generatedAt: now,
-                sections: [{ folderId: 'f1', title: 'Tech', matched: 3, articles: articles.slice(0, 3) }],
+                sections: [
+                    {
+                        folderId: 'f1',
+                        title: 'Tech',
+                        matched: READ_ITEM_THRESHOLD,
+                        articles: articles.slice(0, READ_ITEM_THRESHOLD),
+                    },
+                ],
             }),
         }),
     );
