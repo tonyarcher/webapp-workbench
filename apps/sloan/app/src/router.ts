@@ -1,5 +1,5 @@
-import { createHashHistory } from '@tanstack/history';
-import type { RouterHistory } from '@tanstack/history';
+import { createHashHistory } from 'hash-history';
+import type { RouterHistory } from 'hash-history';
 
 export type View =
     | { kind: 'dashboard' }
