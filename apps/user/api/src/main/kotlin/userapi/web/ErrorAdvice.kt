@@ -42,6 +42,11 @@ class ErrorAdvice(private val settings: Settings) {
     fun handleValidation(ex: jakarta.validation.ConstraintViolationException): ResponseEntity<ErrBody> =
         ResponseEntity.badRequest().body(ErrBody(ErrDetail("validation", "invalid request")))
 
+    @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException::class)
+    fun handleBodyValidation(
+        ex: org.springframework.web.bind.MethodArgumentNotValidException,
+    ): ResponseEntity<ErrBody> = ResponseEntity.badRequest().body(ErrBody(ErrDetail("validation", "invalid request")))
+
     @ExceptionHandler(Exception::class)
     fun handleOther(ex: Exception): ResponseEntity<ErrBody> {
         log(

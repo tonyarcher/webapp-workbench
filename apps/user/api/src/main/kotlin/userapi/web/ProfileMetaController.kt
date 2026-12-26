@@ -1,6 +1,7 @@
 package userapi.web
 
 import jakarta.servlet.http.HttpServletRequest
+import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -18,7 +19,7 @@ import userapi.domain.validAppsPinned
 @RestController
 class ProfileMetaController(private val accounts: AccountServices) {
     @PostMapping("/me/meta", headers = ["X-Api-Version=1"])
-    fun updateMeta(@RequestBody body: MetaUpdateBody, request: HttpServletRequest): MetaBody {
+    fun updateMeta(@RequestBody @Valid body: MetaUpdateBody, request: HttpServletRequest): MetaBody {
         val metaStore = accounts.profileMeta
             ?: throw ApiException(HttpStatus.SERVICE_UNAVAILABLE, "unavailable", "database offline")
         val session = requestSession(request)

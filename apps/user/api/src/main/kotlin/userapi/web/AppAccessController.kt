@@ -1,6 +1,8 @@
 package userapi.web
 
 import jakarta.servlet.http.HttpServletRequest
+import jakarta.validation.Valid
+import jakarta.validation.constraints.Size
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -46,7 +48,7 @@ class AppAccessController(private val accounts: AccountServices) {
     }
 
     @PostMapping("/admin/app-access", headers = ["X-Api-Version=1"])
-    fun grantAccess(@RequestBody body: GrantRequest, request: HttpServletRequest): GrantBody {
+    fun grantAccess(@RequestBody @Valid body: GrantRequest, request: HttpServletRequest): GrantBody {
         requireAdmin(request)
         val parsed = validated(body)
         val stored = accessStore().grant(parsed.first, parsed.second, parsed.third)
@@ -92,4 +94,8 @@ data class AccessBody(val app: String, val role: String)
 
 data class GrantBody(val id: String, val username: String, val app: String, val role: String)
 
-data class GrantRequest(val username: String, val app: String, val role: String)
+data class GrantRequest(
+    @field:Size(max = 256) val username: String,
+    @field:Size(max = 256) val app: String,
+    @field:Size(max = 256) val role: String,
+)

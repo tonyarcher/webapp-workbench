@@ -1,5 +1,6 @@
 package userapi.web
 import jakarta.servlet.http.HttpServletRequest
+import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -19,7 +20,7 @@ class McpController(private val clients: McpClientService) {
         mapOf("clients" to clients.list(requestSession(request).userId))
 
     @PostMapping("/oauth/mcp/clients", headers = ["X-Api-Version=1"])
-    fun issue(request: HttpServletRequest, @RequestBody body: McpClientBody): Map<String, Any> {
+    fun issue(request: HttpServletRequest, @RequestBody @Valid body: McpClientBody): Map<String, Any> {
         val session = requestSession(request)
         val issued = clients.issue(session.userId, session.username.orEmpty(), body.label.orEmpty())
         return mapOf("id" to issued.id, "label" to issued.label, "token" to issued.token)
@@ -35,7 +36,7 @@ class McpController(private val clients: McpClientService) {
     fun consent(
         request: HttpServletRequest,
         @PathVariable id: String,
-        @RequestBody body: McpConsentBody,
+        @RequestBody @Valid body: McpConsentBody,
     ): Map<String, Any> {
         val enabled = body.enabled ?: throw ApiException(HttpStatus.BAD_REQUEST, "invalid", "enabled is required")
         if (!clients.setWrites(requestSession(request).userId, parseId(id), enabled)) throw notFound()

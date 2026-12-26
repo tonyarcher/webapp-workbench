@@ -1,11 +1,12 @@
 package userapi.web
 
 import com.fasterxml.jackson.annotation.JsonProperty
+import jakarta.validation.constraints.Size
 import tools.jackson.databind.JsonNode
 
-data class PasswordBody(val username: String, val password: String)
+data class PasswordBody(@field:Size(max = 256) val username: String, @field:Size(max = 4096) val password: String)
 
-data class CsrfBody(val csrf: String)
+data class CsrfBody(@field:Size(max = 256) val csrf: String)
 
 data class MeBody(
     val id: String,
@@ -19,7 +20,10 @@ data class MeBody(
 data class MetaBody(val appsFilter: String = "", val appsPinned: List<String> = emptyList())
 
 /** Partial meta update: a null field leaves the stored value unchanged. */
-data class MetaUpdateBody(val appsFilter: String? = null, val appsPinned: List<String>? = null)
+data class MetaUpdateBody(
+    @field:Size(max = 256) val appsFilter: String? = null,
+    @field:Size(max = 50) val appsPinned: List<String>? = null,
+)
 
 data class OkBody(val ok: Boolean)
 
@@ -27,13 +31,13 @@ data class TotpRequiredBody(val totpRequired: Boolean = true)
 
 data class TotpBeginBody(val secret: String, val otpauth: String)
 
-data class TotpConfirmBody(val code: String)
+data class TotpConfirmBody(@field:Size(max = 32) val code: String)
 
 data class BackupCodesBody(val backupCodes: List<String>)
 
 data class PasskeyBeginBody(val requestId: String, val options: JsonNode)
 
-data class PasskeyFinishBody(val requestId: String, val credential: JsonNode)
+data class PasskeyFinishBody(@field:Size(max = 256) val requestId: String, val credential: JsonNode)
 
 data class HealthBody(val ok: Boolean)
 

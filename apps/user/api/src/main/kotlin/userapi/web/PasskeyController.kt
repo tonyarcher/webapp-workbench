@@ -2,6 +2,7 @@ package userapi.web
 
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -27,7 +28,7 @@ class PasskeyController(
     }
 
     @PostMapping("/passkey/register/finish", headers = ["X-Api-Version=1"])
-    fun passkeyRegisterFinish(@RequestBody body: PasskeyFinishBody, request: HttpServletRequest): OkBody {
+    fun passkeyRegisterFinish(@RequestBody @Valid body: PasskeyFinishBody, request: HttpServletRequest): OkBody {
         requireStore(accounts)
         val passkeys =
             accounts.passkeys ?: throw ApiException(HttpStatus.SERVICE_UNAVAILABLE, "unavailable", "passkeys offline")
@@ -47,7 +48,7 @@ class PasskeyController(
 
     @PostMapping("/passkey/login/finish", headers = ["X-Api-Version=1"])
     fun passkeyLoginFinish(
-        @RequestBody body: PasskeyFinishBody,
+        @RequestBody @Valid body: PasskeyFinishBody,
         request: HttpServletRequest,
         response: HttpServletResponse,
     ): MeBody {

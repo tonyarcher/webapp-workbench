@@ -3,6 +3,8 @@ package userapi.web
 import com.fasterxml.jackson.annotation.JsonProperty
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import jakarta.validation.Valid
+import jakarta.validation.constraints.Size
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -19,7 +21,10 @@ import userapi.domain.safeReturnPath
 import java.net.URI
 import java.net.URLEncoder
 
-data class FediverseStartBody(val host: String = "", @param:JsonProperty("return") val returnPath: String? = null)
+data class FediverseStartBody(
+    @field:Size(max = 253) val host: String = "",
+    @field:Size(max = 1024) @param:JsonProperty("return") val returnPath: String? = null,
+)
 
 data class FediverseConfigBody(val enabled: Boolean)
 
@@ -43,7 +48,7 @@ class FediverseController(private val accounts: AccountServices, private val set
     fun config(): FediverseConfigBody = FediverseConfigBody(enabled = enabled)
 
     @PostMapping("/start", headers = ["X-Api-Version=1"])
-    fun start(@RequestBody body: FediverseStartBody, request: HttpServletRequest): FediverseStartResultBody {
+    fun start(@RequestBody @Valid body: FediverseStartBody, request: HttpServletRequest): FediverseStartResultBody {
         val service = accounts.fediverse
         if (!enabled ||
             service == null

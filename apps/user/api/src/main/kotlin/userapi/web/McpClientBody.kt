@@ -1,3 +1,5 @@
 package userapi.web
 
-data class McpClientBody(val label: String? = null)
+import jakarta.validation.constraints.Size
+
+data class McpClientBody(@field:Size(max = 200) val label: String? = null)

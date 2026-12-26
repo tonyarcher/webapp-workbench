@@ -1,6 +1,7 @@
 package userapi.web
 
 import jakarta.servlet.http.HttpServletRequest
+import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -24,7 +25,7 @@ class TotpController(private val accounts: AccountServices) {
     }
 
     @PostMapping("/totp/confirm", headers = ["X-Api-Version=1"])
-    fun totpConfirm(@RequestBody body: TotpConfirmBody, request: HttpServletRequest): BackupCodesBody {
+    fun totpConfirm(@RequestBody @Valid body: TotpConfirmBody, request: HttpServletRequest): BackupCodesBody {
         requireStore(accounts)
         val totpStore =
             accounts.totpStore ?: throw ApiException(HttpStatus.SERVICE_UNAVAILABLE, "unavailable", "database offline")

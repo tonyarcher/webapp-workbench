@@ -3,6 +3,7 @@ package userapi.web
 import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -52,7 +53,7 @@ class AccountController(
 
     @PostMapping("/register", headers = ["X-Api-Version=1"])
     fun register(
-        @RequestBody body: PasswordBody,
+        @RequestBody @Valid body: PasswordBody,
         request: HttpServletRequest,
         response: HttpServletResponse,
     ): ResponseEntity<MeBody> {
@@ -69,7 +70,7 @@ class AccountController(
     }
 
     @PostMapping("/login", headers = ["X-Api-Version=1"])
-    fun login(@RequestBody body: PasswordBody, request: HttpServletRequest, response: HttpServletResponse): Any {
+    fun login(@RequestBody @Valid body: PasswordBody, request: HttpServletRequest, response: HttpServletResponse): Any {
         val store = requireStore(accounts)
         checkRate(accounts, "login", request)
         val username = validUsername(body.username) ?: normalizeUsername(body.username)
@@ -91,7 +92,7 @@ class AccountController(
 
     @PostMapping("/login/totp", headers = ["X-Api-Version=1"])
     fun loginTotp(
-        @RequestBody body: TotpConfirmBody,
+        @RequestBody @Valid body: TotpConfirmBody,
         request: HttpServletRequest,
         response: HttpServletResponse,
     ): MeBody {
