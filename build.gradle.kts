@@ -9,6 +9,7 @@
  *   gradle buildNode   JS workspaces only (no APIs)
  *   gradle verify      formatters and linters (see VerifySupport)
  *   gradle deploy      build, render gateway, mint certs, compose up
+ *   gradle deployAssets  JS build + S3 asset publish only (no compose)
  *
  * Limit either half to named apps with -Papps (ids, aliases, or folders).
  * The Gradle wrapper is committed so a fresh clone and CI use the same
@@ -61,6 +62,7 @@ tasks.register("usage") {
               gradle checkAll    API tests, detekt, Jacoco gates
               gradle verify      formatters and linters in check mode (-Pfix/-Pstrict/-Pchanged/-Pmodule)
               gradle deploy      build, render gateway, mint certs, compose up
+              gradle deployAssets  build one JS app and publish assets to S3 only
 
             Limit either half to one app with -Papps (ids, aliases, or folders):
               gradle buildAll -Papps=times-up
@@ -98,6 +100,42 @@ gradle.taskGraph.whenReady {
         allTasks
             .filter { it.name == "npmInstall" || it.name.startsWith("buildNode") || it.name == "bootJar" }
             .forEach { it.mustRunAfter(":deployPreflight") }
+    }
+}
+
+// Frontend-only deploy: build the selected JS app(s) and publish their
+// static assets to the object store. The gateway already routes each app's
+// subpath to the store (rendered from config by GatewaySupport), so a
+// frontend change needs no gateway render, no API build, and no compose
+// update — only this S3 sync. Run gradle deploy when the gateway config,
+// an API, or the store itself changes.
+tasks.register("deployAssets") {
+    group = "deployment"
+    description = "Build selected JS app(s) and publish static assets to S3 only (no gateway or Docker update)"
+    notCompatibleWithConfigurationCache(
+        "deployAssets reads env/files and shells out to the S3 client at execution time",
+    )
+    dependsOn("deployPreflight")
+    dependsOn("buildNode")
+    doLast {
+        val env = gatewayEnv()
+        // publishAppAssets skips silently when the bucket is unset; a
+        // publish-only task must fail instead of reporting false success.
+        check(env["S3_BUCKET"]?.trim().orEmpty().isNotEmpty()) {
+            "deployAssets: S3_BUCKET is not set; refusing to report success without publishing"
+        }
+        val apps = s3Apps(env, selectedApps().toSet())
+        check(apps.isNotEmpty()) {
+            "deployAssets: no S3 apps selected; pass -Papps=<app> for an app with static assets"
+        }
+        apps.forEach { app ->
+            check(file("${app.distDir}/index.html").isFile) {
+                "deployAssets: ${app.id} has no built index.html at ${app.distDir}; the JS build did not produce it"
+            }
+            requireBuiltAssetsFitBase(app.id)
+            publishAppAssets(env, app)
+        }
+        println("==> Assets published to S3 (no gateway or Docker update)")
     }
 }
 
