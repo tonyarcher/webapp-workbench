@@ -9,7 +9,6 @@
  *   gradle buildNode   JS workspaces only (no APIs)
  *   gradle verify      formatters and linters (see VerifySupport)
  *   gradle deploy      build, render gateway, mint certs, compose up
- *   gradle deployAssets  JS build + S3 asset publish only (no compose)
  *
  * Limit either half to named apps with -Papps (ids, aliases, or folders).
  * The Gradle wrapper is committed so a fresh clone and CI use the same
@@ -24,12 +23,14 @@ import workbench.composeFile
 import workbench.composeLine
 import workbench.composePhasesFor
 import workbench.dependencyClosure
+import workbench.deployFlagTokens
 import workbench.deployHas
 import workbench.deployHelp
 import workbench.deployPreflight
 import workbench.deployServices
 import workbench.deployTokens
 import workbench.deployValidate
+import workbench.filteredApps
 import workbench.gatewayEnv
 import workbench.prepareGateway
 import workbench.publishAppAssets
@@ -37,6 +38,7 @@ import workbench.registerNodeBuildTasks
 import workbench.registerToolTasks
 import workbench.registerVerifyTasks
 import workbench.requireBuiltAssetsFitBase
+import workbench.resolveAppName
 import workbench.resolveDockerHost
 import workbench.runProcess
 import workbench.runSchemaDocsAfterDeploy
@@ -62,7 +64,6 @@ tasks.register("usage") {
               gradle checkAll    API tests, detekt, Jacoco gates
               gradle verify      formatters and linters in check mode (-Pfix/-Pstrict/-Pchanged/-Pmodule)
               gradle deploy      build, render gateway, mint certs, compose up
-              gradle deployAssets  build one JS app and publish assets to S3 only
 
             Limit either half to one app with -Papps (ids, aliases, or folders):
               gradle buildAll -Papps=times-up
@@ -103,42 +104,6 @@ gradle.taskGraph.whenReady {
     }
 }
 
-// Frontend-only deploy: build the selected JS app(s) and publish their
-// static assets to the object store. The gateway already routes each app's
-// subpath to the store (rendered from config by GatewaySupport), so a
-// frontend change needs no gateway render, no API build, and no compose
-// update — only this S3 sync. Run gradle deploy when the gateway config,
-// an API, or the store itself changes.
-tasks.register("deployAssets") {
-    group = "deployment"
-    description = "Build selected JS app(s) and publish static assets to S3 only (no gateway or Docker update)"
-    notCompatibleWithConfigurationCache(
-        "deployAssets reads env/files and shells out to the S3 client at execution time",
-    )
-    dependsOn("deployPreflight")
-    dependsOn("buildNode")
-    doLast {
-        val env = gatewayEnv()
-        // publishAppAssets skips silently when the bucket is unset; a
-        // publish-only task must fail instead of reporting false success.
-        check(env["S3_BUCKET"]?.trim().orEmpty().isNotEmpty()) {
-            "deployAssets: S3_BUCKET is not set; refusing to report success without publishing"
-        }
-        val apps = s3Apps(env, selectedApps().toSet())
-        check(apps.isNotEmpty()) {
-            "deployAssets: no S3 apps selected; pass -Papps=<app> for an app with static assets"
-        }
-        apps.forEach { app ->
-            check(file("${app.distDir}/index.html").isFile) {
-                "deployAssets: ${app.id} has no built index.html at ${app.distDir}; the JS build did not produce it"
-            }
-            requireBuiltAssetsFitBase(app.id)
-            publishAppAssets(env, app)
-        }
-        println("==> Assets published to S3 (no gateway or Docker update)")
-    }
-}
-
 tasks.register("deploy") {
     group = "deployment"
     description = "Build host artifacts, render the gateway, and drive docker compose"
@@ -149,16 +114,55 @@ tasks.register("deploy") {
         return@register
     }
     deployValidate()
+    // Naming only containerless apps is an asset deploy: the gateway serves
+    // them from the object store, so there is no image to build and no
+    // service to restart. An API name, a folder form that expands to both
+    // halves, or no name at all keeps the full deploy below.
+    val namedApps =
+        (
+            filteredApps() +
+                deployTokens()
+                    .filterNot { it in deployFlagTokens || it.startsWith("-") }
+                    .flatMap { resolveAppName(it) }
+            ).distinct()
+    val assetOnly =
+        !skipBuild &&
+            !deployHas("build-only") &&
+            namedApps.isNotEmpty() &&
+            namedApps.all { appMappings[it]?.containerless == true }
     // Heal a dead tunnel before any build runs, so a remote deploy never
     // wastes a full build and then fails (or worse, falls through to local).
     dependsOn("deployPreflight")
     if (!skipBuild) {
-        // Same app selection as -Papps (gradle deploy -Pargs=times-up -Papps=times-up).
-        dependsOn("buildAll")
-        // The schema-docs explorer bundle rides along with API deploys.
-        dependsOn("buildSchemaExplorer")
+        if (assetOnly) {
+            dependsOn("buildNode")
+        } else {
+            // Same app selection as -Papps (gradle deploy -Pargs=times-up -Papps=times-up).
+            dependsOn("buildAll")
+            // The schema-docs explorer bundle rides along with API deploys.
+            dependsOn("buildSchemaExplorer")
+        }
     }
     doLast {
+        if (assetOnly) {
+            val env = gatewayEnv()
+            // publishAppAssets skips silently when the bucket is unset; an
+            // asset deploy must fail instead of reporting false success.
+            check(env["S3_BUCKET"]?.trim().orEmpty().isNotEmpty()) {
+                "deploy: S3_BUCKET is not set; refusing to report success without publishing"
+            }
+            val apps = s3Apps(env, namedApps.toSet())
+            check(apps.isNotEmpty()) { "deploy: no S3 apps in the selection" }
+            apps.forEach { app ->
+                check(file("${app.distDir}/index.html").isFile) {
+                    "deploy: ${app.id} has no built index.html at ${app.distDir}; the JS build did not produce it"
+                }
+                requireBuiltAssetsFitBase(app.id)
+                publishAppAssets(env, app)
+            }
+            println("==> Assets published to S3 (no gateway or Docker update)")
+            return@doLast
+        }
         val services = deployServices()
         if (!skipBuild) {
             // Jars for the selected services; a bare deploy checks every API.
