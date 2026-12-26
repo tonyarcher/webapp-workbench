@@ -109,4 +109,12 @@ describe('Interesting batch loading', () => {
         await loadInterestingBatchAction(host as never, 1);
         expect(host.items.map((item) => item.id)).to.deep.equal(['a1']);
     });
+
+    it('caps every interesting view by the selected page size', async () => {
+        saveInterestingUnreadOnly(true);
+        const host = interestingHost(false);
+        host.pageSize = 1;
+        await loadInterestingBatchAction(host as never, 1);
+        expect(host.items.map((item) => item.id)).to.deep.equal(['a1']);
+    });
 });

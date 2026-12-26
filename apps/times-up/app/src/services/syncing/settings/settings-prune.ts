@@ -3,6 +3,7 @@
  * ids for folders, feeds, saved searches, or boards that no longer exist, so a
  * deleted row cannot leave dead keys syncing between devices.
  */
+import { BEST_OF_INTERESTING_ID } from '../../../web-components/article-list/view/article-list-view-scope';
 import type { ViewSettings } from '../../../web-components/article-list/view/article-list-settings';
 import type { TodaySettings } from '../../brief/today-settings';
 import type { ReadingDepthSettings } from '../../content/reading-depth';
@@ -101,10 +102,10 @@ export function deadIdsFromLibrary(snapshot: PruneSnapshot, library: PruneLibrar
         for (const id of beat.folderIds) folderIds.add(id);
     }
     for (const id of keysWithPrefix(Object.keys(snapshot.viewSettings), ['folder:', 'interesting:'])) {
-        folderIds.add(id);
+        if (id !== BEST_OF_INTERESTING_ID) folderIds.add(id);
     }
     for (const id of keysWithPrefix(Object.keys(snapshot.sidebarSections), ['folder:', 'interesting-folder:'])) {
-        folderIds.add(id);
+        if (id !== BEST_OF_INTERESTING_ID) folderIds.add(id);
     }
 
     const feedIds = new Set<string>();
@@ -137,7 +138,9 @@ function viewKeyDead(key: string, dead: DeadEntityIds): boolean {
     if (separator < 0) return false;
     const kind = key.slice(0, separator);
     const id = key.slice(separator + 1);
-    if (kind === 'folder' || kind === 'interesting') return dead.folders.has(id);
+    if (kind === 'folder') return dead.folders.has(id);
+    // Best of Interesting is a synthetic view, never a folder row.
+    if (kind === 'interesting') return id !== BEST_OF_INTERESTING_ID && dead.folders.has(id);
     if (kind === 'feed') return dead.feeds.has(id);
     if (kind === 'saved-search') return dead.savedSearches.has(id);
     return false;
@@ -148,7 +151,8 @@ function sidebarKeyDead(key: string, dead: DeadEntityIds): boolean {
     if (separator < 0) return false;
     const kind = key.slice(0, separator);
     const id = key.slice(separator + 1);
-    if (kind === 'folder' || kind === 'interesting-folder') return dead.folders.has(id);
+    if (kind === 'folder') return dead.folders.has(id);
+    if (kind === 'interesting-folder') return id !== BEST_OF_INTERESTING_ID && dead.folders.has(id);
     if (kind === 'feed') return dead.feeds.has(id);
     if (kind === 'saved-search') return dead.savedSearches.has(id);
     return false;

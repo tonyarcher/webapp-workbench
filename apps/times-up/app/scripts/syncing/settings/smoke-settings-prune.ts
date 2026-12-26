@@ -69,6 +69,7 @@ applySyncedSettings({
         'feed:fd1': folderView,
         'feed:fd2': folderView,
         'interesting:f1': folderView,
+        'interesting:best': { ...folderView, hideRead: true, pageSize: 20 },
         'saved-search:s1': folderView,
         'saved-search:s2': folderView,
     },
@@ -82,6 +83,7 @@ applySyncedSettings({
         'saved-search:s2': false,
         'interesting-folder:f1': false,
         'interesting-folder:f2': false,
+        'interesting-folder:best': false,
     },
 });
 
@@ -126,12 +128,17 @@ try {
     assert(!('feed:fd1' in views) && 'feed:fd2' in views, 'feed view settings drop deleted feeds');
     assert(!('interesting:f1' in views), 'interesting view settings drop deleted folders');
     assert(
+        views['interesting:best']?.hideRead === true && views['interesting:best']?.pageSize === 20,
+        'synthetic Best of Interesting view settings survive pruning',
+    );
+    assert(
         !('saved-search:s1' in views) && 'saved-search:s2' in views,
         'saved search view settings drop deleted searches',
     );
     const sections = loadSidebarSections();
     assert(sections['all'] === false, 'static sidebar rows survive pruning');
     assert(!('folder:f1' in sections) && 'folder:f2' in sections, 'sidebar folder rows drop deleted folders');
+    assert(sections['interesting-folder:best'] === false, 'synthetic Best of Interesting sidebar row survives pruning');
     assert(!('feed:fd1' in sections) && 'feed:fd2' in sections, 'sidebar feed rows drop deleted feeds');
     assert(
         !('saved-search:s1' in sections) && 'saved-search:s2' in sections,

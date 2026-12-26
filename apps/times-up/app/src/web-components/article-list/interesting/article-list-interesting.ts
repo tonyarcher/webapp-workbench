@@ -161,7 +161,8 @@ export async function loadInterestingBatchAction(host: InterestingHost, gen: num
     const filtered = filterMutedArticles(selected, loadMuteRules(), lookup);
     host.mutedHidden = selected.length - filtered.length;
     const ranked = sortInteresting(filtered, host.sort);
-    host.items = isBestOf ? ranked.slice(0, host.pageSize) : ranked;
+    // Every Interesting view honours the selected page size, not just Best of.
+    host.items = ranked.slice(0, host.pageSize);
     host.hasMoreSingle = false;
     host.cursors.clear();
 }
