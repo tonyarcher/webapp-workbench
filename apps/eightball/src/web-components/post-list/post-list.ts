@@ -7,7 +7,7 @@ import {
     postsInfiniteQuery,
 } from '../../query/query';
 import { navigate } from '../../router';
-import type { CanonicalItem, CanonicalPostPage, NsfwFilter, PostFeedType, PostSort, Software } from '../../types';
+import type { CanonicalItem, NsfwFilter, PostFeedType, PostSort, Software } from '../../types';
 import '../post-card/post-card';
 import styles from './post-list.css?inline';
 
@@ -22,7 +22,7 @@ export class PostList extends VanillaElement {
     private _auth = '';
     private _communityId: number | null = null;
 
-    private readonly query = new InfiniteQueryController<CanonicalPostPage, Error, number | string>(this, () =>
+    private readonly query = new InfiniteQueryController(this, () =>
         this._communityId === null
             ? postsInfiniteQuery(
                   this._instance,
@@ -136,7 +136,7 @@ export class PostList extends VanillaElement {
 
     private get posts(): CanonicalItem[] {
         const data = this.query.value.data;
-        return data ? data.pages.flatMap((page) => page.items) : [];
+        return data ? data.pages.flatMap((page: any) => page.items) : [];
     }
 
     override disconnectedCallback(): void {

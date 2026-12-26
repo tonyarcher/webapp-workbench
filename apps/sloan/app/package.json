@@ -13,11 +13,11 @@
     },
     "dependencies": {
         "gateway-umbrella": "*",
-        "@tanstack/history": "1.162.5",
-        "@tanstack/query-core": "^5.108.7",
         "lightweight-charts": "^5.4.0",
         "lit": "^3.3.3",
-        "user-client": "*"
+        "user-client": "*",
+        "query-client": "*",
+        "hash-history": "*"
     },
     "devDependencies": {
         "@types/node": "^26.6.12",

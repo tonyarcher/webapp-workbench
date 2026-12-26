@@ -7,7 +7,7 @@ import {
     InfiniteQueryController,
     postsInfiniteQuery,
 } from '../../query/query';
-import type { CanonicalPostPage, NsfwFilter, PostFeedType, PostSort, Software } from '../../types';
+import type { NsfwFilter, PostFeedType, PostSort, Software } from '../../types';
 import type { ScrollItem, ScrollViewport } from 'vertical-scroll-component';
 import 'vertical-scroll-component';
 import styles from './scroll-feed.css?inline';
@@ -25,7 +25,7 @@ export class ScrollFeed extends VanillaElement {
     private resetKey = '';
     private items: ScrollItem[] = [];
 
-    private readonly query = new InfiniteQueryController<CanonicalPostPage, Error, number | string>(this, () =>
+    private readonly query = new InfiniteQueryController(this, () =>
         this._communityId === null
             ? postsInfiniteQuery(
                   this._instance,
@@ -132,7 +132,7 @@ export class ScrollFeed extends VanillaElement {
         const data = this.query.value.data;
         if (data && data !== this.lastData) {
             this.lastData = data;
-            this.items = data.pages.flatMap((page) => page.items.map(toScrollItem));
+            this.items = data.pages.flatMap((page: any) => page.items.map(toScrollItem));
         }
     }
 

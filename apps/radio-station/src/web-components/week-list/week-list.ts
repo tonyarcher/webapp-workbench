@@ -4,10 +4,10 @@ import { customElement, property } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import type { ListItem, PlaylistEntry } from '../../types';
 import { rowTime } from '../../services/format';
-import { VirtualizerController } from '../virtual-list';
+import { VirtualizerController } from 'virtualizer';
 import styles from './week-list.css?inline';
 
-const SIZE = { day: 40, hour: 28, track: 44 } as const;
+
 
 @customElement('rs-week-list')
 export class WeekList extends LitElement {
@@ -22,7 +22,7 @@ export class WeekList extends LitElement {
         this,
         () => this.listEl,
         () => this.items,
-        (index) => SIZE[this.items[index]?.kind ?? 'track'],
+        () => {},
     );
 
     private readonly setListEl = (el: Element | undefined): void => {

@@ -39,8 +39,8 @@ export class SettingsView extends VanillaElement {
     private _site: LemmySite | null = null;
     private _software: Software = 'unknown';
 
-    private readonly serversController = new QueryController<ServerRecord[]>(this, () => serversQuery());
-    private readonly popularController = new QueryController<PopularServer[]>(this, () => popularServersQuery());
+    private readonly serversController = new QueryController(this, () => serversQuery());
+    private readonly popularController = new QueryController(this, () => popularServersQuery());
 
     private input = '';
     private error = '';
@@ -197,7 +197,7 @@ export class SettingsView extends VanillaElement {
     private softwareLabel(): string | null {
         if (this._software === 'unknown') {
             const active = this.serversController.value.data?.find(
-                (server) => server.host === this._settings?.instance,
+                (server: any) => server.host === this._settings?.instance,
             );
             return active?.capabilities ? softwareDisplayName(active.software, active.capabilities) : null;
         }
@@ -442,7 +442,7 @@ export class SettingsView extends VanillaElement {
 
         const siteName = this._site?.name ?? this._settings.instance;
         const servers = this.serversController.value.data ?? [];
-        const activeServer = servers.find((server) => server.host === this._settings.instance);
+        const activeServer = servers.find((server: any) => server.host === this._settings.instance);
         const label = this.softwareLabel();
         const version = this._site?.version ?? activeServer?.capabilities?.softwareVersion;
         this.connectedHint.replaceChildren(document.createTextNode('Connected to '));
@@ -450,7 +450,7 @@ export class SettingsView extends VanillaElement {
         this.connectedHint.appendChild(strong);
         if (label && version) this.connectedHint.appendChild(document.createTextNode(` · ${label} ${version}`));
 
-        this.serverList.replaceChildren(...servers.map((server) => this.renderServerRow(server)));
+        this.serverList.replaceChildren(...servers.map((server: any) => this.renderServerRow(server)));
         this.syncPopular(this.popularController.value.data ?? []);
     }
 }

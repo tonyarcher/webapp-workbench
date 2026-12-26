@@ -8,7 +8,7 @@ export type View =
     | { kind: 'orders' }
     | { kind: 'settings' };
 
-export const history: RouterHistory = createHashHistory();
+export const history: ReturnType<typeof createHashHistory> = createHashHistory();
 
 function parseTradeSearch(search: string): string | undefined {
     const params = new URLSearchParams(search);

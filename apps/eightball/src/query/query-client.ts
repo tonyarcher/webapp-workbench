@@ -1,7 +1,7 @@
-import { QueryClient } from '@tanstack/query-core';
+import { QueryClient } from 'query-client';
 
 export const queryClient = new QueryClient({
     defaultOptions: {
-        queries: { retry: 1, refetchOnWindowFocus: false },
+        queries: { retry: 1 },
     },
 });

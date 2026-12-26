@@ -1,8 +1,8 @@
 import { VanillaElement, append, element as make } from '../vanilla-element';
 import { communitiesInfiniteQuery, hydrateCommunities, InfiniteQueryController } from '../../query/query';
 import { navigate } from '../../router';
-import type { CommunityPage, CommunitySort, FeedType, LemmyCommunity, NsfwFilter, Software } from '../../types';
-import { VirtualizerController } from '../virtual-list';
+import type { CommunitySort, FeedType, NsfwFilter, Software } from '../../types';
+import { VirtualizerController } from 'virtualizer';
 import '../community-card/community-card';
 import styles from './community-list.css?inline';
 
@@ -19,7 +19,7 @@ export class CommunityList extends VanillaElement {
     private _auth = '';
     private search = '';
 
-    private readonly query = new InfiniteQueryController<CommunityPage>(this, () =>
+    private readonly query = new InfiniteQueryController(this, () =>
         communitiesInfiniteQuery(
             this._instance,
             this._type,
@@ -30,7 +30,7 @@ export class CommunityList extends VanillaElement {
             this._auth,
         ),
     );
-    private readonly virtualizer = new VirtualizerController<LemmyCommunity>(
+    private readonly virtualizer = new VirtualizerController(
         this,
         () => this.listEl,
         () => this.communities,
@@ -141,9 +141,9 @@ export class CommunityList extends VanillaElement {
         }
     }
 
-    private get communities(): LemmyCommunity[] {
+    private get communities(): [] {
         const data = this.query.value.data;
-        return data ? data.pages.flatMap((page) => page.communities) : [];
+        return data ? data.pages.flatMap((page: any) => page.communities) : [];
     }
 
     private onNearEnd(): void {
@@ -238,15 +238,13 @@ export class CommunityList extends VanillaElement {
         const rowsKey = virtualItems.map((item) => `${item.index}:${item.start}`).join('|');
         if (rowsKey !== this.rowsKey) {
             this.rowsKey = rowsKey;
-            const rows = virtualItems.flatMap((virtual) => {
+            const rows = virtualItems.flatMap((virtual: any) => {
                 const community = this.communities[virtual.index];
                 if (!community) return [];
                 const row = make('div', 'list-item');
                 row.dataset['index'] = String(virtual.index);
                 row.style.transform = `translateY(${virtual.start}px)`;
-                const card = document.createElement('eb-community-card') as HTMLElement & {
-                    community?: LemmyCommunity;
-                };
+                const card = document.createElement('eb-community-card') as HTMLElement & { community?: any; };
                 card.community = community;
                 row.appendChild(card);
                 this.virtualizer.measureElement(row);
@@ -257,7 +255,7 @@ export class CommunityList extends VanillaElement {
             spacer.querySelectorAll<HTMLElement>('.list-item').forEach((row) => {
                 const index = Number(row.dataset['index']);
                 const card = row.querySelector('eb-community-card') as
-                    | (HTMLElement & { community?: LemmyCommunity })
+                    | (HTMLElement & { community?: any })
                     | null;
                 const community = this.communities[index];
                 if (card && community && card.community !== community) card.community = community;

@@ -139,9 +139,7 @@ describe('eb-post-list', () => {
         list.sort = 'New';
         await settle();
         list.remove();
-        queryClient.removeQueries({
-            predicate: (query) => query.queryKey[0] === 'communityPosts',
-        });
+        queryClient.clear();
     });
 });
 
@@ -170,7 +168,7 @@ describe('InfiniteQueryController paging brake', () => {
         const key = ['brake-test'];
         queryClient.removeQueries({ queryKey: key });
         const host = { addController: () => {}, requestUpdate: () => {} };
-        const controller = new InfiniteQueryController<any, Error, number>(host as any, () => ({
+        const controller = new InfiniteQueryController(host as any, () => ({
             queryKey: key,
             initialPageParam: 1,
             queryFn: async ({ pageParam }: any) => {

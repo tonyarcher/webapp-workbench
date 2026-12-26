@@ -270,7 +270,6 @@ precedent.
 - camelCase functions/vars, PascalCase types/classes, SCREAMING_SNAKE module constants.
 - Kebab-case custom elements, CSS classes, and CSS custom properties. App-specific element prefixes live in that app’s `AGENTS.md`.
 - Component events: kebab-case strings; dispatch helpers named `emit*` (`emitClose`).
-- Where TanStack Query is used, query-key factories take a `*Key` suffix (`articlesKey`).
 
 ### Lit
 

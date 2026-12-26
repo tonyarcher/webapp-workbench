@@ -1,4 +1,4 @@
-import type { QueryKey } from '@tanstack/query-core';
+import type { QueryKey } from 'query-client';
 import type { CommunitySort, FeedType, NsfwFilter, PostFeedType, PostSort, Software } from '../types';
 
 // ---- query keys ----

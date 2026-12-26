@@ -1,4 +1,4 @@
-import type { QueryKey } from '@tanstack/query-core';
+import type { QueryKey } from 'query-client';
 import { CACHE_TTL_MS } from '../types';
 import type { CommunitySort, FeedType, NsfwFilter, PostFeedType, PostSort, Software } from '../types';
 import { getCommunitiesCache, getPostsCache } from '../db/posts-cache';

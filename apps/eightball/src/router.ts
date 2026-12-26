@@ -1,11 +1,11 @@
-import type { RouterHistory } from '@tanstack/history';
-import { createHashHistory } from '@tanstack/history';
+import { createHashHistory } from 'hash-history';
+export type { RouterHistory } from 'hash-history';
 import type { View } from './types';
 
-let historyInstance: RouterHistory | null = null;
+let historyInstance: ReturnType<typeof createHashHistory> | null = null;
 
 /** Lazy so that importing this module (e.g. in Node smoke tests) never touches the DOM. */
-export function getHistory(): RouterHistory {
+export function getHistory(): ReturnType<typeof createHashHistory> {
     if (!historyInstance) historyInstance = createHashHistory();
     return historyInstance;
 }

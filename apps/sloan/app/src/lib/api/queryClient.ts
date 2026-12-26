@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/query-core';
+import { QueryClient } from 'query-client';
 
 let browserQueryClient: QueryClient | undefined;
 

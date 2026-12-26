@@ -4,7 +4,7 @@ import { clearOAuthError, loadOAuthError } from '../../db/oauth';
 import { oauthRedirectUri } from 'fediverse-client';
 import { authQuery, QueryController } from '../../query/query';
 import { login as loginRequest } from '../../services/auth';
-import type { AuthSession, Software } from '../../types';
+import type { Software } from '../../types';
 import styles from './account-button.css?inline';
 
 /** Per-instance (fediverse) login button. Workbench identity lives in wb-account-menu. */
@@ -20,7 +20,7 @@ export class AccountButton extends VanillaElement {
     private password = '';
     private totp = '';
 
-    private readonly authController = new QueryController<AuthSession | null>(this, () => authQuery(this._instance));
+    private readonly authController = new QueryController(this, () => authQuery(this._instance));
 
     private rendered = false;
     private host!: HTMLDivElement;

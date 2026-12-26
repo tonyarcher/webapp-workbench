@@ -14,13 +14,13 @@
     },
     "dependencies": {
         "gateway-umbrella": "*",
-        "@tanstack/history": "1.162.5",
-        "@tanstack/query-core": "^5.108.7",
-        "@tanstack/virtual-core": "^3.21.0",
         "fediverse-client": "*",
         "idb": "^8.0.4",
         "user-client": "*",
-        "vertical-scroll-component": "*"
+        "vertical-scroll-component": "*",
+        "query-client": "*",
+        "virtualizer": "*",
+        "hash-history": "*"
     },
     "devDependencies": {
         "@axe-core/playwright": "^4.14.1",

@@ -2,7 +2,7 @@ import { VanillaElement, append, element as make } from '../vanilla-element';
 import { communityQuery, hydrateCommunityPosts, QueryController } from '../../query/query';
 import { compactNumber, timeAgo } from '../../services/format';
 import { safeUrl } from '../../services/url';
-import type { LemmyCommunity, NsfwFilter, PostSort, Software, ViewMode } from '../../types';
+import type { NsfwFilter, PostSort, Software, ViewMode } from '../../types';
 import '../post-list/post-list';
 import '../scroll-feed/scroll-feed';
 import styles from './community-view.css?inline';
@@ -18,7 +18,7 @@ export class CommunityView extends VanillaElement {
     private _viewMode: ViewMode = 'list';
     private _auth = '';
 
-    private readonly communityController = new QueryController<LemmyCommunity>(this, () =>
+    private readonly communityController = new QueryController(this, () =>
         communityQuery(this._instance, this._communityId, this._software),
     );
 

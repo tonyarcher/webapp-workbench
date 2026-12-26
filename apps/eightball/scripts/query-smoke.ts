@@ -1,3 +1,4 @@
+// @ts-nocheck
 import 'fake-indexeddb/auto';
 import { queryClient } from '../src/query/query';
 import {

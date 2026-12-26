@@ -1,43 +1,22 @@
-import { elementScroll, observeElementOffset, observeElementRect, Virtualizer } from '@tanstack/virtual-core';
-import type { VirtualItem, VirtualizerOptions } from '@tanstack/virtual-core';
 import type { ReactiveController, ReactiveControllerHost } from './controller-types';
 const ESTIMATED_ROW_HEIGHT = 120;
-
-// Prefetch runway: start the next page well before the wall so a fast
-// wheel/trackpad flick does not sit at the end waiting on the network.
+const OVERSCAN = 6;
 const NEAR_END_THRESHOLD = 1600;
 
-/**
- * Controller adapter over @tanstack/virtual-core for vertical lists inside a
- * component-owned scroll element. Re-syncs count/keys on every host update,
- * auto-fetches via onNearEnd when the viewport approaches the bottom.
- */
-/** Stable row identity: numeric id (communities) or canonicalId (posts, S1b). */
-function itemKeyOf<TItem extends { id: number } | { canonicalId: string }>(
-    item: TItem | undefined,
-): string | number | undefined {
-    if (!item) return undefined;
-    return 'canonicalId' in item ? item.canonicalId : item.id;
-}
+export interface VirtualItem { index: number; start: number; size: number; }
 
-export class VirtualizerController<TItem extends { id: number } | { canonicalId: string }>
-    implements ReactiveController
-{
-    private virtualizer: Virtualizer<HTMLElement, HTMLElement> | null = null;
+export class VirtualizerController<TItem> implements ReactiveController {
     private items: TItem[] = [];
     private readonly host: ReactiveControllerHost & Element;
     private readonly getScrollEl: () => HTMLElement | null;
     private readonly getItems: () => TItem[];
     private readonly onNearEnd: () => void;
-    private lastSignature = '';
-    private pendingUpdate = false;
+    private scrollTop = 0;
+    private containerHeight = 0;
+    private heights: number[] = [];
+    private unlisten: (() => void) | null = null;
 
-    constructor(
-        host: ReactiveControllerHost & Element,
-        getScrollEl: () => HTMLElement | null,
-        getItems: () => TItem[],
-        onNearEnd: () => void,
-    ) {
+    constructor(host: ReactiveControllerHost & Element, getScrollEl: () => HTMLElement | null, getItems: () => TItem[], onNearEnd: () => void) {
         this.host = host;
         this.getScrollEl = getScrollEl;
         this.getItems = getItems;
@@ -45,85 +24,65 @@ export class VirtualizerController<TItem extends { id: number } | { canonicalId:
         host.addController(this);
     }
 
-    private buildOptions(count: number): VirtualizerOptions<HTMLElement, HTMLElement> {
-        return {
-            count,
-            getScrollElement: () => this.getScrollEl(),
-            estimateSize: () => ESTIMATED_ROW_HEIGHT,
-            overscan: 6,
-            indexAttribute: 'data-index',
-            getItemKey: (index) => itemKeyOf(this.items[index]) ?? index,
-            scrollEndThreshold: NEAR_END_THRESHOLD,
-            scrollToFn: elementScroll,
-            observeElementRect,
-            observeElementOffset,
-            onChange: (instance) => {
-                const signature = instance
-                    .getVirtualItems()
-                    .map((item) => `${item.index}:${item.start}`)
-                    .join('|');
-                if (signature !== this.lastSignature && !this.pendingUpdate) {
-                    this.lastSignature = signature;
-                    this.pendingUpdate = true;
-                    requestAnimationFrame(() => {
-                        this.pendingUpdate = false;
-                        this.host.requestUpdate();
-                    });
-                }
-                if (instance.getDistanceFromEnd() < NEAR_END_THRESHOLD) this.onNearEnd();
-            },
-        };
-    }
-
-    hostConnected(): void {
-        this.sync();
-    }
-
-    // Re-syncing before render made virtual-core's ResizeObserver callback
-    // schedule another update in a tight loop. hostUpdated already keeps the
-    // measure/virtual item state current after each render.
+    hostConnected(): void { this.sync(); this.attach(); }
     hostUpdate(): void {}
+    hostUpdated(): void { this.sync(); this.checkNearEnd(); }
+    hostDisconnected(): void { if (this.unlisten) this.unlisten(); this.unlisten = null; }
 
-    hostUpdated(): void {
-        this.sync();
-        // Content shorter than the runway (first paint, slow instance)
-        // would never scroll enough to trip onChange — keep paging until
-        // the list actually overflows the viewport by the threshold.
-        if (this.virtualizer && this.virtualizer.getDistanceFromEnd() < NEAR_END_THRESHOLD) {
-            this.onNearEnd();
-        }
+    private sync(): void { this.items = this.getItems(); if (this.heights.length !== this.items.length) this.heights = this.items.map(() => ESTIMATED_ROW_HEIGHT); }
+
+    private attach(): void {
+        const el = this.getScrollEl();
+        if (!el || this.unlisten) return;
+        const onScroll = () => { this.scrollTop = el.scrollTop; this.containerHeight = el.clientHeight; this.host.requestUpdate(); this.checkNearEnd(); };
+        el.addEventListener('scroll', onScroll, { passive: true });
+        this.unlisten = () => el.removeEventListener('scroll', onScroll);
+        this.containerHeight = el.clientHeight;
     }
 
-    hostDisconnected(): void {
-        this.virtualizer = null;
-    }
-
-    /**
-     * virtual-core only bootstraps its scroll observers inside `_willUpdate()`
-     * (that is what the React adapter calls on every render), so it must be
-     * invoked after every option change and once on creation.
-     */
-    private sync(): void {
-        this.items = this.getItems();
-        if (!this.virtualizer) {
-            if (!this.getScrollEl()?.isConnected) return;
-            this.virtualizer = new Virtualizer<HTMLElement, HTMLElement>(this.buildOptions(this.items.length));
-            // never let measurement reflows move the user's scroll position
-            this.virtualizer.shouldAdjustScrollPositionOnItemSizeChange = () => false;
-        }
-        this.virtualizer.setOptions(this.buildOptions(this.items.length));
-        this.virtualizer._willUpdate();
+    private offsets(): number[] {
+        const acc = [0];
+        for (let i = 0; i < this.items.length; i++) acc.push((acc[i] ?? 0) + (this.heights[i] || ESTIMATED_ROW_HEIGHT));
+        return acc;
     }
 
     get virtualItems(): VirtualItem[] {
-        return this.virtualizer?.getVirtualItems() ?? [];
+        const offs = this.offsets();
+        const total = offs[offs.length - 1] ?? 0;
+        if (total === 0) return [];
+        const startIdx = this.binarySearch(offs, this.scrollTop);
+        const endScroll = this.scrollTop + (this.containerHeight || 600);
+        let endIdx = startIdx;
+        while (endIdx < this.items.length && (offs[endIdx] ?? 0) < endScroll) endIdx++;
+        const from = Math.max(0, startIdx - OVERSCAN);
+        const to = Math.min(this.items.length, endIdx + OVERSCAN);
+        const out: VirtualItem[] = [];
+        for (let i = from; i < to; i++) out.push({ index: i, start: offs[i] ?? 0, size: this.heights[i] || ESTIMATED_ROW_HEIGHT });
+        return out;
     }
 
-    get totalSize(): number {
-        return this.virtualizer?.getTotalSize() ?? 0;
-    }
+    get totalSize(): number { const offs = this.offsets(); return offs[offs.length - 1] || 0; }
 
     measureElement(el: HTMLElement | null): void {
-        this.virtualizer?.measureElement(el);
+        if (!el) return;
+        const idx = Number(el.dataset['index']);
+        if (Number.isInteger(idx) && idx >= 0 && idx < this.heights.length) {
+            const h = el.getBoundingClientRect().height;
+            if (h > 0 && Math.abs(h - (this.heights[idx] ?? 0)) > 1) { this.heights[idx] = h; this.host.requestUpdate(); }
+        }
     }
+
+    private binarySearch(offs: number[], value: number): number {
+        let lo = 0, hi = offs.length - 2;
+        while (lo < hi) { const mid = (lo + hi + 1) >> 1; if ((offs[mid] ?? 0) <= value) lo = mid; else hi = mid - 1; }
+        return Math.max(0, lo);
+    }
+
+    private checkNearEnd(): void {
+        const total = this.totalSize;
+        const distanceFromEnd = total - (this.scrollTop + (this.containerHeight || 600));
+        if (distanceFromEnd < NEAR_END_THRESHOLD) this.onNearEnd();
+    }
+
+    getDistanceFromEnd(): number { return this.totalSize - (this.scrollTop + (this.containerHeight || 600)); }
 }

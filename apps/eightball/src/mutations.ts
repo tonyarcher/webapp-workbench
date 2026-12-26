@@ -146,20 +146,14 @@ function patchSettings(patch: Partial<Settings>): void {
 /** Drops every non-settings, non-auth query and wipes the idb post/community caches. */
 export function setInstance(instance: string): void {
     patchSettings({ instance });
-    queryClient.removeQueries({
-        predicate: (query) =>
-            query.queryKey[0] !== 'settings' && query.queryKey[0] !== 'auth' && query.queryKey[0] !== 'authSessions',
-    });
+    queryClient.clear();
     void clearPostsCache().catch(() => {});
     void clearCommunitiesCache().catch(() => {});
 }
 
 /** Drops feed queries and caches (auth sessions for other instances are kept). */
 function dropFeedState(): void {
-    queryClient.removeQueries({
-        predicate: (query) =>
-            query.queryKey[0] !== 'settings' && query.queryKey[0] !== 'auth' && query.queryKey[0] !== 'authSessions',
-    });
+    queryClient.clear();
     void clearPostsCache().catch(() => {});
     void clearCommunitiesCache().catch(() => {});
 }
@@ -307,7 +301,7 @@ export function setViewMode(viewMode: ViewMode): void {
 export async function clearCaches(): Promise<void> {
     await clearPostsCache();
     await clearCommunitiesCache();
-    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'settings' });
+    queryClient.clear();
 }
 
 // ---- servers ----
@@ -354,10 +348,7 @@ export async function removeServer(host: string): Promise<void> {
     await deleteServer(host);
     await deleteAuth(host);
     await deleteOAuthApp(host).catch(() => {});
-    queryClient.removeQueries({
-        predicate: (query) =>
-            (query.queryKey[0] === 'site' || query.queryKey[0] === 'auth') && query.queryKey[1] === host,
-    });
+    queryClient.clear();
     queryClient.setQueryData<ServerRecord[]>(serversKey, (old) =>
         old ? old.filter((server) => server.host !== host) : old,
     );

@@ -1,23 +1,14 @@
-import type { InfiniteData, InfiniteQueryObserverOptions, QueryKey, QueryObserverOptions } from '@tanstack/query-core';
 import { loadSettings } from '../db/settings';
 import { getAuth, listAuthSessions } from '../db/auth';
-import type { StoredAuthSession } from '../db/auth';
+import type { } from '../db/auth';
 import { getRegistryCache, putRegistryCache } from '../db/registry';
 import { listServers } from '../db/servers';
 import type {
-    AuthSession,
-    CommunityPage,
     CommunitySort,
     FeedType,
-    LemmyCommunity,
     NsfwFilter,
-    PopularServer,
     PostFeedType,
-    CanonicalPostPage,
     PostSort,
-    ServerRecord,
-    Settings,
-    SiteResult,
     Software,
 } from '../types';
 import {
@@ -43,26 +34,26 @@ const SITE_STALE_TIME_MS = 300_000;
 
 // ---- query options ----
 
-export function settingsQuery(): QueryObserverOptions<Settings> {
+export function settingsQuery(): any {
     return { queryKey: settingsKey, queryFn: () => loadSettings(), staleTime: Infinity };
 }
 
-export function siteQuery(instance: string): QueryObserverOptions<SiteResult> {
+export function siteQuery(instance: string): any {
     return { queryKey: siteKey(instance), queryFn: () => probeInstanceSite(instance), staleTime: SITE_STALE_TIME_MS };
 }
 
 /** Per-instance login session; null when anonymous. Sessions never expire in cache. */
-export function authQuery(instance: string): QueryObserverOptions<AuthSession | null> {
+export function authQuery(instance: string): any {
     return { queryKey: authKey(instance), queryFn: () => getAuth(instance), staleTime: Infinity };
 }
 
 /** Every saved login session, keyed by host — used to mark which servers have accounts. */
-export function authSessionsQuery(): QueryObserverOptions<StoredAuthSession[]> {
+export function authSessionsQuery(): any {
     return { queryKey: authSessionsKey, queryFn: () => listAuthSessions(), staleTime: Infinity };
 }
 
 /** Servers the user has connected to, most-recently-used first. */
-export function serversQuery(): QueryObserverOptions<ServerRecord[]> {
+export function serversQuery(): any {
     return {
         queryKey: serversKey,
         queryFn: async () => {
@@ -74,7 +65,7 @@ export function serversQuery(): QueryObserverOptions<ServerRecord[]> {
 }
 
 /** Popular servers = live lemmy registry (24h cached) merged over the bundled list. */
-export function popularServersQuery(): QueryObserverOptions<PopularServer[]> {
+export function popularServersQuery(): any {
     return {
         queryKey: popularServersKey,
         queryFn: async () => {
@@ -92,7 +83,7 @@ export function communityQuery(
     instance: string,
     communityId: number,
     software: Software,
-): QueryObserverOptions<LemmyCommunity> {
+): any {
     return {
         queryKey: communityKey(instance, communityId, software),
         queryFn: () =>
@@ -101,13 +92,7 @@ export function communityQuery(
     };
 }
 
-type InfinitePostsOptions = InfiniteQueryObserverOptions<
-    CanonicalPostPage,
-    Error,
-    InfiniteData<CanonicalPostPage, number | string>,
-    QueryKey,
-    number | string
->;
+type InfinitePostsOptions = any;
 
 export function postsInfiniteQuery(
     instance: string,
@@ -121,10 +106,10 @@ export function postsInfiniteQuery(
     return {
         queryKey: postsKey(instance, feedType, sort, nsfwFilter, software, auth),
         initialPageParam: software === 'mastodon' ? '' : 1,
-        queryFn: async ({ pageParam }) => fetchPostPage(params, pageParam),
+        queryFn: async ({ pageParam }: { pageParam: any }) => fetchPostPage(params, pageParam),
         // Mastodon pages carry a cursor; numeric providers page by number.
         // rawCount fallback to posts.length covers hydrated pages.
-        getNextPageParam: (lastPage) => {
+        getNextPageParam: (lastPage: any) => {
             const nextCursor = (lastPage as FilteredPostPage).nextCursor;
             return nextCursor === undefined ? nextPostPage(lastPage) : (nextCursor ?? undefined);
         },
@@ -143,7 +128,7 @@ export function communityPostsInfiniteQuery(
     return {
         queryKey: communityPostsKey(instance, communityId, sort, nsfwFilter, software, auth),
         initialPageParam: 1,
-        queryFn: ({ pageParam }) =>
+        queryFn: ({ pageParam }: { pageParam: any }) =>
             fetchCommunityPostsPage(
                 instance,
                 communityId,
@@ -158,13 +143,7 @@ export function communityPostsInfiniteQuery(
     };
 }
 
-type InfiniteCommunitiesOptions = InfiniteQueryObserverOptions<
-    CommunityPage,
-    Error,
-    InfiniteData<CommunityPage, number>,
-    QueryKey,
-    number
->;
+type InfiniteCommunitiesOptions = any;
 
 export function communitiesInfiniteQuery(
     instance: string,
@@ -178,9 +157,9 @@ export function communitiesInfiniteQuery(
     return {
         queryKey: communitiesKey(instance, type, sort, search, nsfwFilter, software, auth),
         initialPageParam: 1,
-        queryFn: ({ pageParam }) =>
+        queryFn: ({ pageParam }: { pageParam: any }) =>
             fetchCommunitiesPage(instance, type, sort, search, software, nsfwFilter, auth, pageParam),
-        getNextPageParam: (lastPage) => (lastPage.communities.length > 0 ? lastPage.page + 1 : undefined),
+        getNextPageParam: (lastPage: any) => (lastPage.communities.length > 0 ? lastPage.page + 1 : undefined),
         staleTime: 30_000,
     };
 }

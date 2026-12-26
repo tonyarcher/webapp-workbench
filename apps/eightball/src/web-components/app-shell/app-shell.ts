@@ -1,6 +1,6 @@
 import { authQuery, QueryController, settingsQuery, siteQuery } from '../../query/query';
 import { getHistory, navigate, parseView } from '../../router';
-import type { AuthSession, Settings, SiteResult, Software, ThemeSetting, View } from '../../types';
+import type { Settings, SiteResult, Software, ThemeSetting, View } from '../../types';
 import { append, element as make, VanillaElement } from '../vanilla-element';
 import '../community-list/community-list';
 import '../community-view/community-view';
@@ -34,12 +34,12 @@ export class AppShell extends VanillaElement implements ControlsHost, ViewHost {
     static override styles = { cssText: styles };
 
     view: View = { kind: 'feed' };
-    private readonly settingsController = new QueryController<Settings>(this, () => settingsQuery());
-    private readonly siteController = new QueryController<SiteResult>(this, () => {
+    private readonly settingsController = new QueryController(this, () => settingsQuery());
+    private readonly siteController = new QueryController(this, () => {
         const instance = this.settingsController.value.data?.instance;
         return instance ? siteQuery(instance) : { ...siteQuery(''), enabled: false };
     });
-    private readonly authController = new QueryController<AuthSession | null>(this, () =>
+    private readonly authController = new QueryController(this, () =>
         authQuery(this.settingsController.value.data?.instance ?? ''),
     );
     private unlisten: (() => void) | null = null;
@@ -60,8 +60,8 @@ export class AppShell extends VanillaElement implements ControlsHost, ViewHost {
         super.connectedCallback();
         if (this.rendered && this.navResize && this.navScroll) this.navResize.observe(this.navScroll);
         this.view = parseView(getHistory().location.pathname);
-        this.unlisten = getHistory().subscribe(({ location }) => {
-            this.view = parseView(location.pathname);
+        this.unlisten = getHistory().subscribe(() => {
+            this.view = parseView(getHistory().location.pathname);
             this.requestUpdate('view', null);
         });
         const wbError = takeWorkbenchError(browserWorkbenchDeps());
