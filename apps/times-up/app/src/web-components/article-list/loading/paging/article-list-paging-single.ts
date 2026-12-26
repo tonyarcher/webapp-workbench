@@ -7,7 +7,8 @@ import { fetchArticlePage } from '../../../../packages/data/query';
 
 export const FEEDS_PER_BATCH = 12;
 
-export const PRIORITY_SCAN_LIMIT = 10_000;
+// Matches the API's clampPageLimit cap for default article pagination.
+export const PRIORITY_SCAN_LIMIT = 500;
 
 export function mergeSorted(current: Article[], incoming: Article[], sort: ArticleSort): Article[] {
     const seen = new Map(current.map((a) => [a.id, a]));

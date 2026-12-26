@@ -1,6 +1,7 @@
 import { fetchLibrary, libraryKey, markLibraryStructureChanged, queryClient } from '../../../packages/data/query';
 import { remapIndexById } from '../../../packages/util/list-order';
 import { dedupArticles } from '../../../services/feeds/article-dedup';
+import { capItems } from '../../../services/pagination';
 import { rankArticlesByHot } from '../../../services/filters/keyword-ranking';
 import { partitionPriorityArticles } from '../../../services/reading/priority-inbox';
 import { activeSnoozedIds, loadSnoozed } from '../../../services/reading/snooze';
@@ -134,8 +135,11 @@ function applyPriorityFilter(host: LoadingHost): void {
         return;
     }
     const { keep, hidden } = partitionPriorityArticles(host.items);
-    host.items = keep;
-    host.priorityHidden += hidden.length;
+    // Priority scans up to the API's 500-row cap to find must-read stories,
+    // but the page size setting still decides how many cards the view shows.
+    const capped = capItems(keep, host.pageSize);
+    host.items = capped;
+    host.priorityHidden += hidden.length + (keep.length - capped.length);
 }
 
 async function loadPageSource(host: LoadingHost, gen: number): Promise<void> {

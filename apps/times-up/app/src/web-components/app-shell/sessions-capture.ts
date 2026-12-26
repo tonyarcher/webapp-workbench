@@ -111,7 +111,7 @@ export function resumeSession(session: ResearchSession): void {
 export async function fetchNewRowCount(session: ResearchSession): Promise<number | null> {
     try {
         const data = (await apiFetch(
-            `/articles?scope=${encodeURIComponent(session.scope)}&since=${session.savedAt}&limit=10000`,
+            `/articles?scope=${encodeURIComponent(session.scope)}&since=${session.savedAt}&limit=500`,
         )) as { items?: unknown };
         return Array.isArray(data.items) ? data.items.length : null;
     } catch {

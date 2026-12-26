@@ -5,7 +5,9 @@ import java.util.UUID
 
 /** Clamp for a request scope hint. */
 private const val MIN_SCOPE = 1
-private const val MAX_SCOPE = 10_000
+
+/** Default article pagination cap; priority scans stay bounded by this too. */
+private const val MAX_SCOPE = 500
 
 sealed class ArticleScope {
     data object All : ArticleScope()

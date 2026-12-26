@@ -34,7 +34,7 @@ class ArticleScopeBranchTest {
         assertEquals(50, clampPageLimit(null))
         assertEquals(50, clampPageLimit(Double.NaN))
         assertEquals(1, clampPageLimit(0.0))
-        assertEquals(10_000, clampPageLimit(99_999.0))
+        assertEquals(500, clampPageLimit(99_999.0))
         assertEquals(5, clampPageLimit(5.0))
     }
 }
