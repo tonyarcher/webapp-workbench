@@ -171,6 +171,63 @@ describe('article-list scroll repaint reuse', () => {
         expect(detailedRow?.className).to.not.include('cards');
     });
 
+    it('patches a newly arrived excerpt without rebuilding the row', () => {
+        const { host, el } = mount([article('a1')]);
+        host.cols = 1;
+
+        renderScroll(host, [{ index: 0, start: 0 }] as never, false, el);
+        const [firstRow] = rowsOf(el);
+        expect(firstRow?.querySelector('.row-excerpt')).to.equal(null);
+
+        host.rowExcerpt = (id: string) => (id === 'a1' ? 'Fresh excerpt text' : null);
+        renderScroll(host, [{ index: 0, start: 0 }] as never, false, el);
+        const [secondRow] = rowsOf(el);
+
+        expect(secondRow).to.equal(firstRow);
+        expect(secondRow?.querySelector('.row-excerpt')?.textContent).to.equal('Fresh excerpt text');
+    });
+
+    it('inserts an arrived excerpt after the summary in a detailed row', () => {
+        const { host, el } = mount([article('a1')]);
+        host.listView = 'detailed';
+
+        renderScroll(host, [{ index: 0, start: 0 }] as never, false, el);
+        const [firstRow] = rowsOf(el);
+        expect(firstRow?.querySelector('.row-excerpt')).to.equal(null);
+
+        host.rowExcerpt = (id: string) => (id === 'a1' ? 'Detailed excerpt' : null);
+        renderScroll(host, [{ index: 0, start: 0 }] as never, false, el);
+        const [secondRow] = rowsOf(el);
+        const excerpt = secondRow?.querySelector('.row-excerpt');
+
+        expect(secondRow).to.equal(firstRow);
+        expect(excerpt?.textContent).to.equal('Detailed excerpt');
+        expect(excerpt?.previousElementSibling?.classList.contains('summary')).to.equal(true);
+
+        host.rowExcerpt = (id: string) => (id === 'a1' ? 'Updated excerpt' : null);
+        renderScroll(host, [{ index: 0, start: 0 }] as never, false, el);
+        expect(rowsOf(el)[0]?.querySelector('.row-excerpt')).to.equal(excerpt);
+        expect(excerpt?.textContent).to.equal('Updated excerpt');
+    });
+
+    it('inserts an arrived excerpt after the title row in a headline row', () => {
+        const { host, el } = mount([article('a1')]);
+        host.listView = 'headline';
+
+        renderScroll(host, [{ index: 0, start: 0 }] as never, false, el);
+        const [firstRow] = rowsOf(el);
+        expect(firstRow?.querySelector('.row-excerpt')).to.equal(null);
+
+        host.rowExcerpt = (id: string) => (id === 'a1' ? 'Headline excerpt' : null);
+        renderScroll(host, [{ index: 0, start: 0 }] as never, false, el);
+        const [secondRow] = rowsOf(el);
+        const excerpt = secondRow?.querySelector('.row-excerpt');
+
+        expect(secondRow).to.equal(firstRow);
+        expect(excerpt?.textContent).to.equal('Headline excerpt');
+        expect(excerpt?.previousElementSibling?.classList.contains('row-top')).to.equal(true);
+    });
+
     it('moves a reused row to its new virtual start', () => {
         const items = [article('a1')];
         const { host, el } = mount(items);

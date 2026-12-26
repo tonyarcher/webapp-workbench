@@ -40,9 +40,11 @@ function articleSignature(
     showFeed: boolean,
     prefsKey: string,
 ): string {
+    // Excerpt text is deliberately absent: it arrives asynchronously while
+    // scrolling, and including it rebuilt the whole row (images included) the
+    // moment it landed. Reused rows patch excerpt text in place instead.
     const parts = [
         String(articleToken(article)),
-        host.rowExcerpt(article.id) ?? '',
         host.savedArticleIds.has(article.id) ? 'saved' : '',
         host.selectedIds.includes(article.id) ? 'picked' : '',
         host.cursor === index ? 'cursor' : '',
@@ -72,6 +74,47 @@ function rowSignature(
     const prefix = `${host.listView}|${showFeed ? 'feed' : 'nofeed'}|${host.cols}`;
     const parts = articles.map((article, i) => articleSignature(host, article, firstIndex + i, showFeed, prefsKey));
     return `${prefix}\u0001${parts.join('\u0001')}`;
+}
+
+/** Update excerpt text inside a reused row, at the position each row shape
+ * renders it: cards ahead of .meta in .grid-card-body; detailed/medium after
+ * .summary in .detail-text (before duplicates/highlights); headline after
+ * .row-top in the row itself (before highlights). */
+function patchExcerpts(row: HTMLElement, host: ArticleListRenderHost, articles: Article[]): void {
+    for (const article of articles) {
+        const card = row.querySelector(`[data-article-id="${CSS.escape(article.id)}"]`);
+        if (!card) continue;
+        const text = host.rowExcerpt(article.id);
+        const sibling = card.nextElementSibling;
+        const existing =
+            card.querySelector('.row-excerpt') ?? (sibling?.classList.contains('row-excerpt') ? sibling : null);
+        if (!text) {
+            existing?.remove();
+            continue;
+        }
+        if (existing) {
+            if (existing.textContent !== text) existing.textContent = text;
+            continue;
+        }
+        const excerpt = el('div', 'row-excerpt', text);
+        const gridBody = card.querySelector('.grid-card-body');
+        const detailText = card.querySelector('.detail-text');
+        if (gridBody) {
+            const meta = gridBody.querySelector(':scope .meta');
+            if (meta) gridBody.insertBefore(excerpt, meta);
+            else gridBody.appendChild(excerpt);
+        } else if (detailText) {
+            const anchor =
+                detailText.querySelector(':scope .dup-members') ?? detailText.querySelector(':scope .row-highlights');
+            if (anchor) detailText.insertBefore(excerpt, anchor);
+            else detailText.appendChild(excerpt);
+        } else {
+            const parent = card.parentElement;
+            if (!parent) continue;
+            const anchor = parent.querySelector(':scope .row-highlights');
+            parent.insertBefore(excerpt, anchor ?? card.nextSibling);
+        }
+    }
 }
 
 /** Rows mounted by the previous paint, keyed by virtual index. A paint whose
@@ -127,6 +170,7 @@ function renderCardVirtualRow(
     const mounted = reusable.get(vi.index);
     if (mounted && mounted.rowSignature === signature) {
         mounted.style.transform = `translateY(${vi.start}px)`;
+        patchExcerpts(mounted, host, rowItems);
         return mounted;
     }
     const row = el('div', 'row cards') as SignedRow;
@@ -156,6 +200,7 @@ function renderListVirtualRow(
     const mounted = reusable.get(vi.index);
     if (mounted && mounted.rowSignature === signature) {
         mounted.style.transform = `translateY(${vi.start}px)`;
+        patchExcerpts(mounted, host, [article]);
         return mounted;
     }
     const picked = host.selectedIds.includes(article.id);

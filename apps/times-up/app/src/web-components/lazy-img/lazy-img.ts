@@ -80,6 +80,10 @@ export class LazyImg extends HTMLElement {
             this.ensureObserved();
             return;
         }
+        // An enriched publisher image remembered this session applies now,
+        // not after the observer round-trip: remounts during scroll would
+        // otherwise flash the gradient placeholder over a known image.
+        if (this.getAttribute('data-image-fallback') === '1' && this.applyEnrichedImage()) return;
         this.render();
         this.ensureObserved();
     }
