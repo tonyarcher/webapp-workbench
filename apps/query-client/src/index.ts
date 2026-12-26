@@ -346,7 +346,9 @@ export interface InfiniteData<TData = unknown, TPageParam = unknown> {
 }
 
 export class InfiniteQueryObserver<TData = unknown, TError = Error, TPageParam = number> {
+    private client: QueryClient;
     private options: any;
+    private attachedEntry: QueryEntry | null = null;
     private listeners = new Set<any>();
     private pageParams: TPageParam[] = [];
     private pages: TData[] = [];
@@ -354,27 +356,52 @@ export class InfiniteQueryObserver<TData = unknown, TError = Error, TPageParam =
     private error: TError | null = null;
 
     constructor(client: QueryClient, options: any) {
+        this.client = client;
         this.options = options;
-        void client;
-        this.pageParams = [options.initialPageParam ?? 1];
+        this.loadFromCache();
+    }
+
+    /** Seed/reload local page state from the shared cache for this key. */
+    private loadFromCache(): void {
+        this.error = null;
+        this.fetching = false;
+        const cached = this.client.getQueryData<InfiniteData<TData, TPageParam>>(this.options.queryKey);
+        if (cached?.pages?.length) {
+            this.pages = cached.pages;
+            this.pageParams = cached.pageParams ?? [this.options.initialPageParam ?? 1];
+        } else {
+            this.pages = [];
+            this.pageParams = [];
+        }
     }
 
     getCurrentResult(): any {
-        const data = this.pages.length ? { pages: this.pages, pageParams: this.pageParams } : undefined;
+        const cached = this.client.getQueryData<InfiniteData<TData, TPageParam>>(this.options.queryKey);
+        const pages = cached?.pages?.length ? cached.pages : this.pages;
         return {
-            data,
+            data: pages.length ? { pages, pageParams: cached?.pageParams ?? this.pageParams } : undefined,
             error: this.error,
-            isPending: this.pages.length === 0 && !this.error,
+            isPending: pages.length === 0 && !this.error,
             isFetching: this.fetching,
             isInvalidated: false,
             isError: !!this.error,
-            isSuccess: this.pages.length > 0,
+            isSuccess: pages.length > 0,
+            status: pages.length > 0 ? 'success' : this.error ? 'error' : 'pending',
+            fetchStatus: this.fetching ? 'fetching' : 'idle',
             hasNextPage: this.hasNextPage,
             isFetchingNextPage: this.fetching,
         };
     }
 
     async ensure(): Promise<void> {
+        const cached = this.client.getQueryData<InfiniteData<TData, TPageParam>>(this.options.queryKey);
+        if (cached?.pages?.length) {
+            this.pages = cached.pages;
+            this.pageParams = cached.pageParams ?? this.pageParams;
+            this.error = null;
+            this.notify();
+            return;
+        }
         if (this.pages.length === 0) await this.fetchNextPage();
     }
 
@@ -393,6 +420,10 @@ export class InfiniteQueryObserver<TData = unknown, TError = Error, TPageParam =
             const page = await this.options.queryFn({ pageParam: param });
             this.pages = [...this.pages, page];
             this.pageParams = [...this.pageParams, param];
+            this.client.setQueryData(this.options.queryKey, {
+                pages: this.pages,
+                pageParams: this.pageParams,
+            });
             this.error = null;
         } catch (e) {
             this.error = e as TError;
@@ -403,9 +434,10 @@ export class InfiniteQueryObserver<TData = unknown, TError = Error, TPageParam =
     }
 
     get hasNextPage(): boolean {
-        if (this.pages.length === 0) return true;
-        const last = this.pages[this.pages.length - 1];
-        return this.options.getNextPageParam(last, this.pages) !== undefined;
+        const cached = this.client.getQueryData<InfiniteData<TData, TPageParam>>(this.options.queryKey);
+        const pages = cached?.pages?.length ? cached.pages : this.pages;
+        if (pages.length === 0) return true;
+        return this.options.getNextPageParam(pages[pages.length - 1], pages) !== undefined;
     }
 
     get isFetchingNextPage(): boolean {
@@ -414,14 +446,32 @@ export class InfiniteQueryObserver<TData = unknown, TError = Error, TPageParam =
 
     subscribe(listener: any): () => void {
         this.listeners.add(listener);
+        this.attachToKey();
         void this.ensure().catch(() => {});
         return () => {
             this.listeners.delete(listener);
+            if (this.attachedEntry) {
+                this.client.detach(this.attachedEntry, this as unknown as QueryObserver<unknown>);
+                this.attachedEntry = null;
+            }
         };
     }
 
+    private attachToKey(): void {
+        if (this.attachedEntry) this.client.detach(this.attachedEntry, this as unknown as QueryObserver<unknown>);
+        const { entry } = this.client._getOrCreate(this.options.queryKey);
+        this.client.attach(entry, this as unknown as QueryObserver<unknown>);
+        this.attachedEntry = entry;
+    }
+
     setOptions(options: any): void {
-        this.options = { ...this.options, ...options };
+        const oldKey = JSON.stringify(this.options.queryKey);
+        this.options = options;
+        if (oldKey !== JSON.stringify(options.queryKey)) {
+            if (this.attachedEntry) this.attachToKey();
+            this.loadFromCache();
+        }
+        this.notify();
     }
 
     notify(): void {
