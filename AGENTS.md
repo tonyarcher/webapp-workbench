@@ -54,6 +54,10 @@ from it, so the template is where a new subpath gets wired.
 
 Do not assume a uniform app shape. Some apps put the UI at `apps/<app>/src`, others in
 `apps/<app>/app/`, and an app with server data adds `apps/<app>/api/` for the Kotlin API.
+A WASM frontend (Go/Rust) lives under `apps/<app>/wasm/` and builds to static assets
+served by the app. An app may split concerns into further sub folders (`assets/`,
+`kafka/`, `provenance/`, `sim/`) when a single `src/` or `api/` would mix unrelated
+responsibilities; the app's own `AGENTS.md` names which sub folders it uses.
 Read the app's own `AGENTS.md` for its shape. App-specific facts belong there, not here.
 
 Library `prepare` scripts build `dist/` on install. After changing a package, rebuild it
@@ -61,19 +65,19 @@ Library `prepare` scripts build `dist/` on install. After changing a package, re
 
 ## Commands (run from the repo root)
 
-| Task                          | Command                                                                                                                                                                                                                                      |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Install all workspaces        | `npm install`                                                                                                                                                                                                                                |
-| Build all (JS)                | `npm run build` (delegates `--workspaces --if-present`; the Kotlin APIs build via Gradle, not npm)                                                                                                                                           |
-| Test all                      | `npm test`                                                                                                                                                                                                                                   |
-| Typecheck all                 | `npm run typecheck`                                                                                                                                                                                                                          |
-| Lint all                      | `npm run lint`                                                                                                                                                                                                                               |
-| Dev server (one app)          | `npm run dev:<app>` for any app with a UI or an API (for example `dev:baseball`, `dev:times-up`, `dev:times-up-api`). The full set is the `dev:*` scripts in the root `package.json`.                                                        |
-| Build (entry point)           | `./gradlew buildAll [-Papps=<app...>]`                                                                                                                                                                                                       |
-| Build everything, one command | `./gradlew buildAll` (root; JS workspaces + all Kotlin APIs). `./gradlew buildJvm` = APIs only, `./gradlew buildNode` = JS only, `./gradlew checkAll` = API tests/detekt/Jacoco. Add `-Papps=times-up` (or `apps/times-up`) to build one app |
-| Deploy compose stack          | `./gradlew deploy [-Pargs="<flags> <app...>"] [-Papps=<app...>]`; builds, renders the gateway, mints certs, then runs compose. Flags are bare tokens (`local`, `remote`, `down`, `status`, `no-build`, `build-only`) inside `-Pargs`.        |
-| Format everything             | `npm run format` (prettier --write). Check only: `npm run format:check`.                                                                                                                                                                     |
-| Verify changed code           | `./gradlew verify -Pchanged` or `./gradlew verify -Pmodule=apps/<app>`. This is the default and the final gate. Scoped runs omit repo-wide secret/dependency scans. Run bare `./gradlew verify` only when the user explicitly asks.          |
+| Task                          | Command                                                                                                                                                                                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Install all workspaces        | `npm install`                                                                                                                                                                                                                                                            |
+| Build all (JS)                | `npm run build` (delegates `--workspaces --if-present`; the Kotlin APIs build via Gradle, not npm)                                                                                                                                                                       |
+| Test all                      | `npm test`                                                                                                                                                                                                                                                               |
+| Typecheck all                 | `npm run typecheck`                                                                                                                                                                                                                                                      |
+| Lint all                      | `npm run lint`                                                                                                                                                                                                                                                           |
+| Dev server (one app)          | `npm run dev:<app>` for any app with a UI or an API (for example `dev:baseball`, `dev:times-up`, `dev:times-up-api`). The full set is the `dev:*` scripts in the root `package.json`.                                                                                    |
+| Build (entry point)           | `./gradlew buildAll [-Papps=<app...>]`                                                                                                                                                                                                                                   |
+| Build everything, one command | `./gradlew buildAll` (root; JS workspaces + all Kotlin APIs). `./gradlew buildJvm` = APIs only, `./gradlew buildNode` = JS only, `./gradlew checkAll` = API tests/detekt/Jacoco. Add `-Papps=times-up` (or `apps/times-up`) to build one app                             |
+| Deploy compose stack          | `./gradlew deploy [-Pargs="<flags> <app...>"] [-Papps=<app...>]`; builds, renders the gateway, mints certs, then runs compose. Flags are bare tokens (`local`, `remote`, `down`, `status`, `no-build`, `build-only`) inside `-Pargs`.                                    |
+| Format everything             | `npm run format` (prettier --write). Check only: `npm run format:check`.                                                                                                                                                                                                 |
+| Verify changed code           | `git push` runs the pre-push test/verify gate and CI runs full checks; do not duplicate them locally. Run `./gradlew verify -Pchanged` or `./gradlew verify -Pmodule=apps/<app>` only to debug a failure or when asked. Bare `./gradlew verify` only when the user asks. |
 
 Per-app commands run inside the app directory (e.g. `cd apps/baseball && npm test`).
 
@@ -102,11 +106,13 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
    must not change behavior, pin the current output with a characterization test
    first. Bug fixes and core/data/API/service changes need new or extended tests
    in that workspace.
-3. Verify only the workspace you touched: `npm test`, then `npm run build` (or `npm run verify`
-   when the app has it). Run `./gradlew verify -Pchanged`, or repeat
-   `./gradlew verify -Pmodule=apps/<app>` for each touched module. Do not run bare
-   `./gradlew verify`; scoped verification is both the fast check and the final gate.
-   Then `git diff --check`. Deploy locally and verify the changed behavior in Chrome when the task touches UI, deploy, or runtime behavior.
+3. Verify only the workspace you touched with its own `npm test` and `npm run build`.
+   Then `git diff --check`. Do not run `./gradlew verify` as a routine local gate:
+   `git push` triggers the pre-push test/verify gate and CI runs full checks. Run
+   scoped `./gradlew verify -Pchanged` (or `-Pmodule=apps/<app>`) only to debug a
+   failure or when asked; never run bare `./gradlew verify` unless asked.
+   Deploy locally and verify changed UI behavior in Chrome when the task touches UI,
+   deploy, or runtime behavior.
 4. Dispatch the `review` subagent on the **full uncommitted diff** (including untracked files).
    Fix blocking findings and re-dispatch until `APPROVE`. The reviewer does not edit or commit.
    The reviewer has a small step budget, so a large diff exhausts it before it reaches a verdict.
@@ -114,16 +120,17 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
    (build tooling, deploy config, each service, the client), each given the files it owns. A
    review that returns no verdict is not an `APPROVE` — re-scope and re-dispatch, and never read
    a step-limited report as consent.
-5. Run scoped `./gradlew verify -Pchanged` (or the relevant `-Pmodule` flags) once more
-   before finishing. Never run bare `./gradlew verify` unless the user asks for a
-   repository-wide scan. After that final scoped verification,
-   jev-gate (when required), and `review` returns `APPROVE`, create a conventional commit
+5. After `review` returns `APPROVE`, create a conventional commit
    (`feat:`, `fix:`, `chore:`, `test:`, `docs:`, `refactor:`). Stage files explicitly.
-   Do not push, deploy, or ship unless the user explicitly asks. When asked to ship: push to GitHub, then deploy to prod (`./gradlew deploy -Pargs="<app...>" -Papps=<app...>`, without the `local` token, unless the user specifies a target). Keep fixing and re-reviewing
-   until `APPROVE` before committing. Do not dismiss a blocking failure as pre-existing to avoid
-   fixing it; if it blocks a gate, the build, or CI, fix it or escalate with evidence. Never use
-   `git push --no-verify`. If the user explicitly overrides (for example, says to deploy or
-   commit without `APPROVE`), follow the explicit request and state the override in the summary.
+   Do not push, deploy, or ship unless the user explicitly asks. When asked to ship: push to GitHub,
+   letting the pre-push hook run tests and verify, then deploy to prod
+   (`./gradlew deploy -Pargs="<app...>" -Papps=<app...>`, without the `local` token, unless the
+   user specifies a target). Do not run `./gradlew verify` again right before pushing: the push
+   hook and CI already run it. Keep fixing and re-reviewing until `APPROVE` before committing.
+   Do not dismiss a blocking failure as pre-existing to avoid fixing it; if it blocks a gate, the
+   build, or CI, fix it or escalate with evidence. Never use `git push --no-verify`. If the user
+   explicitly overrides (for example, says to deploy or commit without `APPROVE`), follow the
+   explicit request and state the override in the summary.
 6. `AGENTS.md` files may be
    updated to stay in sync with the code — but never to dodge the work. Do not
    weaken a documented rule or floor instead of meeting it. Change the code
