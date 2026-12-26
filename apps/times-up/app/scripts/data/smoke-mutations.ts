@@ -93,7 +93,8 @@ import { assert } from '../smoke-assert';
                 status: 500,
                 headers: { 'Content-Type': 'application/json' },
             });
-        const { bulkStarAction } = await import('../../src/web-components/article-list/interaction/article-list-selection');
+        const { bulkStarAction } =
+            await import('../../src/web-components/article-list/interaction/article-list-selection');
         const selection = ['s1', 's2'];
         const clearSelection = () => {
             selection.length = 0;
@@ -104,7 +105,9 @@ import { assert } from '../smoke-assert';
         const failHost = {
             items: [{ id: 's9', title: 'Unreachable Story', read: 0, starred: false }] as Article[],
             selectedIds: failSelection,
-            clearSelection: () => { failSelection.length = 0; },
+            clearSelection: () => {
+                failSelection.length = 0;
+            },
             requestUpdate: () => {},
         };
         await bulkStarAction(failHost as never);
@@ -116,7 +119,6 @@ import { assert } from '../smoke-assert';
         shims['window'] = realWindow;
     }
 }
-
 // ---- mark-above claims only the scrolled-past unread rows ----
 {
     const { markAboveAction, unreadIdsBefore } =
@@ -131,41 +133,35 @@ import { assert } from '../smoke-assert';
     assert(unreadIdsBefore(items, 2).join(',') === 'a', 'mark-above skips already-read rows');
     assert(unreadIdsBefore(items, 9).join(',') === 'a,c', 'mark-above clamps to the loaded list');
     const shims = globalThis as Record<string, unknown>;
-    const realFetch = shims['fetch'];
-    const realWindow = shims['window'];
-    const dispatched: string[] = [];
+    const { fetch: realFetch, window: realWindow } = shims;
+    const dispatched: Array<{ ids: string[]; read: number }> = [];
     shims['window'] = {
-        dispatchEvent: (e: Event) => {
-            dispatched.push((e as CustomEvent<string>).detail);
-            return false;
-        },
+        dispatchEvent: (e: Event) => (
+            dispatched.push((e as CustomEvent<{ ids: string[]; read: number }>).detail),
+            false
+        ),
     };
     const store = shims['localStorage'] as { setItem: (k: string, v: string) => void } | undefined;
-    store?.setItem(
-        'times-up.auth.tokens',
-        JSON.stringify({ access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 }),
-    );
+    const tokens = { access: 'test-access', refresh: 'r', exp: Math.floor(Date.now() / 1000) + 900 };
+    store?.setItem('times-up.auth.tokens', JSON.stringify(tokens));
+    const jsonHeaders = { 'Content-Type': 'application/json' };
     shims['fetch'] = async () =>
-        new Response(JSON.stringify({ ok: true, updated: 2 }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-        });
+        new Response(JSON.stringify({ ok: true, updated: 2 }), { status: 200, headers: jsonHeaders });
     try {
         const host = { items, lastAutoMark: 0 };
         const mark = await markAboveAction(host as never, 3);
         assert(mark === 3, 'mark-above advances past the visible rows');
-        assert(dispatched.join(',') === 'a,c', 'mark-above repaints exactly the claimed rows');
+        assert(dispatched.flatMap((d) => d.ids).join(',') === 'a,c', 'mark-above repaints exactly the claimed rows');
         const repeat = await markAboveAction(host as never, 2);
         assert(repeat === 3, 'mark-above never moves the mark backwards');
         shims['fetch'] = async () =>
-            new Response(JSON.stringify({ error: 'internal error' }), {
-                status: 500,
-                headers: { 'Content-Type': 'application/json' },
-            });
+            new Response(JSON.stringify({ error: 'internal error' }), { status: 500, headers: jsonHeaders });
         const before = dispatched.length;
         const failedMark = await markAboveAction({ items, lastAutoMark: 0 } as never, 3);
         assert(failedMark === 3, 'a queued write advances the mark');
-        assert(dispatched.slice(before).join(',') === 'a,c', 'a queued write repaints the claimed rows');
+        const fresh = dispatched.slice(before);
+        const claimed = fresh.flatMap((d) => d.ids).join(',');
+        assert(claimed === 'a,c', 'a queued write repaints the claimed rows');
     } finally {
         aboveQueryClient.clear();
         shims['fetch'] = realFetch;
@@ -229,7 +225,10 @@ import { assert } from '../smoke-assert';
     try {
         assert((await markArticleRead('a:1')) === true, 'markArticleRead resolves true on success');
         fail = true;
-        assert((await markArticleRead('a:2')) === true, 'markArticleRead queues and resolves true when the write fails');
+        assert(
+            (await markArticleRead('a:2')) === true,
+            'markArticleRead queues and resolves true when the write fails',
+        );
 
         const { openArticleAction, toggleStarAction } =
             await import('../../src/web-components/article-list/interaction/article-list-actions');

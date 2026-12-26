@@ -21,6 +21,7 @@ interface MarkAboveHost {
     items: Article[];
     lastAutoMark: number;
     markOnScroll: boolean;
+    markAboveInFlight?: boolean;
     listView: string;
     cols: number;
     virtualizer?: { getVirtualItems(): Array<{ index: number }> } | null;
@@ -33,12 +34,31 @@ export function firstVisibleIndex(host: MarkAboveHost): number {
     return host.listView === 'cards' ? first * Math.max(1, host.cols) : first;
 }
 
-/** Mark-on-scroll: everything scrolled past counts as read. */
+/** Mark-on-scroll: everything scrolled past counts as read. One write in
+ * flight at a time: scroll events keep arriving during the API call, and each
+ * used to start an overlapping call plus one repaint per claimed row, which
+ * rebuilt every card (images included) under the reader. After a flight
+ * lands, claim whatever the viewport passed in the meantime, once. */
 export async function markAboveViewport(host: MarkAboveHost): Promise<void> {
-    if (!host.markOnScroll) return;
-    const first = firstVisibleIndex(host);
-    if (first <= host.lastAutoMark) return;
-    host.lastAutoMark = await markAboveAction(host, first);
+    if (!host.markOnScroll || host.markAboveInFlight) return;
+    host.markAboveInFlight = true;
+    try {
+        for (;;) {
+            const first = firstVisibleIndex(host);
+            if (first <= host.lastAutoMark) break;
+            const before = host.lastAutoMark;
+            host.lastAutoMark = await markAboveAction(host, first);
+            if (host.lastAutoMark === before) break;
+        }
+    } finally {
+        host.markAboveInFlight = false;
+    }
+}
+
+/** One batched read event per write, so listeners patch and repaint once
+ * instead of once per claimed article. */
+function emitArticlesRead(ids: string[], read: 0 | 1): void {
+    window.dispatchEvent(new CustomEvent('article-read', { detail: { ids, read } }));
 }
 
 interface ListHost {
@@ -110,7 +130,7 @@ export async function markAboveAction(host: ListHost, firstIndex: number): Promi
     }
     if (!(await markShownRead(ids))) return host.lastAutoMark;
     host.lastAutoMark = firstIndex;
-    for (const id of ids) window.dispatchEvent(new CustomEvent('article-read', { detail: id }));
+    emitArticlesRead(ids, 1);
     return host.lastAutoMark;
 }
 
@@ -119,7 +139,7 @@ export async function bulkMarkReadAction(host: SelectionHost & { clearSelection(
     if (!ids.length) return;
     // Keep the selection on failure so the reader can retry the same bulk action.
     if (!(await markShownRead(ids))) return;
-    for (const id of ids) window.dispatchEvent(new CustomEvent('article-read', { detail: id }));
+    emitArticlesRead(ids, 1);
     host.clearSelection();
 }
 

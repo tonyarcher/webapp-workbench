@@ -15,24 +15,26 @@ function patchArticleInItems(
     id: string,
     patch: Partial<Article>,
 ): { items: Article[]; changed: boolean } {
+    return patchArticlesInItems(items, new Set([id]), patch);
+}
+
+function patchArticlesInItems(
+    items: Article[],
+    ids: Set<string>,
+    patch: Partial<Article>,
+): { items: Article[]; changed: boolean } {
     let changed = false;
+    const matches = (target: Article): boolean => Object.entries(patch).some(([k, v]) => (target as any)[k] !== v);
     const next = items.map((a) => {
-        if (a.id === id) {
-            const same = Object.entries(patch).every(([k, v]) => (a as any)[k] === v);
-            if (same) return withGroupFlags(a);
-            changed = true;
-            return withGroupFlags({ ...a, ...patch });
-        }
+        const patchSelf = ids.has(a.id) && matches(a);
         const dups = a.duplicates;
-        if (!dups) return a;
-        const idx = dups.findIndex((d) => d.id === id);
-        if (idx === -1) return a;
-        const same = Object.entries(patch).every(([k, v]) => (dups[idx] as any)[k] === v);
-        if (same) return a;
+        const patchDups = dups?.some((d) => ids.has(d.id) && matches(d)) ?? false;
+        if (!patchSelf && !patchDups) return a;
         changed = true;
-        const nextDups = dups.slice();
-        nextDups[idx] = { ...nextDups[idx]!, ...patch };
-        return withGroupFlags({ ...a, duplicates: nextDups });
+        const patched: Article = patchSelf ? { ...a, ...patch } : a;
+        if (!patchDups || !dups) return withGroupFlags(patched);
+        const nextDups = dups.map((d) => (ids.has(d.id) && matches(d) ? { ...d, ...patch } : d));
+        return withGroupFlags({ ...patched, duplicates: nextDups });
     });
     return { items: changed ? next : items, changed };
 }
@@ -46,11 +48,15 @@ export function onArticleStarred(host: any, e: Event): void {
     }
 }
 
+type ArticleReadDetail = string | { id: string; read: 0 | 1 } | { ids: string[]; read: 0 | 1 };
+
 export function onArticleRead(host: any, e: Event): void {
-    const detail = (e as CustomEvent<string | { id: string; read: 0 | 1 }>).detail;
-    const id = typeof detail === 'string' ? detail : detail.id;
+    const detail = (e as CustomEvent<ArticleReadDetail>).detail;
+    const ids = typeof detail === 'string' ? [detail] : 'ids' in detail ? detail.ids : [detail.id];
     const read = typeof detail === 'string' ? 1 : detail.read;
-    const res = patchArticleInItems(host.items, id, { read: read as 0 | 1 });
+    // One patch and one repaint for a whole claimed batch, not one per row:
+    // a repaint rebuilds every visible card, images included.
+    const res = patchArticlesInItems(host.items, new Set(ids), { read: read as 0 | 1 });
     if (res.changed) {
         host.items = res.items;
         host.requestUpdate();

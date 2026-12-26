@@ -378,16 +378,20 @@ export class AppShell extends HTMLElement {
     };
 
     private onArticleReadSync = (e: Event): void => {
-        const d = (e as CustomEvent<string | { id: string; read: 0 | 1 }>).detail;
-        this.syncReadState(typeof d === 'string' ? d : d.id, typeof d === 'string' ? 1 : d.read);
+        const d = (e as CustomEvent<string | { id: string; read: 0 | 1 } | { ids: string[]; read: 0 | 1 }>).detail;
+        if (typeof d === 'string') this.syncReadState([d], 1);
+        else if ('ids' in d) this.syncReadState(d.ids, d.read);
+        else this.syncReadState([d.id], d.read);
     };
 
-    private syncReadState(id: string, read: 0 | 1): void {
-        if (this.article?.id === id && this.article.read !== read) this.article = { ...this.article, read };
-        if (!this.readContext?.items.some((a) => a.id === id && a.read !== read)) return;
+    private syncReadState(idOrIds: string | string[], read: 0 | 1): void {
+        const ids = new Set(Array.isArray(idOrIds) ? idOrIds : [idOrIds]);
+        if (this.article && ids.has(this.article.id) && this.article.read !== read)
+            this.article = { ...this.article, read };
+        if (!this.readContext?.items.some((a) => ids.has(a.id) && a.read !== read)) return;
         this.readContext = {
             ...this.readContext,
-            items: this.readContext.items.map((a) => (a.id === id ? { ...a, read } : a)),
+            items: this.readContext.items.map((a) => (ids.has(a.id) ? { ...a, read } : a)),
         };
     }
 

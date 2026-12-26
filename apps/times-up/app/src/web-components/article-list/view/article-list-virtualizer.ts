@@ -10,8 +10,12 @@ const COMFORTABLE_STANDARD_ROW_HEIGHT = 100;
 
 export const CARD_MIN_WIDTH = 240;
 export const CARD_HEIGHT = 470;
-export const CARD_ROW_GAP = 32;
-export const CARD_ROW_HEIGHT = CARD_HEIGHT + CARD_ROW_GAP;
+// The measured card row is the fixed-height card plus .row.cards' bottom
+// padding. The 32px CSS row-gap only separates grid rows inside one virtual
+// row, and a virtual row holds exactly one. Estimating 32px high made every
+// freshly mounted row jump up when the virtualizer measured it.
+const CARD_ROW_BOTTOM_PADDING = 16;
+export const CARD_ROW_HEIGHT = CARD_HEIGHT + CARD_ROW_BOTTOM_PADDING;
 export const DEFAULT_CARD_COLS = 3;
 
 export function virtualizerOptionsFor(host: {
