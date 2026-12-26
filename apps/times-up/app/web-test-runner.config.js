@@ -40,5 +40,8 @@ export default {
     testsFinishTimeout: 300000,
     testFramework: { config: { timeout: 1500000 } },
     plugins: [inlineCssPlugin(), esbuildPlugin({ ts: true, target: 'auto', tsconfig: './tsconfig.json' })],
-    browsers: [playwrightLauncher({ product: 'chromium' })],
+    // Use the installed Chrome instead of downloading Playwright's browser
+    // build: the download is slow/flaky here and version-churns on every
+    // lockfile refresh.
+    browsers: [playwrightLauncher({ product: 'chromium', launchOptions: { channel: 'chrome' } })],
 };

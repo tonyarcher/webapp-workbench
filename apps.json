@@ -46,7 +46,7 @@
             "services": ["times-up"],
             "containerless": true,
             "basePath": "/times-up/",
-            "aliases": ["times-up-ui", "apps/times-up/app"]
+            "aliases": ["apps/times-up/app"]
         },
         {
             "id": "times-up-api",

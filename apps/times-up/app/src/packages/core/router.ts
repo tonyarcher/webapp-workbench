@@ -1,4 +1,4 @@
-import { createHashHistory } from '@tanstack/history';
+import { createHashHistory } from 'hash-history';
 import type { SettingsSection, View } from './types';
 
 export const history = createHashHistory();

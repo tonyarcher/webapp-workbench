@@ -15,12 +15,10 @@
     },
     "dependencies": {
         "gateway-umbrella": "*",
-        "@tanstack/history": "1.162.5",
-        "@tanstack/query-core": "^5.108.7",
-        "@tanstack/virtual-core": "^3.21.0",
+        "hash-history": "*",
         "idb": "^8.0.4",
         "linkedom": "^0.18.15",
-        "lit": "^3.3.3",
+        "query-client": "*",
         "user-client": "*"
     },
     "devDependencies": {

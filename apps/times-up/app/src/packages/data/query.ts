@@ -1,4 +1,4 @@
-import { QueryClient, QueryObserver, type QueryObserverResult } from '@tanstack/query-core';
+import { QueryClient, QueryObserver, type QueryObserverResult } from 'query-client';
 import { getDb, getSavedArticles } from '../../db/db';
 import { authEpoch } from '../../services/auth';
 import type { Article, Feed, Folder, SavedArticleSnapshot, SavedSearch } from '../core/types';
@@ -31,13 +31,8 @@ export const queryClient = new QueryClient({
         queries: {
             staleTime: FIVE_MINUTES_MS,
             gcTime: FIVE_MINUTES_MS,
-            // No refetch on focus: switching windows or devtools panes used
-            // to re-fire every active query and look like constant polling.
-            // Freshness comes from explicit invalidations and the manual
-            // Refresh buttons. Background refetch intervals were removed:
-            // on a 60s cadence they re-rendered scrolling lists and flickered
-            // images while the reader was simply scrolling.
-            refetchOnWindowFocus: false,
+            // Freshness comes from explicit invalidations and manual Refresh
+            // buttons; there is no focus or interval refetch.
             retry: 1,
         },
     },

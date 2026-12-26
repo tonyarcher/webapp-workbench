@@ -18,12 +18,12 @@
       "name": "baseball-tracker",
       "version": "0.1.0",
       "dependencies": {
-        "@tanstack/history": "1.162.5",
-        "@tanstack/query-core": "^5.108.7",
         "@tanstack/virtual-core": "^3.21.0",
         "gateway-umbrella": "*",
+        "hash-history": "*",
         "idb": "^8.0.4",
         "lit": "^3.3.3",
+        "query-client": "*",
       },
       "devDependencies": {
         "@axe-core/playwright": "^4.14.1",
@@ -122,14 +122,14 @@
       "name": "eightball",
       "version": "0.1.0",
       "dependencies": {
-        "@tanstack/history": "1.162.5",
-        "@tanstack/query-core": "^5.108.7",
-        "@tanstack/virtual-core": "^3.21.0",
         "fediverse-client": "*",
         "gateway-umbrella": "*",
+        "hash-history": "*",
         "idb": "^8.0.4",
+        "query-client": "*",
         "user-client": "*",
         "vertical-scroll-component": "*",
+        "virtualizer": "*",
       },
       "devDependencies": {
         "@axe-core/playwright": "^4.14.1",
@@ -199,13 +199,21 @@
         "vitest": "^5.1.2",
       },
     },
+    "apps/hash-history": {
+      "name": "hash-history",
+      "version": "0.1.0",
+    },
+    "apps/query-client": {
+      "name": "query-client",
+      "version": "0.1.0",
+    },
     "apps/radio-station": {
       "name": "radio-station",
       "version": "0.1.0",
       "dependencies": {
-        "@tanstack/virtual-core": "^3.21.0",
         "gateway-umbrella": "*",
         "lit": "^3.3.3",
+        "virtualizer": "*",
       },
       "devDependencies": {
         "@axe-core/playwright": "^4.14.1",
@@ -239,11 +247,11 @@
       "name": "@sloan/app",
       "version": "0.1.0",
       "dependencies": {
-        "@tanstack/history": "1.162.5",
-        "@tanstack/query-core": "^5.108.7",
         "gateway-umbrella": "*",
+        "hash-history": "*",
         "lightweight-charts": "^5.4.0",
         "lit": "^3.3.3",
+        "query-client": "*",
         "user-client": "*",
       },
       "devDependencies": {
@@ -272,13 +280,11 @@
       "name": "times-up",
       "version": "0.1.0",
       "dependencies": {
-        "@tanstack/history": "1.162.5",
-        "@tanstack/query-core": "^5.108.7",
-        "@tanstack/virtual-core": "^3.21.0",
         "gateway-umbrella": "*",
+        "hash-history": "*",
         "idb": "^8.0.4",
         "linkedom": "^0.18.15",
-        "lit": "^3.3.3",
+        "query-client": "*",
         "user-client": "*",
       },
       "devDependencies": {
@@ -348,6 +354,10 @@
         "vite": "^8.4.4",
         "vite-plugin-dts": "^5.1.2",
       },
+    },
+    "apps/virtualizer": {
+      "name": "virtualizer",
+      "version": "0.1.0",
     },
   },
   "overrides": {
@@ -619,10 +629,6 @@
     "@sloan/app": ["@sloan/app@workspace:apps/sloan/app"],
 
     "@sloan/shared": ["@sloan/shared@workspace:apps/sloan/shared"],
-
-    "@tanstack/history": ["@tanstack/history@1.162.5", "", {}, "sha512-w1+YvwmTkwt5n8yUqEH3IWZ9DsmorCZW/EQ3KYHnqEgIkOZpH54NvW6/Epq3Dzb8H0ifIeYX8PExvrNLIH5FIA=="],
-
-    "@tanstack/query-core": ["@tanstack/query-core@5.108.7", "", {}, "sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA=="],
 
     "@tanstack/virtual-core": ["@tanstack/virtual-core@3.21.0", "", {}, "sha512-O0MrvjOIoDo3tyRhYiMlIb0h1eOlHvpf6olbS61ZsXUOJXNrujJ+1/1psQa53nDPubfohlpvZ3disn4KyR7Wjg=="],
 
@@ -1044,6 +1050,8 @@
 
     "has-tostringtag": ["has-tostringtag@1.0.2", "", { "dependencies": { "has-symbols": "^1.0.3" } }, "sha512-NqADB8VjPFLM2V0VvHUewwwsw0ZWBaIdgo+ieHtK3hasLz4qeCRjYcqfB6AQrBggRKppKF8L52/VqdVsO47Dlw=="],
 
+    "hash-history": ["hash-history@workspace:apps/hash-history"],
+
     "hasown": ["hasown@2.0.4", "", { "dependencies": { "function-bind": "^1.1.2" } }, "sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A=="],
 
     "html-encoding-sniffer": ["html-encoding-sniffer@7.0.0", "", { "dependencies": { "@exodus/bytes": "^1.15.1" } }, "sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w=="],
@@ -1290,6 +1298,8 @@
 
     "quansync": ["quansync@0.2.11", "", {}, "sha512-AifT7QEbW9Nri4tAwR5M/uzpBuqfZf+zwaEM/QkzEjj7NBuFD2rBuy0K3dE+8wltbezDV7JMA0WfnCPYRSYbXA=="],
 
+    "query-client": ["query-client@workspace:apps/query-client"],
+
     "queue-microtask": ["queue-microtask@1.2.3", "", {}, "sha512-NuaNSa6flKT5JaSYQzJok04JzTL1CA6aGhv5rfLW3PgqA+M2ChpZQnAC8h8i4ZFkBS8X5RqkDBHA7r4hej3K9A=="],
 
     "radio-api": ["radio-api@workspace:apps/radio-station/api"],
@@ -1441,6 +1451,8 @@
     "vary": ["vary@1.1.2", "", {}, "sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg=="],
 
     "vertical-scroll-component": ["vertical-scroll-component@workspace:apps/vertical-scroll-component"],
+
+    "virtualizer": ["virtualizer@workspace:apps/virtualizer"],
 
     "vite": ["vite@8.4.4", "", { "dependencies": { "lightningcss": "^1.33.0", "picomatch": "^4.0.7", "postcss": "^8.5.35", "rolldown": "~1.5.0", "tinyglobby": "^0.2.17" }, "optionalDependencies": { "fsevents": "~2.3.3", "napi-windows-process-start-time": "^0.1.0" }, "peerDependencies": { "@types/node": "^20.19.0 || >=22.12.0", "@vitejs/devtools": "^0.7.1 || ^0.8.0 || ^0.9.0", "esbuild": "^0.27.0 || ^0.28.0", "jiti": ">=1.21.0", "less": "^4.0.0", "sass": "^1.70.0", "sass-embedded": "^1.70.0", "stylus": ">=0.54.8", "sugarss": "^5.0.0", "terser": "^5.16.0", "tsx": "^4.8.1", "yaml": "^2.4.2" }, "optionalPeers": ["@types/node", "@vitejs/devtools", "esbuild", "jiti", "less", "sass", "sass-embedded", "stylus", "sugarss", "terser", "tsx", "yaml"], "bin": "bin/vite.js" }, "sha512-UTXAyqEBRcwJNo562rfFirbxBDHRJg7RbYGBdSDsBp+UyZQqc3aOX39Mi0ga4gPT8T0/9w8lMTaDC/RTaJO+RQ=="],
 

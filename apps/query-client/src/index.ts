@@ -127,7 +127,11 @@ export class QueryClient {
         return this.entries.get(JSON.stringify(key))?.state as QueryState<T> | undefined;
     }
 
-    setQueryData<T = unknown>(key: QueryKey, value: T | ((previous: T | undefined) => T | undefined), _options?: unknown): void {
+    setQueryData<T = unknown>(
+        key: QueryKey,
+        value: T | ((previous: T | undefined) => T | undefined),
+        _options?: unknown,
+    ): void {
         const { entry, added } = this._getOrCreate(key);
         const previous = entry.state.data as T | undefined;
         const next = typeof value === 'function' ? (value as (prev: T | undefined) => T)(previous) : value;
@@ -159,6 +163,10 @@ export class QueryClient {
         const targets: QueryEntry[] = [];
         for (const entry of this.entries.values()) {
             if (filter.queryKey && !matchesPrefix(entry.key, filter.queryKey)) continue;
+            // Supersede any flight in progress: its result must not clear the
+            // invalidation, and active observers must start a fresh fetch.
+            entry.generation += 1;
+            entry.inFlight = null;
             entry.state = { ...entry.state, isInvalidated: true };
             this.emit('updated', entry);
             this.notify(entry);
@@ -167,7 +175,9 @@ export class QueryClient {
         await Promise.allSettled(targets.map((entry) => this.runActiveFetch(entry)));
     }
 
-    removeQueries(_filter: { queryKey?: QueryKey } = {}): void { this.clear(); }
+    removeQueries(_filter: { queryKey?: QueryKey } = {}): void {
+        this.clear();
+    }
 
     clear(): void {
         const entries = [...this.entries.values()];
@@ -257,25 +267,22 @@ export class QueryClient {
 }
 
 export class QueryObserver<T = unknown, E = Error> {
-
     private client!: QueryClient;
     private options: QueryOptions<T>;
     private listeners = new Set<(result: QueryObserverResult<unknown, Error>) => void>();
 
     constructor(client: QueryClient, options: QueryOptions<T>) {
-        void client;
+        this.client = client;
         this.options = options;
-        void client;
     }
 
     getCurrentResult(): QueryObserverResult<T, E> {
-        const entry = this.client.getQueryCache().findAll({ queryKey: this.options.queryKey })[0];
-        const state = entry?.state;
+        const state = this.client.getQueryState(this.options.queryKey);
         return {
             data: state?.data as T | undefined,
             error: (state?.error ?? null) as E | null,
             isPending: state?.status === 'idle' || state?.status === 'loading',
-            isFetching: entry !== undefined && state?.status === 'loading',
+            isFetching: state?.status === 'loading',
             isInvalidated: state?.isInvalidated ?? false,
             isError: state?.status === 'error',
             isSuccess: state?.status === 'success',
@@ -287,19 +294,29 @@ export class QueryObserver<T = unknown, E = Error> {
             listener(result as QueryObserverResult<T, E>);
         this.listeners.add(wrapped);
         const { entry } = this.client._getOrCreate(this.options.queryKey);
-        this.client.attach(entry, this as QueryObserver<unknown>);
+        this.client.attach(entry, this as QueryObserver<unknown, Error>);
         void this.ensure().catch(() => {});
         return () => {
             this.listeners.delete(wrapped);
-            this.client.detach(entry, this as QueryObserver<unknown>);
+            this.client.detach(entry, this as QueryObserver<unknown, Error>);
         };
     }
 
     setOptions(options: QueryOptions<T>): void {
         const oldKey = JSON.stringify(this.options.queryKey);
+        const newKey = JSON.stringify(options.queryKey);
         this.options = options;
-        if (oldKey !== JSON.stringify(options.queryKey)) void this.ensure().catch(() => {});
-        else this.notify();
+        if (oldKey === newKey) return;
+        const previous = this.client._getOrCreate(JSON.parse(oldKey) as QueryKey).entry;
+        this.client.detach(previous, this as QueryObserver<unknown, Error>);
+        const { entry } = this.client._getOrCreate(options.queryKey);
+        this.client.attach(entry, this as QueryObserver<unknown, Error>);
+        // Defer so hostUpdate/performUpdate cannot be re-entered synchronously.
+        if (this.listeners.size) {
+            queueMicrotask(() => {
+                if (this.listeners.size) void this.ensure().catch(() => {});
+            });
+        }
     }
 
     /** Internal: fetch when subscribed and the cache is empty, stale, or invalidated. */
@@ -322,7 +339,6 @@ export class QueryObserver<T = unknown, E = Error> {
         for (const listener of this.listeners) listener(result as QueryObserverResult<unknown, Error>);
     }
 }
-
 
 export interface InfiniteData<TData = unknown, TPageParam = unknown> {
     pages: TData[];
@@ -365,11 +381,12 @@ export class InfiniteQueryObserver<TData = unknown, TError = Error, TPageParam =
     async fetchNextPage(): Promise<void> {
         if (this.fetching) return;
         const lastPage = this.pages[this.pages.length - 1]!;
-        const nextParam = this.pages.length === 0
-            ? (this.options.initialPageParam ?? 1)
-            : this.options.getNextPageParam(lastPage, this.pages);
+        const nextParam =
+            this.pages.length === 0
+                ? (this.options.initialPageParam ?? 1)
+                : this.options.getNextPageParam(lastPage, this.pages);
         if (nextParam === undefined && this.pages.length > 0) return;
-        const param = nextParam ?? (this.options.initialPageParam ?? 1);
+        const param = nextParam ?? this.options.initialPageParam ?? 1;
         this.fetching = true;
         this.notify();
         try {
@@ -391,20 +408,28 @@ export class InfiniteQueryObserver<TData = unknown, TError = Error, TPageParam =
         return this.options.getNextPageParam(last, this.pages) !== undefined;
     }
 
-    get isFetchingNextPage(): boolean { return this.fetching; }
+    get isFetchingNextPage(): boolean {
+        return this.fetching;
+    }
 
     subscribe(listener: any): () => void {
         this.listeners.add(listener);
         void this.ensure().catch(() => {});
-        return () => { this.listeners.delete(listener); };
+        return () => {
+            this.listeners.delete(listener);
+        };
     }
 
-    setOptions(options: any): void { this.options = { ...this.options, ...options }; }
+    setOptions(options: any): void {
+        this.options = { ...this.options, ...options };
+    }
 
     notify(): void {
         const result = this.getCurrentResult();
         for (const l of this.listeners) l(result);
     }
 
-    destroy(): void { this.listeners.clear(); }
+    destroy(): void {
+        this.listeners.clear();
+    }
 }
