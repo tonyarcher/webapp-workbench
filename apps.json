@@ -46,7 +46,7 @@
             "services": ["times-up"],
             "containerless": true,
             "basePath": "/times-up/",
-            "aliases": ["apps/times-up/app"]
+            "aliases": ["times-up-ui", "apps/times-up/app"]
         },
         {
             "id": "times-up-api",
@@ -128,6 +128,7 @@
             "label": "Football",
             "workspaces": ["gateway-umbrella", "football"],
             "services": ["football"],
+            "containerless": true,
             "basePath": "/football/",
             "aliases": ["apps/football"]
         },
@@ -179,7 +180,8 @@
         {
             "id": "user-web",
             "label": "Accounts",
-            "gatewayPath": "/auth/",
+            "containerless": true,
+            "basePath": "/auth/",
             "workspaces": ["gateway-umbrella", "user-web"],
             "services": ["user-web"],
             "aliases": ["auth", "accounts", "apps/user/app"]

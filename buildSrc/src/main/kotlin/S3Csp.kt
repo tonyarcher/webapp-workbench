@@ -43,6 +43,8 @@ internal val S3_PWA_FILES: Map<String, PwaFiles> = mapOf(
     "radio-station" to PwaFiles("manifest.webmanifest", true, listOf("favicon.svg", "icon.svg")),
     "fitness" to PwaFiles("manifest.webmanifest", true, listOf("favicon.svg", "icon.svg")),
     "coldwater" to PwaFiles(null, false, listOf("favicon.svg")),
+    "football" to PwaFiles(null, false, listOf("favicon.svg")),
+    "user-web" to PwaFiles(null, false, listOf("favicon.svg", "icon.svg")),
 )
 
 /**
@@ -135,6 +137,12 @@ private val S3_CSP: Map<String, CspPolicy> = mapOf(
     // bundle and styles. Lit commits an inline style attribute for the scene
     // and timer, so the default style-src carries 'unsafe-inline'.
     "coldwater" to CspPolicy.Emit(),
+    // Client-only: football loads nothing beyond its own bundle; its
+    // document's inline <style> background guard rides the default
+    // style-src. user-web's only calls are the origin-absolute /user-api/
+    // prefix on the document origin, which default-src 'self' admits.
+    "football" to CspPolicy.Emit(),
+    "user-web" to CspPolicy.Emit(),
     // eightball reaches user-supplied Lemmy/PieFed instances and
     // arbitrary embed/media hosts; clipstack reaches TikTok oEmbed plus
     // arbitrary embed/media hosts. Neither set is enumerable. Omit.

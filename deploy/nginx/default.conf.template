@@ -71,7 +71,6 @@ gzip_min_length 1024;
 # need real_ip or every client would share one bucket. The general burst
 # covers one page load (dozens of assets at once); auth is deliberately tight.
 limit_req_zone $binary_remote_addr zone=perip:10m rate=50r/s;
-limit_req_zone $binary_remote_addr zone=auth:10m rate=5r/s;
 limit_conn_zone $binary_remote_addr zone=connperip:10m;
 
 @@TLS_REDIRECT@@
@@ -199,14 +198,6 @@ server {
         return 301 /clipstack/$is_args$args;
     }
 
-    location = /football {
-        return 301 /football/$is_args$args;
-    }
-
-    location = /auth {
-        return 301 /auth/$is_args$args;
-    }
-
     location = /git {
         return 301 /git/$is_args$args;
     }
@@ -240,71 +231,6 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_read_timeout 300s;
         proxy_send_timeout 300s;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        # Overwrite, never append: an appended chain would carry client-supplied
-        # hops through the trust boundary. The gateway is the edge, so the peer
-        # address is the only client address it may assert.
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        # RFC-7239 alternative. Nothing downstream consumes it, and a client
-        # must never be able to set it, so drop it rather than forward it.
-        proxy_set_header Forwarded "";
-        proxy_set_header X-Request-ID $request_id;
-    }
-
-    location /football/ {
-        # CSP read from apps/football's source: no fetches and no external
-        # script, style, font or image origin anywhere in the client, while
-        # index.html carries an inline <style> background guard that style-src
-        # must allow. This mirrors the policy the app's own nginx
-        # (deploy/football/nginx.conf) ships — two CSP headers intersect, so
-        # the copies must not drift. A location-level add_header shadows the
-        # server's security headers, so the trio is restated in this block.
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" always;
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header X-Frame-Options "SAMEORIGIN" always;
-        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-        set $upstream_football http://football:3000;
-        rewrite ^/football/(.*)$ /$1 break;
-        proxy_pass $upstream_football;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        # Overwrite, never append: an appended chain would carry client-supplied
-        # hops through the trust boundary. The gateway is the edge, so the peer
-        # address is the only client address it may assert.
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        # RFC-7239 alternative. Nothing downstream consumes it, and a client
-        # must never be able to set it, so drop it rather than forward it.
-        proxy_set_header Forwarded "";
-        proxy_set_header X-Request-ID $request_id;
-    }
-
-    location /auth/ {
-        # Sign-in and account flows are the brute-force target: stricter than
-        # the server-wide limit, with a small burst for one form post.
-        limit_req zone=auth burst=10 nodelay;
-        # CSP read from apps/user/app's source: every API call is the
-        # origin-absolute /user-api/ prefix ('self'), there is no external
-        # script or origin, and index.html carries an inline <style>
-        # background guard that style-src must allow. This mirrors the policy
-        # the app's own nginx (deploy/user-web/nginx.conf) ships — two CSP
-        # headers intersect, so the copies must not drift. Location-level
-        # add_header shadows the server's trio: restated here.
-        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" always;
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header X-Frame-Options "SAMEORIGIN" always;
-        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-        set $upstream_user_web http://user-web:3000;
-        rewrite ^/auth/(.*)$ /$1 break;
-        proxy_pass $upstream_user_web;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         # Overwrite, never append: an appended chain would carry client-supplied

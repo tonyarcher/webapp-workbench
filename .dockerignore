@@ -114,9 +114,6 @@ deploy/baseball/**
 !deploy/basketball
 deploy/basketball/**
 !deploy/basketball/nginx.conf
-!deploy/football
-deploy/football/**
-!deploy/football/nginx.conf
 !deploy/clipstack
 deploy/clipstack/**
 !deploy/clipstack/nginx.conf
@@ -138,9 +135,6 @@ deploy/fitness/**
 !deploy/fitness/nginx.conf
 !deploy/fitness-api
 !deploy/silo-api
-!deploy/user-web
-deploy/user-web/**
-!deploy/user-web/nginx.conf
 !deploy/user-api
 !deploy/alloy
 deploy/alloy/**

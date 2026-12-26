@@ -20,8 +20,7 @@ Docker Compose reverse-proxy stack. Workflow and monorepo rules: repo-root
 
 - TypeScript and Kotlin compile on the **host** through Gradle, and the deploy
   task runs that build first. Static apps are published to the object store and
-  served by the gateway; the two apps that keep a container (`football`,
-  `user-web`) copy `dist/` into nginx. API images copy the host-built boot jar
+  served by the gateway. API images copy the host-built boot jar
   into a JRE image.
 - **JVM images are JRE only and copy jars.** Do not run `tsc`, Vite, or Gradle
   inside Docker, and do not use a JDK base image at runtime. Do not delete the
@@ -43,9 +42,8 @@ server`). A local volume can be removed and re-seeded; one holding real data
   `default.conf.template`; only some apps carry a `basePath` in `apps.json`, so
   adding an app means editing both.
 - The gateway applies per-client-IP flood limits (`limit_req`/`limit_conn`)
-  keyed on `$binary_remote_addr`; auth locations use a stricter zone than the
-  rest. If a reverse proxy is ever put in front, add `real_ip` or every client
-  shares one bucket.
+  keyed on `$binary_remote_addr`. If a reverse proxy is ever put in front,
+  add `real_ip` or every client shares one bucket.
 
 ## Services
 
@@ -100,17 +98,10 @@ unset `S3_BUCKET` fails the deploy rather than falling back.
   there is no second store image to keep in sync. Either path needs a live
   store and credentials, so neither is exercised by a local check.
 - The published set is every catalog app with a `basePath` and a JavaScript
-  workspace — read `apps.json` rather than trusting a list here. Two static
-  apps are deliberately excluded, each for a stated reason: `football` carries
-  in-flight uncommitted work on this branch; `user-web` is the accounts landing
-  page whose session is a SameSite=Lax cookie and whose API calls are
-  origin-absolute `/user-api/`, so a separate asset origin would break sign-in.
-  Both stay same-origin. Each one's gateway proxy location (the football and
-  auth blocks in the nginx template) carries a Content-Security-Policy header
-  that mirrors the one the app's own nginx ships — two CSP headers intersect,
-  so the copies must stay identical. Both policies are read from the app's
-  client source the same way the store policies are. The JVM APIs ship no
-  `dist/` and are not published.
+  workspace — read `apps.json` rather than trusting a list here. Serving is
+  same-origin through the gateway proxy, so `user-web` (SameSite=Lax session
+  cookie, origin-absolute `/user-api/` calls) works from the store unchanged.
+  The JVM APIs ship no `dist/` and are not published.
 - One nginx container serves both origins via `server_name`: the existing API
   origin and the asset origin. The same generated per-app location set is
   emitted into both server blocks, so a subpath on the API origin and the asset

@@ -18,12 +18,12 @@
 #   radio-station - nginx static, serves Radio Station under /radio-station/.
 #   radio-api    - Kotlin JSON API for Radio Station under
 #                  /radio-station/api/ (prefix stripped by the gateway).
-#   football     - nginx static, serves Football under /football/.
+#   football     - static, serves Football under /football/ (object store via gateway).
 #   basketball   - nginx static, serves Basketball under /basketball/.
 #   fitness      - nginx static, serves Fitness under /fitness/.
 #   fitness-api  - Kotlin JSON API (Spring Data JPA) for Fitness under /fitness/api/
 #                  (prefix stripped by the gateway). Postgres database `fitness`.
-#   user-web     - nginx static, accounts landing page under /auth/.
+#   user-web     - static, accounts landing page under /auth/ (object store via gateway).
 #   user-api     - Kotlin/Spring Boot identity API under /user-api/
 #                  (prefix stripped by the gateway). Postgres database `users`.
 #   forgejo      - Community git server + wiki under /git/ (prefix stripped by the gateway).
@@ -61,10 +61,8 @@ services:
             - sloan-api
             - calendar-sync-api
             - radio-api
-            - football
             - fitness-api
             - silo-api
-            - user-web
             - user-api
             - forgejo
             - gotosocial
@@ -323,15 +321,6 @@ services:
         networks:
             - workbench
 
-    football:
-        logging: *bounded-logs
-        build:
-            context: ..
-            dockerfile: deploy/football/Dockerfile
-        restart: unless-stopped
-        networks:
-            - workbench
-
     fitness-api:
         logging: *bounded-logs
         build:
@@ -471,15 +460,6 @@ services:
         depends_on:
             postgres:
                 condition: service_healthy
-        restart: unless-stopped
-        networks:
-            - workbench
-
-    user-web:
-        logging: *bounded-logs
-        build:
-            context: ..
-            dockerfile: deploy/user-web/Dockerfile
         restart: unless-stopped
         networks:
             - workbench

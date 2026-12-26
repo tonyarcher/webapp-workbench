@@ -148,16 +148,6 @@ fun alreadyOwnsBucket(output: String): Boolean =
     output.contains("BucketAlreadyOwnedByYou") || output.contains("BucketAlreadyExists")
 
 /**
- * Static apps the S3 asset origin does not serve, even though they ship a
- * dist/. `football` has in-flight uncommitted work on this branch and stays
- * out until that lands. `user-web` is the identity landing page: its session
- * is a SameSite=Lax cookie and every API call is origin-absolute `/user-api/`,
- * so serving it from a separate browser origin breaks sign-in — it stays
- * same-origin.
- */
-private val S3_EXCLUDED_APPS: Set<String> = setOf("football", "user-web")
-
-/**
  * The env key holding an app's cross-origin API base, or null when it has
  * none (a client-only app). Each API-backed app names its own base so the
  * rendered config block and the emitted `connect-src` are both accurate.
@@ -216,7 +206,9 @@ internal fun expandEnv(value: String, env: Map<String, String>): String =
 
 /**
  * The static apps the deploy can publish and serve: every app in the catalog
- * with a non-empty base path and a JavaScript workspace, minus the exclusions.
+ * with a non-empty base path and a JavaScript workspace. Serving is
+ * same-origin through the gateway proxy, so apps with origin-absolute API
+ * calls (user-web's /user-api/) keep working from the store.
  * The JVM APIs carry no base path and no dist/ and so drop out here; the
  * Docker-only services are not in the catalog at all.
  *
@@ -228,7 +220,7 @@ internal fun expandEnv(value: String, env: Map<String, String>): String =
 fun Project.s3Apps(env: Map<String, String>, only: Set<String>? = null): List<S3App> = buildList {
     for ((id, app) in appMappings) {
         if (only != null && id !in only) continue
-        if (app.basePath.isEmpty() || id in S3_EXCLUDED_APPS) continue
+        if (app.basePath.isEmpty()) continue
         val distDir = staticDistDir(id) ?: continue
         val pwa = S3_PWA_FILES[id] ?: PwaFiles(null, false, emptyList())
         val apiBase = apiBaseFromEnv(id, env)
