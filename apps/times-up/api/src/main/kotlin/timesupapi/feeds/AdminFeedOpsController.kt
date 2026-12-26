@@ -1,6 +1,9 @@
 package timesupapi.feeds
 
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import org.springframework.http.HttpStatus
+import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -23,6 +26,7 @@ data class BulkRemovePreviewBody(val ids: List<String>? = null)
 data class BulkRemoveApplyBody(val ids: List<String>? = null, val confirmToken: String? = null)
 
 /** Q5 operator feed-pool surface: ops rows, pause/refetch, moved URLs, bulk removal. */
+@Validated
 @RestController
 class AdminFeedOpsController(private val user: IdentityUser, private val service: AdminFeedOpsService) {
     @GetMapping("/admin/feeds/ops", headers = ["X-Api-Version=1"])
@@ -35,7 +39,7 @@ class AdminFeedOpsController(private val user: IdentityUser, private val service
     }
 
     @GetMapping("/admin/feeds/ops/summary", headers = ["X-Api-Version=1"])
-    fun summary(@RequestParam(required = false) limit: Int?): FeedOpsSummaryJson {
+    fun summary(@RequestParam(required = false) @Min(1) @Max(100) limit: Int?): FeedOpsSummaryJson {
         requireAdmin(user.isAdmin)
         return service.summary(limit ?: DEFAULT_LIST_LIMIT)
     }

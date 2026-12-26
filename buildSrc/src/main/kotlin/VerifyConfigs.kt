@@ -186,6 +186,36 @@ internal fun kotlinSystemOutViolations(
     }
     return violations.sortedBy { it.first }
 }
+private val INT_LIMIT_PARAM: Regex = Regex("\\blimit:\\s*Int\\??")
+private val QUERY_INTERPOLATION: Regex = Regex("@Query\\(\\s*\"[^\"]*\\\$")
+
+/** Kotlin API controllers with an Int limit must declare Jakarta validation on
+ * every occurrence, and @Query strings must not interpolate values. */
+internal fun apiLimitGuardViolations(root: java.io.File, files: List<java.io.File>): List<String> {
+    val violations = mutableListOf<String>()
+    for (path in files) {
+        if (suffixOf(path) != ".kt") continue
+        val relative = relativePosix(root, path) ?: continue
+        if (!isKotlinMainSource(relative)) continue
+        val text = path.readText()
+        if ("@Query(" in text && QUERY_INTERPOLATION.containsMatchIn(text)) {
+            violations.add("$relative: @Query interpolates values; use :named parameters")
+        }
+        if (!relative.contains("/api/src/main/kotlin/") || !relative.endsWith("Controller.kt")) continue
+        val lines = text.lines()
+        if (lines.any { INT_LIMIT_PARAM.containsMatchIn(it) }) {
+            if ("@Validated" !in text) violations.add("$relative: Int limit controller needs @Validated")
+            lines.forEachIndexed { index, line ->
+                if (!INT_LIMIT_PARAM.containsMatchIn(line)) return@forEachIndexed
+                val isParam = "@RequestParam" in line || (index > 0 && "@RequestParam" in lines[index - 1])
+                if (!isParam) return@forEachIndexed
+                val annotated = "@Max(" in line || (index > 0 && "@Max(" in lines[index - 1])
+                if (!annotated) violations.add(relative + ":" + (index + 1) + ": Int limit needs @Max")
+            }
+        }
+    }
+    return violations.sorted()
+}
 private val TS_SLEEP: Regex = Regex("waitForTimeout\\s*\\(|await\\s+sleep\\s*\\(")
 private val TEST_SLEEP_PATTERNS: Map<String, Regex> = mapOf(
     ".kt" to Regex("Thread\\.sleep\\s*\\("),

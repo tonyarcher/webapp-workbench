@@ -1,8 +1,11 @@
 package siloapi.articles
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import org.springframework.data.domain.PageRequest
 import org.springframework.http.HttpStatus
+import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestParam
@@ -21,6 +24,7 @@ private const val DEFAULT_PER_FEED_CAP = 2
 private const val MIN_PER_FEED_CAP = 1
 private const val MAX_PER_FEED_CAP = 10
 
+@Validated
 @RestController
 class ArticleController(
     private val articles: ArticleRepo,
@@ -28,7 +32,10 @@ class ArticleController(
     private val mapper: ObjectMapper = ObjectMapper().findAndRegisterModules(),
 ) {
     @GetMapping("/articles", headers = ["X-Api-Version=1"])
-    fun byFeed(@RequestParam feedId: String, @RequestParam(required = false) limit: Int?): List<ArticleJson> {
+    fun byFeed(
+        @RequestParam feedId: String,
+        @RequestParam(required = false) @Min(1) @Max(100) limit: Int?,
+    ): List<ArticleJson> {
         val parsed = parseFeedId(feedId)
         val page = PageRequest.of(0, clampLimit(limit))
         val result = articles.findByFeedIdOrderByPublishedAtDesc(parsed, page).map { it.toJson() }
@@ -38,7 +45,7 @@ class ArticleController(
     /** Most recent articles across all feeds (Times Up metadata, pulled to Silo). */
     @GetMapping("/articles/recent", headers = ["X-Api-Version=1"])
     fun recent(
-        @RequestParam(required = false) limit: Int?,
+        @RequestParam(required = false) @Min(1) @Max(100) limit: Int?,
     ): org.springframework.http.ResponseEntity<List<ArticleJson>> {
         val page = PageRequest.of(0, clampLimit(limit))
         val result = articles.findByOrderByPublishedAtDesc(page).map { it.toJson() }
@@ -56,7 +63,7 @@ class ArticleController(
         @RequestParam(required = false) terms: List<String>?,
         @RequestParam(required = false) feedIds: List<String>?,
         @RequestParam(required = false) sinceHours: Int?,
-        @RequestParam(required = false) limit: Int?,
+        @RequestParam(required = false) @Min(1) @Max(100) limit: Int?,
         @RequestParam(required = false) perFeedCap: Int?,
     ): org.springframework.http.ResponseEntity<List<ArticlePickJson>> {
         val parsedFeeds = (feedIds ?: emptyList()).map { parseFeedId(it) }

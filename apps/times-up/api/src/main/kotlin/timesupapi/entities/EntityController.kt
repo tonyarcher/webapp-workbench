@@ -1,4 +1,7 @@
 package timesupapi.entities
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
+import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -9,10 +12,14 @@ import timesupapi.feeds.OkBody
 import timesupapi.platform.IdentityUser
 
 /** Entity dossier index and detail over the reader's library (M2). */
+@Validated
 @RestController
 class EntityController(private val user: IdentityUser, private val entities: EntityService) {
     @GetMapping("/entities", headers = ["X-Api-Version=1"])
-    fun index(@RequestParam limit: Int?): EntitiesIndexJson = entities.index(user.id, limit ?: DEFAULT_LIMIT)
+    fun index(@RequestParam @Min(1) @Max(100) limit: Int?): EntitiesIndexJson = entities.index(
+        user.id,
+        limit ?: DEFAULT_LIMIT,
+    )
 
     @GetMapping("/entities/{key}", headers = ["X-Api-Version=1"])
     fun dossier(@PathVariable key: String): DossierJson = entities.dossier(user.id, key)

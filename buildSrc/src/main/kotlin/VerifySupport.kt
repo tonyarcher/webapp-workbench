@@ -152,6 +152,18 @@ private fun reportReturnHtml(root: java.io.File, sources: List<java.io.File>): S
         null
     }
 }
+private fun reportApiLimitGuards(root: java.io.File, sources: List<java.io.File>): String? {
+    val violations = apiLimitGuardViolations(root, sources)
+    return if (violations.isNotEmpty()) {
+        println("FAIL api-limit-guards (unbounded Int limits or interpolated @Query in Kotlin APIs)")
+        violations.forEach { println("  $it") }
+        "api-limit-guards"
+    } else {
+        println("PASS api-limit-guards (Jakarta @Max on Int limits, no interpolated @Query)")
+        null
+    }
+}
+
 private fun reportKotlinSystemOut(root: java.io.File, sources: List<java.io.File>): String? {
     val baseline = try {
         loadKotlinSystemOutBaseline(root)
@@ -243,6 +255,7 @@ internal fun runVerifyChecks(
         reportTestSleep(root, sources),
         reportReturnHtml(root, sources),
         reportKotlinSystemOut(root, sources),
+        reportApiLimitGuards(root, sources),
         reportOxlintConfig(root, sources),
         reportUnsafeHtml(root, sources),
         reportTargetBlank(root, sources),
