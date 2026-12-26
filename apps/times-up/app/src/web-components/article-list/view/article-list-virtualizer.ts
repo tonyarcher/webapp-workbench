@@ -17,6 +17,12 @@ export const CARD_HEIGHT = 470;
 const CARD_ROW_BOTTOM_PADDING = 16;
 export const CARD_ROW_HEIGHT = CARD_HEIGHT + CARD_ROW_BOTTOM_PADDING;
 export const DEFAULT_CARD_COLS = 3;
+// Newspaper model: mount every row of the loaded list instead of windowing,
+// so scrolling never mounts (or flashes) fresh content. The cap keeps a
+// huge accumulated list from mounting thousands of rows; past it the
+// virtualizer windows with a small overscan as before.
+const MOUNT_ALL_MAX_ROWS = 60;
+const WINDOWED_OVERSCAN = 8;
 
 export function virtualizerOptionsFor(host: {
     items: { id: string }[];
@@ -30,12 +36,13 @@ export function virtualizerOptionsFor(host: {
     const compact = host.density === 'compact';
     const headlineHeight = compact ? COMPACT_HEADLINE_ROW_HEIGHT : COMFORTABLE_HEADLINE_ROW_HEIGHT;
     const standardHeight = compact ? COMPACT_STANDARD_ROW_HEIGHT : COMFORTABLE_STANDARD_ROW_HEIGHT;
+    const count = cards ? Math.max(1, Math.ceil(host.items.length / Math.max(1, host.cols))) : host.items.length;
     return {
-        count: cards ? Math.max(1, Math.ceil(host.items.length / Math.max(1, host.cols))) : host.items.length,
+        count,
         getScrollElement: () => host.scrollElRef.value ?? null,
         estimateSize: () => (cards ? CARD_ROW_HEIGHT : host.listView === 'headline' ? headlineHeight : standardHeight),
         getItemKey: (index: number) => (cards ? `row:${index}` : (host.items[index]?.id ?? index)),
-        overscan: 8,
+        overscan: count <= MOUNT_ALL_MAX_ROWS ? count : WINDOWED_OVERSCAN,
         scrollEndThreshold: 300,
         scrollToFn: elementScroll,
         observeElementRect,

@@ -24,6 +24,7 @@ const SAMPLE_ROW_INDEX = 7;
 const COMPACT_DETAILED_ROW_HEIGHT = 82;
 const COMFORTABLE_DETAILED_ROW_HEIGHT = 100;
 const DETAILED_OVERSCAN_LIMIT = 8;
+const SMALL_LIST_COUNT = 9;
 const DETAILED_ROW_COUNT = 5000;
 
 const bigItems = Array.from({ length: 5000 }, (_, i) => ({
@@ -67,6 +68,9 @@ assert(
 const cards = virtualizerOptionsFor({ ...baseHost, listView: 'cards' as const, cols: 4 });
 assert(cards.count === CARD_ROW_COUNT, 'cards virtualizer counts rows, not articles');
 assert(cards.estimateSize() === CARD_ROW_HEIGHT, 'card estimate matches the row budget');
+
+const smallList = virtualizerOptionsFor({ ...baseHost, items: bigItems.slice(0, SMALL_LIST_COUNT) });
+assert(smallList.overscan === smallList.count, 'a small loaded list mounts every row (newspaper model)');
 
 assert(capItems(bigItems).length === MAX_LIST_ITEMS, 'list cap bounds a 5000-item library');
 assert(perFeedLimit(PAGE_LIMIT, ARTICLE_COUNT_MANY_FEEDS) === 1, 'per-feed limit spreads one page across many feeds');

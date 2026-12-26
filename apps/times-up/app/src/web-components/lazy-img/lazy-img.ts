@@ -5,8 +5,10 @@ import styles from './lazy-img.css?inline';
 import { articleImageApi } from '../../services/api';
 
 const UPGRADE_WIDTH_RATIO = 0.7;
-/** Start loading this far ahead of the viewport so scroll-ahead cards are ready. */
-const IMAGE_NEAR_VIEWPORT_MARGIN = '240px';
+/** Start loading this far ahead of the viewport so scroll-ahead cards are
+ * already decoded when they arrive: scrolling should reveal pre-loaded
+ * content like a newspaper page, not pop placeholders in. */
+const IMAGE_NEAR_VIEWPORT_MARGIN = '4000px';
 
 type LoadState = 'waiting' | 'loading' | 'loaded' | 'error';
 
