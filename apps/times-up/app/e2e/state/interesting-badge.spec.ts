@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 const MAX_BADGE_COUNT = 3;
 const READ_ITEM_THRESHOLD = 3;

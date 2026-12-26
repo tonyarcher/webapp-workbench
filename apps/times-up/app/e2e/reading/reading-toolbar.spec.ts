@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 const AUTH_TOKEN_TTL_SECONDS = 3600;
 const MILLISECONDS_PER_SECOND = 1000;

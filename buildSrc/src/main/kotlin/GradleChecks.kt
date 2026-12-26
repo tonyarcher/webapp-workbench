@@ -48,7 +48,7 @@ internal fun discoverableWorkspaces(root: java.io.File, scanRoots: List<String> 
 }
 
 /** Workspaces that exist on disk but are deliberately not app workspaces. */
-val UNDECLARED_BY_DESIGN: Set<String> = setOf("sloan", "@sloan/shared")
+val UNDECLARED_BY_DESIGN: Set<String> = setOf("sloan", "@sloan/shared", "hash-history", "query-client", "virtualizer", "mining-manufacturing")
 
 /** The wrapper command `./gradlew ... --dry-run` output, or a failed assertion. */
 internal fun gradleDryRun(root: java.io.File, vararg args: String): String {

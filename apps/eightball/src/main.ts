@@ -1,15 +1,15 @@
 import './web-components/app-shell/app-shell';
 import './styles/global.css';
 import './styles/accents.css';
-import { completeMastodonCallback, syncSettingsFromCompanion } from './mutations';
-import { applyTheme, parseAppConfig, setAppConfig } from './services/workbench/config';
 import { loadSettings } from './db/settings';
+import { completeMastodonCallback, syncSettingsFromCompanion } from './mutations';
+import { checkForSwUpdate, startSwUpdateChecks } from './services/platform/sw-updates';
+import { applyTheme, parseAppConfig, setAppConfig } from './services/workbench/config';
 import {
     browserWorkbenchDeps,
     finishWorkbenchLoginFromCallback,
     saveWorkbenchError,
 } from './services/workbench/workbench-auth';
-import { checkForSwUpdate, startSwUpdateChecks } from './services/platform/sw-updates';
 
 type Accent = 'gold' | 'cobalt' | 'emerald' | 'violet' | 'rose';
 

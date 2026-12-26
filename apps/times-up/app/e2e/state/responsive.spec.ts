@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 const EXPANDED_SIDEBAR_MIN_WIDTH = 100;
 const RESIZE_SETTLE_DELAY_MS = 250;

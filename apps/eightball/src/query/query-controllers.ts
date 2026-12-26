@@ -1,6 +1,6 @@
+import { InfiniteQueryObserver, QueryObserver } from 'query-client';
 import type { ReactiveController, ReactiveControllerHost } from '../web-components/controller-types';
 import { queryClient } from './query-client';
-import { QueryObserver, InfiniteQueryObserver } from 'query-client';
 
 export class QueryController implements ReactiveController {
     protected observer: any = null;
@@ -19,9 +19,16 @@ export class QueryController implements ReactiveController {
         return new QueryObserver(queryClient, opts);
     }
 
-    hostConnected(): void { this.sync(); }
-    hostUpdate(): void { this.sync(); }
-    hostDisconnected(): void { this.observer?.destroy?.(); this.observer = null; }
+    hostConnected(): void {
+        this.sync();
+    }
+    hostUpdate(): void {
+        this.sync();
+    }
+    hostDisconnected(): void {
+        this.observer?.destroy?.();
+        this.observer = null;
+    }
 
     private sync(): void {
         const opts = this.factory();
@@ -48,7 +55,9 @@ export class QueryController implements ReactiveController {
         return this.result;
     }
 
-    refetch(): void { void this.observer?.ensure?.(); }
+    refetch(): void {
+        void this.observer?.ensure?.();
+    }
 }
 
 const AUTO_PAGE_LIMIT = 3;
