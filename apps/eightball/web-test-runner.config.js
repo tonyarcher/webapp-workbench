@@ -29,7 +29,8 @@ export default {
     nodeResolve: true,
     testsFinishTimeout: 30_000,
     plugins: [inlineCssPlugin(), esbuildPlugin({ ts: true, target: 'auto', tsconfig: './tsconfig.json' })],
-    browsers: [playwrightLauncher({ product: 'chromium' })],
+    // Use installed Chrome; avoid Playwright browser downloads.
+    browsers: [playwrightLauncher({ product: 'chromium', launchOptions: { channel: 'chrome' } })],
     coverageConfig: {
         report: true,
         reportDir: 'coverage',

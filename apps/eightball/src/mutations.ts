@@ -153,7 +153,11 @@ export function setInstance(instance: string): void {
 
 /** Drops feed queries and caches (auth sessions for other instances are kept). */
 function dropFeedState(): void {
+    // Feed cache resets must not wipe the login indicator that login/logout
+    // patch immediately afterwards.
+    const sessions = queryClient.getQueryData(authSessionsKey);
     queryClient.clear();
+    if (sessions !== undefined) queryClient.setQueryData(authSessionsKey, sessions);
     void clearPostsCache().catch(() => {});
     void clearCommunitiesCache().catch(() => {});
 }
@@ -169,9 +173,9 @@ function patchAuthSessions(host: string, session: AuthSession | null): void {
 /** Persists a login session and drops every cached/queried feed so it refetches under the account. */
 export function login(instance: string, session: AuthSession): void {
     void putAuth(instance, session).catch((error) => console.error('putAuth failed', error));
+    dropFeedState();
     queryClient.setQueryData<AuthSession | null>(authKey(instance), session);
     patchAuthSessions(instance, session);
-    dropFeedState();
 }
 
 /**
@@ -250,9 +254,9 @@ async function revokeMastodonSession(instance: string): Promise<void> {
 export async function logout(instance: string): Promise<void> {
     await revokeMastodonSession(instance);
     void deleteAuth(instance).catch((error) => console.error('deleteAuth failed', error));
+    dropFeedState();
     queryClient.setQueryData<AuthSession | null>(authKey(instance), null);
     patchAuthSessions(instance, null);
-    dropFeedState();
     // read from idb so the reset survives a missing/evicted settings query
     try {
         const stored = await loadSettings();
