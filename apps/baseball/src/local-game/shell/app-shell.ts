@@ -1,6 +1,5 @@
 import { LitElement, html } from 'lit';
-import { createBrowserHistory } from '@tanstack/history';
-import type { RouterHistory } from '@tanstack/history';
+import { createBrowserHistory } from 'hash-history';
 import { GameStore } from '../state/game-store';
 import type { GameQueryResult } from '../state/game-store';
 import type { LocalGameSetup } from '../state/game-types';
@@ -16,7 +15,7 @@ export class BaseballApp extends LitElement {
     }
 
     private store = new GameStore();
-    private history: RouterHistory;
+    private history: ReturnType<typeof createBrowserHistory>;
     private game: GameQueryResult = undefined;
     private unsubscribeStore: (() => void) | null = null;
     private unsubscribeHistory: (() => void) | null = null;
@@ -62,7 +61,7 @@ export class BaseballApp extends LitElement {
     override disconnectedCallback() {
         this.unsubscribeStore?.();
         this.unsubscribeHistory?.();
-        this.history.destroy();
+        this.history.destroy?.();
         super.disconnectedCallback();
     }
 

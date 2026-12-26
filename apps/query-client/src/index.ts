@@ -35,7 +35,7 @@ export interface QueryObserverResult<T = unknown, E = Error> {
 
 export interface QueryOptions<T = unknown> {
     queryKey: QueryKey;
-    queryFn: () => Promise<T> | T;
+    queryFn?: () => Promise<T> | T;
     staleTime?: number;
 }
 
@@ -194,6 +194,7 @@ export class QueryClient {
         const staleTime = options.staleTime ?? this.defaults.queries.staleTime;
         if (this.isFresh(entry, staleTime)) return entry.state.data as T;
         if (entry.inFlight) return entry.inFlight as Promise<T>;
+        if (!options.queryFn) return entry.state.data as T;
         return this._executeFetch(entry, options.queryFn) as Promise<T>;
     }
 
@@ -310,7 +311,7 @@ export class QueryObserver<T = unknown, E = Error> {
             entry.state.isInvalidated ||
             entry.state.status === 'error' ||
             Date.now() - entry.state.dataUpdatedAt >= staleTime;
-        if (stale && !entry.inFlight) {
+        if (stale && !entry.inFlight && this.options.queryFn) {
             await this.client._executeFetch(entry, this.options.queryFn).catch(() => {});
         }
         this.notify();

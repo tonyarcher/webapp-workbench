@@ -1,4 +1,4 @@
-import { QueryClient, QueryObserver } from '@tanstack/query-core';
+import { QueryClient, QueryObserver } from 'query-client';
 import type { LiveLocalGameState } from './game-state';
 import type { LocalGameEventRecord, LocalGameSetup } from './game-types';
 import { createGame, reduceGame } from '../rules/rule-engine';
