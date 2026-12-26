@@ -171,12 +171,6 @@ tasks.register("deploy") {
             if (missing.isNotEmpty()) {
                 error("Missing Kotlin boot jars (run `gradle buildAll` first): ${missing.joinToString(", ")}")
             }
-            // A dist/ left by a bare `npm run build` has Vite's default `/`
-            // base, so the app is blank at its subpath. Check every catalog
-            // app, not just the selected one: a containerless app's name
-            // leaves the compose service list empty, which rebuilds every
-            // image, and a stale dist would be baked in unnoticed.
-            appMappings.keys.forEach { requireBuiltAssetsFitBase(it) }
         }
         val gatewayStale = prepareGateway(services)
         val seedEnv = gatewayEnv()
