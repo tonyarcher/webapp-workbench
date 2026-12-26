@@ -1,4 +1,3 @@
-import type { Virtualizer } from '@tanstack/virtual-core';
 import type { Article, ArticleSort, ListDensity, ListViewType, View } from '../../../packages/core/types';
 import type { MenuAnchor } from '../../feed-menu/feed-menu';
 import type { HighlightHost } from './article-list-render-highlights';
@@ -47,7 +46,6 @@ export interface ArticleListRenderHost extends HighlightHost {
     marking: boolean;
     advancedAnchor: MenuAnchor | null;
     scrollElRef: { value: HTMLDivElement | null };
-    virtualizer: Virtualizer<HTMLDivElement, HTMLDivElement>;
     library: { error: Error | undefined };
     viewTitle(): string;
     scopeLabel(): string;
@@ -71,7 +69,6 @@ export interface ArticleListRenderHost extends HighlightHost {
     onApplyAllViews(): void;
     onMarkBefore(e: Event): Promise<void>;
     onRetryLibrary(): void;
-    onScroll(): void;
     onInterestingStrictness(e: Event): void;
 }
 

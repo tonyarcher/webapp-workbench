@@ -8,8 +8,8 @@ const UPGRADE_WIDTH_RATIO = 0.7;
 /** Start loading this far ahead of the viewport so scroll-ahead cards are
  * already decoded when they arrive: scrolling should reveal pre-loaded
  * content like a newspaper page, not pop placeholders in. The margin covers
- * the mount-all cap (60 card rows ≈ 30k px in article-list-virtualizer.ts),
- * so every mounted card's image loads at open instead of during scroll. */
+ * a whole loaded page, so every card's image loads at open instead of during
+ * scroll. */
 const IMAGE_NEAR_VIEWPORT_MARGIN = '32000px';
 
 type LoadState = 'waiting' | 'loading' | 'loaded' | 'error';
@@ -215,7 +215,6 @@ export class LazyImg extends HTMLElement {
         const img = document.createElement('img');
         img.alt = this.getAttribute('alt') ?? '';
         img.decoding = 'async';
-        img.style.animation = 'none';
         img.src = src;
         this.img = img;
         this.state = 'loaded';

@@ -1,4 +1,3 @@
-import type { Virtualizer } from '@tanstack/virtual-core';
 import type { Article, ArticleSort, Feed, Folder, ListViewType, View } from '../../../packages/core/types';
 import type { LoadState } from './article-list-load-state';
 
@@ -26,8 +25,7 @@ export interface LoadingHost {
     listView: ListViewType;
     cols: number;
     mutedHidden: number;
-    virtualizer: Virtualizer<HTMLDivElement, HTMLDivElement> | undefined;
-    virtualizerCleanup?: () => void;
+    rowExcerpts: Record<string, string | null>;
     scrollElRef: { value: HTMLDivElement | null };
     library: { data?: { feeds: Feed[]; folders: Folder[] } };
     resumeApplied: boolean;

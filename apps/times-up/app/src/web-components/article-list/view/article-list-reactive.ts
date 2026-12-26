@@ -6,7 +6,7 @@ import type { MenuAnchor } from '../../feed-menu/feed-menu';
 import type { ArticleListBase } from '../article-list-base';
 import { initialLoadState } from '../loading/article-list-load-state';
 import { DEFAULT_PAGE_SIZE, DEFAULT_VIEW_SETTINGS } from './article-list-settings';
-import { DEFAULT_CARD_COLS } from './article-list-virtualizer';
+import { DEFAULT_CARD_COLS } from './article-list-layout';
 
 /** Define a reactive accessor on a Lit host without a class field. */
 export function defineReactive<T>(

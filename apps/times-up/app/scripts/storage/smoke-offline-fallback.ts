@@ -62,7 +62,6 @@ function fakeHost(overrides: Record<string, unknown>): LoadingHost {
         listView: 'detailed',
         cols: 1,
         mutedHidden: 0,
-        virtualizer: undefined,
         scrollElRef: { value: null },
         library: {},
         resumeApplied: false,

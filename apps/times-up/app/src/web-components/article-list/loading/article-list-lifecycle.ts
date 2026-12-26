@@ -72,7 +72,6 @@ export function detachHostListeners(host: ListenerHost): void {
 }
 
 export interface TeardownHost extends ListenerHost {
-    virtualizerCleanup?: () => void;
     interestingHideReadFolderId: string | null;
 }
 
@@ -82,7 +81,6 @@ export function teardownHost(host: TeardownHost): void {
     detachHostListeners(host);
     detachScrollBindings(host);
     host.dwell.stop();
-    host.virtualizerCleanup?.();
     if (host.interestingHideReadFolderId) {
         setInterestingHideRead(host.interestingHideReadFolderId, false);
         host.interestingHideReadFolderId = null;

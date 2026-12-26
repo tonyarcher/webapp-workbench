@@ -1,6 +1,5 @@
 import { needScore } from '../../../services/discover/ranking';
 import type { Article, ArticleSort, ListViewType } from '../../../packages/core/types';
-
 export interface ResumeHost {
     items: Article[];
     cursor: number;
@@ -10,7 +9,8 @@ export interface ResumeHost {
     resumeArticleId: string | null;
     deepLinkArticleId: string | null;
     openArticle(article: Article): Promise<void>;
-    virtualizer: { scrollToIndex(index: number, options: { align: 'center' }): void } | null | undefined;
+    scrollElRef?: { value: HTMLDivElement | null };
+    updateComplete?: Promise<boolean>;
 }
 
 export function applyResumeAction(host: ResumeHost): void {
@@ -22,7 +22,16 @@ export function applyResumeAction(host: ResumeHost): void {
     host.resumeApplied = true;
     host.cursor = index;
     const target = host.listView === 'cards' ? Math.floor(index / Math.max(1, host.cols)) : index;
-    host.virtualizer?.scrollToIndex(target, { align: 'center' });
+    // The browser scrolls the real row. applyResumeAction runs before the
+    // newly loaded rows paint, so wait for updateComplete when available.
+    const scrollToRow = (): void => {
+        host.scrollElRef?.value
+            ?.querySelector(`.viewport .row[data-index="${target}"]`)
+            ?.scrollIntoView({ block: 'center' });
+    };
+    if (host.scrollElRef?.value?.querySelector(`.viewport .row[data-index="${target}"]`)) scrollToRow();
+    else if (host.updateComplete) void host.updateComplete.then(scrollToRow);
+    else queueMicrotask(scrollToRow);
     if (host.deepLinkArticleId) {
         const article = host.items[index];
         if (article) void host.openArticle(article);

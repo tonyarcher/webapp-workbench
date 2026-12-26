@@ -2,7 +2,6 @@ import { setInterestingHideRead } from '../../../../services/interests/interesti
 import { invalidateInterestingBatch } from '../../../../services/interests/interesting-counts-refresh';
 import { applyStep, needsLibrary, refreshFeedSetKey } from '../../loading/article-list-loading';
 import { libraryArrived, viewChanged } from '../../loading/article-list-load-state';
-import { markAboveViewport } from '../article-list-selection';
 import { loadViewSettingsFor } from '../../view/article-list-settings';
 import type { Article, View } from '../../../../packages/core/types';
 
@@ -98,10 +97,4 @@ export function handleUpdate(host: any, viewKey: string): void {
         return;
     }
     refreshFeedSetKey(host);
-}
-
-export function onScroll(host: any): void {
-    if (host.markOnScroll) void markAboveViewport(host);
-    // Scrolling does not load more: manual Refresh owns page fetches so the
-    // reader does not flood the API while someone is just reading.
 }

@@ -8,14 +8,13 @@ import {
     refreshViewAction,
     setRefreshingKey as setRefreshingKeyAction,
 } from './article-list-refresh';
-import { reinitVirtualizer, resetList } from './article-list-loading';
+import { resetList } from './article-list-loading';
 import { isIdle } from './article-list-load-state';
 import { handleKeyDown } from '../interaction/article-list-keyboard';
 import { syncScrollBindings as syncScrollBindingsLayout, trackPointerActivity } from '../view/article-list-layout';
 import { onToggleDerankAction } from '../interesting/article-list-star-derank';
 import { readViewSettings } from '../view/article-list-settings';
 import { viewKeyOf, viewRefreshKeyOf } from '../view/article-list-view-scope';
-import { virtualizerOptionsFor } from '../view/article-list-virtualizer';
 import { handleSlideshowUpdated, handleSlideshowWillUpdate } from '../slideshow/article-list-slideshow';
 import type { Feed } from '../../../packages/core/types';
 import { syncHighlightsEnabled, type RowHighlightsHost } from '../render/article-list-row-highlights';
@@ -27,7 +26,6 @@ import {
     onArticleRead as onArticleReadHost,
     onArticleStarred as onArticleStarredHost,
     onRetryLibrary as onRetryLibraryHost,
-    onScroll as onScrollHost,
     syncInterestingCount as syncInterestingCountHost,
 } from '../interaction/article-list-host-handlers';
 
@@ -74,16 +72,11 @@ export abstract class ArticleListLoadingStage extends ArticleListRenderStage {
         }
         prepareArticleTarget(this, changed);
         handleSlideshowWillUpdate(this as never, changed);
-        if (this.virtualizer) {
-            this.virtualizer.setOptions(virtualizerOptionsFor(this as never));
-            this.virtualizer._willUpdate();
-        }
     }
 
     updated(changed: Map<string, unknown>): void {
         if (!this.firstPaintDone) {
             this.firstPaintDone = true;
-            reinitVirtualizer(this as never);
             syncScrollBindingsLayout(this as never);
         }
         handleUpdateHost(this as never, currentViewKeyHost(this as never));
@@ -97,10 +90,6 @@ export abstract class ArticleListLoadingStage extends ArticleListRenderStage {
     onRetryLibrary(): void {
         onRetryLibraryHost();
     }
-
-    onScroll = () => {
-        onScrollHost(this);
-    };
 
     folderFeeds(): Feed[] {
         return folderFeedsHost(this);

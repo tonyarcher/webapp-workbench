@@ -95,8 +95,8 @@ export function rowArticlesFromEvent(
     const row = target?.closest?.('.row') ?? null;
     if (!row || !root?.contains(row)) return [];
     // Card rows carry both data-row (article start, for dwell) and data-index
-    // (virtualizer row index). Prefer data-row so a card row credits every
-    // article it contains, not just the one at the virtualizer index.
+    // (row index). Prefer data-row so a card row credits every article it
+    // contains, not just one card.
     const rowAttr = row.getAttribute('data-row');
     if (rowAttr !== null) {
         const perRow = Math.max(1, cols);

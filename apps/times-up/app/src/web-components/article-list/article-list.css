@@ -386,13 +386,11 @@
 
 .viewport {
     position: relative;
+    height: auto;
 }
 
 .row {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
+    position: relative;
     padding: 10px 16px;
     border-bottom: 1px solid var(--row-border);
     cursor: pointer;

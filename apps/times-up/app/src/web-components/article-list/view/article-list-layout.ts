@@ -1,6 +1,9 @@
-import { CARD_MIN_WIDTH } from './article-list-virtualizer';
 import type { DwellTracker } from './article-list-dwell';
 import type { Article } from '../../../packages/core/types';
+
+export const CARD_MIN_WIDTH = 240;
+export const CARD_HEIGHT = 470;
+export const DEFAULT_CARD_COLS = 3;
 
 /**
  * Scroll-container layout: the column count for cards and the pointer/resize

@@ -1,15 +1,14 @@
-import { Virtualizer } from '@tanstack/virtual-core';
 import { fetchLibrary, libraryKey, markLibraryStructureChanged, queryClient } from '../../../packages/data/query';
 import { remapIndexById } from '../../../packages/util/list-order';
 import { dedupArticles } from '../../../services/feeds/article-dedup';
 import { rankArticlesByHot } from '../../../services/filters/keyword-ranking';
 import { partitionPriorityArticles } from '../../../services/reading/priority-inbox';
 import { activeSnoozedIds, loadSnoozed } from '../../../services/reading/snooze';
+import { cachedArticleExcerpt, loadArticleExcerpt } from '../../../services/filters/excerpts';
 import { clearSelectionAction } from '../interaction/article-list-selection';
 import { applyResumeAction, insertArticleForReveal } from '../interaction/article-list-targets';
 import { interestingActiveFor, loadInterestingBatchAction } from '../interesting/article-list-interesting';
 import { folderFeedsOf } from '../view/article-list-view-scope';
-import { virtualizerOptionsFor } from '../view/article-list-virtualizer';
 import { beginReset, type LoadStep, loadSettled, pageRequested } from './article-list-load-state';
 import type { LoadingHost } from './article-list-loading-host';
 import { loadLocalFallback } from './article-list-offline';
@@ -52,14 +51,6 @@ export function clearList(host: LoadingHost): void {
     host.lastFeedSetKey = feedSetKey(host);
     const el = host.scrollElRef.value;
     if (el) el.scrollTop = 0;
-    reinitVirtualizer(host);
-}
-
-export function reinitVirtualizer(host: LoadingHost): void {
-    host.virtualizerCleanup?.();
-    host.virtualizer = new Virtualizer(virtualizerOptionsFor(host as never));
-    host.virtualizer._willUpdate();
-    host.virtualizerCleanup = host.virtualizer._didMount();
 }
 
 /**
@@ -72,6 +63,7 @@ export function reinitVirtualizer(host: LoadingHost): void {
 export async function runLoad(host: LoadingHost, gen: number): Promise<void> {
     try {
         await loadPageSource(host, gen);
+        await prefetchPageExcerpts(host);
         applyLoadedItems(host);
     } catch (err) {
         console.error('article page load failed', err);
@@ -85,6 +77,29 @@ export async function runLoad(host: LoadingHost, gen: number): Promise<void> {
         host.loadState = step.state;
         if (step.start !== null) void runLoad(host, step.start);
     }
+}
+
+/** Load card text for the whole page before the first paint. Cards never
+ * patch excerpt text on scroll: the list is rendered once, then left alone
+ * until an explicit action changes it. */
+async function prefetchPageExcerpts(host: LoadingHost): Promise<void> {
+    const missing: string[] = [];
+    const seen = new Set<string>();
+    const updates: Record<string, string | null> = {};
+    for (const article of host.items) {
+        if (seen.has(article.id)) continue;
+        seen.add(article.id);
+        const cached = cachedArticleExcerpt(article.id);
+        if (cached === undefined) missing.push(article.id);
+        else updates[article.id] = cached;
+    }
+    if (missing.length) {
+        const texts = await Promise.all(missing.map((id) => loadArticleExcerpt(id)));
+        missing.forEach((id, i) => {
+            updates[id] = texts[i] ?? null;
+        });
+    }
+    if (Object.keys(updates).length) host.rowExcerpts = { ...host.rowExcerpts, ...updates };
 }
 
 function applyLoadedItems(host: LoadingHost): void {

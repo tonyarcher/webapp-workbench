@@ -141,7 +141,6 @@ assert(
         ({ id, published: 2, hot: 2 }) as Parameters<typeof applyResumeAction>[0]['items'][number];
     const items = [article('a1'), article('a2'), article('a3'), article('a4')];
     const opened: string[] = [];
-    const scrolled: number[] = [];
     const host = {
         items,
         cursor: -1,
@@ -153,12 +152,9 @@ assert(
         openArticle: async (a: (typeof items)[number]) => {
             opened.push(a.id);
         },
-        virtualizer: {
-            scrollToIndex: (index: number) => scrolled.push(index),
-        },
     };
     applyResumeAction(host);
-    assert(host.cursor === 1 && scrolled[0] === 1, 'a deep link scrolls to its row');
+    assert(host.cursor === 1, 'a deep link selects its row');
     assert(opened[0] === 'a2' && host.resumeApplied, 'a deep link opens its article once');
 
     const resumed = { ...host, resumeApplied: false, deepLinkArticleId: null, resumeArticleId: 'a3' };
@@ -171,7 +167,7 @@ assert(
 
     const cards = { ...host, resumeApplied: false, listView: 'cards' as const, deepLinkArticleId: 'a4' };
     applyResumeAction(cards);
-    assert(scrolled.at(-1) === 1, 'card deep links scroll to the card row');
+    assert(cards.items[cards.cursor]?.id === 'a4' && cards.resumeApplied, 'card deep links select their row');
 
     const older = { ...article('a0'), published: 0, hot: 0 };
     const revealed = insertArticleForReveal([items[1]!, older], items[0]!, 'newest');

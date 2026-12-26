@@ -1,4 +1,3 @@
-import type { Virtualizer } from '@tanstack/virtual-core';
 import { interestingWordMapOf } from '../../interesting/article-list-interesting';
 import { groupIsUnread } from '../../../../services/feeds/article-dedup';
 import { append, el } from '../../interaction/article-list-dom';
@@ -7,8 +6,6 @@ import { renderCardRow, renderHeadlineRow, renderRow } from '../article-list-ren
 import { keywordPreferenceScoreMap } from '../../../keyword-pill/keyword-pill';
 import { actionButton } from './article-list-chrome-toolbar';
 import type { Article } from '../../../../packages/core/types';
-
-type VirtualItems = ReturnType<Virtualizer<HTMLDivElement, HTMLDivElement>['getVirtualItems']>;
 
 type SignedRow = HTMLElement & { rowSignature?: string };
 
@@ -76,110 +73,103 @@ function rowSignature(
     return `${prefix}\u0001${parts.join('\u0001')}`;
 }
 
-/** Update excerpt text inside a reused row, at the position each row shape
- * renders it: cards ahead of .meta in .grid-card-body; detailed/medium after
- * .summary in .detail-text (before duplicates/highlights); headline after
- * .row-top in the row itself (before highlights). */
-function patchExcerpts(row: HTMLElement, host: ArticleListRenderHost, articles: Article[]): void {
-    for (const article of articles) {
-        const card = row.querySelector(`[data-article-id="${CSS.escape(article.id)}"]`);
-        if (!card) continue;
-        const text = host.rowExcerpt(article.id);
-        const sibling = card.nextElementSibling;
-        const existing =
-            card.querySelector('.row-excerpt') ?? (sibling?.classList.contains('row-excerpt') ? sibling : null);
-        if (!text) {
-            existing?.remove();
-            continue;
-        }
-        if (existing) {
-            if (existing.textContent !== text) existing.textContent = text;
-            continue;
-        }
-        const excerpt = el('div', 'row-excerpt', text);
-        const gridBody = card.querySelector('.grid-card-body');
-        const detailText = card.querySelector('.detail-text');
-        if (gridBody) {
-            const meta = gridBody.querySelector(':scope .meta');
-            if (meta) gridBody.insertBefore(excerpt, meta);
-            else gridBody.appendChild(excerpt);
-        } else if (detailText) {
-            const anchor =
-                detailText.querySelector(':scope .dup-members') ?? detailText.querySelector(':scope .row-highlights');
-            if (anchor) detailText.insertBefore(excerpt, anchor);
-            else detailText.appendChild(excerpt);
-        } else {
-            const parent = card.parentElement;
-            if (!parent) continue;
-            const anchor = parent.querySelector(':scope .row-highlights');
-            parent.insertBefore(excerpt, anchor ?? card.nextSibling);
-        }
-    }
-}
-
 /** Rows mounted by the previous paint, keyed by virtual index. A paint whose
  * rows carry the same signature reuses the DOM node: rebuilding a card also
  * rebuilds its lazy-img, so the image flashed its placeholder and repainted
  * clipped/stretched for a frame on every scroll-driven paint. */
-function reusableRows(scrollEl: HTMLDivElement): Map<number, SignedRow> {
+function reusableRows(viewport: HTMLElement): Map<number, SignedRow> {
     const rows = new Map<number, SignedRow>();
-    for (const node of scrollEl.querySelectorAll<SignedRow>('.viewport .row[data-index]')) {
+    for (const node of viewport.querySelectorAll<SignedRow>('.row[data-index]')) {
         const index = Number(node.dataset['index']);
         if (Number.isInteger(index)) rows.set(index, node);
     }
     return rows;
 }
 
-export function renderScroll(
-    host: ArticleListRenderHost,
-    virtualItems: VirtualItems,
-    showFeed: boolean,
-    scrollEl: HTMLDivElement,
-): void {
-    scrollEl.style.setProperty('--cols', String(host.cols));
-    scrollEl.dataset['density'] = host.density;
-    const viewport = el('div', 'viewport');
-    viewport.style.height = `${host.virtualizer?.getTotalSize() ?? 0}px`;
-    append(viewport, ...renderVirtualRows(host, virtualItems, showFeed, reusableRows(scrollEl)));
-    scrollEl.replaceChildren(viewport, ...renderScrollFooter(host).filter((n): n is Node => n !== null));
+/** Reuse the stable viewport so rows keep their DOM identity across paints.
+ * Replacing the scroll container's children disconnected every lazy-img and
+ * reconnected it, which flashed every image on each repaint. */
+function ensureViewport(scrollEl: HTMLDivElement): HTMLDivElement {
+    const existing = scrollEl.querySelector<HTMLDivElement>(':scope > .viewport');
+    if (existing) return existing;
+    const viewport = document.createElement('div') as HTMLDivElement;
+    viewport.className = 'viewport';
+    scrollEl.insertBefore(viewport, scrollEl.firstChild);
+    return viewport;
 }
 
-function renderVirtualRows(
+function reconcileRows(viewport: HTMLElement, rows: Array<Node | null>): void {
+    const wanted = rows.filter((node): node is HTMLElement => node instanceof HTMLElement);
+    let current = viewport.firstElementChild as HTMLElement | null;
+    for (const row of wanted) {
+        if (current === row) {
+            current = current.nextElementSibling as HTMLElement | null;
+            continue;
+        }
+        viewport.insertBefore(row, current);
+    }
+    while (current) {
+        const next = current.nextElementSibling as HTMLElement | null;
+        current.remove();
+        current = next;
+    }
+}
+
+function replaceFooter(scrollEl: HTMLDivElement, viewport: HTMLElement, footer: Node[]): void {
+    let node = viewport.nextSibling;
+    while (node) {
+        const next = node.nextSibling;
+        node.remove();
+        node = next;
+    }
+    for (const item of footer) scrollEl.appendChild(item);
+}
+
+export function renderScroll(host: ArticleListRenderHost, showFeed: boolean, scrollEl: HTMLDivElement): void {
+    scrollEl.style.setProperty('--cols', String(host.cols));
+    scrollEl.dataset['density'] = host.density;
+    const viewport = ensureViewport(scrollEl);
+    const rows = renderAllRows(host, showFeed, reusableRows(viewport));
+    reconcileRows(viewport, rows);
+    replaceFooter(
+        scrollEl,
+        viewport,
+        renderScrollFooter(host).filter((n): n is Node => n !== null),
+    );
+}
+
+function renderAllRows(
     host: ArticleListRenderHost,
-    virtualItems: VirtualItems,
     showFeed: boolean,
     reusable: Map<number, SignedRow>,
 ): Array<Node | null> {
     const prefsKey = keywordPrefsKey();
-    if (host.listView === 'cards')
-        return virtualItems.map((vi) => renderCardVirtualRow(host, vi, showFeed, reusable, prefsKey));
-    return virtualItems.map((vi) => renderListVirtualRow(host, vi, showFeed, reusable, prefsKey));
+    if (host.listView === 'cards') {
+        const rowCount = Math.ceil(host.items.length / Math.max(1, host.cols));
+        return Array.from({ length: rowCount }, (_, index) =>
+            renderCardRowNode(host, index, showFeed, reusable, prefsKey),
+        );
+    }
+    return host.items.map((_article, index) => renderListRowNode(host, index, showFeed, reusable, prefsKey));
 }
 
-function renderCardVirtualRow(
+function renderCardRowNode(
     host: ArticleListRenderHost,
-    vi: { index: number; start: number },
+    index: number,
     showFeed: boolean,
     reusable: Map<number, SignedRow>,
     prefsKey: string,
 ): HTMLElement | null {
-    const start = vi.index * host.cols;
+    const start = index * host.cols;
     const rowItems = host.items.slice(start, start + host.cols);
     if (!rowItems.length) return null;
     const signature = rowSignature(host, rowItems, start, showFeed, prefsKey);
-    const mounted = reusable.get(vi.index);
-    if (mounted && mounted.rowSignature === signature) {
-        mounted.style.transform = `translateY(${vi.start}px)`;
-        patchExcerpts(mounted, host, rowItems);
-        return mounted;
-    }
+    const mounted = reusable.get(index);
+    if (mounted && mounted.rowSignature === signature) return mounted;
     const row = el('div', 'row cards') as SignedRow;
     row.rowSignature = signature;
-    row.setAttribute('data-row', String(vi.index));
-    // The virtualizer measures rows by data-index; without it every card row
-    // falls back to the estimate and taller cards overlap the next row.
-    row.setAttribute('data-index', String(vi.index));
-    row.style.transform = `translateY(${vi.start}px)`;
+    row.setAttribute('data-row', String(index));
+    row.setAttribute('data-index', String(index));
     for (let c = 0; c < rowItems.length; c += 1) {
         const article = rowItems[c];
         if (article) row.appendChild(renderCardRow(host, article, showFeed, start + c));
@@ -187,40 +177,35 @@ function renderCardVirtualRow(
     return row;
 }
 
-function renderListVirtualRow(
+function renderListRowNode(
     host: ArticleListRenderHost,
-    vi: { index: number; start: number },
+    index: number,
     showFeed: boolean,
     reusable: Map<number, SignedRow>,
     prefsKey: string,
 ): HTMLElement | null {
-    const article = host.items[vi.index];
+    const article = host.items[index];
     if (!article) return null;
-    const signature = rowSignature(host, [article], vi.index, showFeed, prefsKey);
-    const mounted = reusable.get(vi.index);
-    if (mounted && mounted.rowSignature === signature) {
-        mounted.style.transform = `translateY(${vi.start}px)`;
-        patchExcerpts(mounted, host, [article]);
-        return mounted;
-    }
+    const signature = rowSignature(host, [article], index, showFeed, prefsKey);
+    const mounted = reusable.get(index);
+    if (mounted && mounted.rowSignature === signature) return mounted;
     const picked = host.selectedIds.includes(article.id);
     // pointer-only: the row body opens the article on pointer; keyboard users open it
     // with the title button. Shift+click selects a range.
     const row = el(
         'div',
         `row ${host.listView === 'headline' ? 'headline' : ''} ${article.read ? 'read' : ''} ${
-            vi.index === host.cursor ? 'selected' : ''
+            index === host.cursor ? 'selected' : ''
         } ${picked ? 'picked' : ''}`,
     ) as SignedRow;
     row.rowSignature = signature;
-    row.setAttribute('data-index', String(vi.index));
+    row.setAttribute('data-index', String(index));
     row.dataset['articleId'] = article.id;
-    row.style.transform = `translateY(${vi.start}px)`;
-    row.addEventListener('click', (e: MouseEvent) => host.onRowClick(e, vi.index));
+    row.addEventListener('click', (e: MouseEvent) => host.onRowClick(e, index));
     const content =
         host.listView === 'headline'
-            ? renderHeadlineRow(host, article, showFeed, vi.index)
-            : renderRow(host, article, showFeed, vi.index);
+            ? renderHeadlineRow(host, article, showFeed, index)
+            : renderRow(host, article, showFeed, index);
     append(row, content);
     return row;
 }

@@ -2,8 +2,8 @@ import { bulkStar, markShownRead, noteDerank, saveForLater, unsaveForLater } fro
 import { toastInfo } from '../../../services/platform/toast';
 import type { Article } from '../../../packages/core/types';
 
-/** Selection, bulk actions, and mark-on-scroll. The element keeps the
- * reactive `selectedIds`; everything here mutates an explicit host. */
+/** Selection and bulk actions. The element keeps the reactive
+ * `selectedIds`; everything here mutates an explicit host. */
 
 /** Ids of unread articles above `firstIndex`: what mark-on-scroll claims. */
 export function unreadIdsBefore(items: Article[], firstIndex: number): string[] {
@@ -15,44 +15,6 @@ export function unreadIdsBefore(items: Article[], firstIndex: number): string[] 
         }
     }
     return ids;
-}
-
-interface MarkAboveHost {
-    items: Article[];
-    lastAutoMark: number;
-    markOnScroll: boolean;
-    markAboveInFlight?: boolean;
-    listView: string;
-    cols: number;
-    virtualizer?: { getVirtualItems(): Array<{ index: number }> } | null;
-}
-
-/** First visible row index, cards-aware (rows hold `cols` articles). */
-export function firstVisibleIndex(host: MarkAboveHost): number {
-    const first = host.virtualizer?.getVirtualItems()[0]?.index;
-    if (first === undefined) return 0;
-    return host.listView === 'cards' ? first * Math.max(1, host.cols) : first;
-}
-
-/** Mark-on-scroll: everything scrolled past counts as read. One write in
- * flight at a time: scroll events keep arriving during the API call, and each
- * used to start an overlapping call plus one repaint per claimed row, which
- * rebuilt every card (images included) under the reader. After a flight
- * lands, claim whatever the viewport passed in the meantime, once. */
-export async function markAboveViewport(host: MarkAboveHost): Promise<void> {
-    if (!host.markOnScroll || host.markAboveInFlight) return;
-    host.markAboveInFlight = true;
-    try {
-        for (;;) {
-            const first = firstVisibleIndex(host);
-            if (first <= host.lastAutoMark) break;
-            const before = host.lastAutoMark;
-            host.lastAutoMark = await markAboveAction(host, first);
-            if (host.lastAutoMark === before) break;
-        }
-    } finally {
-        host.markAboveInFlight = false;
-    }
 }
 
 /** One batched read event per write, so listeners patch and repaint once

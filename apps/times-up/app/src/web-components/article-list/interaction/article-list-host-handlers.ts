@@ -3,7 +3,6 @@ export {
     handleUpdate,
     onArticleRead,
     onArticleStarred,
-    onScroll,
     syncInterestingCount,
 } from './handlers/article-list-handlers-updates';
 export {

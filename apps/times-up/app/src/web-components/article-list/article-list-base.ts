@@ -1,4 +1,3 @@
-import { Virtualizer } from '@tanstack/virtual-core';
 import {
     QueryController,
     fetchLibrary,
@@ -13,7 +12,6 @@ import { anchor, paint as paintRegions, type Regions } from './view/article-list
 import { ensureKeywordPillStyles } from '../keyword-pill/keyword-pill';
 import { refreshSavedArticles } from './slideshow/article-list-slideshow';
 import type { Article, ArticleSort, Feed, Folder, ListDensity, ListViewType, View } from '../../packages/core/types';
-import { createRowExcerptObserver, observeVisibleRows } from './render/article-list-row-excerpts';
 import type { MenuAnchor } from '../feed-menu/feed-menu';
 import type { RowHighlight } from '../../packages/core/types';
 import { mountFeedFoldersMenu } from './view/article-list-feed-folders';
@@ -53,8 +51,6 @@ export abstract class ArticleListBase extends HTMLElement implements ReactiveCon
     /** Articles hidden by mute filters in the current loaded batch/page. */
     declare mutedHidden: number;
     declare rowExcerpts: Record<string, string | null>;
-    rowExcerptPending = new Set<string>();
-    excerptObserver: IntersectionObserver | null = null;
     declare highlightsOn: boolean;
     declare rowHighlights: {
         open: Record<string, boolean>;
@@ -71,8 +67,6 @@ export abstract class ArticleListBase extends HTMLElement implements ReactiveCon
     slideshowSuppressRead = new Set<string>();
 
     scrollElRef: { value: HTMLDivElement | null } = { value: null };
-    virtualizer!: Virtualizer<HTMLDivElement, HTMLDivElement>;
-    virtualizerCleanup?: () => void;
     cursors = new Map<string, string | undefined>();
     searchScope = 'all';
     feedHasMore = new Map<string, boolean>();
@@ -175,20 +169,16 @@ export abstract class ArticleListBase extends HTMLElement implements ReactiveCon
         for (const controller of this.controllers) controller.hostConnected?.();
         attachHostListeners(this as never);
         void refreshSavedArticles(this as never);
-        if (!this.excerptObserver) this.excerptObserver = createRowExcerptObserver(this, this.scrollEl);
         this.requestUpdate();
     }
 
     disconnectedCallback(): void {
         for (const controller of this.controllers) controller.hostDisconnected?.();
-        this.excerptObserver?.disconnect();
-        this.excerptObserver = null;
         teardownHost(this as never);
     }
 
     private paint(): void {
         paintRegions(this as never);
-        observeVisibleRows(this.excerptObserver, this.scrollEl);
     }
 
     protected abstract willUpdate(changed: Map<string, unknown>): void;

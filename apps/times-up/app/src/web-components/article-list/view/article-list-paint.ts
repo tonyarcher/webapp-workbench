@@ -1,4 +1,3 @@
-import type { Virtualizer } from '@tanstack/virtual-core';
 import type { ListViewType, View } from '../../../packages/core/types';
 import {
     renderAdvancedMenu,
@@ -29,7 +28,6 @@ export interface PaintHost {
     scrollEl: HTMLDivElement;
     listView: ListViewType;
     view: View;
-    virtualizer: Virtualizer<HTMLDivElement, HTMLDivElement>;
 }
 
 /** Trailing comment anchor for a render region, kept in the shadow root. */
@@ -70,11 +68,5 @@ export function paint(host: PaintHost): void {
     mountRegion(host, slideshow, null);
     mountRegion(host, loadError, renderLoadError(renderHost));
     host.scrollEl.style.display = '';
-    const virtualItems = host.virtualizer?.getVirtualItems() ?? [];
-    renderScroll(renderHost, virtualItems, host.view.kind !== 'feed', host.scrollEl);
-    // Virtual rows are freshly built each paint. Re-measure them once they
-    // are in the scroll container, as the old ref directive did.
-    for (const row of host.scrollEl.querySelectorAll<HTMLElement>('.viewport .row')) {
-        host.virtualizer?.measureElement(row as HTMLDivElement);
-    }
+    renderScroll(renderHost, host.view.kind !== 'feed', host.scrollEl);
 }

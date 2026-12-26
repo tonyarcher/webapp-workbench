@@ -24,7 +24,6 @@ describe('article-list density', () => {
     it('marks the scroll container with the active density', () => {
         const host = {
             cols: 3,
-            virtualizer: { getTotalSize: () => 0 },
             listView: 'detailed',
             density: 'comfortable',
             items: [],
@@ -39,7 +38,7 @@ describe('article-list density', () => {
             library: { error: undefined },
         };
         const scrollEl = document.createElement('div');
-        renderScroll(host as unknown as ArticleListRenderHost, [], true, scrollEl);
+        renderScroll(host as unknown as ArticleListRenderHost, true, scrollEl);
         expect(scrollEl.dataset['density']).to.equal('comfortable');
     });
 });

@@ -10,11 +10,6 @@ export { INTERESTING_BATCH } from './interesting/article-list-interesting';
 /** Vanilla custom element; behavior lives in typed `article-list-*` host modules. */
 export class ArticleList extends ArticleListInteractionStage {
     static styles = { cssText: styles + scrollArrowStyles };
-
-    constructor() {
-        super();
-        this.scrollEl.addEventListener('scroll', this.onScroll);
-    }
 }
 
 declare global {
