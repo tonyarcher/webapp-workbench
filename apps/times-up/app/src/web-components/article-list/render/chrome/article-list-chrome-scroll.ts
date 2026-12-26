@@ -37,11 +37,12 @@ function articleSignature(
     showFeed: boolean,
     prefsKey: string,
 ): string {
-    // Excerpt text is deliberately absent: it arrives asynchronously while
-    // scrolling, and including it rebuilt the whole row (images included) the
-    // moment it landed. Reused rows patch excerpt text in place instead.
+    // Excerpt text is prefetched with the page and can land just after the
+    // first paint; include it so rows pick up the text in one rebuild. Once
+    // cached it never changes during scroll.
     const parts = [
         String(articleToken(article)),
+        host.rowExcerpt(article.id) ?? '',
         host.savedArticleIds.has(article.id) ? 'saved' : '',
         host.selectedIds.includes(article.id) ? 'picked' : '',
         host.cursor === index ? 'cursor' : '',

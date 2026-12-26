@@ -151,6 +151,22 @@ describe('article-list static list render', () => {
         expect(host.items).to.equal(before);
     });
 
+    it('rebuilds only the article row when its prefetched excerpt arrives', () => {
+        const items = [article('a1'), article('a2'), article('a3'), article('a4')];
+        const { host, el } = mount(items);
+
+        renderScroll(host, false, el);
+        const [firstRow0, firstRow1] = rowsOf(el);
+
+        host.rowExcerpt = (id: string) => (id === 'a1' ? 'Prefetched text' : null);
+        renderScroll(host, false, el);
+        const [secondRow0, secondRow1] = rowsOf(el);
+
+        expect(secondRow0).to.not.equal(firstRow0);
+        expect(secondRow0?.querySelector('.row-excerpt')?.textContent).to.equal('Prefetched text');
+        expect(secondRow1).to.equal(firstRow1);
+    });
+
     it('does not reuse a row across a view switch', () => {
         const { host, el } = mount([article('a1')]);
         host.cols = 1;
