@@ -116,11 +116,9 @@ internal fun httpGetDeploy(url: String, insecure: Boolean): String? = try {
 }
 
 private fun Project.findDist(appId: String): java.io.File? {
-    val candidates = listOf(
-        file("apps/$appId/dist"),
-        file("apps/$appId/app/dist"),
-    )
-    return candidates.firstOrNull { java.io.File(it, "index.html").isFile }
+    val distDir = staticDistDir(appId) ?: return null
+    val dir = file(distDir)
+    return dir.takeIf { java.io.File(it, "index.html").isFile }
 }
 
 private fun Project.readDeployDotenv(): Map<String, String> {
