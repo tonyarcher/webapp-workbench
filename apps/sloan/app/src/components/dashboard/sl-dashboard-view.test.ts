@@ -104,7 +104,7 @@ describe('sl-dashboard-view', () => {
 
     it('shows a single error when any of the three fetches fails', async () => {
         const priorDefaults = getQueryClient().getDefaultOptions();
-        getQueryClient().setDefaultOptions({ queries: { retry: false } });
+        getQueryClient().setDefaultOptions({ queries: { retry: 0 } });
         try {
             vi.stubGlobal(
                 'fetch',

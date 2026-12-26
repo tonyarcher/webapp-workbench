@@ -100,7 +100,7 @@ describe('sl-portfolio-view', () => {
 
     it('shows load errors', async () => {
         const priorDefaults = getQueryClient().getDefaultOptions();
-        getQueryClient().setDefaultOptions({ queries: { retry: false } });
+        getQueryClient().setDefaultOptions({ queries: { retry: 0 } });
         try {
             vi.stubGlobal(
                 'fetch',

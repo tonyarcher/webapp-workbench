@@ -100,7 +100,7 @@ describe('sl-settings-view', () => {
 
     it('keeps the success message when the post-save refresh fails', async () => {
         const priorDefaults = getQueryClient().getDefaultOptions();
-        getQueryClient().setDefaultOptions({ queries: { retry: false } });
+        getQueryClient().setDefaultOptions({ queries: { retry: 0 } });
         try {
             let gets = 0;
             vi.stubGlobal(
@@ -130,7 +130,7 @@ describe('sl-settings-view', () => {
 
     it('shows the message when the config cannot be loaded', async () => {
         const priorDefaults = getQueryClient().getDefaultOptions();
-        getQueryClient().setDefaultOptions({ queries: { retry: false } });
+        getQueryClient().setDefaultOptions({ queries: { retry: 0 } });
         try {
             vi.stubGlobal(
                 'fetch',
@@ -149,7 +149,7 @@ describe('sl-settings-view', () => {
 
     it('stringifies a load rejection that is not an Error', async () => {
         const priorDefaults = getQueryClient().getDefaultOptions();
-        getQueryClient().setDefaultOptions({ queries: { retry: false } });
+        getQueryClient().setDefaultOptions({ queries: { retry: 0 } });
         try {
             vi.stubGlobal(
                 'fetch',
@@ -170,7 +170,7 @@ describe('sl-settings-view', () => {
 
     it('keeps a save failure visible and unlocks the form', async () => {
         const priorDefaults = getQueryClient().getDefaultOptions();
-        getQueryClient().setDefaultOptions({ queries: { retry: false } });
+        getQueryClient().setDefaultOptions({ queries: { retry: 0 } });
         try {
             vi.stubGlobal(
                 'fetch',
@@ -201,7 +201,7 @@ describe('sl-settings-view', () => {
 
     it('ignores a submit that arrives while a save is running', async () => {
         const priorDefaults = getQueryClient().getDefaultOptions();
-        getQueryClient().setDefaultOptions({ queries: { retry: false } });
+        getQueryClient().setDefaultOptions({ queries: { retry: 0 } });
         try {
             let puts = 0;
             let releasePut: (() => void) | undefined;

@@ -207,7 +207,7 @@ describe('sl-trade-view', () => {
     it('drops the stale quote when the selection changes', async () => {
         const msft = { ...RESULT, symbol: 'MSFT', name: 'Microsoft Corp.' };
         const priorDefaults = getQueryClient().getDefaultOptions();
-        getQueryClient().setDefaultOptions({ queries: { retry: false } });
+        getQueryClient().setDefaultOptions({ queries: { retry: 0 } });
         vi.stubGlobal(
             'fetch',
             vi.fn(async (url: string) => {
@@ -353,7 +353,7 @@ describe('sl-trade-view', () => {
 
     it('does not show a search error for a query that has moved on', async () => {
         const priorDefaults = getQueryClient().getDefaultOptions();
-        getQueryClient().setDefaultOptions({ queries: { retry: false } });
+        getQueryClient().setDefaultOptions({ queries: { retry: 0 } });
         try {
             let releaseApp: (() => void) | undefined;
             const appGate = new Promise<void>((resolve) => {
@@ -462,7 +462,7 @@ describe('sl-trade-view', () => {
 
     it('keeps a rejected order visible and unlocks the form', async () => {
         const priorDefaults = getQueryClient().getDefaultOptions();
-        getQueryClient().setDefaultOptions({ queries: { retry: false } });
+        getQueryClient().setDefaultOptions({ queries: { retry: 0 } });
         try {
             vi.stubGlobal(
                 'fetch',
