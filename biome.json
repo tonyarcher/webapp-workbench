@@ -4,6 +4,7 @@
         "ignoreUnknown": true,
         "includes": [
             "**",
+            "!**/.*",
             "!**/node_modules/**",
             "!**/dist/**",
             "!**/dist-server/**",
@@ -19,6 +20,10 @@
             "!deploy/grafana/provisioning/dashboards/**",
             "!**/.gradle/**",
             "!**/.kotlin/**",
+            "!**/build/**",
+            "!**/.openidea/**",
+            "!**/test-results/**",
+            "!**/playwright-report/**",
             "!**/smoke-mutations.ts"
         ]
     },

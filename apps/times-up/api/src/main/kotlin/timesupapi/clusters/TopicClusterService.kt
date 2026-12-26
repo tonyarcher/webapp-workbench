@@ -1,5 +1,6 @@
 package timesupapi.clusters
 
+import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 
@@ -10,8 +11,9 @@ class TopicClusterService(
     private val members: TopicClusterMemberRepo,
     private val aliases: TopicClusterAliasRepo,
 ) {
-    fun top(limit: Int): List<TopicClusterEntity> =
-        clusters.findAll(Sort.by(Sort.Direction.DESC, "growthRate")).take(limit)
+    fun top(limit: Int): List<TopicClusterEntity> = clusters.findAll(
+        PageRequest.of(0, limit.coerceIn(1, MAX_TOP_CLUSTERS), Sort.by(Sort.Direction.DESC, "growthRate")),
+    ).content
 
     fun forArticle(articleId: String): TopicClusterEntity? =
         members.findCurrentByArticleId(articleId).firstOrNull()?.let { clusters.findById(it.clusterId).orElse(null) }
@@ -29,5 +31,6 @@ class TopicClusterService(
 
     private companion object {
         const val MAX_ALIAS_HOPS = 10
+        const val MAX_TOP_CLUSTERS = 100
     }
 }

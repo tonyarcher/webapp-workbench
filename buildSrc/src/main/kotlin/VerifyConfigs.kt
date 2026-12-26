@@ -186,8 +186,11 @@ internal fun kotlinSystemOutViolations(
     }
     return violations.sortedBy { it.first }
 }
-private val INT_LIMIT_PARAM: Regex = Regex("\\blimit:\\s*Int\\??")
+private val INT_LIMIT_PARAM: Regex =
+    Regex("\\b(?:limit|days|hours|page|count|size|sinceHours|perFeedCap):\\s*(?:Int|Long)\\??")
 private val QUERY_INTERPOLATION: Regex = Regex("@Query\\(\\s*\"[^\"]*\\\$")
+private val LARGE_FIRST_PAGE: Regex = Regex("PageRequest\\.of\\(\\s*0\\s*,\\s*([0-9_]+)\\)")
+private const val MAX_FIRST_PAGE_SIZE = 5_000
 
 /** Kotlin API controllers with an Int limit must declare Jakarta validation on
  * every occurrence, and @Query strings must not interpolate values. */
@@ -201,16 +204,28 @@ internal fun apiLimitGuardViolations(root: java.io.File, files: List<java.io.Fil
         if ("@Query(" in text && QUERY_INTERPOLATION.containsMatchIn(text)) {
             violations.add("$relative: @Query interpolates values; use :named parameters")
         }
+        for (match in LARGE_FIRST_PAGE.findAll(text)) {
+            val size = match.groupValues[1]!!.replace("_", "").toIntOrNull() ?: continue
+            if (size >
+                MAX_FIRST_PAGE_SIZE
+            ) {
+                violations.add("$relative: PageRequest first page $size > $MAX_FIRST_PAGE_SIZE")
+            }
+        }
         if (!relative.contains("/api/src/main/kotlin/") || !relative.endsWith("Controller.kt")) continue
         val lines = text.lines()
-        if (lines.any { INT_LIMIT_PARAM.containsMatchIn(it) }) {
-            if ("@Validated" !in text) violations.add("$relative: Int limit controller needs @Validated")
-            lines.forEachIndexed { index, line ->
-                if (!INT_LIMIT_PARAM.containsMatchIn(line)) return@forEachIndexed
-                val isParam = "@RequestParam" in line || (index > 0 && "@RequestParam" in lines[index - 1])
-                if (!isParam) return@forEachIndexed
-                val annotated = "@Max(" in line || (index > 0 && "@Max(" in lines[index - 1])
-                if (!annotated) violations.add(relative + ":" + (index + 1) + ": Int limit needs @Max")
+        val annotatedParams = lines.mapIndexed { index, line ->
+            val isParam = "@RequestParam" in line || (index > 0 && "@RequestParam" in lines[index - 1])
+            if (!isParam || !INT_LIMIT_PARAM.containsMatchIn(line)) null else index
+        }.filterNotNull()
+        if (annotatedParams.isNotEmpty()) {
+            if ("@Validated" !in text) violations.add("$relative: numeric request param controller needs @Validated")
+            for (index in annotatedParams) {
+                val line = lines[index]!!
+                val annotated = listOf("@Max(", "@Min(", "@Positive", "@Pattern").any { marker ->
+                    marker in line || (index > 0 && marker in lines[index - 1])
+                }
+                if (!annotated) violations.add(relative + ":" + (index + 1) + ": numeric request param needs @Min/@Max")
             }
         }
     }

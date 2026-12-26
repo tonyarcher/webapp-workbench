@@ -22,7 +22,7 @@ class FakeSampleStore : SampleStore {
     override fun listSamples(userId: UUID, metric: String?, from: Long, to: Long, limit: Int): List<StoredSample> =
         visibleList(rows.values, userId, metric, from, to, limit)
 
-    override fun seriesRows(userId: UUID, metric: String, from: Long, to: Long): List<SeriesPoint> =
+    override fun seriesRows(userId: UUID, metric: String, from: Long, to: Long, limit: Int): List<SeriesPoint> =
         visibleSeries(rows.values, userId, metric, from, to)
 
     override fun rollups(userId: UUID): List<RollupRow> =

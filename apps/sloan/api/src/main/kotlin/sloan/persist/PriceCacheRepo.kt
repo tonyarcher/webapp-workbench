@@ -1,5 +1,6 @@
 package sloan.persist
 
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 
 interface PriceCacheRepo : JpaRepository<PriceCacheEntity, PriceCacheId> {
@@ -8,5 +9,6 @@ interface PriceCacheRepo : JpaRepository<PriceCacheEntity, PriceCacheId> {
         interval: String,
         from: Long,
         to: Long,
+        page: Pageable,
     ): List<PriceCacheEntity>
 }

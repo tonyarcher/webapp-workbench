@@ -36,7 +36,7 @@ interface SampleStore {
     fun stats(userId: UUID): List<MetricStats>
     fun latest(userId: UUID): List<LatestPoint>
     fun listSamples(userId: UUID, metric: String?, from: Long, to: Long, limit: Int): List<StoredSample>
-    fun seriesRows(userId: UUID, metric: String, from: Long, to: Long): List<SeriesPoint>
+    fun seriesRows(userId: UUID, metric: String, from: Long, to: Long, limit: Int): List<SeriesPoint>
     fun rollups(userId: UUID): List<RollupRow>
     fun findByOrigin(userId: UUID, metric: String, originId: String): StoredSample?
     fun applyOverride(userId: UUID, row: StoredSample, valueSi: Double, note: String?)

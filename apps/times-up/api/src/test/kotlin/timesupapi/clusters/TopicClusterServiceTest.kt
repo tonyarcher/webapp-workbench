@@ -17,8 +17,10 @@ class TopicClusterServiceTest {
     @Test
     fun topReturnsTheClusters() {
         whenever(
-            clusters.findAll(org.mockito.kotlin.any<org.springframework.data.domain.Sort>()),
-        ).thenReturn(listOf(cluster))
+            clusters.findAll(org.mockito.kotlin.any<org.springframework.data.domain.Pageable>()),
+        ).thenReturn(
+            org.springframework.data.domain.PageImpl(listOf(cluster)),
+        )
 
         assertEquals(listOf(cluster), service.top(3))
     }

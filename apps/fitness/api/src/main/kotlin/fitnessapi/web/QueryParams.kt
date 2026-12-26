@@ -10,4 +10,6 @@ fun queryRange(fromRaw: String?, toRaw: String?, clock: Clock): Pair<Long, Long>
     return from to to
 }
 
+const val SERIES_SCAN_LIMIT = 5_000
+
 fun limitParam(raw: String?): Int = clampLimit(raw?.toDoubleOrNull())

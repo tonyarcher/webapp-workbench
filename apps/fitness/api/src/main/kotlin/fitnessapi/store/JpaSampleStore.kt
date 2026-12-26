@@ -36,8 +36,15 @@ class JpaSampleStore(
             PageRequest.of(0, limit),
         ).map { it.toStored() }
 
-    override fun seriesRows(userId: UUID, metric: String, from: Long, to: Long): List<SeriesPoint> =
-        samples.seriesRows(userId, metric, Instant.ofEpochMilli(from), Instant.ofEpochMilli(to))
+    override fun seriesRows(userId: UUID, metric: String, from: Long, to: Long, limit: Int): List<SeriesPoint> =
+        samples.seriesRows(
+            userId,
+            metric,
+            Instant.ofEpochMilli(from),
+            Instant.ofEpochMilli(to),
+            PageRequest.of(0, limit),
+        )
+            .asReversed()
             .map { it.toSeries() }
 
     override fun rollups(userId: UUID): List<RollupRow> =

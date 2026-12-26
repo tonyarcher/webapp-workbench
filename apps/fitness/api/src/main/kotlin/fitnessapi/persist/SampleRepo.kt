@@ -54,7 +54,7 @@ interface SampleRepo : JpaRepository<SampleEntity, UUID> {
         from SampleEntity s
         where s.userId = :userId and s.metric = :metric and s.hidden = false
           and s.t >= :fromTime and s.t <= :toTime
-        order by s.t asc
+        order by s.t desc
         """,
     )
     fun seriesRows(
@@ -62,5 +62,6 @@ interface SampleRepo : JpaRepository<SampleEntity, UUID> {
         @Param("metric") metric: String,
         @Param("fromTime") fromTime: Instant,
         @Param("toTime") toTime: Instant,
+        page: Pageable,
     ): List<SampleEntity>
 }
