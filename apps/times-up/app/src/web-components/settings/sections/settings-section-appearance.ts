@@ -1,6 +1,5 @@
 import type { Theme } from '../../../packages/core/theme';
-import type { Accent } from '../../../packages/core/accent';
-import { applyAccent, getAccent } from '../../../packages/core/accent';
+import { ACCENTS, applyAccent, getAccent, type Accent } from '../../../packages/core/accent';
 import { el, setFocusKey } from '../dom';
 import type { PanelHost } from '../sections';
 import { SettingsSectionBase } from '../dom';
@@ -9,14 +8,6 @@ const THEMES: Array<{ value: Theme; label: string }> = [
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark grey' },
     { value: 'oled', label: 'Lights out' },
-];
-
-const ACCENTS: Array<{ value: Accent; label: string; color: string }> = [
-    { value: 'vermilion', label: 'Vermilion', color: '#c2410c' },
-    { value: 'cobalt', label: 'Cobalt', color: '#2563eb' },
-    { value: 'emerald', label: 'Emerald', color: '#16a34a' },
-    { value: 'violet', label: 'Violet', color: '#7c3aed' },
-    { value: 'rose', label: 'Rose', color: '#e11d48' },
 ];
 
 function themeOption(host: PanelHost, value: Theme, label: string): HTMLButtonElement {
@@ -29,7 +20,7 @@ function themeOption(host: PanelHost, value: Theme, label: string): HTMLButtonEl
     return option;
 }
 
-function accentOption(value: Accent, label: string, color: string): HTMLButtonElement {
+function accentOption(host: PanelHost, value: Accent, label: string, color: string): HTMLButtonElement {
     const option = el('button', getAccent() === value ? 'accent-opt active' : 'accent-opt');
     option.type = 'button';
     option.dataset['accent'] = value;
@@ -38,7 +29,7 @@ function accentOption(value: Accent, label: string, color: string): HTMLButtonEl
     dot.style.background = color;
     option.append(dot, document.createTextNode(label));
     option.addEventListener('click', () => {
-        applyAccent(value);
+        applyAccent(value, host.theme);
         document.querySelectorAll('.accent-opt').forEach((btn) => {
             btn.classList.toggle('active', (btn as HTMLElement).dataset['accent'] === value);
         });
@@ -46,7 +37,7 @@ function accentOption(value: Accent, label: string, color: string): HTMLButtonEl
     return option;
 }
 
-/** Appearance section: theme + accent swatches. */
+/** Appearance section: theme + editorial accent swatches. */
 export class AppearanceSection extends SettingsSectionBase<PanelHost> {
     protected readonly title = 'Appearance';
 
@@ -55,7 +46,9 @@ export class AppearanceSection extends SettingsSectionBase<PanelHost> {
         for (const theme of THEMES) themeRow.append(themeOption(host, theme.value, theme.label));
 
         const accentRow = el('div', 'accent-row');
-        for (const accent of ACCENTS) accentRow.append(accentOption(accent.value, accent.label, accent.color));
+        for (const entry of ACCENTS) {
+            accentRow.append(accentOption(host, entry.value, entry.palette.label, entry.palette.swatch));
+        }
 
         return [themeRow, accentRow];
     }

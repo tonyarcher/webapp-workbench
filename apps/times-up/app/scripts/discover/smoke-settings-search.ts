@@ -7,7 +7,19 @@ import { assert } from '../smoke-assert';
 // ---- the index is well formed ----
 {
     const ids = new Set<string>();
-    const sections = new Set(['general', 'organize', 'mute-filters', 'privacy', 'stats', 'glossary', 'ai-connections']);
+    const sections = new Set([
+        'general',
+        'organize',
+        'mute-filters',
+        'privacy',
+        'stats',
+        'glossary',
+        'ai-connections',
+        'feed-health',
+        'interests',
+        'sources',
+        'themes',
+    ]);
     for (const entry of SETTINGS_INDEX) {
         assert(!ids.has(entry.id), `setting id ${entry.id} is unique`);
         ids.add(entry.id);
@@ -88,7 +100,7 @@ import { assert } from '../smoke-assert';
 
     // Every tab owns at least one entry, so the search is not a shortcut for
     // one panel.
-    for (const section of ['general', 'organize', 'mute-filters', 'privacy', 'stats', 'glossary']) {
+    for (const section of ['general', 'organize', 'mute-filters', 'privacy', 'stats', 'glossary', 'themes']) {
         assert(
             SETTINGS_INDEX.some((entry) => entry.section === section),
             `the index has a setting on the ${section} tab`,

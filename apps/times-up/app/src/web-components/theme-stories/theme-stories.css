@@ -1,0 +1,113 @@
+.stories {
+    padding: 16px 20px 32px;
+    color: var(--text);
+}
+
+.intro {
+    margin: 0 0 16px;
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 14px;
+}
+
+.story {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    background: var(--panel-bg);
+    text-align: left;
+    font: inherit;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.story.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--pinned-bg);
+}
+
+.story:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+.story-name {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin: 0 0 8px;
+}
+
+.specimen {
+    border-radius: 10px;
+    padding: 10px;
+    background: var(--bg);
+    color: var(--text);
+}
+
+.specimen-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-container);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+}
+
+.specimen-media {
+    height: 46px;
+    background: var(--surface-high);
+    border-bottom: 1px solid var(--border);
+}
+
+.specimen-body {
+    padding: 9px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.specimen-title {
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--accent);
+}
+
+.specimen-pills {
+    display: flex;
+    gap: 5px;
+}
+
+.specimen-pill {
+    font-size: 10px;
+    padding: 2px 7px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-highest);
+    color: var(--text-muted);
+}
+
+.specimen-meta {
+    font-size: 10px;
+    color: var(--text-muted);
+}
+
+.specimen-cta {
+    align-self: flex-start;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border: none;
+    border-radius: 6px;
+    background: var(--accent);
+    color: var(--on-accent);
+}

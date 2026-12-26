@@ -241,7 +241,8 @@ export type SettingsSection =
     | 'stats'
     | 'glossary'
     | 'interests'
-    | 'sources';
+    | 'sources'
+    | 'themes';
 
 export type View =
     | { kind: 'all' }

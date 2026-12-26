@@ -576,7 +576,7 @@ h1 a:hover {
 .provenance {
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: var(--panel-bg);
+    background: var(--surface-low);
     padding: 12px 14px;
     margin: 0 0 16px;
 }
@@ -855,7 +855,7 @@ h1 a:hover {
     margin-top: 10px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: var(--panel-bg);
+    background: var(--surface-low);
     padding: 12px 14px;
 }
 .term-explain-term {
@@ -1120,7 +1120,7 @@ mark.hl-pink {
     padding: 12px 16px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: var(--surface-2, var(--surface));
+    background: var(--surface-high);
 }
 
 .ai-summary-head {
@@ -1176,7 +1176,7 @@ mark.hl-pink {
     padding: 12px 16px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    background: var(--surface-2, var(--surface));
+    background: var(--surface-high);
 }
 
 .critique-head {

@@ -1,4 +1,5 @@
 import { applyThemePreference, readThemePreference, storeThemePreference } from 'gateway-umbrella';
+import { applyAccent, getAccent } from './accent';
 
 export type Theme = 'light' | 'dark' | 'oled';
 
@@ -13,6 +14,7 @@ export function getTheme(): Theme {
 export function applyTheme(theme: Theme): void {
     applyThemePreference(theme);
     storeThemePreference(STORAGE_KEY, theme);
+    applyAccent(getAccent(), theme);
 }
 
 export function initTheme(): void {

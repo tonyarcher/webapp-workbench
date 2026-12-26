@@ -6,6 +6,7 @@
     --radius-s: 6px;
     --radius-m: 10px;
     --radius-l: 14px;
+    --radius-card: 18px;
     --radius-pill: 999px;
     --scrim: #000000;
     --mark-1: #f2d24b;
@@ -18,8 +19,8 @@
 :root,
 [data-theme='light'] {
     color-scheme: light;
-    --accent: #c2410c;
-    --accent-text: #9a3412;
+    --accent: #2c5282;
+    --accent-text: #1e3a5f;
     --on-accent: #ffffff;
     --bg: #faf7f2;
     --panel-bg: #ffffff;
@@ -29,24 +30,24 @@
     --text: #1c1917;
     --text-muted: #655c4f;
     --hover: #f1ead9;
-    --active-bg: #fbe9e2;
-    --active-text: #9a3412;
-    --badge-bg: #ffedd5;
-    --badge-text: #7c2d12;
+    --active-bg: #dbe8f6;
+    --active-text: #1e3a5f;
+    --badge-bg: #dbe8f6;
+    --badge-text: #1e3a5f;
     --input-bg: #ffffff;
     --danger: #b91c1c;
     --ok: #16a34a;
     --star-color: #b45309;
-    --focus-ring: #c2410c;
+    --focus-ring: #2c5282;
     --shadow: 0 1px 2px rgba(28, 25, 23, 0.08), 0 8px 24px rgba(28, 25, 23, 0.08);
 }
 
 /* Dark — newsroom */
 [data-theme='dark'] {
     color-scheme: dark;
-    --accent: #fb923c;
-    --accent-text: #fdba74;
-    --on-accent: #201207;
+    --accent: #8ab4f8;
+    --accent-text: #b3d0fc;
+    --on-accent: #0b1220;
     --bg: #16181d;
     --panel-bg: #1e2128;
     --sidebar-bg: #14161b;
@@ -55,24 +56,24 @@
     --text: #ede8df;
     --text-muted: #a8a29e;
     --hover: #262b33;
-    --active-bg: #2a1d12;
-    --active-text: #fdba74;
-    --badge-bg: #2e333d;
-    --badge-text: #fde8d7;
+    --active-bg: #1b2a3d;
+    --active-text: #b3d0fc;
+    --badge-bg: #1b2a3d;
+    --badge-text: #d6e6ff;
     --input-bg: #12141a;
     --danger: #f87171;
     --ok: #4ade80;
     --star-color: #fbbf24;
-    --focus-ring: #fb923c;
+    --focus-ring: #8ab4f8;
     --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 /* Lights out OLED — pure black background */
 [data-theme='oled'] {
     color-scheme: dark;
-    --accent: #fb923c;
-    --accent-text: #fdba74;
-    --on-accent: #201207;
+    --accent: #8ab4f8;
+    --accent-text: #b3d0fc;
+    --on-accent: #0b1220;
     --bg: #000000;
     --panel-bg: #0a0908;
     --sidebar-bg: #000000;
@@ -81,15 +82,15 @@
     --text: #f5f0e6;
     --text-muted: #a8a29e;
     --hover: #14120f;
-    --active-bg: #1f150b;
-    --active-text: #fdba74;
-    --badge-bg: #171410;
-    --badge-text: #ede8df;
+    --active-bg: #1b2a3d;
+    --active-text: #b3d0fc;
+    --badge-bg: #1b2a3d;
+    --badge-text: #d6e6ff;
     --input-bg: #0a0908;
     --danger: #f87171;
     --ok: #4ade80;
     --star-color: #fbbf24;
-    --focus-ring: #fb923c;
+    --focus-ring: #8ab4f8;
     --shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 

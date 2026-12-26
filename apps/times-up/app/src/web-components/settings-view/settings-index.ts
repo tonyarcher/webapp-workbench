@@ -18,7 +18,15 @@ export interface SettingEntry {
 }
 
 export const SETTINGS_INDEX: readonly SettingEntry[] = [
-    // General — appearance and reading
+    // Theme stories - live card-on-card gallery
+    {
+        id: 'theme-stories',
+        section: 'themes',
+        label: 'Theme stories',
+        keywords: 'appearance accent color palette cards theme android material',
+        target: '[data-setting="theme-stories"]',
+    },
+    // General - appearance and reading
     {
         id: 'theme-light',
         section: 'general',

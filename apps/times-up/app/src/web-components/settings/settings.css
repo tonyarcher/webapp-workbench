@@ -550,6 +550,11 @@ textarea {
     cursor: pointer;
 }
 
+.accent-opt:hover,
+.accent-opt:focus-visible {
+    border-color: var(--accent);
+}
+
 .accent-opt.active {
     border-color: var(--accent);
     background: var(--active-bg);

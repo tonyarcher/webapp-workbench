@@ -10,6 +10,7 @@ import '../stats-view/stats-view';
 import '../glossary-view/glossary-view';
 import '../interests-settings/interests-settings';
 import '../sources-settings/sources-settings';
+import '../theme-stories/theme-stories';
 import styles from './settings-view.css?inline';
 
 interface SectionSpec {
@@ -35,6 +36,7 @@ const SECTIONS: readonly SectionSpec[] = [
     { id: 'glossary', label: 'Glossary', tag: 'glossary-view' },
     { id: 'interests', label: 'Interests', tag: 'interests-settings' },
     { id: 'sources', label: 'Sources', tag: 'sources-settings' },
+    { id: 'themes', label: 'Theme stories', tag: 'theme-stories' },
 ];
 
 function specOf(section: SettingsSection): SectionSpec {

@@ -479,13 +479,20 @@
 .grid-card {
     height: var(--card-height, 470px);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-card, 18px);
+    padding: 8px;
+    gap: 8px;
     overflow: hidden;
-    background: var(--panel-bg);
+    background: var(--surface-low);
+    box-shadow: var(--card-shadow);
     display: flex;
     flex-direction: column;
     cursor: default;
     box-sizing: border-box;
+    transition:
+        background 140ms ease,
+        border-color 140ms ease,
+        box-shadow 140ms ease;
 }
 
 /* Only the cover and the overlay buttons are pointer targets. The body keeps
@@ -493,6 +500,9 @@
 .grid-card-media {
     position: relative;
     flex: none;
+    border-radius: var(--radius-m, 10px);
+    overflow: hidden;
+    background: var(--surface-high);
     cursor: pointer;
 }
 
@@ -557,6 +567,7 @@
     height: 16px;
 }
 @media (prefers-reduced-motion: reduce) {
+    .grid-card,
     .grid-card-actions {
         transition: none;
     }
@@ -564,7 +575,8 @@
 
 .grid-card:hover {
     border-color: var(--accent);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    background: var(--surface-container);
+    box-shadow: var(--card-shadow-hover);
 }
 
 .grid-card.read {
@@ -587,7 +599,7 @@
 }
 
 .grid-card-img-empty {
-    background: var(--row-border);
+    background: var(--surface-highest);
 }
 
 .grid-card-body {
@@ -595,8 +607,8 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 18px 16px 16px;
+    gap: 10px;
+    padding: 10px 10px 8px;
     cursor: auto;
 }
 
@@ -810,6 +822,10 @@ button.feed-label:focus-visible {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.keyword-pill {
+    background: var(--surface-highest);
 }
 
 .card-keywords {
