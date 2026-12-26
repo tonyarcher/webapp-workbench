@@ -1,7 +1,9 @@
 package timesupapi.articles
+import jakarta.validation.constraints.Pattern
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.http.HttpStatus
+import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -16,6 +18,7 @@ private const val SEARCH_WINDOW_FACTOR = 4
 private const val NEED_WINDOW_MAX = 400
 private const val NEED_WINDOW_FACTOR = 4
 
+@Validated
 @RestController
 class ArticleListController(
     private val user: IdentityUser,
@@ -33,7 +36,7 @@ class ArticleListController(
         @RequestParam(required = false) unreadOnly: String?,
         @RequestParam(required = false) sort: String?,
         @RequestParam(required = false) cursor: String?,
-        @RequestParam(required = false) limit: String?,
+        @RequestParam(required = false) @Pattern(regexp = "[0-9]{1,3}") limit: String?,
         @RequestParam(required = false) since: String?,
         @RequestParam(required = false) q: String?,
     ): ArticlePageJson {

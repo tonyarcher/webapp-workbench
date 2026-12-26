@@ -1,6 +1,8 @@
 package timesupapi.editions
+import jakarta.validation.constraints.Pattern
 import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
+import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -16,6 +18,7 @@ import timesupapi.editions.EDITION_READY as READY_STATUS
 private const val MIN_WINDOW_HOURS = 1
 private const val MAX_WINDOW_HOURS = 168
 
+@Validated
 @RestController
 class EditionController(
     private val user: IdentityUser,
@@ -50,7 +53,7 @@ class EditionController(
     }
 
     @GetMapping("/editions", headers = ["X-Api-Version=1"])
-    fun list(@RequestParam(required = false) limit: String?): EditionListJson {
+    fun list(@RequestParam(required = false) @Pattern(regexp = "[0-9]{1,3}") limit: String?): EditionListJson {
         val take = clampPageLimit(limit?.toDoubleOrNull())
         val rows = editions.findByUserId(user.id, Sort.by("createdAt").descending()).take(take)
         return EditionListJson(rows.map { it.toMeta() })

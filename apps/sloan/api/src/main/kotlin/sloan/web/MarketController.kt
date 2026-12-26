@@ -1,6 +1,8 @@
 package sloan.web
 
+import jakarta.validation.constraints.Min
 import org.springframework.http.HttpStatus
+import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -9,6 +11,7 @@ import sloan.domain.Quote
 import sloan.domain.SymbolHit
 import sloan.provider.PriceProvider
 
+@Validated
 @RestController
 class MarketController(private val provider: PriceProvider) {
     @GetMapping("/quote", headers = ["X-Api-Version=1"])
@@ -22,8 +25,8 @@ class MarketController(private val provider: PriceProvider) {
     fun bars(
         @RequestParam symbol: String,
         @RequestParam interval: String,
-        @RequestParam from: Long,
-        @RequestParam to: Long,
+        @RequestParam @Min(0) from: Long,
+        @RequestParam @Min(0) to: Long,
     ): List<Bar> {
         val s = symbol.trim().uppercase()
         if (s.isEmpty()) throw ApiException(HttpStatus.BAD_REQUEST, "symbol required")

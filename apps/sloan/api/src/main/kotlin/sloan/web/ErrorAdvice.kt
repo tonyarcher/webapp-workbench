@@ -46,6 +46,10 @@ class ErrorAdvice {
     fun handleBadParam(): ResponseEntity<ErrorBody> =
         ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ErrorBody("invalid request"))
 
+    @ExceptionHandler(jakarta.validation.ConstraintViolationException::class)
+    fun handleValidation(ex: jakarta.validation.ConstraintViolationException): ResponseEntity<ErrorBody> =
+        ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ErrorBody("invalid request"))
+
     @ExceptionHandler(Exception::class)
     fun handleOther(ex: Exception): ResponseEntity<ErrorBody> {
         log(

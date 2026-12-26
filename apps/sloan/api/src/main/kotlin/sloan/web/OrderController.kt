@@ -1,7 +1,9 @@
 package sloan.web
 
+import jakarta.validation.constraints.Positive
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpStatus
+import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -25,6 +27,7 @@ data class PlaceOrderBody(
 
 data class OkBody(val ok: Boolean = true)
 
+@Validated
 @RestController
 class OrderController(private val user: IdentityUser, private val trading: ObjectProvider<TradingService>) {
     @GetMapping("/orders", headers = ["X-Api-Version=1"])
@@ -59,7 +62,7 @@ class OrderController(private val user: IdentityUser, private val trading: Objec
     }
 
     @PostMapping("/orders/{id}/cancel", headers = ["X-Api-Version=1"])
-    fun cancel(@PathVariable id: Long): OkBody {
+    fun cancel(@PathVariable @Positive id: Long): OkBody {
         trading.orOffline().cancelOrder(user.id, id)
         return OkBody()
     }

@@ -38,6 +38,10 @@ class ErrorAdvice(private val settings: Settings) {
         HttpStatus.UNSUPPORTED_MEDIA_TYPE,
     ).body(ErrBody(ErrDetail("validation", "unsupported media type")))
 
+    @ExceptionHandler(jakarta.validation.ConstraintViolationException::class)
+    fun handleValidation(ex: jakarta.validation.ConstraintViolationException): ResponseEntity<ErrBody> =
+        ResponseEntity.badRequest().body(ErrBody(ErrDetail("validation", "invalid request")))
+
     @ExceptionHandler(Exception::class)
     fun handleOther(ex: Exception): ResponseEntity<ErrBody> {
         log(

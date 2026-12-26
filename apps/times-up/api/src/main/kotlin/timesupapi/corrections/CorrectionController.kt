@@ -20,7 +20,10 @@ class CorrectionController(
     private val corrections: CorrectionService,
 ) {
     @GetMapping("/corrections", headers = ["X-Api-Version=1"])
-    fun list(@RequestParam hours: Long?, @RequestParam @Min(1) @Max(100) limit: Int?): CorrectionListJson {
+    fun list(
+        @RequestParam @Min(1) @Max(720) hours: Long?,
+        @RequestParam @Min(1) @Max(100) limit: Int?,
+    ): CorrectionListJson {
         val feedIds = subs.findFeedIdsByUserId(user.id)
         return CorrectionListJson(corrections.recent(feedIds, hours ?: DEFAULT_HOURS, limit ?: DEFAULT_LIMIT))
     }

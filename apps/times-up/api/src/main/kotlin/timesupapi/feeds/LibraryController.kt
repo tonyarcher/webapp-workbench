@@ -1,6 +1,9 @@
 package timesupapi.feeds
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import org.springframework.http.HttpStatus
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -23,6 +26,7 @@ data class FeedRecentListJson(val days: Int, val feeds: List<FeedRecentJson>)
 
 private const val MAX_RECENT_DAYS = 365
 
+@Validated
 @RestController
 class LibraryController(
     private val user: IdentityUser,
@@ -31,7 +35,7 @@ class LibraryController(
     private val savedSearches: SavedSearchRepo,
 ) {
     @GetMapping("/library/recent", headers = ["X-Api-Version=1"])
-    fun recent(@RequestParam(defaultValue = "30") days: Int): FeedRecentListJson =
+    fun recent(@RequestParam(defaultValue = "30") @Min(1) @Max(365) days: Int): FeedRecentListJson =
         library.recentCounts(user.id, days.coerceIn(1, MAX_RECENT_DAYS))
 
     @GetMapping("/library", headers = ["X-Api-Version=1"])

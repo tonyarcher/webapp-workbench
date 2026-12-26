@@ -12,8 +12,10 @@ import timesupapi.platform.IdentityUser
 @RestController
 class NumbersController(private val user: IdentityUser, private val numbers: NumbersService) {
     @GetMapping("/numbers", headers = ["X-Api-Version=1"])
-    fun list(@RequestParam hours: Long?, @RequestParam @Min(1) @Max(200) limit: Int?): NumbersResponseJson =
-        numbers.recent(user.id, hours ?: DEFAULT_HOURS, limit ?: DEFAULT_LIMIT)
+    fun list(
+        @RequestParam @Min(1) @Max(720) hours: Long?,
+        @RequestParam @Min(1) @Max(200) limit: Int?,
+    ): NumbersResponseJson = numbers.recent(user.id, hours ?: DEFAULT_HOURS, limit ?: DEFAULT_LIMIT)
 
     private companion object {
         const val DEFAULT_HOURS = 72L

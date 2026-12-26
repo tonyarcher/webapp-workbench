@@ -1,5 +1,7 @@
 package timesupapi.frontpage
+import jakarta.validation.constraints.Pattern
 import org.springframework.http.HttpStatus
+import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -12,13 +14,14 @@ import timesupapi.platform.ApiException
 import timesupapi.platform.IdentityUser
 import java.time.Instant
 
+@Validated
 @RestController
 class FrontPageController(private val user: IdentityUser, private val frontPage: FrontPageService) {
     @GetMapping("/front-page", headers = ["X-Api-Version=1"])
     fun frontPage(
         @RequestParam(required = false) since: String?,
         @RequestParam(required = false) unreadOnly: String?,
-        @RequestParam(required = false) limit: String?,
+        @RequestParam(required = false) @Pattern(regexp = "[0-9]{1,3}") limit: String?,
     ): FrontPageJson {
         val sinceMs = parseFrontPageSince(since)
         val pageLimit = clampPageLimit(limit?.toDoubleOrNull())

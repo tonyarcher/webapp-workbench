@@ -62,9 +62,9 @@ class ArticleController(
     fun rankedPicks(
         @RequestParam(required = false) terms: List<String>?,
         @RequestParam(required = false) feedIds: List<String>?,
-        @RequestParam(required = false) sinceHours: Int?,
+        @RequestParam(required = false) @Min(1) @Max(720) sinceHours: Int?,
         @RequestParam(required = false) @Min(1) @Max(100) limit: Int?,
-        @RequestParam(required = false) perFeedCap: Int?,
+        @RequestParam(required = false) @Min(1) @Max(10) perFeedCap: Int?,
     ): org.springframework.http.ResponseEntity<List<ArticlePickJson>> {
         val parsedFeeds = (feedIds ?: emptyList()).map { parseFeedId(it) }
         val result = picks.picks(

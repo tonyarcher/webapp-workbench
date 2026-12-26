@@ -95,7 +95,7 @@ class FitnessRoutesTest {
     @Test
     fun samplesInvalidLimit() {
         val res = mvc.getPath("/samples?limit=abc")
-        assertEquals(200, res.response.status)
+        assertEquals(400, res.response.status)
     }
 
     @Test

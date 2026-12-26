@@ -37,6 +37,10 @@ class ErrorAdvice {
     @ExceptionHandler(RequestBodyTooLargeException::class)
     fun handleTooLarge(): ResponseEntity<ErrorBody> = tooLargeResponse()
 
+    @ExceptionHandler(jakarta.validation.ConstraintViolationException::class)
+    fun handleValidation(ex: jakarta.validation.ConstraintViolationException): ResponseEntity<ErrorBody> =
+        ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ErrorBody("invalid request"))
+
     @ExceptionHandler(Exception::class)
     fun handleOther(ex: Exception, request: HttpServletRequest): ResponseEntity<ErrorBody> {
         log("times-up-api", "error", "unhandled request", unhandledErrorFields(request, ex))

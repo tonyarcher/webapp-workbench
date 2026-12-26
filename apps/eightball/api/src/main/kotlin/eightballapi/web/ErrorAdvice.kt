@@ -31,6 +31,10 @@ class ErrorAdvice {
     fun handleBadJson(): ResponseEntity<ErrorBody> =
         ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ErrorBody("Invalid JSON"))
 
+    @ExceptionHandler(jakarta.validation.ConstraintViolationException::class)
+    fun handleValidation(ex: jakarta.validation.ConstraintViolationException): ResponseEntity<ErrorBody> =
+        ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ErrorBody("invalid request"))
+
     @ExceptionHandler(Exception::class)
     fun handleOther(): ResponseEntity<ErrorBody> =
         ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ErrorBody("internal error"))
