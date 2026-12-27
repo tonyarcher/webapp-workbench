@@ -207,9 +207,9 @@
     background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.08) 55%);
 }
 
-/* The last-watched tile is surrounded by an accent border when back is pressed. */
+/* Selected tile: single crisp TikTok-red border, matching the sidebar active row. */
 .card.active {
-    box-shadow: inset 0 0 0 3px var(--accent);
+    box-shadow: inset 0 0 0 2px var(--accent);
     z-index: 1;
 }
 
