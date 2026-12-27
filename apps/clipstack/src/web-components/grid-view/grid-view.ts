@@ -2,8 +2,8 @@ import { ClipElement } from '../element';
 import { append, element as make } from '../dom';
 import { computeGridWindow } from '../../services/grid-window';
 import { loadAutoAdvance } from '../../services/session-store';
-import '../progress-sidebar/progress-sidebar';
-import type { ProgressSidebar } from '../progress-sidebar/progress-sidebar';
+import '../sidebar-shell/sidebar-shell';
+import type { SidebarShell } from '../sidebar-shell/sidebar-shell';
 import { safeUrl } from 'vertical-scroll-component';
 import type { ClipLink } from '../../types';
 import styles from './grid-view.css?inline';
@@ -14,8 +14,9 @@ const DEFAULT_ROW_HEIGHT = 200;
 const OVERSCAN_ROWS = 2;
 const CARD_ASPECT_WIDTH = 3;
 const CARD_ASPECT_HEIGHT = 4;
-const SCROLL_RENDER_THROTTLE_MS = 80;
-const MAX_VISIBLE_RESOLVES = 4;
+const SCROLL_RENDER_THROTTLE_MS = 120;
+const RANGE_EMIT_COOLDOWN_MS = 400;
+const MAX_VISIBLE_RESOLVES = 2;
 const MAX_VIEWPORT_HEIGHT = 1600;
 
 const THUMB_CACHE = 'clipstack-thumbs-v1';
@@ -54,6 +55,7 @@ export class GridView extends ClipElement {
     private lastWindowKey = '';
     private rangeStart = -1;
     private rangeEnd = -1;
+    private lastRangeEmit = Number.NEGATIVE_INFINITY;
     private scrollTimer: ReturnType<typeof setTimeout> | null = null;
     private scrollPending = false;
     private previousScrollTop = 0;
@@ -63,8 +65,9 @@ export class GridView extends ClipElement {
     private padTop!: HTMLDivElement;
     private grid!: HTMLDivElement;
     private padBottom!: HTMLDivElement;
-    private sidebar!: ProgressSidebar;
+    private sidebarShell!: SidebarShell;
     private pinned = false;
+    private sidebarWidth = 280;
 
     get items(): ClipLink[] {
         return this._items;
@@ -136,45 +139,31 @@ export class GridView extends ClipElement {
         );
     };
 
-    private readonly onToggleSidebar = (): void => {
-        this.pinned = !this.pinned;
-        this.syncSidebar();
-    };
-
-    private readonly onHoverEnter = (): void => {
-        if (this.pinned) return;
-        this.syncSidebar(true);
-    };
-
-    private readonly onHoverLeave = (): void => {
-        if (this.pinned) return;
-        this.syncSidebar(false);
-    };
-
-    private readonly onCloseSidebar = (): void => {
-        this.pinned = false;
-        this.syncSidebar(false);
+    private readonly onSidebarState = (event: Event): void => {
+        const detail = (event as CustomEvent<{ pinned: boolean; open: boolean; width: number }>).detail;
+        if (this.pinned === detail.pinned && this.sidebarWidth === detail.width) return;
+        this.pinned = detail.pinned;
+        this.sidebarWidth = detail.width;
+        const shell = this.root.querySelector<HTMLElement>('.grid-shell');
+        shell?.classList.toggle('pinned', this.pinned);
+        shell?.style.setProperty('--sidebar-width', `${this.sidebarWidth}px`);
     };
 
     /** Left list click highlights the corresponding tile without leaving the grid. */
     private readonly onSidebarJump = (event: Event): void => {
         const index = (event as CustomEvent<{ index: number }>).detail.index;
         this._activeIndex = index;
-        this.lastWindowKey = '';
-        this.sync();
+        this.syncSidebar();
         this.revealActive();
         this.dispatchEvent(new CustomEvent('grid-highlight', { detail: { index }, bubbles: true, composed: true }));
     };
 
-    private sidebarWrap!: HTMLDivElement;
-
-    private syncSidebar(open = this.pinned): void {
-        this.sidebarWrap.className = `grid-sidebar${open ? ' open' : ''}`;
-        this.sidebar.items = this._items;
-        this.sidebar.activeIndex = this._activeIndex;
-        this.sidebar.maxSeen = this._maxSeen;
-        this.sidebar.skippedCount = this._skippedCount;
-        this.sidebar.autoAdvance = this._autoAdvance;
+    private syncSidebar(): void {
+        this.sidebarShell.items = this._items;
+        this.sidebarShell.activeIndex = this._activeIndex;
+        this.sidebarShell.maxSeen = this._maxSeen;
+        this.sidebarShell.skippedCount = this._skippedCount;
+        this.sidebarShell.autoAdvance = this._autoAdvance;
     }
 
     private readonly onGridClick = (event: Event): void => {
@@ -184,17 +173,27 @@ export class GridView extends ClipElement {
         if (!Number.isNaN(index)) this.emitOpenClip(index);
     };
 
+    /** Swap only the failed card to metadata; never rebuild the whole window. */
     private readonly onImageError = (event: Event): void => {
         const image = event.target as HTMLImageElement | null;
         if (!image || !image.classList.contains('card-thumb')) return;
         const source = image.getAttribute('src');
+        const card = image.closest<HTMLButtonElement>('.card');
+        const index = card ? Number(card.dataset['index']) : Number.NaN;
         if (source) this.brokenThumbnails.add(source);
-        const card = image.closest<HTMLElement>('.card');
-        if (card) {
+        image.remove();
+        if (card && !Number.isNaN(index)) {
+            const item = this._items[index];
+            if (!item) return;
             card.classList.remove('has-thumb');
             card.classList.add('no-thumb');
+            const fallback = make('div', 'card-fallback');
+            const author = make('div', 'card-fallback-author', item.author ? `@${item.author}` : `Clip ${index + 1}`);
+            const date = item.postedDate ?? item.date;
+            const meta = make('div', 'card-fallback-meta', date ? this.shorthandDate(date) : item.id.slice(0, 10));
+            append(fallback, author, meta);
+            card.prepend(fallback);
         }
-        image.remove();
     };
 
     private readonly onScroll = (): void => {
@@ -251,25 +250,15 @@ export class GridView extends ClipElement {
     private build(): void {
         const shell = make('div', 'grid-shell');
         const body = make('div', 'grid-body');
-        const toggle = make('button', 'rail-toggle', '☰');
-        toggle.type = 'button';
-        toggle.setAttribute('aria-label', 'Pin list');
-        toggle.addEventListener('click', this.onToggleSidebar);
-        const hoverZone = make('div', 'hover-zone');
-        hoverZone.addEventListener('pointerenter', this.onHoverEnter);
-        hoverZone.addEventListener('pointerleave', this.onHoverLeave);
+        const sidebarShell = document.createElement('cs-sidebar-shell') as SidebarShell;
+        sidebarShell.addEventListener('sidebar-state', this.onSidebarState);
+        sidebarShell.addEventListener('jump', this.onSidebarJump);
+        sidebarShell.addEventListener('auto-advance-change', this.onAutoAdvanceChange);
+        sidebarShell.addEventListener('new-list', this.emitNewList);
+        sidebarShell.addEventListener('reverse', this.emitReverse);
+        body.append(sidebarShell);
+        this.sidebarShell = sidebarShell;
 
-        const sidebar = document.createElement('cs-progress-sidebar') as ProgressSidebar;
-        sidebar.addEventListener('close', this.onCloseSidebar);
-        sidebar.addEventListener('jump', this.onSidebarJump);
-        sidebar.addEventListener('auto-advance-change', this.onAutoAdvanceChange);
-        sidebar.addEventListener('new-list', this.emitNewList);
-        sidebar.addEventListener('reverse', this.emitReverse);
-        const sidebarWrap = make('div', 'grid-sidebar');
-        sidebarWrap.appendChild(sidebar);
-        body.append(toggle, hoverZone, sidebarWrap);
-        this.sidebarWrap = sidebarWrap;
-        this.sidebar = sidebar;
         const scroller = make('div', 'scroller');
         scroller.addEventListener('scroll', this.onScroll, { passive: true });
         const padTop = make('div', 'grid-pad');
@@ -280,7 +269,11 @@ export class GridView extends ClipElement {
         grid.addEventListener('error', this.onImageError, true);
         const padBottom = make('div', 'grid-pad');
         append(scroller, padTop, grid, padBottom);
-        append(body, scroller);
+        const content = make('div', 'grid-content');
+        content.appendChild(scroller);
+        body.append(content);
+        shell.classList.toggle('pinned', this.pinned);
+        shell.style.setProperty('--sidebar-width', `${this.sidebarWidth}px`);
         append(shell, body);
 
         this.scroller = scroller;
@@ -291,6 +284,9 @@ export class GridView extends ClipElement {
     }
 
     private sync(): void {
+        const shell = this.root.querySelector<HTMLElement>('.grid-shell');
+        shell?.classList.toggle('pinned', this.pinned);
+        shell?.style.setProperty('--sidebar-width', `${this.sidebarWidth}px`);
         this.syncSidebar();
         this.renderGrid();
     }
@@ -374,20 +370,24 @@ export class GridView extends ClipElement {
         this.padTop.style.height = `${gridWindow.padTop}px`;
         this.padBottom.style.height = `${gridWindow.padBottom}px`;
 
+        const now = performance.now();
         const rangeChanged = gridWindow.start !== this.rangeStart || gridWindow.end !== this.rangeEnd;
         if (rangeChanged) {
             this.rangeStart = gridWindow.start;
             this.rangeEnd = gridWindow.end;
-            this.dispatchEvent(
-                new CustomEvent('visible-range', {
-                    detail: { start: gridWindow.start, end: gridWindow.end, max: MAX_VISIBLE_RESOLVES },
-                    bubbles: true,
-                    composed: true,
-                }),
-            );
+            if (now - this.lastRangeEmit >= RANGE_EMIT_COOLDOWN_MS) {
+                this.lastRangeEmit = now;
+                this.dispatchEvent(
+                    new CustomEvent('visible-range', {
+                        detail: { start: gridWindow.start, end: gridWindow.end, max: MAX_VISIBLE_RESOLVES },
+                        bubbles: true,
+                        composed: true,
+                    }),
+                );
+            }
         }
 
-        const key = `${gridWindow.start}:${gridWindow.end}:${columns}:${this._activeIndex}:${this._maxSeen}:${total}:${this.brokenThumbnails.size}`;
+        const key = `${gridWindow.start}:${gridWindow.end}:${columns}:${this._activeIndex}:${this._maxSeen}:${total}`;
         if (key === this.lastWindowKey) return;
         this.lastWindowKey = key;
 

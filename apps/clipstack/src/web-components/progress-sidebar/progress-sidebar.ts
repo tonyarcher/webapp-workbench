@@ -77,10 +77,6 @@ export class ProgressSidebar extends ClipElement {
         this.dispatchEvent(new CustomEvent('new-list', { bubbles: true, composed: true }));
     }
 
-    private emitClose(): void {
-        this.dispatchEvent(new CustomEvent('close', { bubbles: true, composed: true }));
-    }
-
     private emitReverse(): void {
         this.dispatchEvent(new CustomEvent('reverse', { bubbles: true, composed: true }));
     }
@@ -118,10 +114,7 @@ export class ProgressSidebar extends ClipElement {
         const brand = make('div', 'brand');
         brand.innerHTML = BRAND_SVG;
         const brandName = make('span', 'brand-name', 'Clipstack');
-        const close = make('button', 'close', '✕');
-        close.setAttribute('aria-label', 'Close list');
-        close.addEventListener('click', this.emitClose);
-        append(brand, brandName, close);
+        append(brand, brandName);
 
         const count = make('div', 'count');
         const track = make('div', 'progress-track');

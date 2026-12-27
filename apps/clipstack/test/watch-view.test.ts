@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/watch-view/watch-view';
 import { AUTO_ADVANCE_KEY } from '../src/services/session-store';
-import { link, settle, shadow, waitForEvent, waitMs } from './helpers';
+import { deepShadow, link, settle, shadow, waitForEvent, waitMs } from './helpers';
 
 const VIDEO_ID_BASE = 111111;
 const FLUSH_MS = 50;
@@ -36,19 +36,18 @@ describe('cs-watch-view', () => {
     it('builds the shell once and patches children when the active slide changes', async () => {
         const view = await mount();
         const viewport = shadow(view, 'vsc-scroll-viewport') as any;
-        const sidebar = shadow(view, 'cs-progress-sidebar') as any;
-        const rail = shadow(view, '.rail-toggle') as HTMLButtonElement;
+        const shell = shadow(view, 'cs-sidebar-shell') as any;
         expect(viewport, 'viewport exists').to.exist;
-        expect(sidebar, 'sidebar exists').to.exist;
+        expect(shell, 'sidebar shell exists').to.exist;
 
         viewport.dispatchEvent(new CustomEvent('active-index-change', { detail: { index: 2 } }));
         await settle();
 
         expect(shadow(view, 'vsc-scroll-viewport'), 'viewport is not remounted').to.equal(viewport);
-        expect(shadow(view, 'cs-progress-sidebar')).to.equal(sidebar);
-        expect(sidebar.activeIndex).to.equal(2);
-        expect(sidebar.maxSeen).to.equal(2);
-        expect(rail.getAttribute('aria-expanded')).to.equal('false');
+        expect(shadow(view, 'cs-sidebar-shell')).to.equal(shell);
+        expect(shell.activeIndex).to.equal(2);
+        expect(shell.maxSeen).to.equal(2);
+        expect(shadow(shell, '.toggle')?.getAttribute('aria-pressed')).to.equal('false');
         view.remove();
     });
 
@@ -66,38 +65,35 @@ describe('cs-watch-view', () => {
 
         expect(viewport.activeIndex, 'active slide stays on 2').to.equal(2);
         expect(scroller.scrollTop, 'scroll position is not reset').to.be.greaterThan(0);
-        const sidebar = shadow(view, 'cs-progress-sidebar') as any;
-        expect(sidebar.activeIndex).to.equal(2);
+        expect((shadow(view, 'cs-sidebar-shell') as any).activeIndex).to.equal(2);
         view.remove();
     });
 
-    it('toggles the sidebar with the rail button and Escape', async () => {
+    it('pins the sidebar with the toggle button', async () => {
         const view = await mount();
-        const rail = shadow(view, '.rail-toggle') as HTMLButtonElement;
-        const sidebar = shadow(view, 'cs-progress-sidebar') as HTMLElement;
+        const toggle = deepShadow(view, '.toggle') as HTMLButtonElement;
+        const drawer = shadow(shadow(view, 'cs-sidebar-shell')!, '.drawer') as HTMLElement;
 
-        rail.click();
+        toggle.click();
         await settle();
-        expect(sidebar.className).to.equal('sidebar open');
-        expect(rail.getAttribute('aria-label')).to.equal('Close list');
-        expect(rail.getAttribute('aria-expanded')).to.equal('true');
+        expect(drawer.classList.contains('open')).to.equal(true);
+        expect(toggle.getAttribute('aria-pressed')).to.equal('true');
 
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        toggle.click();
         await settle();
-        expect(sidebar.className).to.equal('sidebar');
-        expect(rail.getAttribute('aria-label')).to.equal('Open list');
+        expect(drawer.classList.contains('open')).to.equal(false);
         view.remove();
     });
 
     it('forwards sidebar jumps to the viewport', async () => {
         const view = await mount();
         const viewport = shadow(view, 'vsc-scroll-viewport') as any;
-        const sidebar = shadow(view, 'cs-progress-sidebar') as any;
+        const shell = shadow(view, 'cs-sidebar-shell') as any;
         let jumped = -1;
         viewport.goToIndex = (index: number): void => {
             jumped = index;
         };
-        sidebar.dispatchEvent(new CustomEvent('jump', { detail: { index: 3 } }));
+        shell.dispatchEvent(new CustomEvent('jump', { detail: { index: 3 } }));
         const EXPECTED_JUMPED = 3;
         expect(jumped).to.equal(EXPECTED_JUMPED);
         view.remove();
@@ -106,8 +102,8 @@ describe('cs-watch-view', () => {
     it('persists the auto-advance preference and forwards it to the viewport', async () => {
         const view = await mount();
         const viewport = shadow(view, 'vsc-scroll-viewport') as any;
-        const sidebar = shadow(view, 'cs-progress-sidebar') as any;
-        sidebar.dispatchEvent(new CustomEvent('auto-advance-change', { detail: { enabled: true } }));
+        const shell = shadow(view, 'cs-sidebar-shell') as any;
+        shell.dispatchEvent(new CustomEvent('auto-advance-change', { detail: { enabled: true } }));
         await settle();
 
         expect(localStorage.getItem(AUTO_ADVANCE_KEY)).to.equal('1');
@@ -126,19 +122,6 @@ describe('cs-watch-view', () => {
         (view as any).flushProgress();
         const event = await progress;
         expect((event as CustomEvent).detail).to.deep.equal({ index: 1, maxSeen: 1 });
-        view.remove();
-    });
-
-    it('closes the sidebar when the sidebar emits close', async () => {
-        const view = await mount();
-        const rail = shadow(view, '.rail-toggle') as HTMLButtonElement;
-        rail.click();
-        await settle();
-        const sidebar = shadow(view, 'cs-progress-sidebar') as HTMLElement;
-        expect(sidebar.className).to.equal('sidebar open');
-        sidebar.dispatchEvent(new CustomEvent('close'));
-        await settle();
-        expect(sidebar.className).to.equal('sidebar');
         view.remove();
     });
 
@@ -161,9 +144,9 @@ describe('cs-watch-view', () => {
 
             const enriched = waitForEvent(view, 'links-enriched');
             await enriched;
-            const sidebarItem = (view.shadowRoot.querySelector('cs-progress-sidebar') as any).items[0];
-            expect(sidebarItem.author).to.equal('alice');
-            expect(sidebarItem.title).to.equal('A clip');
+            const shellItem = (view.shadowRoot.querySelector('cs-sidebar-shell') as any).items[0];
+            expect(shellItem.author).to.equal('alice');
+            expect(shellItem.title).to.equal('A clip');
             view.remove();
         } finally {
             window.fetch = originalFetch;
@@ -190,9 +173,9 @@ describe('cs-watch-view', () => {
 
     it('re-emits new-list requests from the sidebar', async () => {
         const view = await mount();
-        const sidebar = shadow(view, 'cs-progress-sidebar') as any;
+        const shell = shadow(view, 'cs-sidebar-shell') as any;
         const emitted = waitForEvent(view, 'new-list');
-        sidebar.dispatchEvent(new CustomEvent('new-list'));
+        shell.dispatchEvent(new CustomEvent('new-list'));
         await emitted;
         view.remove();
     });

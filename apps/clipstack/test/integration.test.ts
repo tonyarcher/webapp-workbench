@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/app-shell/app-shell';
 import { clearSession, loadSession } from '../src/services/session-store';
-import { settle, shadow, shadowAll, waitMs } from './helpers';
+import { deepShadow, settle, shadow, shadowAll, waitMs } from './helpers';
 
 async function pasteAndStart(shell: HTMLElement, urls: string[]): Promise<void> {
     const importView = shadow(shell, 'cs-import-view') as HTMLElement;
@@ -42,18 +42,18 @@ describe('clipstack import-to-grid-to-watch integration', () => {
         expect(grid, 'grid view replaces the import view').to.exist;
         const EXPECTED_ITEM_COUNT = 3;
         expect(shadowAll(grid, '.card').length).to.equal(EXPECTED_ITEM_COUNT);
-        expect(shadow(shadow(grid, 'cs-progress-sidebar')!, '.count')?.textContent).to.equal('1 / 3');
+        expect(deepShadow(grid, '.count')?.textContent).to.equal('1 / 3');
         expect(loadSession()?.items.length).to.equal(EXPECTED_ITEM_COUNT);
 
         (shadow(grid, '.card[data-index="2"]') as HTMLButtonElement).click();
         await settle();
         const watch = shadow(shell, 'cs-watch-view') as HTMLElement;
         const viewport = shadow(watch, 'vsc-scroll-viewport') as any;
-        const sidebar = shadow(watch, 'cs-progress-sidebar') as HTMLElement;
+
         expect(watch, 'card click opens watch view').to.exist;
         expect(viewport.startIndex, 'watch starts on the clicked clip').to.equal(2);
 
-        (shadow(sidebar, 'li.row button[data-index="0"]') as HTMLButtonElement).click();
+        (deepShadow(watch, 'li.row button[data-index="0"]') as HTMLButtonElement).click();
         await settle();
         const FLUSH_MS = 50;
         await waitMs(FLUSH_MS);
@@ -68,12 +68,11 @@ describe('clipstack import-to-grid-to-watch integration', () => {
         expect(shadow(shell, 'cs-grid-view'), 'back returns to grid').to.equal(grid);
         expect(grid.activeIndex).to.equal(0);
 
-        const gridSidebar = shadow(grid, 'cs-progress-sidebar')!;
-        (shadow(gridSidebar, '.reverse') as HTMLButtonElement).click();
+        (deepShadow(grid, '.reverse') as HTMLButtonElement).click();
         await settle();
         expect(grid.items.map((item: { id: string }) => item.id)).to.deep.equal(['333333', '222222', '111111']);
 
-        (shadow(gridSidebar, '.new-list') as HTMLButtonElement).click();
+        (deepShadow(grid, '.new-list') as HTMLButtonElement).click();
         await settle();
         expect(shadow(shell, 'cs-import-view'), 'new list returns to import').to.exist;
         expect(localStorage.getItem('cs-session')).to.equal(null);

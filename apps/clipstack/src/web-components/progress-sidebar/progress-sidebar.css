@@ -108,7 +108,6 @@
 }
 
 .new-list,
-.close,
 .reverse {
     padding: 6px 12px;
     border: 1px solid var(--border);
@@ -121,7 +120,6 @@
 }
 
 .new-list:hover,
-.close:hover,
 .reverse:hover {
     background: var(--surface-hover);
 }

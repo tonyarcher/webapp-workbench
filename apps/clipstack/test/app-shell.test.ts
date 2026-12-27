@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/app-shell/app-shell';
 import { clearSession, loadSession, saveSession } from '../src/services/session-store';
-import { link, settle, shadow, shadowAll, waitForEvent } from './helpers';
+import { deepShadow, link, settle, shadow, shadowAll, waitForEvent } from './helpers';
 
 async function mount(): Promise<any> {
     const shell = document.createElement('cs-app-shell') as any;
@@ -90,9 +90,7 @@ describe('cs-app-shell', () => {
         expect(cards[cards.length - 1]?.classList.contains('active'), 'last watched tile is highlighted').to.equal(
             true,
         );
-        expect(shadow(shadow(grid, 'cs-progress-sidebar')!, '.row.active .row-label')?.textContent).to.contain(
-            '@carol',
-        );
+        expect(deepShadow(grid, '.row.active .row-label')?.textContent).to.contain('@carol');
         shell.remove();
     });
 

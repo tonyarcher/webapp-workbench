@@ -6,8 +6,8 @@ import { loadAutoAdvance, saveAutoAdvance, saveProgress, saveSessionItems } from
 import type { ClipLink } from '../../types';
 import type { ScrollItem, ScrollViewport } from 'vertical-scroll-component';
 import 'vertical-scroll-component';
-import '../progress-sidebar/progress-sidebar';
-import type { ProgressSidebar } from '../progress-sidebar/progress-sidebar';
+import '../sidebar-shell/sidebar-shell';
+import type { SidebarShell } from '../sidebar-shell/sidebar-shell';
 import styles from './watch-view.css?inline';
 
 const MAX_OEMBED_ATTEMPTS = 3;
@@ -28,7 +28,6 @@ export class WatchView extends ClipElement {
     private activeIndex = 0;
     private maxSeen = 0;
     private resetKey = '';
-    private sidebarOpen = false;
     private _autoAdvance = false;
 
     private viewport: ScrollViewport | null = null;
@@ -42,9 +41,7 @@ export class WatchView extends ClipElement {
     private linksSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
     private rendered = false;
-    private rail!: HTMLButtonElement;
-    private sidebar!: ProgressSidebar;
-    private pinned = false;
+    private sidebarShell!: SidebarShell;
 
     get items(): ClipLink[] {
         return this._items;
@@ -249,28 +246,8 @@ export class WatchView extends ClipElement {
         this.invalidate('autoAdvance', null);
     };
 
-    private readonly onBackdrop = (): void => {
-        this.pinned = false;
-        this.sidebarOpen = false;
-        this.invalidate('sidebar', null);
-    };
-
-    private readonly onToggleSidebar = (): void => {
-        this.pinned = !this.pinned;
-        this.sidebarOpen = this.pinned;
-        this.invalidate('sidebar', null);
-    };
-
-    private readonly onHoverEnter = (): void => {
-        if (this.pinned) return;
-        this.sidebarOpen = true;
-        this.invalidate('sidebar', null);
-    };
-
-    private readonly onHoverLeave = (): void => {
-        if (this.pinned) return;
-        this.sidebarOpen = false;
-        this.invalidate('sidebar', null);
+    private readonly onSidebarState = (): void => {
+        // cs-sidebar-shell owns pin/hover/resize state; no watch-view state needed.
     };
 
     private emitBackToGrid(): void {
@@ -328,12 +305,7 @@ export class WatchView extends ClipElement {
         );
     };
 
-    private readonly onWindowKeydown = (event: KeyboardEvent): void => {
-        if (event.key === 'Escape' && this.sidebarOpen) {
-            this.sidebarOpen = false;
-            this.invalidate('sidebar', null);
-        }
-    };
+    private readonly onWindowKeydown = (_event: KeyboardEvent): void => {};
 
     protected override render(): void {
         if (!this.rendered) {
@@ -347,48 +319,35 @@ export class WatchView extends ClipElement {
         const watch = make('div', 'watch');
         const heading = make('h1', 'visually-hidden', 'Watch clips');
 
-        const rail = make('button', 'rail-toggle', '☰');
-        rail.type = 'button';
-        rail.addEventListener('click', this.onToggleSidebar);
-
         const gridToggle = make('button', 'grid-toggle', '▦');
         gridToggle.type = 'button';
         gridToggle.setAttribute('aria-label', 'Switch to grid view');
         gridToggle.title = 'Switch to grid view';
         gridToggle.addEventListener('click', this.emitBackToGrid);
 
-        const hoverZone = make('div', 'hover-zone');
-        hoverZone.addEventListener('pointerenter', this.onHoverEnter);
-        hoverZone.addEventListener('pointerleave', this.onHoverLeave);
-
-        const sidebar = document.createElement('cs-progress-sidebar') as ProgressSidebar;
-        sidebar.addEventListener('jump', this.onJump);
-        sidebar.addEventListener('auto-advance-change', this.onAutoAdvanceChange);
-        sidebar.addEventListener('new-list', this.onNewList);
-        sidebar.addEventListener('close', this.onBackdrop);
-        sidebar.addEventListener('pointerleave', this.onHoverLeave);
+        const sidebarShell = document.createElement('cs-sidebar-shell') as SidebarShell;
+        sidebarShell.addEventListener('sidebar-state', this.onSidebarState);
+        sidebarShell.addEventListener('jump', this.onJump);
+        sidebarShell.addEventListener('auto-advance-change', this.onAutoAdvanceChange);
+        sidebarShell.addEventListener('new-list', this.onNewList);
 
         const viewport = document.createElement('vsc-scroll-viewport') as ScrollViewport;
         viewport.setAttribute('label', 'Clips');
         viewport.addEventListener('active-index-change', this.onActive);
 
-        append(watch, heading, rail, gridToggle, hoverZone, sidebar, viewport);
-        this.rail = rail;
-        this.sidebar = sidebar;
+        append(watch, heading, gridToggle, sidebarShell, viewport);
+        this.sidebarShell = sidebarShell;
         this.viewport = viewport;
         this.setContent(watch);
     }
 
     /** Patch existing children; rebuilding them would remount the media viewport. */
     private sync(): void {
-        this.rail.setAttribute('aria-label', this.sidebarOpen ? 'Close list' : 'Open list');
-        this.rail.setAttribute('aria-expanded', String(this.sidebarOpen));
-        this.sidebar.className = this.sidebarOpen ? 'sidebar open' : 'sidebar';
-        this.sidebar.items = this.links;
-        this.sidebar.activeIndex = this.activeIndex;
-        this.sidebar.maxSeen = this.maxSeen;
-        this.sidebar.skippedCount = this._skippedCount;
-        this.sidebar.autoAdvance = this._autoAdvance;
+        this.sidebarShell.items = this.links;
+        this.sidebarShell.activeIndex = this.activeIndex;
+        this.sidebarShell.maxSeen = this.maxSeen;
+        this.sidebarShell.skippedCount = this._skippedCount;
+        this.sidebarShell.autoAdvance = this._autoAdvance;
 
         const viewport = this.viewport;
         if (viewport) {

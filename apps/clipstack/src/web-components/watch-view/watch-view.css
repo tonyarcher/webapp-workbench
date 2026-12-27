@@ -29,28 +29,6 @@ vsc-scroll-viewport {
     height: 100%;
 }
 
-.rail-toggle {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    z-index: 8;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
-    background: var(--scrim);
-    color: var(--on-accent);
-    font: inherit;
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
-}
-
-.rail-toggle:hover {
-    background: var(--scrim-strong);
-}
-
 .rail-toggle:focus-visible,
 .grid-toggle:focus-visible {
     outline: 2px solid var(--accent);
@@ -79,45 +57,6 @@ vsc-scroll-viewport {
     background: var(--scrim-strong);
 }
 
-/* Hover the left edge to peek the names list; pin keeps it open. */
-.hover-zone {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 15;
-    width: 14px;
-}
-
-/* Keep the hover zone alive while open so moving onto the drawer does not close it. */
-
-.sidebar {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 20;
-    width: min(280px, 86vw);
-    background: var(--surface);
-    box-shadow: var(--shadow);
-    transform: translateX(-100%);
-    transition: transform 180ms ease;
-}
-
-.sidebar.open {
-    transform: translateX(0);
-}
-
-.watch:has(.sidebar.open) .rail-toggle {
-    visibility: hidden;
-}
-
-.watch:has(.sidebar.open) {
-    --slide-meta-left: calc(min(280px, 86vw) + 16px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .sidebar {
-        transition: none;
-    }
+.watch:has(cs-sidebar-shell.open) {
+    --slide-meta-left: calc(var(--sidebar-width, 280px) + 16px);
 }

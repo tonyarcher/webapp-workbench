@@ -55,7 +55,7 @@ describe('cs-progress-sidebar', () => {
         sidebar.remove();
     });
 
-    it('emits jump, auto-advance, reverse, new-list, and close events', async () => {
+    it('emits jump, auto-advance, reverse, and new-list events', async () => {
         const sidebar = await mount();
 
         const jump = waitForEvent(sidebar, 'jump');
@@ -76,9 +76,6 @@ describe('cs-progress-sidebar', () => {
         (shadow(sidebar, '.new-list') as HTMLButtonElement).click();
         await newList;
 
-        const close = waitForEvent(sidebar, 'close');
-        (shadow(sidebar, '.close') as HTMLButtonElement).click();
-        await close;
         sidebar.remove();
     });
 });
