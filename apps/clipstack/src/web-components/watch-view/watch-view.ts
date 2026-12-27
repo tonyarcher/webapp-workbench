@@ -184,7 +184,7 @@ export class WatchView extends ClipElement {
         for (let index = start; index < end && started < max; index += 1) {
             const link = this.links[index];
             if (!this.shouldResolveCard(link)) continue;
-            this.resolveOne(link as ClipLink, this.resolveAbort?.signal, this.listGen);
+            this.resolveOne(link as ClipLink, undefined, this.listGen);
             started += 1;
         }
     }
@@ -244,9 +244,9 @@ export class WatchView extends ClipElement {
     }
 
     private readonly onJump = (event: Event): void => {
-        const index = (event as CustomEvent<{ index: number }>).detail.index;
-        this.viewport?.goToIndex(index);
-        this.onBackdrop();
+        this.viewport?.goToIndex((event as CustomEvent<{ index: number }>).detail.index);
+        this.sidebarOpen = false;
+        this.invalidate('sidebar', null);
     };
 
     private readonly onAutoAdvanceChange = (event: Event): void => {
