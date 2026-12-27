@@ -57,7 +57,7 @@ vsc-scroll-viewport {
     bottom: 0;
     left: 0;
     z-index: 20;
-    width: min(360px, 92vw);
+    width: min(280px, 86vw);
     background: var(--surface);
     box-shadow: var(--shadow);
     transform: translateX(-100%);
@@ -73,7 +73,7 @@ vsc-scroll-viewport {
 }
 
 .watch:has(.sidebar.open) {
-    --slide-meta-left: calc(min(360px, 92vw) + 16px);
+    --slide-meta-left: calc(min(280px, 86vw) + 16px);
 }
 
 @media (prefers-reduced-motion: reduce) {

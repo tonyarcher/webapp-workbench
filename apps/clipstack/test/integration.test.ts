@@ -43,11 +43,11 @@ describe('clipstack import-to-watch integration', () => {
         const sidebar = shadow(watch, 'cs-progress-sidebar') as HTMLElement;
         expect(watch, 'watch view replaces the import view').to.exist;
         const EXPECTED_ITEM_COUNT = 3;
-        expect(shadowAll(sidebar, '.card').length).to.equal(EXPECTED_ITEM_COUNT);
+        expect(shadowAll(sidebar, 'li.row').length).to.equal(EXPECTED_ITEM_COUNT);
         expect(shadow(sidebar, '.count')?.textContent).to.equal('1 / 3');
         expect(loadSession()?.items.length).to.equal(EXPECTED_ITEM_COUNT);
 
-        (shadow(sidebar, '.card[data-index="2"]') as HTMLButtonElement).click();
+        (shadow(sidebar, 'li.row button[data-index="2"]') as HTMLButtonElement).click();
         await settle();
         const FLUSH_MS = 50;
         await waitMs(FLUSH_MS);
