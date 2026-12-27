@@ -13,6 +13,7 @@ import {
     rankWireCandidates,
     submitWireSignals,
     sanitizeSyncedSettings,
+    sanitizeWireSources,
     sanitizeWireWeights,
     settingsPayload,
 } from '../../src/services/workbench/companion';
@@ -121,6 +122,11 @@ export async function runCompanionTests(): Promise<void> {
         'non-numeric weight falls back',
     );
     assert(sanitizeWireWeights('nope') === null, 'non-object weights stay absent');
+    assert(
+        sanitizeWireSources(['Lemmy.World', 'mast.example', 'lemmy.world', 42, '']).join(',') ===
+            'lemmy.world,mast.example',
+        'wireSources normalizes, dedupes, and drops junk',
+    );
     const withWeights = sanitizeSyncedSettings({ instance: 'lemmy.ml', theme: 'dark', wireWeights: { chaos: 10 } });
     assert(withWeights.theme === 'dark', 'synced theme survives sanitization');
     assert(withWeights.wireWeights?.chaos === 10, 'synced wire weights survive sanitization');
@@ -152,6 +158,11 @@ export async function runCompanionTests(): Promise<void> {
     assert(remote?.instance === 'lemmy.world', 'synced document instance lands');
     assert(remote?.viewMode === 'scroll', 'synced document view mode lands');
     assert(!('token' in (remote ?? {})), 'synced document is sanitized on entry');
+    const withSources = sanitizeSyncedSettings({ instance: 'lemmy.ml', wireSources: ['Lemmy.World', 'mast.example'] });
+    assert(
+        withSources.wireSources?.join(',') === 'lemmy.world,mast.example',
+        'synced wireSources survive sanitization',
+    );
 
     // put: body is {settings: payload} only; failure returns false, never throws
     const seenPut: Seen[] = [];

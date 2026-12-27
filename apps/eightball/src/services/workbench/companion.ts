@@ -36,6 +36,23 @@ const SETTINGS_KEYS = [
 
 type SettingsKey = (typeof SETTINGS_KEYS)[number];
 
+const MAX_WIRE_SOURCES = 8;
+const MAX_HOST_LENGTH = 255;
+
+/** Keeps only valid, unique host strings within the source cap. */
+export function sanitizeWireSources(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    const out: string[] = [];
+    for (const entry of value) {
+        if (typeof entry !== 'string') continue;
+        const host = entry.trim().toLowerCase();
+        if (!host || host.length > MAX_HOST_LENGTH || out.includes(host)) continue;
+        out.push(host);
+        if (out.length >= MAX_WIRE_SOURCES) break;
+    }
+    return out;
+}
+
 const WEIGHT_KEYS: (keyof WireWeights)[] = ['timesUp', 'hotness', 'recency', 'storyFlow', 'chaos', 'handSize'];
 const WEIGHT_MIN = 0;
 const WEIGHT_MAX = 100;
@@ -74,6 +91,7 @@ export function settingsPayload(settings: Settings): Record<string, unknown> {
     for (const key of SETTINGS_KEYS) payload[key] = String(settings[key]);
     if (settings.theme) payload['theme'] = settings.theme;
     if (settings.wireWeights) payload['wireWeights'] = resolveWireWeights(settings.wireWeights);
+    if (settings.wireSources) payload['wireSources'] = sanitizeWireSources(settings.wireSources);
     return payload;
 }
 
@@ -99,6 +117,8 @@ export function sanitizeSyncedSettings(value: unknown): Settings {
         const themeSetting: ThemeSetting = theme;
         merged.theme = themeSetting;
     }
+    const sources = record['wireSources'];
+    if (Array.isArray(sources)) merged.wireSources = sanitizeWireSources(sources);
     return merged;
 }
 

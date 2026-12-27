@@ -1,6 +1,15 @@
-import { authQuery, QueryController, settingsQuery, siteQuery } from '../../query/query';
+import {
+    authQuery,
+    authSessionsQuery,
+    QueryController,
+    serversQuery,
+    settingsQuery,
+    siteQuery,
+} from '../../query/query';
+import type { StoredAuthSession } from '../../db/auth';
+import type { WireSource } from '../../services/wire-proxy';
 import { getHistory, navigate, parseView } from '../../router';
-import type { Settings, SiteResult, Software, ThemeSetting, View } from '../../types';
+import type { ServerRecord, Settings, SiteResult, Software, ThemeSetting, View } from '../../types';
 import { append, element as make, VanillaElement } from '../vanilla-element';
 import '../community-list/community-list';
 import '../community-view/community-view';
@@ -42,6 +51,8 @@ export class AppShell extends VanillaElement implements ControlsHost, ViewHost {
     private readonly authController = new QueryController(this, () =>
         authQuery(this.settingsController.value.data?.instance ?? ''),
     );
+    private readonly serversController = new QueryController(this, () => serversQuery());
+    private readonly sessionsController = new QueryController(this, () => authSessionsQuery());
     private unlisten: (() => void) | null = null;
     private rendered = false;
     controls!: HTMLDivElement;
@@ -97,6 +108,31 @@ export class AppShell extends VanillaElement implements ControlsHost, ViewHost {
     }
     get siteStatus(): string {
         return this.siteController.value.status;
+    }
+    get servers(): ServerRecord[] {
+        return this.serversController.value.data ?? [];
+    }
+    get sessions(): StoredAuthSession[] {
+        return this.sessionsController.value.data ?? [];
+    }
+    get wireSources(): WireSource[] {
+        const servers = this.servers;
+        const byHost = new Map(servers.map((server) => [server.host, server]));
+        const sessions = new Map(this.sessions.map((session) => [session.host, session]));
+        const selected = this.settings?.wireSources;
+        const hosts = selected && selected.length > 0 ? selected : this.instance ? [this.instance] : [];
+        return hosts.map((host) => {
+            const server = byHost.get(host);
+            const software = server?.software ?? (host === this.instance ? this.software : 'unknown');
+            const auth = sessions.get(host)?.jwt ?? (host === this.instance ? this.authJwt : '');
+            return {
+                id: host,
+                instance: host,
+                software,
+                auth,
+                label: `${software} · ${host}`,
+            };
+        });
     }
     refetchSite(): void {
         this.siteController.refetch();

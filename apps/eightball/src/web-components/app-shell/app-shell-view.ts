@@ -1,5 +1,7 @@
 import { navigate } from '../../router';
-import type { NsfwFilter, SiteResult } from '../../types';
+import type { NsfwFilter, ServerRecord, SiteResult } from '../../types';
+import type { WireSource } from '../../services/wire-proxy';
+import type { StoredAuthSession } from '../../db/auth';
 import { communitySortsFor, postSortsFor } from '../../types';
 import { append, element as make } from '../vanilla-element';
 import { clampCommunityType, clampFeedType, clampSort, type ControlsHost } from './app-shell-controls';
@@ -10,6 +12,9 @@ export interface ViewHost extends ControlsHost {
     viewChildren: Map<string, HTMLElement & Props>;
     instance: string;
     authJwt: string;
+    sessions: StoredAuthSession[];
+    servers: ServerRecord[];
+    wireSources: WireSource[];
     siteData: SiteResult | undefined;
     siteError: unknown;
     siteStatus: string;
@@ -82,6 +87,7 @@ export function syncView(host: ViewHost): void {
                 ...common,
                 feedType: clampFeedType(host, settings.feedType),
                 wireWeights: settings.wireWeights ?? null,
+                sources: host.wireSources,
             });
             next = view;
         } else if (host.view.kind === 'communities') {

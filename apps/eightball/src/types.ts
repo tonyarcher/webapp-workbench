@@ -255,6 +255,8 @@ export interface Settings {
     wireWeights?: WireWeights;
     /** 'system' follows prefers-color-scheme; absent = system. */
     theme?: ThemeSetting;
+    /** Hosts whose feeds make up the unified Sloup stream; absent = active instance only. */
+    wireSources?: string[];
 }
 
 /** User-configurable Wire dealer weights (W2): each 0-100 except handSize (5-9). */

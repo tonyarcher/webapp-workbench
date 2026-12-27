@@ -17,12 +17,21 @@ import {
     postsKey,
     serversKey,
     serversQuery,
+    settingsKey,
 } from '../src/query/query';
-import { login as commitLogin, logout as commitLogout } from '../src/mutations';
+import {
+    login as commitLogin,
+    logout as commitLogout,
+    removeServer,
+    setWireSources,
+    toggleWireSource,
+} from '../src/mutations';
 import type { StoredAuthSession } from '../src/db/auth';
 import { putAuth, deleteAuth } from '../src/db/auth';
 import { getRegistryCache, putRegistryCache } from '../src/db/registry';
 import { deleteServer, putServer } from '../src/db/servers';
+import { loadSettings, saveSettings } from '../src/db/settings';
+import type { Settings } from '../src/types';
 import { clearPostsCache, putPostsCache } from '../src/db/posts-cache';
 import { clearCommunitiesCache, putCommunitiesCache } from '../src/db/posts-cache';
 import { fromLemmyPost } from '../src/services/canonical/canonical-item';
@@ -220,7 +229,33 @@ void (async () => {
     const servers = await queryClient.fetchQuery(serversQuery());
     assert(servers.length === 2 && servers[0]!.host === 'b.example', 'serversQuery orders by last used');
     assert(serversKey[0] === 'servers', 'serversKey shape');
-    await deleteServer('a.example');
+    // ---- first toggle seeds from the implicit active instance ----
+    await saveSettings({ instance: 'a.example' });
+    queryClient.setQueryData(settingsKey, await loadSettings());
+    const firstToggle = await toggleWireSource('b.example');
+    assert(firstToggle.join(',') === 'a.example,b.example', 'first toggle keeps the implicit active instance');
+    await toggleWireSource('b.example');
+    queryClient.clear();
+
+    // ---- removing a server drops it from wireSources after queryClient.clear ----
+    await saveSettings({ instance: 'a.example', wireSources: ['a.example', 'b.example'] });
+    queryClient.setQueryData(settingsKey, await loadSettings());
+    await toggleWireSource('a.example');
+    assert(
+        (queryClient.getQueryData<Settings>(settingsKey)?.wireSources ?? []).includes('a.example') === false,
+        'toggleWireSource removes an already-selected host',
+    );
+    await toggleWireSource('a.example');
+    await removeServer('a.example');
+    const afterRemove = await loadSettings();
+    assert(
+        !(afterRemove.wireSources ?? []).includes('a.example'),
+        'removeServer strips host from persisted wireSources',
+    );
+    assert(
+        !(queryClient.getQueryData<Settings>(settingsKey)?.wireSources ?? []).includes('a.example'),
+        'removeServer strips host from restored settings cache',
+    );
     await deleteServer('b.example');
 
     // ---- popular servers query reads the cached registry without network ----
@@ -234,6 +269,61 @@ void (async () => {
     );
     assert(popularServersKey[0] === 'popularServers', 'popularServersKey shape');
     await getRegistryCache(0);
+
+    // ---- removing an implicit active source clears it from wireSources ----
+    await saveSettings({ instance: 'b.example' });
+    queryClient.setQueryData(settingsKey, await loadSettings());
+    await removeServer('b.example');
+    const afterImplicit = await loadSettings();
+    assert(!(afterImplicit.wireSources ?? []).includes('b.example'), 'removeServer clears implicit active source');
+    assert(
+        !(queryClient.getQueryData<Settings>(settingsKey)?.wireSources ?? []).includes('b.example'),
+        'removeServer clears implicit active source from cache',
+    );
+
+    // ---- an empty wireSources array still seeds from the active instance ----
+    await saveSettings({ instance: 'b.example', wireSources: [] });
+    queryClient.setQueryData(settingsKey, await loadSettings());
+    const fromEmpty = await toggleWireSource('a.example');
+    assert(
+        fromEmpty.join(',') === 'b.example,a.example',
+        'empty wireSources keeps the active instance on first toggle',
+    );
+    await toggleWireSource('a.example');
+    queryClient.clear();
+
+    // ---- removeServer clears an empty-array wireSources with implicit active ----
+    await saveSettings({ instance: 'b.example', wireSources: [] });
+    queryClient.setQueryData(settingsKey, await loadSettings());
+    await removeServer('b.example');
+    const afterEmptyRemove = await loadSettings();
+    assert(
+        !(afterEmptyRemove.wireSources ?? []).includes('b.example'),
+        'removeServer clears implicit source from empty wireSources',
+    );
+
+    // ---- toggleWireSource survives an evicted settings cache ----
+    await saveSettings({ instance: 'a.example', wireSources: ['a.example', 'b.example'] });
+    queryClient.clear();
+    const coldToggle = await toggleWireSource('b.example');
+    assert(coldToggle.join(',') === 'a.example', 'cold toggle preserves persisted selections');
+    assert(
+        queryClient.getQueryData<Settings>(settingsKey)?.wireSources?.join(',') === 'a.example',
+        'cold toggle restores settings cache for the UI',
+    );
+
+    // ---- setWireSources hydrates from IDB on a cold cache ----
+    await saveSettings({ instance: 'a.example', theme: 'oled' });
+    queryClient.clear();
+    await setWireSources(['a.example']);
+    const coldSettings = queryClient.getQueryData<Settings>(settingsKey);
+    assert(
+        coldSettings?.wireSources?.join(',') === 'a.example' &&
+            coldSettings?.instance === 'a.example' &&
+            coldSettings?.theme === 'oled',
+        'setWireSources hydrates existing settings from IDB on a cold cache',
+    );
+    queryClient.clear();
 
     console.log('query-smoke.ts: all assertions passed');
 })().catch((e) => {

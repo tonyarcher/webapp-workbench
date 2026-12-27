@@ -17,6 +17,7 @@ import {
     hasSettingsSync,
     probeCompanion,
     putSyncedSettings,
+    sanitizeWireSources,
 } from './services/workbench/companion';
 import type { CompanionDeps } from './services/workbench/companion';
 import { appConfig, applyTheme } from './services/workbench/config';
@@ -352,13 +353,27 @@ export async function removeServer(host: string): Promise<void> {
     await deleteServer(host);
     await deleteAuth(host);
     await deleteOAuthApp(host).catch(() => {});
+    // Read settings before clearing the cache: the removed host must be
+    // dropped from wireSources in both IndexedDB and the restored cache,
+    // including the implicit active-instance default.
+    const settings = queryClient.getQueryData<Settings>(settingsKey) ?? (await loadSettings().catch(() => null));
+    const storedSources = sanitizeWireSources(settings?.wireSources ?? []);
+    const seededSources =
+        storedSources.length > 0 ? storedSources : sanitizeWireSources(settings?.instance ? [settings.instance] : []);
+    const remainingSources = sanitizeWireSources(seededSources.filter((entry) => entry !== host));
     queryClient.clear();
+    const restored: Settings | null = settings ? { ...settings, wireSources: remainingSources } : null;
+    if (restored) queryClient.setQueryData<Settings>(settingsKey, restored);
     queryClient.setQueryData<ServerRecord[]>(serversKey, (old) =>
         old ? old.filter((server) => server.host !== host) : old,
     );
     patchAuthSessions(host, null);
-    // read from idb so the active-server check survives a missing/evicted settings query
-    const settings = queryClient.getQueryData<Settings>(settingsKey) ?? (await loadSettings().catch(() => null));
+    if (seededSources.includes(host)) {
+        await saveSettings({ wireSources: remainingSources }).catch((error) =>
+            console.error('saveSettings failed', error),
+        );
+        scheduleSettingsPush();
+    }
     if (settings?.instance !== host) return;
     const remaining = await listServers();
     if (remaining.length) {
@@ -367,4 +382,32 @@ export async function removeServer(host: string): Promise<void> {
     } else {
         setInstance(DEFAULT_SETTINGS.instance);
     }
+}
+
+/** Persists the unified Sloup source list, hydrating settings from IDB on a cold cache. */
+export async function setWireSources(hosts: string[]): Promise<void> {
+    const wireSources = sanitizeWireSources(hosts);
+    const cached = queryClient.getQueryData<Settings>(settingsKey);
+    const current = cached ?? (await loadSettings().catch(() => null)) ?? DEFAULT_SETTINGS;
+    queryClient.setQueryData<Settings>(settingsKey, { ...current, wireSources });
+    await saveSettings({ wireSources }).catch((error) => console.error('saveSettings failed', error));
+    scheduleSettingsPush();
+}
+
+/**
+ * Toggles one host in the unified Sloup stream. Reads the settings document
+ * from cache or IndexedDB before mutating so a cold cache cannot clobber
+ * existing selections, and returns the resulting list.
+ */
+export async function toggleWireSource(host: string): Promise<string[]> {
+    const normalized = host.trim().toLowerCase();
+    const cached = queryClient.getQueryData<Settings>(settingsKey);
+    const storedSettings = cached ?? (await loadSettings().catch(() => null));
+    const fallback = storedSettings?.instance ? [storedSettings.instance] : [];
+    const stored = sanitizeWireSources(storedSettings?.wireSources ?? []);
+    const current = stored.length > 0 ? stored : fallback;
+    const raw = current.includes(normalized) ? current.filter((h) => h !== normalized) : [...current, normalized];
+    const next = sanitizeWireSources(raw);
+    await setWireSources(next);
+    return next;
 }

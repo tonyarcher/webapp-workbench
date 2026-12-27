@@ -63,19 +63,16 @@ export function initialSourceStates(sources: WireSource[]): Record<string, WireS
     return states;
 }
 
-/** Deduplicates canonical items by ActivityPub id, canonical URL, then outbound link. */
+/** Deduplicates canonical items on ActivityPub id and canonical URL only. */
 export function dedupeCanonical(items: CanonicalItem[]): CanonicalItem[] {
     const seenIds = new Set<string>();
     const seenUrls = new Set<string>();
-    const seenLinks = new Set<string>();
     const result: CanonicalItem[] = [];
     for (const item of items) {
         if (seenIds.has(item.canonicalId)) continue;
         if (item.canonicalUrl && seenUrls.has(item.canonicalUrl)) continue;
-        if (item.linkUrl && seenLinks.has(item.linkUrl)) continue;
         seenIds.add(item.canonicalId);
         if (item.canonicalUrl) seenUrls.add(item.canonicalUrl);
-        if (item.linkUrl) seenLinks.add(item.linkUrl);
         result.push(item);
     }
     return result;

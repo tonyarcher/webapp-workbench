@@ -2,6 +2,7 @@ import './setup';
 import { expect } from '@esm-bundle/chai';
 import '../src/web-components/wire-view/wire-view';
 import { post, settle } from './helpers';
+import { queryClient, serversKey } from '../src/query/query';
 
 const FIRST_PAGE = 1;
 const SECOND_PAGE = 2;
@@ -371,6 +372,46 @@ describe('eb-wire-view', () => {
         const fedCount = cards.filter((card) => card.textContent?.includes('Wire post')).length;
         expect(fedCount).to.equal(FED_TAIL_COUNT);
         view.remove();
+    });
+
+    it('renders the source picker and fetches from all selected sources', async () => {
+        queryClient.setQueryData<any[]>(serversKey, [
+            { host: 'lemmy.world', name: 'Lemmy World', software: 'lemmy', addedAt: 1, lastUsedAt: 2 },
+            { host: 'mast.example', name: 'Mast Example', software: 'mastodon', addedAt: 1, lastUsedAt: 1 },
+        ]);
+        const fetched: string[] = [];
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        view.sources = [
+            { id: 'lemmy.world', instance: 'lemmy.world', software: 'lemmy', auth: '', label: 'lemmy' },
+            { id: 'mast.example', instance: 'mast.example', software: 'mastodon', auth: 'tok', label: 'mastodon' },
+        ];
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        };
+        view.fetchContext = async () => null;
+        view.fetchPicks = async () => [];
+        view.fetchProxyPage = async (source: any) => {
+            fetched.push(source.instance);
+            return { items: [makePost(10 + fetched.length)], page: 1, rawCount: 1, nextCursor: null };
+        };
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+        const picker = view.shadowRoot?.querySelector('eb-wire-sources') as any;
+        expect(picker).to.not.equal(null);
+        expect(picker.shadowRoot?.querySelectorAll('.wire-source-option').length).to.equal(2);
+        expect(fetched.sort().join(',')).to.equal('lemmy.world,mast.example');
+        const cards = view.shadowRoot?.querySelectorAll('.wire-card').length ?? 0;
+        expect(cards).to.equal(2);
+        view.remove();
+        queryClient.clear();
     });
 
     it('previews body text and expands without a body to source and time', async () => {

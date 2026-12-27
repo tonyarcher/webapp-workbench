@@ -23,6 +23,7 @@ import type { WireSourceState } from '../../services/wire-proxy';
 import { coalesceSignals, signalsFromEvent } from '../../services/wire-signals';
 import { probeCompanion, submitWireSignals, WIRE_SIGNALS_FEATURE } from '../../services/workbench/companion';
 import { appConfig } from '../../services/workbench/config';
+import './wire-sources';
 import styles from './wire-view.css?inline';
 
 const NEAR_END_ROOT_MARGIN = '1200px 0px';
@@ -43,6 +44,8 @@ export class WireView extends WireViewProps implements WireCardHost {
 
     /** Test seam: page fetcher (defaults to the posts query fetcher). */
     fetchPage: WireFetchPage | null = null;
+    /** Test seam: multi-source page fetcher (defaults to fetchProxyPage). */
+    fetchProxyPage: import('../../services/wire-proxy').WirePageFetcher | null = null;
     /** Test seam: Silo interest context fetcher (signed-in or aggregated). */
     fetchContext: ((token: string) => Promise<SiloInterestContext | null>) | null = null;
     /** Test seam: Times Up picks fetcher (defaults to Silo /articles/picks). */
@@ -77,6 +80,8 @@ export class WireView extends WireViewProps implements WireCardHost {
     private listEl!: HTMLDivElement;
     private moreEl!: HTMLDivElement;
     private presetEl: HTMLSpanElement | null = null;
+    private sourcesEl!: HTMLElement;
+    private sourcesKey = '';
     private sentinel: IntersectionObserver | null = null;
 
     private paramsKey(): string {
@@ -121,30 +126,37 @@ export class WireView extends WireViewProps implements WireCardHost {
         sources: ReturnType<typeof defaultWireSources>,
         snapshot: WireParams,
     ): Promise<{ items: CanonicalItem[]; states: Record<string, WireSourceState> }> {
+        const params = {
+            feedType: snapshot.feedType,
+            sort: snapshot.sort,
+            nsfwFilter: snapshot.nsfwFilter,
+        };
         if (sources.length > 1) {
-            return fetchProxyPage(sources, this.sourceStates, {
-                feedType: snapshot.feedType,
-                sort: snapshot.sort,
-                nsfwFilter: snapshot.nsfwFilter,
-            });
+            return fetchProxyPage(sources, this.sourceStates, params, this.fetchProxyPage ?? undefined);
         }
         const first = sources[0];
-        const state = this.sourceStates[first?.id ?? '']?.cursor ?? (this.software === 'mastodon' ? '' : 1);
-        return this.fetchPageWithParams(snapshot, state).then((page) => {
+        if (!first) return Promise.resolve({ items: [], states: {} });
+        const state = this.sourceStates[first.id]?.cursor ?? (first.software === 'mastodon' ? '' : 1);
+        const sourceParams: WireParams = {
+            ...params,
+            instance: first.instance,
+            software: first.software,
+            auth: first.auth,
+        };
+        return this.fetchPageWithParams(sourceParams, state).then((page) => {
             const next =
                 page.nextCursor !== undefined
                     ? (page.nextCursor ?? undefined)
                     : page.rawCount > 0
                       ? Number(state) + 1
                       : undefined;
-            const out: Record<string, WireSourceState> = {};
-            if (first) {
-                out[first.id] = {
+            const out: Record<string, WireSourceState> = {
+                [first.id]: {
                     cursor: next ?? state,
                     exhausted: next === undefined,
                     error: null,
-                };
-            }
+                },
+            };
             return { items: page.items, states: out };
         });
     }
@@ -359,12 +371,23 @@ export class WireView extends WireViewProps implements WireCardHost {
             header.append(home, title);
             this.listEl = make('div', 'wire-list');
             this.moreEl = make('div', 'wire-more');
-            this.root.append(header, this.listEl, this.moreEl);
+            this.sourcesEl = document.createElement('eb-wire-sources');
+            this.root.append(header, this.sourcesEl, this.listEl, this.moreEl);
             this.setContent(this.root);
             this.rendered = true;
             this.observeMore(this.moreEl);
         }
         if (!this.sentinel) this.observeMore(this.moreEl);
+        const sourcesKey = this.sources.map((source) => `${source.id}:${source.software}:${source.auth}`).join('|');
+        if (sourcesKey !== this.sourcesKey) {
+            this.sourcesKey = sourcesKey;
+            (this.sourcesEl as unknown as { sources: string[] }).sources = this.sources.map((source) => source.id);
+            this.generation++;
+            this.loadingInitial = false;
+            this.loadingMore = false;
+            this.sourceStates = {};
+            this.loadedKey = '';
+        }
         if (this.loadedKey !== this.paramsKey() && !this.loadingInitial && this.instance) {
             void this.loadInitial();
             return;
