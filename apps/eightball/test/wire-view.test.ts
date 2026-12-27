@@ -406,6 +406,11 @@ describe('eb-wire-view', () => {
         (globalThis as any).IntersectionObserver = OriginalIO;
         const picker = view.shadowRoot?.querySelector('eb-wire-sources') as any;
         expect(picker).to.not.equal(null);
+        expect(picker.hidden).to.equal(true);
+        const toggle = view.shadowRoot?.querySelector('.wire-accounts-toggle') as HTMLButtonElement | null;
+        toggle?.click();
+        await settle();
+        expect(picker.hidden).to.equal(false);
         expect(picker.shadowRoot?.querySelectorAll('.wire-source-option').length).to.equal(2);
         expect(fetched.sort().join(',')).to.equal('lemmy.world,mast.example');
         const cards = view.shadowRoot?.querySelectorAll('.wire-card').length ?? 0;

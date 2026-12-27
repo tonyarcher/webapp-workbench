@@ -80,8 +80,9 @@ export class WireView extends WireViewProps implements WireCardHost {
     private listEl!: HTMLDivElement;
     private moreEl!: HTMLDivElement;
     private presetEl: HTMLSpanElement | null = null;
-    private sourcesEl!: HTMLElement;
     private sourcesKey = '';
+    private sourcesPanel!: HTMLElement;
+    private sourcesButton!: HTMLButtonElement;
     private sentinel: IntersectionObserver | null = null;
 
     private paramsKey(): string {
@@ -371,8 +372,19 @@ export class WireView extends WireViewProps implements WireCardHost {
             header.append(home, title);
             this.listEl = make('div', 'wire-list');
             this.moreEl = make('div', 'wire-more');
-            this.sourcesEl = document.createElement('eb-wire-sources');
-            this.root.append(header, this.sourcesEl, this.listEl, this.moreEl);
+            this.sourcesButton = make('button', 'wire-accounts-toggle', 'Accounts');
+            this.sourcesButton.type = 'button';
+            this.sourcesButton.setAttribute('aria-expanded', 'false');
+            this.sourcesButton.setAttribute('aria-controls', 'wire-accounts-panel');
+            this.sourcesButton.addEventListener('click', () => {
+                this.sourcesPanel.hidden = !this.sourcesPanel.hidden;
+                this.sourcesButton.setAttribute('aria-expanded', String(!this.sourcesPanel.hidden));
+            });
+            this.sourcesPanel = document.createElement('eb-wire-sources') as HTMLElement;
+            this.sourcesPanel.id = 'wire-accounts-panel';
+            this.sourcesPanel.hidden = true;
+            header.appendChild(this.sourcesButton);
+            this.root.append(header, this.sourcesPanel, this.listEl, this.moreEl);
             this.setContent(this.root);
             this.rendered = true;
             this.observeMore(this.moreEl);
@@ -381,7 +393,7 @@ export class WireView extends WireViewProps implements WireCardHost {
         const sourcesKey = this.sources.map((source) => `${source.id}:${source.software}:${source.auth}`).join('|');
         if (sourcesKey !== this.sourcesKey) {
             this.sourcesKey = sourcesKey;
-            (this.sourcesEl as unknown as { sources: string[] }).sources = this.sources.map((source) => source.id);
+            (this.sourcesPanel as unknown as { sources: string[] }).sources = this.sources.map((source) => source.id);
             this.generation++;
             this.loadingInitial = false;
             this.loadingMore = false;
