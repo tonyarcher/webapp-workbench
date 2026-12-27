@@ -51,10 +51,12 @@ internal fun discoverableWorkspaces(root: java.io.File, scanRoots: List<String> 
 val UNDECLARED_BY_DESIGN: Set<String> = setOf(
     "sloan",
     "@sloan/shared",
+    "app-config",
+    "safe-url",
+    "sim-rng",
     "hash-history",
     "query-client",
     "virtualizer",
-    "mining-manufacturing",
 )
 
 /** The wrapper command `./gradlew ... --dry-run` output, or a failed assertion. */
