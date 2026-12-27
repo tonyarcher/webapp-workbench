@@ -299,3 +299,16 @@ a.wire-chip:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
 }
+
+.wire-decal {
+    flex: none;
+    margin-left: auto;
+    padding: 2px 7px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--text-dim);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}

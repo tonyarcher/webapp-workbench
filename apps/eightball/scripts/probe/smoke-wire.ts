@@ -159,6 +159,32 @@ export async function runWireTests(): Promise<void> {
         'same seed deals the same hand',
     );
     assert(dealWireHand([], 1).length === 0, 'empty pool deals empty hand');
+    // Discrete source-mix proof: equal engagement, no relations, 6 Lemmy and
+    // 6 Mastodon; the 65% Mastodon mix target must cap Lemmy at 3 and promote
+    // Mastodon to at least 4.
+    const plainLemmy = Array.from({ length: 6 }, (_, i) =>
+        lemmyItem({
+            id: 100 + i,
+            name: 'Unrelated Lemmy story ' + i,
+            score: 10,
+            creatorName: 'lem' + i,
+            creatorActorId: 'https://lemmy.ml/u/lem' + i,
+            postUrl: 'https://lemmy.ml/post/100/' + i,
+        }),
+    );
+    const plainMastodon = Array.from({ length: 6 }, (_, i) =>
+        mastodonItem({
+            id: 'mix' + i,
+            content: '<p>Unrelated Mastodon note ' + i + '</p>',
+            favourites_count: 10,
+            reblogs_count: 0,
+        }),
+    );
+    const mixHand = dealWireHand([...plainLemmy, ...plainMastodon], DEAL_SEED);
+    const mixMastodon = mixHand.filter((item) => item.software === 'mastodon').length;
+    const mixLemmy = mixHand.filter((item) => item.software === 'lemmy').length;
+    assert(mixMastodon >= 4 && mixLemmy <= 3, 'source mix caps Lemmy and promotes Mastodon regardless of pool sizes');
+    assert(mixLemmy > 0 && mixMastodon > 0, 'source mix still blends both sources');
 
     // W2 sliders: Times Up weight moves silo items to the hook; handSize caps the hand
     const siloItem = siloArticleToCanonical({

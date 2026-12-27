@@ -23,6 +23,20 @@ const EVIDENCE_SLOT_INDEX = 3;
 const NEUTRAL_RANK = 0.5;
 // Jev continuation probability (0-1) scaled onto the engagement axis.
 const JEV_BOOST_SCALE = 1000;
+// Source mix preference for multi-account hands: Mastodon leads, Times Up
+// contributes a few stories, Lemmy/PieFed stay present but smaller.
+const SOURCE_MIX_BOOST = 300;
+const SOURCE_MIX_QUOTA = 0.65;
+const SOURCE_MIX_TARGETS: Record<string, number> = {
+    mastodon: 0.65,
+    threadiverse: 0.2,
+};
+
+function sourceMixKey(item: CanonicalItem): string {
+    if (isTimesUpItem(item)) return 'times-up';
+    if (item.software === 'lemmy' || item.software === 'piefed') return 'threadiverse';
+    return item.software;
+}
 
 /**
  * First sentence by whitespace tokens: a terminator only counts at a token
@@ -260,6 +274,8 @@ export function dealWireHand(pool: CanonicalItem[], seed: number, weightsArg?: W
         return base;
     };
 
+    const maxBase = Math.max(...eligible.map(baseScore));
+    const storyRelationTerm = Math.max(0, maxBase) * SOURCE_MIX_QUOTA;
     const ranked = [...eligible].sort((a, b) => baseScore(b) - baseScore(a));
     const handSize = Math.min(eligible.length, weights.handSize);
     const hand: CanonicalItem[] = [];
@@ -273,11 +289,29 @@ export function dealWireHand(pool: CanonicalItem[], seed: number, weightsArg?: W
         let candidates = ranked.filter((item) => !used.has(item.canonicalId) && authorKey(item) !== authorKey(prev));
         if (candidates.length === 0) candidates = ranked.filter((item) => !used.has(item.canonicalId));
         if (candidates.length === 0) break;
+        const sourceCounts = new Map<string, number>();
+        for (const dealt of hand) {
+            const key = sourceMixKey(dealt);
+            sourceCounts.set(key, (sourceCounts.get(key) ?? 0) + 1);
+        }
+        // Stronger Times Up setting relaxes its quota so the preset stays "heavy".
+        const mixScale = weights.timesUp >= PERCENT ? 0 : 1;
+        const timesUpTarget = (weights.timesUp / PERCENT) * 0.5;
         let best: CanonicalItem | null = null;
         let bestScore = -Infinity;
         for (const candidate of candidates) {
             let candidateScore = baseScore(candidate) + (weights.chaos / PERCENT) * 10 * rand();
-            if (itemsRelated(candidate, prev)) candidateScore += (weights.storyFlow / PERCENT) * RELATION_TERM;
+            const mix = sourceMixKey(candidate);
+            const target = mix === 'times-up' ? timesUpTarget : (SOURCE_MIX_TARGETS[mix] ?? 0);
+            const usedInMix = sourceCounts.get(mix) ?? 0;
+            const expected = target * handSize;
+            const mixBoost = SOURCE_MIX_BOOST * mixScale;
+            if (expected > 0 && usedInMix < expected) {
+                candidateScore += mixBoost * Math.min(1, (expected - usedInMix) / expected + SOURCE_MIX_QUOTA);
+            } else if (usedInMix >= expected) {
+                candidateScore -= mixBoost * (usedInMix - expected + 1);
+            }
+            if (itemsRelated(candidate, prev)) candidateScore += (weights.storyFlow / PERCENT) * storyRelationTerm;
             if (hand.length === 1 && itemsRelated(candidate, hook)) {
                 candidateScore += (weights.storyFlow / PERCENT) * HOOK_RELATION_TERM;
             }

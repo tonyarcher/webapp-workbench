@@ -47,6 +47,14 @@ export function avatarFor(item: CanonicalItem): HTMLElement {
     return make('span', 'wire-avatar wire-avatar-initial', initial);
 }
 
+export function sourceDecal(item: CanonicalItem): string {
+    if (item.extras['source'] === 'times-up') return 'Times Up';
+    if (item.software === 'mastodon') return 'Mastodon';
+    if (item.software === 'lemmy') return 'Lemmy';
+    if (item.software === 'piefed') return 'PieFed';
+    return 'Fedi';
+}
+
 export function renderExpanded(host: WireCardHost, item: CanonicalItem): HTMLElement {
     const wrap = make('div', 'wire-expanded');
     const body = item.bodyText?.trim() ?? '';
@@ -121,7 +129,9 @@ export function renderCard(host: WireCardHost, item: CanonicalItem): HTMLElement
         make('span', 'wire-handle', handleLabel(item)),
         make('span', 'wire-time', timeAgo(item.publishedAt)),
     );
-    head.append(avatarFor(item), who);
+    const decal = make('span', 'wire-decal', sourceDecal(item));
+    decal.title = 'Source: ' + sourceDecal(item) + ' · ' + item.instanceHost;
+    head.append(avatarFor(item), who, decal);
     const articleUrl = safeUrl(item.linkUrl ?? item.canonicalUrl);
     const condensed = condenseItem(item);
     const text = articleUrl
