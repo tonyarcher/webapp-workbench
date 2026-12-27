@@ -20,7 +20,8 @@
         "vertical-scroll-component": "*",
         "query-client": "*",
         "virtualizer": "*",
-        "hash-history": "*"
+        "hash-history": "*",
+        "safe-url": "*"
     },
     "devDependencies": {
         "@axe-core/playwright": "^4.14.1",
