@@ -16,14 +16,23 @@ const OVERSCAN_ROWS = 2;
 const CARD_ASPECT_WIDTH = 3;
 const CARD_ASPECT_HEIGHT = 4;
 const THUMB_CACHE = 'clipstack-thumbs-v1';
+const MAX_CACHED_THUMBS = 300;
 
-async function cacheThumbnail(url: string): Promise<void> {
-    if (typeof caches === 'undefined') return;
+async function cacheThumbnail(raw: string): Promise<void> {
+    // safeUrl already restricts to http(s); keep this guard for direct calls.
+    const url = safeUrl(raw);
+    if (!url || typeof caches === 'undefined') return;
     try {
         const cache = await caches.open(THUMB_CACHE);
         const hit = await cache.match(url);
         if (hit) return;
-        await cache.add(url);
+        const response = await fetch(url);
+        if (!response.ok || response.type === 'opaque') return;
+        await cache.put(url, response);
+        const keys = await cache.keys();
+        if (keys.length > MAX_CACHED_THUMBS) {
+            await Promise.all(keys.slice(0, keys.length - MAX_CACHED_THUMBS).map((key) => cache.delete(key)));
+        }
     } catch {
         // Ignore opaque/CORS/quota failures; HTTP cache still applies when allowed.
     }
@@ -200,6 +209,8 @@ export class ProgressSidebar extends ClipElement {
         scroller.addEventListener('scroll', this.onScroll, { passive: true });
         const padTop = make('div', 'grid-pad');
         const grid = make('div', 'grid');
+        grid.setAttribute('role', 'list');
+        grid.setAttribute('aria-label', 'Clips');
         grid.addEventListener('click', this.onJump);
         grid.addEventListener('error', this.onImageError, true);
         const padBottom = make('div', 'grid-pad');
@@ -235,7 +246,7 @@ export class ProgressSidebar extends ClipElement {
 
         if (this._activeIndex !== this.prevActiveIndex) {
             this.prevActiveIndex = this._activeIndex;
-            this.scrollActiveIntoView();
+            if (this._open) this.scrollActiveIntoView();
         }
     }
 
@@ -318,7 +329,7 @@ export class ProgressSidebar extends ClipElement {
             );
         }
 
-        const key = `${window.start}:${window.end}:${this._activeIndex}:${this._maxSeen}:${total}:${this.brokenThumbnails.size}`;
+        const key = `${this._open}:${window.start}:${window.end}:${this._activeIndex}:${this._maxSeen}:${total}:${this.brokenThumbnails.size}`;
         if (key === this.lastWindowKey) return;
         this.lastWindowKey = key;
 
@@ -336,7 +347,8 @@ export class ProgressSidebar extends ClipElement {
         card.type = 'button';
         card.className = 'card';
         card.dataset['index'] = String(index);
-        card.setAttribute('aria-label', `Open clip ${index + 1}`);
+        card.setAttribute('role', 'listitem');
+        card.setAttribute('aria-label', `Open clip ${index + 1}: ${this.rowLabel(item)}`);
         if (index === this._activeIndex) {
             card.classList.add('active');
             card.setAttribute('aria-current', 'true');
