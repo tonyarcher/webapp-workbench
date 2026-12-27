@@ -30,6 +30,7 @@ import { runWorkbenchAuthTests } from './probe/smoke-workbench-auth';
 import { runCompanionTests } from './probe/smoke-companion';
 import { runWireTests } from './probe/smoke-wire';
 import { runWireProxyTests } from './probe/smoke-wire-proxy';
+import './smoke-wire-verse';
 import { runSwUpdateTests } from './probe/smoke-sw-updates';
 import { runSwTests } from './probe/smoke-sw';
 import { readFileSync } from 'node:fs';

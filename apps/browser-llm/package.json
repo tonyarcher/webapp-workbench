@@ -1,0 +1,17 @@
+{
+    "name": "browser-llm",
+    "private": true,
+    "version": "0.1.0",
+    "type": "module",
+    "description": "Headless access to built-in browser language models (Chrome Prompt API and Firefox/older ai shapes).",
+    "exports": {
+        ".": "./src/index.ts"
+    },
+    "scripts": {
+        "test": "bun scripts/smoke.ts",
+        "typecheck": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "typescript": "7.0.2"
+    }
+}

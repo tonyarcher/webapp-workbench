@@ -24,6 +24,7 @@ import { coalesceSignals, signalsFromEvent } from '../../services/wire-signals';
 import { probeCompanion, submitWireSignals, WIRE_SIGNALS_FEATURE } from '../../services/workbench/companion';
 import { appConfig } from '../../services/workbench/config';
 import './wire-sources';
+import './wire-verse';
 import styles from './wire-view.css?inline';
 
 const NEAR_END_ROOT_MARGIN = '1200px 0px';
@@ -81,7 +82,9 @@ export class WireView extends WireViewProps implements WireCardHost {
     private moreEl!: HTMLDivElement;
     private presetEl: HTMLSpanElement | null = null;
     private sourcesKey = '';
+    private doneVerse = false;
     private sourcesPanel!: HTMLElement;
+    private verseEl!: HTMLElement & { sources: CanonicalItem[]; reset: () => void };
     private sourcesButton!: HTMLButtonElement;
     private sentinel: IntersectionObserver | null = null;
 
@@ -197,7 +200,12 @@ export class WireView extends WireViewProps implements WireCardHost {
             const result = await this.readSourcePage(sources, snapshot);
             if (generation !== this.generation) return;
             this.sourceStates = result.states;
-            this.appendItems(contextualizePage(result.items, null, this.salt));
+            const first = contextualizePage(result.items, null, this.salt);
+            this.appendItems(first);
+            if (this.verseEl && !this.doneVerse && first.length > 0) {
+                this.doneVerse = true;
+                this.verseEl.sources = first;
+            }
             this.exhausted = Object.values(result.states).every((state) => state.exhausted);
             this.loadedKey = key;
             void this.applySiloContext(generation);
@@ -349,6 +357,8 @@ export class WireView extends WireViewProps implements WireCardHost {
 
     refresh(): void {
         this.salt = freshSalt();
+        this.doneVerse = false;
+        this.verseEl?.reset();
         this.generation++;
         this.loadingInitial = false;
         this.loadingMore = false;
@@ -384,7 +394,11 @@ export class WireView extends WireViewProps implements WireCardHost {
             this.sourcesPanel.id = 'wire-accounts-panel';
             this.sourcesPanel.hidden = true;
             header.appendChild(this.sourcesButton);
-            this.root.append(header, this.sourcesPanel, this.listEl, this.moreEl);
+            this.verseEl = document.createElement('eb-wire-verse') as HTMLElement & {
+                sources: CanonicalItem[];
+                reset: () => void;
+            };
+            this.root.append(header, this.verseEl, this.sourcesPanel, this.listEl, this.moreEl);
             this.setContent(this.root);
             this.rendered = true;
             this.observeMore(this.moreEl);
@@ -398,6 +412,8 @@ export class WireView extends WireViewProps implements WireCardHost {
             this.loadingInitial = false;
             this.loadingMore = false;
             this.sourceStates = {};
+            this.doneVerse = false;
+            this.verseEl?.reset();
             this.loadedKey = '';
         }
         if (this.loadedKey !== this.paramsKey() && !this.loadingInitial && this.instance) {

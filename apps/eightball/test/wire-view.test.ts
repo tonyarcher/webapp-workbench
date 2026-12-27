@@ -463,4 +463,104 @@ describe('eb-wire-view', () => {
         expect(fullBody).to.not.contain('http');
         view.remove();
     });
+
+    it('lazily generates a Sloup verse from the first loaded feeds', async () => {
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        };
+        view.fetchPage = async () => ({
+            items: [makePost(1, 'Mayor raises bus fares again'), makePost(2, 'Mastodon users post cat memes')],
+            page: 1,
+            rawCount: 2,
+            nextCursor: null,
+        });
+        view.fetchContext = async () => null;
+        view.fetchPicks = async () => [];
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        const verse = view.shadowRoot?.querySelector('eb-wire-verse') as any;
+        expect(verse).to.not.equal(null);
+        verse.reset();
+        verse.idleDelay = 0;
+        verse.statusProbe = async () => 'readily';
+        verse.generate = async (prompt: string, system: string) => {
+            expect(prompt).to.contain('Mayor raises bus fares again');
+            expect(system).to.contain('aggressive');
+            return 'Fares go up, the buses stay late\nThe wire writes the obituary of the state';
+        };
+        verse.sources = view.items;
+        await settle();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+        expect(verse.shadowRoot?.querySelector('.wire-verse-body')?.textContent).to.contain('obituary');
+        view.remove();
+    });
+
+    it('hides the Sloup verse when the browser model is unavailable', async () => {
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        };
+        view.fetchPage = async () => ({ items: [makePost(1)], page: 1, rawCount: 1, nextCursor: null });
+        view.fetchContext = async () => null;
+        view.fetchPicks = async () => [];
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        const verse = view.shadowRoot?.querySelector('eb-wire-verse') as any;
+        verse.reset();
+        verse.idleDelay = 0;
+        verse.statusProbe = async () => 'unsupported';
+        verse.sources = view.items;
+        await settle();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+        expect(verse.shadowRoot?.querySelector('.wire-verse')?.hidden).to.equal(true);
+        view.remove();
+    });
+
+    it('keeps the verse available after an empty first page and resets on refresh', async () => {
+        const view = document.createElement('eb-wire-view') as any;
+        view.instance = 'example.com';
+        view.software = 'lemmy';
+        const OriginalIO = (globalThis as any).IntersectionObserver;
+        (globalThis as any).IntersectionObserver = class {
+            observe() {}
+            disconnect() {}
+            unobserve() {}
+        };
+        view.fetchPage = async () => ({ items: [], page: 1, rawCount: 0, nextCursor: null });
+        view.fetchContext = async () => null;
+        view.fetchPicks = async () => [];
+        document.body.appendChild(view);
+        await settle();
+        await settle();
+        const verse = view.shadowRoot?.querySelector('eb-wire-verse') as any;
+        verse.reset();
+        verse.idleDelay = 0;
+        verse.statusProbe = async () => {
+            throw new Error('probe down');
+        };
+        verse.sources = [makePost(1)];
+        await settle();
+        await settle();
+        expect(verse.shadowRoot?.querySelector('.wire-verse')?.hidden).to.equal(true);
+        view.refresh();
+        await settle();
+        (globalThis as any).IntersectionObserver = OriginalIO;
+        expect(view.doneVerse).to.equal(false);
+        view.remove();
+    });
 });
