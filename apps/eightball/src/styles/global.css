@@ -3,158 +3,119 @@
     --radius-s: 6px;
     --radius-m: 10px;
     --radius-l: 14px;
+    --radius-card: 18px;
     --radius-pill: 999px;
-    /* Pool hall — felt green-black (default dark) */
-    --bg: #0c1210;
-    --surface: #131b18;
-    --surface-hover: #1b2721;
-    --border: #26332c;
-    --text: #eaf0eb;
-    --text-soft: #b7c5bb;
-    --text-dim: #93a69a;
-    --accent: #fbbf24;
-    --accent-strong: #f59e0b;
-    --accent-text: #fcd34d;
-    --on-accent: #221703;
-    --upvote: #4ade80;
-    --downvote: #f87171;
-    --error: #f87171;
-    --ok: #4ade80;
-    --warning: #fb923c;
-    --bg-elevated: #131b18;
-    --pinned-bg: rgba(251, 191, 36, 0.14);
-    --pinned-fg: #fde68a;
-    --nsfw-bg: rgba(167, 139, 250, 0.16);
-    --nsfw-fg: #c4b5fd;
     --topbar-height: 52px;
-    --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-    --panel-bg: #131b18;
-    --hover: #1b2721;
-    --danger: #f87171;
-    --focus-ring: #fbbf24;
-    color-scheme: dark;
 }
 
-@media (prefers-color-scheme: light) {
-    :root {
-        --bg: #f3f5f1;
-        --surface: #ffffff;
-        --surface-hover: #e7eee9;
-        --border: #d8e0d9;
-        --text: #14201a;
-        --text-soft: #42544a;
-        --text-dim: #55685c;
-        --accent: #d97706;
-        --accent-strong: #b45309;
-        --accent-text: #92400e;
-        --on-accent: #201304;
-        --upvote: #15803d;
-        --downvote: #b91c1c;
-        --error: #b91c1c;
-        --ok: #15803d;
-        --warning: #92400e;
-        --bg-elevated: #ffffff;
-        --pinned-bg: rgba(180, 83, 9, 0.12);
-        --pinned-fg: #92400e;
-        --nsfw-bg: rgba(124, 58, 237, 0.1);
-        --nsfw-fg: #6d28d9;
-        --panel-bg: #ffffff;
-        --hover: #e7eee9;
-        --danger: #b91c1c;
-        --focus-ring: #b45309;
-        --shadow: 0 1px 3px rgba(20, 32, 26, 0.12);
-        color-scheme: light;
-    }
-}
-
-:root[data-theme='dark'] {
-    --bg: #0c1210;
-    --surface: #131b18;
-    --surface-hover: #1b2721;
-    --border: #26332c;
-    --text: #eaf0eb;
-    --text-soft: #b7c5bb;
-    --text-dim: #93a69a;
-    --accent: #fbbf24;
-    --accent-strong: #f59e0b;
-    --accent-text: #fcd34d;
-    --on-accent: #221703;
-    --upvote: #4ade80;
-    --downvote: #f87171;
-    --error: #f87171;
-    --ok: #4ade80;
-    --warning: #fb923c;
-    --bg-elevated: #131b18;
-    --pinned-bg: rgba(251, 191, 36, 0.14);
-    --pinned-fg: #fde68a;
-    --nsfw-bg: rgba(167, 139, 250, 0.16);
-    --nsfw-fg: #c4b5fd;
-    --panel-bg: #131b18;
-    --hover: #1b2721;
-    --danger: #f87171;
-    --focus-ring: #fbbf24;
-    --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-    color-scheme: dark;
-}
-
-:root[data-theme='oled'] {
-    --bg: #000000;
-    --surface: #070908;
-    --surface-hover: #101512;
-    --border: #1e2a24;
-    --text: #f2f5f2;
-    --text-soft: #bfc9c0;
-    --text-dim: #8a9a90;
-    --accent: #fbbf24;
-    --accent-strong: #f59e0b;
-    --accent-text: #fcd34d;
-    --on-accent: #221703;
-    --upvote: #4ade80;
-    --downvote: #f87171;
-    --error: #f87171;
-    --ok: #4ade80;
-    --warning: #fb923c;
-    --bg-elevated: #070908;
-    --pinned-bg: rgba(251, 191, 36, 0.16);
-    --pinned-fg: #fde68a;
-    --nsfw-bg: rgba(167, 139, 250, 0.18);
-    --nsfw-fg: #c4b5fd;
-    --panel-bg: #070908;
-    --hover: #101512;
-    --danger: #f87171;
-    --focus-ring: #fbbf24;
-    --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-    color-scheme: dark;
-}
-
-:root[data-theme='light'] {
-    --bg: #f3f5f1;
+/* Light — paper */
+:root,
+[data-theme='light'] {
+    color-scheme: light;
+    --accent: #2c5282;
+    --accent-strong: #2c5282;
+    --accent-text: #1e3a5f;
+    --on-accent: #ffffff;
+    --bg: #faf7f2;
     --surface: #ffffff;
-    --surface-hover: #e7eee9;
-    --border: #d8e0d9;
-    --text: #14201a;
-    --text-soft: #42544a;
-    --text-dim: #55685c;
-    --accent: #d97706;
-    --accent-strong: #b45309;
-    --accent-text: #92400e;
-    --on-accent: #201304;
-    --upvote: #15803d;
+    --surface-hover: #f1ead9;
+    --bg-elevated: #ffffff;
+    --panel-bg: #ffffff;
+    --border: #e3dccd;
+    --text: #1c1917;
+    --text-soft: #655c4f;
+    --text-dim: #655c4f;
+    --text-muted: #655c4f;
+    --upvote: #16a34a;
     --downvote: #b91c1c;
     --error: #b91c1c;
-    --ok: #15803d;
-    --warning: #92400e;
-    --bg-elevated: #ffffff;
-    --pinned-bg: rgba(180, 83, 9, 0.12);
-    --pinned-fg: #92400e;
-    --nsfw-bg: rgba(124, 58, 237, 0.1);
-    --nsfw-fg: #6d28d9;
-    --panel-bg: #ffffff;
-    --hover: #e7eee9;
+    --ok: #16a34a;
+    --warning: #b45309;
+    --active-bg: #dbe8f6;
+    --active-text: #1e3a5f;
+    --badge-bg: #dbe8f6;
+    --badge-text: #1e3a5f;
+    --pinned-bg: rgba(44, 82, 130, 0.12);
+    --pinned-fg: #1e3a5f;
+    --nsfw-bg: rgba(107, 63, 120, 0.1);
+    --nsfw-fg: #573061;
+    --hover: #f1ead9;
     --danger: #b91c1c;
-    --focus-ring: #b45309;
-    --shadow: 0 1px 3px rgba(20, 32, 26, 0.12);
-    color-scheme: light;
+    --focus-ring: #2c5282;
+    --shadow: 0 1px 2px rgba(28, 25, 23, 0.08), 0 8px 24px rgba(28, 25, 23, 0.08);
+}
+
+/* Dark — newsroom (default) */
+:root:not([data-theme='light']):not([data-theme='oled']),
+[data-theme='dark'] {
+    color-scheme: dark;
+    --accent: #8ab4f8;
+    --accent-strong: #8ab4f8;
+    --accent-text: #b3d0fc;
+    --on-accent: #0b1220;
+    --bg: #16181d;
+    --surface: #1e2128;
+    --surface-hover: #262b33;
+    --bg-elevated: #1e2128;
+    --panel-bg: #1e2128;
+    --border: #2e333d;
+    --text: #ede8df;
+    --text-soft: #a8a29e;
+    --text-dim: #a8a29e;
+    --text-muted: #a8a29e;
+    --upvote: #4ade80;
+    --downvote: #f87171;
+    --error: #f87171;
+    --ok: #4ade80;
+    --warning: #fbbf24;
+    --active-bg: #1b2a3d;
+    --active-text: #b3d0fc;
+    --badge-bg: #1b2a3d;
+    --badge-text: #d6e6ff;
+    --pinned-bg: rgba(138, 180, 248, 0.16);
+    --pinned-fg: #b3d0fc;
+    --nsfw-bg: rgba(211, 168, 224, 0.16);
+    --nsfw-fg: #e5c9ee;
+    --hover: #262b33;
+    --danger: #f87171;
+    --focus-ring: #8ab4f8;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* Lights out OLED — pure black background */
+[data-theme='oled'] {
+    color-scheme: dark;
+    --accent: #8ab4f8;
+    --accent-strong: #8ab4f8;
+    --accent-text: #b3d0fc;
+    --on-accent: #0b1220;
+    --bg: #000000;
+    --surface: #0a0908;
+    --surface-hover: #14120f;
+    --bg-elevated: #0a0908;
+    --panel-bg: #0a0908;
+    --border: #26221c;
+    --text: #f5f0e6;
+    --text-soft: #a8a29e;
+    --text-dim: #a8a29e;
+    --text-muted: #a8a29e;
+    --upvote: #4ade80;
+    --downvote: #f87171;
+    --error: #f87171;
+    --ok: #4ade80;
+    --warning: #fbbf24;
+    --active-bg: #1b2a3d;
+    --active-text: #b3d0fc;
+    --badge-bg: #1b2a3d;
+    --badge-text: #d6e6ff;
+    --pinned-bg: rgba(138, 180, 248, 0.16);
+    --pinned-fg: #b3d0fc;
+    --nsfw-bg: rgba(211, 168, 224, 0.18);
+    --nsfw-fg: #e5c9ee;
+    --hover: #14120f;
+    --danger: #f87171;
+    --focus-ring: #8ab4f8;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
 html,

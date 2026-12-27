@@ -9,7 +9,6 @@
  */
 
 /** The JSON shape of the `#app-config` script block. */
-import { applyThemePreference, type ThemePreference } from 'gateway-umbrella';
 export { resolveIdentityBase } from 'app-config';
 
 export interface AppConfig {
@@ -42,11 +41,6 @@ let current: AppConfig = { apiBase: '', identityBase: '' };
 /** Store the runtime config. The entry point owns the DOM read. */
 export function setAppConfig(config: AppConfig): void {
     current = config;
-}
-
-/** Applies a theme setting to the document root ('system' = OS preference via media query). */
-export function applyTheme(theme: ThemePreference | undefined): void {
-    applyThemePreference(theme);
 }
 
 /** The runtime config set at boot; the empty defaults until then. */

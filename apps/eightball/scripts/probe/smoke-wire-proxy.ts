@@ -1,10 +1,12 @@
 // Multi-source proxy and cursor/keyword signal smoke tests.
 // Run via scripts/smoke.ts.
-import { coalesceSignals, signalsFromEvent } from '../src/services/wire-signals';
-import { dedupeCanonical, fetchProxyPage, initialSourceStates, mergeCanonical } from '../src/services/wire-proxy';
-import { fromLemmyPost, fromMastodonStatus } from '../src/services/canonical/canonical-item';
-import type { CanonicalItem } from '../src/types';
-import { assert, makePost } from './smoke-helpers';
+import { coalesceSignals, signalsFromEvent } from '../../src/services/wire-signals';
+import { dedupeCanonical, fetchProxyPage, initialSourceStates, mergeCanonical } from '../../src/services/wire-proxy';
+import { fromLemmyPost, fromMastodonStatus } from '../../src/services/canonical/canonical-item';
+import type { CanonicalItem } from '../../src/types';
+import { assert, makePost } from '../smoke-helpers';
+
+const MAX_SIGNALS = 12;
 
 const LEMMY_SOURCE = {
     id: 'lemmy.ml',
@@ -114,9 +116,9 @@ export async function runWireProxyTests(): Promise<void> {
         'instance signal extracted',
     );
     assert(!signals.some((s) => s.key === 'a' || s.key === 'the'), 'stop words are not keywords');
-    assert(signals.length <= 12, 'signal extraction stays bounded');
+    assert(signals.length <= MAX_SIGNALS, 'signal extraction stays bounded');
     const mute = signalsFromEvent({ item: newer, kind: 'mute' });
     assert(mute.length === 1 && mute[0]?.action === 'less', 'mute emits one less signal');
-    const coalesced = coalesceSignals([...signals, ...signals], 12);
-    assert(coalesced.length === signals.length && coalesced.length <= 12, 'coalesce deduplicates and caps');
+    const coalesced = coalesceSignals([...signals, ...signals], MAX_SIGNALS);
+    assert(coalesced.length === signals.length && coalesced.length <= MAX_SIGNALS, 'coalesce deduplicates and caps');
 }

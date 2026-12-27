@@ -3,10 +3,22 @@ import type { TemplateResult } from 'lit';
 import type { GameConfig } from '@sloan/shared';
 import { fetchConfig, saveConfig } from '../../lib/api/api';
 import { getQueryClient } from '../../lib/api/queryClient';
+import { ACCENTS, applyAccent, getAccent } from '../../lib/theme/accent';
+import { applyTheme, readTheme, resolveTheme } from '../../lib/theme/theme';
+import type { SlThemeStories } from '../theme-stories/sl-theme-stories';
+import type { ThemePreference } from 'gateway-umbrella';
 import type { SettingsSubmitDetail } from './sl-settings-form';
 import './sl-settings-form';
+import '../theme-stories/sl-theme-stories';
 import { defineElement } from '../shell/define';
 import styles from './sl-settings-view.css?inline';
+
+const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
+    { value: 'system', label: 'System' },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+    { value: 'oled', label: 'Lights Out' },
+];
 
 export class SlSettingsView extends LitElement {
     static override styles = unsafeCSS(styles);
@@ -16,17 +28,46 @@ export class SlSettingsView extends LitElement {
         busy: { attribute: false },
         error: { attribute: false },
         saved: { attribute: false },
+        themePreference: { attribute: false },
+        accent: { attribute: false },
     };
 
     config: GameConfig | null = null;
     busy = false;
     error: string | null = null;
     saved = false;
+    themePreference: ThemePreference = readTheme();
+    accent: (typeof ACCENTS)[number]['value'] = getAccent();
 
     override connectedCallback(): void {
         super.connectedCallback();
         void this.load();
     }
+
+    private readonly onThemeChange = (event: Event): void => {
+        const theme = (event.target as HTMLSelectElement).value as ThemePreference;
+        this.themePreference = theme;
+        applyTheme(theme);
+        this.syncStories();
+    };
+
+    private readonly onAccentPick = (value: (typeof ACCENTS)[number]['value']): void => {
+        applyAccent(value, resolveTheme(this.themePreference));
+        this.accent = value;
+        this.syncStories();
+    };
+
+    private syncStories(): void {
+        const gallery = this.renderRoot?.querySelector('sl-theme-stories') as SlThemeStories | null;
+        if (!gallery) return;
+        gallery.theme = resolveTheme(this.themePreference);
+        gallery.accent = this.accent;
+    }
+
+    private readonly onStoryPick = (): void => {
+        this.themePreference = readTheme();
+        this.accent = getAccent();
+    };
 
     private async load(): Promise<void> {
         try {
@@ -76,8 +117,43 @@ export class SlSettingsView extends LitElement {
         if (this.isConnected) this.busy = false;
     }
 
+    private renderAppearance(): TemplateResult {
+        const swatches = ACCENTS.map((entry) => {
+            const active = entry.value === this.accent;
+            const swatch = html`
+          <button
+            type="button"
+            class="accent-opt ${active ? 'active' : ''}"
+            data-accent=${entry.value}
+            aria-label="${entry.palette.label} accent"
+            @click=${() => this.onAccentPick(entry.value)}
+          >
+            <span class="accent-dot" style="background: ${entry.palette.swatch}"></span>
+            ${entry.palette.label}
+          </button>
+        `;
+            return swatch;
+        });
+        const options = THEME_OPTIONS.map(
+            (option) =>
+                html`<option value=${option.value} ?selected=${option.value === this.themePreference}>
+                  ${option.label}
+                </option>`,
+        );
+        const appearance = html`
+      <h2>Appearance</h2>
+      <div class="card">
+        <label for="sl-theme-select">Theme</label>
+        <select id="sl-theme-select" @change=${this.onThemeChange}>${options}</select>
+        <div class="accent-row">${swatches}</div>
+        <sl-theme-stories @sl-theme-change=${this.onStoryPick}></sl-theme-stories>
+      </div>
+    `;
+        return appearance;
+    }
+
     override render(): TemplateResult {
-        return html`
+        const view = html`
       <h1>Settings</h1>
       <div class="card">
         <sl-settings-form
@@ -88,8 +164,16 @@ export class SlSettingsView extends LitElement {
         ${this.error ? html`<div class="error">${this.error}</div>` : ''}
         ${this.saved ? html`<div class="positive">Configuration saved.</div>` : ''}
       </div>
+      ${this.renderAppearance()}
     `;
+        return view;
     }
 }
 
 defineElement('sl-settings-view', SlSettingsView);
+
+declare global {
+    interface HTMLElementTagNameMap {
+        'sl-settings-view': SlSettingsView;
+    }
+}

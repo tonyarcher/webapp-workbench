@@ -1,14 +1,84 @@
+@import './styles/accents.css';
+
 :root {
+    --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --radius-s: 6px;
+    --radius-m: 10px;
+    --radius-l: 14px;
+    --radius-card: 18px;
+    --radius-pill: 999px;
+}
+
+:root,
+[data-theme='light'] {
+    color-scheme: light;
+    --accent: #2c5282;
+    --accent-text: #1e3a5f;
+    --on-accent: #ffffff;
+    --bg: #faf7f2;
+    --bg-elevated: #ffffff;
+    --bg-hover: #f1ead9;
+    --panel-bg: #ffffff;
+    --border: #e3dccd;
+    --text: #1c1917;
+    --text-muted: #655c4f;
+    --positive: #16a34a;
+    --negative: #b91c1c;
+    --active-bg: #dbe8f6;
+    --active-text: #1e3a5f;
+    --badge-bg: #dbe8f6;
+    --badge-text: #1e3a5f;
+    --focus-ring: #2c5282;
+    --shadow: 0 1px 2px rgba(28, 25, 23, 0.08), 0 8px 24px rgba(28, 25, 23, 0.08);
+}
+
+:root:not([data-theme='light']):not([data-theme='oled']),
+[data-theme='dark'] {
     color-scheme: dark;
-    --bg: #0d1117;
-    --bg-elevated: #161b22;
-    --bg-hover: #1f2430;
-    --border: #2a313c;
-    --text: #e6edf3;
-    --text-muted: #9aa4b2;
-    --accent: #4f9cf9;
-    --positive: #3fb950;
-    --negative: #f85149;
+    --accent: #8ab4f8;
+    --accent-text: #b3d0fc;
+    --on-accent: #0b1220;
+    --bg: #16181d;
+    --bg-elevated: #1e2128;
+    --bg-hover: #262b33;
+    --panel-bg: #1e2128;
+    --border: #2e333d;
+    --text: #ede8df;
+    --text-muted: #a8a29e;
+    --positive: #4ade80;
+    --negative: #f87171;
+    --active-bg: #1b2a3d;
+    --active-text: #b3d0fc;
+    --badge-bg: #1b2a3d;
+    --badge-text: #d6e6ff;
+    --focus-ring: #8ab4f8;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme='oled'] {
+    color-scheme: dark;
+    --accent: #8ab4f8;
+    --accent-text: #b3d0fc;
+    --on-accent: #0b1220;
+    --bg: #000000;
+    --bg-elevated: #0a0908;
+    --bg-hover: #14120f;
+    --panel-bg: #0a0908;
+    --border: #26221c;
+    --text: #f5f0e6;
+    --text-muted: #a8a29e;
+    --positive: #4ade80;
+    --negative: #f87171;
+    --active-bg: #1b2a3d;
+    --active-text: #b3d0fc;
+    --badge-bg: #1b2a3d;
+    --badge-text: #d6e6ff;
+    --focus-ring: #8ab4f8;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+::selection {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 * {

@@ -1,0 +1,37 @@
+/*
+ * Tonal surface containers (Material 3 / Android dynamic color style).
+ * Levels are derived from the active accent, so switching accents gently
+ * retints nested cards without hand-authoring a palette per accent.
+ * Light elevation deepens the tone; dark/OLED elevation lifts it.
+ */
+:root,
+[data-theme='light'] {
+    --surface-lowest: color-mix(in srgb, var(--accent) 1%, var(--bg));
+    --surface-low: color-mix(in srgb, var(--accent) 3%, var(--bg));
+    --surface-container: color-mix(in srgb, var(--accent) 5%, var(--panel-bg));
+    --surface-high: color-mix(in srgb, var(--accent) 8%, var(--bg));
+    --surface-highest: color-mix(in srgb, var(--accent) 12%, var(--bg));
+    --card-shadow: 0 1px 2px rgba(28, 25, 23, 0.06);
+    --card-shadow-hover: 0 4px 18px rgba(28, 25, 23, 0.12);
+}
+
+:root:not([data-theme='light']):not([data-theme='oled']),
+[data-theme='dark'] {
+    --surface-lowest: color-mix(in srgb, var(--accent) 3%, var(--bg));
+    --surface-low: color-mix(in srgb, var(--accent) 5%, var(--bg));
+    --surface-container: color-mix(in srgb, var(--accent) 8%, var(--panel-bg));
+    --surface-high: color-mix(in srgb, var(--accent) 12%, var(--bg));
+    --surface-highest: color-mix(in srgb, var(--accent) 16%, var(--bg));
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --card-shadow-hover: 0 6px 22px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme='oled'] {
+    --surface-lowest: color-mix(in srgb, var(--accent) 2%, var(--bg));
+    --surface-low: color-mix(in srgb, var(--accent) 4%, var(--bg));
+    --surface-container: color-mix(in srgb, var(--accent) 7%, var(--panel-bg));
+    --surface-high: color-mix(in srgb, var(--accent) 10%, var(--bg));
+    --surface-highest: color-mix(in srgb, var(--accent) 14%, var(--bg));
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    --card-shadow-hover: 0 6px 22px rgba(0, 0, 0, 0.65);
+}

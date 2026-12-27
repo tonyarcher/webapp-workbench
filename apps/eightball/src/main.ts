@@ -4,35 +4,18 @@ import './styles/accents.css';
 import { loadSettings } from './db/settings';
 import { completeMastodonCallback, syncSettingsFromCompanion } from './mutations';
 import { checkForSwUpdate, startSwUpdateChecks } from './services/platform/sw-updates';
-import { applyTheme, parseAppConfig, setAppConfig } from './services/workbench/config';
+import { applyTheme } from './services/theme/theme';
+import { parseAppConfig, setAppConfig } from './services/workbench/config';
 import {
     browserWorkbenchDeps,
     finishWorkbenchLoginFromCallback,
     saveWorkbenchError,
 } from './services/workbench/workbench-auth';
-
-type Accent = 'gold' | 'cobalt' | 'emerald' | 'violet' | 'rose';
-
-const ACCENT_KEY = 'eightball:accent';
-const VALID_ACCENTS: readonly Accent[] = ['gold', 'cobalt', 'emerald', 'violet', 'rose'];
-
-function initAccent(): void {
-    const saved = (localStorage.getItem(ACCENT_KEY) ?? '') as Accent;
-    const accent = VALID_ACCENTS.includes(saved) ? saved : 'gold';
-    const root = document.documentElement;
-    if (accent === 'gold') {
-        delete root.dataset['accent'];
-    } else {
-        root.dataset['accent'] = accent;
-    }
-    localStorage.setItem(ACCENT_KEY, accent);
-}
 // Runtime config (identity origin) rendered into the document at publish.
 setAppConfig(parseAppConfig(document.getElementById('app-config')?.textContent));
 
-// Theme (default OS-following, stored setting wins when present).
+// Theme (DB-backed settings are canonical; default dark before they load).
 applyTheme((await loadSettings().catch(() => undefined))?.theme);
-initAccent();
 
 // A workbench sign-in round trip (S8) lands back here with ?code=&state=.
 // Consume it before the shell mounts; failures are recorded for the account

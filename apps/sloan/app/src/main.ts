@@ -2,8 +2,10 @@ import { finishLoginFromCallback } from './lib/api/auth';
 import { parseAppConfig, setAppConfig } from './lib/api/config';
 import './components/shell/index';
 import './styles.css';
+import { initTheme } from './lib/theme/theme';
 
 setAppConfig(parseAppConfig(document.getElementById('app-config')?.textContent ?? ''));
+initTheme();
 
 async function boot(): Promise<void> {
     const loggedIn = await finishLoginFromCallback().catch((err: unknown) => {

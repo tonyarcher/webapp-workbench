@@ -27,6 +27,9 @@ import type {
 import { append, element as make, VanillaElement } from '../vanilla-element';
 import '../account-button/account-button';
 import './settings-accounts';
+import { ACCENTS, applyAccent, getAccent } from '../../services/theme/accent';
+import { resolveTheme } from '../../services/theme/theme';
+import '../theme-stories/theme-stories';
 import styles from './settings-view.css?inline';
 
 const PERCENT_MAX = 100;
@@ -60,6 +63,8 @@ export class SettingsView extends VanillaElement {
     private connectedHint!: HTMLParagraphElement;
     private syncHint: HTMLParagraphElement | null = null;
     private themeSelect: HTMLSelectElement | null = null;
+    private accentRow: HTMLDivElement | null = null;
+    private gallery: (HTMLElement & { markActive: () => void }) | null = null;
     private presetLabelEl: HTMLSpanElement | null = null;
     private readonly wireSliders = new Map<keyof WireWeights, HTMLInputElement>();
     private readonly wireValues = new Map<keyof WireWeights, HTMLSpanElement>();
@@ -366,6 +371,10 @@ export class SettingsView extends VanillaElement {
             ),
         );
 
+        const stories = this.section('Theme stories', '');
+        this.gallery = document.createElement('eb-theme-stories') as HTMLElement & { markActive: () => void };
+        stories.appendChild(this.gallery);
+
         const themeRow = make('div', 'wire-slider-row');
         const themeLabel = make('label', 'wire-slider-label', 'Theme');
         this.themeSelect = make('select', 'theme-select');
@@ -385,13 +394,42 @@ export class SettingsView extends VanillaElement {
         themeLabel.htmlFor = this.themeSelect.id;
         this.themeSelect.addEventListener('change', () => {
             setTheme(this.themeSelect?.value as ThemeSetting);
+            this.syncAccentRow();
+            this.gallery?.markActive();
         });
         append(themeRow, themeLabel, this.themeSelect);
         wire.appendChild(themeRow);
+
+        this.accentRow = make('div', 'accent-row');
+        for (const entry of ACCENTS) {
+            const option = make('button', 'accent-opt');
+            option.type = 'button';
+            option.dataset['accent'] = entry.value;
+            option.setAttribute('aria-label', entry.palette.label + ' accent');
+            const dot = make('span', 'accent-dot');
+            dot.style.background = entry.palette.swatch;
+            option.append(dot, document.createTextNode(entry.palette.label));
+            option.addEventListener('click', () => {
+                applyAccent(entry.value, resolveTheme(this._settings.theme));
+                this.syncAccentRow();
+                this.gallery?.markActive();
+            });
+            this.accentRow.appendChild(option);
+        }
+        wire.appendChild(this.accentRow);
+        this.syncAccentRow();
+
         this.syncHint = account.querySelector('.section-hint');
-        append(page, servers, popular, storage, wire, account);
+        append(page, servers, popular, storage, wire, account, stories);
         this.renderRoot.appendChild(page);
         this.rendered = true;
+    }
+
+    private syncAccentRow(): void {
+        const active = getAccent();
+        for (const option of this.accentRow?.querySelectorAll<HTMLElement>('.accent-opt') ?? []) {
+            option.classList.toggle('active', option.dataset['accent'] === active);
+        }
     }
 
     /** Reflects externally-changed weights/theme (e.g. companion sync) without fighting a focused control. */
@@ -407,6 +445,8 @@ export class SettingsView extends VanillaElement {
         if (this.themeSelect && this.renderRoot.activeElement !== this.themeSelect) {
             this.themeSelect.value = this._settings.theme ?? 'system';
         }
+        this.syncAccentRow();
+        this.gallery?.markActive();
     }
 
     override render(): void {

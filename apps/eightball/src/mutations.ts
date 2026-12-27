@@ -20,7 +20,8 @@ import {
     sanitizeWireSources,
 } from './services/workbench/companion';
 import type { CompanionDeps } from './services/workbench/companion';
-import { appConfig, applyTheme } from './services/workbench/config';
+import { appConfig } from './services/workbench/config';
+import { applyTheme } from './services/theme/theme';
 import {
     browserWorkbenchDeps,
     getWorkbenchAccessToken,

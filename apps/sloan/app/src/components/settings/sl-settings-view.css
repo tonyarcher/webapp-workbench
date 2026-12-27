@@ -24,3 +24,54 @@ h1 {
 .positive {
     color: var(--positive, #3fb950);
 }
+
+h2 {
+    font-size: 17px;
+    margin: 0 0 12px;
+}
+
+#sl-theme-select {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    padding: 6px 10px;
+    font: inherit;
+}
+
+.accent-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0 8px;
+}
+
+.accent-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--surface-container);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.accent-opt.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--pinned-bg);
+}
+
+.accent-opt:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+.accent-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}

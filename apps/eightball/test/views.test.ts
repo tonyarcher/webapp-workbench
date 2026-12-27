@@ -3,6 +3,7 @@ import { expect } from '@esm-bundle/chai';
 import '../src/web-components/account-button/account-button';
 import '../src/web-components/wire-view/wire-view';
 import '../src/web-components/settings-view/settings-view';
+import '../src/web-components/theme-stories/theme-stories';
 import '../src/web-components/community-view/community-view';
 import '../src/web-components/scroll-feed/scroll-feed';
 import { DEFAULT_WIRE_WEIGHTS } from '../src/types';
@@ -10,8 +11,11 @@ import type { Settings } from '../src/types';
 import { fromMastodonStatus } from '../src/services/canonical/canonical-item';
 import { cleanup, post, settle, shadow, shadowAll } from './helpers';
 
-const EXPECTED_SECTION_COUNT = 5;
+const EXPECTED_SECTION_COUNT = 6;
 const EXPECTED_WIRE_SLIDERS = 6;
+const STORY_COUNT = 15;
+const ACCENT_COUNT = 5;
+const PLUM_SWATCH_INDEX = 2;
 const COMMUNITY_ID = 7;
 const WIRE_CARD_COUNT = 3;
 const THIRD_POST_ID = 3;
@@ -164,6 +168,26 @@ describe('eb-account-button', () => {
     });
 });
 
+describe('eb-theme-stories', () => {
+    afterEach(cleanup);
+
+    it('renders every theme and accent combination and applies a picked story', async () => {
+        const el = document.createElement('eb-theme-stories');
+        document.body.appendChild(el);
+        await settle();
+        const stories = el.shadowRoot?.querySelectorAll('.story') ?? [];
+        expect(stories.length).to.equal(STORY_COUNT);
+        const pick = stories[11] as HTMLButtonElement;
+        pick.click();
+        expect(document.documentElement.getAttribute('data-theme')).to.equal('oled');
+        expect(document.documentElement.dataset['accent']).to.equal('moss');
+        expect(pick.classList.contains('active')).to.equal(true);
+        document.documentElement.removeAttribute('data-theme');
+        document.documentElement.removeAttribute('data-accent');
+        el.remove();
+    });
+});
+
 describe('eb-settings-view', () => {
     afterEach(cleanup);
 
@@ -206,7 +230,14 @@ describe('eb-settings-view', () => {
         theme.dispatchEvent(new Event('change', { bubbles: true }));
         await settle();
         expect(document.documentElement.getAttribute('data-theme')).to.equal('dark');
+        const swatches = shadowAll(view, '.accent-opt');
+        expect(swatches.length).to.equal(ACCENT_COUNT);
+        (swatches[PLUM_SWATCH_INDEX] as HTMLButtonElement).click();
+        expect(document.documentElement.dataset['accent']).to.equal('plum');
+        expect(swatches[PLUM_SWATCH_INDEX]?.classList.contains('active')).to.equal(true);
         document.documentElement.removeAttribute('data-theme');
+        document.documentElement.removeAttribute('data-accent');
+        document.documentElement.style.removeProperty('--accent');
 
         const save = shadow(view, '.save-button') as HTMLButtonElement;
         expect(save.textContent).to.equal('Add server');

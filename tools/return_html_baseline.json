@@ -49,7 +49,6 @@
     "apps/sloan/app/src/components/portfolio/sl-holdings-table.ts": 4,
     "apps/sloan/app/src/components/portfolio/sl-portfolio-view.ts": 1,
     "apps/sloan/app/src/components/settings/sl-settings-form.ts": 7,
-    "apps/sloan/app/src/components/settings/sl-settings-view.ts": 1,
     "apps/sloan/app/src/components/shell/sl-app-shell.ts": 5,
     "apps/sloan/app/src/components/trade/sl-symbol-search.ts": 6,
     "apps/sloan/app/src/components/trade/sl-trade-form.ts": 5,

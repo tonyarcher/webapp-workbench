@@ -6,6 +6,7 @@ import '../orders/sl-orders-table';
 import '../trade/sl-trade-form';
 import '../settings/sl-settings-form';
 import '../settings/sl-settings-view';
+import '../theme-stories/sl-theme-stories';
 import '../orders/sl-orders-view';
 import '../portfolio/sl-portfolio-view';
 import '../trade/sl-trade-view';

@@ -29,7 +29,7 @@ import { runMastodonTests } from './probe/smoke-mastodon';
 import { runWorkbenchAuthTests } from './probe/smoke-workbench-auth';
 import { runCompanionTests } from './probe/smoke-companion';
 import { runWireTests } from './probe/smoke-wire';
-import { runWireProxyTests } from './smoke-wire-proxy';
+import { runWireProxyTests } from './probe/smoke-wire-proxy';
 import { runSwUpdateTests } from './probe/smoke-sw-updates';
 import { runSwTests } from './probe/smoke-sw';
 import { readFileSync } from 'node:fs';
@@ -37,6 +37,7 @@ import { join } from 'node:path';
 import { assert } from './smoke-helpers';
 
 const STATE_TOKENS = ['--error', '--ok', '--warning', '--accent-strong', '--bg-elevated'] as const;
+const EDITORIAL_ACCENTS = ['ink', 'moss', 'plum', 'clay', 'slate'] as const;
 
 function readCss(relativePath: string): string {
     return readFileSync(join(import.meta.dirname, '..', relativePath), 'utf8');
@@ -46,10 +47,9 @@ function readCss(relativePath: string): string {
 function runTokenTests(): void {
     const globalCss = readCss('src/styles/global.css');
     const blockStarts = [
-        globalCss.indexOf(':root {'),
-        globalCss.indexOf('@media (prefers-color-scheme: light)'),
-        globalCss.indexOf("[data-theme='dark']"),
-        globalCss.indexOf("[data-theme='light']"),
+        globalCss.indexOf(":root,\n[data-theme='light'] {"),
+        globalCss.indexOf("[data-theme='dark'] {"),
+        globalCss.indexOf("[data-theme='oled'] {"),
     ];
     assert(
         blockStarts.every((start) => start >= 0),
@@ -77,6 +77,20 @@ function runTokenTests(): void {
     assert(postCss.includes('var(--downvote)'), 'post card keeps --downvote for vote state');
     assert(postCss.includes('var(--pinned-fg)'), 'post card keeps --pinned-fg for pinned state');
     assert(!postCss.includes('var(--accent-strong,'), 'post card must not rely on the --accent-strong fallback');
+    const accentCss = readCss('src/styles/accents.css');
+    for (const token of [
+        '--surface-lowest',
+        '--surface-low',
+        '--surface-container',
+        '--surface-high',
+        '--surface-highest',
+    ]) {
+        assert(accentCss.includes(`${token}:`), `${token} missing from tonal surfaces`);
+    }
+    const accentSrc = readCss('src/services/theme/accent.ts');
+    for (const value of EDITORIAL_ACCENTS) {
+        assert(accentSrc.includes(`value: '${value}'`), `editorial accent ${value} missing`);
+    }
 }
 
 runTokenTests();
