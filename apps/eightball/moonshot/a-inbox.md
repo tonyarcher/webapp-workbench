@@ -142,3 +142,24 @@ keeps working exactly as it does today.
 - **First test.** Queue-builder unit tests: estimated times sum inside the
   budget on text, image, and video fixtures; skipping an item frees its
   budget; the done-screen projection counts read, skipped, and left exactly.
+
+## A7. Grounded enrichment blocks and history context
+
+- **Why.** Horizon does not stop at scoring: selected items get explicit output
+  blocks (summary, background, past coverage, community discussion) grounded in
+  supplied content and declared tools, with citations when a web tool is used.
+  Sloup's verse already proves the built-in browser LLM can write from the
+  first loaded feeds, and Silo already supplies past-coverage context, but the
+  two are not yet a structured, inspectable enrichment step.
+- **What.** Each profile declares non-overlapping section blocks with a prompt
+  and an explicit tool list (`history_search` over local/Silo data, optional
+  `web_search`). Only declared tools may run for a block; the renderer groups
+  localized or styled blocks without a final free-form model call. Every claim
+  traces to the supplied dispatches or a cited tool result; if no built-in
+  model is ready, enrichment degrades to the existing condensed dispatch and
+  provenance chips rather than inventing background.
+- **Half.** `client` and `api`.
+- **Effort.** `L`.
+- **First test.** Block-contract fixtures reject undeclared tools, assert every
+  rendered block cites an allowed source, and verify model-unavailable output
+  contains no fabricated background.

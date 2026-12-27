@@ -108,8 +108,10 @@ tells the truth about browsers instead of letting readers discover it.
 - **What.** A limits page, maintained beside the code it describes:
   token storage and its threat model in plain words, what never leaves the
   device (local mutes, boards, archive search, balance meter), what each
-  server necessarily sees (requests from the reader's IP to that server,
-  nothing routed through a first-party relay because there is none),
+  server necessarily sees (in local-only mode, requests from the reader's IP
+  to that server, with nothing routed through a first-party relay; S9's
+  opt-in delegated relay is the sole exception and must be named as such
+  when enabled),
   browser-specific constraints as they apply on the current platform, and
   the CORS truth from N4 with the affected-server state named when it
   applies. The page is linked from onboarding, token-expiry prompts, and

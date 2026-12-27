@@ -173,7 +173,8 @@ so in the reader's face rather than approximating in silence.
   back to its deterministic local behavior (the P2 floor, file export,
   badge-on-open) and the UI says which mode it is in. Hard boundaries:
   the companion never stores instance passwords or tokens (instance auth
-  stays client-direct in the browser's own auth store), never becomes a
+  stays client-direct in the browser's own auth store, except for the
+  explicitly delegated accounts of the opt-in relay in S9), never becomes a
   required proxy for instance APIs, and only receives what a feature
   explicitly sends (bounded scoring candidates the reader opted into,
   sync payloads the reader chose to sync). Times Up data is not shared
@@ -188,4 +189,49 @@ so in the reader's face rather than approximating in silence.
   (floor/local vs server), the probe sends no credentials beyond the
   workbench session, and a contract test asserts no instance token,
   password, or credential-shaped field can appear in any companion
-  payload the client sends.
+  payload the client sends for the non-relay features named above;
+  S9 is the sole scoped exception and has its own custody test.
+
+## S8. Multilingual briefings and locale-honest output
+
+- **Why.** Horizon generates localized briefings for every configured language,
+  with localized titles and section headings rather than translated raw
+  fragments. Federated feeds mix languages by default, so a Sloup hand often
+  mixes English, Chinese, Russian, and more without telling the reader what
+  the lattice is doing.
+- **What.** A per-reader output language and a per-item language label from
+  the canonical model. Profiles may emit a localized title and section
+  headings in that language while keeping the source text and original
+  language visible. Machine translation is opt-in, marked as such, and never
+  silently replaces the headline of a post. Text direction and font fallback
+  follow the rendered language.
+- **Half.** `client`.
+- **Effort.** `M`.
+- **First test.** Mixed-language hand fixtures assert per-item language labels,
+  localized headings for the chosen output language, visible original text,
+  and correct RTL rendering on an Arabic/Hebrew fixture.
+
+## S9. Optional server-side feed proxy with explicit token custody
+
+- **Why.** Horizon runs as a server-side collector, so it can score, dedupe,
+  and enrich without browser CORS limits or per-instance tokens in every tab.
+  Eightball currently keeps fediverse OAuth/password sessions in browser
+  IndexedDB and runs the multi-source merge in the client; that keeps token
+  custody simple but blocks background briefings and cross-device reading.
+- **What.** An opt-in companion relay in `eightball-api` that can fetch,
+  normalize, and deal a multi-account hand server-side, with account tokens
+  stored only in the API's own database under the user's identity, encrypted
+  at rest, and never in Silo or `user-api`. This is the sole explicit
+  exception to S7's no-instance-credentials boundary and supersedes it only
+  for accounts the reader names as delegated; every non-relay companion
+  feature keeps S7's contract that no instance token or password ever leaves
+  the browser. The browser choice stays explicit: local-only mode keeps
+  today's browser custody; relay mode names which accounts are delegated and
+  allows revocation that deletes server tokens.
+  Cross-origin CORS and rate limits are handled by the relay, with per-source
+  circuit breakers and honest error slots unchanged from A1.
+- **Half.** `api` and `client`.
+- **Effort.** `XL`.
+- **First test.** Relay fixtures prove token encryption and revocation, per-user
+  isolation, identical canonical merge output against the client proxy on the
+  same feed fixtures, and one source's 429 leaving the other sources streaming.

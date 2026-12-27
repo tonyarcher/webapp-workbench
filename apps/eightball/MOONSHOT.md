@@ -40,28 +40,28 @@ audits in `e2e/accessibility.spec.ts`, and the shared component's suites.
 
 ## Theme map
 
-| Theme                                    | File                                                                 | The job in one line                                                                                                 |
-| ---------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| A. One stream, every server              | [moonshot/a-inbox.md](moonshot/a-inbox.md)                           | Lanes that span accounts, instances, and software, merged into one scroll with dedupe and resume.                   |
-| B. Mastodon compatibility                | [moonshot/b-mastodon.md](moonshot/b-mastodon.md)                     | Probing, a read provider, OAuth login, rich statuses, notifications, and compatible-server honesty.                 |
-| C. Lemmy and PieFed depth                | [moonshot/c-lemmy-piefed-depth.md](moonshot/c-lemmy-piefed-depth.md) | Comment trees, write actions, moderator surfaces, instance rules, and API-generation watch.                         |
-| D. Scroll craft                          | [moonshot/d-scroll-craft.md](moonshot/d-scroll-craft.md)             | Gestures, media sessions, keyboard parity, restoration, preload, and in-scroll peeks.                               |
-| E. Read better                           | [moonshot/e-read-better.md](moonshot/e-read-better.md)               | One detail view, safe long-text rendering, media detail, link cards, reading preferences, context jumps.            |
-| F. Participate                           | [moonshot/f-participate.md](moonshot/f-participate.md)               | Compose, reply, react and amplify, an outbox that loses nothing, and confirmations that fit the risk.               |
-| G. People and communities                | [moonshot/g-people-communities.md](moonshot/g-people-communities.md) | Profiles, groups, follows management, lists as lanes, people discovery, one moderation drawer.                      |
-| H. Notifications and inbox               | [moonshot/h-notifications.md](moonshot/h-notifications.md)           | A merged, filterable, truthfully-read inbox across uneven software surfaces, plus digest editions.                  |
-| I. Search and retrieval                  | [moonshot/i-search.md](moonshot/i-search.md)                         | Global search, resolve-anything, hashtags and trending, operator syntax, saved searches, local archive search.      |
-| J. Triage and calm                       | [moonshot/j-triage.md](moonshot/j-triage.md)                         | Mutes with test drives, structural filters, fuzzy clusters, snooze and hide, focus sessions, sensitive handling v2. |
-| K. Organize and own your data            | [moonshot/k-organize.md](moonshot/k-organize.md)                     | One saved folder, local boards, follow import, credential-free export, account switching, settings by file.         |
-| L. Discovery                             | [moonshot/l-discovery.md](moonshot/l-discovery.md)                   | A software-aware instance picker, provenance-labelled registries, starter packs, seeds, trending, health signals.   |
-| M. Media engine                          | [moonshot/m-media.md](moonshot/m-media.md)                           | One media model, image and video pipelines, audio items, uploads with alt text, polls.                              |
-| N. Safety, privacy, and protocol hygiene | [moonshot/n-safety.md](moonshot/n-safety.md)                         | Sanitizer policy, token custody, trust signals without judgements, probe discipline, reports, accessibility.        |
-| O. Speed, offline, and trust             | [moonshot/o-speed-offline.md](moonshot/o-speed-offline.md)           | Offline read packs, codified cache keys, CI budgets, background refresh, race safety, deflake fixtures.             |
-| P. Ambient assistance                    | [moonshot/p-ambient.md](moonshot/p-ambient.md)                       | Why-this-item reasons, a gated decision-model queue with a deterministic floor, coverage balance, triage batches.   |
-| Q. Pro treatment                         | [moonshot/q-pro.md](moonshot/q-pro.md)                               | Command palette, a complete keyboard map, moderator workbench, bulk actions, deep links and share intents.          |
-| R. Browser-native surface                | [moonshot/r-browser-native.md](moonshot/r-browser-native.md)         | Instance-first onboarding, permission order, badge and notification routing, outbox sync, a truthful limits page.   |
-| S. Cross-software semantics              | [moonshot/s-semantics.md](moonshot/s-semantics.md)                   | A lossless canonical model, the capability matrix, visibility translation, identity rules, moves.                   |
-| T. Documentation, help, and dogfood      | [moonshot/t-docs-dogfood.md](moonshot/t-docs-dogfood.md)             | Per-surface help, onboarding docs, a pinned fixture library, release notes, and moonshot maintenance.               |
+| Theme                                    | File                                                                 | The job in one line                                                                                                         |
+| ---------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| A. One stream, every server              | [moonshot/a-inbox.md](moonshot/a-inbox.md)                           | Lanes that span accounts, instances, and software, merged with dedupe, resume, and grounded enrichment blocks.              |
+| B. Mastodon compatibility                | [moonshot/b-mastodon.md](moonshot/b-mastodon.md)                     | Probing, a read provider, OAuth login, rich statuses, notifications, and compatible-server honesty.                         |
+| C. Lemmy and PieFed depth                | [moonshot/c-lemmy-piefed-depth.md](moonshot/c-lemmy-piefed-depth.md) | Comment trees, write actions, moderator surfaces, instance rules, and API-generation watch.                                 |
+| D. Scroll craft                          | [moonshot/d-scroll-craft.md](moonshot/d-scroll-craft.md)             | Gestures, media sessions, keyboard parity, restoration, preload, and in-scroll peeks.                                       |
+| E. Read better                           | [moonshot/e-read-better.md](moonshot/e-read-better.md)               | One detail view, safe long-text rendering, media detail, link cards, reading preferences, context jumps.                    |
+| F. Participate                           | [moonshot/f-participate.md](moonshot/f-participate.md)               | Compose, reply, react and amplify, an outbox that loses nothing, and confirmations that fit the risk.                       |
+| G. People and communities                | [moonshot/g-people-communities.md](moonshot/g-people-communities.md) | Profiles, groups, follows management, lists as lanes, people discovery, one moderation drawer.                              |
+| H. Notifications and inbox               | [moonshot/h-notifications.md](moonshot/h-notifications.md)           | A merged, filterable, truthfully-read inbox across uneven software surfaces, plus digest editions.                          |
+| I. Search and retrieval                  | [moonshot/i-search.md](moonshot/i-search.md)                         | Global search, resolve-anything, hashtags and trending, operator syntax, saved searches, local archive search.              |
+| J. Triage and calm                       | [moonshot/j-triage.md](moonshot/j-triage.md)                         | Mutes with test drives, structural filters, fuzzy clusters, quotas, snooze and hide, focus sessions, sensitive handling v2. |
+| K. Organize and own your data            | [moonshot/k-organize.md](moonshot/k-organize.md)                     | One saved folder, local boards, follow import, credential-free export, account switching, settings by file.                 |
+| L. Discovery                             | [moonshot/l-discovery.md](moonshot/l-discovery.md)                   | A software-aware instance picker, provenance-labelled registries, starter packs, seeds, trending, health signals.           |
+| M. Media engine                          | [moonshot/m-media.md](moonshot/m-media.md)                           | One media model, image and video pipelines, audio items, uploads with alt text, polls.                                      |
+| N. Safety, privacy, and protocol hygiene | [moonshot/n-safety.md](moonshot/n-safety.md)                         | Sanitizer policy, token custody, trust signals without judgements, probe discipline, reports, accessibility.                |
+| O. Speed, offline, and trust             | [moonshot/o-speed-offline.md](moonshot/o-speed-offline.md)           | Offline read packs, codified cache keys, CI budgets, background refresh, race safety, deflake fixtures.                     |
+| P. Ambient assistance                    | [moonshot/p-ambient.md](moonshot/p-ambient.md)                       | Why-this-item reasons, gated ranking, coverage balance, triage batches, editorial processing profiles.                      |
+| Q. Pro treatment                         | [moonshot/q-pro.md](moonshot/q-pro.md)                               | Command palette, a complete keyboard map, moderator workbench, bulk actions, deep links and share intents.                  |
+| R. Browser-native surface                | [moonshot/r-browser-native.md](moonshot/r-browser-native.md)         | Instance-first onboarding, permission order, badge and notification routing, outbox sync, a truthful limits page.           |
+| S. Cross-software semantics              | [moonshot/s-semantics.md](moonshot/s-semantics.md)                   | A lossless canonical model, capability matrix, visibility, identity, multilingual output, and optional relay custody.       |
+| T. Documentation, help, and dogfood      | [moonshot/t-docs-dogfood.md](moonshot/t-docs-dogfood.md)             | Per-surface help, onboarding docs, a pinned fixture library, release notes, and moonshot maintenance.                       |
 
 ## The vision: a day in the life
 
@@ -255,9 +255,10 @@ to other people's servers:
 - **No required server.** This moonshot is a client first: it works fully
   direct-to-instance with no first-party backend. A companion API may bolt
   on loosely (S7) behind capability detection — features degrade to local
-  behavior when it is absent, and it never holds instance credentials. A
-  slice that needs one earns the decision in sequencing rather than
-  smuggling infrastructure into a feature.
+  behavior when it is absent, and it never holds instance credentials
+  except for the explicitly delegated accounts of the opt-in server-side
+  feed relay in S9. A slice that needs one earns the decision in sequencing
+  rather than smuggling infrastructure into a feature.
 
 ## Sources, opinions, and optional analysis
 
@@ -325,7 +326,8 @@ slices:
   labelled) beats server-side settings the reader cannot export. The
   reader's structure is the reader's property (theme K).
 - No required server. The client is complete on its own; a companion API
-  may bolt on loosely (S7) for sync and scoring, earned in sequencing
+  may bolt on loosely (S7) for sync and scoring, with S9's opt-in delegated
+  feed relay as the sole credential-custody exception, earned in sequencing
   rather than smuggled into a feature.
 
 ### Optional analysis, bounded
@@ -398,10 +400,12 @@ What this moonshot deliberately will not copy from other clients, stated
 once so no slice re-litigates it:
 
 - **No required server, no federation hosting.** The app does not host
-  ActivityPub actors, run a relay, or federate on the reader's behalf.
-  Identity lives on the reader's instances; the client visits, it does not
-  reside. An optional companion API (S7) is a bolt-on for sync and scoring
-  only — never required, never a credential holder.
+  ActivityPub actors, run an ActivityPub relay, or federate on the reader's
+  behalf. Identity lives on the reader's instances; the client visits, it
+  does not reside. An optional companion API (S7) is a bolt-on for sync and
+  scoring only — never required, and never a credential holder except for
+  the explicitly delegated accounts of the opt-in server-side feed relay in
+  S9 (encrypted in `eightball-api`'s own database, deleted on revocation).
 - **No identity merging by resemblance.** Same username on two hosts stays
   two accounts unless an ActivityPub id proves otherwise (S4). No social
   graph stitching, no "this is probably you" suggestions.

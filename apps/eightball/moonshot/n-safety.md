@@ -42,10 +42,13 @@ one they should not.
   exported, sprayed at the wrong host — are the one unrecoverable failure a
   client can commit against its reader.
 - **What.** A stated custody policy, implemented at the auth-store seam:
-  tokens live only in the auth store, keyed by host and account; they are
-  never logged, never exported (K4's credential scan enforces), never sent
-  to a host other than the one that issued them, and never attached to a
-  probe of an unadded host (N4). Mastodon sessions display their granted
+  tokens live only in the auth store, keyed by host and account, for the
+  default local-only mode; they are never logged, never exported (K4's
+  credential scan enforces), never sent to a host other than the one that
+  issued them (except for the explicitly delegated accounts of S9's opt-in
+  relay, which stores them encrypted in `eightball-api`'s own database and
+  deletes them on revocation), and never attached to a probe of an unadded
+  host (N4). S9 is the sole exception to this custody policy. Mastodon sessions display their granted
   scopes from B3 and offer revoke-on-logout; Lemmy sessions display their
   account and instance. A 401 from a write path marks exactly that account
   expired and prompts re-authentication for it (K5), instead of the app

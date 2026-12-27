@@ -144,3 +144,23 @@ what the reader's servers will and will not let a client filter.
 - **First test.** A sensitivity matrix across software, flags, and
   preferences pins the rendered state and the stated reason in every cell,
   including the notification-surface cells.
+
+## J7. Coverage quotas and topic caps
+
+- **Why.** Horizon caps total digest length and per-category or per-profile
+  quotas so one noisy topic does not crowd out the rest. Sloup's source mix
+  (Mastodon-heavy, small Times Up, modest Lemmy/PieFed) prevents one software
+  from taking over, but nothing yet stops one story, hashtag, or loud thread
+  from filling every remaining slot.
+- **What.** A bounded hand budget: a maximum item count, a per-profile or
+  per-topic quota, and a repeated-coverage cap that collapses near-duplicate
+  reporting of the same event into one slot with an "also covered by" chip.
+  Quotas run after profile scoring and before enrichment; they never merge
+  canonical identities (A4 stays the identity rule) and never silently drop
+  muted or low-scoring items without showing why. The reader can inspect the
+  quota decision on any card.
+- **Half.** `client`.
+- **Effort.** `M`.
+- **First test.** Fixtures with a 10-post thread on one topic plus unrelated
+  items assert the topic cap, exact quota counts, the also-covered chip, and
+  an inspectable reason on a capped card.

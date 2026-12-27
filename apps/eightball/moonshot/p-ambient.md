@@ -120,3 +120,27 @@ fediverse into a feed the reader cannot audit.
 - **First test.** Proposal fixtures generate exact batches from signal
   fixtures, a ranked batch provably contains no proposal outside the
   local signal set, and execution requires the review confirm step.
+
+## P6. Editorial processing profiles for Sloup
+
+- **Why.** Horizon's central idea is that a release announcement, an engineering
+  deep dive, and a market update deserve different rubrics and different output
+  shapes. Sloup currently has one dealer, one source-mix target, and one verse
+  voice for every dispatch. A reader who wants terse tech-news context plus
+  finance impact plus aggressive fediverse wit cannot express that as one slider.
+- **What.** Reusable, user-selectable profiles: each names a content domain, a
+  match prompt, a 0-10 analysis rubric, a score cutoff, a per-profile quota, and
+  an output contract (for example summary, why-it-matters, takeaway, or verse
+  style). Every canonical item resolves to one profile — explicit source
+  profile first, then an on-device model match from candidate profiles, with a
+  deterministic keyword/rule fallback when the built-in browser model is absent
+  (`browser-llm`). Digest selection dedupes repeated coverage within a profile,
+  applies the cutoff and quota, then fills the hand. Profile definitions are
+  data in the app or synced settings, not hardcoded per source, and never carry
+  credentials or personal thresholds.
+- **Half.** `client` and `db`.
+- **Effort.** `L`.
+- **First test.** Profile contract validator and fixtures: each item resolves to
+  exactly one profile, thresholds and quotas bind across a skewed pool, analysis
+  JSON invalid responses retry once then fall back to a null score, and a
+  deterministic floor produces the same hand with the model disabled.
