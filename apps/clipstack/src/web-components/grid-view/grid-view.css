@@ -1,0 +1,274 @@
+:host {
+    display: block;
+    height: 100%;
+}
+
+.grid-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--bg);
+}
+
+.header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--text);
+    user-select: none;
+}
+
+.count {
+    flex: 1;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.controls {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.auto-advance {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+}
+
+.auto-advance input {
+    margin: 0;
+}
+
+.grid-action {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.grid-action:hover {
+    background: var(--surface-hover);
+}
+
+.grid-action:focus-visible,
+.card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.grid-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+}
+
+/* Left text rail shows the last-watched video's date and caption. */
+.active-rail {
+    flex: none;
+    width: 200px;
+    padding: 12px;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+    overflow: hidden;
+}
+
+.active-rail-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+}
+
+.active-rail-caption {
+    font-size: 12px;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.active-rail-date {
+    font-size: 12px;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    margin-top: 4px;
+}
+
+.progress-track {
+    flex: none;
+    margin: 0 16px 8px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--border);
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 200ms ease;
+}
+
+.scroller {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .progress-fill {
+        transition: none;
+    }
+}
+
+.grid-pad {
+    width: 100%;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(var(--grid-cols, 4), minmax(0, 1fr));
+    gap: 2px;
+    padding: 2px;
+}
+
+.card {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: #1a1d26;
+    color: var(--text);
+    cursor: pointer;
+    overflow: hidden;
+    font: inherit;
+}
+
+.card:hover .card-overlay,
+.card:focus-visible .card-overlay {
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.08) 55%);
+}
+
+/* The last-watched tile is surrounded by an accent border when back is pressed. */
+.card.active {
+    box-shadow: inset 0 0 0 3px var(--accent);
+    z-index: 1;
+}
+
+.card.seen:not(.active)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.18);
+    pointer-events: none;
+}
+
+.card-thumb {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: #11141b;
+}
+
+.card-fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 4px;
+    padding: 8px 6px;
+    background: linear-gradient(160deg, #232834 0%, #14171f 100%);
+    box-sizing: border-box;
+}
+
+.card-fallback-author {
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #f2f4f8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.card-fallback-meta {
+    font-size: 10px;
+    line-height: 1.2;
+    color: #b8bfcc;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.card-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 6px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0) 45%);
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+.card-index {
+    align-self: flex-start;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.5);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.card-label {
+    font-size: 10px;
+    color: #fff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.card.has-thumb .card-fallback {
+    display: none;
+}
+
+.card.no-thumb .card-thumb {
+    display: none;
+}

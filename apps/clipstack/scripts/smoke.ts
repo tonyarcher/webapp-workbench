@@ -14,12 +14,10 @@ Object.defineProperty(globalThis, 'document', {
 const { classifyScrollItem } = await import('vertical-scroll-component');
 const { parseLinkList } = await import('../src/services/parse-list');
 const { toScrollItem } = await import('../src/services/to-scroll-item');
-const { AUTO_ADVANCE_KEY, loadAutoAdvance, parseSession, saveAutoAdvance, serializeSession } = await import(
-    '../src/services/session-store'
-);
-const { watchedOEmbedIndex, playerInfoFromPayload, videoDetailInfoFromPage, resolveTiktokOEmbed } = await import(
-    '../src/services/resolve-oembed'
-);
+const { AUTO_ADVANCE_KEY, loadAutoAdvance, parseSession, saveAutoAdvance, serializeSession } =
+    await import('../src/services/session-store');
+const { watchedOEmbedIndex, playerInfoFromPayload, videoDetailInfoFromPage, resolveTiktokOEmbed } =
+    await import('../src/services/resolve-oembed');
 
 const EXPECTED_SKIPPED = 3;
 const EXPECTED_INSTAGRAM_PLAYABLE = 3;
@@ -531,6 +529,66 @@ function assert(cond: unknown, msg: string): void {
     assert(loadAutoAdvance(null) === false, 'auto-advance null storage defaults off');
 }
 
+// grid windowing: only visible rows render (no offscreen thumbnails)
+// (imported lazily below to keep test-first readable)
+{
+    const { computeGridWindow } = await import('../src/services/grid-window');
+    // empty
+    {
+        const w = computeGridWindow({ total: 0, columns: 3, rowHeight: 200, scrollTop: 0, viewportHeight: 600 });
+        assert(w.start === 0 && w.end === 0, 'grid window empty');
+        assert(w.padTop === 0 && w.padBottom === 0, 'grid window empty pads');
+    }
+    // small list fits in viewport
+    {
+        const w = computeGridWindow({ total: 6, columns: 3, rowHeight: 200, scrollTop: 0, viewportHeight: 600 });
+        assert(w.start === 0 && w.end === 6, 'grid window small fits');
+        assert(w.padTop === 0 && w.padBottom === 0, 'grid window small pads');
+    }
+    // scrolled into middle with overscan
+    {
+        // 100 items, 3 cols => 34 rows (ceil), rowHeight 200, viewport 400 (2 rows)
+        // scrollTop 1000 => first visible row floor(1000/200)=5, last visible row ceil((1000+400)/200)-1=6
+        // overscan 1 => rows 4..7 => indices 12..24
+        const w = computeGridWindow({
+            total: 100,
+            columns: 3,
+            rowHeight: 200,
+            scrollTop: 1000,
+            viewportHeight: 400,
+            overscanRows: 1,
+        });
+        assert(w.start === 12, 'grid window middle start');
+        assert(w.end === 24, 'grid window middle end');
+        assert(w.padTop === 4 * 200, 'grid window middle padTop');
+        assert(w.padBottom === (34 - 8) * 200, 'grid window middle padBottom');
+    }
+    // clamp to total
+    {
+        const w = computeGridWindow({
+            total: 10,
+            columns: 3,
+            rowHeight: 200,
+            scrollTop: 10000,
+            viewportHeight: 400,
+            overscanRows: 1,
+        });
+        assert(w.end === 10, 'grid window clamps end to total');
+        assert(w.start <= w.end, 'grid window start <= end');
+    }
+    // bad inputs degrade safely
+    {
+        const w = computeGridWindow({
+            total: 5,
+            columns: 0,
+            rowHeight: 0,
+            scrollTop: -10,
+            viewportHeight: 0,
+            overscanRows: 2,
+        });
+        assert(w.start === 0 && w.end === 5, 'grid window bad inputs show all');
+    }
+}
 console.log('smoke.ts: all assertions passed');
 
 export {};

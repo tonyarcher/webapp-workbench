@@ -36,6 +36,7 @@ export class WatchView extends ClipElement {
     private resolving = new Set<string>();
     private resolveAttempts = new Map<string, number>();
     private resolveAbort: AbortController | null = null;
+    private gridResolveAbort: AbortController | null = null;
     private listGen = 0;
     private progressTimer: ReturnType<typeof setTimeout> | null = null;
     private linksSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -43,6 +44,7 @@ export class WatchView extends ClipElement {
     private rendered = false;
     private rail!: HTMLButtonElement;
     private sidebar!: ProgressSidebar;
+    private pinned = false;
 
     get items(): ClipLink[] {
         return this._items;
@@ -161,6 +163,28 @@ export class WatchView extends ClipElement {
             });
     }
 
+    private shouldResolveCard(link: ClipLink | undefined): boolean {
+        return (
+            !!link &&
+            link.provider !== 'instagram' &&
+            (!link.pageUrl || !link.postedDate || !link.thumbnailUrl) &&
+            !this.resolving.has(link.id) &&
+            (this.resolveAttempts.get(link.id) ?? 0) < MAX_OEMBED_ATTEMPTS
+        );
+    }
+
+    /** Bounded, abortable metadata/thumbnail resolution for visible grid cards only. */
+    public resolveGridRange(start: number, end: number, max: number): void {
+        if (!this.gridResolveAbort) this.gridResolveAbort = new AbortController();
+        let started = 0;
+        for (let index = start; index < end && started < max; index += 1) {
+            const link = this.links[index];
+            if (!this.shouldResolveCard(link)) continue;
+            this.resolveOne(link as ClipLink, this.gridResolveAbort.signal, this.listGen);
+            started += 1;
+        }
+    }
+
     /** Abort in-flight probes and fetch only the clip on screen. */
     private resolveWatched(index: number): void {
         this.resolveAbort?.abort();
@@ -226,14 +250,32 @@ export class WatchView extends ClipElement {
     };
 
     private readonly onBackdrop = (): void => {
+        this.pinned = false;
         this.sidebarOpen = false;
         this.invalidate('sidebar', null);
     };
 
     private readonly onToggleSidebar = (): void => {
-        this.sidebarOpen = !this.sidebarOpen;
+        this.pinned = !this.pinned;
+        this.sidebarOpen = this.pinned;
         this.invalidate('sidebar', null);
     };
+
+    private readonly onHoverEnter = (): void => {
+        if (this.pinned) return;
+        this.sidebarOpen = true;
+        this.invalidate('sidebar', null);
+    };
+
+    private readonly onHoverLeave = (): void => {
+        if (this.pinned) return;
+        this.sidebarOpen = false;
+        this.invalidate('sidebar', null);
+    };
+
+    private emitBackToGrid(): void {
+        this.dispatchEvent(new CustomEvent('back-to-grid', { bubbles: true, composed: true }));
+    }
 
     private readonly onNewList = (): void => {
         this.dispatchEvent(new CustomEvent('new-list', { bubbles: true, composed: true }));
@@ -252,6 +294,8 @@ export class WatchView extends ClipElement {
         window.removeEventListener('pagehide', this.flushProgress);
         this.resolveAbort?.abort();
         this.resolveAbort = null;
+        this.gridResolveAbort?.abort();
+        this.gridResolveAbort = null;
         if (this.suppressTeardownSave) return;
         // Teardown flush writes straight to localStorage: dispatching a
         // bubbling event from a detached node reaches no parent listener,
@@ -304,19 +348,30 @@ export class WatchView extends ClipElement {
         const heading = make('h1', 'visually-hidden', 'Watch clips');
 
         const rail = make('button', 'rail-toggle', '☰');
+        rail.type = 'button';
         rail.addEventListener('click', this.onToggleSidebar);
+
+        const gridToggle = make('button', 'grid-toggle', '← Grid');
+        gridToggle.type = 'button';
+        gridToggle.setAttribute('aria-label', 'Back to grid');
+        gridToggle.addEventListener('click', this.emitBackToGrid);
+
+        const hoverZone = make('div', 'hover-zone');
+        hoverZone.addEventListener('pointerenter', this.onHoverEnter);
+        hoverZone.addEventListener('pointerleave', this.onHoverLeave);
 
         const sidebar = document.createElement('cs-progress-sidebar') as ProgressSidebar;
         sidebar.addEventListener('jump', this.onJump);
         sidebar.addEventListener('auto-advance-change', this.onAutoAdvanceChange);
         sidebar.addEventListener('new-list', this.onNewList);
         sidebar.addEventListener('close', this.onBackdrop);
+        sidebar.addEventListener('pointerleave', this.onHoverLeave);
 
         const viewport = document.createElement('vsc-scroll-viewport') as ScrollViewport;
         viewport.setAttribute('label', 'Clips');
         viewport.addEventListener('active-index-change', this.onActive);
 
-        append(watch, heading, rail, sidebar, viewport);
+        append(watch, heading, rail, gridToggle, hoverZone, sidebar, viewport);
         this.rail = rail;
         this.sidebar = sidebar;
         this.viewport = viewport;

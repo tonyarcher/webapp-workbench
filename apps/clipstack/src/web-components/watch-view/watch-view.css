@@ -51,6 +51,47 @@ vsc-scroll-viewport {
     background: var(--scrim-strong);
 }
 
+.rail-toggle:focus-visible,
+.grid-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.grid-toggle {
+    position: absolute;
+    top: 12px;
+    left: 60px;
+    z-index: 8;
+    height: 40px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 20px;
+    background: var(--scrim);
+    color: var(--on-accent);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.grid-toggle:hover {
+    background: var(--scrim-strong);
+}
+
+/* Hover the left edge to peek the names list; pin keeps it open. */
+.hover-zone {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 15;
+    width: 14px;
+}
+
+.watch:has(.sidebar.open) .hover-zone {
+    display: none;
+}
+
 .sidebar {
     position: absolute;
     top: 0;
