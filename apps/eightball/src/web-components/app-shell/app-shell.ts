@@ -202,7 +202,7 @@ export class AppShell extends VanillaElement implements ControlsHost, ViewHost {
         const deps = browserWorkbenchDeps();
         const username = workbenchUsername(deps);
         const actions: AccountMenuHost['actions'] = [
-            { label: 'Settings', glyph: '⚙', run: () => navigate({ kind: 'settings' }) },
+            { label: 'Accounts', glyph: '◎', run: () => navigate({ kind: 'settings' }) },
         ];
         if (this.wbError)
             actions.unshift({
@@ -213,14 +213,12 @@ export class AppShell extends VanillaElement implements ControlsHost, ViewHost {
                     this.requestUpdate('wb-error', '');
                 },
             });
-        const instanceName = this.instance || 'instance';
-        const instanceLabel = this.loggedIn ? 'Instance: ' + instanceName : 'Sign in to ' + instanceName;
         this.accountMenu.host = {
             username,
             theme: (this.settings?.theme ?? 'system') as ThemeSetting,
             onThemeChange: (theme) => this.onThemeChange(theme as ThemeSetting),
             actions,
-            bottomActions: [{ label: instanceLabel, glyph: '⇄', run: () => navigate({ kind: 'settings' }) }],
+            bottomActions: [],
             onSignIn: this.onWorkbenchSignIn,
             onSignOut: this.onWorkbenchSignOut,
         };

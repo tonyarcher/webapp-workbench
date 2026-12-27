@@ -26,6 +26,7 @@ import type {
 } from '../../types';
 import { append, element as make, VanillaElement } from '../vanilla-element';
 import '../account-button/account-button';
+import './settings-accounts';
 import styles from './settings-view.css?inline';
 
 const PERCENT_MAX = 100;
@@ -63,7 +64,6 @@ export class SettingsView extends VanillaElement {
     private readonly wireSliders = new Map<keyof WireWeights, HTMLInputElement>();
     private readonly wireValues = new Map<keyof WireWeights, HTMLSpanElement>();
     private clearButton!: HTMLButtonElement;
-    private instanceAccount!: HTMLElement & Record<string, unknown>;
 
     get settings(): Settings {
         return this._settings;
@@ -301,12 +301,10 @@ export class SettingsView extends VanillaElement {
         storage.appendChild(this.clearButton);
 
         const account = this.section(
-            'Account',
-            'Sign in to the active instance to unlock Subscribed, Suggested, and Moderator feeds. Lemmy and PieFed use a password that is never stored; Mastodon signs in on the instance itself and Eightball keeps only the session token it issues. Each server keeps its own session.',
+            'Accounts',
+            'Sign in to any saved server here. Lemmy and PieFed use a password that is never stored; Mastodon signs in on the instance itself and Eightball keeps only the session token it issues. Add a server to Sloup to include it in the combined feed.',
         );
-        this.instanceAccount = document.createElement('eb-account-button') as unknown as HTMLElement &
-            Record<string, unknown>;
-        account.appendChild(this.instanceAccount);
+        account.appendChild(document.createElement('eb-settings-accounts'));
 
         const wire = this.section(
             'Sloup',
@@ -414,10 +412,6 @@ export class SettingsView extends VanillaElement {
     override render(): void {
         if (!this.rendered) this.build();
         this.syncWireControls();
-        if (this.instanceAccount) {
-            this.instanceAccount['instance'] = this._settings?.instance ?? '';
-            this.instanceAccount['software'] = this._software;
-        }
         if (this.syncHint) {
             const syncState = companionSyncState();
             this.syncHint.textContent =

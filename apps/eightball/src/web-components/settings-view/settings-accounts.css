@@ -1,0 +1,74 @@
+.accounts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.accounts-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+}
+
+.accounts-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.accounts-host {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.accounts-detail {
+    font-size: 12px;
+    color: var(--text-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.accounts-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.accounts-button {
+    padding: 5px 9px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.accounts-button.active {
+    border-color: var(--accent-text);
+    color: var(--accent-text);
+}
+
+.accounts-button.danger {
+    color: var(--error);
+}
+
+.accounts-active {
+    font-size: 12px;
+    color: var(--text-dim);
+}
+
+.accounts-empty {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-dim);
+}

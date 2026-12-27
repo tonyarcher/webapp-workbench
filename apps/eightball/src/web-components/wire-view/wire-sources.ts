@@ -1,6 +1,5 @@
-// Sloup source picker: choose which connected servers feed the unified
-// stream. Reads servers + saved sessions, and persists the ordered host list
-// through setWireSources. One tap toggles a source; changes refresh Sloup.
+// Sloup source picker: pick which connected servers feed the unified stream.
+// Sign in to accounts under Settings > Accounts.
 import { toggleWireSource } from '../../mutations';
 import { authSessionsQuery, QueryController, serversQuery } from '../../query/query';
 import type { ServerRecord } from '../../types';
@@ -29,14 +28,18 @@ export class WireSources extends VanillaElement {
         this.requestUpdate('sources', null);
     }
 
-    private renderRow(server: ServerRecord, loggedIn: boolean): HTMLElement {
+    private renderRow(server: ServerRecord, session: StoredSession | undefined): HTMLElement {
         const active = this.selected.includes(server.host);
         const button = make('button', 'wire-source-option' + (active ? ' active' : ''));
         button.type = 'button';
         button.setAttribute('aria-pressed', String(active));
         const label = softwareDisplayName(server.software, server.capabilities);
         const title = make('span', 'wire-source-name', server.name || server.host);
-        const detail = make('span', 'wire-source-host', `${server.host} · ${label}${loggedIn ? ' · signed in' : ''}`);
+        const detail = make(
+            'span',
+            'wire-source-host',
+            `${server.host} · ${label}${session ? ` · @${session.username}` : ' · not signed in'}`,
+        );
         append(button, title, detail);
         if (active) button.appendChild(make('span', 'wire-source-check', '✓'));
         button.addEventListener('click', () => {
@@ -53,24 +56,15 @@ export class WireSources extends VanillaElement {
         }
         const servers = this.serversController.value.data ?? [];
         const sessions = this.sessionsController.value.data ?? [];
-        const signedIn = new Set(sessions.map((session: StoredSession) => session.host));
-        const list = servers.length > 0 ? servers : [];
-        this.listEl.replaceChildren(
-            make(
-                'p',
-                'wire-source-hint',
-                'Choose the servers to blend into Sloup. Saved servers with a login bring their home feed.',
-            ),
-            ...list.map((server: ServerRecord) => this.renderRow(server, signedIn.has(server.host))),
+        const byHost = new Map<string, StoredSession>(
+            sessions.map((session: StoredSession) => [session.host, session]),
         );
-        if (list.length === 0) {
-            this.listEl.appendChild(
-                make(
-                    'p',
-                    'wire-source-empty',
-                    'No servers saved yet. Add a Lemmy, PieFed, or Mastodon server in Settings.',
-                ),
-            );
+        this.listEl.replaceChildren(
+            make('p', 'wire-source-hint', 'Select the servers to blend into Sloup. Sign in under Settings > Accounts.'),
+            ...servers.map((server: ServerRecord) => this.renderRow(server, byHost.get(server.host))),
+        );
+        if (servers.length === 0) {
+            this.listEl.appendChild(make('p', 'wire-source-empty', 'No servers connected yet. Add one in Settings.'));
         }
     }
 }
