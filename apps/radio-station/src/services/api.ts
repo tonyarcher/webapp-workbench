@@ -1,4 +1,5 @@
 import type { GenerateBody, GenerateResult, Playlist, PlaylistEntry } from '../types';
+import { API_VERSION, API_VERSION_HEADER } from 'app-config';
 import { appConfig, resolveApiBase } from './config';
 
 /** Build/dev `VITE_API_BASE`, or undefined where `import.meta.env` is unavailable. */
@@ -32,7 +33,7 @@ export function apiUrl(path: string): string {
     return `${apiBase()}${path}`;
 }
 
-const API_VERSION_HEADERS: Record<string, string> = { 'X-Api-Version': '1' };
+const API_VERSION_HEADERS: Record<string, string> = { [API_VERSION_HEADER]: API_VERSION };
 
 const FETCH_TIMEOUT_MS = 20_000;
 

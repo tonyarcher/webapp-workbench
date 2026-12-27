@@ -33,8 +33,8 @@ export function apiUrl(path: string): string {
     return `${apiBase()}${path}`;
 }
 
-export const API_VERSION_HEADER: string = 'X-Api-Version';
-export const API_VERSION: string = '1';
+import { API_VERSION_HEADER, API_VERSION } from 'app-config';
+export { API_VERSION_HEADER, API_VERSION };
 
 const API_VERSION_HEADERS: Record<string, string> = { [API_VERSION_HEADER]: API_VERSION };
 

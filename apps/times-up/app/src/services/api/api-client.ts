@@ -5,8 +5,8 @@ const UNAUTHORIZED_STATUS = 401;
 
 // ---- base fetch ----
 
-export const API_VERSION_HEADER: string = 'X-Api-Version';
-export const API_VERSION: string = '1';
+import { API_VERSION_HEADER, API_VERSION } from 'app-config';
+export { API_VERSION_HEADER, API_VERSION };
 
 export class HttpStatusError extends Error {
     readonly status: number;

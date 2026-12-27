@@ -17,3 +17,6 @@ export function resolveApiBase(configApiBase: string, viteApiBase: string | unde
 export function resolveIdentityBase(configIdentityBase: string, origin: string): string {
     return configIdentityBase || `${origin}/user-api`;
 }
+
+export const API_VERSION_HEADER = 'X-Api-Version';
+export const API_VERSION = '1';

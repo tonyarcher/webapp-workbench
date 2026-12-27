@@ -2,8 +2,8 @@ import { getAccessToken, refreshTokens } from './auth';
 import { appConfig, resolveApiBase } from './config';
 const HTTP_UNAUTHORIZED = 401;
 
-export const API_VERSION_HEADER: string = 'X-Api-Version';
-export const API_VERSION: string = '1';
+import { API_VERSION_HEADER, API_VERSION } from 'app-config';
+export { API_VERSION_HEADER, API_VERSION };
 
 export class AuthError extends Error {
     constructor() {
