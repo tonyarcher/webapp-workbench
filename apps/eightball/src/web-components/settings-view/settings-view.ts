@@ -36,6 +36,15 @@ const PERCENT_MAX = 100;
 const HAND_MIN_CARDS = 5;
 const HAND_MAX_CARDS = 9;
 
+type SettingsTab = 'accounts' | 'servers' | 'sloup' | 'appearance' | 'storage';
+const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
+    { id: 'accounts', label: 'Accounts' },
+    { id: 'servers', label: 'Servers' },
+    { id: 'sloup', label: 'Sloup' },
+    { id: 'appearance', label: 'Appearance' },
+    { id: 'storage', label: 'Storage' },
+];
+
 export class SettingsView extends VanillaElement {
     static override styles = { cssText: styles };
 
@@ -55,6 +64,9 @@ export class SettingsView extends VanillaElement {
     private busyHost: string | null = null;
 
     private rendered = false;
+    private tab: SettingsTab = 'accounts';
+    private tabBar!: HTMLDivElement;
+    private tabPanels = new Map<SettingsTab, HTMLElement>();
     private instanceInput!: HTMLInputElement;
     private saveButton!: HTMLButtonElement;
     private messages!: HTMLDivElement;
@@ -375,6 +387,7 @@ export class SettingsView extends VanillaElement {
         this.gallery = document.createElement('eb-theme-stories') as HTMLElement & { markActive: () => void };
         stories.appendChild(this.gallery);
 
+        const appearance = this.section('Theme', 'Choose the palette and accent used across Eightball.');
         const themeRow = make('div', 'wire-slider-row');
         const themeLabel = make('label', 'wire-slider-label', 'Theme');
         this.themeSelect = make('select', 'theme-select');
@@ -398,7 +411,7 @@ export class SettingsView extends VanillaElement {
             this.gallery?.markActive();
         });
         append(themeRow, themeLabel, this.themeSelect);
-        wire.appendChild(themeRow);
+        appearance.appendChild(themeRow);
 
         this.accentRow = make('div', 'accent-row');
         for (const entry of ACCENTS) {
@@ -416,13 +429,77 @@ export class SettingsView extends VanillaElement {
             });
             this.accentRow.appendChild(option);
         }
-        wire.appendChild(this.accentRow);
+        appearance.appendChild(this.accentRow);
         this.syncAccentRow();
 
         this.syncHint = account.querySelector('.section-hint');
-        append(page, servers, popular, storage, wire, account, stories);
+        this.tabBar = make('div', 'settings-tabs');
+        this.tabBar.setAttribute('role', 'tablist');
+        this.tabBar.setAttribute('aria-label', 'Settings sections');
+        for (const item of SETTINGS_TABS) {
+            const button = make('button', 'settings-tab', item.label);
+            button.type = 'button';
+            button.id = 'settings-tab-' + item.id;
+            button.setAttribute('role', 'tab');
+            button.setAttribute('aria-controls', 'settings-panel-' + item.id);
+            button.dataset['tab'] = item.id;
+            button.addEventListener('click', () => {
+                this.tab = item.id;
+                this.requestUpdate('tab', null);
+            });
+            button.addEventListener('keydown', (event) => this.onTabKeydown(event));
+            this.tabBar.appendChild(button);
+        }
+        this.tabPanels.set('accounts', account);
+        this.tabPanels.set('servers', this.group(servers, popular));
+        this.tabPanels.set('sloup', wire);
+        this.tabPanels.set('appearance', this.group(stories, appearance));
+        this.tabPanels.set('storage', storage);
+        for (const [id, panel] of this.tabPanels) {
+            panel.id = 'settings-panel-' + id;
+            panel.dataset['panel'] = id;
+            panel.setAttribute('role', 'tabpanel');
+            panel.setAttribute('aria-labelledby', 'settings-tab-' + id);
+        }
+        append(page, this.tabBar, ...this.tabPanels.values());
         this.renderRoot.appendChild(page);
         this.rendered = true;
+        this.syncTabs();
+    }
+
+    private group(...sections: HTMLElement[]): HTMLElement {
+        const panel = make('div', 'settings-panel');
+        panel.append(...sections);
+        return panel;
+    }
+
+    private onTabKeydown(event: KeyboardEvent): void {
+        const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
+        if (!keys.includes(event.key)) return;
+        const index = SETTINGS_TABS.findIndex((item) => item.id === this.tab);
+        const last = SETTINGS_TABS.length - 1;
+        const next =
+            event.key === 'Home'
+                ? 0
+                : event.key === 'End'
+                  ? last
+                  : event.key === 'ArrowRight'
+                    ? (index + 1) % SETTINGS_TABS.length
+                    : (index - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length;
+        event.preventDefault();
+        this.tab = SETTINGS_TABS[next]!.id;
+        this.requestUpdate('tab', null);
+        (this.tabBar.querySelector('#settings-tab-' + this.tab) as HTMLElement | null)?.focus();
+    }
+
+    private syncTabs(): void {
+        for (const button of this.tabBar.querySelectorAll<HTMLElement>('.settings-tab')) {
+            const selected = button.dataset['tab'] === this.tab;
+            button.classList.toggle('active', selected);
+            button.setAttribute('aria-selected', String(selected));
+            button.tabIndex = selected ? 0 : -1;
+        }
+        for (const [id, panel] of this.tabPanels) panel.hidden = id !== this.tab;
     }
 
     private syncAccentRow(): void {
@@ -451,6 +528,7 @@ export class SettingsView extends VanillaElement {
 
     override render(): void {
         if (!this.rendered) this.build();
+        this.syncTabs();
         this.syncWireControls();
         if (this.syncHint) {
             const syncState = companionSyncState();

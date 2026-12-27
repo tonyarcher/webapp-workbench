@@ -72,3 +72,50 @@
     font-size: 12px;
     color: var(--text-dim);
 }
+
+.accounts-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+}
+
+.accounts-label {
+    flex: 1 0 100%;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.accounts-input {
+    flex: 1;
+    min-width: 160px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+}
+
+.accounts-error {
+    flex: 1 0 100%;
+    margin: 0;
+    font-size: 12px;
+    color: var(--error);
+}
+
+.accounts-hint {
+    flex: 1 0 100%;
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-dim);
+}
+
+.accounts-button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}

@@ -21,6 +21,8 @@ import {
 } from './services/workbench/companion';
 import type { CompanionDeps } from './services/workbench/companion';
 import { appConfig } from './services/workbench/config';
+import { probeInstanceSite } from './services/probe';
+import { normalizeInstanceUrl } from './services/lemmy';
 import { applyTheme } from './services/theme/theme';
 import {
     browserWorkbenchDeps,
@@ -411,4 +413,23 @@ export async function toggleWireSource(host: string): Promise<string[]> {
     const next = sanitizeWireSources(raw);
     await setWireSources(next);
     return next;
+}
+/**
+ * Connects a new fediverse server from the Accounts page: probes it, saves the
+ * server record, and adds it to the Sloup source list so it appears in one
+ * step. Sign-in follows in that row (Mastodon OAuth or Lemmy/PieFed password).
+ */
+export async function connectAccount(input: string): Promise<ServerRecord> {
+    const host = normalizeInstanceUrl(input);
+    if (!host) throw new Error('That does not look like a valid instance URL.');
+    const { site, software, capabilities } = await probeInstanceSite(host);
+    await rememberServer(host, site.name || host, software, capabilities);
+    const cached = queryClient.getQueryData<Settings>(settingsKey);
+    const current = cached ?? (await loadSettings().catch(() => null)) ?? DEFAULT_SETTINGS;
+    const stored = sanitizeWireSources(current.wireSources ?? []);
+    const selected = stored.length > 0 ? stored : sanitizeWireSources(current.instance ? [current.instance] : []);
+    if (!selected.includes(host)) await setWireSources([...selected, host]);
+    const record = await getServer(host);
+    if (!record) throw new Error('Could not save ' + host);
+    return record;
 }

@@ -11,7 +11,8 @@ import type { Settings } from '../src/types';
 import { fromMastodonStatus } from '../src/services/canonical/canonical-item';
 import { cleanup, post, settle, shadow, shadowAll } from './helpers';
 
-const EXPECTED_SECTION_COUNT = 6;
+const EXPECTED_SECTION_COUNT = 7;
+const EXPECTED_TAB_COUNT = 5;
 const EXPECTED_WIRE_SLIDERS = 6;
 const STORY_COUNT = 15;
 const ACCENT_COUNT = 5;
@@ -198,6 +199,18 @@ describe('eb-settings-view', () => {
         await settle();
 
         expect(shadowAll(view, '.section').length).to.equal(EXPECTED_SECTION_COUNT);
+        expect(shadowAll(view, '.settings-tab').length).to.equal(EXPECTED_TAB_COUNT);
+        const accountsTab = shadowAll(view, '.settings-tab')[0] as HTMLButtonElement;
+        const serversTab = shadowAll(view, '.settings-tab')[1] as HTMLButtonElement;
+        expect(accountsTab.getAttribute('aria-selected')).to.equal('true');
+        serversTab.click();
+        await settle();
+        expect(serversTab.getAttribute('aria-selected')).to.equal('true');
+        expect(accountsTab.getAttribute('aria-selected')).to.equal('false');
+        const sloupTab = shadowAll(view, '.settings-tab')[2] as HTMLButtonElement;
+        sloupTab.click();
+        await settle();
+        expect(sloupTab.getAttribute('aria-selected')).to.equal('true');
         expect(shadowAll(view, '.wire-slider').length).to.equal(EXPECTED_WIRE_SLIDERS);
         expect(shadow(view, '.theme-select')).to.exist;
         const input = shadow(view, '.instance-input') as HTMLInputElement;
