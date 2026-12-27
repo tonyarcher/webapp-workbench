@@ -10,6 +10,7 @@
 
 /** The JSON shape of the `#app-config` script block. */
 import { applyThemePreference, type ThemePreference } from 'gateway-umbrella';
+export { resolveIdentityBase } from 'app-config';
 
 export interface AppConfig {
     apiBase: string;
@@ -33,16 +34,6 @@ export function parseAppConfig(json: string | null | undefined): AppConfig {
         // Fall through to the empty default.
     }
     return { apiBase: '', identityBase: '' };
-}
-
-/**
- * Resolve the identity base: the runtime config block first, then the
- * same-origin `/user-api` default. The asset origin must name it, because
- * the identity service runs on the gateway, so `location.origin` there is
- * not an origin where sign-in can complete.
- */
-export function resolveIdentityBase(configIdentityBase: string, origin: string): string {
-    return configIdentityBase || `${origin}/user-api`;
 }
 
 /** The parsed config for this document, set once at boot by the entry point. */

@@ -17,7 +17,8 @@
         "lit": "^3.3.3",
         "user-client": "*",
         "query-client": "*",
-        "hash-history": "*"
+        "hash-history": "*",
+        "app-config": "*"
     },
     "devDependencies": {
         "@types/node": "^26.6.12",

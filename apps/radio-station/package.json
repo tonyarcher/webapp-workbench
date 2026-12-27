@@ -13,7 +13,8 @@
     "dependencies": {
         "gateway-umbrella": "*",
         "lit": "^3.3.3",
-        "virtualizer": "*"
+        "virtualizer": "*",
+        "app-config": "*"
     },
     "devDependencies": {
         "@types/node": "^26.6.12",

@@ -9,6 +9,8 @@
  * the block once at boot and hands it to `setAppConfig`.
  */
 
+export { resolveApiBase, resolveIdentityBase } from 'app-config';
+
 /** The JSON shape of the `#app-config` script block. */
 export interface AppConfig {
     apiBase: string;
@@ -31,28 +33,6 @@ export function parseAppConfig(json: string | null | undefined): AppConfig {
         // Fall through to the empty default.
     }
     return { apiBase: '', identityBase: '' };
-}
-
-/**
- * Resolve the API base: the runtime config block first, then a build/dev
- * `VITE_API_BASE`, then the relative `${BASE_URL}api` same-origin default.
- */
-export function resolveApiBase(configApiBase: string, viteApiBase: string | undefined, baseUrl: string): string {
-    if (configApiBase) return configApiBase;
-    if (viteApiBase) return viteApiBase;
-    const base = baseUrl ?? '/';
-    const root = base.endsWith('/') ? base : `${base}/`;
-    return `${root}api`;
-}
-
-/**
- * Resolve the identity base: the runtime config block first, then the
- * same-origin `/user-api` default. The asset origin must name it, because the
- * identity service runs on the gateway, so `location.origin` there is the asset
- * origin, where no `/user-api` is routed and sign-in would fail.
- */
-export function resolveIdentityBase(configIdentityBase: string, origin: string): string {
-    return configIdentityBase || `${origin}/user-api`;
 }
 
 /** The parsed config for this document, set once at boot by the entry point. */

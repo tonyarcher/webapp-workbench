@@ -21,7 +21,8 @@
         "query-client": "*",
         "virtualizer": "*",
         "hash-history": "*",
-        "safe-url": "*"
+        "safe-url": "*",
+        "app-config": "*"
     },
     "devDependencies": {
         "@axe-core/playwright": "^4.14.1",

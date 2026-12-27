@@ -8,6 +8,8 @@
  * host-independent and no build-time value is required.
  */
 
+export { resolveApiBase } from 'app-config';
+
 /** The JSON shape of the `#app-config` script block. */
 export interface AppConfig {
     apiBase: string;
@@ -26,18 +28,6 @@ export function parseAppConfig(json: string | null | undefined): AppConfig {
         // Fall through to the empty default.
     }
     return { apiBase: '' };
-}
-
-/**
- * Resolve the API base: the runtime config block first, then a build/dev
- * `VITE_API_BASE`, then the relative `${BASE_URL}api` same-origin default.
- */
-export function resolveApiBase(configApiBase: string, viteApiBase: string | undefined, baseUrl: string): string {
-    if (configApiBase) return configApiBase;
-    if (viteApiBase) return viteApiBase;
-    const base = baseUrl ?? '/';
-    const root = base.endsWith('/') ? base : `${base}/`;
-    return `${root}api`;
 }
 
 /** The parsed config for this document, set once at boot by the entry point. */

@@ -19,7 +19,8 @@
         "idb": "^8.0.4",
         "linkedom": "^0.18.15",
         "query-client": "*",
-        "user-client": "*"
+        "user-client": "*",
+        "app-config": "*"
     },
     "devDependencies": {
         "@esm-bundle/chai": "^4.3.4-fix.0",
