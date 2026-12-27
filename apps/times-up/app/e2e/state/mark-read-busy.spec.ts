@@ -37,7 +37,6 @@ test('a second mark waits while one is in flight', async ({ page }) => {
     await page.getByRole('button', { name: 'Advanced' }).click();
     await page.getByRole('button', { name: 'Older than 3 days' }).click();
     await expect(page.getByText('Marking articles as read')).toBeVisible();
-    await page.getByRole('button', { name: 'Advanced' }).click();
     const options = page.locator('advanced-menu .mark-opt');
     await expect(options.first()).toBeDisabled();
     release();

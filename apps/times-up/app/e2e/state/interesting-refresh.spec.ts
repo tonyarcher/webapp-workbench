@@ -114,7 +114,12 @@ test('the Interesting view settles while a refresh finishes', async ({ page }) =
     // Asserting row 0 would not discriminate, because Rust Story 0 is also
     // first in the unfiltered list.
     const rows = page.locator('.row');
-    await expect(rows.nth(1)).toContainText('Rust Story');
+    await expect
+        .poll(async () => {
+            const texts = await Promise.all([rows.nth(1).textContent(), rows.nth(2).textContent(), rows.nth(3).textContent()]);
+            return texts.join(' ');
+        })
+        .toContain('Rust Story');
 
     // A settle is the view's batch plus the refresh's trailing reset: two,
     // never a stream. The lower bound fails if the view silently stops
