@@ -1,7 +1,7 @@
 import { ClipElement } from '../element';
 import { append, element as make } from '../dom';
 import { computeGridWindow } from '../../services/grid-window';
-import { loadAutoAdvance, saveAutoAdvance } from '../../services/session-store';
+import { loadAutoAdvance } from '../../services/session-store';
 import '../progress-sidebar/progress-sidebar';
 import type { ProgressSidebar } from '../progress-sidebar/progress-sidebar';
 import { safeUrl } from 'vertical-scroll-component';
@@ -63,9 +63,6 @@ export class GridView extends ClipElement {
     private padTop!: HTMLDivElement;
     private grid!: HTMLDivElement;
     private padBottom!: HTMLDivElement;
-    private count!: HTMLDivElement;
-    private progressFill!: HTMLDivElement;
-    private checkbox!: HTMLInputElement;
     private sidebar!: ProgressSidebar;
     private pinned = false;
 
@@ -131,6 +128,14 @@ export class GridView extends ClipElement {
         this.dispatchEvent(new CustomEvent('reverse', { bubbles: true, composed: true }));
     }
 
+    private readonly onAutoAdvanceChange = (event: Event): void => {
+        const enabled = (event as CustomEvent<{ enabled: boolean }>).detail.enabled;
+        this._autoAdvance = enabled;
+        this.dispatchEvent(
+            new CustomEvent('auto-advance-change', { detail: { enabled }, bubbles: true, composed: true }),
+        );
+    };
+
     private readonly onToggleSidebar = (): void => {
         this.pinned = !this.pinned;
         this.syncSidebar();
@@ -171,19 +176,6 @@ export class GridView extends ClipElement {
         this.sidebar.skippedCount = this._skippedCount;
         this.sidebar.autoAdvance = this._autoAdvance;
     }
-
-    private readonly onAutoAdvanceChange = (event: Event): void => {
-        const enabled = (event.target as HTMLInputElement).checked;
-        this._autoAdvance = enabled;
-        saveAutoAdvance(enabled);
-        this.dispatchEvent(
-            new CustomEvent('auto-advance-change', {
-                detail: { enabled },
-                bubbles: true,
-                composed: true,
-            }),
-        );
-    };
 
     private readonly onGridClick = (event: Event): void => {
         const card = (event.target as HTMLElement).closest<HTMLButtonElement>('.card');
@@ -258,34 +250,11 @@ export class GridView extends ClipElement {
 
     private build(): void {
         const shell = make('div', 'grid-shell');
-        const header = make('header', 'header');
-        const title = make('h1', 'title', 'Clipstack');
+        const body = make('div', 'grid-body');
         const toggle = make('button', 'rail-toggle', '☰');
         toggle.type = 'button';
         toggle.setAttribute('aria-label', 'Pin list');
         toggle.addEventListener('click', this.onToggleSidebar);
-        this.count = make('div', 'count');
-        const reverse = make('button', 'grid-action reverse', 'Reverse');
-        reverse.type = 'button';
-        reverse.addEventListener('click', this.emitReverse);
-        const newList = make('button', 'grid-action new-list', 'New list');
-        newList.type = 'button';
-        newList.addEventListener('click', this.emitNewList);
-        append(header, toggle, title, this.count, reverse, newList);
-
-        const track = make('div', 'progress-track');
-        const fill = make('div', 'progress-fill');
-        track.appendChild(fill);
-
-        const controls = make('div', 'controls');
-        const label = make('label', 'auto-advance');
-        const checkbox = make('input');
-        checkbox.type = 'checkbox';
-        checkbox.addEventListener('change', this.onAutoAdvanceChange);
-        append(label, checkbox, document.createTextNode('Auto-advance'));
-        append(controls, label);
-
-        const body = make('div', 'grid-body');
         const hoverZone = make('div', 'hover-zone');
         hoverZone.addEventListener('pointerenter', this.onHoverEnter);
         hoverZone.addEventListener('pointerleave', this.onHoverLeave);
@@ -298,7 +267,7 @@ export class GridView extends ClipElement {
         sidebar.addEventListener('reverse', this.emitReverse);
         const sidebarWrap = make('div', 'grid-sidebar');
         sidebarWrap.appendChild(sidebar);
-        body.append(hoverZone, sidebarWrap);
+        body.append(toggle, hoverZone, sidebarWrap);
         this.sidebarWrap = sidebarWrap;
         this.sidebar = sidebar;
         const scroller = make('div', 'scroller');
@@ -312,10 +281,8 @@ export class GridView extends ClipElement {
         const padBottom = make('div', 'grid-pad');
         append(scroller, padTop, grid, padBottom);
         append(body, scroller);
-        append(shell, header, track, controls, body);
+        append(shell, body);
 
-        this.progressFill = fill;
-        this.checkbox = checkbox;
         this.scroller = scroller;
         this.padTop = padTop;
         this.grid = grid;
@@ -324,13 +291,6 @@ export class GridView extends ClipElement {
     }
 
     private sync(): void {
-        const total = this._items.length;
-        const PERCENT = 100;
-        const progress = total > 0 ? ((this._activeIndex + 1) / total) * PERCENT : 0;
-        const skipped = this._skippedCount > 0 ? ` · ${this._skippedCount} skipped` : '';
-        this.count.textContent = `${total > 0 ? this._activeIndex + 1 : 0} / ${total}${skipped}`;
-        this.progressFill.style.width = `${progress}%`;
-        this.checkbox.checked = this._autoAdvance;
         this.syncSidebar();
         this.renderGrid();
     }

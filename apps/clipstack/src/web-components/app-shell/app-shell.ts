@@ -168,6 +168,7 @@ export class AppShell extends ClipElement {
         this.gridView.addEventListener('grid-highlight', this.onGridHighlight);
         this.gridView.addEventListener('new-list', this.onNewList);
         this.gridView.addEventListener('reverse', this.onReverse);
+        this.gridView.addEventListener('auto-advance-change', this.onAutoAdvanceChange);
         this.gridView.addEventListener('visible-range', this.onVisibleRange);
         this.watchView = document.createElement('cs-watch-view') as WatchView;
         this.watchView.addEventListener('back-to-grid', this.onBackToGrid);

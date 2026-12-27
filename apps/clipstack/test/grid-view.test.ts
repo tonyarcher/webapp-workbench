@@ -21,13 +21,14 @@ async function mount(count: number): Promise<any> {
 describe('cs-grid-view', () => {
     afterEach(() => document.querySelectorAll('cs-grid-view').forEach((node) => node.remove()));
 
-    it('renders a windowed grid with settings, active highlight, and names sidebar', async () => {
+    it('renders a windowed grid, active frame, and names sidebar with settings', async () => {
         const view = await mount(3000);
         const cards = shadowAll(view, '.card');
         expect(cards.length, 'only in-window cards render').to.be.lessThan(60);
-        expect(shadow(view, '.count')?.textContent).to.equal('3 / 3000 · 1 skipped');
-        expect((shadow(view, '.auto-advance input') as HTMLInputElement).checked).to.equal(false);
-        expect(shadow(view, 'cs-progress-sidebar'), 'names sidebar is present').to.exist;
+        const sidebar = shadow(view, 'cs-progress-sidebar')!;
+        expect(shadow(sidebar, '.count')?.textContent, 'sidebar shows count').to.equal('3 / 3000 · 1 skipped');
+        expect((shadow(sidebar, '.auto-advance input') as HTMLInputElement).checked).to.equal(false);
+        expect(shadow(sidebar, '.reverse'), 'sidebar has Reverse').to.exist;
         expect(cards.find((card) => card.classList.contains('active'))?.getAttribute('aria-current')).to.equal('true');
         view.remove();
     });
