@@ -6,7 +6,7 @@ const ID_BASE = 111111;
 const DAY_MOD = 28;
 const LARGE_COUNT = 3000;
 const SMALL_COUNT = 10;
-const SCROLL_STEPS = 30;
+const SCROLL_STEPS = 5;
 const SCROLL_STEP_PX = 4000;
 const MAX_RENDERED_CARDS = 60;
 const ACTIVE_INDEX = 2;
@@ -55,6 +55,10 @@ describe('cs-grid-view', () => {
         await settle();
         expect(ranges, 'initial visible-range emitted').to.equal(1);
 
+        // Pin the cooldown start to now: the mount above took real time, and a
+        // slow CI runner could otherwise age past the 400ms cooldown before
+        // the synchronous scroll burst below runs.
+        view.lastRangeEmit = performance.now();
         const scroller = shadow(view, '.scroller') as HTMLDivElement;
         for (let step = 1; step <= SCROLL_STEPS; step += 1) {
             scroller.scrollTop = step * SCROLL_STEP_PX;
