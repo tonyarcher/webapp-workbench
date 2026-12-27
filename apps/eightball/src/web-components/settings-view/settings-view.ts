@@ -1,9 +1,7 @@
 import {
-    activateServer,
     clearCaches,
     companionSyncState,
     rememberServer,
-    removeServer,
     setInstance,
     setTheme,
     setWireWeights,
@@ -18,7 +16,6 @@ import type {
     InstanceCapabilities,
     LemmySite,
     PopularServer,
-    ServerRecord,
     Settings,
     Software,
     ThemeSetting,
@@ -27,10 +24,11 @@ import type {
 import { append, element as make, VanillaElement } from '../vanilla-element';
 import '../account-button/account-button';
 import './settings-accounts';
-import { ACCENTS, applyAccent, getAccent } from '../../services/theme/accent';
-import { resolveTheme } from '../../services/theme/theme';
+import { getAccent } from '../../services/theme/accent';
 import '../theme-stories/theme-stories';
 import styles from './settings-view.css?inline';
+import { renderAccentRow, renderThemeRow } from './settings-appearance';
+import { renderServerRow } from './settings-server-row';
 
 const PERCENT_MAX = 100;
 const HAND_MIN_CARDS = 5;
@@ -81,6 +79,18 @@ export class SettingsView extends VanillaElement {
     private readonly wireSliders = new Map<keyof WireWeights, HTMLInputElement>();
     private readonly wireValues = new Map<keyof WireWeights, HTMLSpanElement>();
     private clearButton!: HTMLButtonElement;
+    private readonly appearanceHost = {
+        currentTheme: () => this._settings.theme,
+        onThemeChange: (value: ThemeSetting) => {
+            setTheme(value);
+            this.syncAccentRow();
+            this.gallery?.markActive();
+        },
+        onAccentChange: () => {
+            this.syncAccentRow();
+            this.gallery?.markActive();
+        },
+    };
 
     get settings(): Settings {
         return this._settings;
@@ -221,35 +231,6 @@ export class SettingsView extends VanillaElement {
         return softwareDisplayName(this._software);
     }
 
-    private renderServerRow(server: ServerRecord): HTMLElement {
-        const active = server.host === this._settings.instance;
-        const baseLabel = softwareDisplayName(server.software, server.capabilities);
-        const versionSuffix = server.capabilities?.softwareVersion ? ` ${server.capabilities.softwareVersion}` : '';
-        const softwareLabel = `${baseLabel}${versionSuffix}`;
-        const row = make('div', `server-row${active ? ' active' : ''}`);
-        const main = make('span', 'server-main');
-        append(
-            main,
-            make('span', 'server-name', server.name),
-            make('span', 'server-host', `${server.host} · ${softwareLabel}`),
-        );
-        row.appendChild(main);
-        if (active) {
-            row.appendChild(make('span', 'active-mark', 'Active'));
-        } else {
-            const activate = make('button', 'row-button', 'Make active');
-            activate.addEventListener('click', () => activateServer(server));
-            row.appendChild(activate);
-        }
-        const remove = make('button', 'row-button danger', 'Remove');
-        remove.title = 'Remove server and its saved login';
-        remove.addEventListener('click', () => {
-            void removeServer(server.host).catch((error) => console.error('removeServer failed', error));
-        });
-        row.appendChild(remove);
-        return row;
-    }
-
     private syncPopular(servers: PopularServer[]): void {
         this.popularHost.replaceChildren();
         if (servers.length === 0) {
@@ -388,47 +369,10 @@ export class SettingsView extends VanillaElement {
         stories.appendChild(this.gallery);
 
         const appearance = this.section('Theme', 'Choose the palette and accent used across Eightball.');
-        const themeRow = make('div', 'wire-slider-row');
-        const themeLabel = make('label', 'wire-slider-label', 'Theme');
-        this.themeSelect = make('select', 'theme-select');
-        const themeOptions: Array<{ value: ThemeSetting; label: string }> = [
-            { value: 'system', label: 'System' },
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
-            { value: 'oled', label: 'Lights Out' },
-        ];
-        for (const option of themeOptions) {
-            const el = make('option', null, option.label);
-            el.value = option.value;
-            this.themeSelect.appendChild(el);
-        }
-        this.themeSelect.value = this._settings.theme ?? 'system';
-        this.themeSelect.id = 'theme-select';
-        themeLabel.htmlFor = this.themeSelect.id;
-        this.themeSelect.addEventListener('change', () => {
-            setTheme(this.themeSelect?.value as ThemeSetting);
-            this.syncAccentRow();
-            this.gallery?.markActive();
-        });
-        append(themeRow, themeLabel, this.themeSelect);
-        appearance.appendChild(themeRow);
-
-        this.accentRow = make('div', 'accent-row');
-        for (const entry of ACCENTS) {
-            const option = make('button', 'accent-opt');
-            option.type = 'button';
-            option.dataset['accent'] = entry.value;
-            option.setAttribute('aria-label', entry.palette.label + ' accent');
-            const dot = make('span', 'accent-dot');
-            dot.style.background = entry.palette.swatch;
-            option.append(dot, document.createTextNode(entry.palette.label));
-            option.addEventListener('click', () => {
-                applyAccent(entry.value, resolveTheme(this._settings.theme));
-                this.syncAccentRow();
-                this.gallery?.markActive();
-            });
-            this.accentRow.appendChild(option);
-        }
+        const theme = renderThemeRow(this.appearanceHost);
+        this.themeSelect = theme.select;
+        appearance.appendChild(theme.row);
+        this.accentRow = renderAccentRow(this.appearanceHost);
         appearance.appendChild(this.accentRow);
         this.syncAccentRow();
 
@@ -562,7 +506,9 @@ export class SettingsView extends VanillaElement {
         this.connectedHint.appendChild(strong);
         if (label && version) this.connectedHint.appendChild(document.createTextNode(` · ${label} ${version}`));
 
-        this.serverList.replaceChildren(...servers.map((server: any) => this.renderServerRow(server)));
+        this.serverList.replaceChildren(
+            ...servers.map((server: any) => renderServerRow(server, this._settings.instance)),
+        );
         this.syncPopular(this.popularController.value.data ?? []);
     }
 }

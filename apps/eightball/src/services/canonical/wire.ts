@@ -12,6 +12,7 @@ const ELLIPSIS = '…';
 const HAND_MIN = 5;
 const HAND_MAX = 9;
 const PERCENT = 100;
+const TIMES_UP_MIX_BASE = 0.5;
 const RELATION_TERM = 100;
 const HOOK_RELATION_TERM = 50;
 const EVIDENCE_TERM = 40;
@@ -296,7 +297,7 @@ export function dealWireHand(pool: CanonicalItem[], seed: number, weightsArg?: W
         }
         // Stronger Times Up setting relaxes its quota so the preset stays "heavy".
         const mixScale = weights.timesUp >= PERCENT ? 0 : 1;
-        const timesUpTarget = (weights.timesUp / PERCENT) * 0.5;
+        const timesUpTarget = (weights.timesUp / PERCENT) * TIMES_UP_MIX_BASE;
         let best: CanonicalItem | null = null;
         let bestScore = -Infinity;
         for (const candidate of candidates) {

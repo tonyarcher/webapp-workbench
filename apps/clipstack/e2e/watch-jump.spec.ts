@@ -26,9 +26,13 @@ test('picking a clip in the sidebar keeps that clip on screen', async ({ page })
     await page.route(/tiktok\.com|meta\/\d+/, (route) => route.abort());
     await page.goto('/');
 
+    // A saved session opens the grid; open the first clip to reach the watch view.
+    const grid = page.locator('cs-grid-view').first();
+    await expect(grid).toBeAttached();
+    await grid.locator('.card').first().click();
     const watch = page.locator('cs-watch-view').first();
     await expect(watch).toBeAttached();
-    await watch.locator('.rail-toggle').click();
+    await watch.getByRole('button', { name: 'Pin list' }).click();
     await watch.locator('cs-progress-sidebar button.row-button').nth(2).click();
 
     const state = async (): Promise<{ active: number; scrollTop: number; label: number }> =>
@@ -36,7 +40,8 @@ test('picking a clip in the sidebar keeps that clip on screen', async ({ page })
             const watchView = document.querySelector('cs-app-shell')?.shadowRoot?.querySelector('cs-watch-view');
             const viewport = watchView?.shadowRoot?.querySelector('vsc-scroll-viewport') as any;
             const scroller = viewport?.shadowRoot?.querySelector('.scroll-viewport') as HTMLElement | null;
-            const sidebar = watchView?.shadowRoot?.querySelector('cs-progress-sidebar') as any;
+            const sidebarShell = watchView?.shadowRoot?.querySelector('cs-sidebar-shell');
+            const sidebar = sidebarShell?.shadowRoot?.querySelector('cs-progress-sidebar') as any;
             return {
                 active: viewport?.activeIndex ?? -1,
                 scrollTop: scroller?.scrollTop ?? -1,

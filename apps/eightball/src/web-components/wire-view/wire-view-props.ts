@@ -1,5 +1,5 @@
 import type { NsfwFilter, PostFeedType, PostSort, Software, WireWeights } from '../../types';
-import type { WireSource } from '../../services/wire-proxy';
+import type { WireSource } from '../../services/wire/wire-proxy';
 import { VanillaElement } from '../vanilla-element';
 
 /** Reactive input properties shared by the wire view and its seams. */

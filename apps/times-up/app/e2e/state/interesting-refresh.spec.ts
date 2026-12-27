@@ -1,6 +1,10 @@
 import { test, expect } from '@playwright/test';
 
 const SETTLE_DELAY_MS = 50;
+const SECOND_ROW = 1;
+const THIRD_ROW = 2;
+const FOURTH_ROW = 3;
+const TOP_ROW_INDEXES = [SECOND_ROW, THIRD_ROW, FOURTH_ROW] as const;
 const MAX_REFRESH_BATCHES = 4;
 const REFRESH_WAIT_MS = 1000;
 const HOT_SCORE_BASE = 100;
@@ -73,18 +77,27 @@ test('the Interesting view settles while a refresh finishes', async ({ page }) =
     await page.route('**/api/library/counts', (route) =>
         route.fulfill({ status: 200, body: JSON.stringify({ counts: { feed1: 60 } }) }),
     );
-    // Only the ✨ view asks for `sort=newest` (its one bounded batch); the
-    // folder's own page loads use `sort=hot`, so this counts view batches.
-    // The ✨ view also asks for the reader's likes (`q=is:starred`); this
-    // fixture has none, and answering it with the whole batch would seed the
-    // model with every title in it.
+    // The ✨ view asks the aggregate home endpoint for its one bounded batch;
+    // the folder's own page loads use the paginated articles route. The server
+    // ranks with the learned word map (`rust: 4`), so the stub returns only
+    // the matching Rust stories to stand in for that server-side ranking.
+    const ranked = articles.filter((_, index) => index % STORY_TITLE_CYCLE === 0);
     let interestingRequests = 0;
+    await page.route('**/api/articles/home', (route) => {
+        interestingRequests += 1;
+        return route.fulfill({
+            status: 200,
+            body: JSON.stringify({
+                generatedAt: now,
+                sections: [{ folderId: 'f1', title: 'Folder', matched: ranked.length, articles: ranked }],
+            }),
+        });
+    });
     await page.route('**/api/articles?**', (route) => {
         const url = new URL(route.request().url());
         if (url.searchParams.get('q') === 'is:starred') {
             return route.fulfill({ status: 200, body: JSON.stringify({ items: [] }) });
         }
-        if (url.searchParams.get('sort') === 'newest') interestingRequests += 1;
         return route.fulfill({ status: 200, body: JSON.stringify({ items: articles }) });
     });
 
@@ -116,7 +129,7 @@ test('the Interesting view settles while a refresh finishes', async ({ page }) =
     const rows = page.locator('.row');
     await expect
         .poll(async () => {
-            const texts = await Promise.all([rows.nth(1).textContent(), rows.nth(2).textContent(), rows.nth(3).textContent()]);
+            const texts = await Promise.all(TOP_ROW_INDEXES.map((index) => rows.nth(index).textContent()));
             return texts.join(' ');
         })
         .toContain('Rust Story');

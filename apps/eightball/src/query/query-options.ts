@@ -1,16 +1,9 @@
 import { loadSettings } from '../db/settings';
 import { getAuth, listAuthSessions } from '../db/auth';
-import type { } from '../db/auth';
+import type {} from '../db/auth';
 import { getRegistryCache, putRegistryCache } from '../db/registry';
 import { listServers } from '../db/servers';
-import type {
-    CommunitySort,
-    FeedType,
-    NsfwFilter,
-    PostFeedType,
-    PostSort,
-    Software,
-} from '../types';
+import type { CommunitySort, FeedType, NsfwFilter, PostFeedType, PostSort, Software } from '../types';
 import {
     authKey,
     authSessionsKey,
@@ -79,11 +72,7 @@ export function popularServersQuery(): any {
     };
 }
 
-export function communityQuery(
-    instance: string,
-    communityId: number,
-    software: Software,
-): any {
+export function communityQuery(instance: string, communityId: number, software: Software): any {
     return {
         queryKey: communityKey(instance, communityId, software),
         queryFn: () =>

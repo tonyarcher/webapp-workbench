@@ -1,7 +1,7 @@
 // Lazy Sloup Verse: generated on idle from the first loaded feed items by
 // the built-in browser LLM (browser-llm). Hidden when no model is available.
 import { browserAiStatus, runBrowserPrompt } from 'browser-llm';
-import { cleanVerse, VERSE_SYSTEM_PROMPT, versePrompt } from '../../services/wire-verse-prompt';
+import { cleanVerse, VERSE_SYSTEM_PROMPT, versePrompt } from '../../services/wire/wire-verse-prompt';
 import type { CanonicalItem } from '../../types';
 import { append, element as make, VanillaElement } from '../vanilla-element';
 import styles from './wire-verse.css?inline';

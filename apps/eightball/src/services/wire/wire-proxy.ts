@@ -3,9 +3,9 @@
 // and canonical adapters. Each source pages independently and fails in isolation;
 // dedupe uses canonical id and canonical URL, and merged items are ordered by
 // published time with a stable canonical-id tie-break. Pure and testable.
-import type { CanonicalItem, NsfwFilter, PostFeedType, PostSort, Software } from '../types';
-import { clientFilterPosts, fetchPostPage } from '../query/query-fetch';
-import type { FilteredPostPage } from '../query/query-fetch';
+import type { CanonicalItem, NsfwFilter, PostFeedType, PostSort, Software } from '../../types';
+import { clientFilterPosts, fetchPostPage } from '../../query/query-fetch';
+import type { FilteredPostPage } from '../../query/query-fetch';
 
 export interface WireSource {
     id: string;

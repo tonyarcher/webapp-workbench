@@ -23,8 +23,7 @@ export function applyTheme(theme: ThemePreference | undefined): void {
 
 export function resolveTheme(theme: ThemePreference | undefined): Theme {
     if (theme === 'light' || theme === 'dark' || theme === 'oled') return theme;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches) {
-        return 'light';
-    }
+    // 'system'/absent resolves to dark, matching global.css where the unmarked
+    // root uses the dark tokens (there is no prefers-color-scheme override).
     return 'dark';
 }

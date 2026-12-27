@@ -231,6 +231,9 @@ export class SidebarShell extends ClipElement {
 
     private sync(): void {
         this.drawer.classList.toggle('open', this._open);
+        // progress-sidebar hides its Reverse control via `:host(:not(.open))`;
+        // mirror the drawer state onto it so that rule tracks the slideout.
+        this.sidebar.classList.toggle('open', this._open);
         this.drawer.style.setProperty('--sidebar-width', `${this._width}px`);
         this.toggle.setAttribute('aria-label', this._pinned ? 'Unpin list' : 'Pin list');
         this.toggle.setAttribute('aria-pressed', String(this._pinned));

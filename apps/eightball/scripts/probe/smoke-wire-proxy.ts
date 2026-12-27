@@ -1,7 +1,12 @@
 // Multi-source proxy and cursor/keyword signal smoke tests.
 // Run via scripts/smoke.ts.
-import { coalesceSignals, signalsFromEvent } from '../../src/services/wire-signals';
-import { dedupeCanonical, fetchProxyPage, initialSourceStates, mergeCanonical } from '../../src/services/wire-proxy';
+import { coalesceSignals, signalsFromEvent } from '../../src/services/wire/wire-signals';
+import {
+    dedupeCanonical,
+    fetchProxyPage,
+    initialSourceStates,
+    mergeCanonical,
+} from '../../src/services/wire/wire-proxy';
 import { fromLemmyPost, fromMastodonStatus } from '../../src/services/canonical/canonical-item';
 import type { CanonicalItem } from '../../src/types';
 import { assert, makePost } from '../smoke-helpers';

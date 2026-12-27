@@ -28,7 +28,7 @@ test('the sidebar reverse control flips the stack order', async ({ page }) => {
     const reverse = page.getByRole('button', { name: 'Reverse' });
     await expect(reverse).toBeHidden();
 
-    await page.getByRole('button', { name: 'Open list' }).click();
+    await page.getByRole('button', { name: 'Pin list' }).click();
     await expect(reverse).toBeVisible();
 
     const labels = page.locator('cs-progress-sidebar .row-label');

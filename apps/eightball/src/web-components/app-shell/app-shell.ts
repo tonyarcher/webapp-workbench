@@ -7,7 +7,7 @@ import {
     siteQuery,
 } from '../../query/query';
 import type { StoredAuthSession } from '../../db/auth';
-import type { WireSource } from '../../services/wire-proxy';
+import type { WireSource } from '../../services/wire/wire-proxy';
 import { getHistory, navigate, parseView } from '../../router';
 import type { ServerRecord, Settings, SiteResult, Software, ThemeSetting, View } from '../../types';
 import { append, element as make, VanillaElement } from '../vanilla-element';

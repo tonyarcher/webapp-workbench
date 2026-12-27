@@ -57,6 +57,10 @@ test('a saved session renders a full-height watch view with no violations', asyn
     // glob: it matches every TikTok host and path unambiguously.
     await page.route(/tiktok\.com/, (route) => route.abort());
     await page.goto('/');
+    // A saved session opens the grid; open a clip to reach the watch view.
+    const grid = page.locator('cs-grid-view').first();
+    await expect(grid).toBeAttached();
+    await grid.locator('.card').first().click();
     const watch = page.locator('cs-watch-view').first();
     await expect(watch).toBeAttached();
     const box = await watch.boundingBox();

@@ -47,6 +47,9 @@ interface QueryEntry {
     observers: Set<QueryObserver<unknown>>;
 }
 
+const DEFAULT_STALE_TIME_MS = 300_000;
+const DEFAULT_GC_TIME_MS = 300_000;
+
 type CacheEvent = { type: 'added' | 'updated' | 'removed'; query: { queryKey: QueryKey; state: QueryState } };
 type CacheListener = (event: CacheEvent) => void;
 
@@ -65,8 +68,8 @@ export class QueryClient {
         const queries = options?.defaultOptions?.queries;
         this.defaults = {
             queries: {
-                staleTime: queries?.staleTime ?? 300_000,
-                gcTime: queries?.gcTime ?? 300_000,
+                staleTime: queries?.staleTime ?? DEFAULT_STALE_TIME_MS,
+                gcTime: queries?.gcTime ?? DEFAULT_GC_TIME_MS,
                 retry: queries?.retry ?? 1,
                 refetchOnWindowFocus: false,
             },

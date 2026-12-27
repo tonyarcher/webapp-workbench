@@ -7,8 +7,6 @@ import { rowTime } from '../../services/format';
 import { VirtualizerController } from 'virtualizer';
 import styles from './week-list.css?inline';
 
-
-
 @customElement('rs-week-list')
 export class WeekList extends LitElement {
     static override styles = unsafeCSS(styles);

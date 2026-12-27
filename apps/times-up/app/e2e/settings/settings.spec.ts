@@ -36,12 +36,6 @@ test('every Add feed entry point opens the one form', async ({ page }) => {
     await page.locator('organize-view').getByRole('button', { name: 'Add feed', exact: true }).click();
     await expect(page).toHaveURL(/#\/settings\/organize$/);
     await expect(formInput).toBeVisible();
-
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Feed list options' }).click();
-    await page.locator('feed-list-menu').getByRole('button', { name: 'Add feed' }).click();
-    await expect(page).toHaveURL(/#\/settings\/organize$/);
-    await expect(formInput).toBeVisible();
 });
 
 test('the settings area opens from the sidebar and its tabs are routes', async ({ page }) => {

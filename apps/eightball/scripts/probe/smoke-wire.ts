@@ -19,6 +19,9 @@ import { join } from 'node:path';
 const HAND_MIN = 5;
 const HAND_MAX = 9;
 const MAX_CONDENSED = 140;
+const LEMMY_ITEM_BASE_ID = 100;
+const MIN_MIX_MASTODON = 4;
+const MAX_MIX_LEMMY = 3;
 
 function lemmyItem(overrides: Parameters<typeof makePost>[0], host = 'lemmy.ml'): CanonicalItem {
     return fromLemmyPost(makePost(overrides), 'lemmy', host);
@@ -164,7 +167,7 @@ export async function runWireTests(): Promise<void> {
     // Mastodon to at least 4.
     const plainLemmy = Array.from({ length: 6 }, (_, i) =>
         lemmyItem({
-            id: 100 + i,
+            id: LEMMY_ITEM_BASE_ID + i,
             name: 'Unrelated Lemmy story ' + i,
             score: 10,
             creatorName: 'lem' + i,
@@ -183,7 +186,10 @@ export async function runWireTests(): Promise<void> {
     const mixHand = dealWireHand([...plainLemmy, ...plainMastodon], DEAL_SEED);
     const mixMastodon = mixHand.filter((item) => item.software === 'mastodon').length;
     const mixLemmy = mixHand.filter((item) => item.software === 'lemmy').length;
-    assert(mixMastodon >= 4 && mixLemmy <= 3, 'source mix caps Lemmy and promotes Mastodon regardless of pool sizes');
+    assert(
+        mixMastodon >= MIN_MIX_MASTODON && mixLemmy <= MAX_MIX_LEMMY,
+        'source mix caps Lemmy and promotes Mastodon regardless of pool sizes',
+    );
     assert(mixLemmy > 0 && mixMastodon > 0, 'source mix still blends both sources');
 
     // W2 sliders: Times Up weight moves silo items to the hook; handSize caps the hand

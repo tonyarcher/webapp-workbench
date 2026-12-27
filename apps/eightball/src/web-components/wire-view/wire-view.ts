@@ -18,9 +18,9 @@ import {
     type WireParams,
 } from './wire-view-picks';
 import { WireViewProps } from './wire-view-props';
-import { defaultWireSources, fetchProxyPage, initialSourceStates } from '../../services/wire-proxy';
-import type { WireSourceState } from '../../services/wire-proxy';
-import { coalesceSignals, signalsFromEvent } from '../../services/wire-signals';
+import { defaultWireSources, fetchProxyPage, initialSourceStates } from '../../services/wire/wire-proxy';
+import type { WireSourceState } from '../../services/wire/wire-proxy';
+import { coalesceSignals, signalsFromEvent } from '../../services/wire/wire-signals';
 import { probeCompanion, submitWireSignals, WIRE_SIGNALS_FEATURE } from '../../services/workbench/companion';
 import { appConfig } from '../../services/workbench/config';
 import './wire-sources';
@@ -46,7 +46,7 @@ export class WireView extends WireViewProps implements WireCardHost {
     /** Test seam: page fetcher (defaults to the posts query fetcher). */
     fetchPage: WireFetchPage | null = null;
     /** Test seam: multi-source page fetcher (defaults to fetchProxyPage). */
-    fetchProxyPage: import('../../services/wire-proxy').WirePageFetcher | null = null;
+    fetchProxyPage: import('../../services/wire/wire-proxy').WirePageFetcher | null = null;
     /** Test seam: Silo interest context fetcher (signed-in or aggregated). */
     fetchContext: ((token: string) => Promise<SiloInterestContext | null>) | null = null;
     /** Test seam: Times Up picks fetcher (defaults to Silo /articles/picks). */

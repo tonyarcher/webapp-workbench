@@ -18,6 +18,17 @@ const SCROLL_RENDER_THROTTLE_MS = 120;
 const RANGE_EMIT_COOLDOWN_MS = 400;
 const MAX_VISIBLE_RESOLVES = 2;
 const MAX_VIEWPORT_HEIGHT = 1600;
+const DEFAULT_VIEW_WIDTH = 600;
+const WIDTH_WIDE = 1100;
+const WIDTH_MEDIUM = 720;
+const WIDTH_NARROW = 520;
+const COLUMNS_WIDE = 6;
+const COLUMNS_MEDIUM = 5;
+const COLUMNS_NARROW = 4;
+const COLUMNS_MIN = 3;
+const REVEAL_OFFSET_DIVISOR = 3;
+const FALLBACK_VIEWPORT_ROWS = 3;
+const LABEL_ID_LENGTH = 8;
 
 const THUMB_CACHE = 'clipstack-thumbs-v1';
 const MAX_CACHED_THUMBS = 300;
@@ -292,15 +303,15 @@ export class GridView extends ClipElement {
     }
 
     private viewWidth(): number {
-        return this.scroller.clientWidth || this.getBoundingClientRect().width || 600;
+        return this.scroller.clientWidth || this.getBoundingClientRect().width || DEFAULT_VIEW_WIDTH;
     }
 
     private columns(): number {
         const width = this.viewWidth();
-        if (width >= 1100) return 6;
-        if (width >= 720) return 5;
-        if (width >= 520) return 4;
-        return 3;
+        if (width >= WIDTH_WIDE) return COLUMNS_WIDE;
+        if (width >= WIDTH_MEDIUM) return COLUMNS_MEDIUM;
+        if (width >= WIDTH_NARROW) return COLUMNS_NARROW;
+        return COLUMNS_MIN;
     }
 
     private rowHeight(columns: number): number {
@@ -317,7 +328,7 @@ export class GridView extends ClipElement {
         const columns = this.columns();
         const rowHeight = this.rowHeight(columns);
         const row = Math.floor(this._activeIndex / columns);
-        const top = Math.max(0, row * rowHeight - this.scroller.clientHeight / 3);
+        const top = Math.max(0, row * rowHeight - this.scroller.clientHeight / REVEAL_OFFSET_DIVISOR);
         this.suppressScroll = true;
         this.scroller.scrollTop = top;
         this.previousScrollTop = top;
@@ -340,7 +351,7 @@ export class GridView extends ClipElement {
         if (shortDate && user) return `${user} · ${shortDate}`;
         if (user) return user;
         if (shortDate) return shortDate;
-        return `#${item.id.slice(0, 8)}`;
+        return `#${item.id.slice(0, LABEL_ID_LENGTH)}`;
     }
 
     private thumbnailUrl(item: ClipLink): string | null {
@@ -361,7 +372,7 @@ export class GridView extends ClipElement {
             rowHeight,
             scrollTop: this.scroller.scrollTop,
             viewportHeight: Math.min(
-                this.scroller.clientHeight || window.innerHeight || DEFAULT_ROW_HEIGHT * 3,
+                this.scroller.clientHeight || window.innerHeight || DEFAULT_ROW_HEIGHT * FALLBACK_VIEWPORT_ROWS,
                 MAX_VIEWPORT_HEIGHT,
             ),
             overscanRows: OVERSCAN_ROWS,

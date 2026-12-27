@@ -244,7 +244,7 @@ export class CommunityList extends VanillaElement {
                 const row = make('div', 'list-item');
                 row.dataset['index'] = String(virtual.index);
                 row.style.transform = `translateY(${virtual.start}px)`;
-                const card = document.createElement('eb-community-card') as HTMLElement & { community?: any; };
+                const card = document.createElement('eb-community-card') as HTMLElement & { community?: any };
                 card.community = community;
                 row.appendChild(card);
                 this.virtualizer.measureElement(row);
@@ -254,9 +254,7 @@ export class CommunityList extends VanillaElement {
         } else {
             spacer.querySelectorAll<HTMLElement>('.list-item').forEach((row) => {
                 const index = Number(row.dataset['index']);
-                const card = row.querySelector('eb-community-card') as
-                    | (HTMLElement & { community?: any })
-                    | null;
+                const card = row.querySelector('eb-community-card') as (HTMLElement & { community?: any }) | null;
                 const community = this.communities[index];
                 if (card && community && card.community !== community) card.community = community;
             });

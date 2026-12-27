@@ -4,7 +4,7 @@
    and stored only as the offline fallback; the document is not precached,
    because it must never be served stale from install time.
    All paths are scope-relative so the app can be served from a subpath;
-   VERSION is stamped per build by scripts/stamp-sw.mjs. */
+   VERSION is stamped per build by scripts/util/stamp-sw.mjs. */
 const VERSION = 'eb-v1';
 const CACHE_PREFIX = 'eb-';
 const SHELL = ['./manifest.webmanifest'];

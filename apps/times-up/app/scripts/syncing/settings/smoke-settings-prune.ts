@@ -29,6 +29,7 @@ import { clearDeletedViewKeys } from '../../../src/services/syncing/settings/vie
 const MILLIS_PER_SECOND = 1000;
 const TOKEN_TTL_SECONDS = 3600;
 const TODAY_PER_FOLDER = 3;
+const BEST_INTERESTING_PAGE_SIZE = 20;
 const mem = new Map<string, string>();
 const priorStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 Object.defineProperty(globalThis, 'localStorage', {
@@ -128,7 +129,8 @@ try {
     assert(!('feed:fd1' in views) && 'feed:fd2' in views, 'feed view settings drop deleted feeds');
     assert(!('interesting:f1' in views), 'interesting view settings drop deleted folders');
     assert(
-        views['interesting:best']?.hideRead === true && views['interesting:best']?.pageSize === 20,
+        views['interesting:best']?.hideRead === true &&
+            views['interesting:best']?.pageSize === BEST_INTERESTING_PAGE_SIZE,
         'synthetic Best of Interesting view settings survive pruning',
     );
     assert(

@@ -39,12 +39,18 @@ function seedCommunities(): void {
 
 describe('eb-post-list', () => {
     it('renders pending skeletons before query data arrives', async () => {
+        const originalFetch = globalThis.fetch;
+        globalThis.fetch = (() => new Promise<Response>(() => {})) as typeof fetch;
         const list = document.createElement('eb-post-list') as any;
-        document.body.appendChild(list);
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        expect(shadowAll(list, '.skeleton-row').length).to.be.greaterThan(0);
-        list.remove();
+        try {
+            document.body.appendChild(list);
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+            expect(shadowAll(list, '.skeleton-row').length).to.be.greaterThan(0);
+        } finally {
+            globalThis.fetch = originalFetch;
+            list.remove();
+        }
     });
 
     it('patches card data when a refetch returns changed posts at the same positions', async () => {

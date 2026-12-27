@@ -1,6 +1,6 @@
 import { navigate } from '../../router';
 import type { NsfwFilter, ServerRecord, SiteResult } from '../../types';
-import type { WireSource } from '../../services/wire-proxy';
+import type { WireSource } from '../../services/wire/wire-proxy';
 import type { StoredAuthSession } from '../../db/auth';
 import { communitySortsFor, postSortsFor } from '../../types';
 import { append, element as make } from '../vanilla-element';

@@ -21,6 +21,7 @@ import { DEFAULT_SETTINGS } from '../../src/types';
 import { assert } from '../smoke-helpers';
 
 const HTTP_OK_STATUS = 200;
+const JUNK_SOURCE_ENTRY = 42;
 const TOKEN = 'workbench-token-value';
 const BASE = 'https://thinkpad.lan/eightball/api';
 
@@ -123,7 +124,7 @@ export async function runCompanionTests(): Promise<void> {
     );
     assert(sanitizeWireWeights('nope') === null, 'non-object weights stay absent');
     assert(
-        sanitizeWireSources(['Lemmy.World', 'mast.example', 'lemmy.world', 42, '']).join(',') ===
+        sanitizeWireSources(['Lemmy.World', 'mast.example', 'lemmy.world', JUNK_SOURCE_ENTRY, '']).join(',') ===
             'lemmy.world,mast.example',
         'wireSources normalizes, dedupes, and drops junk',
     );

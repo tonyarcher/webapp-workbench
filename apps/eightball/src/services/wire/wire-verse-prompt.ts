@@ -1,6 +1,6 @@
 // Aggressive-but-clean Sloup verse prompt built from the first loaded feeds.
-import { condenseItem } from './canonical/wire';
-import type { CanonicalItem } from '../types';
+import { condenseItem } from '../canonical/wire';
+import type { CanonicalItem } from '../../types';
 
 const MAX_LINES = 12;
 const MAX_DISPATCHES = 10;

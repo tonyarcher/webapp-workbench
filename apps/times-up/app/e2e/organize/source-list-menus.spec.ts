@@ -78,6 +78,8 @@ test('sidebar context menus open as anchored popouts', async ({ page }) => {
     await page.route('**/api/articles?**', (route) => route.fulfill({ status: 200, body: '{"items":[]}' }));
 
     await page.goto('/');
+    // Folders start folded; expand Tech so its feed row is rendered.
+    await page.getByRole('button', { name: 'Expand folder' }).click();
 
     const folder = page.locator('.item[data-folder-id="f1"] .menu-btn');
     await folder.click();
@@ -96,6 +98,10 @@ test('sidebar context menus open as anchored popouts', async ({ page }) => {
     const feedList = page.getByRole('button', { name: 'Feed list options' });
     await feedList.click();
     await anchorCheck(page, 'feed-list-menu', feedList);
+    // The feed-list popout covers the rows beneath it; dismiss it before
+    // reaching the saved-search row it overlaps.
+    await page.keyboard.press('Escape');
+    expect((await popover(page, 'feed-list-menu'))?.open).toBe(false);
 
     const saved = page.locator('.item[data-saved-search-id="ss1"] .menu-btn');
     await saved.click();

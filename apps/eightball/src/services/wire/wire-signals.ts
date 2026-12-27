@@ -2,9 +2,9 @@
 // items into bounded interest signals, then ships them to eightball-api.
 // Scroll-past is not an explicit endorsement; only dwell and open produce
 // "more" signals, while mute produces "less". Pure helpers stay testable.
-import type { WireSignal } from '../services/workbench/companion';
-import { hashtagsOf, linkDomain } from './canonical/wire';
-import type { CanonicalItem } from '../types';
+import type { WireSignal } from '../workbench/companion';
+import { hashtagsOf, linkDomain } from '../canonical/wire';
+import type { CanonicalItem } from '../../types';
 
 export interface CursorSignalEvent {
     item: CanonicalItem;

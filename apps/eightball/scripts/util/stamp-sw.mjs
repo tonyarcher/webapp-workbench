@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 // VERSION line normalized away. Hashing filenames alone misses changes
 // that keep hashed names stable (worker logic, config, public files),
 // which would leave the old cache namespace in place after a deploy.
-const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const dist = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist');
 
 function filesUnder(directory, prefix = '') {
     return readdirSync(directory, { withFileTypes: true })

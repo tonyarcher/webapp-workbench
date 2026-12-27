@@ -7,6 +7,7 @@ import type { ArticleListRenderHost } from '../../src/web-components/article-lis
 import { onArticleRead } from '../../src/web-components/article-list/interaction/handlers/article-list-handlers-updates';
 
 const SAMPLE_CARD_COUNT = 7;
+const REUSED_ROW_COUNT = 3;
 
 function article(id: string, overrides: Partial<Article> = {}): Article {
     const base: Article = {
@@ -84,7 +85,7 @@ describe('article-list static list render', () => {
         renderScroll(host, false, el);
 
         const rows = rowsOf(el);
-        expect(rows.length).to.equal(3);
+        expect(rows.length).to.equal(REUSED_ROW_COUNT);
         expect(rows.every((row) => row.style.transform === '')).to.equal(true);
         const viewport = el.querySelector<HTMLElement>(':scope > .viewport');
         expect(viewport?.style.height).to.equal('');

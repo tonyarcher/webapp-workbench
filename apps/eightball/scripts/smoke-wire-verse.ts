@@ -1,5 +1,5 @@
 // Sloup verse prompt smoke: `bun scripts/smoke.ts`.
-import { cleanVerse, VERSE_SYSTEM_PROMPT, versePrompt } from '../src/services/wire-verse-prompt';
+import { cleanVerse, VERSE_SYSTEM_PROMPT, versePrompt } from '../src/services/wire/wire-verse-prompt';
 import { assert, makePost } from './smoke-helpers';
 import { fromLemmyPost } from '../src/services/canonical/canonical-item';
 

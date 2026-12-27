@@ -3,6 +3,8 @@ import '../src/web-components/app-shell/app-shell';
 import { clearSession, loadSession } from '../src/services/session-store';
 import { deepShadow, settle, shadow, shadowAll, waitMs } from './helpers';
 
+const PROGRESS_DEBOUNCE_MS = 350;
+
 async function pasteAndStart(shell: HTMLElement, urls: string[]): Promise<void> {
     const importView = shadow(shell, 'cs-import-view') as HTMLElement;
     const textarea = shadow(importView, 'textarea.paste') as HTMLTextAreaElement;
@@ -60,7 +62,7 @@ describe('clipstack import-to-grid-to-watch integration', () => {
         await settle();
         expect(viewport.activeIndex, 'sidebar jump moves the viewport').to.equal(0);
         // progress is debounced (300ms) before the shell refreshes grid.activeIndex
-        await waitMs(350);
+        await waitMs(PROGRESS_DEBOUNCE_MS);
         await settle();
 
         (shadow(shell, 'cs-watch-view') as any).dispatchEvent(new CustomEvent('back-to-grid'));
