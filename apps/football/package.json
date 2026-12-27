@@ -14,7 +14,8 @@
     "dependencies": {
         "gateway-umbrella": "*",
         "idb": "^8.0.4",
-        "lit": "^3.3.3"
+        "lit": "^3.3.3",
+        "sim-rng": "*"
     },
     "devDependencies": {
         "@axe-core/playwright": "^4.14.1",
