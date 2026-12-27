@@ -114,6 +114,13 @@ export class AppShell extends ClipElement {
         this.sync();
     };
 
+    private readonly onGridHighlight = (event: Event): void => {
+        const index = (event as CustomEvent<{ index: number }>).detail.index;
+        this._activeIndex = index;
+        this._startIndex = index;
+        saveProgress(index, Math.max(this._startMaxSeen, index));
+    };
+
     private readonly onBackToGrid = (): void => {
         this.mode = 'grid';
         this.sync();
@@ -158,6 +165,7 @@ export class AppShell extends ClipElement {
         this.importView.addEventListener('import-parsed', this.onImportParsed);
         this.gridView = document.createElement('cs-grid-view') as GridView;
         this.gridView.addEventListener('open-clip', this.onOpenClip);
+        this.gridView.addEventListener('grid-highlight', this.onGridHighlight);
         this.gridView.addEventListener('new-list', this.onNewList);
         this.gridView.addEventListener('reverse', this.onReverse);
         this.gridView.addEventListener('visible-range', this.onVisibleRange);

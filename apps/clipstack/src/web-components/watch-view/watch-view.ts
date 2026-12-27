@@ -351,9 +351,10 @@ export class WatchView extends ClipElement {
         rail.type = 'button';
         rail.addEventListener('click', this.onToggleSidebar);
 
-        const gridToggle = make('button', 'grid-toggle', '← Grid');
+        const gridToggle = make('button', 'grid-toggle', '▦');
         gridToggle.type = 'button';
-        gridToggle.setAttribute('aria-label', 'Back to grid');
+        gridToggle.setAttribute('aria-label', 'Switch to grid view');
+        gridToggle.title = 'Switch to grid view';
         gridToggle.addEventListener('click', this.emitBackToGrid);
 
         const hoverZone = make('div', 'hover-zone');

@@ -120,9 +120,7 @@
     width: 14px;
 }
 
-.grid-shell:has(.grid-sidebar.open) .hover-zone {
-    display: none;
-}
+/* Keep the hover zone alive while open so moving onto the drawer does not close it. */
 
 .grid-sidebar {
     position: absolute;

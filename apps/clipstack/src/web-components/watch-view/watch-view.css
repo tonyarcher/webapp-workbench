@@ -62,15 +62,16 @@ vsc-scroll-viewport {
     top: 12px;
     left: 60px;
     z-index: 8;
+    width: 40px;
     height: 40px;
-    padding: 0 14px;
+    padding: 0;
     border: none;
-    border-radius: 20px;
+    border-radius: 50%;
     background: var(--scrim);
     color: var(--on-accent);
     font: inherit;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 18px;
+    line-height: 1;
     cursor: pointer;
 }
 
@@ -88,9 +89,7 @@ vsc-scroll-viewport {
     width: 14px;
 }
 
-.watch:has(.sidebar.open) .hover-zone {
-    display: none;
-}
+/* Keep the hover zone alive while open so moving onto the drawer does not close it. */
 
 .sidebar {
     position: absolute;

@@ -151,12 +151,14 @@ export class GridView extends ClipElement {
         this.syncSidebar(false);
     };
 
+    /** Left list click highlights the corresponding tile without leaving the grid. */
     private readonly onSidebarJump = (event: Event): void => {
         const index = (event as CustomEvent<{ index: number }>).detail.index;
         this._activeIndex = index;
         this.lastWindowKey = '';
+        this.sync();
         this.revealActive();
-        this.emitOpenClip(index);
+        this.dispatchEvent(new CustomEvent('grid-highlight', { detail: { index }, bubbles: true, composed: true }));
     };
 
     private sidebarWrap!: HTMLDivElement;
