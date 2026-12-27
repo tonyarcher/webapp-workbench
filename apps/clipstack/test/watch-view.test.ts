@@ -79,13 +79,13 @@ describe('cs-watch-view', () => {
         rail.click();
         await settle();
         expect(sidebar.className).to.equal('sidebar open');
-        expect(rail.getAttribute('aria-label')).to.equal('Close list');
+        expect(rail.getAttribute('aria-label')).to.equal('Close grid');
         expect(rail.getAttribute('aria-expanded')).to.equal('true');
 
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await settle();
         expect(sidebar.className).to.equal('sidebar');
-        expect(rail.getAttribute('aria-label')).to.equal('Open list');
+        expect(rail.getAttribute('aria-label')).to.equal('Back to grid');
         view.remove();
     });
 

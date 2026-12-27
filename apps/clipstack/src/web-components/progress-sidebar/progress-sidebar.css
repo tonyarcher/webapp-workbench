@@ -62,7 +62,7 @@
     user-select: none;
 }
 
-/* New list lives after the last clip so it takes a deliberate scroll. */
+/* New list lives after the grid so it takes a deliberate scroll. */
 .scroller {
     flex: 1;
     min-height: 0;
@@ -163,55 +163,134 @@
     transition: width 200ms ease;
 }
 
-.list {
-    margin: 0;
-    padding: 0 8px 8px;
-    list-style: none;
-}
-
-.row {
-    margin: 0;
-}
-
-.row-button {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
+.grid-pad {
     width: 100%;
-    padding: 6px 8px;
-    border: none;
-    border-radius: 6px;
-    background: none;
-    color: var(--text-dim);
-    font: inherit;
-    font-size: 12px;
-    text-align: left;
-    cursor: pointer;
 }
 
-.row-button:hover {
-    background: var(--surface-hover);
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+    padding: 2px;
+}
+
+.card {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: #1a1d26;
     color: var(--text);
+    cursor: pointer;
+    overflow: hidden;
+    font: inherit;
 }
 
-.row.active .row-button {
-    background: var(--accent);
-    color: var(--on-accent);
+.card:hover .card-overlay,
+.card:focus-visible .card-overlay {
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.08) 55%);
 }
 
-.row.seen:not(.active) .row-num {
-    color: var(--accent);
+.card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    z-index: 1;
 }
 
-.row-num {
-    flex: none;
-    font-variant-numeric: tabular-nums;
+.card.active {
+    box-shadow: inset 0 0 0 2px var(--accent);
 }
 
-.row-label {
+.card.seen:not(.active)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.18);
+    pointer-events: none;
+}
+
+.card-thumb {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: #11141b;
+}
+
+.card-fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 4px;
+    padding: 8px 6px;
+    background: linear-gradient(160deg, #232834 0%, #14171f 100%);
+    box-sizing: border-box;
+}
+
+.card-fallback-author {
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #f2f4f8;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.card-fallback-meta {
+    font-size: 9px;
+    line-height: 1.2;
+    color: #b8bfcc;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.card-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 6px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0) 45%);
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+.card-index {
+    align-self: flex-start;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.45);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.card-label {
+    font-size: 10px;
+    line-height: 1.25;
+    color: #fff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.card.has-thumb .card-fallback {
+    display: none;
+}
+
+.card.no-thumb .card-thumb {
+    display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

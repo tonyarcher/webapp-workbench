@@ -161,6 +161,34 @@ export class WatchView extends ClipElement {
             });
     }
 
+    private readonly onVisibleRange = (event: Event): void => {
+        if (!this.sidebarOpen) return;
+        const detail = (event as CustomEvent<{ start: number; end: number }>).detail;
+        this.resolveRange(detail.start, detail.end);
+    };
+
+    private shouldResolveCard(link: ClipLink | undefined): boolean {
+        return (
+            !!link &&
+            link.provider !== 'instagram' &&
+            (!link.pageUrl || !link.postedDate || !link.thumbnailUrl) &&
+            !this.resolving.has(link.id) &&
+            (this.resolveAttempts.get(link.id) ?? 0) < MAX_OEMBED_ATTEMPTS
+        );
+    }
+
+    /** Resolve only visible grid cards; bounded to avoid hammering on large lists. */
+    private resolveRange(start: number, end: number): void {
+        const max = 4;
+        let started = 0;
+        for (let index = start; index < end && started < max; index += 1) {
+            const link = this.links[index];
+            if (!this.shouldResolveCard(link)) continue;
+            this.resolveOne(link as ClipLink, undefined, this.listGen);
+            started += 1;
+        }
+    }
+
     /** Abort in-flight probes and fetch only the clip on screen. */
     private resolveWatched(index: number): void {
         this.resolveAbort?.abort();
@@ -217,6 +245,8 @@ export class WatchView extends ClipElement {
 
     private readonly onJump = (event: Event): void => {
         this.viewport?.goToIndex((event as CustomEvent<{ index: number }>).detail.index);
+        this.sidebarOpen = false;
+        this.invalidate('sidebar', null);
     };
 
     private readonly onAutoAdvanceChange = (event: Event): void => {
@@ -232,6 +262,10 @@ export class WatchView extends ClipElement {
 
     private readonly onToggleSidebar = (): void => {
         this.sidebarOpen = !this.sidebarOpen;
+        if (this.sidebarOpen) {
+            const start = Math.max(0, this.activeIndex - 6);
+            this.resolveRange(start, Math.min(this.links.length, start + 18));
+        }
         this.invalidate('sidebar', null);
     };
 
@@ -303,7 +337,11 @@ export class WatchView extends ClipElement {
         const watch = make('div', 'watch');
         const heading = make('h1', 'visually-hidden', 'Watch clips');
 
-        const rail = make('button', 'rail-toggle', '☰');
+        const rail = make('button', 'rail-toggle', '←');
+        rail.type = 'button';
+        rail.setAttribute('aria-label', 'Back to grid');
+        rail.setAttribute('aria-expanded', 'false');
+        rail.title = 'Back to grid';
         rail.addEventListener('click', this.onToggleSidebar);
 
         const sidebar = document.createElement('cs-progress-sidebar') as ProgressSidebar;
@@ -311,6 +349,7 @@ export class WatchView extends ClipElement {
         sidebar.addEventListener('auto-advance-change', this.onAutoAdvanceChange);
         sidebar.addEventListener('new-list', this.onNewList);
         sidebar.addEventListener('close', this.onBackdrop);
+        sidebar.addEventListener('visible-range', this.onVisibleRange);
 
         const viewport = document.createElement('vsc-scroll-viewport') as ScrollViewport;
         viewport.setAttribute('label', 'Clips');
@@ -325,9 +364,12 @@ export class WatchView extends ClipElement {
 
     /** Patch existing children; rebuilding them would remount the media viewport. */
     private sync(): void {
-        this.rail.setAttribute('aria-label', this.sidebarOpen ? 'Close list' : 'Open list');
+        this.rail.textContent = '←';
+        this.rail.setAttribute('aria-label', this.sidebarOpen ? 'Close grid' : 'Back to grid');
         this.rail.setAttribute('aria-expanded', String(this.sidebarOpen));
+        this.rail.title = this.sidebarOpen ? 'Close grid' : 'Back to grid';
         this.sidebar.className = this.sidebarOpen ? 'sidebar open' : 'sidebar';
+        this.sidebar.open = this.sidebarOpen;
         this.sidebar.items = this.links;
         this.sidebar.activeIndex = this.activeIndex;
         this.sidebar.maxSeen = this.maxSeen;
