@@ -120,11 +120,11 @@ export class VirtualizerController<TItem> implements ReactiveController {
 
     private checkNearEnd(): void {
         const total = this.totalSize;
-        const distanceFromEnd = total - (this.scrollTop + (this.containerHeight || 600));
+        const distanceFromEnd = total - (this.scrollTop + (this.containerHeight || DEFAULT_CONTAINER_HEIGHT));
         if (distanceFromEnd < NEAR_END_THRESHOLD) this.onNearEnd();
     }
 
     getDistanceFromEnd(): number {
-        return this.totalSize - (this.scrollTop + (this.containerHeight || 600));
+        return this.totalSize - (this.scrollTop + (this.containerHeight || DEFAULT_CONTAINER_HEIGHT));
     }
 }
