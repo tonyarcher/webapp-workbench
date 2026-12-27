@@ -90,7 +90,9 @@ describe('cs-app-shell', () => {
         expect(cards[cards.length - 1]?.classList.contains('active'), 'last watched tile is highlighted').to.equal(
             true,
         );
-        expect(shadow(grid, '.active-rail-date')?.textContent).to.not.equal('');
+        expect(shadow(shadow(grid, 'cs-progress-sidebar')!, '.row.active .row-label')?.textContent).to.contain(
+            '@carol',
+        );
         shell.remove();
     });
 

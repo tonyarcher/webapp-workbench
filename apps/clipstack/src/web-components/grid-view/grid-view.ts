@@ -2,6 +2,8 @@ import { ClipElement } from '../element';
 import { append, element as make } from '../dom';
 import { computeGridWindow } from '../../services/grid-window';
 import { loadAutoAdvance, saveAutoAdvance } from '../../services/session-store';
+import '../progress-sidebar/progress-sidebar';
+import type { ProgressSidebar } from '../progress-sidebar/progress-sidebar';
 import { safeUrl } from 'vertical-scroll-component';
 import type { ClipLink } from '../../types';
 import styles from './grid-view.css?inline';
@@ -64,8 +66,8 @@ export class GridView extends ClipElement {
     private count!: HTMLDivElement;
     private progressFill!: HTMLDivElement;
     private checkbox!: HTMLInputElement;
-    private activeCaption!: HTMLDivElement;
-    private activeDate!: HTMLDivElement;
+    private sidebar!: ProgressSidebar;
+    private pinned = false;
 
     get items(): ClipLink[] {
         return this._items;
@@ -127,6 +129,45 @@ export class GridView extends ClipElement {
 
     private emitReverse(): void {
         this.dispatchEvent(new CustomEvent('reverse', { bubbles: true, composed: true }));
+    }
+
+    private readonly onToggleSidebar = (): void => {
+        this.pinned = !this.pinned;
+        this.syncSidebar();
+    };
+
+    private readonly onHoverEnter = (): void => {
+        if (this.pinned) return;
+        this.syncSidebar(true);
+    };
+
+    private readonly onHoverLeave = (): void => {
+        if (this.pinned) return;
+        this.syncSidebar(false);
+    };
+
+    private readonly onCloseSidebar = (): void => {
+        this.pinned = false;
+        this.syncSidebar(false);
+    };
+
+    private readonly onSidebarJump = (event: Event): void => {
+        const index = (event as CustomEvent<{ index: number }>).detail.index;
+        this._activeIndex = index;
+        this.lastWindowKey = '';
+        this.revealActive();
+        this.emitOpenClip(index);
+    };
+
+    private sidebarWrap!: HTMLDivElement;
+
+    private syncSidebar(open = this.pinned): void {
+        this.sidebarWrap.className = `grid-sidebar${open ? ' open' : ''}`;
+        this.sidebar.items = this._items;
+        this.sidebar.activeIndex = this._activeIndex;
+        this.sidebar.maxSeen = this._maxSeen;
+        this.sidebar.skippedCount = this._skippedCount;
+        this.sidebar.autoAdvance = this._autoAdvance;
     }
 
     private readonly onAutoAdvanceChange = (event: Event): void => {
@@ -217,6 +258,10 @@ export class GridView extends ClipElement {
         const shell = make('div', 'grid-shell');
         const header = make('header', 'header');
         const title = make('h1', 'title', 'Clipstack');
+        const toggle = make('button', 'rail-toggle', '☰');
+        toggle.type = 'button';
+        toggle.setAttribute('aria-label', 'Pin list');
+        toggle.addEventListener('click', this.onToggleSidebar);
         this.count = make('div', 'count');
         const reverse = make('button', 'grid-action reverse', 'Reverse');
         reverse.type = 'button';
@@ -224,7 +269,7 @@ export class GridView extends ClipElement {
         const newList = make('button', 'grid-action new-list', 'New list');
         newList.type = 'button';
         newList.addEventListener('click', this.emitNewList);
-        append(header, title, this.count, reverse, newList);
+        append(header, toggle, title, this.count, reverse, newList);
 
         const track = make('div', 'progress-track');
         const fill = make('div', 'progress-fill');
@@ -238,13 +283,22 @@ export class GridView extends ClipElement {
         append(label, checkbox, document.createTextNode('Auto-advance'));
         append(controls, label);
 
-        const rail = make('aside', 'active-rail');
-        const railTitle = make('div', 'active-rail-title', 'Last watched');
-        this.activeCaption = make('div', 'active-rail-caption');
-        this.activeDate = make('div', 'active-rail-date');
-        append(rail, railTitle, this.activeCaption, this.activeDate);
-
         const body = make('div', 'grid-body');
+        const hoverZone = make('div', 'hover-zone');
+        hoverZone.addEventListener('pointerenter', this.onHoverEnter);
+        hoverZone.addEventListener('pointerleave', this.onHoverLeave);
+
+        const sidebar = document.createElement('cs-progress-sidebar') as ProgressSidebar;
+        sidebar.addEventListener('close', this.onCloseSidebar);
+        sidebar.addEventListener('jump', this.onSidebarJump);
+        sidebar.addEventListener('auto-advance-change', this.onAutoAdvanceChange);
+        sidebar.addEventListener('new-list', this.emitNewList);
+        sidebar.addEventListener('reverse', this.emitReverse);
+        const sidebarWrap = make('div', 'grid-sidebar');
+        sidebarWrap.appendChild(sidebar);
+        body.append(hoverZone, sidebarWrap);
+        this.sidebarWrap = sidebarWrap;
+        this.sidebar = sidebar;
         const scroller = make('div', 'scroller');
         scroller.addEventListener('scroll', this.onScroll, { passive: true });
         const padTop = make('div', 'grid-pad');
@@ -255,7 +309,7 @@ export class GridView extends ClipElement {
         grid.addEventListener('error', this.onImageError, true);
         const padBottom = make('div', 'grid-pad');
         append(scroller, padTop, grid, padBottom);
-        append(body, rail, scroller);
+        append(body, scroller);
         append(shell, header, track, controls, body);
 
         this.progressFill = fill;
@@ -275,10 +329,7 @@ export class GridView extends ClipElement {
         this.count.textContent = `${total > 0 ? this._activeIndex + 1 : 0} / ${total}${skipped}`;
         this.progressFill.style.width = `${progress}%`;
         this.checkbox.checked = this._autoAdvance;
-        const active = this._items[this._activeIndex];
-        this.activeCaption.textContent = active ? `#${this._activeIndex + 1} · ${this.rowLabel(active)}` : '';
-        const date = active ? (active.postedDate ?? active.date) : undefined;
-        this.activeDate.textContent = date ? this.shorthandDate(date) : '';
+        this.syncSidebar();
         this.renderGrid();
     }
 
@@ -302,7 +353,7 @@ export class GridView extends ClipElement {
         return Math.ceil((columnWidth * CARD_ASPECT_HEIGHT) / CARD_ASPECT_WIDTH + GRID_GAP_PX);
     }
 
-    /** Reveal the last-watched tile on return from single-video view. */
+    /** Scroll the highlighted tile into view on return from single-video view. */
     revealActive(): void {
         if (this._items.length === 0) return;
         const columns = this.columns();
