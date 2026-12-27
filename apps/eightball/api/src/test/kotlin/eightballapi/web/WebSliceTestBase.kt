@@ -3,6 +3,7 @@ package eightballapi.web
 import eightballapi.persist.UserRepo
 import eightballapi.persist.UserSettingsRepo
 import eightballapi.wire.JevRankService
+import eightballapi.wire.SiloSignalService
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Import
@@ -34,4 +35,7 @@ abstract class WebSliceTestBase {
 
     @MockitoBean
     lateinit var ranker: JevRankService
+
+    @MockitoBean
+    lateinit var siloSignals: SiloSignalService
 }

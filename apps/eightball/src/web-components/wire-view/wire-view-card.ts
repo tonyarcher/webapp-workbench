@@ -10,6 +10,7 @@ const PERCENT = 100;
 export interface WireCardHost {
     expandedId: string | null;
     onToggleExpand: (item: CanonicalItem) => void;
+    onOpenSignal?: (item: CanonicalItem) => void;
 }
 
 function pickReasons(item: CanonicalItem): string[] {
@@ -46,7 +47,7 @@ export function avatarFor(item: CanonicalItem): HTMLElement {
     return make('span', 'wire-avatar wire-avatar-initial', initial);
 }
 
-export function renderExpanded(item: CanonicalItem): HTMLElement {
+export function renderExpanded(host: WireCardHost, item: CanonicalItem): HTMLElement {
     const wrap = make('div', 'wire-expanded');
     const body = item.bodyText?.trim() ?? '';
     if (body) {
@@ -104,6 +105,7 @@ export function renderExpanded(item: CanonicalItem): HTMLElement {
         anchor.href = original;
         anchor.target = '_blank';
         anchor.rel = 'noopener noreferrer';
+        anchor.addEventListener('click', () => host.onOpenSignal?.(item));
         wrap.appendChild(anchor);
     }
     return wrap;
@@ -154,7 +156,11 @@ export function renderCard(host: WireCardHost, item: CanonicalItem): HTMLElement
     const toggle = make('button', 'wire-expand', expanded ? 'Show less' : 'Expand');
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', String(expanded));
-    toggle.addEventListener('click', () => host.onToggleExpand(item));
+    toggle.addEventListener('click', () => {
+        const wasExpanded = host.expandedId === item.canonicalId;
+        host.onToggleExpand(item);
+        if (!wasExpanded) host.onOpenSignal?.(item);
+    });
     foot.appendChild(toggle);
     card.append(head, text);
     if (showExcerpt) card.appendChild(make('p', 'wire-excerpt', excerpt));
@@ -165,6 +171,6 @@ export function renderCard(host: WireCardHost, item: CanonicalItem): HTMLElement
         card.appendChild(row);
     }
     card.append(foot);
-    if (expanded) card.appendChild(renderExpanded(item));
+    if (expanded) card.appendChild(renderExpanded(host, item));
     return card;
 }

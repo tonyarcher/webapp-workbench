@@ -199,3 +199,32 @@ export async function putSyncedSettings(deps: CompanionDeps, token: string, sett
         return false;
     }
 }
+
+export const WIRE_SIGNALS_FEATURE = 'wire-signals';
+const WIRE_SIGNALS_PATH = '/api/v1/wire/signals';
+
+export interface WireSignal {
+    kind: 'hashtag' | 'domain' | 'instance' | 'group' | 'author' | 'keyword';
+    key: string;
+    action: 'more' | 'less' | 'mute' | 'open' | 'dismiss';
+}
+
+export function hasWireSignals(probe: CompanionProbe): boolean {
+    return probe.available && probe.features.includes(WIRE_SIGNALS_FEATURE);
+}
+
+/** Best-effort signal submission; never throws, never breaks reading. */
+export async function submitWireSignals(deps: CompanionDeps, token: string, signals: WireSignal[]): Promise<boolean> {
+    if (signals.length === 0) return false;
+    try {
+        const data = await fetchJson(deps, WIRE_SIGNALS_PATH, {
+            method: 'POST',
+            headers: authHeaders(token),
+            body: JSON.stringify({ signals }),
+        });
+        const record = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
+        return record['accepted'] !== undefined;
+    } catch {
+        return false;
+    }
+}

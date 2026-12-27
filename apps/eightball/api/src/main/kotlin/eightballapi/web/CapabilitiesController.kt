@@ -14,11 +14,16 @@ data class CapabilitiesBody(val service: String, val version: String, val featur
  * is configured server-side.
  */
 @RestController
-class CapabilitiesController(@Value("\${typesafe.api-key:}") private val typesafeApiKey: String) {
+class CapabilitiesController(
+    @Value("\${typesafe.api-key:}") private val typesafeApiKey: String,
+    @Value("\${silo.base-url:}") private val siloBaseUrl: String,
+    @Value("\${silo.token:}") private val siloToken: String,
+) {
     @GetMapping("/capabilities")
     fun capabilities(): CapabilitiesBody {
-        val features = mutableListOf("settings-sync")
+        val features = mutableListOf("settings-sync", "wire-signals")
         if (typesafeApiKey.isNotBlank()) features.add("wire-ranking")
+        if (siloBaseUrl.isNotBlank() && siloToken.isNotBlank()) features.add("silo-feedback")
         return CapabilitiesBody(SERVICE_NAME, VERSION, features)
     }
 

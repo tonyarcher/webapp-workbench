@@ -408,6 +408,10 @@ services:
             # and removes wire-ranking from /capabilities.
             TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
             TYPESAFE_MODEL: ${TYPESAFE_MODEL:-jev-1.14.0}
+            # Silo feedback bridge: forwards Sloup cursor/keyword interest
+            # signals with the internal token. Blank disables forwarding.
+            SILO_BASE_URL: http://silo-api:3000
+            SILO_TOKEN: ${SILO_TOKEN:-}
             # Cross-origin client (assets on their own S3-backed origin) calling
             # the API. Empty = same-origin only, the current gateway deployment.
             CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}

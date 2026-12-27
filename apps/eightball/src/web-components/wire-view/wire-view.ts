@@ -1,5 +1,5 @@
 import type { FilteredPostPage } from '../../query/query-fetch';
-import { fetchPostPage, nextPostPage } from '../../query/query-fetch';
+import { fetchPostPage } from '../../query/query-fetch';
 import type { SiloInterestContext } from '../../services/canonical/silo-context';
 import { applyInterestContext, contextualizePage } from '../../services/canonical/silo-context';
 import { wirePresetName } from '../../services/canonical/wire';
@@ -18,10 +18,18 @@ import {
     type WireParams,
 } from './wire-view-picks';
 import { WireViewProps } from './wire-view-props';
+import { defaultWireSources, fetchProxyPage, initialSourceStates } from '../../services/wire-proxy';
+import type { WireSourceState } from '../../services/wire-proxy';
+import { coalesceSignals, signalsFromEvent } from '../../services/wire-signals';
+import { probeCompanion, submitWireSignals, WIRE_SIGNALS_FEATURE } from '../../services/workbench/companion';
+import { appConfig } from '../../services/workbench/config';
 import styles from './wire-view.css?inline';
 
 const NEAR_END_ROOT_MARGIN = '1200px 0px';
 const UINT32 = 4294967296;
+const DWELL_MS = 2500;
+const SIGNAL_FLUSH_MS = 4000;
+const MAX_PENDING_SIGNALS = 12;
 
 function freshSalt(): number {
     const salt = (Date.now() ^ Math.floor(Math.random() * UINT32)) >>> 0;
@@ -41,9 +49,10 @@ export class WireView extends WireViewProps implements WireCardHost {
     fetchPicks: ((terms: string[]) => Promise<CanonicalItem[]>) | null = null;
     /** Test seam: overrides signed-in detection for the Times Up wire mix. */
     signedInOverride: boolean | null = null;
+    /** Test seam: submits bounded signals to eightball-api. */
+    submitSignals: ((signals: ReturnType<typeof signalsFromEvent>) => Promise<boolean>) | null = null;
 
     private items: CanonicalItem[] = [];
-    private nextCursor: number | string | undefined = undefined;
     private expandedKey: string | null = null;
     private loadingInitial = false;
     private loadingMore = false;
@@ -56,6 +65,12 @@ export class WireView extends WireViewProps implements WireCardHost {
     salt = 0;
     private siloContext: SiloInterestContext | null = null;
     private siloContextKey = '';
+    private sourceStates: Record<string, WireSourceState> = {};
+    private pendingSignals: ReturnType<typeof signalsFromEvent> = [];
+    private signalTimer: ReturnType<typeof setTimeout> | null = null;
+    private viewObserver: IntersectionObserver | null = null;
+    private dwellStart = 0;
+    private dwellItemKey = '';
 
     private rendered = false;
     private root!: HTMLDivElement;
@@ -81,6 +96,11 @@ export class WireView extends WireViewProps implements WireCardHost {
         super.disconnectedCallback();
         this.sentinel?.disconnect();
         this.sentinel = null;
+        this.viewObserver?.disconnect();
+        this.viewObserver = null;
+        if (this.signalTimer !== null) clearTimeout(this.signalTimer);
+        this.signalTimer = null;
+        this.flushSignals();
     }
 
     private fetchPageWithParams(snapshot: WireParams, pageParam: number | string): Promise<FilteredPostPage> {
@@ -88,9 +108,49 @@ export class WireView extends WireViewProps implements WireCardHost {
         return fetchPostPage(snapshot, pageParam);
     }
 
+    private resolvedSources(): ReturnType<typeof defaultWireSources> {
+        if (this.sources.length > 0) return this.sources;
+        return defaultWireSources({
+            instance: this.instance,
+            software: this.software,
+            auth: this.auth,
+        });
+    }
+
+    private readSourcePage(
+        sources: ReturnType<typeof defaultWireSources>,
+        snapshot: WireParams,
+    ): Promise<{ items: CanonicalItem[]; states: Record<string, WireSourceState> }> {
+        if (sources.length > 1) {
+            return fetchProxyPage(sources, this.sourceStates, {
+                feedType: snapshot.feedType,
+                sort: snapshot.sort,
+                nsfwFilter: snapshot.nsfwFilter,
+            });
+        }
+        const first = sources[0];
+        const state = this.sourceStates[first?.id ?? '']?.cursor ?? (this.software === 'mastodon' ? '' : 1);
+        return this.fetchPageWithParams(snapshot, state).then((page) => {
+            const next =
+                page.nextCursor !== undefined
+                    ? (page.nextCursor ?? undefined)
+                    : page.rawCount > 0
+                      ? Number(state) + 1
+                      : undefined;
+            const out: Record<string, WireSourceState> = {};
+            if (first) {
+                out[first.id] = {
+                    cursor: next ?? state,
+                    exhausted: next === undefined,
+                    error: null,
+                };
+            }
+            return { items: page.items, states: out };
+        });
+    }
+
     private resetItems(): void {
         this.items = [];
-        this.nextCursor = undefined;
         this.exhausted = false;
         this.error = '';
         this.expandedKey = null;
@@ -119,13 +179,13 @@ export class WireView extends WireViewProps implements WireCardHost {
         this.resetItems();
         this.requestUpdate('loadingInitial', false);
         try {
-            const firstPage = this.software === 'mastodon' ? '' : 1;
-            const result = await this.fetchPageWithParams(snapshot, firstPage);
+            const sources = this.resolvedSources();
+            this.sourceStates = initialSourceStates(sources);
+            const result = await this.readSourcePage(sources, snapshot);
             if (generation !== this.generation) return;
+            this.sourceStates = result.states;
             this.appendItems(contextualizePage(result.items, null, this.salt));
-            const nextCursor = result.nextCursor;
-            this.nextCursor = nextCursor === undefined ? nextPostPage(result) : (nextCursor ?? undefined);
-            this.exhausted = this.nextCursor === undefined;
+            this.exhausted = Object.values(result.states).every((state) => state.exhausted);
             this.loadedKey = key;
             void this.applySiloContext(generation);
         } catch (e) {
@@ -174,19 +234,18 @@ export class WireView extends WireViewProps implements WireCardHost {
     }
 
     private async loadMore(): Promise<void> {
-        if (this.loadingMore || this.loadingInitial || this.exhausted || this.nextCursor === undefined) return;
+        if (this.loadingMore || this.loadingInitial || this.exhausted) return;
         const generation = this.generation;
         const snapshot = wireParams(this.instance, this.software, this.auth);
-        const cursor = this.nextCursor;
         this.loadingMore = true;
         this.requestUpdate('loadingMore', false);
         try {
-            const result = await this.fetchPageWithParams(snapshot, cursor);
+            const sources = this.resolvedSources();
+            const result = await this.readSourcePage(sources, snapshot);
             if (generation !== this.generation) return;
+            this.sourceStates = result.states;
             this.appendItems(contextualizePage(result.items, this.siloContext, this.salt));
-            const nextCursor = result.nextCursor;
-            this.nextCursor = nextCursor === undefined ? nextPostPage(result) : (nextCursor ?? undefined);
-            this.exhausted = this.nextCursor === undefined;
+            this.exhausted = Object.values(result.states).every((state) => state.exhausted);
         } catch (e) {
             if (generation !== this.generation) return;
             this.error = e instanceof Error ? e.message : String(e);
@@ -213,6 +272,66 @@ export class WireView extends WireViewProps implements WireCardHost {
             { root: this, rootMargin: NEAR_END_ROOT_MARGIN },
         );
         this.sentinel.observe(more);
+    }
+
+    onOpenSignal = (item: CanonicalItem): void => {
+        this.recordSignal({ item, kind: 'open' });
+    };
+
+    private recordSignal(event: Parameters<typeof signalsFromEvent>[0]): void {
+        const signals = signalsFromEvent(event);
+        if (signals.length === 0) return;
+        this.pendingSignals = coalesceSignals([...this.pendingSignals, ...signals], MAX_PENDING_SIGNALS);
+        if (this.signalTimer === null) {
+            this.signalTimer = setTimeout(() => {
+                this.signalTimer = null;
+                void this.flushSignals();
+            }, SIGNAL_FLUSH_MS);
+        }
+    }
+
+    private async flushSignals(): Promise<void> {
+        const batch = this.pendingSignals;
+        this.pendingSignals = [];
+        if (batch.length === 0) return;
+        if (this.submitSignals) {
+            await this.submitSignals(batch).catch(() => false);
+            return;
+        }
+        const token = await getWorkbenchAccessToken(browserWorkbenchDeps()).catch(() => null);
+        if (!token) return;
+        const base = appConfig().apiBase || (typeof location === 'undefined' ? '' : `${location.origin}/eightball/api`);
+        const deps = { base };
+        const probe = await probeCompanion(deps);
+        if (!probe.features.includes(WIRE_SIGNALS_FEATURE)) return;
+        await submitWireSignals(deps, token, batch);
+    }
+
+    private observeCards(): void {
+        if (typeof IntersectionObserver === 'undefined' || !this.listEl) return;
+        this.viewObserver?.disconnect();
+        this.viewObserver = new IntersectionObserver(
+            (entries) => {
+                const now = Date.now();
+                if (this.dwellItemKey && now - this.dwellStart >= DWELL_MS) {
+                    const dwelled = this.items.find((item) => item.canonicalId === this.dwellItemKey);
+                    if (dwelled) this.recordSignal({ item: dwelled, kind: 'dwell' });
+                    this.dwellItemKey = '';
+                }
+                for (const entry of entries) {
+                    if (!entry.isIntersecting) continue;
+                    const id = (entry.target as HTMLElement).dataset['canonicalId'] ?? '';
+                    if (id) {
+                        this.dwellItemKey = id;
+                        this.dwellStart = now;
+                    }
+                }
+            },
+            { root: this, threshold: 0.5 },
+        );
+        for (const card of this.listEl.querySelectorAll<HTMLElement>('.wire-card')) {
+            this.viewObserver.observe(card);
+        }
     }
 
     refresh(): void {
@@ -251,7 +370,12 @@ export class WireView extends WireViewProps implements WireCardHost {
             return;
         }
         this.listEl.replaceChildren();
-        for (const item of this.items) this.listEl.appendChild(renderCard(this, item));
+        for (const item of this.items) {
+            const card = renderCard(this, item);
+            card.dataset['canonicalId'] = item.canonicalId;
+            this.listEl.appendChild(card);
+        }
+        this.observeCards();
         this.moreEl.replaceChildren();
         if (this.loadingInitial) {
             this.moreEl.appendChild(make('p', 'wire-empty', 'Loading…'));

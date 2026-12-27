@@ -9,7 +9,9 @@ import {
     hasSettingsSync,
     probeCompanion,
     putSyncedSettings,
+    hasWireSignals,
     rankWireCandidates,
+    submitWireSignals,
     sanitizeSyncedSettings,
     sanitizeWireWeights,
     settingsPayload,
@@ -74,6 +76,11 @@ export async function runCompanionTests(): Promise<void> {
     }));
     const present = await probeCompanion({ base: BASE, fetchImpl: probeFetch });
     assert(hasSettingsSync(present) === true, 'settings-sync feature enables sync');
+    assert(
+        hasWireSignals({ available: true, features: ['wire-signals'], version: '0.1.0' }) === true,
+        'wire-signals feature detected',
+    );
+    assert(hasWireSignals(present) === false, 'older companion lacks wire-signals');
 
     // payload contract: only Settings fields, never credential-shaped extras
     const payload = settingsPayload({ ...DEFAULT_SETTINGS, instance: 'lemmy.ml' });
@@ -182,5 +189,25 @@ export async function runCompanionTests(): Promise<void> {
         (await rankWireCandidates({ base: BASE, fetchImpl: failingFetch }, TOKEN, 'hook', [{ id: 'a', text: 'x' }]))
             .size === 0,
         'rank failure returns empty map',
+    );
+
+    // Wire signals: token + version headers, normalized payload, failure returns false
+    const seenSignals: Seen[] = [];
+    const signalsFetch = routedFetch(seenSignals, () => ({
+        status: HTTP_OK_STATUS,
+        body: { accepted: 1, forwarded: true },
+    }));
+    const ok = await submitWireSignals({ base: BASE, fetchImpl: signalsFetch }, TOKEN, [
+        { kind: 'hashtag', key: 'foodprices', action: 'more' },
+    ]);
+    assert(ok === true, 'signal submission succeeds');
+    assert(seenSignals[0]?.url === `${BASE}/api/v1/wire/signals`, 'signals hit the wire endpoint');
+    assert(seenSignals[0]?.headers.get('Authorization') === `Bearer ${TOKEN}`, 'signals carry the bearer token');
+    assert(seenSignals[0]?.headers.get('X-Api-Version') === '1', 'signals carry the version header');
+    assert(
+        (await submitWireSignals({ base: BASE, fetchImpl: failingFetch }, TOKEN, [
+            { kind: 'hashtag', key: 'a', action: 'more' },
+        ])) === false,
+        'signal failure returns false without throwing',
     );
 }

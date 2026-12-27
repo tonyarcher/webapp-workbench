@@ -1,4 +1,5 @@
 import type { NsfwFilter, PostFeedType, PostSort, Software, WireWeights } from '../../types';
+import type { WireSource } from '../../services/wire-proxy';
 import { VanillaElement } from '../vanilla-element';
 
 /** Reactive input properties shared by the wire view and its seams. */
@@ -10,6 +11,7 @@ export abstract class WireViewProps extends VanillaElement {
     private _nsfwFilter: NsfwFilter = 'Include';
     private _auth = '';
     private _wireWeights: WireWeights | null = null;
+    private _sources: WireSource[] = [];
 
     get instance(): string {
         return this._instance;
@@ -55,6 +57,13 @@ export abstract class WireViewProps extends VanillaElement {
         const old = this._wireWeights;
         this._wireWeights = next;
         this.requestUpdate('wireWeights', old);
+    }
+
+    get sources(): WireSource[] {
+        return this._sources;
+    }
+    set sources(next: WireSource[]) {
+        this.setProp('sources', next, (v) => (this._sources = v));
     }
 
     private setProp<T>(name: string, next: T, assign: (value: T) => void): void {
