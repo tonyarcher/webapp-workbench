@@ -91,10 +91,6 @@
         "vite": "^8.4.4",
       },
     },
-    "apps/calendar-sync/api": {
-      "name": "calendar-sync-api",
-      "version": "0.1.0",
-    },
     "apps/clipstack": {
       "name": "clipstack",
       "version": "0.1.0",
@@ -162,10 +158,6 @@
         "vite": "^8.4.4",
       },
     },
-    "apps/eightball/api": {
-      "name": "eightball-api",
-      "version": "0.1.0",
-    },
     "apps/fediverse-client": {
       "name": "fediverse-client",
       "version": "0.1.0",
@@ -173,10 +165,6 @@
         "tsx": "^4.23.16",
         "typescript": "7.0.2",
       },
-    },
-    "apps/fitness/api": {
-      "name": "fitness-api",
-      "version": "0.1.0",
     },
     "apps/fitness/app": {
       "name": "fitness",
@@ -244,16 +232,8 @@
         "vite": "^8.4.4",
       },
     },
-    "apps/radio-station/api": {
-      "name": "radio-api",
-      "version": "0.1.0",
-    },
     "apps/safe-url": {
       "name": "safe-url",
-      "version": "0.1.0",
-    },
-    "apps/silo/api": {
-      "name": "silo-api",
       "version": "0.1.0",
     },
     "apps/sim-rng": {
@@ -266,10 +246,6 @@
       "devDependencies": {
         "oxlint-tsgolint": "^7.0.2009",
       },
-    },
-    "apps/sloan/api": {
-      "name": "sloan-api",
-      "version": "0.1.0",
     },
     "apps/sloan/app": {
       "name": "@sloan/app",
@@ -331,10 +307,6 @@
         "typescript": "7.0.2",
         "vite": "^8.4.4",
       },
-    },
-    "apps/user/api": {
-      "name": "user-api",
-      "version": "0.1.0",
     },
     "apps/user/app": {
       "name": "user-web",
@@ -883,8 +855,6 @@
 
     "calendar-sync": ["calendar-sync@workspace:apps/calendar-sync"],
 
-    "calendar-sync-api": ["calendar-sync-api@workspace:apps/calendar-sync/api"],
-
     "call-bind-apply-helpers": ["call-bind-apply-helpers@1.0.2", "", { "dependencies": { "es-errors": "^1.3.0", "function-bind": "^1.1.2" } }, "sha512-Sp1ablJ0ivDkSzjcaJdxEunN5/XvksFJ2sMBFfq6x0ryhQV/2b/KwFe21cMpmHtPOSij8K99/wSfoEuTObmuMQ=="],
 
     "call-bound": ["call-bound@1.0.4", "", { "dependencies": { "call-bind-apply-helpers": "^1.0.2", "get-intrinsic": "^1.3.0" } }, "sha512-+ys997U96po4Kx/ABpBCqhA9EuxJaQWDQg7295H4hBphv3IZg0boBKuwYpt4YXp6MZ5AmZQnU/tyMTlRpaSejg=="],
@@ -995,8 +965,6 @@
 
     "eightball": ["eightball@workspace:apps/eightball"],
 
-    "eightball-api": ["eightball-api@workspace:apps/eightball/api"],
-
     "emoji-regex": ["emoji-regex@8.0.0", "", {}, "sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A=="],
 
     "encodeurl": ["encodeurl@1.0.2", "", {}, "sha512-TPJXq8JqFaVYm2CWmPvnP2Iyo4ZSM7/QKcSmuMLDObfpH5fi7RUGmd/rTDf+rut/saiDiQEeVTNgAmJEdAOx0w=="],
@@ -1048,8 +1016,6 @@
     "find-replace": ["find-replace@3.0.0", "", { "dependencies": { "array-back": "^3.0.1" } }, "sha512-6Tb2myMioCAgv5kfvP5/PkZZ/ntTpVK39fHY7WkWBgvbeE+VHd/tZuZ4mrC+bxh4cfOZeYKVPaJIZtZXV7GNCQ=="],
 
     "fitness": ["fitness@workspace:apps/fitness/app"],
-
-    "fitness-api": ["fitness-api@workspace:apps/fitness/api"],
 
     "football": ["football@workspace:apps/football"],
 
@@ -1339,8 +1305,6 @@
 
     "queue-microtask": ["queue-microtask@1.2.3", "", {}, "sha512-NuaNSa6flKT5JaSYQzJok04JzTL1CA6aGhv5rfLW3PgqA+M2ChpZQnAC8h8i4ZFkBS8X5RqkDBHA7r4hej3K9A=="],
 
-    "radio-api": ["radio-api@workspace:apps/radio-station/api"],
-
     "radio-station": ["radio-station@workspace:apps/radio-station"],
 
     "raw-body": ["raw-body@2.5.3", "", { "dependencies": { "bytes": "~3.1.2", "http-errors": "~2.0.1", "iconv-lite": "~0.4.24", "unpipe": "~1.0.0" } }, "sha512-s4VSOf6yN0rvbRZGxs8Om5CWj6seneMwK3oDb4lWDH0UPhWcxwOWw5+qk24bxq87szX1ydrwylIOp2uG1ojUpA=="],
@@ -1389,8 +1353,6 @@
 
     "signal-exit": ["signal-exit@3.0.7", "", {}, "sha512-wnD2ZE+l+SPC/uoS0vXeE9L1+0wuaMqKlfz9AMUo38JsyLSBWSFcHR1Rri62LZc12vLr1gb3jl7iwQhgwpAbGQ=="],
 
-    "silo-api": ["silo-api@workspace:apps/silo/api"],
-
     "sim-rng": ["sim-rng@workspace:apps/sim-rng"],
 
     "slash": ["slash@3.0.0", "", {}, "sha512-g9Q1haeby36OSStwb4ntCGGGaKsaVSjQ68fBxoQcutl5fS1vuY18H3wSt3jFyFtrkx+Kz0V1G85A4MyAdDMi2Q=="],
@@ -1398,8 +1360,6 @@
     "slice-ansi": ["slice-ansi@4.0.0", "", { "dependencies": { "ansi-styles": "^4.0.0", "astral-regex": "^2.0.0", "is-fullwidth-code-point": "^3.0.0" } }, "sha512-qMCMfhY040cVHT43K9BFygqYbUPFZKHOg7K73mtTWJRb8pyP3fzf4Ixd5SzdEJQ6MRUg/WBnOLxghZtKKurENQ=="],
 
     "sloan": ["sloan@workspace:apps/sloan"],
-
-    "sloan-api": ["sloan-api@workspace:apps/sloan/api"],
 
     "source-map": ["source-map@0.7.6", "", {}, "sha512-i5uvt8C3ikiWeNZSVZNWcfZPItFQOsYTUAOkcUPGd8DqDy1uOUikjt5dG+uRlwyvR108Fb9DOd4GvXfT0N2/uQ=="],
 
@@ -1480,8 +1440,6 @@
     "unplugin-dts": ["unplugin-dts@1.1.2", "", { "dependencies": { "@rollup/pluginutils": "^5.1.4", "@volar/typescript": "^2.4.26", "compare-versions": "^6.1.1", "debug": "^4.4.0", "glob-to-regexp": "0.4.1", "kolorist": "^1.8.0", "local-pkg": "^1.1.1", "magic-string": "^0.30.17", "unplugin": "^2.3.2" }, "peerDependencies": { "@microsoft/api-extractor": ">=7", "@rspack/core": "^1", "@vue/language-core": "^3.1.5", "esbuild": "*", "rolldown": "*", "rollup": ">=3", "typescript": ">=4", "vite": ">=3", "webpack": "^4 || ^5" }, "optionalPeers": ["@microsoft/api-extractor", "@rspack/core", "@vue/language-core", "esbuild", "rolldown", "rollup", "vite", "webpack"] }, "sha512-RDqy90XUmFj6rz4U5YoTMdYdaCJe2ZnQZaWIjkWS4952Gv0zBTQyqWtlGgVMPYHa982dURvyoc+sUOFIcDFv+w=="],
 
     "uplot": ["uplot@1.6.32", "", {}, "sha512-KIMVnG68zvu5XXUbC4LQEPnhwOxBuLyW1AHtpm6IKTXImkbLgkMy+jabjLgSLMasNuGGzQm/ep3tOkyTxpiQIw=="],
-
-    "user-api": ["user-api@workspace:apps/user/api"],
 
     "user-client": ["user-client@workspace:apps/user/client"],
 
