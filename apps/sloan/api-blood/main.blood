@@ -22,7 +22,17 @@ pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Err
             let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "info", "ready", "")?
             let listener = http.listen_on(http.ANY_ADDR, settings.port)?
             defer std.sys.Net.close(move listener) ?? ()
-            let result = try { http.serve_on_signals(listener, signals, http.ServeOptions {}, { _ => .Continue })? } catch { http.RouteConflict.DuplicateRouteId { id } => { std.sys.Stdio.eprintln("dup route id $id"); return }
+            let last_tick = 0i64
+            let result = try {
+                http.serve_on_signals(listener, signals, http.ServeOptions {}, { _now_ms: u64 =>
+                    let secs = blood_api_lib.time.now_secs()
+                    if secs - last_tick >= 15i64 {
+                        last_tick = secs
+                        let _ = try { store.expire_day_orders(secs * 1000i64)? } catch { _ => () }
+                    }
+                    .Continue
+                })?
+            } catch { http.RouteConflict.DuplicateRouteId { id } => { std.sys.Stdio.eprintln("dup route id $id"); return }
                     _ => { std.sys.Stdio.eprintln("other serve error"); return } }
             let _ = result
         }
