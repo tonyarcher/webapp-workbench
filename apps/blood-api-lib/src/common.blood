@@ -399,3 +399,35 @@ pub fn body_string(req: view http.Request) -> str {
 
 /// Current wall-clock time in milliseconds.
 pub fn now_ms() -> i64 needs { std.sys.Clock } { now_secs() * 1000i64 }
+
+
+/// Plain HTTP/1.1 GET returning response body on 200, else None.
+pub fn http_get_json_plain(base: str, path: str, extra_header: str) -> Option<str> needs { std.sys.Net, std.sys.Dns } {
+    if !base.starts_with("http://") { return Option.None<str> }
+    let rest = base[7u64..base.len()].clone()
+    let slash = try { rest.find("/")? } catch { std.NotFound { .. } => rest.len() }
+    let hostport = rest[0u64..slash].clone()
+    let (host, port) = split_host_port(hostport)
+    let addrs = try { std.sys.Dns.resolve(host)? } catch { _ => return Option.None<str> }
+    if addrs.is_empty() { return Option.None<str> }
+    let ip = try { std.sys.Ipv4Addr.parse(addrs[0u64])? } catch { std.Malformed { .. } => return Option.None<str> }
+    let addr = std.sys.SocketAddr.v4(ip, port.to_u16())
+    let fd = try { std.sys.Net.connect(addr, .Some(std.os.Timespec { sec: 5i64, nsec: 0i64 }))? } catch { _ => return Option.None<str> }
+    defer std.sys.Net.close_quiet(move fd)
+    let host_header = if port == 80u64 { host } else { "$host:$port" }
+    let hdr = if extra_header.is_empty() { "" } else { "$extra_header\r\n" }
+    let req = "GET $path HTTP/1.1\r\nHost: $host_header\r\n${hdr}Connection: close\r\n\r\n"
+    let _ = try { std.sys.Net.send(fd, req)? } catch { _ => return Option.None<str> }
+    let buf = std.bytes.Bytes.with_capacity(64 * 1024u64)
+    let total = 0u64
+    for _ in 0..128 {
+        let n = try { std.sys.Net.recv(fd, mut buf)? } catch { _ => break }
+        if n == 0u64 { break }
+        total += n
+        if total >= 64 * 1024u64 { break }
+    }
+    let text = std.bytes.to_str(buf.view_of()[0u64..total]) ?? ""
+    if !text.starts_with("HTTP/1.1 200 ") && !text.starts_with("HTTP/1.0 200 ") { return Option.None<str> }
+    let sep = try { text.find("\r\n\r\n")? } catch { std.NotFound { .. } => return Option.None<str> }
+    Option.Some(text[sep + 4u64..text.len()].clone())
+}

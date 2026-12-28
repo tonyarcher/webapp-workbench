@@ -80,8 +80,17 @@ pub fn get_order(user_id: str, order_id: i64) -> Option<OrderRow> needs { sql.Db
 }
 
 
-pub fn pending_due_orders(now_ms: i64) -> Vec<OrderRow> needs { sql.Db } fails { sql.Error } {
-    sql.query_as<OrderRow>("SELECT id, symbol, side, qty, execute_at, status, created_at, trade_id, order_type, tif, limit_price, stop_price, expires_at, fill_price_source FROM orders WHERE status = 'pending' AND execute_at <= $1 ORDER BY execute_at ASC, id ASC LIMIT 100", [sql.int(now_ms)])?
+@derive(sql.Row, Eq, Show)
+pub struct DueOrderRow {
+    pub id: i64
+    pub user_id: str
+    pub symbol: str
+    pub side: str
+    pub qty: i64
+}
+
+pub fn pending_due_orders(now_ms: i64) -> Vec<DueOrderRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<DueOrderRow>("SELECT id, user_id::text, symbol, side, qty FROM orders WHERE status = 'pending' AND execute_at <= $1 ORDER BY execute_at ASC, id ASC LIMIT 100", [sql.int(now_ms)])?
 }
 
 pub fn mark_order_filled(order_id: i64, trade_id: i64) -> () needs { sql.Db } fails { sql.Error } {

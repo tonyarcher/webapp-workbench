@@ -10,6 +10,7 @@ pub struct Settings {
     pub cors_origins: Vec<str>
     pub migrations_dir: str
     pub price_provider: str
+    pub price_base_url: str
 }
 
 pub fn settings_from_env() -> Settings needs { std.sys.Env } {
@@ -25,5 +26,6 @@ pub fn settings_from_env() -> Settings needs { std.sys.Env } {
         cors_origins: blood_api_lib.common.parse_allowed_origins(std.sys.Env.var("CORS_ALLOWED_ORIGINS") ?? ""),
         migrations_dir: std.sys.Env.var("MIGRATIONS_DIR") ?? "db/migration",
         price_provider: (std.sys.Env.var("PRICE_PROVIDER") ?? "yahoo").trim().clone(),
+        price_base_url: (std.sys.Env.var("PRICE_BASE_URL") ?? "").trim().clone(),
     }
 }

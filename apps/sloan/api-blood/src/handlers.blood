@@ -87,6 +87,7 @@ fn order_json(r: store.OrderRow) -> str {
 
 pub fn handle_trades_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, POST, OPTIONS") }
+    tick_due_orders(s)
     let rows = try { store.list_trades(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
     let out = std.bytes.Bytes.new(); out.push_str("[")
     let i = 0u64; while i < rows.len() { if i > 0u64 { out.push_str(",") }; out.push_str(trade_json(rows[i].clone())); i += 1u64 }
@@ -95,6 +96,7 @@ pub fn handle_trades_get(req: view http.Request, s: view Settings) -> http.Respo
 
 pub fn handle_orders_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, POST, OPTIONS") }
+    tick_due_orders(s)
     let rows = try { store.list_orders(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
     let out = std.bytes.Bytes.new(); out.push_str("[")
     let i = 0u64; while i < rows.len() { if i > 0u64 { out.push_str(",") }; out.push_str(order_json(rows[i].clone())); i += 1u64 }
@@ -186,6 +188,35 @@ pub fn handle_portfolio(req: view http.Request, s: view Settings) -> http.Respon
 }
 
 
+
+fn tick_due_orders(s: view Settings) -> () needs { sql.Db, std.sys.Net, std.sys.Dns, std.sys.Clock } {
+    if s.price_base_url.is_empty() { return }
+    let due = try { store.pending_due_orders(now_ms())? } catch { _ => return }
+    let i = 0u64
+    while i < due.len() {
+        let o = due[i]
+        let price = match fetch_quote_price(s.price_base_url, o.symbol.clone()) { .Some(p) => p, .None => { i += 1u64; continue } }
+        let cents = ((price * 100.0) * (o.qty.to_f64())).to_i64()
+        let delta = if o.side == "buy" || o.side == "cover" { 0i64 - cents } else { cents }
+        let now = now_ms()
+        let trade = try { store.insert_trade(o.user_id.clone(), o.symbol.clone(), o.side.clone(), o.qty, price, delta, "scheduled", now, now)? } catch { _ => { i += 1u64; continue } }
+        match trade {
+            Option.Some(t) => { let _ = try { store.mark_order_filled(o.id, t.id)? } catch { _ => () } }
+            Option.None => ()
+        }
+        i += 1u64
+    }
+}
+fn fetch_quote_price(base: str, symbol: str) -> Option<f64> needs { std.sys.Net, std.sys.Dns } {
+    let path = "/quote?symbol=${blood_api_lib.common.json_escape(symbol)}"
+    let body = match blood_api_lib.common.http_get_json_plain(base, path, "") { .Some(v) => v, .None => return Option.None<f64> }
+    let price = blood_api_lib.common.json_f64_field(body, "price")
+    if price > 0.0 { return Option.Some(price) }
+    let close = blood_api_lib.common.json_f64_field(body, "close")
+    if close > 0.0 { return Option.Some(close) }
+    Option.None<f64>
+}
+
 pub fn handle_trade_post(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, POST, OPTIONS") }
     let raw = body_string(req)
@@ -195,9 +226,13 @@ pub fn handle_trade_post(req: view http.Request, s: view Settings) -> http.Respo
     if symbol.is_empty() || qty <= 0i64 { return with_cors(err(400u16, "invalid trade"), req, s, "GET, POST, OPTIONS") }
     let ok_side = side == "buy" || side == "sell" || side == "short" || side == "cover"
     if !ok_side { return with_cors(err(400u16, "invalid side"), req, s, "GET, POST, OPTIONS") }
-    let _ = user
-    let _ = raw
-    with_cors(err(503u16, "price provider unavailable"), req, s, "GET, POST, OPTIONS")
+    if s.price_base_url.is_empty() { return with_cors(err(503u16, "price provider unavailable"), req, s, "GET, POST, OPTIONS") }
+    let price = match fetch_quote_price(s.price_base_url, symbol.clone()) { .Some(p) => p, .None => return with_cors(err(503u16, "price provider unavailable"), req, s, "GET, POST, OPTIONS") }
+    let cents = ((price * 100.0) * (qty.to_f64())).to_i64()
+    let delta = if side == "buy" || side == "cover" { 0i64 - cents } else { cents }
+    let now = now_ms()
+    let row = try { store.insert_trade(user.id, symbol, side, qty, price, delta, "backdated", now, now)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
+    match row { Option.Some(r) => with_cors(json(201u16, trade_json(r)), req, s, "GET, POST, OPTIONS"), Option.None => with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
 }
 
 pub fn handle_order_post(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
@@ -231,7 +266,14 @@ pub fn handle_order_cancel(req: view http.Request, s: view Settings, order_id: i
 
 pub fn handle_quote(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
     let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
-    with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS")
+    if s.price_base_url.is_empty() { return with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS") }
+    let raw = body_string(req)
+    let _ = raw
+    let path = "/quote?symbol=${blood_api_lib.common.json_escape(blood_api_lib.common.query_param(std.bytes.to_str(req.rx.view_of()[req.head.target.off.to_u64() + req.head.path_len.to_u64() + 1u64..req.head.target.off.to_u64() + req.head.target.len.to_u64()]) ?? "", "symbol").upper())}"
+    match blood_api_lib.common.http_get_json_plain(s.price_base_url, path, "") {
+        .Some(body) => with_cors(json(200u16, body), req, s, "GET, OPTIONS")
+        .None => with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS")
+    }
 }
 pub fn handle_bars(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
     let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
