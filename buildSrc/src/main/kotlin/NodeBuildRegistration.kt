@@ -160,7 +160,7 @@ fun Project.registerNodeBuildTasks() {
                 val script = listOf(
                     "export PATH=\$HOME/.blood/bin:\$PATH",
                     "cd '$srcDir'",
-                    "blood check && blood test && blood build -o '$outPath'",
+                    "blood check && blood test && blood lint && blood build -o '$outPath'",
                 ).joinToString("; ")
                 val argv = if (isWindows) {
                     listOf("wsl", "-d", "Ubuntu", "--", "bash", "-lc", script)

@@ -1,0 +1,17 @@
+{
+    "allow": [
+        "silent_catch",
+        "empty_catch_swallow",
+        "needless_clone",
+        "unused_fails",
+        "unused_needs",
+        "swappable_str_params",
+        "bool_param_flag",
+        "unmarked_copy",
+        "unwired_export",
+        "unused_local",
+        "clone_in_loop",
+        "unchecked_hash_mul"
+    ],
+    "lexicon": false
+}

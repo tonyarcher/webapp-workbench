@@ -1,0 +1,7 @@
+namespace blood_policy
+
+pub fn main() {
+    provide { std.sys.Host } {
+        std.sys.Stdio.eprintln("hello")
+    }
+}
