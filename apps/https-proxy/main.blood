@@ -196,10 +196,21 @@ fn content_length(head: str) -> u64 {
     try { std.num.parse_u64(rest[0u64..line_end].trim())? } catch { _ => 0u64 }
 }
 
+fn header_value(head: str, name: str) -> str {
+    let lower = head.lower()
+    let needle = "${name.lower()}:"
+    let idx = try { lower.find(needle)? } catch { std.NotFound { .. } => return "" }
+    let rest = head[idx + needle.len()..head.len()].trim()
+    let line_end = try { rest.find("\r\n")? } catch { std.NotFound { .. } => rest.len() }
+    rest[0u64..line_end].trim().clone()
+}
+
 fn status_line(status: u16) -> str {
     if status == 200u16 { "HTTP/1.1 200 OK" }
     else if status == 400u16 { "HTTP/1.1 400 Bad Request" }
-    else { "HTTP/1.1 404 Not Found" }
+    else if status == 404u16 { "HTTP/1.1 404 Not Found" }
+    else if status == 502u16 { "HTTP/1.1 502 Bad Gateway" }
+    else { "HTTP/1.1 500 Internal Server Error" }
 }
 
 fn send_json(fd: std.os.Fd, status: u16, body: str) needs { std.sys.Net } {
@@ -257,6 +268,15 @@ pub fn main() fails { std.sys.IoError, std.os.Errno, http.ClientError } {
                 if body.is_empty() { (502u16, "{\"error\":\"upstream error\"}") } else { (200u16, body) }
             } else if base == "/orders/parse" {
                 (404u16, "{\"error\":\"parse unavailable\"}")
+            } else if base == "/v1/systemone" {
+                let sep = try { text.find("\r\n\r\n")? } catch { std.NotFound { .. } => 0u64 }
+                let req_body = if sep > 0u64 { text[sep + 4u64..text.len()].clone() } else { "" }
+                let auth = header_value(text, "Authorization")
+                let bearer = if auth.lower().starts_with("bearer ") { auth[7u64..auth.len()].trim().clone() } else { "" }
+                let upstream = std.sys.Env.var("TYPESAFE_UPSTREAM") ?? "https://api.typesafe.ai"
+                let url = "${upstream}/v1/systemone"
+                let upstream_body = fetch_upstream(url, bearer, req_body)
+                if upstream_body.is_empty() { (502u16, "{\"error\":\"upstream error\"}") } else { (200u16, upstream_body) }
             } else if base == "/fetch" {
                 let sep = try { text.find("\r\n\r\n")? } catch { std.NotFound { .. } => 0u64 }
                 let b = if sep > 0u64 { text[sep + 4u64..text.len()].clone() } else { "" }
