@@ -99,3 +99,7 @@ pub fn pending_due_orders(now_ms: i64) -> Vec<DueOrderRow> needs { sql.Db } fail
 pub fn mark_order_filled(order_id: i64, trade_id: i64) -> () needs { sql.Db } fails { sql.Error } {
     let _ = sql.exec("UPDATE orders SET status='filled', trade_id=$2 WHERE id=$1 AND status='pending'", [sql.int(order_id), sql.int(trade_id)])?
 }
+
+pub fn expire_day_orders(now_ms: i64) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("UPDATE orders SET status='cancelled' WHERE status='pending' AND tif='DAY' AND (expires_at IS NOT NULL AND expires_at <= $1)", [sql.int(now_ms)])?
+}
