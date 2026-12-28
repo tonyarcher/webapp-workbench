@@ -67,8 +67,95 @@ pub fn handle_wire_rank(req: view http.Request, s: view Settings) -> http.Respon
     let candidates = parse_rank_candidates(raw)
     if candidates.len() == 0u64 || candidates.len() > 24u64 { return with_cors(err(400u16, "candidates must contain 1-24 items"), req, s, "POST, OPTIONS") }
     if s.typesafe_api_key.is_empty() { return with_cors(err(503u16, "wire ranking unavailable"), req, s, "POST, OPTIONS") }
-    let _ = hook; let _ = candidates; let _ = s.typesafe_base_url; let _ = s.typesafe_model
-    with_cors(err(503u16, "wire ranking unavailable"), req, s, "POST, OPTIONS")
+    if !s.typesafe_base_url.starts_with("http://") {
+        // Direct HTTPS not supported in Blood runtime; use an internal plain-HTTP proxy via TYPESAFE_BASE_URL.
+        return with_cors(err(503u16, "wire ranking unavailable"), req, s, "POST, OPTIONS")
+    }
+    let payload = build_rank_request(s.typesafe_model, hook, candidates.clone())
+    let resp = blood_api_lib.common.http_post_json_plain(s.typesafe_base_url, "/v1/systemone", s.typesafe_api_key, payload)
+    let body = match resp { .Some(v) => v, .None => return with_cors(err(503u16, "wire ranking unavailable"), req, s, "POST, OPTIONS") }
+    let scores = parse_rank_scores(body, candidates)
+    let model = blood_api_lib.common.json_string_field(body, "model")
+    let model2 = if model.is_empty() { s.typesafe_model } else { model }
+    with_cors(json_response(200u16, "{\"scores\":$scores,\"model\":\"${blood_api_lib.common.json_escape(model2)}\"}"), req, s, "POST, OPTIONS")
+}
+
+fn build_rank_request(model: str, hook: str, candidates: Vec<RankCandidate>) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"model\":\"${blood_api_lib.common.json_escape(model)}\",\"state\":{\"hook\":{\"text\":\"${blood_api_lib.common.json_escape(hook)}\"},\"candidates\":[")
+    let i = 0u64
+    while i < candidates.len() {
+        if i > 0u64 { out.push_str(",") }
+        out.push_str("{\"id\":\"${blood_api_lib.common.json_escape(candidates[i].id)}\",\"text\":\"${blood_api_lib.common.json_escape(candidates[i].text)}\"}")
+        i += 1u64
+    }
+    out.push_str("]},\"questions\":{")
+    let j = 0u64
+    while j < candidates.len() {
+        if j > 0u64 { out.push_str(",") }
+        out.push_str("\"c${std.text.show(j)}\":{\"type\":\"noul\",\"instructions\":\"Is `candidates[${std.text.show(j)}]` a direct continuation, counterpoint, or reaction to `hook`, about the same story?\",\"criteria\":{\"true\":\"Same story: continues, counters, or reacts to the hook with related people, places, or consequences\",\"false\":\"Different story: unrelated topic, people, or place despite any shared generic theme\"}}")
+        j += 1u64
+    }
+    out.push_str("}}")
+    std.bytes.to_str(out.view_of()) ?? "{}"
+}
+
+fn parse_rank_scores(body: str, candidates: Vec<RankCandidate>) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("{")
+    let i = 0u64
+    let first = true
+    while i < candidates.len() {
+        let key = "c${std.text.show(i)}"
+        let needle = "\"${key}\":"
+        let idx = try { body.find(needle)? } catch { std.NotFound { .. } => { i += 1u64; continue } }
+        let rest = body[idx..body.len()]
+        // Bound search to this key's region (earliest subsequent candidate key or end).
+        let window_end = rest.len()
+        let j = i + 1u64
+        while j < candidates.len() {
+            let nk = "\"c${std.text.show(j)}\":"
+            let pos = try { rest.find(nk)? } catch { std.NotFound { .. } => rest.len() }
+            if pos < window_end { window_end = pos }
+            j += 1u64
+        }
+        let window = rest[0u64..window_end]
+        let nidx = try { window.find("\"noul\":")? } catch { std.NotFound { .. } => { i += 1u64; continue } }
+        let after_raw = window[nidx + 7u64..window.len()]
+        let after = skip_ws(after_raw)
+        let end = find_number_end(after)
+        if end > 0u64 {
+            if !first { out.push_str(",") }
+            out.push_str("\"${blood_api_lib.common.json_escape(candidates[i].id)}\":${after[0u64..end]}")
+            first = false
+        }
+        i += 1u64
+    }
+    out.push_str("}")
+    std.bytes.to_str(out.view_of()) ?? "{}"
+}
+
+fn skip_ws(s: str) -> str {
+    let b: [u8] = s
+    let i = 0u64
+    while i < b.len() {
+        let c = b[i]
+        if c == 32u8 || c == 9u8 || c == 10u8 || c == 13u8 { i += 1u64; continue }
+        break
+    }
+    s[i..s.len()].clone()
+}
+
+fn find_number_end(s: str) -> u64 {
+    let b: [u8] = s
+    let i = 0u64
+    while i < b.len() {
+        let c = b[i]
+        let ok = (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8
+        if !ok { return i }
+        i += 1u64
+    }
+    i
 }
 
 struct RankCandidate { id: str, text: str }
