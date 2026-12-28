@@ -2,5 +2,6 @@ Package {
     name: "blood_policy"
     version: "0.1.0"
     entry: "blood_policy.main"
+    ffi: .Some { value: Ffi { symbols: ["opendir", "readdir", "closedir", "write", "fprintf"] } }
     deps: []
 }

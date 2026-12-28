@@ -139,17 +139,23 @@ internal fun verifySpecs(
     if (powershell.isNotEmpty()) {
         entries.add(VerifyCheck("psscriptanalyzer", "pwsh", analyzerArgv(powershell, analyzerSettings(root))))
     }
-    // Blood syntax/ownership/lint gate runs via the workspace manifest.
-    // The policy checker (tools/blood-policy) is a Blood program itself.
+    // Blood syntax/ownership/lint + policy gate (config-driven ceilings).
     if (bySuffix(files, BLOOD_SUFFIXES).isNotEmpty()) {
         val isWindows = System.getProperty("os.name").lowercase().contains("win")
-        val appsDir = java.io.File(root, "apps")
-        val appsDirStr = if (isWindows) {
-            "/mnt/c/" + appsDir.absolutePath.replace('\\', '/').removePrefix("C:/").lowercase()
+        val rootStr = if (isWindows) {
+            "/mnt/c/" + root.absolutePath.replace('\\', '/').removePrefix("C:/").lowercase()
         } else {
-            appsDir.absolutePath
+            root.absolutePath
         }
-        val script = "export PATH=\$HOME/.blood/bin:\$PATH; cd '$appsDirStr'; blood lint --format=compact"
+        val script = listOf(
+            "export PATH=\$HOME/.blood/bin:\$PATH",
+            "cd '$rootStr/apps'",
+            "blood lint --format=compact",
+            "cd '$rootStr/tools/blood-policy'",
+            "blood build -o /tmp/blood-policy-verify",
+            "cd '$rootStr'",
+            "/tmp/blood-policy-verify apps blood-policy.json",
+        ).joinToString("; ")
         entries.add(VerifyCheck("blood-lint", "wsl", listOf("wsl", "-d", "Ubuntu", "--", "bash", "-lc", script)))
     }
     if (!scoped) entries.addAll(GLOBAL_SCANS)

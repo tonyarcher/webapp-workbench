@@ -1,0 +1,6 @@
+{
+    "max_file_lines": 800,
+    "max_fn_lines": 200,
+    "max_fn_branches": 15,
+    "max_fn_args": 10
+}

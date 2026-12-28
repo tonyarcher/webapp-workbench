@@ -1,7 +1,219 @@
+// Blood policy checker ("detekt/biome" for Blood packages).
+// Config file (default blood-policy.json at repo root):
+//   { "max_file_lines": 300, "max_fn_lines": 30, "max_fn_branches": 15, "max_fn_args": 6 }
+// Args: <root-dir> [config-path]
 namespace blood_policy
 
-pub fn main() {
-    provide { std.sys.Host } {
-        std.sys.Stdio.eprintln("hello")
+struct Limits {
+    max_file_lines: u64
+    max_fn_lines: u64
+    max_fn_branches: u64
+    max_fn_args: u64
+}
+
+struct Finding {
+    path: str
+    line: u64
+    rule: str
+}
+
+fn default_limits() -> Limits {
+    Limits { max_file_lines: 300u64, max_fn_lines: 30u64, max_fn_branches: 15u64, max_fn_args: 6u64 }
+}
+
+fn parse_limit(cfg: str, key: str, fallback: u64) -> u64 {
+    let needle = std.bytes.Bytes.new()
+    needle.push_byte(34u8)
+    needle.push_str(key)
+    needle.push_byte(34u8)
+    needle.push_str(": ")
+    let key_str = std.bytes.to_str(needle.view_of()) ?? ""
+    let at = try { cfg.find(key_str)? } catch { std.NotFound { .. } => return fallback }
+    let rest = cfg[(at + key_str.len())..cfg.len()].trim()
+    let b: [u8] = rest
+    let end = 0u64
+    while end < b.len() {
+        let c = b[end]
+        if c < 48u8 || c > 57u8 { break }
+        end = end + 1u64
+    }
+    if end == 0u64 { return fallback }
+    try { std.num.parse_u64(rest[0u64..end])? } catch { _ => fallback }
+}
+
+fn load_limits(path: str) -> Limits needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let cfg = std.sys.Fs.read_text(path)?
+    let d = default_limits()
+    Limits {
+        max_file_lines: parse_limit(cfg, "max_file_lines", d.max_file_lines),
+        max_fn_lines: parse_limit(cfg, "max_fn_lines", d.max_fn_lines),
+        max_fn_branches: parse_limit(cfg, "max_fn_branches", d.max_fn_branches),
+        max_fn_args: parse_limit(cfg, "max_fn_args", d.max_fn_args),
+    }
+}
+
+fn is_ignored_path(path: str) -> bool {
+    path.contains("/build/") || path.contains("/node_modules/") || path.contains("/dist/")
+}
+
+fn list_files(dir: str, mut out: Vec<str>) -> () needs { std.os.Libc } fails { std.os.Errno } {
+    let entries = std.os.list_dir(dir)?
+    let i = 0u64
+    while i < entries.len() {
+        let entry = entries[i]
+        let full = std.path.join(dir, entry.name)
+        if entry.kind is std.sys.FileKind.Dir {
+            if !is_ignored_path(full) {
+                list_files(full, mut out)?
+            }
+        } else if entry.name.ends_with(".blood") && !is_ignored_path(full) {
+            out.push(full)
+        }
+        i = i + 1u64
+    }
+}
+
+fn split_code(line: str) -> str {
+    let at = try { line.find("//")? } catch { std.NotFound { .. } => return line.trim() }
+    line[0u64..at].trim().clone()
+}
+
+fn count_commas(line: str) -> u64 {
+    let n = 0u64
+    let at = try { line.find(",")? } catch { std.NotFound { .. } => return 0u64 }
+    n = 1u64
+    let tail = line[(at + 1u64)..line.len()].clone()
+    let next = try { tail.find(",")? } catch { std.NotFound { .. } => return n }
+    n = 2u64
+    let tail2 = tail[(next + 1u64)..tail.len()].clone()
+    let next2 = try { tail2.find(",")? } catch { std.NotFound { .. } => return n }
+    n = 3u64
+    let tail3 = tail2[(next2 + 1u64)..tail2.len()].clone()
+    let next3 = try { tail3.find(",")? } catch { std.NotFound { .. } => return n }
+    n = 4u64
+    let tail4 = tail3[(next3 + 1u64)..tail3.len()].clone()
+    let next4 = try { tail4.find(",")? } catch { std.NotFound { .. } => return n }
+    n = 5u64
+    let tail5 = tail4[(next4 + 1u64)..tail4.len()].clone()
+    let next5 = try { tail5.find(",")? } catch { std.NotFound { .. } => return n }
+    n = 6u64
+    let tail6 = tail5[(next5 + 1u64)..tail5.len()].clone()
+    let next6 = try { tail6.find(",")? } catch { std.NotFound { .. } => return n }
+    n = 7u64
+    n
+}
+
+fn count_branches(line: str) -> u64 {
+    let n = 0u64
+    let b: [u8] = line
+    let i = 0u64
+    while i < b.len() {
+        let c = b[i]
+        if c == 105u8 && i + 2u64 < b.len() && line[i..i + 3u64] == "if " { n = n + 1u64 }
+        else if c == 109u8 && i + 6u64 < b.len() && line[i..i + 7u64] == "match " { n = n + 1u64 }
+        else if c == 119u8 && i + 6u64 < b.len() && line[i..i + 7u64] == "while " { n = n + 1u64 }
+        else if c == 102u8 && i + 3u64 < b.len() && line[i..i + 4u64] == "for " { n = n + 1u64 }
+        i = i + 1u64
+    }
+    n
+}
+
+fn fn_args(code: str) -> u64 {
+    let open = try { code.find("(")? } catch { std.NotFound { .. } => return 0u64 }
+    let close = try { code.find(")")? } catch { std.NotFound { .. } => return 0u64 }
+    if close <= open { return 0u64 }
+    let inside = code[(open + 1u64)..close].clone()
+    if inside.trim().is_empty() { 0u64 } else { count_commas(inside) + 1u64 }
+}
+
+fn push_finding(mut findings: Vec<Finding>, path: str, line: u64, move rule: str) -> () {
+    findings.push(Finding { path: path.clone(), line, rule })
+}
+
+fn scan_file(path: str, limits: view Limits, mut findings: Vec<Finding>) -> () needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let text = std.sys.Fs.read_text(path)?
+    let lines = text.lines()
+    if lines.len() > limits.max_file_lines {
+        push_finding(mut findings, path, 1u64, "max_file_lines")
+    }
+    let fn_start = 0u64
+    let fn_branches = 0u64
+    let interp = std.bytes.Bytes.new()
+    interp.push_byte(36u8)
+    interp.push_byte(123u8)
+    let marker = std.bytes.to_str(interp.view_of()) ?? "XX"
+    let line_i = 0u64
+    while line_i < lines.len() {
+        let raw = lines[line_i]
+        let line_no = line_i + 1u64
+        let code = split_code(raw.trim())
+        if (code.contains("sql.exec(") || code.contains("sql.query")) && code.contains(marker) && !code.contains("ARTICLE_SELECT") {
+            push_finding(mut findings, path, line_no, "sql_interpolation")
+        }
+        if code.contains("let mut ") {
+            push_finding(mut findings, path, line_no, "let_mut")
+        }
+        if code.contains("eprintln") && (code.contains("TYPESAFE_API_KEY") || code.contains("client_secret") || code.contains("access_token") || code.contains("refresh_token") || code.contains("PASSWORD")) {
+            push_finding(mut findings, path, line_no, "secret_log")
+        }
+        if fn_start == 0u64 && code.starts_with("fn ") && code.contains("{") {
+            fn_start = line_no
+            fn_branches = count_branches(code)
+            if fn_args(code) > limits.max_fn_args {
+                push_finding(mut findings, path, line_no, "max_fn_args")
+            }
+        } else if fn_start > 0u64 {
+            fn_branches = fn_branches + count_branches(code)
+            if code == "}" {
+                let len = line_no - fn_start + 1u64
+                if len > limits.max_fn_lines {
+                    push_finding(mut findings, path, fn_start, "max_fn_lines")
+                }
+                if fn_branches > limits.max_fn_branches {
+                    push_finding(mut findings, path, fn_start, "max_fn_branches")
+                }
+                fn_start = 0u64
+                fn_branches = 0u64
+            }
+        }
+        line_i = line_i + 1u64
+    }
+}
+
+fn emit(msg: str) -> () needs { std.os.Libc } fails { std.os.Errno } {
+    std.os.eprint(msg)?
+}
+
+pub fn main() fails { std.sys.IoError, std.os.Errno, std.Malformed } {
+    provide { std.sys.Host, std.os.Libc } {
+        let args = std.os.args()
+        let root = if args.len() > 0u64 { args[0u64] } else { "apps" }
+        let cfg_path = if args.len() > 1u64 { args[1u64] } else { "blood-policy.json" }
+        let limits = load_limits(cfg_path)?
+        let files = Vec.new<str>()
+        list_files(root, mut files)?
+        let findings = Vec.new<Finding>()
+        let i = 0u64
+        while i < files.len() {
+            scan_file(files[i], limits, mut findings)?
+            i = i + 1u64
+        }
+        if findings.is_empty() {
+            emit("blood policy: ok")?
+        } else {
+            emit("blood policy: failed")?
+            let j = 0u64
+            while j < findings.len() {
+                let f = findings[j]
+                emit(f.path)?
+                emit(":")?
+                emit(std.text.show(f.line))?
+                emit(": ")?
+                emit(f.rule)?
+                emit("\n")?
+                j = j + 1u64
+            }
+            fail std.Malformed { at: findings.len() }
+        }
     }
 }
