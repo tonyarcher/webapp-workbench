@@ -19,7 +19,7 @@ pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Err
         defer signals.close() ?? ()
         provide { AppConfig.Fixed(settings.clone(), pg_cfg.clone()), sql.pg.Open(sql.pg.PoolConfig.from_pg(pg_cfg)), Api.App } {
             let _ = blood_api_lib.db.migrate(settings.migrations_dir, pg_cfg, 3u64, 72113552i64)?
-            let _ = blood_api_lib.common.emit_log(settings.service, settings.log_level, "info", "ready", "")?
+            let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "info", "ready", "")?
             let listener = http.listen_on(http.ANY_ADDR, settings.port)?
             defer std.sys.Net.close(move listener) ?? ()
             let result = try { http.serve_on_signals(listener, signals, http.ServeOptions {}, { _ => .Continue })? } catch { http.RouteConflict.DuplicateRouteId { id } => { std.sys.Stdio.eprintln("dup route id $id"); return }

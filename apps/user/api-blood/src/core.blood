@@ -41,7 +41,7 @@ pub fn settings_from_env() -> Settings needs { std.sys.Env } fails { std.os.Errn
     }
     let port = port_u64.to_u16()
     let database_url = std.sys.Env.var("DATABASE_URL") ?? ""
-    let log_level = blood_api_lib.common.parse_log_level(std.sys.Env.var("LOG_LEVEL") ?? "info")
+    let log_level = blood_api_lib.log.parse_log_level(std.sys.Env.var("LOG_LEVEL") ?? "info")
     let service = std.sys.Env.var("SERVICE") ?? "user-api"
     let cookie_secure = truthy(std.sys.Env.var("COOKIE_SECURE"))
     let rp_id = std.sys.Env.var("WEBAUTHN_RP_ID") ?? "localhost"
@@ -89,8 +89,8 @@ pub fn parse_client_secrets(raw: str) -> Vec<str> {
 }
 
 test "log levels and secret parsing" {
-    assert blood_api_lib.common.parse_log_level("DEBUG") == "debug"
-    assert blood_api_lib.common.parse_log_level("nonsense") == "info"
+    assert blood_api_lib.log.parse_log_level("DEBUG") == "debug"
+    assert blood_api_lib.log.parse_log_level("nonsense") == "info"
     let dig = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     let secrets = parse_client_secrets("grafana=$dig, bad=short")
     assert secrets.len() == 1u64

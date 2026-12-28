@@ -1,9 +1,9 @@
 fn err_json(status: u16, kind: str, message: str) -> http.Response {
-    blood_api_lib.common.json_response(status, "{\"err\":{\"type\":\"${blood_api_lib.common.json_escape(kind)}\",\"message\":\"${blood_api_lib.common.json_escape(message)}\"}}")
+    blood_api_lib.json.json_response(status, "{\"err\":{\"type\":\"${blood_api_lib.json.json_escape(kind)}\",\"message\":\"${blood_api_lib.json.json_escape(message)}\"}}")
 }
 
 fn ok_json(move body: str) -> http.Response {
-    blood_api_lib.common.json_response(200u16, move body)
+    blood_api_lib.json.json_response(200u16, move body)
 }
 
 namespace user_api_blood
@@ -27,7 +27,7 @@ fn session_user(req: http.Request, now: i64) -> Option<store.UserRow> needs { sq
         .Some(c) => http.Cookie.get(c, web.SESSION_COOKIE),
         .None => Option.None<str>,
     }) else { return .None }
-    let .Some(uid) = store.find_session(blood_api_lib.common.sha256_hex(raw), now)? else { return .None }
+    let .Some(uid) = store.find_session(blood_api_lib.security.sha256_hex(raw), now)? else { return .None }
     store.find_user_by_id(uid)?
 }
 
@@ -64,10 +64,10 @@ fn handle_register(settings: core.Settings, mut req: http.Request, now: i64) -> 
     let .Some(id) = store.create_user(username, hash)? else {
         return err_json(409u16, "conflict", "username taken")
     }
-    let raw = blood_api_lib.common.new_token()?
-    let _ = store.insert_session(id, blood_api_lib.common.sha256_hex(raw), now + domain.SESSION_MAX_AGE_SEC.to_i64())?
+    let raw = blood_api_lib.security.new_token()?
+    let _ = store.insert_session(id, blood_api_lib.security.sha256_hex(raw), now + domain.SESSION_MAX_AGE_SEC.to_i64())?
     let user = store.UserRow { id, username: username.clone(), password_hash: "", failed_logins: 0i64, locked_until: .None, totp_secret: .None }
-    blood_api_lib.common.json_response(201u16, me_body(user, 0u64))
+    blood_api_lib.json.json_response(201u16, me_body(user, 0u64))
         .with_added_header("Set-Cookie", web.session_cookie(raw, settings.cookie_secure, web.SESSION_MAX_AGE_SEC))
 }
 
@@ -88,9 +88,9 @@ fn handle_login(settings: core.Settings, mut req: http.Request, now: i64) -> htt
         return err_json(401u16, "unauthorized", "invalid credentials")
     }
     let _ = store.write_lockout(user.id, 0i64, .None)?
-    let raw = blood_api_lib.common.new_token()?
-    let _ = store.insert_session(user.id, blood_api_lib.common.sha256_hex(raw), now + domain.SESSION_MAX_AGE_SEC.to_i64())?
-    blood_api_lib.common.json_response(200u16, me_body(user, 0u64))
+    let raw = blood_api_lib.security.new_token()?
+    let _ = store.insert_session(user.id, blood_api_lib.security.sha256_hex(raw), now + domain.SESSION_MAX_AGE_SEC.to_i64())?
+    blood_api_lib.json.json_response(200u16, me_body(user, 0u64))
         .with_added_header("Set-Cookie", web.session_cookie(raw, settings.cookie_secure, web.SESSION_MAX_AGE_SEC))
 }
 
@@ -101,10 +101,10 @@ fn handle_logout(settings: core.Settings, req: http.Request) -> http.Response ne
         .None => Option.None<str>,
     }
     match raw {
-        .Some(tok) => { let _ = store.delete_session(blood_api_lib.common.sha256_hex(tok))? }
+        .Some(tok) => { let _ = store.delete_session(blood_api_lib.security.sha256_hex(tok))? }
         .None => (),
     }
-    blood_api_lib.common.json_response(200u16, "{\"ok\":true}")
+    blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
         .with_added_header("Set-Cookie", web.session_cookie("", settings.cookie_secure, 0u64))
 }
 
@@ -130,8 +130,8 @@ fn handle_authorize(settings: core.Settings, req: http.Request, now: i64) -> htt
         let dest = "${settings.login_path}?return=${percent_encode("/user-api/oauth/authorize?$q")}"
         return http.Response.status(302u16).with_added_header("Location", dest)
     }
-    let code = blood_api_lib.common.new_token()?
-    let _ = store.insert_auth_code(blood_api_lib.common.sha256_hex(code), user.id, client_id, redirect_uri, challenge, nonce, now + domain.AUTH_CODE_TTL_SEC)?
+    let code = blood_api_lib.security.new_token()?
+    let _ = store.insert_auth_code(blood_api_lib.security.sha256_hex(code), user.id, client_id, redirect_uri, challenge, nonce, now + domain.AUTH_CODE_TTL_SEC)?
     http.Response.status(302u16).with_added_header("Location", redirect_with_code(redirect_uri, code, safe_state(state)))
 }
 
@@ -200,59 +200,59 @@ fn handle_token(settings: core.Settings, mut req: http.Request, now: i64) -> htt
         let verifier = query_param(form, "code_verifier")
         let secret = query_param(form, "client_secret")
         if confidential_client(settings, client_id) && !client_secret_ok(settings, client_id, secret) {
-            return blood_api_lib.common.json_response(400u16, "{\"error\":\"invalid_client\"}")
+            return blood_api_lib.json.json_response(400u16, "{\"error\":\"invalid_client\"}")
         }
         let pkce_challenge = if confidential_client(settings, client_id) {
             ""
         } else if domain.valid_code_verifier(verifier) {
             pkce_s256(verifier)
         } else {
-            return blood_api_lib.common.json_response(400u16, "{\"error\":\"invalid_grant\"}")
+            return blood_api_lib.json.json_response(400u16, "{\"error\":\"invalid_grant\"}")
         }
-        let .Some(c) = store.take_auth_code(blood_api_lib.common.sha256_hex(code), client_id, redirect, pkce_challenge, now)? else {
-            return blood_api_lib.common.json_response(400u16, "{\"error\":\"invalid_grant\"}")
+        let .Some(c) = store.take_auth_code(blood_api_lib.security.sha256_hex(code), client_id, redirect, pkce_challenge, now)? else {
+            return blood_api_lib.json.json_response(400u16, "{\"error\":\"invalid_grant\"}")
         }
-        let .Some(user) = store.find_user_by_id(c.user_id)? else { return blood_api_lib.common.json_response(400u16, "{\"error\":\"invalid_grant\"}") }
+        let .Some(user) = store.find_user_by_id(c.user_id)? else { return blood_api_lib.json.json_response(400u16, "{\"error\":\"invalid_grant\"}") }
         let state = AppConfig.state()
         let access = access_token(state, user.id, user.username, client_id, c.nonce ?? "", now)
-        let refresh = blood_api_lib.common.new_token()?
-        let family = blood_api_lib.common.new_uuid()?
-        let _ = store.insert_refresh(blood_api_lib.common.sha256_hex(refresh), family, user.id, client_id, now + domain.REFRESH_TTL_SEC)?
-        return blood_api_lib.common.json_response(200u16, "{\"access_token\":\"$access\",\"id_token\":\"$access\",\"refresh_token\":\"$refresh\",\"token_type\":\"Bearer\",\"expires_in\":900}")
+        let refresh = blood_api_lib.security.new_token()?
+        let family = blood_api_lib.security.new_uuid()?
+        let _ = store.insert_refresh(blood_api_lib.security.sha256_hex(refresh), family, user.id, client_id, now + domain.REFRESH_TTL_SEC)?
+        return blood_api_lib.json.json_response(200u16, "{\"access_token\":\"$access\",\"id_token\":\"$access\",\"refresh_token\":\"$refresh\",\"token_type\":\"Bearer\",\"expires_in\":900}")
     }
     if grant == "refresh_token" {
         let raw = query_param(form, "refresh_token")
         let secret = query_param(form, "client_secret")
         if client_id.is_empty() && !confidential_client(settings, "") {
-            return blood_api_lib.common.json_response(400u16, "{\"error\":\"invalid_client\"}")
+            return blood_api_lib.json.json_response(400u16, "{\"error\":\"invalid_client\"}")
         }
         if confidential_client(settings, client_id) && !client_secret_ok(settings, client_id, secret) {
-            return blood_api_lib.common.json_response(400u16, "{\"error\":\"invalid_client\"}")
+            return blood_api_lib.json.json_response(400u16, "{\"error\":\"invalid_client\"}")
         }
-        let tok = match store.take_refresh(blood_api_lib.common.sha256_hex(raw), client_id, now)? {
+        let tok = match store.take_refresh(blood_api_lib.security.sha256_hex(raw), client_id, now)? {
             .Ok(row) => row,
             .Reused { family_id } => {
                 let _ = store.revoke_family(family_id)?
-                return blood_api_lib.common.json_response(400u16, "{\"error\":\"invalid_grant\"}")
+                return blood_api_lib.json.json_response(400u16, "{\"error\":\"invalid_grant\"}")
             }
-            .Invalid => return blood_api_lib.common.json_response(400u16, "{\"error\":\"invalid_grant\"}"),
+            .Invalid => return blood_api_lib.json.json_response(400u16, "{\"error\":\"invalid_grant\"}"),
         }
-        let .Some(user) = store.find_user_by_id(tok.user_id)? else { return blood_api_lib.common.json_response(400u16, "{\"error\":\"invalid_grant\"}") }
+        let .Some(user) = store.find_user_by_id(tok.user_id)? else { return blood_api_lib.json.json_response(400u16, "{\"error\":\"invalid_grant\"}") }
         let state = AppConfig.state()
         let access = access_token(state, user.id, user.username, tok.client_id, "", now)
-        let refresh = blood_api_lib.common.new_token()?
-        let _ = store.insert_refresh(blood_api_lib.common.sha256_hex(refresh), tok.family_id, user.id, tok.client_id, now + domain.REFRESH_TTL_SEC)?
-        return blood_api_lib.common.json_response(200u16, "{\"access_token\":\"$access\",\"id_token\":\"$access\",\"refresh_token\":\"$refresh\",\"token_type\":\"Bearer\",\"expires_in\":900}")
+        let refresh = blood_api_lib.security.new_token()?
+        let _ = store.insert_refresh(blood_api_lib.security.sha256_hex(refresh), tok.family_id, user.id, tok.client_id, now + domain.REFRESH_TTL_SEC)?
+        return blood_api_lib.json.json_response(200u16, "{\"access_token\":\"$access\",\"id_token\":\"$access\",\"refresh_token\":\"$refresh\",\"token_type\":\"Bearer\",\"expires_in\":900}")
     }
-    blood_api_lib.common.json_response(400u16, "{\"error\":\"unsupported_grant_type\"}")
+    blood_api_lib.json.json_response(400u16, "{\"error\":\"unsupported_grant_type\"}")
 }
 
 fn handle_userinfo(req: http.Request, now: i64) -> http.Response needs { std.sys.Env } fails { std.sys.IoError } {
     let .Some(claims) = bearer_claims(req, now)? else {
         return err_json(401u16, "unauthorized", "invalid access token")
     }
-    let sub = blood_api_lib.common.json_escape(claims.sub)
-    let name = blood_api_lib.common.json_escape(claims.username)
-    blood_api_lib.common.json_response(200u16, "{\"sub\":\"$sub\",\"preferred_username\":\"$name\",\"name\":\"$name\"}")
+    let sub = blood_api_lib.json.json_escape(claims.sub)
+    let name = blood_api_lib.json.json_escape(claims.username)
+    blood_api_lib.json.json_response(200u16, "{\"sub\":\"$sub\",\"preferred_username\":\"$name\",\"name\":\"$name\"}")
 }
 

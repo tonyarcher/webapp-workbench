@@ -1,0 +1,163 @@
+namespace blood_api_lib.json
+
+pub fn json_escape(raw: str) -> str {
+    let b: [u8] = raw
+    let out = std.bytes.Bytes.new()
+    for i in 0..b.len() {
+        let x = b[i]
+        if x == 34u8 { out.push_str("\\\"") }
+        else if x == 92u8 { out.push_str("\\\\") }
+        else if x == 10u8 { out.push_str("\\n") }
+        else if x == 13u8 { out.push_str("\\r") }
+        else if x == 9u8 { out.push_str("\\t") }
+        else if x <= 31u8 {
+            let h = std.enc.hex_str_in([x], std.enc.Case.Lower)
+            out.push_str("\\u00")
+            out.push_str(h)
+        } else {
+            out.push_byte(x)
+        }
+    }
+    std.bytes.to_str(out.view_of()) ?? ""
+}
+
+pub fn error_json(message: str) -> str {
+    "{\"error\":\"${json_escape(message)}\"}"
+}
+
+pub fn json_response(status: u16, move body: str) -> http.Response {
+    http.Response.text(status, move body).with_content_type("application/json")
+}
+
+pub fn err(message: str) -> http.Response {
+    json_response(500u16, error_json(message))
+}
+
+pub fn err_status(status: u16, message: str) -> http.Response {
+    json_response(status, error_json(message))
+}
+
+pub fn json_string_field(src: str, key: str) -> str {
+    let needle = "\"$key\":\""
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return "" }
+    let start = at + needle.len()
+    let b: [u8] = src
+    let i = start
+    while i < b.len() {
+        if b[i] == 34u8 { return src[start..i].clone() }
+        i += 1u64
+    }
+    ""
+}
+
+pub fn json_i64_field(src: str, key: str) -> i64 {
+    let needle = "\"$key\":"
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return 0i64 }
+    let rest = src[at + needle.len()..src.len()].clone()
+    let end = try { rest.find(",")? } catch { std.NotFound { .. } => rest.len() }
+    try { std.num.parse_i64(rest[0u64..end].trim())? } catch { std.Malformed { .. } | std.Overflow { .. } => 0i64 }
+}
+
+pub fn json_f64_field(src: str, key: str) -> f64 {
+    let needle = "\"$key\":"
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return 1.0 }
+    let rest = src[at + needle.len()..src.len()].clone()
+    let end = rest.len()
+    for i in 0..rest.len() {
+        let c = rest.byte(i)
+        if c == 44u8 || c == 125u8 || c == 32u8 || c == 10u8 { end = i; break }
+    }
+    try { std.num.parse_f64(rest[0u64..end].trim())? } catch { _ => 1.0 }
+}
+
+pub fn json_bool_field(src: str, key: str) -> bool {
+    src.contains("\"$key\":true")
+}
+
+pub fn json_array_field(src: str, key: str) -> str {
+    let needle = "\"$key\":["
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return "" }
+    let start = at + needle.len()
+    let b: [u8] = src
+    let depth = 1u64
+    let i = start
+    while i < b.len() {
+        if depth == 0u64 { return src[start..i - 1u64].clone() }
+        if b[i] == 91u8 { depth += 1u64 }
+        else if b[i] == 93u8 { depth -= 1u64 }
+        i += 1u64
+    }
+    src[start..b.len()].clone()
+}
+
+pub fn json_objects(arr: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let b: [u8] = arr
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == 123u8 {
+            let start = i
+            let depth = 1u64
+            i += 1u64
+            while i < b.len() && depth > 0u64 {
+                if b[i] == 123u8 { depth += 1u64 }
+                else if b[i] == 125u8 { depth -= 1u64 }
+                i += 1u64
+            }
+            out.push(arr[start..i].clone())
+        } else {
+            i += 1u64
+        }
+    }
+    out
+}
+
+pub fn json_strings(arr: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let b: [u8] = arr
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == 34u8 {
+            let start = i + 1u64
+            let j = start
+            while j < b.len() {
+                if b[j] == 92u8 && j + 1u64 < b.len() { j += 2u64; continue }
+                if b[j] == 34u8 { break }
+                j += 1u64
+            }
+            if j < b.len() { out.push(arr[start..j].clone()); i = j + 1u64 } else { i = j }
+        } else {
+            i += 1u64
+        }
+    }
+    out
+}
+
+pub fn json_array_raw(items: Vec<str>) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_byte(91u8)
+    for i in 0..items.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        out.push_str(items[i])
+    }
+    out.push_byte(93u8)
+    std.bytes.to_str(out.view_of()) ?? "[]"
+}
+
+pub fn json_array_str(items: Vec<str>) -> str {
+    let quoted = Vec.new<str>()
+    for i in 0..items.len() { quoted.push("\"${json_escape(items[i])}\"") }
+    json_array_raw(quoted)
+}
+
+pub fn opt_str(raw: str) -> Option<str> {
+    if raw.is_empty() { .None } else { .Some(raw.clone()) }
+}
+
+pub fn opt_text(v: Option<str>) -> sql.Val {
+    match v { .Some(s) => sql.text(s), .None => sql.null() }
+}
+
+pub fn pg_opt_text(raw: str) -> pg.Param {
+    if raw.is_empty() { pg.Param.null() } else { pg.Param.text(raw) }
+}

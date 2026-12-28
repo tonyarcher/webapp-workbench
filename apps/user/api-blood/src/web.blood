@@ -48,7 +48,7 @@ pub const R_FEDIVERSE_CALLBACK: u32 = 27u32
 
 
 pub fn ok_json(move body: str) -> http.Response {
-    blood_api_lib.common.json_response(200u16, move body)
+    blood_api_lib.json.json_response(200u16, move body)
 }
 
 /// Set-Cookie line matching the Kotlin API's cookie policy.
@@ -79,7 +79,7 @@ pub fn needs_csrf(method: http.Method, path: str, bearer: bool) -> bool {
 pub fn csrf_ok(cookie: Option<str>, header: Option<str>) -> bool {
     match cookie {
         .Some(c) => match header {
-            .Some(h) => !c.is_empty() && !h.is_empty() && blood_api_lib.common.ct_eq_str(c, h),
+            .Some(h) => !c.is_empty() && !h.is_empty() && blood_api_lib.security.ct_eq_str(c, h),
             .None => false,
         },
         .None => false,

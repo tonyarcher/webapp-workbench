@@ -1,20 +1,20 @@
 namespace sloan_api_blood
 
-fn json(status: u16, move body: str) -> http.Response { blood_api_lib.common.json_response(status, move body) }
-fn err(status: u16, message: str) -> http.Response { blood_api_lib.common.err_status(status, message) }
-fn body_string(req: view http.Request) -> str { blood_api_lib.common.body_string(req) }
-fn now_secs() -> i64 needs { std.sys.Clock } { blood_api_lib.common.now_secs() }
-fn now_ms() -> i64 needs { std.sys.Clock } { blood_api_lib.common.now_ms() }
+fn json(status: u16, move body: str) -> http.Response { blood_api_lib.json.json_response(status, move body) }
+fn err(status: u16, message: str) -> http.Response { blood_api_lib.json.err_status(status, message) }
+fn body_string(req: view http.Request) -> str { blood_api_lib.request.body_string(req) }
+fn now_secs() -> i64 needs { std.sys.Clock } { blood_api_lib.time.now_secs() }
+fn now_ms() -> i64 needs { std.sys.Clock } { blood_api_lib.time.now_ms() }
 
 fn with_cors(move res: http.Response, req: view http.Request, s: view Settings, methods: str) -> http.Response {
     let out = res
-    let allow = blood_api_lib.common.allowed_origin(req.header("Origin").map({ move v => v.clone() }), req.header("Host").map({ move v => v.clone() }), s.cors_origins.view_of())
+    let allow = blood_api_lib.cors.allowed_origin(req.header("Origin").map({ move v => v.clone() }), req.header("Host").map({ move v => v.clone() }), s.cors_origins.view_of())
     if !allow.is_empty() {
         out = out.with_header("Access-Control-Allow-Origin", allow)
         out = out.with_header("Vary", "Origin")
         out = out.with_header("Access-Control-Allow-Methods", methods)
         out = out.with_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Api-Version, X-Request-ID")
-        out = out.with_header("Access-Control-Max-Age", blood_api_lib.common.CORS_MAX_AGE)
+        out = out.with_header("Access-Control-Max-Age", "3600")
     }
     out
 }
@@ -47,7 +47,7 @@ pub fn handle_config_get(req: view http.Request, s: view Settings) -> http.Respo
     let rows = try { store.get_config(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
     let out = std.bytes.Bytes.new(); out.push_str("{")
     let i = 0u64
-    while i < rows.len() { if i > 0u64 { out.push_str(",") }; out.push_str("\"${blood_api_lib.common.json_escape(rows[i].key)}\":\"${blood_api_lib.common.json_escape(rows[i].value)}\""); i += 1u64 }
+    while i < rows.len() { if i > 0u64 { out.push_str(",") }; out.push_str("\"${blood_api_lib.json.json_escape(rows[i].key)}\":\"${blood_api_lib.json.json_escape(rows[i].value)}\""); i += 1u64 }
     out.push_str("}")
     with_cors(json(200u16, std.bytes.to_str(out.view_of()) ?? "{}"), req, s, "GET, PUT, OPTIONS")
 }
@@ -56,16 +56,16 @@ pub fn handle_config_put(req: view http.Request, s: view Settings) -> http.Respo
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, PUT, OPTIONS") }
     let raw = body_string(req)
     // Persist only known keys when present.
-    let start_date = blood_api_lib.common.json_string_field(raw, "startDate")
+    let start_date = blood_api_lib.json.json_string_field(raw, "startDate")
     if !start_date.is_empty() {
         let _ = try { store.put_config(user.id.clone(), "startDate", start_date)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
     }
-    let currency = blood_api_lib.common.json_string_field(raw, "currency")
+    let currency = blood_api_lib.json.json_string_field(raw, "currency")
     if !currency.is_empty() {
         let _ = try { store.put_config(user.id.clone(), "currency", currency)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
     }
     if raw.contains("\"startingCashCents\"") {
-        let sc = blood_api_lib.common.json_i64_field(raw, "startingCashCents")
+        let sc = blood_api_lib.json.json_i64_field(raw, "startingCashCents")
         // Only persist when value is a positive integer; ignore unparseable/zero noise.
         if sc > 0i64 {
             let _ = try { store.put_config(user.id.clone(), "startingCashCents", std.text.show(sc))? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
@@ -75,14 +75,14 @@ pub fn handle_config_put(req: view http.Request, s: view Settings) -> http.Respo
 }
 
 fn trade_json(r: store.TradeRow) -> str {
-    "{\"id\":${std.text.show(r.id)},\"symbol\":\"${blood_api_lib.common.json_escape(r.symbol)}\",\"side\":\"${blood_api_lib.common.json_escape(r.side)}\",\"qty\":${std.text.show(r.qty)},\"price\":${std.text.show(r.price)},\"cashDeltaCents\":${std.text.show(r.cash_delta_cents)},\"mode\":\"${blood_api_lib.common.json_escape(r.mode)}\",\"executedAt\":${std.text.show(r.executed_at)},\"createdAt\":${std.text.show(r.created_at)}}"
+    "{\"id\":${std.text.show(r.id)},\"symbol\":\"${blood_api_lib.json.json_escape(r.symbol)}\",\"side\":\"${blood_api_lib.json.json_escape(r.side)}\",\"qty\":${std.text.show(r.qty)},\"price\":${std.text.show(r.price)},\"cashDeltaCents\":${std.text.show(r.cash_delta_cents)},\"mode\":\"${blood_api_lib.json.json_escape(r.mode)}\",\"executedAt\":${std.text.show(r.executed_at)},\"createdAt\":${std.text.show(r.created_at)}}"
 }
 fn order_json(r: store.OrderRow) -> str {
     let tid = match r.trade_id { Option.Some(v) => std.text.show(v), Option.None => "null" }
     let lp = match r.limit_price { Option.Some(v) => std.text.show(v), Option.None => "null" }
     let sp = match r.stop_price { Option.Some(v) => std.text.show(v), Option.None => "null" }
     let ex = match r.expires_at { Option.Some(v) => std.text.show(v), Option.None => "null" }
-    "{\"id\":${std.text.show(r.id)},\"symbol\":\"${blood_api_lib.common.json_escape(r.symbol)}\",\"side\":\"${blood_api_lib.common.json_escape(r.side)}\",\"qty\":${std.text.show(r.qty)},\"executeAt\":${std.text.show(r.execute_at)},\"status\":\"${blood_api_lib.common.json_escape(r.status)}\",\"createdAt\":${std.text.show(r.created_at)},\"tradeId\":$tid,\"orderType\":\"${blood_api_lib.common.json_escape(r.order_type)}\",\"tif\":\"${blood_api_lib.common.json_escape(r.tif)}\",\"limitPrice\":$lp,\"stopPrice\":$sp,\"expiresAt\":$ex,\"fillPriceSource\":\"${blood_api_lib.common.json_escape(r.fill_price_source)}\"}"
+    "{\"id\":${std.text.show(r.id)},\"symbol\":\"${blood_api_lib.json.json_escape(r.symbol)}\",\"side\":\"${blood_api_lib.json.json_escape(r.side)}\",\"qty\":${std.text.show(r.qty)},\"executeAt\":${std.text.show(r.execute_at)},\"status\":\"${blood_api_lib.json.json_escape(r.status)}\",\"createdAt\":${std.text.show(r.created_at)},\"tradeId\":$tid,\"orderType\":\"${blood_api_lib.json.json_escape(r.order_type)}\",\"tif\":\"${blood_api_lib.json.json_escape(r.tif)}\",\"limitPrice\":$lp,\"stopPrice\":$sp,\"expiresAt\":$ex,\"fillPriceSource\":\"${blood_api_lib.json.json_escape(r.fill_price_source)}\"}"
 }
 
 pub fn handle_trades_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
@@ -161,7 +161,7 @@ pub fn handle_holdings(req: view http.Request, s: view Settings) -> http.Respons
         if qtys[k] != 0i64 {
             let avg = if qtys[k] != 0i64 { costs[k] / qtys[k] } else { 0i64 }
             if !first { out.push_str(",") }
-            out.push_str("{\"symbol\":\"${blood_api_lib.common.json_escape(syms[k])}\",\"name\":\"${blood_api_lib.common.json_escape(syms[k])}\",\"qty\":${std.text.show(qtys[k])},\"avgCostCents\":${std.text.show(avg)},\"costBasisCents\":${std.text.show(costs[k])},\"currentPrice\":0,\"marketValueCents\":0,\"unrealizedPnlCents\":0,\"unrealizedPnlPct\":0}")
+            out.push_str("{\"symbol\":\"${blood_api_lib.json.json_escape(syms[k])}\",\"name\":\"${blood_api_lib.json.json_escape(syms[k])}\",\"qty\":${std.text.show(qtys[k])},\"avgCostCents\":${std.text.show(avg)},\"costBasisCents\":${std.text.show(costs[k])},\"currentPrice\":0,\"marketValueCents\":0,\"unrealizedPnlCents\":0,\"unrealizedPnlPct\":0}")
             first = false
         }
         k += 1u64
@@ -186,7 +186,7 @@ pub fn handle_portfolio(req: view http.Request, s: view Settings) -> http.Respon
     let c = cash_cents(trades, start)
     let total_gain = c - start
     let total_return = if start != 0i64 { ((total_gain.to_f64() / start.to_f64()) * 10000.0).to_i64().to_f64() / 100.0 } else { 0.0 }
-    let body = "{\"startingCashCents\":${std.text.show(start)},\"startDate\":\"${blood_api_lib.common.json_escape(start_date)}\",\"endDate\":\"${blood_api_lib.common.json_escape(start_date)}\",\"totalReturnPct\":${std.text.show(total_return)},\"points\":[],\"totalGainCents\":${std.text.show(total_gain)},\"cashCents\":${std.text.show(c)},\"equityCents\":${std.text.show(c)}}"
+    let body = "{\"startingCashCents\":${std.text.show(start)},\"startDate\":\"${blood_api_lib.json.json_escape(start_date)}\",\"endDate\":\"${blood_api_lib.json.json_escape(start_date)}\",\"totalReturnPct\":${std.text.show(total_return)},\"points\":[],\"totalGainCents\":${std.text.show(total_gain)},\"cashCents\":${std.text.show(c)},\"equityCents\":${std.text.show(c)}}"
     with_cors(json(200u16, body), req, s, "GET, OPTIONS")
 }
 
@@ -235,11 +235,11 @@ fn tick_due_orders(s: view Settings) -> () needs { sql.Db, std.sys.Net, std.sys.
     }
 }
 fn fetch_quote_price(base: str, symbol: str) -> Option<f64> needs { std.sys.Net, std.sys.Dns } {
-    let path = "/quote?symbol=${blood_api_lib.common.json_escape(symbol)}"
-    let body = match blood_api_lib.common.http_get_json_plain(base, path, "") { .Some(v) => v, .None => return Option.None<f64> }
-    let price = blood_api_lib.common.json_f64_field(body, "price")
+    let path = "/quote?symbol=${blood_api_lib.json.json_escape(symbol)}"
+    let body = match blood_api_lib.plain_http.http_get_json_plain(base, path, "") { .Some(v) => v, .None => return Option.None<f64> }
+    let price = blood_api_lib.json.json_f64_field(body, "price")
     if price > 0.0 { return Option.Some(price) }
-    let close = blood_api_lib.common.json_f64_field(body, "close")
+    let close = blood_api_lib.json.json_f64_field(body, "close")
     if close > 0.0 { return Option.Some(close) }
     Option.None<f64>
 }
@@ -247,9 +247,9 @@ fn fetch_quote_price(base: str, symbol: str) -> Option<f64> needs { std.sys.Net,
 pub fn handle_trade_post(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, POST, OPTIONS") }
     let raw = body_string(req)
-    let symbol = blood_api_lib.common.json_string_field(raw, "symbol").trim().upper()
-    let side = blood_api_lib.common.json_string_field(raw, "side").trim().lower()
-    let qty = blood_api_lib.common.json_i64_field(raw, "qty")
+    let symbol = blood_api_lib.json.json_string_field(raw, "symbol").trim().upper()
+    let side = blood_api_lib.json.json_string_field(raw, "side").trim().lower()
+    let qty = blood_api_lib.json.json_i64_field(raw, "qty")
     if symbol.is_empty() || qty <= 0i64 { return with_cors(err(400u16, "invalid trade"), req, s, "GET, POST, OPTIONS") }
     let ok_side = side == "buy" || side == "sell" || side == "short" || side == "cover"
     if !ok_side { return with_cors(err(400u16, "invalid side"), req, s, "GET, POST, OPTIONS") }
@@ -265,16 +265,16 @@ pub fn handle_trade_post(req: view http.Request, s: view Settings) -> http.Respo
 pub fn handle_order_post(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, POST, OPTIONS") }
     let raw = body_string(req)
-    let symbol = blood_api_lib.common.json_string_field(raw, "symbol").trim().upper()
-    let side = blood_api_lib.common.json_string_field(raw, "side").trim().lower()
-    let qty = blood_api_lib.common.json_i64_field(raw, "qty")
-    let execute_at = blood_api_lib.common.json_i64_field(raw, "executeAt")
-    let order_type = { let t = blood_api_lib.common.json_string_field(raw, "orderType"); if t.is_empty() { "market" } else { t } }
-    let tif = { let t = blood_api_lib.common.json_string_field(raw, "tif"); if t.is_empty() { "GTC" } else { t } }
-    let limit_price: Option<f64> = if raw.contains("limitPrice") { let v = blood_api_lib.common.json_f64_field(raw, "limitPrice"); if v > 0.0 { Option.Some(v) } else { Option.None } } else { Option.None }
-    let stop_price: Option<f64> = if raw.contains("stopPrice") { let v = blood_api_lib.common.json_f64_field(raw, "stopPrice"); if v > 0.0 { Option.Some(v) } else { Option.None } } else { Option.None }
-    let expires_at: Option<i64> = if raw.contains("expiresAt") { let v = blood_api_lib.common.json_i64_field(raw, "expiresAt"); if v > 0i64 { Option.Some(v) } else { Option.None } } else { Option.None }
-    let fill_src = { let f = blood_api_lib.common.json_string_field(raw, "fillPriceSource"); if f.is_empty() { "last" } else { f } }
+    let symbol = blood_api_lib.json.json_string_field(raw, "symbol").trim().upper()
+    let side = blood_api_lib.json.json_string_field(raw, "side").trim().lower()
+    let qty = blood_api_lib.json.json_i64_field(raw, "qty")
+    let execute_at = blood_api_lib.json.json_i64_field(raw, "executeAt")
+    let order_type = { let t = blood_api_lib.json.json_string_field(raw, "orderType"); if t.is_empty() { "market" } else { t } }
+    let tif = { let t = blood_api_lib.json.json_string_field(raw, "tif"); if t.is_empty() { "GTC" } else { t } }
+    let limit_price: Option<f64> = if raw.contains("limitPrice") { let v = blood_api_lib.json.json_f64_field(raw, "limitPrice"); if v > 0.0 { Option.Some(v) } else { Option.None } } else { Option.None }
+    let stop_price: Option<f64> = if raw.contains("stopPrice") { let v = blood_api_lib.json.json_f64_field(raw, "stopPrice"); if v > 0.0 { Option.Some(v) } else { Option.None } } else { Option.None }
+    let expires_at: Option<i64> = if raw.contains("expiresAt") { let v = blood_api_lib.json.json_i64_field(raw, "expiresAt"); if v > 0i64 { Option.Some(v) } else { Option.None } } else { Option.None }
+    let fill_src = { let f = blood_api_lib.json.json_string_field(raw, "fillPriceSource"); if f.is_empty() { "last" } else { f } }
     if symbol.is_empty() || qty <= 0i64 { return with_cors(err(400u16, "invalid order"), req, s, "GET, POST, OPTIONS") }
     let ok_side = side == "buy" || side == "sell" || side == "short" || side == "cover"
     if !ok_side { return with_cors(err(400u16, "invalid side"), req, s, "GET, POST, OPTIONS") }
@@ -296,8 +296,8 @@ pub fn handle_quote(req: view http.Request, s: view Settings) -> http.Response n
     if s.price_base_url.is_empty() { return with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS") }
     let raw = body_string(req)
     let _ = raw
-    let path = "/quote?symbol=${blood_api_lib.common.json_escape(blood_api_lib.common.query_param(std.bytes.to_str(req.rx.view_of()[req.head.target.off.to_u64() + req.head.path_len.to_u64() + 1u64..req.head.target.off.to_u64() + req.head.target.len.to_u64()]) ?? "", "symbol").upper())}"
-    match blood_api_lib.common.http_get_json_plain(s.price_base_url, path, "") {
+    let path = "/quote?symbol=${blood_api_lib.json.json_escape(blood_api_lib.request.query_param(std.bytes.to_str(req.rx.view_of()[req.head.target.off.to_u64() + req.head.path_len.to_u64() + 1u64..req.head.target.off.to_u64() + req.head.target.len.to_u64()]) ?? "", "symbol").upper())}"
+    match blood_api_lib.plain_http.http_get_json_plain(s.price_base_url, path, "") {
         .Some(body) => with_cors(json(200u16, body), req, s, "GET, OPTIONS")
         .None => with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS")
     }
@@ -309,7 +309,7 @@ fn proxy_get(req: view http.Request, s: view Settings, base: str, prefix: str) -
         std.bytes.to_str(req.rx.view_of()[target.off.to_u64() + req.head.path_len.to_u64()..target.off.to_u64() + target.len.to_u64()]) ?? ""
     } else { "" }
     let path = "$prefix$q"
-    match blood_api_lib.common.http_get_json_plain(base, path, "") {
+    match blood_api_lib.plain_http.http_get_json_plain(base, path, "") {
         .Some(body) => with_cors(json(200u16, body), req, s, "GET, OPTIONS")
         .None => with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS")
     }
@@ -327,7 +327,7 @@ pub fn handle_parse(req: view http.Request, s: view Settings) -> http.Response n
     let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "POST, OPTIONS") }
     if s.parse_base_url.is_empty() { return with_cors(err(503u16, "parse unavailable"), req, s, "POST, OPTIONS") }
     let raw = body_string(req)
-    match blood_api_lib.common.http_post_json_plain(s.parse_base_url, "/orders/parse", "", raw) {
+    match blood_api_lib.plain_http.http_post_json_plain(s.parse_base_url, "/orders/parse", "", raw) {
         .Some(body) => with_cors(json(200u16, body), req, s, "POST, OPTIONS")
         .None => with_cors(err(503u16, "parse unavailable"), req, s, "POST, OPTIONS")
     }

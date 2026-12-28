@@ -38,20 +38,20 @@ pub fn context_for(user_id: str) -> str needs { sql.Db } fails { sql.Error } {
     for i in 0..nodes.len() {
         if i > 0u64 { out.push_byte(44u8) }
         let n = nodes[i]
-        out.push_str("{\"kind\":\"${blood_api_lib.common.json_escape(n.kind)}\",\"key\":\"${blood_api_lib.common.json_escape(n.key)}\",\"label\":\"${blood_api_lib.common.json_escape(n.label)}\",\"weight\":${blood_api_lib.common.json_escape(std.text.show(n.weight))},\"origin\":\"${blood_api_lib.common.json_escape(n.origin)}\",\"enabled\":${n.enabled}}")
+        out.push_str("{\"kind\":\"${blood_api_lib.json.json_escape(n.kind)}\",\"key\":\"${blood_api_lib.json.json_escape(n.key)}\",\"label\":\"${blood_api_lib.json.json_escape(n.label)}\",\"weight\":${blood_api_lib.json.json_escape(std.text.show(n.weight))},\"origin\":\"${blood_api_lib.json.json_escape(n.origin)}\",\"enabled\":${n.enabled}}")
     }
     out.push_str("],\"mutedKeys\":[")
     for i in 0..mutes.len() {
         if i > 0u64 { out.push_byte(44u8) }
-        out.push_str("\"${blood_api_lib.common.json_escape(mutes[i].muted_key)}\"")
+        out.push_str("\"${blood_api_lib.json.json_escape(mutes[i].muted_key)}\"")
     }
     out.push_str("],\"sourceRefs\":[")
     for i in 0..refs.len() {
         if i > 0u64 { out.push_byte(44u8) }
         let r = refs[i]
-        out.push_str("{\"sourceKind\":\"${blood_api_lib.common.json_escape(r.source_kind)}\",\"sourceId\":\"${blood_api_lib.common.json_escape(r.source_id)}\",\"url\":")
+        out.push_str("{\"sourceKind\":\"${blood_api_lib.json.json_escape(r.source_kind)}\",\"sourceId\":\"${blood_api_lib.json.json_escape(r.source_id)}\",\"url\":")
         out.push_str(json_opt(r.url))
-        out.push_str(",\"title\":\"${blood_api_lib.common.json_escape(r.title)}\",\"publishedAt\":")
+        out.push_str(",\"title\":\"${blood_api_lib.json.json_escape(r.title)}\",\"publishedAt\":")
         out.push_str(json_opt(r.published_at))
         out.push_str(",\"score\":")
         out.push_str(json_opt_f64(r.score))
@@ -67,7 +67,7 @@ pub fn context_for(user_id: str) -> str needs { sql.Db } fails { sql.Error } {
 
 pub fn json_opt(v: Option<str>) -> str {
     match v {
-        .Some(s) => "\"${blood_api_lib.common.json_escape(s)}\"",
+        .Some(s) => "\"${blood_api_lib.json.json_escape(s)}\"",
         .None => "null",
     }
 }
@@ -85,19 +85,19 @@ pub fn json_opt_f64(v: Option<f64>) -> str {
 /// mid-operation failure never leaves a partially replaced context.
 pub fn replace_context(user_id: str, body: str, pg_cfg: pg.Config) -> str needs { sql.Db, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } fails { sql.Error, pg.Error, std.sys.IoError } {
     if body.len() > silo_api_blood.domain.MAX_SNAPSHOT_BYTES { return "interest context snapshot too large" }
-    let interests_arr = blood_api_lib.common.json_array_field(body, "interests")
-    let mutes_arr = blood_api_lib.common.json_array_field(body, "mutedKeys")
-    let refs_arr = blood_api_lib.common.json_array_field(body, "sourceRefs")
-    let interests = blood_api_lib.common.json_objects(interests_arr)
+    let interests_arr = blood_api_lib.json.json_array_field(body, "interests")
+    let mutes_arr = blood_api_lib.json.json_array_field(body, "mutedKeys")
+    let refs_arr = blood_api_lib.json.json_array_field(body, "sourceRefs")
+    let interests = blood_api_lib.json.json_objects(interests_arr)
     if interests.len() > silo_api_blood.domain.MAX_INTERESTS { return "too many interests" }
-    let mutes = blood_api_lib.common.json_strings(mutes_arr)
+    let mutes = blood_api_lib.json.json_strings(mutes_arr)
     if mutes.len() > silo_api_blood.domain.MAX_MUTED_KEYS { return "too many muted keys" }
-    let refs = blood_api_lib.common.json_objects(refs_arr)
+    let refs = blood_api_lib.json.json_objects(refs_arr)
     if refs.len() > silo_api_blood.domain.MAX_SOURCE_REFS { return "too many source refs" }
     for i in 0..interests.len() {
         let obj = interests[i]
-        let kind = blood_api_lib.common.json_string_field(obj, "kind").trim()
-        let key = blood_api_lib.common.json_string_field(obj, "key").trim()
+        let kind = blood_api_lib.json.json_string_field(obj, "kind").trim()
+        let key = blood_api_lib.json.json_string_field(obj, "key").trim()
         if kind.is_empty() || kind.len() > 32u64 { return "interest kind required" }
         if key.is_empty() || key.len() > 255u64 { return "interest key required" }
     }
@@ -107,8 +107,8 @@ pub fn replace_context(user_id: str, body: str, pg_cfg: pg.Config) -> str needs 
     }
     for i in 0..refs.len() {
         let obj = refs[i]
-        let sk = blood_api_lib.common.json_string_field(obj, "sourceKind").trim()
-        let sid = blood_api_lib.common.json_string_field(obj, "sourceId").trim()
+        let sk = blood_api_lib.json.json_string_field(obj, "sourceKind").trim()
+        let sid = blood_api_lib.json.json_string_field(obj, "sourceId").trim()
         if sk.is_empty() || sk.len() > 64u64 { return "source kind required" }
         if sid.is_empty() || sid.len() > 512u64 { return "source id required" }
     }
@@ -122,12 +122,12 @@ pub fn replace_context(user_id: str, body: str, pg_cfg: pg.Config) -> str needs 
         let _ = pg.Conn.exec(mut conn, "INSERT INTO interest_contexts (user_id, built_at, updated_at) VALUES ($1, now(), now()) ON CONFLICT (user_id) DO UPDATE SET built_at = now(), updated_at = now()", [pg.Param.text(user_id)], 0u64, .Auto)?
         for i in 0..interests.len() {
             let obj = interests[i]
-            let kind = blood_api_lib.common.json_string_field(obj, "kind").trim()
-            let key = blood_api_lib.common.json_string_field(obj, "key").trim()
-            let label = blood_api_lib.common.json_string_field(obj, "label")
-            let origin = blood_api_lib.common.json_string_field(obj, "origin")
-            let weight = blood_api_lib.common.json_f64_field(obj, "weight")
-            let enabled = if blood_api_lib.common.json_bool_field(obj, "enabled") { "true" } else { "false" }
+            let kind = blood_api_lib.json.json_string_field(obj, "kind").trim()
+            let key = blood_api_lib.json.json_string_field(obj, "key").trim()
+            let label = blood_api_lib.json.json_string_field(obj, "label")
+            let origin = blood_api_lib.json.json_string_field(obj, "origin")
+            let weight = blood_api_lib.json.json_f64_field(obj, "weight")
+            let enabled = if blood_api_lib.json.json_bool_field(obj, "enabled") { "true" } else { "false" }
             let _ = pg.Conn.exec(mut conn,
                 "INSERT INTO interest_nodes (user_id, kind, key, label, weight, origin, enabled) VALUES ($1, $2, $3, $4, $5, $6, $7)",
                 [pg.Param.text(user_id), pg.Param.text(kind), pg.Param.text(key), pg.Param.text(label), pg.Param.ext(pg.FLOAT8, false, .Some(std.bytes.of_str(std.text.show(weight)))), pg.Param.text(origin), pg.Param.ext(pg.BOOL, false, .Some(std.bytes.of_str(enabled)))],
@@ -139,15 +139,15 @@ pub fn replace_context(user_id: str, body: str, pg_cfg: pg.Config) -> str needs 
         }
         for i in 0..refs.len() {
             let obj = refs[i]
-            let sk = blood_api_lib.common.json_string_field(obj, "sourceKind").trim()
-            let sid = blood_api_lib.common.json_string_field(obj, "sourceId").trim()
-            let title = blood_api_lib.common.json_string_field(obj, "title")
-            let url = blood_api_lib.common.json_string_field(obj, "url")
-            let reason = blood_api_lib.common.json_string_field(obj, "reason")
-            let ikey = blood_api_lib.common.json_string_field(obj, "interestKey")
+            let sk = blood_api_lib.json.json_string_field(obj, "sourceKind").trim()
+            let sid = blood_api_lib.json.json_string_field(obj, "sourceId").trim()
+            let title = blood_api_lib.json.json_string_field(obj, "title")
+            let url = blood_api_lib.json.json_string_field(obj, "url")
+            let reason = blood_api_lib.json.json_string_field(obj, "reason")
+            let ikey = blood_api_lib.json.json_string_field(obj, "interestKey")
             let _ = pg.Conn.exec(mut conn,
                 "INSERT INTO source_refs (user_id, source_kind, source_id, url, title, reason, interest_key) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-                [pg.Param.text(user_id), pg.Param.text(sk), pg.Param.text(sid), blood_api_lib.common.pg_opt_text(url), pg.Param.text(title), blood_api_lib.common.pg_opt_text(reason), blood_api_lib.common.pg_opt_text(ikey)],
+                [pg.Param.text(user_id), pg.Param.text(sk), pg.Param.text(sid), blood_api_lib.json.pg_opt_text(url), pg.Param.text(title), blood_api_lib.json.pg_opt_text(reason), blood_api_lib.json.pg_opt_text(ikey)],
                 0u64, .Auto)?
         }
         true
@@ -185,7 +185,7 @@ pub fn aggregated() -> str needs { sql.Db } fails { sql.Error } {
     for i in 0..rows.len() {
         if i > 0u64 { out.push_byte(44u8) }
         let n = rows[i]
-        out.push_str("{\"kind\":\"${blood_api_lib.common.json_escape(n.kind)}\",\"key\":\"${blood_api_lib.common.json_escape(n.key)}\",\"label\":\"${blood_api_lib.common.json_escape(n.label)}\",\"weight\":${n.readers},\"origin\":\"aggregate\",\"enabled\":true}")
+        out.push_str("{\"kind\":\"${blood_api_lib.json.json_escape(n.kind)}\",\"key\":\"${blood_api_lib.json.json_escape(n.key)}\",\"label\":\"${blood_api_lib.json.json_escape(n.label)}\",\"weight\":${n.readers},\"origin\":\"aggregate\",\"enabled\":true}")
     }
     out.push_str("],\"mutedKeys\":[],\"sourceRefs\":[]}")
     std.bytes.to_str(out.view_of()) ?? "{}"

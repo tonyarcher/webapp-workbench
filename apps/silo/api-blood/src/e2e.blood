@@ -4,13 +4,13 @@ namespace silo_api_blood.e2e
 
 test "import parsing and validation" {
     let body = "{\"feeds\":[{\"id\":\"11111111-1111-1111-1111-111111111111\",\"xmlUrl\":\" HTTPS://Example.COM:443/feed/ \",\"title\":\"Example\"}],\"articles\":[{\"id\":\"a1\",\"feedId\":\"11111111-1111-1111-1111-111111111111\",\"title\":\"Story\"}]}"
-    let feeds = blood_api_lib.common.json_array_field(body, "feeds")
-    let articles = blood_api_lib.common.json_array_field(body, "articles")
+    let feeds = blood_api_lib.json.json_array_field(body, "feeds")
+    let articles = blood_api_lib.json.json_array_field(body, "articles")
     assert feeds.len() > 0u64
-    assert blood_api_lib.common.json_objects(feeds).len() == 1u64
-    assert blood_api_lib.common.json_objects(articles).len() == 1u64
-    let feed = blood_api_lib.common.json_objects(feeds)[0u64]
-    assert blood_api_lib.common.json_string_field(feed, "xmlUrl") == " HTTPS://Example.COM:443/feed/ "
+    assert blood_api_lib.json.json_objects(feeds).len() == 1u64
+    assert blood_api_lib.json.json_objects(articles).len() == 1u64
+    let feed = blood_api_lib.json.json_objects(feeds)[0u64]
+    assert blood_api_lib.json.json_string_field(feed, "xmlUrl") == " HTTPS://Example.COM:443/feed/ "
     assert silo_api_blood.domain.normalize_xml_url(" HTTPS://Example.COM:443/feed/ ") == "https://example.com/feed"
 }
 

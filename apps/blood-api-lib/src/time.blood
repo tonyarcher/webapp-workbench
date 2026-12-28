@@ -1,0 +1,9 @@
+namespace blood_api_lib.time
+
+pub fn now_secs() -> i64 needs { std.sys.Clock } {
+    std.time.wall_ns() / 1_000_000_000i64
+}
+
+pub fn now_ms() -> i64 needs { std.sys.Clock } { now_secs() * 1000i64 }
+
+

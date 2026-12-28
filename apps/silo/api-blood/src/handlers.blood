@@ -6,11 +6,11 @@ fn body_string(req: view http.Request) -> str {
 }
 
 fn feed_json(r: store.FeedRow) -> str {
-    "{\"id\":\"${blood_api_lib.common.json_escape(r.id)}\",\"xmlUrl\":\"${blood_api_lib.common.json_escape(r.xml_url)}\",\"siteUrl\":${interests.json_opt(r.site_url)},\"title\":\"${blood_api_lib.common.json_escape(r.title)}\",\"icon\":${interests.json_opt(r.icon)},\"addedAt\":null,\"sourceKind\":\"${blood_api_lib.common.json_escape(r.source_kind)}\",\"pageUrl\":${interests.json_opt(r.page_url)}}"
+    "{\"id\":\"${blood_api_lib.json.json_escape(r.id)}\",\"xmlUrl\":\"${blood_api_lib.json.json_escape(r.xml_url)}\",\"siteUrl\":${interests.json_opt(r.site_url)},\"title\":\"${blood_api_lib.json.json_escape(r.title)}\",\"icon\":${interests.json_opt(r.icon)},\"addedAt\":null,\"sourceKind\":\"${blood_api_lib.json.json_escape(r.source_kind)}\",\"pageUrl\":${interests.json_opt(r.page_url)}}"
 }
 
 fn article_json(r: store.ArticleRow) -> str {
-    "{\"id\":\"${blood_api_lib.common.json_escape(r.id)}\",\"feedId\":\"${blood_api_lib.common.json_escape(r.feed_id)}\",\"title\":\"${blood_api_lib.common.json_escape(r.title)}\",\"link\":${interests.json_opt(r.link)},\"domain\":${interests.json_opt(r.domain)},\"author\":${interests.json_opt(r.author)},\"summary\":${interests.json_opt(r.summary)},\"excerpt\":${interests.json_opt(r.excerpt)},\"image\":${interests.json_opt(r.image)},\"canonicalUrl\":${interests.json_opt(r.canonical_url)},\"sourceUrl\":${interests.json_opt(r.source_url)},\"publishedAt\":\"${blood_api_lib.common.json_escape(r.published_at)}\",\"fetchedAt\":\"${blood_api_lib.common.json_escape(r.fetched_at)}\"}"
+    "{\"id\":\"${blood_api_lib.json.json_escape(r.id)}\",\"feedId\":\"${blood_api_lib.json.json_escape(r.feed_id)}\",\"title\":\"${blood_api_lib.json.json_escape(r.title)}\",\"link\":${interests.json_opt(r.link)},\"domain\":${interests.json_opt(r.domain)},\"author\":${interests.json_opt(r.author)},\"summary\":${interests.json_opt(r.summary)},\"excerpt\":${interests.json_opt(r.excerpt)},\"image\":${interests.json_opt(r.image)},\"canonicalUrl\":${interests.json_opt(r.canonical_url)},\"sourceUrl\":${interests.json_opt(r.source_url)},\"publishedAt\":\"${blood_api_lib.json.json_escape(r.published_at)}\",\"fetchedAt\":\"${blood_api_lib.json.json_escape(r.fetched_at)}\"}"
 }
 
 
@@ -26,10 +26,10 @@ pub struct ScoredPick {
 fn require_token(settings: Settings, req: http.Request, read_allowed: bool) -> Option<http.Response> {
     let presented = req.header("X-Silo-Token")
     if settings.silo_token.len() == 0u64 && (!read_allowed || settings.silo_read_token.len() == 0u64) {
-        return .Some(blood_api_lib.common.err_status(503u16, "silo token not configured"))
+        return .Some(blood_api_lib.json.err_status(503u16, "silo token not configured"))
     }
     let write_ok = domain.token_allowed(presented, settings.silo_token.view_of())
     let read_ok = read_allowed && domain.token_allowed(presented, settings.silo_read_token.view_of())
-    if !write_ok && !read_ok { .Some(blood_api_lib.common.err_status(401u16, "unauthorized")) } else { .None }
+    if !write_ok && !read_ok { .Some(blood_api_lib.json.err_status(401u16, "unauthorized")) } else { .None }
 }
 

@@ -12,7 +12,7 @@ pub const R_SETTINGS_PUT: u32 = 7u32
 pub const R_WIRE_RANK: u32 = 8u32
 pub const R_WIRE_SIGNALS: u32 = 9u32
 
-layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
+layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/healthz", R_HEALTHZ)?
         b.add(.Get, "/readyz", R_READYZ)?
@@ -37,40 +37,40 @@ layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio,
         let settings = AppConfig.settings()
         let path = std.bytes.to_str(req.rx.view_of()[req.head.target.off.to_u64()..req.head.target.off.to_u64() + req.head.path_len.to_u64()]) ?? ""
         let started = std.sys.Clock.now()
-        let rid = try { blood_api_lib.common.request_id(req.header("X-Request-ID"), req.header("traceparent"))? } catch { _ => "unknown" }
-        let origin = blood_api_lib.common.allowed_origin(req.header("Origin"), req.header("Host"), settings.cors_origins.view_of())
-        let cors = blood_api_lib.common.cors_headers(origin, "GET, POST, PUT, DELETE, OPTIONS", "Authorization, Content-Type, X-Api-Version, X-Request-ID")
+        let rid = try { blood_api_lib.request.request_id(req.header("X-Request-ID"), req.header("traceparent"))? } catch { _ => "unknown" }
+        let origin = blood_api_lib.cors.allowed_origin(req.header("Origin"), req.header("Host"), settings.cors_origins.view_of())
+        let cors = blood_api_lib.cors.cors_headers(origin, "GET, POST, PUT, DELETE, OPTIONS", "Authorization, Content-Type, X-Api-Version, X-Request-ID")
         let answer = if req.head.method == .Options {
-            blood_api_lib.common.apply_cors(http.Response.status(204u16), cors)
+            blood_api_lib.cors.apply_cors(http.Response.status(204u16), cors)
         } else {
-            let inner = try { dispatch(settings, mut req, path)? } catch { _ => blood_api_lib.common.err("internal error") }
-            blood_api_lib.common.apply_cors(inner, cors)
+            let inner = try { dispatch(settings, mut req, path)? } catch { _ => blood_api_lib.json.err("internal error") }
+            blood_api_lib.cors.apply_cors(inner, cors)
         }
-        let _ = try { blood_api_lib.common.emit_log(settings.service, settings.log_level, if answer.status >= 500u16 { "error" } else { "info" }, "request", blood_api_lib.common.request_extra(std.text.show(req.head.method), path, answer.status, 0u64, rid))? } catch { _ => () }
+        let _ = try { blood_api_lib.log.emit_log(settings.service, settings.log_level, if answer.status >= 500u16 { "error" } else { "info" }, "request", blood_api_lib.request.request_extra(std.text.show(req.head.method), path, answer.status, 0u64, rid))? } catch { _ => () }
         answer.with_header("X-Request-ID", rid)
     }
 }
 
-fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Response needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
+fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Response needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
     if http.unmatched_response(req) is .Some(answer) { return answer }
     if needs_version(path) && req.header("X-Api-Version") != .Some("1") {
-        return blood_api_lib.common.err_status(404u16, "not found")
+        return blood_api_lib.json.err_status(404u16, "not found")
     }
-    try { route(settings, mut req, path)? } catch { _ => blood_api_lib.common.err("internal error") }
+    try { route(settings, mut req, path)? } catch { _ => blood_api_lib.json.err("internal error") }
 }
 
 fn route(settings: Settings, mut req: http.Request, _path: str) -> http.Response
-    needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
+    needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
     match req.route_id {
-        R_HEALTHZ => blood_api_lib.common.json_response(200u16, "{\"ok\":true}"),
-        R_READYZ => if blood_api_lib.db.ready() { blood_api_lib.common.json_response(200u16, "{\"ok\":true}") } else { blood_api_lib.common.json_response(503u16, "{\"ok\":false}") },
-        R_ROOT => blood_api_lib.common.json_response(200u16, "{\"service\":\"${blood_api_lib.common.json_escape(settings.service)}\"}"),
+        R_HEALTHZ => blood_api_lib.json.json_response(200u16, "{\"ok\":true}"),
+        R_READYZ => if blood_api_lib.db.ready() { blood_api_lib.json.json_response(200u16, "{\"ok\":true}") } else { blood_api_lib.json.json_response(503u16, "{\"ok\":false}") },
+        R_ROOT => blood_api_lib.json.json_response(200u16, "{\"service\":\"${blood_api_lib.json.json_escape(settings.service)}\"}"),
         R_CAPABILITIES => handle_capabilities(req, settings),
         R_ME => handle_me(req, settings),
         R_SETTINGS_GET => handle_settings_get(req, settings),
         R_SETTINGS_PUT => handle_settings_put(req, settings),
         R_WIRE_RANK => handle_wire_rank(req, settings),
         R_WIRE_SIGNALS => handle_wire_signals(req, settings),
-        _ => blood_api_lib.common.err_status(404u16, "not found")
+        _ => blood_api_lib.json.err_status(404u16, "not found")
     }
 }

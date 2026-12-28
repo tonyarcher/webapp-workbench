@@ -1,0 +1,63 @@
+namespace blood_api_lib.request
+
+pub fn safe_request_id(raw: str) -> Option<str> {
+    if raw.is_empty() || raw.len() > 128u64 { return .None }
+    let b: [u8] = raw
+    for i in 0..b.len() {
+        if b[i] <= 32u8 || b[i] >= 127u8 { return .None }
+    }
+    .Some(raw.clone())
+}
+
+pub fn request_id(header: Option<str>, traceparent: Option<str>) -> str needs { std.sys.Random } fails { std.os.Errno } {
+    match header {
+        .Some(v) => match safe_request_id(v.trim()) {
+            .Some(ok) => ok,
+            .None => request_id_from_traceparent(traceparent)?,
+        },
+        .None => request_id_from_traceparent(traceparent)?,
+    }
+}
+
+priv fn request_id_from_traceparent(traceparent: Option<str>) -> str needs { std.sys.Random } fails { std.os.Errno } {
+    match traceparent {
+        .Some(tp) if tp.len() >= 55u64 && tp.starts_with("00-") => match safe_request_id(tp[3u64..35u64].clone()) {
+            .Some(ok) => ok,
+            .None => blood_api_lib.security.new_uuid()?,
+        },
+        _ => blood_api_lib.security.new_uuid()?,
+    }
+}
+
+pub fn request_extra(method: str, path: str, status: u16, duration_ms: u64, request_id: str) -> str {
+    ",\"method\":\"${blood_api_lib.json.json_escape(method)}\",\"path\":\"${blood_api_lib.json.json_escape(path)}\",\"status\":$status,\"duration_ms\":$duration_ms,\"request_id\":\"${blood_api_lib.json.json_escape(request_id)}\""
+}
+
+pub fn body_string(req: view http.Request) -> str {
+    let span = req.body_span
+    std.bytes.to_str(req.rx.view_of()[span.off..span.off + span.len]) ?? ""
+}
+
+pub fn query_param(query: str, name: str) -> str {
+    let needle = "$name="
+    for pair in query.split("&") {
+        if pair.starts_with(needle) { return percent_decode(pair[needle.len()..pair.len()].clone()) }
+    }
+    ""
+}
+
+pub fn percent_decode(raw: str) -> str {
+    let b: [u8] = raw
+    let out = std.bytes.Bytes.new()
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == 37u8 && i + 2u64 < b.len() {
+            let hex = raw[i + 1u64..i + 3u64]
+            let byte = try { std.enc.hex_decode_vec(hex)? } catch { _ => Vec.new<u8>() }
+            if byte.len() == 1u64 { out.push_byte(byte[0u64]); i = i + 3u64; continue }
+        }
+        if b[i] == 43u8 { out.push_byte(32u8) } else { out.push_byte(b[i]) }
+        i += 1u64
+    }
+    std.bytes.to_str(out.view_of()) ?? raw
+}

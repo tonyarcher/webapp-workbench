@@ -1,23 +1,23 @@
 namespace eightball_api_blood
 
-fn json_response(status: u16, move body: str) -> http.Response { blood_api_lib.common.json_response(status, move body) }
-fn err(status: u16, message: str) -> http.Response { blood_api_lib.common.err_status(status, message) }
+fn json_response(status: u16, move body: str) -> http.Response { blood_api_lib.json.json_response(status, move body) }
+fn err(status: u16, message: str) -> http.Response { blood_api_lib.json.err_status(status, message) }
 
 fn with_cors(move res: http.Response, req: view http.Request, s: view Settings, methods: str) -> http.Response {
     let out = res
-    let allow = blood_api_lib.common.allowed_origin(req.header("Origin").map({ move v => v.clone() }), req.header("Host").map({ move v => v.clone() }), s.cors_origins.view_of())
+    let allow = blood_api_lib.cors.allowed_origin(req.header("Origin").map({ move v => v.clone() }), req.header("Host").map({ move v => v.clone() }), s.cors_origins.view_of())
     if !allow.is_empty() {
         out = out.with_header("Access-Control-Allow-Origin", allow)
         out = out.with_header("Vary", "Origin")
         out = out.with_header("Access-Control-Allow-Methods", methods)
         out = out.with_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Api-Version, X-Request-ID")
-        out = out.with_header("Access-Control-Max-Age", blood_api_lib.common.CORS_MAX_AGE)
+        out = out.with_header("Access-Control-Max-Age", "3600")
     }
     out
 }
 
-fn rid(req: view http.Request) -> str { blood_api_lib.common.safe_request_id(req.header("X-Request-ID") ?? "") ?? "" }
-fn now_secs() -> i64 needs { std.sys.Clock } { blood_api_lib.common.now_secs() }
+fn rid(req: view http.Request) -> str { blood_api_lib.request.safe_request_id(req.header("X-Request-ID") ?? "") ?? "" }
+fn now_secs() -> i64 needs { std.sys.Clock } { blood_api_lib.time.now_secs() }
 
 fn require_user(req: view http.Request, s: view Settings) -> std.Result<(str, str), http.Response> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random } {
     blood_api_lib.jwt.require_bearer_identity(req.header("Authorization").map({ move v => v.clone() }), s.jwks_uri, s.issuer, s.audience, "", now_secs())
@@ -42,7 +42,7 @@ pub fn handle_readyz(req: view http.Request, s: view Settings) -> http.Response 
 }
 
 pub fn handle_root(req: view http.Request, s: view Settings) -> http.Response {
-    with_cors(json_response(200u16, "{\"service\":\"${blood_api_lib.common.json_escape(s.service)}\"}"), req, s, "GET, OPTIONS")
+    with_cors(json_response(200u16, "{\"service\":\"${blood_api_lib.json.json_escape(s.service)}\"}"), req, s, "GET, OPTIONS")
 }
 
 pub fn handle_capabilities(req: view http.Request, s: view Settings) -> http.Response {
@@ -57,8 +57,8 @@ pub fn handle_capabilities(req: view http.Request, s: view Settings) -> http.Res
 pub fn handle_me(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db, std.sys.Stdio } {
     let (sub, username) = match require_user(req, s) { .Ok(v) => v, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
     let user = match ensure_identity(sub, username) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
-    let name_json = match user.username { .Some(n) => "\"${blood_api_lib.common.json_escape(n)}\"", .None => "null" }
-    with_cors(json_response(200u16, "{\"id\":\"${blood_api_lib.common.json_escape(user.id)}\",\"username\":$name_json}"), req, s, "GET, OPTIONS")
+    let name_json = match user.username { .Some(n) => "\"${blood_api_lib.json.json_escape(n)}\"", .None => "null" }
+    with_cors(json_response(200u16, "{\"id\":\"${blood_api_lib.json.json_escape(user.id)}\",\"username\":$name_json}"), req, s, "GET, OPTIONS")
 }
 
 pub fn handle_settings_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db, std.sys.Stdio } {
@@ -66,7 +66,7 @@ pub fn handle_settings_get(req: view http.Request, s: view Settings) -> http.Res
     let user = match ensure_identity(sub, username) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, PUT, OPTIONS") }
     let row = try { store.get_settings(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
     let body = match row {
-        .Some(r) => "{\"settings\":${r.settings_json},\"updatedAt\":\"${blood_api_lib.common.json_escape(r.updated_at)}\"}"
+        .Some(r) => "{\"settings\":${r.settings_json},\"updatedAt\":\"${blood_api_lib.json.json_escape(r.updated_at)}\"}"
         .None => "{\"settings\":null,\"updatedAt\":null}"
     }
     with_cors(json_response(200u16, body), req, s, "GET, PUT, OPTIONS")
@@ -80,10 +80,10 @@ pub fn handle_settings_put(req: view http.Request, s: view Settings) -> http.Res
     let .Some(json) = obj else { return with_cors(err(400u16, "settings must be a JSON object"), req, s, "GET, PUT, OPTIONS") }
     let saved = try { store.put_settings(user.id, json)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
     let .Some(r) = saved else { return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
-    with_cors(json_response(200u16, "{\"settings\":${r.settings_json},\"updatedAt\":\"${blood_api_lib.common.json_escape(r.updated_at)}\"}"), req, s, "GET, PUT, OPTIONS")
+    with_cors(json_response(200u16, "{\"settings\":${r.settings_json},\"updatedAt\":\"${blood_api_lib.json.json_escape(r.updated_at)}\"}"), req, s, "GET, PUT, OPTIONS")
 }
 
-fn body_string(req: view http.Request) -> str { blood_api_lib.common.body_string(req) }
+fn body_string(req: view http.Request) -> str { blood_api_lib.request.body_string(req) }
 
 fn extract_settings_object(raw: str) -> Option<str> {
     let needle = "\"settings\""

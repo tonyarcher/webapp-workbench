@@ -167,7 +167,7 @@ pub fn origin_of(url: str) -> Option<str> {
 }
 
 pub fn is_loopback(origin: str) -> bool {
-    let h = blood_api_lib.common.host_of(origin)
+    let h = blood_api_lib.cors.host_of(origin)
     h == "localhost" || h == "127.0.0.1" || h == "::1" || h == "[::1]"
 }
 

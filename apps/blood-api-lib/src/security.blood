@@ -1,0 +1,31 @@
+namespace blood_api_lib.security
+
+pub fn new_uuid() -> str needs { std.sys.Random } fails { std.os.Errno } {
+    let bs = std.sys.Random.bytes(16u64)?
+    let h = std.enc.hex_str(bs.view_of())
+    "${h[0u64..8u64]}-${h[8u64..12u64]}-${h[12u64..16u64]}-${h[16u64..20u64]}-${h[20u64..32u64]}"
+}
+
+pub fn new_token() -> str needs { std.sys.Random } fails { std.os.Errno } {
+    let bs = std.sys.Random.bytes(32u64)?
+    std.enc.base64_str(bs.view_of(), std.enc.Base64.UrlNoPad)
+}
+
+pub fn sha256_hex(value: str) -> str {
+    std.enc.hex_32(std.crypto.sha256(value))
+}
+
+pub fn ct_eq_str(a: str, b: str) -> bool {
+    std.crypto.ct_eq(a, b)
+}
+
+pub fn token_allowed(presented: Option<str>, configured: [str]) -> bool {
+    let .Some(tok) = presented else { return false }
+    if tok.is_empty() { return false }
+    let pb: [u8] = tok
+    for i in 0..configured.len() {
+        let cb: [u8] = configured[i]
+        if std.crypto.ct_eq(pb, cb) && pb.len == cb.len { return true }
+    }
+    false
+}

@@ -110,7 +110,7 @@ pub fn record_rate_hit(key: str, now_secs: i64, window_secs: i64, limit: i64, re
         [sql.text(key), sql.int(now_secs), sql.int(window_secs)],
     )?
     if hits > limit {
-        .Some(blood_api_lib.common.json_response(429u16, blood_api_lib.common.error_json("rate limited"))
+        .Some(blood_api_lib.json.json_response(429u16, blood_api_lib.json.error_json("rate limited"))
             .with_added_header("Retry-After", retry_after))
     } else {
         .None

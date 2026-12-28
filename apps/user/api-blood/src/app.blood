@@ -72,15 +72,15 @@ layer Api.App: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.sys
         let settings = AppConfig.state().settings
         let path = std.bytes.to_str(req.rx.view_of()[req.head.target.off..req.head.target.off + req.head.path_len]) ?? ""
         let started = std.sys.Clock.now()
-        let rid = try { blood_api_lib.common.request_id(req.header("X-Request-ID"), req.header("traceparent"))? } catch { _ => "unknown" }
-        let cors_origin = blood_api_lib.common.allowed_origin(req.header("Origin"), req.header("Host"), settings.origins.view_of())
-        let cors = blood_api_lib.common.cors_headers(cors_origin, "GET, POST, PUT, DELETE, OPTIONS", "Authorization, Content-Type, X-Api-Version, X-CSRF-Token, X-Request-ID")
+        let rid = try { blood_api_lib.request.request_id(req.header("X-Request-ID"), req.header("traceparent"))? } catch { _ => "unknown" }
+        let cors_origin = blood_api_lib.cors.allowed_origin(req.header("Origin"), req.header("Host"), settings.origins.view_of())
+        let cors = blood_api_lib.cors.cors_headers(cors_origin, "GET, POST, PUT, DELETE, OPTIONS", "Authorization, Content-Type, X-Api-Version, X-CSRF-Token, X-Request-ID")
         if req.head.method == .Options {
-            return blood_api_lib.common.apply_cors(http.Response.status(204u16), cors)
+            return blood_api_lib.cors.apply_cors(http.Response.status(204u16), cors)
         }
         let answer = try { dispatch(settings, mut req, path)? } catch { _ => err_json(500u16, "internal", "database error") }
-        let answer = blood_api_lib.common.apply_cors(answer, cors)
-        let _ = try { blood_api_lib.common.emit_log(settings.service, settings.log_level, level_for(answer.status, path), "request", blood_api_lib.common.request_extra(std.text.show(req.head.method), path, answer.status, (std.sys.Clock.now() - started) / 1_000_000u64, rid))? } catch { _ => () }
+        let answer = blood_api_lib.cors.apply_cors(answer, cors)
+        let _ = try { blood_api_lib.log.emit_log(settings.service, settings.log_level, level_for(answer.status, path), "request", blood_api_lib.request.request_extra(std.text.show(req.head.method), path, answer.status, (std.sys.Clock.now() - started) / 1_000_000u64, rid))? } catch { _ => () }
         answer.with_header("X-Request-ID", rid)
     }
 }
@@ -114,7 +114,7 @@ fn dispatch(settings: core.Settings, mut req: http.Request, path: str) -> http.R
 
 fn rate_ok(settings: core.Settings, key: str, mut req: http.Request) -> Option<http.Response> needs { std.sys.Clock, sql.Db } fails { sql.Error } {
     let ip = domain.client_ip(req.header("X-Real-IP"), "127.0.0.1")
-    try { blood_api_lib.db.record_rate_hit("$key:$ip", blood_api_lib.common.now_secs(), 600i64, 30i64, "60")? } catch { _ => .Some(blood_api_lib.common.err("internal error")) }
+    try { blood_api_lib.db.record_rate_hit("$key:$ip", blood_api_lib.time.now_secs(), 600i64, 30i64, "60")? } catch { _ => .Some(blood_api_lib.json.err("internal error")) }
 }
 
 fn route(settings: core.Settings, mut req: http.Request, path: str) -> http.Response
@@ -122,12 +122,12 @@ fn route(settings: core.Settings, mut req: http.Request, path: str) -> http.Resp
     let state = AppConfig.state()
     let now = now_secs()
     match req.route_id {
-        web.R_ROOT => blood_api_lib.common.json_response(200u16, "{\"service\":\"user-api\"}"),
-        web.R_HEALTHZ => blood_api_lib.common.json_response(200u16, "{\"ok\":true}"),
-        web.R_READYZ => if blood_api_lib.db.ready() { blood_api_lib.common.json_response(200u16, "{\"ok\":true}") } else { blood_api_lib.common.json_response(503u16, "{\"ok\":false}") },
+        web.R_ROOT => blood_api_lib.json.json_response(200u16, "{\"service\":\"user-api\"}"),
+        web.R_HEALTHZ => blood_api_lib.json.json_response(200u16, "{\"ok\":true}"),
+        web.R_READYZ => if blood_api_lib.db.ready() { blood_api_lib.json.json_response(200u16, "{\"ok\":true}") } else { blood_api_lib.json.json_response(503u16, "{\"ok\":false}") },
         web.R_CSRF => {
-            let token = blood_api_lib.common.new_token()?
-            blood_api_lib.common.json_response(200u16, "{\"csrf\":\"$token\"}")
+            let token = blood_api_lib.security.new_token()?
+            blood_api_lib.json.json_response(200u16, "{\"csrf\":\"$token\"}")
                 .with_added_header("Set-Cookie", web.csrf_cookie(token, settings.cookie_secure))
         },
         web.R_ME => match session_user(req, now)? {

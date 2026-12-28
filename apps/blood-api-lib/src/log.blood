@@ -1,0 +1,33 @@
+namespace blood_api_lib.log
+
+pub fn parse_log_level(raw: str) -> str {
+    let s = raw.trim().lower()
+    if s == "debug" || s == "info" || s == "warn" || s == "error" { s } else { "info" }
+}
+
+pub fn level_rank(level: str) -> u64 {
+    match level {
+        "debug" => 10u64,
+        "info" => 20u64,
+        "warn" => 30u64,
+        "error" => 40u64,
+        _ => 20u64,
+    }
+}
+
+pub fn emit_log(
+    service: str,
+    min_level: str,
+    level: str,
+    msg: str,
+    extra: str,
+) needs { std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    if level_rank(level) < level_rank(min_level) { return }
+    let now_ms = std.sys.Clock.now() / 1_000_000u64
+    let line = "{\"ts\":$now_ms,\"level\":\"$level\",\"msg\":\"${blood_api_lib.json.json_escape(msg)}\",\"service\":\"${blood_api_lib.json.json_escape(service)}\"$extra}"
+    if level == "warn" || level == "error" {
+        std.sys.Stdio.eprintln(line)
+    } else {
+        std.sys.Stdio.write_out("$line\n")?
+    }
+}

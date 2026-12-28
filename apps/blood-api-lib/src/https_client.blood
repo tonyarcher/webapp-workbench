@@ -1,0 +1,28 @@
+namespace blood_api_lib.https_client
+
+/// HTTPS/HTTP POST JSON using Blood's http client. Returns body on 200.
+pub fn https_post_json(url: str, bearer: str, body: str) -> Option<str> needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.sys.Dns, std.tasks.Tasks } {
+    let req0 = http.ClientRequest.post(url).with_json_body(body)
+    let req1 = if bearer.is_empty() { req0 } else { try { req0.with_bearer(bearer)? } catch { _ => return Option.None<str> } }
+    let resp = try {
+        provide { http.DnsLookup, http.Client.Live, http.Call.FromClient } {
+            http.Call.execute(req1)?
+        }
+    } catch { _ => return Option.None<str> }
+    if !resp.is_ok() { return Option.None<str> }
+    let text = try { resp.text()? } catch { _ => return Option.None<str> }
+    Option.Some(text)
+}
+
+/// HTTPS/HTTP GET using Blood's http client. Returns body on 200.
+pub fn https_get_json(url: str) -> Option<str> needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.sys.Dns, std.tasks.Tasks } {
+    let req = http.ClientRequest.get(url)
+    let resp = try {
+        provide { http.DnsLookup, http.Client.Live, http.Call.FromClient } {
+            http.Call.execute(req)?
+        }
+    } catch { _ => return Option.None<str> }
+    if !resp.is_ok() { return Option.None<str> }
+    let text = try { resp.text()? } catch { _ => return Option.None<str> }
+    Option.Some(text)
+}

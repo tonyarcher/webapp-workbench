@@ -64,23 +64,23 @@ pub fn json_i64_field(src: str, key: str) -> Option<i64> {
 /// Escapes backslash, double quote, and all control bytes <= 0x1f.
 pub fn access_token(state: SettingsState, user_id: str, username: str, client_id: str, nonce: str, now_secs: i64) -> str {
     let exp = now_secs + domain.ACCESS_TTL_SEC
-    let safe_nonce = blood_api_lib.common.json_escape(nonce)
+    let safe_nonce = blood_api_lib.json.json_escape(nonce)
     let n = if nonce.is_empty() { "" } else { ",\"nonce\":\"$safe_nonce\"" }
-    let iss = blood_api_lib.common.json_escape(state.settings.issuer)
-    let sub = blood_api_lib.common.json_escape(user_id)
-    let aud = blood_api_lib.common.json_escape(client_id)
-    let name = blood_api_lib.common.json_escape(username)
+    let iss = blood_api_lib.json.json_escape(state.settings.issuer)
+    let sub = blood_api_lib.json.json_escape(user_id)
+    let aud = blood_api_lib.json.json_escape(client_id)
+    let name = blood_api_lib.json.json_escape(username)
     let payload = "{\"iss\":\"$iss\",\"sub\":\"$sub\",\"aud\":\"$aud\",\"iat\":$now_secs,\"exp\":$exp,\"preferred_username\":\"$name\",\"name\":\"$name\"$n}"
     blood_crypto.jws.sign_es256(state.signing_kid, state.signing_key_hex, payload)
 }
 
 pub fn mcp_token(state: SettingsState, user_id: str, username: str, client_id: str, writes: bool, now_secs: i64) -> str {
     let exp = now_secs + domain.ACCESS_TTL_SEC
-    let iss = blood_api_lib.common.json_escape(state.settings.issuer)
-    let sub = blood_api_lib.common.json_escape(user_id)
-    let aud = blood_api_lib.common.json_escape(state.settings.mcp_audience)
-    let name = blood_api_lib.common.json_escape(username)
-    let cid = blood_api_lib.common.json_escape(client_id)
+    let iss = blood_api_lib.json.json_escape(state.settings.issuer)
+    let sub = blood_api_lib.json.json_escape(user_id)
+    let aud = blood_api_lib.json.json_escape(state.settings.mcp_audience)
+    let name = blood_api_lib.json.json_escape(username)
+    let cid = blood_api_lib.json.json_escape(client_id)
     let payload = "{\"iss\":\"$iss\",\"sub\":\"$sub\",\"aud\":\"$aud\",\"iat\":$now_secs,\"exp\":$exp,\"preferred_username\":\"$name\",\"mcp_client_id\":\"$cid\",\"mcp_writes\":$writes}"
     blood_crypto.jws.sign_es256(state.signing_kid, state.signing_key_hex, payload)
 }
@@ -102,10 +102,10 @@ pub fn confidential_client(settings: core.Settings, client_id: str) -> bool {
 }
 
 pub fn client_secret_ok(settings: core.Settings, client_id: str, secret: str) -> bool {
-    let digest = blood_api_lib.common.sha256_hex(secret)
+    let digest = blood_api_lib.security.sha256_hex(secret)
     let expected = "$client_id=$digest"
     for i in 0..settings.client_secret_digests.len() {
-        if blood_api_lib.common.ct_eq_str(settings.client_secret_digests[i], expected) { return true }
+        if blood_api_lib.security.ct_eq_str(settings.client_secret_digests[i], expected) { return true }
     }
     false
 }

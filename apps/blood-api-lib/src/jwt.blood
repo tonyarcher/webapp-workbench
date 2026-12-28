@@ -9,12 +9,12 @@ pub fn verify_es256_claims(token: str, x_hex: str, y_hex: str, issuer: str, audi
     let .Some(payload_b64) = parts.get_view(1u64) else { return .None }
     let bytes = try { std.enc.base64_decode_vec(payload_b64, std.enc.Base64.UrlNoPad)? } catch { _ => return .None }
     let payload = try { std.bytes.to_str(bytes.view_of())? } catch { _ => return .None }
-    if blood_api_lib.common.json_string_field(payload, "iss") != issuer { return .None }
-    let exp = blood_api_lib.common.json_i64_field(payload, "exp")
+    if blood_api_lib.json.json_string_field(payload, "iss") != issuer { return .None }
+    let exp = blood_api_lib.json.json_i64_field(payload, "exp")
     if exp <= now_secs { return .None }
-    let aud = blood_api_lib.common.json_string_field(payload, "aud")
+    let aud = blood_api_lib.json.json_string_field(payload, "aud")
     if aud != audience && (legacy_audience.is_empty() || aud != legacy_audience) { return .None }
-    let sub = blood_api_lib.common.json_string_field(payload, "sub")
+    let sub = blood_api_lib.json.json_string_field(payload, "sub")
     if !is_uuid(sub) { return .None }
     .Some(sub)
 }
@@ -65,13 +65,13 @@ pub fn fetch_jwks(uri: str) -> Option<str> needs { std.sys.Net, std.sys.Dns } {
 
 /// Select the first JWK matching `kid` (or the first usable key if kid empty).
 pub fn jwks_public_key(jwks_json: str, kid: str) -> Option<(str, str)> {
-    for obj in blood_api_lib.common.json_objects(jwks_json) {
+    for obj in blood_api_lib.json.json_objects(jwks_json) {
         if !kid.is_empty() {
-            let k = blood_api_lib.common.json_string_field(obj, "kid")
+            let k = blood_api_lib.json.json_string_field(obj, "kid")
             if !k.is_empty() && k != kid { continue }
         }
-        let x = blood_api_lib.common.json_string_field(obj, "x")
-        let y = blood_api_lib.common.json_string_field(obj, "y")
+        let x = blood_api_lib.json.json_string_field(obj, "x")
+        let y = blood_api_lib.json.json_string_field(obj, "y")
         if !x.is_empty() && !y.is_empty() { return .Some((x, y)) }
     }
     .None
@@ -84,14 +84,14 @@ pub fn verify_es256_identity(token: str, x_hex: str, y_hex: str, issuer: str, au
     let .Some(payload_b64) = parts.get_view(1u64) else { return .None }
     let bytes = try { std.enc.base64_decode_vec(payload_b64, std.enc.Base64.UrlNoPad)? } catch { _ => return .None }
     let payload = try { std.bytes.to_str(bytes.view_of())? } catch { _ => return .None }
-    if blood_api_lib.common.json_string_field(payload, "iss") != issuer { return .None }
-    let exp = blood_api_lib.common.json_i64_field(payload, "exp")
+    if blood_api_lib.json.json_string_field(payload, "iss") != issuer { return .None }
+    let exp = blood_api_lib.json.json_i64_field(payload, "exp")
     if exp <= now_secs { return .None }
-    let aud = blood_api_lib.common.json_string_field(payload, "aud")
+    let aud = blood_api_lib.json.json_string_field(payload, "aud")
     if aud != audience && (legacy_audience.is_empty() || aud != legacy_audience) { return .None }
-    let sub = blood_api_lib.common.json_string_field(payload, "sub")
+    let sub = blood_api_lib.json.json_string_field(payload, "sub")
     if !is_uuid(sub) { return .None }
-    let username = blood_api_lib.common.json_string_field(payload, "preferred_username")
+    let username = blood_api_lib.json.json_string_field(payload, "preferred_username")
     .Some((sub, username))
 }
 
@@ -109,22 +109,22 @@ pub fn require_bearer(auth_header: Option<str>, jwks_uri: str, issuer: str, audi
 pub fn require_bearer_identity(auth_header: Option<str>, jwks_uri: str, issuer: str, audience: str, legacy_audience: str, now_secs: i64)
     -> std.Result<(str, str), http.Response>
     needs { std.sys.Net, std.sys.Dns } {
-    let .Some(h) = auth_header else { return .Err(blood_api_lib.common.err_status(401u16, "unauthorized")) }
-    if !h.starts_with("Bearer ") { return .Err(blood_api_lib.common.err_status(401u16, "unauthorized")) }
+    let .Some(h) = auth_header else { return .Err(blood_api_lib.json.err_status(401u16, "unauthorized")) }
+    if !h.starts_with("Bearer ") { return .Err(blood_api_lib.json.err_status(401u16, "unauthorized")) }
     let token = h[7u64..h.len()].clone()
     let parts = token.split(".")
-    let .Some(header_b64) = parts.get_view(0u64) else { return .Err(blood_api_lib.common.err_status(401u16, "unauthorized")) }
+    let .Some(header_b64) = parts.get_view(0u64) else { return .Err(blood_api_lib.json.err_status(401u16, "unauthorized")) }
     let header_bytes = std.enc.base64_decode_vec(header_b64, std.enc.Base64.UrlNoPad) ?? Vec.new<u8>()
     let header = std.bytes.to_str(header_bytes.view_of()) ?? ""
-    let kid = blood_api_lib.common.json_string_field(header, "kid")
+    let kid = blood_api_lib.json.json_string_field(header, "kid")
     let jwks = match fetch_jwks(jwks_uri) {
         .Some(v) => v,
-        .None => return .Err(blood_api_lib.common.err_status(401u16, "unauthorized")),
+        .None => return .Err(blood_api_lib.json.err_status(401u16, "unauthorized")),
     }
-    let .Some((x, y)) = jwks_public_key(jwks, kid) else { return .Err(blood_api_lib.common.err_status(401u16, "unauthorized")) }
+    let .Some((x, y)) = jwks_public_key(jwks, kid) else { return .Err(blood_api_lib.json.err_status(401u16, "unauthorized")) }
     let id = verify_es256_identity(token, x, y, issuer, audience, legacy_audience, now_secs)
     match id {
         .Some(v) => .Ok(v),
-        .None => .Err(blood_api_lib.common.err_status(401u16, "unauthorized")),
+        .None => .Err(blood_api_lib.json.err_status(401u16, "unauthorized")),
     }
 }

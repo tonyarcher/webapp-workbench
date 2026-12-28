@@ -22,15 +22,15 @@ pub fn settings_from_env() -> Settings needs { std.sys.Env } {
     Settings {
         port,
         database_url: std.sys.Env.var("DATABASE_URL") ?? "",
-        log_level: blood_api_lib.common.parse_log_level(std.sys.Env.var("LOG_LEVEL") ?? "info"),
+        log_level: blood_api_lib.log.parse_log_level(std.sys.Env.var("LOG_LEVEL") ?? "info"),
         service: "silo-api",
         jwks_uri: std.sys.Env.var("OAUTH_JWKS_URI") ?? "http://user-api:3000/oauth/jwks",
         issuer: std.sys.Env.var("OAUTH_ISSUER") ?? "http://localhost/user-api",
         audience: std.sys.Env.var("SILO_AUDIENCE") ?? "silo",
         legacy_audience: std.sys.Env.var("SILO_LEGACY_AUDIENCE") ?? "eightball",
-        silo_token: blood_api_lib.common.parse_allowed_origins(std.sys.Env.var("SILO_TOKEN") ?? ""),
-        silo_read_token: blood_api_lib.common.parse_allowed_origins(std.sys.Env.var("SILO_READ_TOKEN") ?? ""),
-        cors_origins: blood_api_lib.common.parse_allowed_origins(std.sys.Env.var("CORS_ALLOWED_ORIGINS") ?? ""),
+        silo_token: blood_api_lib.cors.parse_allowed_origins(std.sys.Env.var("SILO_TOKEN") ?? ""),
+        silo_read_token: blood_api_lib.cors.parse_allowed_origins(std.sys.Env.var("SILO_READ_TOKEN") ?? ""),
+        cors_origins: blood_api_lib.cors.parse_allowed_origins(std.sys.Env.var("CORS_ALLOWED_ORIGINS") ?? ""),
         migrations_dir: std.sys.Env.var("MIGRATIONS_DIR") ?? "db/migration",
     }
 }
