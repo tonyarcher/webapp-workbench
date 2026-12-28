@@ -137,17 +137,3 @@ pub fn consume_quota(user_id: str, hourly_limit: i64, daily_limit: i64) -> bool 
     )?
     updated > 0i64
 }
-
-namespace blood_api_lib.tx
-
-pub fn begin(mut conn: pg.Conn) -> () needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } fails { pg.Error } {
-    let _ = pg.Conn.simple_query(mut conn, "BEGIN")?
-}
-
-pub fn commit(mut conn: pg.Conn) -> () needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } fails { pg.Error } {
-    let _ = pg.Conn.simple_query(mut conn, "COMMIT")?
-}
-
-pub fn rollback(mut conn: pg.Conn) -> () needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } {
-    try { let _ = pg.Conn.simple_query(mut conn, "ROLLBACK")? } catch { _ => () }
-}
