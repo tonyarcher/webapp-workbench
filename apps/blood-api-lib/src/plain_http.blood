@@ -44,13 +44,13 @@ pub fn http_get_json_plain(base: str, path: str, extra_header: str) -> Option<st
     let hdr = if extra_header.is_empty() { "" } else { "$extra_header\r\n" }
     let req = "GET $path HTTP/1.1\r\nHost: $host_header\r\n${hdr}Connection: close\r\n\r\n"
     let _ = try { std.sys.Net.send(fd, req)? } catch { _ => return Option.None<str> }
-    let buf = std.bytes.Bytes.with_capacity(64 * 1024u64)
+    let buf = std.bytes.Bytes.with_capacity(blood_api_lib.json.HTTP_READ_LIMIT)
     let total = 0u64
     for _ in 0..128 {
         let n = try { std.sys.Net.recv(fd, mut buf)? } catch { _ => break }
         if n == 0u64 { break }
         total += n
-        if total >= 64 * 1024u64 { break }
+        if total >= blood_api_lib.json.HTTP_READ_LIMIT { break }
     }
     let text = std.bytes.to_str(buf.view_of()[0u64..total]) ?? ""
     if !text.starts_with("HTTP/1.1 200 ") && !text.starts_with("HTTP/1.0 200 ") { return Option.None<str> }
@@ -75,13 +75,13 @@ pub fn http_post_json_plain(base: str, path: str, bearer: str, body: str) -> Opt
     let auth = if bearer.is_empty() { "" } else { "Authorization: Bearer $bearer\r\n" }
     let req = "POST $path HTTP/1.1\r\nHost: $host_header\r\nContent-Type: application/json\r\n${auth}Content-Length: ${body.len()}\r\nConnection: close\r\n\r\n$body"
     let _ = try { std.sys.Net.send(fd, req)? } catch { _ => return Option.None<str> }
-    let buf = std.bytes.Bytes.with_capacity(64 * 1024u64)
+    let buf = std.bytes.Bytes.with_capacity(blood_api_lib.json.HTTP_READ_LIMIT)
     let total = 0u64
     for _ in 0..128 {
         let n = try { std.sys.Net.recv(fd, mut buf)? } catch { _ => break }
         if n == 0u64 { break }
         total += n
-        if total >= 64 * 1024u64 { break }
+        if total >= blood_api_lib.json.HTTP_READ_LIMIT { break }
     }
     let text = std.bytes.to_str(buf.view_of()[0u64..total]) ?? ""
     if !text.starts_with("HTTP/1.1 200 ") && !text.starts_with("HTTP/1.0 200 ") { return Option.None<str> }

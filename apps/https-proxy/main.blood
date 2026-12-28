@@ -101,13 +101,13 @@ fn yahoo_chart(symbol: str, interval: str, range: str) -> str needs { http.Call,
 }
 
 fn read_all(fd: std.os.Fd) -> std.bytes.Bytes needs { std.sys.Net } {
-    let buf = std.bytes.Bytes.with_capacity(64 * 1024u64)
+    let buf = std.bytes.Bytes.with_capacity(blood_api_lib.json.HTTP_READ_LIMIT)
     let total = 0u64
     for _ in 0..256 {
         let n = try { std.sys.Net.recv(fd, mut buf)? } catch { _ => break }
         if n == 0u64 { break }
         total += n
-        if total >= 64 * 1024u64 { break }
+        if total >= blood_api_lib.json.HTTP_READ_LIMIT { break }
         let s = std.bytes.to_str(buf.view_of()[0u64..total]) ?? ""
         let sep = try { s.find("\r\n\r\n")? } catch { std.NotFound { .. } => continue }
         let cl = content_length(s)
@@ -222,8 +222,8 @@ pub fn main() fails { std.sys.IoError, std.os.Errno, http.ClientError } {
                 let ok_method = m == "GET" || m == "POST"
                 let ok_path = tpath.starts_with("/oauth/") || tpath.starts_with("/calendars/") || tpath.starts_with("/sync/")
                 let ok_base = trakt_base.starts_with("https://")
-                let has_dotdot = try { tpath.find("..")? } catch { std.NotFound { .. } => 18446744073709551615u64 }
-                let pair = if !ok_base || !ok_method || !tpath.starts_with("/") || has_dotdot != 18446744073709551615u64 || !ok_path {
+                let has_dotdot = try { tpath.find("..")? } catch { std.NotFound { .. } => blood_api_lib.json.NOT_FOUND_INDEX }
+                let pair = if !ok_base || !ok_method || !tpath.starts_with("/") || has_dotdot != blood_api_lib.json.NOT_FOUND_INDEX || !ok_path {
                     (400u16, "{\"error\":\"invalid trakt request\"}")
                 } else {
                     let url = "${trakt_base}${tpath}"

@@ -17,8 +17,8 @@ fn query_string(req: view http.Request) -> str {
 fn query_param(query: str, name: str) -> str {
     let q = if query.starts_with("?") { query[1u64..query.len()].clone() } else { query.clone() }
     for pair in q.split("&") {
-        let eq = try { pair.find("=")? } catch { std.NotFound { .. } => 18446744073709551615u64 }
-        if eq == 18446744073709551615u64 { if pair == name { return "" } }
+        let eq = try { pair.find("=")? } catch { std.NotFound { .. } => blood_api_lib.json.NOT_FOUND_INDEX }
+        if eq == blood_api_lib.json.NOT_FOUND_INDEX { if pair == name { return "" } }
         else { let k = pair[0u64..eq].clone(); if k == name { return pair[(eq + 1u64)..pair.len()].clone() } }
     }
     ""
@@ -163,7 +163,7 @@ pub fn handle_playlist_create(mut req: http.Request, _s: view Settings) -> http.
         i = i + 1u64
     }
     let entries = domain.generate_week(domain_tracks, seed.clone(), starts_at, w)
-    let duration_ms = 7i64 * 24i64 * 60i64 * 60i64 * 1000i64
+    let duration_ms = blood_api_lib.json.WEEK_MS
     let playlist_id = try { store.insert_playlist(station, seed.clone(), starts_at, duration_ms, weights_json.clone())? } catch { _ => return err(503u16, "database offline") }
     let j = 0u64
     while j < entries.len() {

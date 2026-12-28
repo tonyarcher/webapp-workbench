@@ -117,8 +117,7 @@ pub fn record_rate_hit(key: str, now_secs: i64, window_secs: i64, limit: i64, re
     }
 }
 
-
-/// Per-user rolling AI quota helpers (shared schema: ai_quota table).
+/// Per-user rolling AI quota helpers (shared ai_quota schema).
 pub fn insert_quota_if_missing(user_id: str) -> () needs { sql.Db } fails { sql.Error } {
     let _ = sql.exec(
         "INSERT INTO ai_quota (user_id, hour_start, hour_count, day_start, day_count, version) VALUES ($1::uuid, now(), 0, date_trunc('day', now() at time zone 'utc') at time zone 'utc', 0, 0) ON CONFLICT (user_id) DO NOTHING",

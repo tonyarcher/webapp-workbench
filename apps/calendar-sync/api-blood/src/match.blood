@@ -1,0 +1,192 @@
+namespace calendar_sync_api_blood
+
+fn normalize_title(s: str) -> str {
+    let lowered = s.trim().lower()
+    let b: [u8] = lowered
+    let out = std.bytes.Bytes.new()
+    let last_space = false
+    let i = 0u64
+    while i < b.len() {
+        let c = b[i]
+        // Keep ASCII letters/digits and all non-ASCII UTF-8 continuation/lead
+        // bytes (Unicode letters/digits), collapsing ASCII punctuation to spaces.
+        let is_ascii_alnum = (c >= 97u8 && c <= 122u8) || (c >= 48u8 && c <= 57u8) || (c >= 194u8 && c <= 244u8)
+        if is_ascii_alnum {
+            out.push_byte(c)
+            last_space = false
+        } else {
+            if !last_space && out.len() > 0u64 { out.push_byte(32u8); last_space = true }
+        }
+        i = i + 1u64
+    }
+    let t = std.bytes.to_str(out.view_of()) ?? lowered
+    t.trim().clone()
+}
+
+struct MatchItem { uid: str, title: str }
+struct MatchPair { id: str, trakt_uid: str, trakt_title: str, netflix_uid: str, netflix_title: str }
+
+fn contains_str(items: view Vec<str>, needle: str) -> bool {
+    let i = 0u64
+    while i < items.len() { if items[i] == needle { return true }; i = i + 1u64 }
+    false
+}
+
+fn json_boolish_true(s: str) -> bool { s == "true" }
+
+fn build_match_payload(model: str, pairs: view Vec<MatchPair>) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"model\":\"${blood_api_lib.json.json_escape(model)}\",\"state\":{\"pairs\":[")
+    let i = 0u64
+    while i < pairs.len() {
+        if i > 0u64 { out.push_str(",") }
+        let p = pairs[i]
+        out.push_str("{\"id\":\"${blood_api_lib.json.json_escape(p.id)}\",\"trakt\":\"${blood_api_lib.json.json_escape(p.trakt_title)}\",\"netflix\":\"${blood_api_lib.json.json_escape(p.netflix_title)}\"}")
+        i = i + 1u64
+    }
+    out.push_str("]},\"questions\":{")
+    let j = 0u64
+    while j < pairs.len() {
+        if j > 0u64 { out.push_str(",") }
+        let id = pairs[j].id
+        out.push_str("\"${blood_api_lib.json.json_escape(id)}\":{\"type\":\"noul\",\"instructions\":\"Is the Trakt title the same show or movie as the Netflix title for pair ${std.text.show(j)}?\",\"criteria\":{\"true\":\"Same title, possibly different formatting or year suffix\",\"false\":\"Different titles\"}}")
+        j = j + 1u64
+    }
+    out.push_str("}}")
+    std.bytes.to_str(out.view_of()) ?? "{}"
+}
+
+fn json_noul_field(body: str, key: str) -> f64 {
+    let needle = "\"${key}\":"
+    let at = try { body.find(needle)? } catch { std.NotFound { .. } => return -1.0 }
+    let rest = body[(at + needle.len())..body.len()].clone()
+    let window_end = if rest.len() > 300u64 { 300u64 } else { rest.len() }
+    let window = rest[0u64..window_end].clone()
+    let fneedle = "\"noul\":"
+    let fat = try { window.find(fneedle)? } catch { std.NotFound { .. } => return -1.0 }
+    let after = window[(fat + fneedle.len())..window.len()].trim()
+    let b: [u8] = after
+    let end = 0u64
+    while end < b.len() {
+        let c = b[end]
+        let ok = (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8
+        if !ok { break }
+        end = end + 1u64
+    }
+    if end == 0u64 { return -1.0 }
+    try { std.num.parse_f64(after[0u64..end])? } catch { _ => -1.0 }
+}
+
+pub fn handle_match_suggest(mut req: http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let (sub, username) = match require_user(req, s) { .Ok(v) => v, .Err(e) => return e }
+    let user = match ensure_identity(sub, username) { .Ok(u) => u, .Err(e) => return e }
+    let raw = body_string(req)
+    if !raw.contains("\"trakt\":") || !raw.contains("\"netflix\":")
+        || raw.contains("\"trakt\":null") || raw.contains("\"trakt\": null")
+        || raw.contains("\"netflix\":null") || raw.contains("\"netflix\": null") {
+        return err(400u16, "missing events")
+    }
+    let trakt_arr = blood_api_lib.json.json_array_field(raw, "trakt")
+    let netflix_arr = blood_api_lib.json.json_array_field(raw, "netflix")
+    let trakt_items = blood_api_lib.json.json_objects(trakt_arr)
+    let netflix_items = blood_api_lib.json.json_objects(netflix_arr)
+    if trakt_items.len() > 60u64 || netflix_items.len() > 60u64 { return err(400u16, "too many events") }
+
+    let trakt = Vec.new<MatchItem>()
+    let netflix = Vec.new<MatchItem>()
+    let total_chars = 0i64
+    let ti0 = 0u64
+    while ti0 < trakt_items.len() {
+        let t = trakt_items[ti0]
+        let uid = json_string_or_empty(t, "uid")
+        let title = json_string_or_empty(t, "title")
+        if uid.is_empty() || title.is_empty() { return err(400u16, "missing uid") }
+        total_chars = total_chars + title.len().to_i64()
+        trakt.push(MatchItem { uid, title })
+        ti0 = ti0 + 1u64
+    }
+    let ni0 = 0u64
+    while ni0 < netflix_items.len() {
+        let n = netflix_items[ni0]
+        let uid = json_string_or_empty(n, "uid")
+        let title = json_string_or_empty(n, "title")
+        if uid.is_empty() || title.is_empty() { return err(400u16, "missing uid") }
+        total_chars = total_chars + title.len().to_i64()
+        netflix.push(MatchItem { uid, title })
+        ni0 = ni0 + 1u64
+    }
+
+    // Exact normalized-title matches
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"matches\":[")
+    let first = true
+    let matched_trakt = Vec.new<str>()
+    let matched_netflix = Vec.new<str>()
+
+    let ti = 0u64
+    while ti < trakt.len() {
+        let tnorm = normalize_title(trakt[ti].title.clone())
+        if tnorm.is_empty() { ti = ti + 1u64; continue }
+        let ni = 0u64
+        while ni < netflix.len() {
+            if contains_str(matched_netflix, netflix[ni].uid.clone()) { ni = ni + 1u64; continue }
+            let nnorm = normalize_title(netflix[ni].title.clone())
+            if !nnorm.is_empty() && nnorm == tnorm {
+                if !first { out.push_str(",") }
+                out.push_str("{\"traktUid\":\"${blood_api_lib.json.json_escape(trakt[ti].uid.clone())}\",\"netflixUid\":\"${blood_api_lib.json.json_escape(netflix[ni].uid.clone())}\",\"score\":1.0,\"method\":\"exact\"}")
+                first = false
+                matched_trakt.push(trakt[ti].uid.clone())
+                matched_netflix.push(netflix[ni].uid.clone())
+                break
+            }
+            ni = ni + 1u64
+        }
+        ti = ti + 1u64
+    }
+
+    // Fuzzy AI path for remaining pairs (best effort)
+    let ai_enabled = s.ai_provider == "decision" && !s.typesafe_api_key.is_empty() && s.typesafe_base_url.starts_with("http://")
+    if ai_enabled && total_chars <= s.ai_max_input_chars {
+        let remaining = Vec.new<MatchPair>()
+        let a = 0u64
+        while a < trakt.len() {
+            if contains_str(matched_trakt, trakt[a].uid.clone()) { a = a + 1u64; continue }
+            let b = 0u64
+            while b < netflix.len() {
+                if contains_str(matched_netflix, netflix[b].uid.clone()) { b = b + 1u64; continue }
+                let id = "p${std.text.show(a)}_${std.text.show(b)}"
+                remaining.push(MatchPair { id, trakt_uid: trakt[a].uid.clone(), trakt_title: trakt[a].title.clone(), netflix_uid: netflix[b].uid.clone(), netflix_title: netflix[b].title.clone() })
+                if remaining.len() >= 20u64 { break }
+                b = b + 1u64
+            }
+            if remaining.len() >= 20u64 { break }
+            a = a + 1u64
+        }
+        if remaining.len() > 0u64 {
+            try { store.insert_quota_if_missing(user.id.clone())? } catch { _ => return err(503u16, "database offline") }
+            try { store.reset_quota_windows(user.id.clone())? } catch { _ => return err(503u16, "database offline") }
+            let consumed = try { store.consume_quota(user.id, s.ai_hourly_limit, s.ai_daily_limit)? } catch { _ => return err(503u16, "database offline") }
+            if !consumed { return err(429u16, "AI budget used") }
+            let payload = build_match_payload(s.typesafe_model, remaining)
+                let resp = blood_api_lib.plain_http.http_post_json_plain(s.typesafe_base_url, "/v1/systemone", s.typesafe_api_key, payload)
+                match resp {
+                    .Some(body) => {
+                        let k = 0u64
+                        while k < remaining.len() {
+                            let score = json_noul_field(body, remaining[k].id.clone())
+                            if score >= MATCH_THRESHOLD {
+                                if !first { out.push_str(",") }
+                                out.push_str("{\"traktUid\":\"${blood_api_lib.json.json_escape(remaining[k].trakt_uid.clone())}\",\"netflixUid\":\"${blood_api_lib.json.json_escape(remaining[k].netflix_uid.clone())}\",\"score\":${std.text.show(score)},\"method\":\"model\"}")
+                                first = false
+                            }
+                            k = k + 1u64
+                        }
+                    }
+                    .None => ()
+                }
+        }
+    }
+
+    out.push_str("]}")
+    json_response(200u16, std.bytes.to_str(out.view_of()) ?? "{\"matches\":[]}")
+}

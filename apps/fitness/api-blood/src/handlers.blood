@@ -21,8 +21,8 @@ fn query_string(req: view http.Request) -> str {
 fn query_param(query: str, name: str) -> str {
     let q = if query.starts_with("?") { query[1u64..query.len()].clone() } else { query.clone() }
     for pair in q.split("&") {
-        let eq = try { pair.find("=")? } catch { std.NotFound { .. } => 18446744073709551615u64 }
-        if eq == 18446744073709551615u64 {
+        let eq = try { pair.find("=")? } catch { std.NotFound { .. } => blood_api_lib.json.NOT_FOUND_INDEX }
+        if eq == blood_api_lib.json.NOT_FOUND_INDEX {
             if pair == name { return "" }
         } else {
             let k = pair[0u64..eq].clone()
@@ -154,7 +154,7 @@ pub fn handle_samples_list(req: view http.Request, _s: view Settings) -> http.Re
     let q = query_string(req)
     let metric = metric_or_null(query_param(q, "metric"))
     let from_ms = parse_i64_or(query_param(q, "from"), 0i64)
-    let to_ms = parse_i64_or(query_param(q, "to"), 4102444800000i64)
+    let to_ms = parse_i64_or(query_param(q, "to"), blood_api_lib.json.FAR_FUTURE_MS)
     let limit = clamp_limit(query_param(q, "limit"))
     let rows = try { store.list_samples(store.LOCAL_USER_ID, metric, from_ms, to_ms, limit)? } catch { _ => return err(503u16, "database offline") }
     let out = std.bytes.Bytes.new()

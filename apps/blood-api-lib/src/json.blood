@@ -1,5 +1,11 @@
 namespace blood_api_lib.json
 
+// Shared named constants for values that would otherwise be magic numbers.
+pub const NOT_FOUND_INDEX: u64 = 18446744073709551615u64
+pub const FAR_FUTURE_MS: i64 = 4102444800000i64
+pub const HTTP_READ_LIMIT: u64 = 65536u64
+pub const WEEK_MS: i64 = 604800000i64
+
 pub fn json_escape(raw: str) -> str {
     let b: [u8] = raw
     let out = std.bytes.Bytes.new()

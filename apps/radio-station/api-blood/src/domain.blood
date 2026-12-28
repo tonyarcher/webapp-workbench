@@ -1,4 +1,9 @@
 namespace radio_api_blood.domain
+const GOLD_2000S_SHARE: f64 = 0.6
+const PERCENT_SCALE: f64 = 100.0
+const POWER_BASE_SHARE: f64 = 0.25
+const POWER_GRAVITY_SHARE: f64 = 0.35
+const CURRENT_SHARE: f64 = 0.45
 
 pub struct Weights {
     pub hit_gravity: i64
@@ -127,12 +132,12 @@ fn choose_bucket_name(rng: Rng, w: Weights) -> (Rng, str) {
     let gold_leak = w.gold_leak.to_f64() / 100.0
     if roll < gold_leak {
         let (r3, roll2) = rng_next(r2)
-        if roll2 < 0.6 { (r3, "gold2000s") } else { (r3, "gold1990s") }
+        if roll2 < GOLD_2000S_SHARE { (r3, "gold2000s") } else { (r3, "gold1990s") }
     } else {
         let (r3, roll2) = rng_next(r2)
         // simple mix by hit gravity
-        let p_power = 0.25 + (w.hit_gravity.to_f64() / 100.0) * 0.35
-        let p_current = 0.45
+        let p_power = POWER_BASE_SHARE + (w.hit_gravity.to_f64() / PERCENT_SCALE) * POWER_GRAVITY_SHARE
+        let p_current = CURRENT_SHARE
         if roll2 < p_power { (r3, "power") }
         else if roll2 < p_power + p_current { (r3, "current") }
         else { (r3, "recurrent") }
@@ -143,7 +148,7 @@ pub fn generate_week(tracks: Vec<Track>, seed: str, starts_at_ms: i64, w: Weight
     let out = Vec.new<Entry>()
     if tracks.is_empty() { return out }
     let rng = rng_new(seed)
-    let week_ms = 7i64 * 24i64 * 60i64 * 60i64 * 1000i64
+    let week_ms = blood_api_lib.json.WEEK_MS
     let end = starts_at_ms + week_ms
     let now = starts_at_ms
     let last_by_track = Vec.new<str>()

@@ -65,7 +65,7 @@ pub fn handle_series(req: view http.Request, _s: view Settings) -> http.Response
     let parsed = parse_metric(metric_raw)
     let metric = if parsed.is_empty() { metric_raw } else { parsed }
     let from_ms = parse_i64_or(query_param(q, "from"), 0i64)
-    let to_ms = parse_i64_or(query_param(q, "to"), 4102444800000i64)
+    let to_ms = parse_i64_or(query_param(q, "to"), blood_api_lib.json.FAR_FUTURE_MS)
     let rows = try { store.series_rows(store.LOCAL_USER_ID, metric, from_ms, to_ms, 5000i64)? } catch { _ => return err(503u16, "database offline") }
     // rows come back DESC; build ASC points
     let pts = Vec.new<Pt>()

@@ -62,8 +62,8 @@ pub fn handle_profile_put(mut req: http.Request, _s: view Settings) -> http.Resp
     let display_unit_raw = json_string_or_null(raw, "displayUnit")
     let display_unit = match display_unit_raw { .Some(v) => if v == "lb" { "lb" } else { "kg" }, .None => "kg" }
     // tm nested object
-    let tm_start = try { raw.find("\"tm\"")? } catch { std.NotFound { .. } => 18446744073709551615u64 }
-    let tm_str = if tm_start == 18446744073709551615u64 { "" } else { raw[tm_start..raw.len()].clone() }
+    let tm_start = try { raw.find("\"tm\"")? } catch { std.NotFound { .. } => blood_api_lib.json.NOT_FOUND_INDEX }
+    let tm_str = if tm_start == blood_api_lib.json.NOT_FOUND_INDEX { "" } else { raw[tm_start..raw.len()].clone() }
     let squat = json_f64_or_null(tm_str, "squat")
     let bench = json_f64_or_null(tm_str, "bench")
     let deadlift = json_f64_or_null(tm_str, "deadlift")

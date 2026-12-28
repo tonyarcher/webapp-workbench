@@ -1,4 +1,6 @@
 namespace fitness_api_blood
+const FLAG_REVIEW_AT: f64 = 0.5
+const FLAG_PLAUSIBLE_BELOW: f64 = 0.35
 
 fn avg_for_metric(rollups: view Vec<store.RollupRow>, metric: str) -> Option<f64> {
     let found = false
@@ -175,7 +177,7 @@ fn render_check_verdicts(candidates: Vec<CheckCandidate>, invalid_ids: Vec<str>,
                 let flagged = if method == "model" && !answers_body.is_empty() {
                     let p = json_score_field(answers_body, "${c.id}_plausible", "score")
                     let r = json_score_field(answers_body, "${c.id}_review", "noul")
-                    if p < 0.0 || r < 0.0 { false } else { r >= 0.5 || (p / 2.0) <= 0.35 }
+                    if p < 0.0 || r < 0.0 { false } else { r >= FLAG_REVIEW_AT || (p / 2.0) <= FLAG_PLAUSIBLE_BELOW }
                 } else { false }
                 let m = if method == "model" && !answers_body.is_empty() {
                     let p = json_score_field(answers_body, "${c.id}_plausible", "score")
