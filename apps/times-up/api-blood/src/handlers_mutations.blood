@@ -26,7 +26,7 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
-    if path.starts_with("/articles/") && path != "/articles/stats" {
+    if path.starts_with("/articles/") && path != "/articles/stats" && path != "/articles/state" {
         let id = path[10u64..path.len()].clone()
         if id.is_empty() || id.contains("/") { return .None }
         if method == .Get { return .Some(handle_article_get(user_id, id)?) }
@@ -162,4 +162,28 @@ fn handle_feed_set_folders(user_id: str, feed_id: str, req: http.Request) -> htt
     if owned.len() != ids.len() { return blood_api_lib.json.err_status(400u16, "Unknown folder in folderIds") }
     times_up_api_blood.store.replace_feed_memberships(user_id, feed_id, ids)?
     blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+}
+
+fn handle_articles_state_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    if !has_json_key(body, "updates") { return blood_api_lib.json.err_status(400u16, "updates array is required") }
+    let arr = json_array_after_key(body, "updates")
+    let arr_text = match arr { .Some(v) => v, .None => return blood_api_lib.json.err_status(400u16, "updates array is required") }
+    let updates = blood_api_lib.json.json_objects(arr_text)
+    if updates.len() > 500 { return blood_api_lib.json.err_status(400u16, "too many updates") }
+    let updated = 0i64
+    for i in 0..updates.len() {
+        let obj = updates[i]
+        let id = blood_api_lib.json.json_string_field(obj, "id")
+        if id.is_empty() { continue }
+        let has_read = obj.contains("\"read\":true") || obj.contains("\"read\":false")
+        let has_starred = obj.contains("\"starred\":true") || obj.contains("\"starred\":false")
+        if !has_read && !has_starred { continue }
+        if !times_up_api_blood.store.article_is_owned(user_id, id)? { continue }
+        let read = if !has_read { Option.None<bool> } else { Option.Some(obj.contains("\"read\":true")) }
+        let starred = if !has_starred { Option.None<bool> } else { Option.Some(obj.contains("\"starred\":true")) }
+        times_up_api_blood.store.upsert_article_state(user_id, id, read, starred)?
+        updated = updated + 1i64
+    }
+    blood_api_lib.json.json_response(200u16, "{\"ok\":true,\"updated\":${updated}}")
 }

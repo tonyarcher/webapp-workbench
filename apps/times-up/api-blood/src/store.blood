@@ -222,6 +222,28 @@ pub fn get_article_for_user(user_id: str, article_id: str) -> Option<ArticleRow>
     if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
 }
 
+pub fn article_is_owned(user_id: str, article_id: str) -> bool needs { sql.Db } fails { sql.Error } {
+    let row = sql.scalar_opt<i64>(
+        "SELECT 1 FROM articles a WHERE a.id = $2 AND (EXISTS (SELECT 1 FROM subscriptions sub WHERE sub.user_id = $1::uuid AND sub.feed_id = a.feed_id) OR EXISTS (SELECT 1 FROM sources src WHERE src.user_id = $1::uuid AND src.feed_id = a.feed_id)) LIMIT 1",
+        [sql.text(user_id), sql.text(article_id)],
+    )?
+    row.is_some()
+}
+
+pub fn upsert_article_state(user_id: str, article_id: str, read: Option<bool>, starred: Option<bool>) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("INSERT INTO article_state (user_id, article_id, read, starred) VALUES ($1::uuid, $2, false, false) ON CONFLICT (user_id, article_id) DO NOTHING", [sql.text(user_id), sql.text(article_id)])?
+    match read {
+        .Some(true) => { let _ = sql.exec("UPDATE article_state SET read = true, read_at = now() WHERE user_id = $1::uuid AND article_id = $2", [sql.text(user_id), sql.text(article_id)])? },
+        .Some(false) => { let _ = sql.exec("UPDATE article_state SET read = false, read_at = NULL WHERE user_id = $1::uuid AND article_id = $2", [sql.text(user_id), sql.text(article_id)])? },
+        .None => (),
+    }
+    match starred {
+        .Some(true) => { let _ = sql.exec("UPDATE article_state SET starred = true WHERE user_id = $1::uuid AND article_id = $2", [sql.text(user_id), sql.text(article_id)])? },
+        .Some(false) => { let _ = sql.exec("UPDATE article_state SET starred = false WHERE user_id = $1::uuid AND article_id = $2", [sql.text(user_id), sql.text(article_id)])? },
+        .None => (),
+    }
+}
+
 pub fn find_folder_by_title(user_id: str, title: str) -> Option<FolderRow> needs { sql.Db } fails { sql.Error } {
     let rows = sql.query_as<FolderRow>(
         "SELECT id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order FROM folders WHERE user_id = $1::uuid AND title = $2 LIMIT 1",
