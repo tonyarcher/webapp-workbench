@@ -115,6 +115,7 @@ fn cash_cents(trades: Vec<store.TradeRow>, starting_cents: i64) -> i64 {
 
 pub fn handle_cash(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
+    tick_due_orders(s)
     let trades = try { store.list_trades(user.id.clone())? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, OPTIONS") }
     let cfg = try { store.get_config(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, OPTIONS") }
     let start = 10000000i64 // $100,000.00 default
@@ -129,6 +130,7 @@ pub fn handle_cash(req: view http.Request, s: view Settings) -> http.Response ne
 
 pub fn handle_holdings(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
+    tick_due_orders(s)
     let trades = try { store.list_trades(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, OPTIONS") }
     let syms = Vec.new<str>()
     let qtys = Vec.new<i64>()
@@ -170,6 +172,7 @@ pub fn handle_holdings(req: view http.Request, s: view Settings) -> http.Respons
 
 pub fn handle_portfolio(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
+    tick_due_orders(s)
     let trades = try { store.list_trades(user.id.clone())? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, OPTIONS") }
     let cfg = try { store.get_config(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, OPTIONS") }
     let start = 10000000i64
