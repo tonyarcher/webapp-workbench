@@ -27,6 +27,18 @@ Keep this file updated on every phase commit.
 - Poller/scheduler jobs are gated by env flags during side-by-side operation to avoid duplicate writers.
 - Phase 7 cutover: rename/swap Blood into `times-up-api` + `/times-up/api/`, then delete Kotlin.
 
+## Execution plan (finish)
+
+1. **Contract harness**: diff Kotlin vs Blood responses against the same seeded `times_up` DB for every ported endpoint.
+2. **Platform**: JWKS cache, identity provisioning, request-id/trace propagation, error mapping, version/auth gates, CORS, rate limits, pagination/cursor helpers.
+3. **Tx library**: upgrade `blood_api_lib.tx` to a safe lifecycle API (Tx handle / run-with-rollback; no caller-forgot-rollback). Add rollback/error-masking tests.
+4. **Core reads**: library/folders/feeds/articles/home/search/settings/view-settings/highlights/boards/notes/saved searches.
+5. **Core writes**: folder/feed mutations, states, save/unsave, board mutations, settings writes.
+6. **Jobs runner binary**: poller/ingest/offload/websub/newsletter/push/digest/cleanup as separate binary + compose service.
+7. **Integrations**: activitypub/atprotocol/reddit/youtube/mcp/webhooks/silo/connectors.
+8. **Valkey cache**: new compose service + Blood client wrapper; use for JWKS and hot read caches.
+9. **Cutover**: route swap, delete Kotlin, remove JVM build/deploy path for times-up.
+
 ## Phases
 
 | Phase | Scope                                     | Status      | Commit | Notes                                                                                             |

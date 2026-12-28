@@ -611,6 +611,15 @@ services:
             victoria-logs:
                 condition: service_started
 
+    # Ephemeral cache (JWKS / hot reads). Internal only, no persistence.
+    valkey:
+        logging: *bounded-logs
+        image: valkey/valkey:9-alpine
+        command: ['valkey-server', '--save', '', '--appendonly', 'no']
+        restart: unless-stopped
+        networks:
+            - workbench
+
     # Local S3-compatible object store (SeaweedFS, replacing the dead MinIO --
     # its images no longer pull). The gateway's asset-origin server block fronts
     # it for /assets/*, and the host's AWS CLI publishes to it over a loopback-
