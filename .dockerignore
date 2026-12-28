@@ -187,3 +187,5 @@ deploy/gateway/certs/*.installing
 !deploy/hello
 deploy/hello/**
 !deploy/hello/**
+
+!apps/https-proxy/build/https-proxy
