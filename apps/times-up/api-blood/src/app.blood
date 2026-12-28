@@ -27,6 +27,7 @@ pub const R_LIBRARY_FOLDERS_GET: u32 = 20u32
 pub const R_LIBRARY_FEEDS_GET: u32 = 21u32
 pub const R_LIBRARY_COUNTS_GET: u32 = 22u32
 pub const R_LIBRARY_GET: u32 = 23u32
+pub const R_FOLDERS_POST: u32 = 30u32
 
 layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
@@ -39,6 +40,7 @@ layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio,
         b.add(.Get, "/library/feeds", R_LIBRARY_FEEDS_GET)?
         b.add(.Get, "/library/counts", R_LIBRARY_COUNTS_GET)?
         b.add(.Get, "/library", R_LIBRARY_GET)?
+        b.add(.Post, "/folders", R_FOLDERS_POST)?
         b.add(.Options, "/healthz", 100u32)?
         b.add(.Options, "/readyz", 101u32)?
         b.add(.Options, "/", 102u32)?
@@ -48,6 +50,7 @@ layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio,
         b.add(.Options, "/library/feeds", 121u32)?
         b.add(.Options, "/library/counts", 122u32)?
         b.add(.Options, "/library", 123u32)?
+        b.add(.Options, "/folders", 130u32)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
@@ -91,6 +94,7 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_LIBRARY_FEEDS_GET => handle_library_feeds_get(user_id)?,
         R_LIBRARY_COUNTS_GET => handle_library_counts_get(user_id)?,
         R_LIBRARY_GET => handle_library_get(user_id)?,
+        R_FOLDERS_POST => handle_folders_post(user_id, req)?,
         _ => blood_api_lib.json.err_status(404u16, "not found"),
     }
 }
@@ -332,6 +336,31 @@ fn handle_library_get(user_id: str) -> http.Response needs { sql.Db, std.sys.Clo
     blood_api_lib.json.json_response(200u16, body)
 }
 
+fn body_string(req: view http.Request) -> str {
+    let span = req.body_span
+    std.bytes.to_str(req.rx.view_of()[span.off.to_u64()..(span.off.to_u64() + span.len.to_u64())]) ?? ""
+}
+
+fn folder_row_json(row: times_up_api_blood.store.FolderRow) -> str {
+    let id = blood_api_lib.json.json_escape(row.id)
+    let title = blood_api_lib.json.json_escape(row.title)
+    let created = row.created_at_ms
+    let sort = row.sort_order
+    "{\"id\":\"${id}\",\"title\":\"${title}\",\"createdAt\":${created},\"sortOrder\":${sort}}"
+}
+
+fn handle_folders_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    let title = blood_api_lib.json.json_string_field(body, "title").trim().clone()
+    if title.is_empty() { return blood_api_lib.json.err_status(400u16, "title is required") }
+    let existing = times_up_api_blood.store.find_folder_by_title(user_id, title)?
+    let row = match existing {
+        .Some(r) => r,
+        .None => times_up_api_blood.store.create_folder(user_id, title)?,
+    }
+    blood_api_lib.json.json_response(200u16, folder_row_json(row))
+}
+
 layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/healthz", R_HEALTHZ)?
@@ -343,6 +372,7 @@ layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.
         b.add(.Get, "/library/feeds", R_LIBRARY_FEEDS_GET)?
         b.add(.Get, "/library/counts", R_LIBRARY_COUNTS_GET)?
         b.add(.Get, "/library", R_LIBRARY_GET)?
+        b.add(.Post, "/folders", R_FOLDERS_POST)?
         b.add(.Options, "/healthz", 100u32)?
         b.add(.Options, "/readyz", 101u32)?
         b.add(.Options, "/", 102u32)?
@@ -352,6 +382,7 @@ layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.
         b.add(.Options, "/library/feeds", 121u32)?
         b.add(.Options, "/library/counts", 122u32)?
         b.add(.Options, "/library", 123u32)?
+        b.add(.Options, "/folders", 130u32)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {

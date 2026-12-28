@@ -135,3 +135,19 @@ pub fn list_unread_counts(user_id: str) -> Vec<FeedUnreadRow> needs { sql.Db } f
         [sql.text(user_id)],
     )?
 }
+
+pub fn find_folder_by_title(user_id: str, title: str) -> Option<FolderRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<FolderRow>(
+        "SELECT id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order FROM folders WHERE user_id = $1::uuid AND title = $2 LIMIT 1",
+        [sql.text(user_id), sql.text(title)],
+    )?
+    if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
+
+pub fn create_folder(user_id: str, title: str) -> FolderRow needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<FolderRow>(
+        "INSERT INTO folders (user_id, title) VALUES ($1::uuid, $2) RETURNING id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order",
+        [sql.text(user_id), sql.text(title)],
+    )?
+    rows[0].clone()
+}
