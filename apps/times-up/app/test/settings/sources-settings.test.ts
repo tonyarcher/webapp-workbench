@@ -166,7 +166,11 @@ describe('sources settings', function () {
         );
         expect(approve).to.not.equal(undefined);
         approve!.click();
-        await waitFor(() => view.shadowRoot?.textContent?.includes('Source approved: Reuters') ?? false);
+        await waitFor(
+            () =>
+                (view.shadowRoot?.textContent?.includes('Source approved: Reuters') ?? false) &&
+                (view.shadowRoot?.querySelectorAll('.source-row')[0]?.textContent?.includes('Feed linked') ?? false),
+        );
 
         expect(approvalBody).to.deep.equal({
             feedUrl: 'https://reuters.com/feed',
@@ -179,7 +183,11 @@ describe('sources settings', function () {
         );
         expect(undo).to.not.equal(undefined);
         undo!.click();
-        await waitFor(() => view.shadowRoot?.textContent?.includes('Source approval undone: Reuters') ?? false);
+        await waitFor(
+            () =>
+                (view.shadowRoot?.textContent?.includes('Source approval undone: Reuters') ?? false) &&
+                !(view.shadowRoot?.querySelectorAll('.source-row')[0]?.textContent?.includes('Feed linked') ?? false),
+        );
         expect(view.shadowRoot?.querySelectorAll('.source-row')[0]?.textContent).not.to.contain('Feed linked');
     });
 });
