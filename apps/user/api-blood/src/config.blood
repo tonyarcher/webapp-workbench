@@ -1,0 +1,36 @@
+namespace user_api_blood
+
+pub struct SettingsState {
+    pub settings: core.Settings
+    pub signing_key_hex: str
+    pub signing_kid: str
+}
+
+service AppConfig {
+    fn state() -> SettingsState
+}
+
+
+pub fn app_settings() -> core.Settings needs { std.sys.Env } fails { std.os.Errno } {
+    core.settings_from_env()?
+}
+
+
+/// Signing key must be supplied at boot; no repo-known default key.
+pub fn signing_key() -> str needs { std.sys.Env } fails { std.sys.IoError } {
+    let raw = std.sys.Env.var("SIGNING_KEY_HEX") ?? ""
+    if raw.len() != 64u64 || !std.enc.is_lower_hex(raw) {
+        fail std.sys.io(std.sys.IoKind.Invalid, "SIGNING_KEY_HEX must be 64 lowercase hex chars")
+    }
+    raw
+}
+
+
+fn secret_key() -> str needs { std.sys.Env } fails { std.sys.IoError } {
+    signing_key()?
+}
+
+layer AppConfig.Fixed(move s: SettingsState): AppConfig {
+    fn state() -> SettingsState { s.clone() }
+}
+

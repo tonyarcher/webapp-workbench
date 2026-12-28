@@ -17,34 +17,8 @@ pub fn open(url: str) -> sql.pg.Pool fails { sql.Error } {
     sql.pg.Pool.open_url(url)?
 }
 
-pub fn ensure_database(url: str) -> bool needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } fails { sql.Error, pg.Error, std.Malformed } {
-    let cfg = pg.Config.from_url(url)?
-    if !valid_db_name(cfg.database) { return false }
-    let admin = pg.Config { host: cfg.host, port: cfg.port, user: cfg.user, password: cfg.password, database: "postgres", sslmode: cfg.sslmode, application_name: "user-api-blood", options: "", connect_timeout_ms: cfg.connect_timeout_ms, max_cached_stmts: cfg.max_cached_stmts, max_queued_notifications: cfg.max_queued_notifications, max_queued_notices: cfg.max_queued_notices, max_pipeline_rx_bytes: cfg.max_pipeline_rx_bytes, prepare: cfg.prepare }
-    let conn = pg.connect(admin)?
-    defer pg.Conn.close(move conn)
-    let existing = pg.Conn.query(mut conn, "SELECT 1 FROM pg_database WHERE datname = $1", [pg.Param.text(cfg.database)], 0u64, .Auto)?
-    if !existing.rows.is_empty() { return true }
-    // Safe: cfg.database matched ^[a-z][a-z0-9_]*$ above.
-    let _ = pg.Conn.simple_query(mut conn, "CREATE DATABASE \"${cfg.database}\"")?
-    true
-}
 
-pub fn valid_db_name(name: str) -> bool {
-    let b: [u8] = name
-    if b.len() == 0u64 || b.len() > 63u64 { return false }
-    if b[0] < 97u8 || b[0] > 122u8 { return false }
-    for i in 1..b.len() {
-        let c = b[i]
-        if !((c >= 97u8 && c <= 122u8) || (c >= 48u8 && c <= 57u8) || c == 95u8) { return false }
-    }
-    true
-}
 
-pub fn ready() -> bool needs { sql.Db } {
-    let v = try { sql.scalar<i64>("SELECT 1", [])? } catch { _ => return false }
-    v == 1i64
-}
 
 pub fn find_user_by_username(username: str) -> Option<UserRow> needs { sql.Db } fails { sql.Error } {
     sql.query_opt<UserRow>("SELECT id::text, username, password_hash, failed_logins, (extract(epoch from locked_until)::bigint) AS locked_until, totp_secret FROM users WHERE username = $1", [sql.text(username)])?
@@ -84,13 +58,6 @@ pub fn delete_session(token_hash: str) -> i64 needs { sql.Db } fails { sql.Error
     sql.exec("DELETE FROM sessions WHERE token_hash = $1", [sql.text(token_hash)])?
 }
 
-/// Single-statement Postgres-backed counter shared by all replicas.
-pub fn record_rate_hit(key: str, now_secs: i64, window_secs: i64) -> i64 needs { sql.Db } fails { sql.Error } {
-    sql.scalar<i64>(
-        "INSERT INTO rate_limit_buckets (bucket_key, window_started_at, hits) VALUES ($1, to_timestamp($2), 1)  ON CONFLICT (bucket_key) DO UPDATE SET    hits = CASE WHEN rate_limit_buckets.window_started_at <= to_timestamp($2) - ($3 * interval '1 second')                THEN 1 ELSE rate_limit_buckets.hits + 1 END,    window_started_at = CASE WHEN rate_limit_buckets.window_started_at <= to_timestamp($2) - ($3 * interval '1 second')                             THEN to_timestamp($2) ELSE rate_limit_buckets.window_started_at END  RETURNING hits",
-        [sql.text(key), sql.int(now_secs), sql.int(window_secs)],
-    )?
-}
 
 pub fn allowed_redirect(client_id: str, redirect_uri: str) -> bool needs { sql.Db } fails { sql.Error } {
     let n = sql.scalar_opt<i64>("SELECT 1 FROM oauth_redirect_uris WHERE client_id = $1 AND redirect_uri = $2", [sql.text(client_id), sql.text(redirect_uri)])?
@@ -168,52 +135,14 @@ pub fn take_refresh(token_hash: str, client_id: str, now_secs: i64) -> RefreshOu
 pub fn revoke_family(family_id: str) -> i64 needs { sql.Db } fails { sql.Error } {
     sql.exec("UPDATE oauth_refresh_tokens SET revoked = true WHERE family_id = $1::uuid", [sql.text(family_id)])?
 }
-/// Run numbered V1..V23 SQL migrations in order, once, from db/migration/.
-/// Serialized with a Postgres advisory lock; each migration and its ledger
-/// insert run in one transaction so a crash never leaves a partial schema.
-pub fn migrate(dir: str, pg_cfg: pg.Config) -> u64 needs { sql.Db, std.sys.Fs, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, pg.Error, std.Malformed } {
-    let _ = sql.exec("CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())", [])?
-    let conn = pg.connect(pg_cfg)?
-    defer pg.Conn.close(move conn)
-    let _ = pg.Conn.simple_query(mut conn, "SELECT pg_advisory_lock(72113549)")?
-    // Session advisory lock is released automatically when conn closes.
-    let applied = 0u64
-    for v in 1u64..=23u64 {
-        let done = sql.scalar_opt<i64>("SELECT version FROM schema_migrations WHERE version = $1", [sql.int(v.to_i64())])?
-        if done.is_some() { continue }
-        let path = migration_path(dir, v)?
-        let script = std.sys.Fs.read_text(path)?
-        let _ = pg.Conn.simple_query(mut conn, "BEGIN")?
-        let ran = try { let _ = pg.Conn.simple_query(mut conn, script)?; true } catch { _ => false }
-        if !ran {
-            let _ = pg.Conn.simple_query(mut conn, "ROLLBACK")?
-            fail std.sys.io(std.sys.IoKind.Invalid, "migration failed")
-        }
-        let ledger = "INSERT INTO schema_migrations (version) VALUES ($1::integer) ON CONFLICT DO NOTHING"
-        let recorded = try { let _ = pg.Conn.exec(mut conn, ledger, [pg.Param.text("$v")], 0u64, .Auto)?; true } catch { _ => false }
-        if !recorded {
-            let _ = pg.Conn.simple_query(mut conn, "ROLLBACK")?
-            fail std.sys.io(std.sys.IoKind.Invalid, "migration ledger failed")
-        }
-        let _ = pg.Conn.simple_query(mut conn, "COMMIT")?
-        applied += 1u64
-    }
-    applied
-}
 
-priv fn migration_path(dir: str, version: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
-    let prefix = "V${version}__"
-    let entries = std.sys.Fs.list(dir)?
-    for i in 0..entries.len() {
-        let name = entries[i].name
-        if name.starts_with(prefix) && name.ends_with(".sql") { return std.path.join(dir, name) }
-    }
-    fail std.sys.io(std.sys.IoKind.NotFound, prefix)
-}
+@derive(sql.Row, Eq, Show)
+pub struct FluRow { pub version: str }
+
 test "database name validation" {
-    assert valid_db_name("users_blood") == true
-    assert valid_db_name("a1_b") == true
-    assert valid_db_name("Users") == false
-    assert valid_db_name("users;DROP") == false
-    assert valid_db_name("") == false
+    assert blood_api_lib.db.valid_db_name("users_blood") == true
+    assert blood_api_lib.db.valid_db_name("a1_b") == true
+    assert blood_api_lib.db.valid_db_name("Users") == false
+    assert blood_api_lib.db.valid_db_name("users;DROP") == false
+    assert blood_api_lib.db.valid_db_name("") == false
 }

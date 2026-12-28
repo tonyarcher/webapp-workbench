@@ -1,0 +1,302 @@
+namespace silo_api_blood
+
+fn is_exempt(path: str) -> bool {
+    path == "/healthz" || path == "/readyz" || path == "/capabilities"
+}
+
+fn needs_version(path: str) -> bool {
+    !is_exempt(path) && !path.starts_with("/internal/")
+}
+
+pub const R_HEALTHZ: u32 = 1u32
+
+pub const R_READYZ: u32 = 2u32
+
+pub const R_CAPABILITIES: u32 = 3u32
+
+pub const R_FEEDS: u32 = 4u32
+
+pub const R_FEED_ONE: u32 = 5u32
+
+pub const R_ARTICLES: u32 = 6u32
+
+pub const R_ARTICLES_RECENT: u32 = 7u32
+
+pub const R_ARTICLES_PICKS: u32 = 8u32
+
+pub const R_ARTICLE_ONE: u32 = 9u32
+
+pub const R_AGGREGATED: u32 = 10u32
+
+pub const R_ME_CONTEXT: u32 = 11u32
+
+pub const R_IMPORT: u32 = 12u32
+
+pub const R_STATS: u32 = 13u32
+
+pub const R_INTERNAL_CONTEXT_GET: u32 = 14u32
+
+pub const R_INTERNAL_CONTEXT_PUT: u32 = 16u32
+
+pub const R_INTERNAL_CONTEXT_DEL: u32 = 17u32
+
+pub const R_INTERNAL_FEEDBACK: u32 = 15u32
+
+layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/healthz", R_HEALTHZ)?
+        b.add(.Get, "/readyz", R_READYZ)?
+        b.add(.Get, "/capabilities", R_CAPABILITIES)?
+        b.add(.Get, "/feeds", R_FEEDS)?
+        b.add(.Get, "/feeds/{id}", R_FEED_ONE)?
+        b.add(.Get, "/articles", R_ARTICLES)?
+        b.add(.Get, "/articles/recent", R_ARTICLES_RECENT)?
+        b.add(.Get, "/articles/picks", R_ARTICLES_PICKS)?
+        b.add(.Get, "/articles/{id}", R_ARTICLE_ONE)?
+        b.add(.Get, "/interests/aggregated", R_AGGREGATED)?
+        b.add(.Get, "/users/me/interest-context", R_ME_CONTEXT)?
+        b.add(.Post, "/internal/import", R_IMPORT)?
+        b.add(.Get, "/internal/stats", R_STATS)?
+        b.add(.Get, "/internal/users/{userId}/interest-context", R_INTERNAL_CONTEXT_GET)?
+        b.add(.Put, "/internal/users/{userId}/interest-context", R_INTERNAL_CONTEXT_PUT)?
+        b.add(.Delete, "/internal/users/{userId}/interest-context", R_INTERNAL_CONTEXT_DEL)?
+        b.add(.Put, "/internal/users/{userId}/interest-feedback", R_INTERNAL_FEEDBACK)?
+        b.add(.Options, "/capabilities", 100u32)?
+        b.add(.Options, "/feeds", 101u32)?
+        b.add(.Options, "/feeds/{id}", 102u32)?
+        b.add(.Options, "/articles", 103u32)?
+        b.add(.Options, "/articles/recent", 104u32)?
+        b.add(.Options, "/articles/picks", 105u32)?
+        b.add(.Options, "/articles/{id}", 106u32)?
+        b.add(.Options, "/interests/aggregated", 107u32)?
+        b.add(.Options, "/users/me/interest-context", 108u32)?
+        b.add(.Options, "/internal/import", 109u32)?
+        b.add(.Options, "/internal/stats", 110u32)?
+        b.add(.Options, "/internal/users/{userId}/interest-context", 111u32)?
+        b.add(.Options, "/internal/users/{userId}/interest-feedback", 112u32)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        let settings = AppConfig.settings()
+        let path = std.bytes.to_str(req.rx.view_of()[req.head.target.off.to_u64()..req.head.target.off.to_u64() + req.head.path_len.to_u64()]) ?? ""
+        let started = std.sys.Clock.now()
+        let rid = try { blood_api_lib.common.request_id(req.header("X-Request-ID"), req.header("traceparent"))? } catch { _ => "unknown" }
+        let origin = blood_api_lib.common.allowed_origin(req.header("Origin"), req.header("Host"), settings.cors_origins.view_of())
+        let cors = domain.cors_headers(origin)
+        let answer = if req.head.method == .Options {
+            blood_api_lib.common.apply_cors(http.Response.status(200u16), cors)
+        } else {
+            let inner = try { dispatch(settings, mut req, path)? } catch { _ => blood_api_lib.common.err("internal error") }
+            blood_api_lib.common.apply_cors(inner, cors)
+        }
+        let _ = try { blood_api_lib.common.emit_log(settings.service, settings.log_level, level_for(answer.status), "request", blood_api_lib.common.request_extra(std.text.show(req.head.method), path, answer.status, (std.sys.Clock.now() - started) / 1_000_000u64, rid))? } catch { _ => () }
+        answer.with_header("X-Request-ID", rid)
+    }
+}
+
+fn level_for(status: u16) -> str {
+    if status >= 500u16 { "error" } else { "info" }
+}
+
+fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Response needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
+    if http.unmatched_response(req) is .Some(answer) { return answer }
+    if needs_version(path) && req.header("X-Api-Version") != .Some("1") {
+        return blood_api_lib.common.json_response(404u16, "{\"error\":\"not found\"}")
+    }
+    if !is_exempt(path) {
+        let token_key = match req.header("X-Silo-Token") {
+            .Some(t) if !t.trim().is_empty() => t.trim().clone(),
+            _ => match req.header("X-Real-IP") {
+                .Some(ip) if !ip.trim().is_empty() => ip.trim().clone(),
+                _ => req.header("Host") ?? "unknown",
+            },
+        }
+        let limited = try { blood_api_lib.db.record_rate_hit(token_key, blood_api_lib.common.now_secs(), domain.RATE_WINDOW_SECONDS, domain.RATE_LIMIT_PER_MIN, "60")? } catch { _ => return blood_api_lib.common.err("internal error") }
+        if limited is .Some(answer) { return answer }
+    }
+    route(settings, mut req, path)?
+}
+
+fn route(settings: Settings, mut req: http.Request, path: str) -> http.Response
+    needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
+    match req.route_id {
+        R_HEALTHZ => blood_api_lib.common.json_response(200u16, "{\"ok\":true}"),
+        R_READYZ => if blood_api_lib.db.ready() { blood_api_lib.common.json_response(200u16, "{\"ok\":true}") } else { blood_api_lib.common.json_response(503u16, "{\"ok\":false}") },
+        R_CAPABILITIES => blood_api_lib.common.json_response(200u16, "{\"service\":\"silo\",\"apiVersions\":[1],\"features\":[\"picks\",\"interest-context\",\"interest-aggregate\",\"feedback\",\"stats\"]}"),
+        R_FEEDS => {
+            let rows = store.feeds()?
+            let items = Vec.new<str>()
+            for i in 0..rows.len() { items.push(feed_json(rows[i])) }
+            blood_api_lib.common.json_response(200u16, blood_api_lib.common.json_array_raw(items))
+        },
+        R_FEED_ONE => {
+            let id = req.param(0u64) ?? ""
+            if !domain.is_uuid(id) { return blood_api_lib.common.err_status(400u16, "invalid feed id") }
+            match store.feed_by_id(id)? {
+                .Some(r) => blood_api_lib.common.json_response(200u16, feed_json(r)),
+                .None => blood_api_lib.common.err_status(404u16, "feed not found"),
+            }
+        },
+        R_ARTICLES => {
+            let target = req.head.target
+            let query = if target.len.to_u64() > target.off.to_u64() + req.head.path_len.to_u64() {
+                std.bytes.to_str(req.rx.view_of()[target.off.to_u64() + req.head.path_len.to_u64() + 1u64..target.off.to_u64() + target.len.to_u64()]) ?? ""
+            } else { "" }
+            let feed_id = domain.query_param(query, "feedId")
+            if !domain.is_uuid(feed_id) { return blood_api_lib.common.err_status(400u16, "invalid feed id") }
+            let limit = domain.clamp_limit(domain.query_param(query, "limit")).to_i64()
+            let rows = store.articles_for_feed(feed_id, limit)?
+            let items = Vec.new<str>()
+            for i in 0..rows.len() { items.push(article_json(rows[i])) }
+            blood_api_lib.common.json_response(200u16, blood_api_lib.common.json_array_raw(items))
+        },
+        R_ARTICLES_RECENT => {
+            let target = req.head.target
+            let query = if target.len.to_u64() > target.off.to_u64() + req.head.path_len.to_u64() {
+                std.bytes.to_str(req.rx.view_of()[target.off.to_u64() + req.head.path_len.to_u64() + 1u64..target.off.to_u64() + target.len.to_u64()]) ?? ""
+            } else { "" }
+            let limit = domain.clamp_limit(domain.query_param(query, "limit")).to_i64()
+            let rows = store.recent_articles(limit)?
+            let items = Vec.new<str>()
+            for i in 0..rows.len() { items.push(article_json(rows[i])) }
+            blood_api_lib.common.json_response(200u16, blood_api_lib.common.json_array_raw(items)).with_added_header("Cache-Control", "private, max-age=300")
+        },
+        R_ARTICLES_PICKS => {
+            let target = req.head.target
+            let query = if target.len.to_u64() > target.off.to_u64() + req.head.path_len.to_u64() {
+                std.bytes.to_str(req.rx.view_of()[target.off.to_u64() + req.head.path_len.to_u64() + 1u64..target.off.to_u64() + target.len.to_u64()]) ?? ""
+            } else { "" }
+            let limit = domain.clamp_limit(domain.query_param(query, "limit")).to_i64()
+            let since_hours = domain.clamp_since_hours(domain.query_param(query, "sinceHours")).to_i64()
+            let per_feed_cap = domain.clamp_per_feed_cap(domain.query_param(query, "perFeedCap"))
+            let terms_raw = domain.query_param(query, "terms")
+            let terms = terms_raw.split(",").filter { t => t.trim().len() >= 3u64 }
+            let cutoff = blood_api_lib.common.now_secs() - since_hours * 3600i64
+            let rows = store.picks_candidates(300i64, cutoff)?
+            let scored = Vec.new<ScoredPick>()
+            for i in 0..rows.len() {
+                let r = rows[i]
+                let title = r.title.lower()
+                let matched = Vec.new<str>()
+                for j in 0..terms.len() {
+                    if matched.len() >= 3u64 { break }
+                    let t = terms[j].trim().lower()
+                    if !t.is_empty() && title.contains(t) { matched.push(terms[j].trim().clone()) }
+                }
+                let recency = 1.0 - (i.to_f64() / 300.0)
+                let score = recency + matched.len().to_f64() * domain.INTEREST_WEIGHT
+                scored.push(ScoredPick { row: r.clone(), score, matched, reason: if matched.len() > 0u64 { "term: ${matched[0u64]}" } else { "recent" } })
+            }
+            scored.sort_by(|a: ScoredPick, b: ScoredPick| -> std.Ordering {
+                if a.score > b.score { std.Ordering.Less } else if a.score < b.score { std.Ordering.Greater } else { std.Ordering.Equal }
+            })
+            let out = std.bytes.Bytes.new()
+            out.push_byte(91u8)
+            let count = 0u64
+            let per_feed = std.SecureMap.new<str, u64>()?
+            for i in 0..scored.len() {
+                if count >= limit.to_u64() || out.len() >= domain.MAX_PICKS_RESPONSE_BYTES { break }
+                let p = scored[i]
+                let used = per_feed.get_cloned_str(p.row.feed_id) ?? 0u64
+                if used >= per_feed_cap { continue }
+                let pick = "{\"id\":\"${blood_api_lib.common.json_escape(p.row.id)}\",\"feedId\":\"${blood_api_lib.common.json_escape(p.row.feed_id)}\",\"title\":\"${blood_api_lib.common.json_escape(p.row.title)}\",\"link\":${interests.json_opt(p.row.link)},\"domain\":${interests.json_opt(p.row.domain)},\"publishedAt\":\"${blood_api_lib.common.json_escape(p.row.published_at)}\",\"score\":${p.score},\"matchedTerms\":[${blood_api_lib.common.json_array_str(p.matched)}],\"reason\":\"${blood_api_lib.common.json_escape(p.reason)}\",\"reasons\":[]}"
+                let extra = (if count > 0u64 { 1u64 } else { 0u64 }) + pick.len() + 1u64
+                if out.len() + extra > domain.MAX_PICKS_RESPONSE_BYTES { break }
+                if count > 0u64 { out.push_byte(44u8) }
+                out.push_str(pick)
+                count += 1u64
+                per_feed.insert(p.row.feed_id.clone(), used + 1u64)
+            }
+            out.push_byte(93u8)
+            let body = std.bytes.to_str(out.view_of()) ?? "[]"
+            blood_api_lib.common.json_response(200u16, body).with_added_header("Cache-Control", "private, max-age=300")
+        },        R_ARTICLE_ONE => {
+            let id = req.param(0u64) ?? ""
+            match store.article_by_id(id)? {
+                .Some(r) => blood_api_lib.common.json_response(200u16, article_json(r)),
+                .None => blood_api_lib.common.err_status(404u16, "article not found"),
+            }
+        },
+        R_AGGREGATED => blood_api_lib.common.json_response(200u16, interests.aggregated()?),
+        R_ME_CONTEXT => {
+            let auth = req.header("Authorization")
+            let claims = blood_api_lib.jwt.require_bearer(auth, settings.jwks_uri, settings.issuer, settings.audience, settings.legacy_audience, blood_api_lib.common.now_secs())
+            match claims {
+                .Ok(user_id) => blood_api_lib.common.json_response(200u16, interests.context_for(user_id)?),
+                .Err(answer) => answer,
+            }
+        },
+        R_IMPORT => {
+            if require_token(settings, req, false) is .Some(answer) { return answer }
+            let body = body_string(req)
+            let feeds_arr = blood_api_lib.common.json_array_field(body, "feeds")
+            let articles_arr = blood_api_lib.common.json_array_field(body, "articles")
+            let feed_count = 0u64
+            let article_count = 0u64
+            for obj in blood_api_lib.common.json_objects(feeds_arr) {
+                let id = blood_api_lib.common.json_string_field(obj, "id")
+                let xml = blood_api_lib.common.json_string_field(obj, "xmlUrl")
+                if id.is_empty() { return blood_api_lib.common.err_status(400u16, "feed id required") }
+                if xml.trim().is_empty() { return blood_api_lib.common.err_status(400u16, "feed xmlUrl required") }
+                let canonical = domain.normalize_xml_url(xml)
+                let title = blood_api_lib.common.json_string_field(obj, "title")
+                let _ = store.upsert_feed(id, canonical, title, blood_api_lib.common.opt_str(blood_api_lib.common.json_string_field(obj, "siteUrl")), blood_api_lib.common.opt_str(blood_api_lib.common.json_string_field(obj, "icon")), "rss", blood_api_lib.common.opt_str(blood_api_lib.common.json_string_field(obj, "pageUrl")))?
+                feed_count += 1u64
+            }
+            for obj in blood_api_lib.common.json_objects(articles_arr) {
+                let id = blood_api_lib.common.json_string_field(obj, "id")
+                let feed_id = blood_api_lib.common.json_string_field(obj, "feedId")
+                if id.trim().is_empty() { return blood_api_lib.common.err_status(400u16, "article id required") }
+                if feed_id.is_empty() || !domain.is_uuid(feed_id) { return blood_api_lib.common.err_status(400u16, "article feedId required") }
+                let _ = store.upsert_article(id, feed_id, blood_api_lib.common.json_string_field(obj, "title"), blood_api_lib.common.opt_str(blood_api_lib.common.json_string_field(obj, "link")), blood_api_lib.common.opt_str(blood_api_lib.common.json_string_field(obj, "domain")), blood_api_lib.common.opt_str(blood_api_lib.common.json_string_field(obj, "author")), blood_api_lib.common.opt_str(blood_api_lib.common.json_string_field(obj, "summary")), blood_api_lib.common.opt_str(blood_api_lib.common.json_string_field(obj, "excerpt")), blood_api_lib.common.opt_str(blood_api_lib.common.json_string_field(obj, "image")), blood_api_lib.common.opt_str(blood_api_lib.common.json_string_field(obj, "canonicalUrl")), blood_api_lib.common.opt_str(blood_api_lib.common.json_string_field(obj, "sourceUrl")))?
+                article_count += 1u64
+            }
+            blood_api_lib.common.json_response(200u16, "{\"feeds\":$feed_count,\"articles\":$article_count}")
+        },
+
+        R_STATS => {
+            if require_token(settings, req, true) is .Some(answer) { return answer }
+            let feeds = store.table_count("feeds")?
+            let articles = store.table_count("articles")?
+            let nodes = store.table_count("interest_nodes")?
+            let signals = store.table_count("interest_signals")?
+            let mutes = store.table_count("interest_mutes")?
+            let refs = store.table_count("source_refs")?
+            let contexts = store.table_count("interest_contexts")?
+            let max_user = store.max_user_rows("interest_nodes")?
+            let avg_user = if contexts > 0i64 { (nodes.to_f64() / contexts.to_f64()) } else { 0.0 }
+            blood_api_lib.common.json_response(200u16,
+                "{\"feeds\":{\"rows\":$feeds,\"estimatedBytes\":${feeds * 256i64}},\"articles\":{\"rows\":$articles,\"estimatedBytes\":${articles * 512i64}},\"interestNodes\":{\"rows\":$nodes,\"estimatedBytes\":${nodes * 192i64}},\"interestSignals\":{\"rows\":$signals,\"estimatedBytes\":${signals * 160i64}},\"interestMutes\":{\"rows\":$mutes,\"estimatedBytes\":${mutes * 96i64}},\"sourceRefs\":{\"rows\":$refs,\"estimatedBytes\":${refs * 320i64}},\"interestContexts\":{\"rows\":$contexts,\"estimatedBytes\":${contexts * 64i64}},\"perUser\":{\"interests\":{\"users\":$contexts,\"maxRows\":$max_user,\"avgRows\":$avg_user}},\"budgets\":{\"maxInterestsPerUser\":500,\"maxMutedKeysPerUser\":500,\"maxSourceRefsPerUser\":200,\"maxSignalsPerUser\":500,\"maxSnapshotBytes\":512000,\"maxArticles\":100000,\"maxFeeds\":10000},\"lastPruneAt\":null,\"lastPublishAt\":null,\"articlesPruned\":0,\"feedsPruned\":0}")
+        },        R_INTERNAL_CONTEXT_GET | R_INTERNAL_CONTEXT_PUT | R_INTERNAL_CONTEXT_DEL => {
+            let read_only = req.head.method == .Get
+            if require_token(settings, req, read_only) is .Some(answer) { return answer }
+            let user_id = req.param(0u64) ?? ""
+            if !domain.is_uuid(user_id) { return blood_api_lib.common.err_status(400u16, "invalid user id") }
+            if req.head.method == .Get { return blood_api_lib.common.json_response(200u16, interests.context_for(user_id)?) }
+            if req.head.method == .Delete {
+                let _ = interests.delete_context(user_id)?
+                return blood_api_lib.common.json_response(200u16, "{\"ok\":true}")
+            }
+            let body = body_string(req)
+            let reason = interests.replace_context(user_id, body, AppConfig.pg_config())?
+            if !reason.is_empty() { return blood_api_lib.common.err_status(400u16, reason) }
+            blood_api_lib.common.json_response(200u16, interests.context_for(user_id)?)
+        },
+        R_INTERNAL_FEEDBACK => {
+            if require_token(settings, req, false) is .Some(answer) { return answer }
+            let user_id = req.param(0u64) ?? ""
+            if !domain.is_uuid(user_id) { return blood_api_lib.common.err_status(400u16, "invalid user id") }
+            let body = body_string(req)
+            let kind = blood_api_lib.common.json_string_field(body, "kind").trim().clone()
+            let key = blood_api_lib.common.json_string_field(body, "key").trim().lower()
+            let action = blood_api_lib.common.json_string_field(body, "action").trim().lower()
+            if kind.is_empty() || kind.len() > 32u64 { return blood_api_lib.common.err_status(400u16, "feedback kind required") }
+            if key.is_empty() || key.len() > 255u64 { return blood_api_lib.common.err_status(400u16, "feedback key required") }
+            if !domain.valid_feedback_action(action) { return blood_api_lib.common.err_status(400u16, "invalid feedback action") }
+            let _ = interests.record_feedback(user_id, kind, key, action)?
+            blood_api_lib.common.json_response(200u16, "{\"ok\":true}")
+        },
+        _ => blood_api_lib.common.err("internal error"),
+    }
+}
+

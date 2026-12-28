@@ -1,0 +1,148 @@
+namespace user_api_blood
+
+/// The complete HTTP application. Routes are registered once; handle enforces
+/// versioning, CORS, CSRF, request IDs, and JSON request logging.
+layer Api.App: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, sql.Db } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/", web.R_ROOT)?
+        b.add(.Get, "/healthz", web.R_HEALTHZ)?
+        b.add(.Get, "/readyz", web.R_READYZ)?
+        b.add(.Get, "/csrf", web.R_CSRF)?
+        b.add(.Get, "/me", web.R_ME)?
+        b.add(.Post, "/register", web.R_REGISTER)?
+        b.add(.Post, "/login", web.R_LOGIN)?
+        b.add(.Post, "/login/totp", web.R_LOGIN_TOTP)?
+        b.add(.Post, "/logout", web.R_LOGOUT)?
+        b.add(.Get, "/oauth/authorize", web.R_OAUTH_AUTHORIZE)?
+        b.add(.Post, "/oauth/token", web.R_OAUTH_TOKEN)?
+        b.add(.Get, "/oauth/jwks", web.R_OAUTH_JWKS)?
+        b.add(.Get, "/.well-known/openid-configuration", web.R_DISCOVERY)?
+        b.add(.Get, "/oauth/userinfo", web.R_USERINFO)?
+        b.add(.Get, "/me/access", web.R_ME_ACCESS)?
+        b.add(.Post, "/me/meta", web.R_ME_META)?
+        b.add(.Get, "/admin/app-access", web.R_ADMIN_ACCESS)?
+        b.add(.Post, "/admin/app-access", web.R_ADMIN_ACCESS_POST)?
+        b.add(.Delete, "/admin/app-access/{id}", web.R_ADMIN_ACCESS_ID)?
+        b.add(.Post, "/totp/begin", web.R_TOTP_BEGIN)?
+        b.add(.Post, "/totp/confirm", web.R_TOTP_CONFIRM)?
+        b.add(.Post, "/passkey/register/begin", web.R_PASSKEY_REG_BEGIN)?
+        b.add(.Post, "/passkey/register/finish", web.R_PASSKEY_REG_FINISH)?
+        b.add(.Post, "/passkey/login/begin", web.R_PASSKEY_LOGIN_BEGIN)?
+        b.add(.Post, "/passkey/login/finish", web.R_PASSKEY_LOGIN_FINISH)?
+        b.add(.Get, "/oauth/mcp/clients", web.R_MCP_CLIENTS)?
+        b.add(.Post, "/oauth/mcp/clients", web.R_MCP_CLIENTS_POST)?
+        b.add(.Delete, "/oauth/mcp/clients/{id}", web.R_MCP_CLIENT_ID)?
+        b.add(.Patch, "/oauth/mcp/clients/{id}/consent", web.R_MCP_CONSENT)?
+        b.add(.Get, "/external/fediverse/config", web.R_FEDIVERSE_CONFIG)?
+        b.add(.Post, "/external/fediverse/start", web.R_FEDIVERSE_START)?
+        b.add(.Get, "/external/fediverse/callback", web.R_FEDIVERSE_CALLBACK)?
+        b.add(.Options, "/", 101u32)?
+        b.add(.Options, "/healthz", 102u32)?
+        b.add(.Options, "/readyz", 103u32)?
+        b.add(.Options, "/csrf", 104u32)?
+        b.add(.Options, "/me", 105u32)?
+        b.add(.Options, "/register", 106u32)?
+        b.add(.Options, "/login", 107u32)?
+        b.add(.Options, "/login/totp", 108u32)?
+        b.add(.Options, "/logout", 109u32)?
+        b.add(.Options, "/oauth/authorize", 110u32)?
+        b.add(.Options, "/oauth/token", 111u32)?
+        b.add(.Options, "/oauth/jwks", 112u32)?
+        b.add(.Options, "/.well-known/openid-configuration", 113u32)?
+        b.add(.Options, "/oauth/userinfo", 114u32)?
+        b.add(.Options, "/me/access", 115u32)?
+        b.add(.Options, "/me/meta", 116u32)?
+        b.add(.Options, "/admin/app-access", 117u32)?
+        b.add(.Options, "/admin/app-access/{id}", 118u32)?
+        b.add(.Options, "/totp/begin", 119u32)?
+        b.add(.Options, "/totp/confirm", 120u32)?
+        b.add(.Options, "/passkey/register/begin", 121u32)?
+        b.add(.Options, "/passkey/register/finish", 122u32)?
+        b.add(.Options, "/passkey/login/begin", 123u32)?
+        b.add(.Options, "/passkey/login/finish", 124u32)?
+        b.add(.Options, "/oauth/mcp/clients", 125u32)?
+        b.add(.Options, "/oauth/mcp/clients/{id}", 126u32)?
+        b.add(.Options, "/oauth/mcp/clients/{id}/consent", 127u32)?
+        b.add(.Options, "/external/fediverse/config", 128u32)?
+        b.add(.Options, "/external/fediverse/start", 129u32)?
+        b.add(.Options, "/external/fediverse/callback", 130u32)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        let settings = AppConfig.state().settings
+        let path = std.bytes.to_str(req.rx.view_of()[req.head.target.off..req.head.target.off + req.head.path_len]) ?? ""
+        let started = std.sys.Clock.now()
+        let rid = try { blood_api_lib.common.request_id(req.header("X-Request-ID"), req.header("traceparent"))? } catch { _ => "unknown" }
+        let cors_origin = blood_api_lib.common.allowed_origin(req.header("Origin"), req.header("Host"), settings.origins.view_of())
+        let cors = blood_api_lib.common.cors_headers(cors_origin, "GET, POST, PUT, DELETE, OPTIONS", "Authorization, Content-Type, X-Api-Version, X-CSRF-Token, X-Request-ID")
+        if req.head.method == .Options {
+            return blood_api_lib.common.apply_cors(http.Response.status(204u16), cors)
+        }
+        let answer = try { dispatch(settings, mut req, path)? } catch { _ => err_json(500u16, "internal", "database error") }
+        let answer = blood_api_lib.common.apply_cors(answer, cors)
+        let _ = try { blood_api_lib.common.emit_log(settings.service, settings.log_level, level_for(answer.status, path), "request", blood_api_lib.common.request_extra(std.text.show(req.head.method), path, answer.status, (std.sys.Clock.now() - started) / 1_000_000u64, rid))? } catch { _ => () }
+        answer.with_header("X-Request-ID", rid)
+    }
+}
+
+
+fn level_for(status: u16, path: str) -> str {
+    if status >= 500u16 { "error" } else if path == "/healthz" || path == "/readyz" { "debug" } else { "info" }
+}
+
+fn dispatch(settings: core.Settings, mut req: http.Request, path: str) -> http.Response needs { AppConfig, sql.Db, std.sys.Random, std.sys.Clock, std.sys.Env } fails { sql.Error, std.os.Errno, std.sys.IoError } {
+    if web.needs_version(path) && req.header("X-Api-Version") != .Some("1") {
+        return http.Response.status(404u16)
+    }
+    let bearer = match req.header("Authorization") {
+        .Some(v) if v.starts_with("Bearer ") => true,
+        _ => false,
+    }
+    if web.needs_csrf(req.head.method, path, bearer) {
+        let cookie = req.header("Cookie")
+        let csrf_cookie = match cookie {
+            .Some(c) => http.Cookie.get(c, web.CSRF_COOKIE),
+            .None => Option.None<str>,
+        }
+        if !web.csrf_ok(csrf_cookie, req.header(web.CSRF_HEADER)) {
+            return err_json(403u16, "csrf", "csrf token mismatch")
+        }
+    }
+    let answer = try { route(settings, mut req, path)? } catch { _ => err_json(500u16, "internal", "database error") }
+    answer
+}
+
+fn rate_ok(settings: core.Settings, key: str, mut req: http.Request) -> Option<http.Response> needs { std.sys.Clock, sql.Db } fails { sql.Error } {
+    let ip = domain.client_ip(req.header("X-Real-IP"), "127.0.0.1")
+    try { blood_api_lib.db.record_rate_hit("$key:$ip", blood_api_lib.common.now_secs(), 600i64, 30i64, "60")? } catch { _ => .Some(blood_api_lib.common.err("internal error")) }
+}
+
+fn route(settings: core.Settings, mut req: http.Request, path: str) -> http.Response
+    needs { AppConfig, sql.Db, std.sys.Random, std.sys.Clock, std.sys.Env } fails { sql.Error, std.os.Errno, std.sys.IoError } {
+    let state = AppConfig.state()
+    let now = now_secs()
+    match req.route_id {
+        web.R_ROOT => blood_api_lib.common.json_response(200u16, "{\"service\":\"user-api-blood\"}"),
+        web.R_HEALTHZ => blood_api_lib.common.json_response(200u16, "{\"ok\":true}"),
+        web.R_READYZ => if blood_api_lib.db.ready() { blood_api_lib.common.json_response(200u16, "{\"ok\":true}") } else { blood_api_lib.common.json_response(503u16, "{\"ok\":false}") },
+        web.R_CSRF => {
+            let token = blood_api_lib.common.new_token()?
+            blood_api_lib.common.json_response(200u16, "{\"csrf\":\"$token\"}")
+                .with_added_header("Set-Cookie", web.csrf_cookie(token, settings.cookie_secure))
+        },
+        web.R_ME => match session_user(req, now)? {
+            .Some(user) => ok_json(me_body(user, 0u64)),
+            .None => err_json(401u16, "unauthorized", "not signed in"),
+        },
+        web.R_REGISTER => handle_register(settings, mut req, now)?,
+        web.R_LOGIN => handle_login(settings, mut req, now)?,
+        web.R_LOGOUT => handle_logout(settings, req)?,
+        web.R_DISCOVERY => ok_json(discovery_json(settings)),
+        web.R_OAUTH_JWKS => ok_json(jwks_json(state)),
+        web.R_OAUTH_AUTHORIZE => handle_authorize(settings, req, now)?,
+        web.R_OAUTH_TOKEN => handle_token(settings, mut req, now)?,
+        web.R_USERINFO => handle_userinfo(req, now)?,
+        _ => err_json(401u16, "unauthorized", "not signed in"),
+    }
+}
+

@@ -1,5 +1,5 @@
 Workspace {
-    members: ["user/api-blood", "silo/api-blood", "blood-crypto"]
+    members: ["user/api-blood", "silo/api-blood", "blood-crypto", "blood-api-lib"]
     toolchain: "0.0.24"
     grants: [
         Grant { via: ["http", "schedule"], caps: [.Clock] }

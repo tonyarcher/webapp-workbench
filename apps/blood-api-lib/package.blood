@@ -1,0 +1,10 @@
+Package {
+    name: "blood_api_lib"
+    version: "0.1.0"
+    deps: [
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "sql", source: .Blood, caps: [.Clock] }
+        Dep { name: "pg", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "blood_crypto", source: .Path { path: "../blood-crypto" } }
+    ]
+}

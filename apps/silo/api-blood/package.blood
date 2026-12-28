@@ -4,6 +4,7 @@ Package {
     entry: "silo_api_blood.main"
     deps: [
         Dep { name: "blood_crypto", source: .Path { path: "../../blood-crypto" } }
+        Dep { name: "blood_api_lib", source: .Path { path: "../../blood-api-lib" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
         Dep { name: "sql", source: .Blood, caps: [.Clock] }
         Dep { name: "sql.pg", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }

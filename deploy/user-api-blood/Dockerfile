@@ -1,15 +1,9 @@
-# Blood runtime. Compile on the Linux host (`gradle buildBlood`), then copy the
-# native binary into a minimal Linux runtime image. No Blood toolchain in image.
-FROM debian:bookworm-slim
-# hadolint ignore=DL3008
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 10001 --create-home blood
+# Blood native runtime. Built on the Linux host (gradle buildBlood); the image
+# carries only the stripped native binary, SQL migrations, and glibc + CA certs.
+FROM gcr.io/distroless/base-debian12:nonroot
 WORKDIR /app
 COPY apps/user/api-blood/build/user-api-blood /app/user-api-blood
 COPY apps/user/api-blood/db/migration /app/db/migration
-RUN chmod 755 /app/user-api-blood
-USER blood
 ENV PORT=3000
 EXPOSE 3000
-CMD ["/app/user-api-blood"]
+ENTRYPOINT ["/app/user-api-blood"]

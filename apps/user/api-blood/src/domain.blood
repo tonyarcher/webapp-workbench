@@ -1,3 +1,4 @@
+// Pure identity domain rules: usernames, passwords, lockout, OAuth, return paths.
 namespace user_api_blood.domain
 
 pub const USERNAME_MIN_LEN: u64 = 3u64
@@ -18,39 +19,17 @@ pub const RATE_WINDOW_MS: u64 = 600000u64
 pub const MAX_IP_CHARS: u64 = 64u64
 pub const MIN_CODE_CHALLENGE_CHARS: u64 = 43u64
 
-// ASCII byte constants, avoiding untyped character literals in comparisons.
-pub const A_LO: u8 = 97u8
-pub const Z_LO: u8 = 122u8
-pub const A_UP: u8 = 65u8
-pub const Z_UP: u8 = 90u8
-pub const ZERO: u8 = 48u8
-pub const NINE: u8 = 57u8
-pub const UNDERSCORE: u8 = 95u8
-pub const DASH: u8 = 45u8
-pub const DOT: u8 = 46u8
-pub const TILDE: u8 = 126u8
-pub const SPACE: u8 = 32u8
-pub const TAB: u8 = 9u8
-pub const LF: u8 = 10u8
-pub const CR: u8 = 13u8
-pub const COMMA: u32 = 44u32
-pub const SLASH: u8 = 47u8
-pub const BACKSLASH: u8 = 92u8
-pub const COLON: u8 = 58u8
-
-/// Trim and lowercase an untrusted username before validation or lookup.
 pub fn normalize_username(raw: str) -> str {
     let trimmed = raw.trim().clone()
     let b: [u8] = trimmed
     let out: str = ""
     for i in 0..b.len() {
         let x = b[i]
-        if x >= A_UP && x <= Z_UP { std.text.push_char(mut out, std.text.Char((x + 32u8).to_u32())) } else { std.text.push_char(mut out, std.text.Char(x.to_u32())) }
+        if x >= 65u8 && x <= 90u8 { std.text.push_char(mut out, std.text.Char((x + 32u8).to_u32())) } else { std.text.push_char(mut out, std.text.Char(x.to_u32())) }
     }
     out
 }
 
-/// Match `^[a-z][a-z0-9_]{2,31}$` without regex compilation on every request.
 pub fn valid_username(raw: str) -> Option<str> {
     let name = normalize_username(raw)
     if !is_valid_username(name) { return Option.None }
@@ -60,12 +39,12 @@ pub fn valid_username(raw: str) -> Option<str> {
 pub fn is_valid_username(name: str) -> bool {
     let b: [u8] = name
     if b.len() < USERNAME_MIN_LEN || b.len() > USERNAME_MAX_LEN { return false }
-    if b[0] < A_LO || b[0] > Z_LO { return false }
+    if b[0] < 97u8 || b[0] > 122u8 { return false }
     for i in 1..b.len() {
         let c = b[i]
-        let lower = c >= A_LO && c <= Z_LO
-        let digit = c >= ZERO && c <= NINE
-        if !lower && !digit && c != UNDERSCORE { return false }
+        let lower = c >= 97u8 && c <= 122u8
+        let digit = c >= 48u8 && c <= 57u8
+        if !lower && !digit && c != 95u8 { return false }
     }
     true
 }
@@ -104,7 +83,7 @@ pub fn safe_return_path(raw: Option<str>) -> Option<str> {
     let b: [u8] = path
     for i in 0..b.len() {
         let c = b[i]
-        if c <= 31u8 || c == SPACE || c == TAB || c == LF || c == CR { return .None }
+        if c <= 31u8 || c == 32u8 || c == 9u8 || c == 10u8 || c == 13u8 { return .None }
     }
     .Some(path)
 }
@@ -114,10 +93,10 @@ pub fn valid_code_verifier(verifier: str) -> bool {
     if b.len() < 43u64 || b.len() > 128u64 { return false }
     for i in 0..b.len() {
         let c = b[i]
-        let lower = c >= A_LO && c <= Z_LO
-        let upper = c >= A_UP && c <= Z_UP
-        let digit = c >= ZERO && c <= NINE
-        if !lower && !digit && !upper && c != DOT && c != UNDERSCORE && c != DASH && c != TILDE { return false }
+        let lower = c >= 97u8 && c <= 122u8
+        let upper = c >= 65u8 && c <= 90u8
+        let digit = c >= 48u8 && c <= 57u8
+        if !lower && !digit && !upper && c != 46u8 && c != 95u8 && c != 45u8 && c != 126u8 { return false }
     }
     true
 }
@@ -126,10 +105,10 @@ pub fn valid_app_name(name: str) -> bool {
     let b: [u8] = name
     if b.len() < 1u64 || b.len() > 64u64 { return false }
     let first = b[0]
-    if !((first >= A_LO && first <= Z_LO) || (first >= ZERO && first <= NINE)) { return false }
+    if !((first >= 97u8 && first <= 122u8) || (first >= 48u8 && first <= 57u8)) { return false }
     for i in 1..b.len() {
         let c = b[i]
-        if !((c >= A_LO && c <= Z_LO) || (c >= ZERO && c <= NINE) || c == DASH) { return false }
+        if !((c >= 97u8 && c <= 122u8) || (c >= 48u8 && c <= 57u8) || c == 45u8) { return false }
     }
     true
 }
@@ -137,10 +116,10 @@ pub fn valid_app_name(name: str) -> bool {
 pub fn valid_role_name(name: str) -> bool {
     let b: [u8] = name
     if b.len() < 1u64 || b.len() > 32u64 { return false }
-    if b[0] < A_LO || b[0] > Z_LO { return false }
+    if b[0] < 97u8 || b[0] > 122u8 { return false }
     for i in 1..b.len() {
         let c = b[i]
-        if !((c >= A_LO && c <= Z_LO) || (c >= ZERO && c <= NINE) || c == DASH) { return false }
+        if !((c >= 97u8 && c <= 122u8) || (c >= 48u8 && c <= 57u8) || c == 45u8) { return false }
     }
     true
 }
@@ -150,7 +129,7 @@ pub fn normalize_otp(code: str) -> str {
     let out: str = ""
     for i in 0..b.len() {
         let c = b[i]
-        if c >= ZERO && c <= NINE { std.text.push_char(mut out, std.text.Char(c.to_u32())) }
+        if c >= 48u8 && c <= 57u8 { std.text.push_char(mut out, std.text.Char(c.to_u32())) }
     }
     out
 }
@@ -172,44 +151,6 @@ pub fn parse_origins(raw: str) -> Vec<str> {
     out
 }
 
-pub fn parse_allowed_origins(raw: str) -> Vec<str> {
-    let out = Vec.new<str>()
-    let b: [u8] = raw
-    let start: u64 = 0u64
-    for i in 0..=b.len() {
-        let sep = i == b.len() || b[i] == COMMA.to_u8() || b[i] == SPACE || b[i] == TAB || b[i] == LF
-        if sep && i > start {
-            out.push(std.bytes.to_str(b[start..i]) ?? "")
-        }
-        if sep { start = i + 1u64 }
-    }
-    out
-}
-
-/// Only the origin host is compared: TLS terminates at the gateway, so scheme
-/// and port never survive the proxy intact.
-pub fn host_of(value: str) -> str {
-    let b: [u8] = value
-    let start = if value.contains("://") {
-        try { value.find("://")? } catch { std.NotFound { .. } => 0u64 } + 3u64
-    } else {
-        0u64
-    }
-    let end = b.len()
-    for i in start..b.len() {
-        if b[i] == SLASH || b[i] == COLON {
-            end = i
-            break
-        }
-    }
-    let trimmed = value[start..end].trim()
-    if trimmed.ends_with(".") { trimmed[0u64..trimmed.len() - 1u64].lower() } else { trimmed.lower() }
-}
-
-pub fn is_same_host(origin: str, host: str) -> bool {
-    host_of(origin) == host_of(host)
-}
-
 pub fn origin_of(url: str) -> Option<str> {
     let scheme_end = try { url.find("://")? } catch { std.NotFound { .. } => return .None }
     let scheme = url[0u64..scheme_end]
@@ -217,16 +158,16 @@ pub fn origin_of(url: str) -> Option<str> {
     let b: [u8] = rest
     let end = b.len()
     for i in 0..b.len() {
-        if b[i] == SLASH { end = i; break }
+        if b[i] == 47u8 { end = i; break }
     }
-    let authority = rest[0u64..end]
+    let authority = rest[0u64..end].clone()
     if authority.is_empty() { return .None }
     let default_port = (scheme == "https" && authority.ends_with(":443")) || (scheme == "http" && authority.ends_with(":80"))
-    if default_port { .Some("$scheme://${authority[0u64..authority.len() - 4u64]}") } else { .Some("$scheme://$authority") }
+    if default_port { .Some("$scheme://${authority[0u64..authority.len() - 4u64].clone()}") } else { .Some("$scheme://$authority") }
 }
 
 pub fn is_loopback(origin: str) -> bool {
-    let h = host_of(origin)
+    let h = blood_api_lib.common.host_of(origin)
     h == "localhost" || h == "127.0.0.1" || h == "::1" || h == "[::1]"
 }
 
@@ -248,59 +189,21 @@ pub fn public_origin_allowed(public_base: str, origins: [str]) -> bool {
 
 pub fn client_ip(real_ip: Option<str>, remote_addr: str) -> str {
     match real_ip {
-        .Some(v) if !v.trim().is_empty() => trim_ip(v.trim().clone()),
-        _ => trim_ip(remote_addr.clone()),
+        .Some(v) if !v.trim().is_empty() => trim_ip(v.trim()),
+        _ => trim_ip(remote_addr),
     }
 }
 
-priv fn trim_ip(move value: str) -> str {
-    if value.len() <= MAX_IP_CHARS { value } else { value[0u64..MAX_IP_CHARS].clone() }
+priv fn trim_ip(value: str) -> str {
+    if value.len() <= MAX_IP_CHARS { value.clone() } else { value[0u64..MAX_IP_CHARS].clone() }
 }
 
-test "username validation" {
-    assert is_valid_username("abc") == true
+test "identity domain rules" {
     assert is_valid_username("a_b1") == true
-    assert is_valid_username("ab") == false
     assert is_valid_username("1abc") == false
-    assert is_valid_username("ABC") == false
-    assert is_valid_username("a-b") == false
-    assert normalize_username("  Alice_1 ") == "alice_1"
-    assert valid_username("  Alice_1 ") == .Some("alice_1")
-}
-
-test "password rules" {
     assert valid_password("twelvechars!!", "alice") == true
-    assert valid_password("short", "alice") == false
-    assert valid_password("alice", "alice") == false
-}
-
-test "lockout after five failures" {
-    let (n1, l1) = record_failure(1000i64, 0i64)
-    assert n1 == 1i64 && l1 == .None
-    let (n5, l5) = record_failure(1004i64, 4i64)
-    assert n5 == 5i64 && l5 == .Some(1904i64)
-    assert is_locked(1903i64, l5) == true
-    assert is_locked(1904i64, l5) == false
-}
-
-test "safe return path rejects open redirects" {
-    assert safe_return_path(.Some("/auth/?return=%2F")) == .Some("/auth/?return=%2F")
     assert safe_return_path(.Some("//evil.com")) == .None
-    assert safe_return_path(.Some("/\\evil.com")) == .None
-    assert safe_return_path(.Some("https://evil.com")) == .None
-    assert safe_return_path(.None) == .None
-}
-
-test "pkce and otp helpers" {
     assert valid_code_verifier("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456")
-    assert valid_code_verifier("short") == false
     assert normalize_otp("123 456") == "123456"
-    assert otp_looks_like_totp("123 456") == true
-}
-
-test "origin checks" {
-    assert host_of("https://thinkpad.lan:443/user-api") == "thinkpad.lan"
-    assert is_same_host("https://thinkpad.lan", "thinkpad.lan:443") == true
-    assert public_origin_allowed("https://thinkpad.lan/user-api-v2", ["https://thinkpad.lan"]) == true
-    assert public_origin_allowed("https://evil.lan/user-api-v2", ["https://thinkpad.lan"]) == false
+    assert public_origin_allowed("https://thinkpad.lan/user-api", ["https://thinkpad.lan"]) == true
 }

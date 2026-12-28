@@ -45,16 +45,10 @@ pub const R_FEDIVERSE_CONFIG: u32 = 25u32
 pub const R_FEDIVERSE_START: u32 = 26u32
 pub const R_FEDIVERSE_CALLBACK: u32 = 27u32
 
-pub fn err_json(status: u16, move kind: str, move message: str) -> http.Response {
-    json_response(status, "{\"err\":{\"type\":\"$kind\",\"message\":\"$message\"}}")
-}
 
-pub fn json_response(status: u16, move body: str) -> http.Response {
-    http.Response.text(status, move body).with_content_type("application/json")
-}
 
 pub fn ok_json(move body: str) -> http.Response {
-    json_response(200u16, move body)
+    blood_api_lib.common.json_response(200u16, move body)
 }
 
 /// Set-Cookie line matching the Kotlin API's cookie policy.
@@ -85,27 +79,9 @@ pub fn needs_csrf(method: http.Method, path: str, bearer: bool) -> bool {
 pub fn csrf_ok(cookie: Option<str>, header: Option<str>) -> bool {
     match cookie {
         .Some(c) => match header {
-            .Some(h) => !c.is_empty() && !h.is_empty() && user_api_blood.core.ct_eq_str(c, h),
+            .Some(h) => !c.is_empty() && !h.is_empty() && blood_api_lib.common.ct_eq_str(c, h),
             .None => false,
         },
         .None => false,
     }
 }
-
-pub fn cors_origin(origin: Option<str>, settings: user_api_blood.core.Settings) -> str {
-    let .Some(o) = origin else { return "" }
-    let allowed = user_api_blood.domain.is_same_host(o, settings.public_base)
-    let explicit = false
-    for i in 0..settings.origins.len() {
-        if o == settings.origins[i] { explicit = true }
-    }
-    if !allowed && !explicit { "" } else { o.clone() }
-}
-
-pub fn cors_headers(origin: Option<str>, settings: user_api_blood.core.Settings) -> str {
-    let o = cors_origin(origin, settings)
-    if o.is_empty() { "" } else {
-        "Access-Control-Allow-Origin: $o\r\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\nAccess-Control-Allow-Headers: Authorization, Content-Type, X-Api-Version, X-CSRF-Token, X-Request-ID\r\nAccess-Control-Max-Age: 3600\r\n"
-    }
-}
-

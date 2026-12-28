@@ -1,0 +1,131 @@
+namespace user_api_blood
+
+/// Argon2id (OWASP parameters), identical to the Kotlin hasher's parameters.
+pub fn hash_password(password: str) -> str needs { std.sys.Random } fails { std.os.Errno, std.crypto.Argon2Error } {
+    let salt = std.sys.Random.bytes(16u64)?
+    let hash = std.crypto.argon2id(password, salt.view_of(), 19456u32, 2u32, 1u32, 32u64)?
+    let b64salt = std.enc.base64_str(salt.view_of(), std.enc.Base64.StandardNoPad)
+    let b64hash = std.enc.base64_str(hash.view_of(), std.enc.Base64.StandardNoPad)
+    "$$argon2id$$v=19$$m=19456,t=2,p=1$$$b64salt$$$b64hash"
+}
+
+pub fn verify_password(password: str, stored: str) -> bool needs { std.sys.Random } {
+    if stored.is_empty() { return false }
+    let parts = stored.split("$")
+    let .Some(b64salt) = parts.get_view(4u64) else { return false }
+    let .Some(b64hash) = parts.get_view(5u64) else { return false }
+    let salt = try { std.enc.base64_decode_vec(b64salt, std.enc.Base64.StandardNoPad)? } catch { _ => return false }
+    let want = try { std.enc.base64_decode_vec(b64hash, std.enc.Base64.StandardNoPad)? } catch { _ => return false }
+    let got = try { std.crypto.argon2id(password, salt.view_of(), 19456u32, 2u32, 1u32, 32u64)? } catch { _ => return false }
+    std.crypto.ct_eq(got.view_of(), want.view_of()) && got.len() == want.len()
+}
+
+pub struct IdClaims {
+    pub sub: str
+    pub username: str
+    pub client_id: str
+    pub exp: i64
+}
+
+
+/// Extract registered claims from a verified token payload.
+pub fn claims_from_json(payload: str) -> Option<IdClaims> {
+    let .Some(sub) = json_string_field(payload, "sub") else { return .None }
+    let .Some(username) = json_string_field(payload, "preferred_username") else { return .None }
+    let client_id = json_string_field(payload, "aud") ?? ""
+    let exp = json_i64_field(payload, "exp") ?? 0i64
+    .Some(IdClaims { sub, username, client_id, exp })
+}
+
+pub fn json_string_field(src: str, key: str) -> Option<str> {
+    let needle = "\"$key\":\""
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return .None }
+    let start = at + needle.len()
+    let b: [u8] = src
+    let i = start
+    while i < b.len() {
+        if b[i] == 34u8 { return .Some(src[start..i].clone()) }
+        i += 1u64
+    }
+    .None
+}
+
+pub fn json_i64_field(src: str, key: str) -> Option<i64> {
+    let needle = "\"$key\":"
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return .None }
+    let rest = src[at + needle.len()..src.len()]
+    let end = try { rest.find(",")? } catch { std.NotFound { .. } => rest.len() }
+    let result = try { std.num.parse_i64(rest[0u64..end].trim())? } catch { std.Malformed { .. } | std.Overflow { .. } => return .None }
+    .Some(result)
+}
+
+
+/// Escape a string for safe interpolation inside a JSON string literal.
+/// Escapes backslash, double quote, and all control bytes <= 0x1f.
+pub fn access_token(state: SettingsState, user_id: str, username: str, client_id: str, nonce: str, now_secs: i64) -> str {
+    let exp = now_secs + domain.ACCESS_TTL_SEC
+    let safe_nonce = blood_api_lib.common.json_escape(nonce)
+    let n = if nonce.is_empty() { "" } else { ",\"nonce\":\"$safe_nonce\"" }
+    let iss = blood_api_lib.common.json_escape(state.settings.issuer)
+    let sub = blood_api_lib.common.json_escape(user_id)
+    let aud = blood_api_lib.common.json_escape(client_id)
+    let name = blood_api_lib.common.json_escape(username)
+    let payload = "{\"iss\":\"$iss\",\"sub\":\"$sub\",\"aud\":\"$aud\",\"iat\":$now_secs,\"exp\":$exp,\"preferred_username\":\"$name\",\"name\":\"$name\"$n}"
+    blood_crypto.jws.sign_es256(state.signing_kid, state.signing_key_hex, payload)
+}
+
+pub fn mcp_token(state: SettingsState, user_id: str, username: str, client_id: str, writes: bool, now_secs: i64) -> str {
+    let exp = now_secs + domain.ACCESS_TTL_SEC
+    let iss = blood_api_lib.common.json_escape(state.settings.issuer)
+    let sub = blood_api_lib.common.json_escape(user_id)
+    let aud = blood_api_lib.common.json_escape(state.settings.mcp_audience)
+    let name = blood_api_lib.common.json_escape(username)
+    let cid = blood_api_lib.common.json_escape(client_id)
+    let payload = "{\"iss\":\"$iss\",\"sub\":\"$sub\",\"aud\":\"$aud\",\"iat\":$now_secs,\"exp\":$exp,\"preferred_username\":\"$name\",\"mcp_client_id\":\"$cid\",\"mcp_writes\":$writes}"
+    blood_crypto.jws.sign_es256(state.signing_kid, state.signing_key_hex, payload)
+}
+
+pub fn now_secs() -> i64 needs { std.sys.Clock } {
+    std.time.wall_ns() / 1_000_000_000i64
+}
+
+pub fn pkce_s256(verifier: str) -> str {
+    std.enc.base64_str(std.crypto.sha256(verifier), std.enc.Base64.UrlNoPad)
+}
+
+pub fn confidential_client(settings: core.Settings, client_id: str) -> bool {
+    for i in 0..settings.client_secret_digests.len() {
+        let entry = settings.client_secret_digests[i]
+        if entry.starts_with("$client_id=") { return true }
+    }
+    false
+}
+
+pub fn client_secret_ok(settings: core.Settings, client_id: str, secret: str) -> bool {
+    let digest = blood_api_lib.common.sha256_hex(secret)
+    let expected = "$client_id=$digest"
+    for i in 0..settings.client_secret_digests.len() {
+        if blood_api_lib.common.ct_eq_str(settings.client_secret_digests[i], expected) { return true }
+    }
+    false
+}
+
+pub fn redirect_with_code(uri: str, code: str, state: str) -> str {
+    let sep = if uri.contains("?") { "&" } else { "?" }
+    let base = "$uri${sep}code=$code"
+    if state.is_empty() { base } else { "$base&state=$state" }
+}
+
+pub fn discovery_json(settings: core.Settings) -> str {
+    let pub_base = settings.public_base
+    let int_base = settings.internal_base
+    "{\"issuer\":\"${settings.issuer}\",\"authorization_endpoint\":\"$pub_base/oauth/authorize\",\"token_endpoint\":\"$int_base/oauth/token\",\"userinfo_endpoint\":\"$int_base/oauth/userinfo\",\"jwks_uri\":\"$int_base/oauth/jwks\",\"response_types_supported\":[\"code\"],\"grant_types_supported\":[\"authorization_code\",\"refresh_token\"],\"code_challenge_methods_supported\":[\"S256\"],\"subject_types_supported\":[\"public\"],\"id_token_signing_alg_values_supported\":[\"ES256\"],\"token_endpoint_auth_methods_supported\":[\"client_secret_post\"]}"
+}
+
+pub fn jwks_json(state: SettingsState) -> str {
+    let key = blood_crypto.p256.public_key(std.bigint.BigInt.parse_radix(state.signing_key_hex, 16u32) ?? std.bigint.BigInt.zero())
+    let x = std.bigint.BigInt.to_str_radix(key.x, 16u32)
+    let y = std.bigint.BigInt.to_str_radix(key.y, 16u32)
+    "{\"keys\":[${blood_crypto.jws.public_jwk(state.signing_kid, x, y)}]}"
+}
+

@@ -1,0 +1,361 @@
+// Shared headless API infrastructure for Blood services in this workbench.
+namespace blood_api_lib.common
+
+pub const CORS_MAX_AGE: str = "3600"
+
+pub fn json_escape(raw: str) -> str {
+    let b: [u8] = raw
+    let out = std.bytes.Bytes.new()
+    for i in 0..b.len() {
+        let x = b[i]
+        if x == 34u8 { out.push_str("\\\"") }
+        else if x == 92u8 { out.push_str("\\\\") }
+        else if x == 10u8 { out.push_str("\\n") }
+        else if x == 13u8 { out.push_str("\\r") }
+        else if x == 9u8 { out.push_str("\\t") }
+        else if x <= 31u8 {
+            let h = std.enc.hex_str_in([x], std.enc.Case.Lower)
+            out.push_str("\\u00")
+            out.push_str(h)
+        } else {
+            out.push_byte(x)
+        }
+    }
+    std.bytes.to_str(out.view_of()) ?? ""
+}
+
+pub fn error_json(message: str) -> str {
+    "{\"error\":\"${json_escape(message)}\"}"
+}
+
+pub fn json_response(status: u16, move body: str) -> http.Response {
+    http.Response.text(status, move body).with_content_type("application/json")
+}
+
+pub fn err(message: str) -> http.Response {
+    json_response(500u16, error_json(message))
+}
+
+pub fn err_status(status: u16, message: str) -> http.Response {
+    json_response(status, error_json(message))
+}
+
+/// Apply CORS header lines (`name: value\r\n`) to a response.
+pub fn apply_cors(move resp: http.Response, headers: str) -> http.Response {
+    if headers.is_empty() { return resp }
+    let answer = resp
+    for line in headers.split("\r\n") {
+        if line.is_empty() { continue }
+        let colon = try { line.find(": ")? } catch { std.NotFound { .. } => return answer }
+        answer = answer.with_added_header(line[0u64..colon], line[colon + 2u64..line.len()].trim())
+    }
+    answer
+}
+
+pub fn safe_request_id(raw: str) -> Option<str> {
+    if raw.is_empty() || raw.len() > 128u64 { return .None }
+    let b: [u8] = raw
+    for i in 0..b.len() {
+        if b[i] <= 32u8 || b[i] >= 127u8 { return .None }
+    }
+    .Some(raw.clone())
+}
+
+pub fn new_uuid() -> str needs { std.sys.Random } fails { std.os.Errno } {
+    let bs = std.sys.Random.bytes(16u64)?
+    let h = std.enc.hex_str(bs.view_of())
+    "${h[0u64..8u64]}-${h[8u64..12u64]}-${h[12u64..16u64]}-${h[16u64..20u64]}-${h[20u64..32u64]}"
+}
+
+/// Honour a safe X-Request-ID (<=128 printable ASCII chars) or W3C traceparent.
+pub fn request_id(header: Option<str>, traceparent: Option<str>) -> str needs { std.sys.Random } fails { std.os.Errno } {
+    match header {
+        .Some(v) => match safe_request_id(v.trim()) {
+            .Some(ok) => ok,
+            .None => request_id_from_traceparent(traceparent)?,
+        },
+        .None => request_id_from_traceparent(traceparent)?,
+    }
+}
+
+priv fn request_id_from_traceparent(traceparent: Option<str>) -> str needs { std.sys.Random } fails { std.os.Errno } {
+    match traceparent {
+        .Some(tp) if tp.len() >= 55u64 && tp.starts_with("00-") => match safe_request_id(tp[3u64..35u64].clone()) {
+            .Some(ok) => ok,
+            .None => new_uuid()?,
+        },
+        _ => new_uuid()?,
+    }
+}
+
+pub fn new_token() -> str needs { std.sys.Random } fails { std.os.Errno } {
+    let bs = std.sys.Random.bytes(32u64)?
+    std.enc.base64_str(bs.view_of(), std.enc.Base64.UrlNoPad)
+}
+
+pub fn sha256_hex(value: str) -> str {
+    std.enc.hex_32(std.crypto.sha256(value))
+}
+
+pub fn ct_eq_str(a: str, b: str) -> bool {
+    std.crypto.ct_eq(a, b)
+}
+
+pub fn token_allowed(presented: Option<str>, configured: [str]) -> bool {
+    let .Some(tok) = presented else { return false }
+    if tok.is_empty() { return false }
+    let pb: [u8] = tok
+    for i in 0..configured.len() {
+        let cb: [u8] = configured[i]
+        if std.crypto.ct_eq(pb, cb) && pb.len == cb.len { return true }
+    }
+    false
+}
+
+pub fn parse_log_level(raw: str) -> str {
+    let s = raw.trim().lower()
+    if s == "debug" || s == "info" || s == "warn" || s == "error" { s } else { "info" }
+}
+
+pub fn level_rank(level: str) -> u64 {
+    match level {
+        "debug" => 10u64,
+        "info" => 20u64,
+        "warn" => 30u64,
+        "error" => 40u64,
+        _ => 20u64,
+    }
+}
+
+/// One JSON object per line on stdout (warn/error on stderr).
+pub fn emit_log(
+    service: str,
+    min_level: str,
+    level: str,
+    msg: str,
+    extra: str,
+) needs { std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    if level_rank(level) < level_rank(min_level) { return }
+    let now_ms = std.sys.Clock.now() / 1_000_000u64
+    let line = "{\"ts\":$now_ms,\"level\":\"$level\",\"msg\":\"${json_escape(msg)}\",\"service\":\"${json_escape(service)}\"$extra}"
+    if level == "warn" || level == "error" {
+        std.sys.Stdio.eprintln(line)
+    } else {
+        std.sys.Stdio.write_out("$line\n")?
+    }
+}
+
+pub fn request_extra(method: str, path: str, status: u16, duration_ms: u64, request_id: str) -> str {
+    ",\"method\":\"${json_escape(method)}\",\"path\":\"${json_escape(path)}\",\"status\":$status,\"duration_ms\":$duration_ms,\"request_id\":\"${json_escape(request_id)}\""
+}
+
+pub fn parse_allowed_origins(raw: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let b: [u8] = raw
+    let start = 0u64
+    for i in 0..=b.len() {
+        let sep = i == b.len() || b[i] == 44u8 || b[i] == 32u8 || b[i] == 9u8 || b[i] == 10u8
+        if sep && i > start { out.push(std.bytes.to_str(b[start..i]) ?? "") }
+        if sep { start = i + 1u64 }
+    }
+    out
+}
+
+pub fn host_of(value: str) -> str {
+    let b: [u8] = value
+    let start = if value.contains("://") {
+        (try { value.find("://")? } catch { std.NotFound { .. } => 0u64 }) + 3u64
+    } else { 0u64 }
+    let end = b.len()
+    for i in start..b.len() {
+        if b[i] == 47u8 || b[i] == 58u8 { end = i; break }
+    }
+    let text = value[start..end].trim()
+    if text.ends_with(".") { text[0u64..text.len() - 1u64].lower() } else { text.lower() }
+}
+
+pub fn is_same_host(origin: str, host: str) -> bool {
+    host_of(origin) == host_of(host)
+}
+
+/// Echo `origin` only when same-host or explicitly allowlisted.
+pub fn allowed_origin(origin: Option<str>, host: Option<str>, allowlist: [str]) -> str {
+    let .Some(o) = origin else { return "" }
+    let same = match host { .Some(h) => is_same_host(o, h), .None => false }
+    let explicit = false
+    for i in 0..allowlist.len() {
+        if allowlist[i] == o { explicit = true }
+    }
+    if same || explicit { o.clone() } else { "" }
+}
+
+pub fn cors_headers(origin: str, methods: str, allow_headers: str) -> str {
+    if origin.is_empty() { return "" }
+    "Access-Control-Allow-Origin: $origin\r\nVary: Origin\r\nAccess-Control-Allow-Methods: $methods\r\nAccess-Control-Allow-Headers: $allow_headers\r\nAccess-Control-Max-Age: $CORS_MAX_AGE\r\n"
+}
+
+pub fn query_param(query: str, name: str) -> str {
+    let needle = "$name="
+    for pair in query.split("&") {
+        if pair.starts_with(needle) { return percent_decode(pair[needle.len()..pair.len()].clone()) }
+    }
+    ""
+}
+
+pub fn percent_decode(raw: str) -> str {
+    let b: [u8] = raw
+    let out = std.bytes.Bytes.new()
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == 37u8 && i + 2u64 < b.len() {
+            let hex = raw[i + 1u64..i + 3u64]
+            let byte = try { std.enc.hex_decode_vec(hex)? } catch { _ => Vec.new<u8>() }
+            if byte.len() == 1u64 { out.push_byte(byte[0u64]); i = i + 3u64; continue }
+        }
+        if b[i] == 43u8 { out.push_byte(32u8) } else { out.push_byte(b[i]) }
+        i += 1u64
+    }
+    std.bytes.to_str(out.view_of()) ?? raw
+}
+
+pub fn json_string_field(src: str, key: str) -> str {
+    let needle = "\"$key\":\""
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return "" }
+    let start = at + needle.len()
+    let b: [u8] = src
+    let i = start
+    while i < b.len() {
+        if b[i] == 34u8 { return src[start..i].clone() }
+        i += 1u64
+    }
+    ""
+}
+
+pub fn json_i64_field(src: str, key: str) -> i64 {
+    let needle = "\"$key\":"
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return 0i64 }
+    let rest = src[at + needle.len()..src.len()].clone()
+    let end = try { rest.find(",")? } catch { std.NotFound { .. } => rest.len() }
+    try { std.num.parse_i64(rest[0u64..end].trim())? } catch { std.Malformed { .. } | std.Overflow { .. } => 0i64 }
+}
+
+pub fn json_f64_field(src: str, key: str) -> f64 {
+    let needle = "\"$key\":"
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return 1.0 }
+    let rest = src[at + needle.len()..src.len()].clone()
+    let end = rest.len()
+    for i in 0..rest.len() {
+        let c = rest.byte(i)
+        if c == 44u8 || c == 125u8 || c == 32u8 || c == 10u8 { end = i; break }
+    }
+    try { std.num.parse_f64(rest[0u64..end].trim())? } catch { _ => 1.0 }
+}
+
+pub fn json_bool_field(src: str, key: str) -> bool {
+    src.contains("\"$key\":true")
+}
+
+pub fn json_array_field(src: str, key: str) -> str {
+    let needle = "\"$key\":["
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return "" }
+    let start = at + needle.len()
+    let b: [u8] = src
+    let depth = 1u64
+    let i = start
+    while i < b.len() {
+        if depth == 0u64 { return src[start..i - 1u64].clone() }
+        if b[i] == 91u8 { depth += 1u64 }
+        else if b[i] == 93u8 { depth -= 1u64 }
+        i += 1u64
+    }
+    src[start..b.len()].clone()
+}
+
+pub fn json_objects(arr: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let b: [u8] = arr
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == 123u8 {
+            let start = i
+            let depth = 1u64
+            i += 1u64
+            while i < b.len() && depth > 0u64 {
+                if b[i] == 123u8 { depth += 1u64 }
+                else if b[i] == 125u8 { depth -= 1u64 }
+                i += 1u64
+            }
+            out.push(arr[start..i].clone())
+        } else {
+            i += 1u64
+        }
+    }
+    out
+}
+
+pub fn json_strings(arr: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let b: [u8] = arr
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == 34u8 {
+            let start = i + 1u64
+            let j = start
+            while j < b.len() {
+                if b[j] == 92u8 && j + 1u64 < b.len() { j += 2u64; continue }
+                if b[j] == 34u8 { break }
+                j += 1u64
+            }
+            if j < b.len() { out.push(arr[start..j].clone()); i = j + 1u64 } else { i = j }
+        } else {
+            i += 1u64
+        }
+    }
+    out
+}
+
+/// Join already-serialized JSON values into an array.
+pub fn json_array_raw(items: Vec<str>) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_byte(91u8)
+    for i in 0..items.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        out.push_str(items[i])
+    }
+    out.push_byte(93u8)
+    std.bytes.to_str(out.view_of()) ?? "[]"
+}
+
+/// Join plain strings into a JSON array of quoted strings.
+pub fn json_array_str(items: Vec<str>) -> str {
+    let quoted = Vec.new<str>()
+    for i in 0..items.len() { quoted.push("\"${json_escape(items[i])}\"") }
+    json_array_raw(quoted)
+}
+
+pub fn opt_str(raw: str) -> Option<str> {
+    if raw.is_empty() { .None } else { .Some(raw.clone()) }
+}
+
+pub fn opt_text(v: Option<str>) -> sql.Val {
+    match v { .Some(s) => sql.text(s), .None => sql.null() }
+}
+
+pub fn pg_opt_text(raw: str) -> pg.Param {
+    if raw.is_empty() { pg.Param.null() } else { pg.Param.text(raw) }
+}
+
+pub fn now_secs() -> i64 needs { std.sys.Clock } {
+    std.time.wall_ns() / 1_000_000_000i64
+}
+
+test "shared json and request helpers" {
+    assert json_escape("a\"b\\c") == "a\\\"b\\\\c"
+    assert error_json("a\"b") == "{\"error\":\"a\\\"b\"}"
+    assert safe_request_id("bad\r\nX: 1") == .None
+    assert safe_request_id("req-1") == .Some("req-1")
+    assert query_param("xcode=bad&code=ok", "code") == "ok"
+    assert json_array_str(["a", "b"]) == "[\"a\",\"b\"]"
+    assert token_allowed(.Some("tok"), ["tok"]) == true
+    assert is_same_host("https://silo.lan:443", "silo.lan") == true
+}
