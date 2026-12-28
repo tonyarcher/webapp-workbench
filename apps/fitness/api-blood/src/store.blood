@@ -225,3 +225,47 @@ fn opt_i32(v: Option<i32>) -> sql.Val {
 fn opt_f64(v: Option<f64>) -> sql.Val {
     match v { .Some(x) => sql.text(std.text.show(x)), .None => sql.null() }
 }
+
+
+@derive(sql.Row, Eq, Show)
+pub struct QuotaRow {
+    pub hour_start_epoch: i64
+    pub hour_count: i64
+    pub day_start_epoch: i64
+    pub day_count: i64
+    pub version: i64
+}
+
+pub fn get_quota(user_id: str) -> Option<QuotaRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<QuotaRow>(
+        "SELECT (EXTRACT(EPOCH FROM hour_start))::bigint AS hour_start_epoch, hour_count::bigint, (EXTRACT(EPOCH FROM day_start))::bigint AS day_start_epoch, day_count::bigint, version::bigint FROM ai_quota WHERE user_id = $1::uuid",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn insert_quota_if_missing(user_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO ai_quota (user_id, hour_start, hour_count, day_start, day_count, version) VALUES ($1::uuid, now(), 0, date_trunc('day', now() at time zone 'utc') at time zone 'utc', 0, 0) ON CONFLICT (user_id) DO NOTHING",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn reset_quota_windows(user_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "UPDATE ai_quota SET hour_start = now(), hour_count = 0, version = version + 1 WHERE user_id = $1::uuid AND hour_start < now() - interval '1 hour'",
+        [sql.text(user_id)],
+    )?
+    let _ = sql.exec(
+        "UPDATE ai_quota SET day_start = (date_trunc('day', now() at time zone 'utc') at time zone 'utc'), day_count = 0, version = version + 1 WHERE user_id = $1::uuid AND day_start < (date_trunc('day', now() at time zone 'utc') at time zone 'utc')",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn consume_quota(user_id: str, hourly_limit: i64, daily_limit: i64) -> bool needs { sql.Db } fails { sql.Error } {
+    // Atomic check+increment. Returns true if consumed.
+    let updated = sql.exec(
+        "UPDATE ai_quota SET hour_count = hour_count + 1, day_count = day_count + 1, version = version + 1 WHERE user_id = $1::uuid AND hour_count < $2 AND day_count < $3",
+        [sql.text(user_id), sql.int(hourly_limit), sql.int(daily_limit)],
+    )?
+    updated > 0i64
+}
