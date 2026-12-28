@@ -30,6 +30,8 @@ clients to it until the crypto is audited.
 Host Linux (WSL2 Ubuntu) has Blood 0.0.24 installed at `~/.blood/bin/blood`
 with Clang 18. From the repo root:
 
+- Tests and E2E checks for this service use BloodScript (`.blood` test blocks
+  with `blood test`), not `.mjs` / Node scratch scripts.
 - `./gradlew buildBlood` runs `blood check`, `blood test`, and
   `blood build -o apps/user/api-blood/build/user-api-blood`.
 - Deploy with `./gradlew deploy -Pargs="local user-api-blood"`.

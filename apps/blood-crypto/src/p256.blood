@@ -1,6 +1,6 @@
 // Isolated NIST P-256 ECDSA (ES256) implementation using std.bigint.
 // This is the single module to replace when Blood gains audited P-256 support.
-namespace user_api_blood.p256
+namespace blood_crypto.p256
 
 // P-256 domain parameters (FIPS 186-4 / SEC 2).
 pub const P_HEX: str = "ffffffff00000001000000000000000000000000ffffffffffffffffffffffff"

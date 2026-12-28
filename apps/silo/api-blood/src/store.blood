@@ -1,0 +1,199 @@
+// All SQL uses bound parameters; no user input is concatenated into statements.
+namespace silo_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct FeedRow {
+    pub id: str
+    pub xml_url: str
+    pub site_url: Option<str>
+    pub title: str
+    pub icon: Option<str>
+    pub source_kind: str
+    pub page_url: Option<str>
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct ArticleRow {
+    pub id: str
+    pub feed_id: str
+    pub title: str
+    pub link: Option<str>
+    pub domain: Option<str>
+    pub author: Option<str>
+    pub summary: Option<str>
+    pub excerpt: Option<str>
+    pub image: Option<str>
+    pub canonical_url: Option<str>
+    pub source_url: Option<str>
+    pub published_at: str
+    pub fetched_at: str
+}
+
+pub fn valid_db_name(name: str) -> bool {
+    let b: [u8] = name
+    if b.len() == 0u64 || b.len() > 63u64 { return false }
+    if b[0] < 97u8 || b[0] > 122u8 { return false }
+    for i in 1..b.len() {
+        let c = b[i]
+        if !((c >= 97u8 && c <= 122u8) || (c >= 48u8 && c <= 57u8) || c == 95u8) { return false }
+    }
+    true
+}
+
+pub fn ensure_database(url: str) -> bool needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } fails { sql.Error, pg.Error, std.Malformed } {
+    let cfg = pg.Config.from_url(url)?
+    if !valid_db_name(cfg.database) { return false }
+    let admin = pg.Config { host: cfg.host, port: cfg.port, user: cfg.user, password: cfg.password, database: "postgres", sslmode: cfg.sslmode, application_name: "silo-api-blood", options: "", connect_timeout_ms: cfg.connect_timeout_ms, max_cached_stmts: cfg.max_cached_stmts, max_queued_notifications: cfg.max_queued_notifications, max_queued_notices: cfg.max_queued_notices, max_pipeline_rx_bytes: cfg.max_pipeline_rx_bytes, prepare: cfg.prepare }
+    let conn = pg.connect(admin)?
+    defer pg.Conn.close(move conn)
+    let existing = pg.Conn.query(mut conn, "SELECT 1 FROM pg_database WHERE datname = $1", [pg.Param.text(cfg.database)], 0u64, .Auto)?
+    if !existing.rows.is_empty() { return true }
+    // Safe: cfg.database matched ^[a-z][a-z0-9_]*$ above.
+    let _ = pg.Conn.simple_query(mut conn, "CREATE DATABASE \"${cfg.database}\"")?
+    true
+}
+
+/// Run V1..V6 migrations under an advisory lock; each file plus its ledger
+/// insert runs in a single transaction, failing boot on any error.
+pub fn migrate(dir: str, pg_cfg: pg.Config) -> u64 needs { sql.Db, std.sys.Fs, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, pg.Error, std.Malformed } {
+    let _ = sql.exec("CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())", [])?
+    let _ = sql.exec("CREATE TABLE IF NOT EXISTS rate_limit_buckets (bucket_key text PRIMARY KEY, window_started_at timestamptz NOT NULL, hits integer NOT NULL)", [])?
+    let conn = pg.connect(pg_cfg)?
+    defer pg.Conn.close(move conn)
+    let _ = pg.Conn.simple_query(mut conn, "SELECT pg_advisory_lock(72113550)")?
+    // Session advisory lock is released automatically when conn closes.
+    let applied = 0u64
+    for v in 1u64..=6u64 {
+        let done = sql.scalar_opt<i64>("SELECT version FROM schema_migrations WHERE version = $1", [sql.int(v.to_i64())])?
+        if done.is_some() { continue }
+        let path = migration_path(dir, v)?
+        let script = std.sys.Fs.read_text(path)?
+        let _ = pg.Conn.simple_query(mut conn, "BEGIN")?
+        let ran = try { let _ = pg.Conn.simple_query(mut conn, script)?; true } catch { _ => false }
+        if !ran {
+            let _ = pg.Conn.simple_query(mut conn, "ROLLBACK")?
+            fail std.sys.io(std.sys.IoKind.Invalid, "migration failed")
+        }
+        let ledger = "INSERT INTO schema_migrations (version) VALUES ($1::integer) ON CONFLICT DO NOTHING"
+        let recorded = try { let _ = pg.Conn.exec(mut conn, ledger, [pg.Param.text("$v")], 0u64, .Auto)?; true } catch { _ => false }
+        if !recorded {
+            let _ = pg.Conn.simple_query(mut conn, "ROLLBACK")?
+            fail std.sys.io(std.sys.IoKind.Invalid, "migration ledger failed")
+        }
+        let _ = pg.Conn.simple_query(mut conn, "COMMIT")?
+        applied += 1u64
+    }
+    applied
+}
+
+priv fn migration_path(dir: str, version: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let prefix = "V${version}__"
+    let entries = std.sys.Fs.list(dir)?
+    for i in 0..entries.len() {
+        let name = entries[i].name
+        if name.starts_with(prefix) && name.ends_with(".sql") { return std.path.join(dir, name) }
+    }
+    fail std.sys.io(std.sys.IoKind.NotFound, prefix)
+}
+
+pub fn ready() -> bool needs { sql.Db } {
+    let v = try { sql.scalar<i64>("SELECT 1", [])? } catch { _ => return false }
+    v == 1i64
+}
+
+pub fn record_rate_hit(key: str, now_secs: i64, window_secs: i64) -> i64 needs { sql.Db } fails { sql.Error } {
+    let prior = sql.scalar_opt<i64>("SELECT hits FROM rate_limit_buckets WHERE bucket_key = $1 AND window_started_at > to_timestamp($2)", [sql.text(key), sql.int(now_secs - window_secs)])?
+    match prior {
+        .Some(h) => {
+            let _ = sql.exec("UPDATE rate_limit_buckets SET hits = hits + 1 WHERE bucket_key = $1", [sql.text(key)])?
+            h + 1i64
+        }
+        .None => {
+            let _ = sql.exec("INSERT INTO rate_limit_buckets (bucket_key, window_started_at, hits) VALUES ($1, to_timestamp($2), 1) ON CONFLICT (bucket_key) DO UPDATE SET window_started_at = to_timestamp($2), hits = 1", [sql.text(key), sql.int(now_secs)])?
+            1i64
+        }
+    }
+}
+
+pub fn feeds() -> Vec<FeedRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<FeedRow>("SELECT id::text, xml_url, site_url, title, icon, source_kind, page_url FROM feeds ORDER BY added_at DESC", [])?
+}
+
+pub fn feed_by_id(id: str) -> Option<FeedRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<FeedRow>("SELECT id::text, xml_url, site_url, title, icon, source_kind, page_url FROM feeds WHERE id = $1", [sql.text(id)])?
+}
+
+pub fn articles_for_feed(feed_id: str, limit: i64) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<ArticleRow>("${ARTICLE_SELECT} WHERE feed_id = $1 ORDER BY published_at DESC LIMIT $2", [sql.text(feed_id), sql.int(limit)])?
+}
+
+pub fn recent_articles(limit: i64) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<ArticleRow>("${ARTICLE_SELECT} ORDER BY published_at DESC LIMIT $1", [sql.int(limit)])?
+}
+
+pub fn article_by_id(id: str) -> Option<ArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<ArticleRow>("${ARTICLE_SELECT} WHERE id = $1", [sql.text(id)])?
+}
+
+pub const ARTICLE_SELECT: str = "SELECT id, feed_id::text, title, link, domain, author, summary, excerpt, image, canonical_url, source_url, published_at::text, fetched_at::text FROM articles"
+
+/// Upsert a feed by its canonical xml_url (or requested id). Returns the feed id.
+pub fn upsert_feed(id: str, xml_url: str, title: str, site_url: Option<str>, icon: Option<str>, source_kind: str, page_url: Option<str>) -> str needs { sql.Db } fails { sql.Error } {
+    sql.scalar<str>(
+        "INSERT INTO feeds (id, xml_url, title, site_url, icon, source_kind, page_url) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (xml_url) DO UPDATE SET title = EXCLUDED.title, site_url = COALESCE(EXCLUDED.site_url, feeds.site_url), icon = COALESCE(EXCLUDED.icon, feeds.icon), source_kind = EXCLUDED.source_kind, page_url = COALESCE(EXCLUDED.page_url, feeds.page_url) RETURNING id::text",
+        [sql.text(id), sql.text(xml_url), sql.text(title), match site_url { .Some(v) => sql.text(v), .None => sql.null() }, match icon { .Some(v) => sql.text(v), .None => sql.null() }, sql.text(source_kind), match page_url { .Some(v) => sql.text(v), .None => sql.null() }],
+    )?
+}
+
+pub fn upsert_article(id: str, feed_id: str, title: str, link: Option<str>, domain: Option<str>, author: Option<str>, summary: Option<str>, excerpt: Option<str>, image: Option<str>, canonical_url: Option<str>, source_url: Option<str>) -> i64 needs { sql.Db } fails { sql.Error } {
+    sql.exec(
+        "INSERT INTO articles (id, feed_id, title, link, domain, author, summary, excerpt, image, canonical_url, source_url) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (id) DO UPDATE SET feed_id = EXCLUDED.feed_id, title = EXCLUDED.title, link = COALESCE(EXCLUDED.link, articles.link), domain = COALESCE(EXCLUDED.domain, articles.domain), author = COALESCE(EXCLUDED.author, articles.author), summary = COALESCE(EXCLUDED.summary, articles.summary), excerpt = COALESCE(EXCLUDED.excerpt, articles.excerpt), image = COALESCE(EXCLUDED.image, articles.image), canonical_url = COALESCE(EXCLUDED.canonical_url, articles.canonical_url), source_url = COALESCE(EXCLUDED.source_url, articles.source_url)",
+        [sql.text(id), sql.text(feed_id), sql.text(title), opt_text(link), opt_text(domain), opt_text(author), opt_text(summary), opt_text(excerpt), opt_text(image), opt_text(canonical_url), opt_text(source_url)],
+    )?
+}
+
+pub fn opt_text(v: Option<str>) -> sql.Val {
+    match v { .Some(s) => sql.text(s), .None => sql.null() }
+}
+
+pub fn table_count(name: str) -> i64 needs { sql.Db } fails { sql.Error } {
+    let table = match name {
+        "feeds" => "feeds",
+        "articles" => "articles",
+        "interest_nodes" => "interest_nodes",
+        "interest_signals" => "interest_signal_aggregates",
+        "interest_mutes" => "interest_mutes",
+        "source_refs" => "source_refs",
+        "interest_contexts" => "interest_contexts",
+        _ => return 0i64,
+    }
+    let stmt = "SELECT count(*) FROM ${table}"
+    sql.scalar<i64>(stmt, [])?
+}
+/// Candidates for /articles/picks: bounded window within the recency cutoff.
+pub fn picks_candidates(limit: i64, cutoff_secs: i64) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<ArticleRow>(
+        "${ARTICLE_SELECT} WHERE published_at > to_timestamp($1) ORDER BY published_at DESC LIMIT $2",
+        [sql.int(cutoff_secs), sql.int(limit)],
+    )?
+}
+
+/// Largest per-user row count for a fixed allowlisted table.
+pub fn max_user_rows(name: str) -> i64 needs { sql.Db } fails { sql.Error } {
+    let table = match name {
+        "interest_nodes" => "interest_nodes",
+        "interest_mutes" => "interest_mutes",
+        "source_refs" => "source_refs",
+        "interest_signal_aggregates" => "interest_signal_aggregates",
+        _ => return 0i64,
+    }
+    let stmt = "SELECT COALESCE(MAX(c), 0) FROM (SELECT count(*) AS c FROM ${table} GROUP BY user_id) t"
+    sql.scalar<i64>(stmt, [])?
+}
+
+test "database name validation" {
+    assert valid_db_name("silo") == true
+    assert valid_db_name("silo_blood") == true
+    assert valid_db_name("Silo") == false
+    assert valid_db_name("silo;DROP") == false
+}

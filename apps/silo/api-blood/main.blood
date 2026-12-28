@@ -1,0 +1,602 @@
+// Blood implementation of the Silo source databroker API.
+// Served at /silo/api/v2 beside the Kotlin silo-api.
+namespace silo_api_blood
+
+service AppConfig {
+    fn settings() -> core.Settings
+    fn signing_key() -> str
+    fn pg_config() -> pg.Config
+}
+
+pub fn env_signing_key() -> str needs { std.sys.Env } fails { std.sys.IoError } {
+    let raw = std.sys.Env.var("SIGNING_KEY_HEX") ?? ""
+    if raw.len() != 64u64 || !std.enc.is_lower_hex(raw) {
+        fail std.sys.io(std.sys.IoKind.Invalid, "SIGNING_KEY_HEX must be 64 lowercase hex chars")
+    }
+    raw
+}
+
+/// Verify an ES256 Bearer JWT using published P-256 coordinates from user-api.
+pub fn verify_jwt(token: str, settings: core.Settings, x_hex: str, y_hex: str, now_secs: i64) -> Option<str> {
+    if !blood_crypto.jws.verify_es256(token, x_hex, y_hex) { return Option.None<str> }
+    let parts = token.split(".")
+    let .Some(payload_b64) = parts.get_view(1u64) else { return .None }
+    let bytes = try { std.enc.base64_decode_vec(payload_b64, std.enc.Base64.UrlNoPad)? } catch { _ => return .None }
+    let payload = try { std.bytes.to_str(bytes.view_of())? } catch { _ => return .None }
+    if json_string_field(payload, "iss") != settings.issuer { return Option.None<str> }
+    let exp = json_i64_field(payload, "exp")
+    if exp <= now_secs { return .None }
+    let audience = json_string_field(payload, "aud")
+    let ok = audience == settings.audience || (!settings.legacy_audience.is_empty() && audience == settings.legacy_audience)
+    if !ok { return Option.None<str> }
+    let sub = json_string_field(payload, "sub")
+    if !domain.is_uuid(sub) { return Option.None<str> }
+    .Some(sub)
+}
+
+pub fn json_string_field(src: str, key: str) -> str {
+    let needle = "\"$key\":\""
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return "" }
+    let start = at + needle.len()
+    let b: [u8] = src
+    let i = start
+    while i < b.len() {
+        if b[i] == 34u8 { return src[start..i].clone() }
+        i += 1u64
+    }
+    ""
+}
+
+pub fn json_i64_field(src: str, key: str) -> i64 {
+    let needle = "\"$key\":"
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return 0i64 }
+    let rest = src[at + needle.len()..src.len()].clone()
+    let end = try { rest.find(",")? } catch { std.NotFound { .. } => rest.len() }
+    let s = rest[0u64..end].trim()
+    try { std.num.parse_i64(s)? } catch { std.Malformed { .. } | std.Overflow { .. } => 0i64 }
+}
+
+/// Extract the raw JSON array text for `key` from a flat object body.
+pub fn json_array_field(src: str, key: str) -> str {
+    let needle = "\"$key\":["
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return "" }
+    let start = at + needle.len()
+    let b: [u8] = src
+    let depth = 1u64
+    let i = start
+    while i < b.len() {
+        if depth == 0u64 { return src[start..i - 1u64].clone() }
+        if b[i] == 91u8 { depth += 1u64 }
+        else if b[i] == 93u8 { depth -= 1u64 }
+        i += 1u64
+    }
+    src[start..b.len()].clone()
+}
+
+/// Split a JSON array of flat objects into its `{...}` object strings.
+pub fn json_objects(arr: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let b: [u8] = arr
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == 123u8 {
+            let start = i
+            let depth = 1u64
+            i += 1u64
+            while i < b.len() && depth > 0u64 {
+                if b[i] == 123u8 { depth += 1u64 }
+                else if b[i] == 125u8 { depth -= 1u64 }
+                i += 1u64
+            }
+            out.push(arr[start..i].clone())
+        } else {
+            i += 1u64
+        }
+    }
+    out
+}
+/// Extract string elements from a JSON array of strings.
+pub fn json_strings(arr: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let b: [u8] = arr
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == 34u8 {
+            let start = i + 1u64
+            let j = start
+            while j < b.len() {
+                if b[j] == 92u8 && j + 1u64 < b.len() { j += 2u64; continue }
+                if b[j] == 34u8 { break }
+                j += 1u64
+            }
+            if j < b.len() { out.push(arr[start..j].clone()); i = j + 1u64 } else { i = j }
+        } else {
+            i += 1u64
+        }
+    }
+    out
+}
+
+pub fn json_f64_field(src: str, key: str) -> f64 {
+    let needle = "\"$key\":"
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return 1.0 }
+    let rest = src[at + needle.len()..src.len()].clone()
+    let end = rest.len()
+    for i in 0..rest.len() {
+        let c = rest.byte(i)
+        if c == 44u8 || c == 125u8 || c == 32u8 || c == 10u8 { end = i; break }
+    }
+    try { std.num.parse_f64(rest[0u64..end].trim())? } catch { _ => 1.0 }
+}
+
+pub fn json_bool_field(src: str, key: str) -> bool {
+    let needle = "\"$key\":true"
+    src.contains(needle)
+}
+
+pub fn opt_text(v: Option<str>) -> sql.Val {
+    match v { .Some(s) => sql.text(s), .None => sql.null() }
+}
+pub fn pg_opt_text(raw: str) -> pg.Param {
+    if raw.is_empty() { pg.Param.null() } else { pg.Param.text(raw) }
+}
+
+pub fn now_secs() -> i64 needs { std.sys.Clock } {
+    std.time.wall_ns() / 1_000_000_000i64
+}
+
+fn body_string(req: view http.Request) -> str {
+    let span = req.body_span
+    std.bytes.to_str(req.rx.view_of()[span.off..span.off + span.len]) ?? ""
+}
+
+fn json_response(status: u16, move body: str) -> http.Response {
+    http.Response.text(status, move body).with_content_type("application/json")
+}
+
+fn err(message: str) -> http.Response {
+    json_response(500u16, "{\"error\":\"${domain.json_escape(message)}\"}")
+}
+
+fn err_status(status: u16, message: str) -> http.Response {
+    json_response(status, "{\"error\":\"${domain.json_escape(message)}\"}")
+}
+
+pub fn apply_cors(move resp: http.Response, headers: str) -> http.Response {
+    if headers.is_empty() { return resp }
+    let answer = resp
+    for line in headers.split("\r\n") {
+        if line.is_empty() { continue }
+        let colon = try { line.find(": ")? } catch { std.NotFound { .. } => return answer }
+        answer = answer.with_added_header(line[0u64..colon], line[colon + 2u64..line.len()].trim())
+    }
+    answer
+}
+
+fn is_exempt(path: str) -> bool {
+    path == "/healthz" || path == "/readyz" || path == "/capabilities"
+}
+
+fn needs_version(path: str) -> bool {
+    !is_exempt(path) && !path.starts_with("/internal/")
+}
+
+fn opt_str(raw: str) -> Option<str> {
+    if raw.is_empty() { .None } else { .Some(raw.clone()) }
+}
+
+fn feed_json(r: store.FeedRow) -> str {
+    "{\"id\":\"${domain.json_escape(r.id)}\",\"xmlUrl\":\"${domain.json_escape(r.xml_url)}\",\"siteUrl\":${interests.json_opt(r.site_url)},\"title\":\"${domain.json_escape(r.title)}\",\"icon\":${interests.json_opt(r.icon)},\"addedAt\":null,\"sourceKind\":\"${domain.json_escape(r.source_kind)}\",\"pageUrl\":${interests.json_opt(r.page_url)}}"
+}
+
+fn article_json(r: store.ArticleRow) -> str {
+    "{\"id\":\"${domain.json_escape(r.id)}\",\"feedId\":\"${domain.json_escape(r.feed_id)}\",\"title\":\"${domain.json_escape(r.title)}\",\"link\":${interests.json_opt(r.link)},\"domain\":${interests.json_opt(r.domain)},\"author\":${interests.json_opt(r.author)},\"summary\":${interests.json_opt(r.summary)},\"excerpt\":${interests.json_opt(r.excerpt)},\"image\":${interests.json_opt(r.image)},\"canonicalUrl\":${interests.json_opt(r.canonical_url)},\"sourceUrl\":${interests.json_opt(r.source_url)},\"publishedAt\":\"${domain.json_escape(r.published_at)}\",\"fetchedAt\":\"${domain.json_escape(r.fetched_at)}\"}"
+}
+
+/// Join already-serialized JSON values into an array (no extra quoting).
+pub fn json_array_raw(items: Vec<str>) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_byte(91u8)
+    for i in 0..items.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        out.push_str(items[i])
+    }
+    out.push_byte(93u8)
+    std.bytes.to_str(out.view_of()) ?? "[]"
+}
+
+/// Join plain strings into a JSON array of quoted strings.
+pub fn json_array_str(items: Vec<str>) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_byte(91u8)
+    for i in 0..items.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        out.push_str("\"${domain.json_escape(items[i])}\"")
+    }
+    out.push_byte(93u8)
+    std.bytes.to_str(out.view_of()) ?? "[]"
+}
+
+fn jwks_public_key(jwks_json: str, kid: str) -> Option<(str, str)> {
+    for obj in json_objects(jwks_json) {
+        if !kid.is_empty() {
+            let k = json_string_field(obj, "kid")
+            if !k.is_empty() && k != kid { continue }
+        }
+        let x = json_string_field(obj, "x")
+        let y = json_string_field(obj, "y")
+        if !x.is_empty() && !y.is_empty() { return .Some((x, y)) }
+    }
+    .None
+}
+
+pub struct ScoredPick {
+    pub row: store.ArticleRow
+    pub score: f64
+    pub matched: Vec<str>
+    pub reason: str
+}
+
+// Route ids
+pub const R_HEALTHZ: u32 = 1u32
+pub const R_READYZ: u32 = 2u32
+pub const R_CAPABILITIES: u32 = 3u32
+pub const R_FEEDS: u32 = 4u32
+pub const R_FEED_ONE: u32 = 5u32
+pub const R_ARTICLES: u32 = 6u32
+pub const R_ARTICLES_RECENT: u32 = 7u32
+pub const R_ARTICLES_PICKS: u32 = 8u32
+pub const R_ARTICLE_ONE: u32 = 9u32
+pub const R_AGGREGATED: u32 = 10u32
+pub const R_ME_CONTEXT: u32 = 11u32
+pub const R_IMPORT: u32 = 12u32
+pub const R_STATS: u32 = 13u32
+pub const R_INTERNAL_CONTEXT_GET: u32 = 14u32
+pub const R_INTERNAL_CONTEXT_PUT: u32 = 16u32
+pub const R_INTERNAL_CONTEXT_DEL: u32 = 17u32
+pub const R_INTERNAL_FEEDBACK: u32 = 15u32
+
+layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/healthz", R_HEALTHZ)?
+        b.add(.Get, "/readyz", R_READYZ)?
+        b.add(.Get, "/capabilities", R_CAPABILITIES)?
+        b.add(.Get, "/feeds", R_FEEDS)?
+        b.add(.Get, "/feeds/{id}", R_FEED_ONE)?
+        b.add(.Get, "/articles", R_ARTICLES)?
+        b.add(.Get, "/articles/recent", R_ARTICLES_RECENT)?
+        b.add(.Get, "/articles/picks", R_ARTICLES_PICKS)?
+        b.add(.Get, "/articles/{id}", R_ARTICLE_ONE)?
+        b.add(.Get, "/interests/aggregated", R_AGGREGATED)?
+        b.add(.Get, "/users/me/interest-context", R_ME_CONTEXT)?
+        b.add(.Post, "/internal/import", R_IMPORT)?
+        b.add(.Get, "/internal/stats", R_STATS)?
+        b.add(.Get, "/internal/users/{userId}/interest-context", R_INTERNAL_CONTEXT_GET)?
+        b.add(.Put, "/internal/users/{userId}/interest-context", R_INTERNAL_CONTEXT_PUT)?
+        b.add(.Delete, "/internal/users/{userId}/interest-context", R_INTERNAL_CONTEXT_DEL)?
+        b.add(.Put, "/internal/users/{userId}/interest-feedback", R_INTERNAL_FEEDBACK)?
+        b.add(.Options, "/capabilities", 100u32)?
+        b.add(.Options, "/feeds", 101u32)?
+        b.add(.Options, "/feeds/{id}", 102u32)?
+        b.add(.Options, "/articles", 103u32)?
+        b.add(.Options, "/articles/recent", 104u32)?
+        b.add(.Options, "/articles/picks", 105u32)?
+        b.add(.Options, "/articles/{id}", 106u32)?
+        b.add(.Options, "/interests/aggregated", 107u32)?
+        b.add(.Options, "/users/me/interest-context", 108u32)?
+        b.add(.Options, "/internal/import", 109u32)?
+        b.add(.Options, "/internal/stats", 110u32)?
+        b.add(.Options, "/internal/users/{userId}/interest-context", 111u32)?
+        b.add(.Options, "/internal/users/{userId}/interest-feedback", 112u32)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        let settings = AppConfig.settings()
+        let path = std.bytes.to_str(req.rx.view_of()[req.head.target.off.to_u64()..req.head.target.off.to_u64() + req.head.path_len.to_u64()]) ?? ""
+        let started = std.sys.Clock.now()
+        let rid = try { core.request_id(req.header("X-Request-ID"))? } catch { _ => "unknown" }
+        let origin = domain.allowed_origin(req.header("Origin"), req.header("Origin"), settings.cors_origins.view_of())
+        let cors = domain.cors_headers(origin)
+        let answer = if req.head.method == .Options {
+            apply_cors(http.Response.status(200u16), cors)
+        } else {
+            let inner = try { dispatch(settings, mut req, path)? } catch { _ => err("internal error") }
+            apply_cors(inner, cors)
+        }
+        let _ = try { core.emit_log(settings.service, settings.log_level, level_for(answer.status), "request", core.request_extra(std.text.show(req.head.method), path, answer.status, (std.sys.Clock.now() - started) / 1_000_000u64, rid))? } catch { _ => () }
+        answer.with_header("X-Request-ID", rid)
+    }
+}
+
+fn level_for(status: u16) -> str {
+    if status >= 500u16 { "error" } else { "info" }
+}
+
+fn dispatch(settings: core.Settings, mut req: http.Request, path: str) -> http.Response needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
+    if http.unmatched_response(req) is .Some(answer) { return answer }
+    if needs_version(path) && req.header("X-Api-Version") != .Some("1") {
+        return json_response(404u16, "{\"error\":\"not found\"}")
+    }
+    if !is_exempt(path) {
+        let token_key = match req.header("X-Silo-Token") {
+            .Some(t) if !t.trim().is_empty() => t.trim().clone(),
+            _ => match req.header("X-Real-IP") {
+                .Some(ip) if !ip.trim().is_empty() => ip.trim().clone(),
+                _ => req.header("Host") ?? "unknown",
+            },
+        }
+        let hits = try { store.record_rate_hit(token_key, now_secs(), domain.RATE_WINDOW_SECONDS)? } catch { _ => return err("internal error") }
+        if hits > domain.RATE_LIMIT_PER_MIN {
+            return json_response(429u16, "{\"error\":\"rate limited\"}").with_added_header("Retry-After", "60")
+        }
+    }
+    route(settings, mut req, path)?
+}
+
+fn require_token(settings: core.Settings, req: http.Request, read_allowed: bool) -> Option<http.Response> {
+    let presented = req.header("X-Silo-Token")
+    if settings.silo_token.len() == 0u64 && (!read_allowed || settings.silo_read_token.len() == 0u64) {
+        return .Some(err_status(503u16, "silo token not configured"))
+    }
+    let write_ok = domain.token_allowed(presented, settings.silo_token.view_of())
+    let read_ok = read_allowed && domain.token_allowed(presented, settings.silo_read_token.view_of())
+    if !write_ok && !read_ok { .Some(err_status(401u16, "unauthorized")) } else { .None }
+}
+
+fn require_bearer(settings: core.Settings, req: http.Request) -> Option<http.Response> needs { std.sys.Clock, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots, std.sys.Random } {
+    let .Some(h) = req.header("Authorization") else { return .Some(err_status(401u16, "unauthorized")) }
+    if !h.starts_with("Bearer ") { return .Some(err_status(401u16, "unauthorized")) }
+    let token = h[7u64..h.len()].clone()
+    let parts = token.split(".")
+    let .Some(header_b64) = parts.get_view(0u64) else { return .Some(err_status(401u16, "unauthorized")) }
+    let header_bytes = std.enc.base64_decode_vec(header_b64, std.enc.Base64.UrlNoPad) ?? Vec.new<u8>()
+    let header = std.bytes.to_str(header_bytes.view_of()) ?? ""
+    let kid = json_string_field(header, "kid")
+    let jwks = match fetch_jwks(settings.jwks_uri) {
+        .Some(v) => v,
+        .None => return .Some(err_status(401u16, "unauthorized")),
+    }
+    let .Some((x, y)) = jwks_public_key(jwks, kid) else { return .Some(err_status(401u16, "unauthorized")) }
+    let claims = verify_jwt(token, settings, x, y, now_secs())
+    if claims.is_none() { .Some(err_status(401u16, "unauthorized")) } else { .None }
+}
+
+/// Direct blocking HTTP/1.1 GET for the JWKS document (no task pool).
+/// Direct blocking HTTP/1.1 GET for the JWKS document, with full read loop.
+fn fetch_jwks(uri: str) -> Option<str> needs { std.sys.Net, std.sys.Dns } {
+    let parsed = try { std.url.parse_view(uri)? } catch { std.Malformed { .. } => return .None }
+    let host = parsed.host.to_owned()
+    let port = match parsed.port { .Some(p) => p.to_u64(), .None => 80u64 }
+    let path: str = if parsed.path.is_empty() { "/" } else { parsed.path.to_owned() }
+    let addrs = try { std.sys.Dns.resolve(host)? } catch { _ => return .None }
+    if addrs.is_empty() { return .None }
+    let ip = try { std.sys.Ipv4Addr.parse(addrs[0u64])? } catch { std.Malformed { .. } => return .None }
+    let addr = std.sys.SocketAddr.v4(ip, port.to_u16())
+    let fd = try { std.sys.Net.connect(addr, .Some(std.os.Timespec { sec: 3i64, nsec: 0i64 }))? } catch { _ => return .None }
+    defer std.sys.Net.close_quiet(move fd)
+    let request = "GET $path HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n"
+    let _ = try { std.sys.Net.send(fd, request)? } catch { _ => return .None }
+    let buf = std.bytes.Bytes.with_capacity(32 * 1024u64)
+    let total = 0u64
+    for _ in 0..64 {
+        let n = try { std.sys.Net.recv(fd, mut buf)? } catch { _ => break }
+        if n == 0u64 { break }
+        total += n
+        if total >= 32 * 1024u64 { break }
+    }
+    let text = std.bytes.to_str(buf.view_of()[0u64..total]) ?? ""
+    if !text.starts_with("HTTP/1.1 200 ") && !text.starts_with("HTTP/1.0 200 ") { return .None }
+    let sep = try { text.find("\r\n\r\n")? } catch { std.NotFound { .. } => return .None }
+    .Some(text[sep + 4u64..text.len()].clone())
+}
+fn route(settings: core.Settings, mut req: http.Request, path: str) -> http.Response
+    needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
+    match req.route_id {
+        R_HEALTHZ => json_response(200u16, "{\"ok\":true}"),
+        R_READYZ => if store.ready() { json_response(200u16, "{\"ok\":true}") } else { json_response(503u16, "{\"ok\":false}") },
+        R_CAPABILITIES => json_response(200u16, "{\"service\":\"silo\",\"apiVersions\":[1],\"features\":[\"picks\",\"interest-context\",\"interest-aggregate\",\"feedback\",\"stats\"]}"),
+        R_FEEDS => {
+            let rows = store.feeds()?
+            let items = Vec.new<str>()
+            for i in 0..rows.len() { items.push(feed_json(rows[i])) }
+            json_response(200u16, json_array_raw(items))
+        },
+        R_FEED_ONE => {
+            let id = req.param(0u64) ?? ""
+            if !domain.is_uuid(id) { return err_status(400u16, "invalid feed id") }
+            match store.feed_by_id(id)? {
+                .Some(r) => json_response(200u16, feed_json(r)),
+                .None => err_status(404u16, "feed not found"),
+            }
+        },
+        R_ARTICLES => {
+            let target = req.head.target
+            let query = if target.len.to_u64() > target.off.to_u64() + req.head.path_len.to_u64() {
+                std.bytes.to_str(req.rx.view_of()[target.off.to_u64() + req.head.path_len.to_u64() + 1u64..target.off.to_u64() + target.len.to_u64()]) ?? ""
+            } else { "" }
+            let feed_id = domain.query_param(query, "feedId")
+            if !domain.is_uuid(feed_id) { return err_status(400u16, "invalid feed id") }
+            let limit = domain.clamp_limit(domain.query_param(query, "limit")).to_i64()
+            let rows = store.articles_for_feed(feed_id, limit)?
+            let items = Vec.new<str>()
+            for i in 0..rows.len() { items.push(article_json(rows[i])) }
+            json_response(200u16, json_array_raw(items))
+        },
+        R_ARTICLES_RECENT => {
+            let target = req.head.target
+            let query = if target.len.to_u64() > target.off.to_u64() + req.head.path_len.to_u64() {
+                std.bytes.to_str(req.rx.view_of()[target.off.to_u64() + req.head.path_len.to_u64() + 1u64..target.off.to_u64() + target.len.to_u64()]) ?? ""
+            } else { "" }
+            let limit = domain.clamp_limit(domain.query_param(query, "limit")).to_i64()
+            let rows = store.recent_articles(limit)?
+            let items = Vec.new<str>()
+            for i in 0..rows.len() { items.push(article_json(rows[i])) }
+            json_response(200u16, json_array_raw(items)).with_added_header("Cache-Control", "private, max-age=300")
+        },
+        R_ARTICLES_PICKS => {
+            let target = req.head.target
+            let query = if target.len.to_u64() > target.off.to_u64() + req.head.path_len.to_u64() {
+                std.bytes.to_str(req.rx.view_of()[target.off.to_u64() + req.head.path_len.to_u64() + 1u64..target.off.to_u64() + target.len.to_u64()]) ?? ""
+            } else { "" }
+            let limit = domain.clamp_limit(domain.query_param(query, "limit")).to_i64()
+            let since_hours = domain.clamp_since_hours(domain.query_param(query, "sinceHours")).to_i64()
+            let per_feed_cap = domain.clamp_per_feed_cap(domain.query_param(query, "perFeedCap"))
+            let terms_raw = domain.query_param(query, "terms")
+            let terms = terms_raw.split(",").filter { t => t.trim().len() >= 3u64 }
+            let cutoff = now_secs() - since_hours * 3600i64
+            let rows = store.picks_candidates(300i64, cutoff)?
+            let scored = Vec.new<ScoredPick>()
+            for i in 0..rows.len() {
+                let r = rows[i]
+                let title = r.title.lower()
+                let matched = Vec.new<str>()
+                for j in 0..terms.len() {
+                    if matched.len() >= 3u64 { break }
+                    let t = terms[j].trim().lower()
+                    if !t.is_empty() && title.contains(t) { matched.push(terms[j].trim().clone()) }
+                }
+                let recency = 1.0 - (i.to_f64() / 300.0)
+                let score = recency + matched.len().to_f64() * domain.INTEREST_WEIGHT
+                scored.push(ScoredPick { row: r.clone(), score, matched, reason: if matched.len() > 0u64 { "term: ${matched[0u64]}" } else { "recent" } })
+            }
+            scored.sort_by(|a: ScoredPick, b: ScoredPick| -> std.Ordering {
+                if a.score > b.score { std.Ordering.Less } else if a.score < b.score { std.Ordering.Greater } else { std.Ordering.Equal }
+            })
+            let out = std.bytes.Bytes.new()
+            out.push_byte(91u8)
+            let count = 0u64
+            let per_feed = std.SecureMap.new<str, u64>()?
+            for i in 0..scored.len() {
+                if count >= limit.to_u64() || out.len() >= domain.MAX_PICKS_RESPONSE_BYTES { break }
+                let p = scored[i]
+                let used = per_feed.get_cloned_str(p.row.feed_id) ?? 0u64
+                if used >= per_feed_cap { continue }
+                let pick = "{\"id\":\"${domain.json_escape(p.row.id)}\",\"feedId\":\"${domain.json_escape(p.row.feed_id)}\",\"title\":\"${domain.json_escape(p.row.title)}\",\"link\":${interests.json_opt(p.row.link)},\"domain\":${interests.json_opt(p.row.domain)},\"publishedAt\":\"${domain.json_escape(p.row.published_at)}\",\"score\":${p.score},\"matchedTerms\":[${json_array_str(p.matched)}],\"reason\":\"${domain.json_escape(p.reason)}\",\"reasons\":[]}"
+                let extra = (if count > 0u64 { 1u64 } else { 0u64 }) + pick.len() + 1u64
+                if out.len() + extra > domain.MAX_PICKS_RESPONSE_BYTES { break }
+                if count > 0u64 { out.push_byte(44u8) }
+                out.push_str(pick)
+                count += 1u64
+                per_feed.insert(p.row.feed_id.clone(), used + 1u64)
+            }
+            out.push_byte(93u8)
+            let body = std.bytes.to_str(out.view_of()) ?? "[]"
+            json_response(200u16, body).with_added_header("Cache-Control", "private, max-age=300")
+        },        R_ARTICLE_ONE => {
+            let id = req.param(0u64) ?? ""
+            match store.article_by_id(id)? {
+                .Some(r) => json_response(200u16, article_json(r)),
+                .None => err_status(404u16, "article not found"),
+            }
+        },
+        R_AGGREGATED => json_response(200u16, interests.aggregated()?),
+        R_ME_CONTEXT => {
+            if require_bearer(settings, req) is .Some(answer) { return answer }
+            let token = req.header("Authorization") ?? ""
+            let jwt = token[7u64..token.len()].clone()
+            let parts = jwt.split(".")
+            let .Some(payload_b64) = parts.get_view(1u64) else { return err_status(401u16, "unauthorized") }
+            let bytes = std.enc.base64_decode_vec(payload_b64, std.enc.Base64.UrlNoPad) ?? Vec.new<u8>()
+            let payload = std.bytes.to_str(bytes.view_of()) ?? ""
+            let user_id = json_string_field(payload, "sub")
+            json_response(200u16, interests.context_for(user_id)?)
+        },
+        R_IMPORT => {
+            if require_token(settings, req, false) is .Some(answer) { return answer }
+            let body = body_string(req)
+            let feeds_arr = json_array_field(body, "feeds")
+            let articles_arr = json_array_field(body, "articles")
+            let feed_count = 0u64
+            let article_count = 0u64
+            for obj in json_objects(feeds_arr) {
+                let id = json_string_field(obj, "id")
+                let xml = json_string_field(obj, "xmlUrl")
+                if id.is_empty() { return err_status(400u16, "feed id required") }
+                if xml.trim().is_empty() { return err_status(400u16, "feed xmlUrl required") }
+                let canonical = domain.normalize_xml_url(xml)
+                let title = json_string_field(obj, "title")
+                let _ = store.upsert_feed(id, canonical, title, opt_str(json_string_field(obj, "siteUrl")), opt_str(json_string_field(obj, "icon")), "rss", opt_str(json_string_field(obj, "pageUrl")))?
+                feed_count += 1u64
+            }
+            for obj in json_objects(articles_arr) {
+                let id = json_string_field(obj, "id")
+                let feed_id = json_string_field(obj, "feedId")
+                if id.trim().is_empty() { return err_status(400u16, "article id required") }
+                if feed_id.is_empty() || !domain.is_uuid(feed_id) { return err_status(400u16, "article feedId required") }
+                let _ = store.upsert_article(id, feed_id, json_string_field(obj, "title"), opt_str(json_string_field(obj, "link")), opt_str(json_string_field(obj, "domain")), opt_str(json_string_field(obj, "author")), opt_str(json_string_field(obj, "summary")), opt_str(json_string_field(obj, "excerpt")), opt_str(json_string_field(obj, "image")), opt_str(json_string_field(obj, "canonicalUrl")), opt_str(json_string_field(obj, "sourceUrl")))?
+                article_count += 1u64
+            }
+            json_response(200u16, "{\"feeds\":$feed_count,\"articles\":$article_count}")
+        },
+
+        R_STATS => {
+            if require_token(settings, req, true) is .Some(answer) { return answer }
+            let feeds = store.table_count("feeds")?
+            let articles = store.table_count("articles")?
+            let nodes = store.table_count("interest_nodes")?
+            let signals = store.table_count("interest_signals")?
+            let mutes = store.table_count("interest_mutes")?
+            let refs = store.table_count("source_refs")?
+            let contexts = store.table_count("interest_contexts")?
+            let max_user = store.max_user_rows("interest_nodes")?
+            let avg_user = if contexts > 0i64 { (nodes.to_f64() / contexts.to_f64()) } else { 0.0 }
+            json_response(200u16,
+                "{\"feeds\":{\"rows\":$feeds,\"estimatedBytes\":${feeds * 256i64}},\"articles\":{\"rows\":$articles,\"estimatedBytes\":${articles * 512i64}},\"interestNodes\":{\"rows\":$nodes,\"estimatedBytes\":${nodes * 192i64}},\"interestSignals\":{\"rows\":$signals,\"estimatedBytes\":${signals * 160i64}},\"interestMutes\":{\"rows\":$mutes,\"estimatedBytes\":${mutes * 96i64}},\"sourceRefs\":{\"rows\":$refs,\"estimatedBytes\":${refs * 320i64}},\"interestContexts\":{\"rows\":$contexts,\"estimatedBytes\":${contexts * 64i64}},\"perUser\":{\"interests\":{\"users\":$contexts,\"maxRows\":$max_user,\"avgRows\":$avg_user}},\"budgets\":{\"maxInterestsPerUser\":500,\"maxMutedKeysPerUser\":500,\"maxSourceRefsPerUser\":200,\"maxSignalsPerUser\":500,\"maxSnapshotBytes\":512000,\"maxArticles\":100000,\"maxFeeds\":10000},\"lastPruneAt\":null,\"lastPublishAt\":null,\"articlesPruned\":0,\"feedsPruned\":0}")
+        },        R_INTERNAL_CONTEXT_GET | R_INTERNAL_CONTEXT_PUT | R_INTERNAL_CONTEXT_DEL => {
+            let read_only = req.head.method == .Get
+            if require_token(settings, req, read_only) is .Some(answer) { return answer }
+            let user_id = req.param(0u64) ?? ""
+            if !domain.is_uuid(user_id) { return err_status(400u16, "invalid user id") }
+            if req.head.method == .Get { return json_response(200u16, interests.context_for(user_id)?) }
+            if req.head.method == .Delete {
+                let _ = interests.delete_context(user_id)?
+                return json_response(200u16, "{\"ok\":true}")
+            }
+            let body = body_string(req)
+            let reason = interests.replace_context(user_id, body, AppConfig.pg_config())?
+            if !reason.is_empty() { return err_status(400u16, reason) }
+            json_response(200u16, interests.context_for(user_id)?)
+        },
+        R_INTERNAL_FEEDBACK => {
+            if require_token(settings, req, false) is .Some(answer) { return answer }
+            let user_id = req.param(0u64) ?? ""
+            if !domain.is_uuid(user_id) { return err_status(400u16, "invalid user id") }
+            let body = body_string(req)
+            let kind = json_string_field(body, "kind").trim().clone()
+            let key = json_string_field(body, "key").trim().lower()
+            let action = json_string_field(body, "action").trim().lower()
+            if kind.is_empty() || kind.len() > 32u64 { return err_status(400u16, "feedback kind required") }
+            if key.is_empty() || key.len() > 255u64 { return err_status(400u16, "feedback key required") }
+            if !domain.valid_feedback_action(action) { return err_status(400u16, "invalid feedback action") }
+            let _ = interests.record_feedback(user_id, kind, key, action)?
+            json_response(200u16, "{\"ok\":true}")
+        },
+        _ => err("internal error"),
+    }
+}
+
+layer AppConfig.Fixed(move s: core.Settings, move k: str, move pgc: pg.Config): AppConfig {
+    fn settings() -> core.Settings { s.clone() }
+    fn signing_key() -> str { k.clone() }
+    fn pg_config() -> pg.Config { pgc.clone() }
+}
+
+pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Error, pg.Error, std.Malformed } {
+    provide { std.sys.Host } {
+        let key = env_signing_key()?
+        let settings = core.settings_from_env()?
+        let pg_cfg = pg.Config.from_url(settings.database_url)?
+        let _ = store.ensure_database(settings.database_url)?
+        let signals = std.sys.Signals.open([.Int, .Term])?
+        defer signals.close() ?? ()
+        provide { AppConfig.Fixed(settings.clone(), key, pg_cfg.clone()), sql.pg.Open(sql.pg.PoolConfig.from_pg(pg_cfg)), Api.App } {
+            let _ = store.migrate(settings.migrations_dir, pg_cfg)?
+            let _ = core.emit_log(settings.service, settings.log_level, "info", "ready", "")?
+            let listener = http.listen(settings.port)?
+            defer std.sys.Net.close(move listener) ?? ()
+            let result = try { http.serve_on_signals(listener, signals, http.ServeOptions {}, { _ => .Continue })? } catch { http.RouteConflict.DuplicateRouteId { id } => { std.sys.Stdio.eprintln("dup route id $id"); return }
+                    _ => { std.sys.Stdio.eprintln("other serve error"); return } }
+            let _ = result
+        }
+    }
+}

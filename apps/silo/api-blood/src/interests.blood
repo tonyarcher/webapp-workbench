@@ -1,0 +1,200 @@
+namespace silo_api_blood.interests
+
+@derive(sql.Row, Eq, Show)
+pub struct NodeRow {
+    pub kind: str
+    pub key: str
+    pub label: str
+    pub weight: f64
+    pub origin: str
+    pub enabled: bool
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct RefRow {
+    pub source_kind: str
+    pub source_id: str
+    pub url: Option<str>
+    pub title: str
+    pub published_at: Option<str>
+    pub score: Option<f64>
+    pub reason: Option<str>
+    pub interest_key: Option<str>
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct MuteRow {
+    pub muted_key: str
+}
+
+pub fn context_for(user_id: str) -> str needs { sql.Db } fails { sql.Error } {
+    let nodes = sql.query_as<NodeRow>("SELECT kind, key, label, weight, origin, enabled FROM interest_nodes WHERE user_id = $1 ORDER BY weight DESC, key", [sql.text(user_id)])?
+    let mutes = sql.query_as<MuteRow>("SELECT muted_key FROM interest_mutes WHERE user_id = $1 ORDER BY muted_key", [sql.text(user_id)])?
+    let refs = sql.query_as<RefRow>("SELECT source_kind, source_id, url, title, published_at::text, score, reason, interest_key FROM source_refs WHERE user_id = $1 ORDER BY published_at DESC NULLS LAST", [sql.text(user_id)])?
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"userId\":\"")
+    out.push_str(user_id)
+    out.push_str("\",\"builtAt\":null,\"interests\":[")
+    for i in 0..nodes.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        let n = nodes[i]
+        out.push_str("{\"kind\":\"${silo_api_blood.domain.json_escape(n.kind)}\",\"key\":\"${silo_api_blood.domain.json_escape(n.key)}\",\"label\":\"${silo_api_blood.domain.json_escape(n.label)}\",\"weight\":${silo_api_blood.domain.json_escape(std.text.show(n.weight))},\"origin\":\"${silo_api_blood.domain.json_escape(n.origin)}\",\"enabled\":${n.enabled}}")
+    }
+    out.push_str("],\"mutedKeys\":[")
+    for i in 0..mutes.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        out.push_str("\"${silo_api_blood.domain.json_escape(mutes[i].muted_key)}\"")
+    }
+    out.push_str("],\"sourceRefs\":[")
+    for i in 0..refs.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        let r = refs[i]
+        out.push_str("{\"sourceKind\":\"${silo_api_blood.domain.json_escape(r.source_kind)}\",\"sourceId\":\"${silo_api_blood.domain.json_escape(r.source_id)}\",\"url\":")
+        out.push_str(json_opt(r.url))
+        out.push_str(",\"title\":\"${silo_api_blood.domain.json_escape(r.title)}\",\"publishedAt\":")
+        out.push_str(json_opt(r.published_at))
+        out.push_str(",\"score\":")
+        out.push_str(json_opt_f64(r.score))
+        out.push_str(",\"reason\":")
+        out.push_str(json_opt(r.reason))
+        out.push_str(",\"interestKey\":")
+        out.push_str(json_opt(r.interest_key))
+        out.push_str("}")
+    }
+    out.push_str("]}")
+    std.bytes.to_str(out.view_of()) ?? "{}"
+}
+
+pub fn json_opt(v: Option<str>) -> str {
+    match v {
+        .Some(s) => "\"${silo_api_blood.domain.json_escape(s)}\"",
+        .None => "null",
+    }
+}
+
+pub fn json_opt_f64(v: Option<f64>) -> str {
+    match v {
+        .Some(x) => std.text.show(x),
+        .None => "null",
+    }
+}
+
+/// Transactionally replace a user's hard interest graph.
+/// Returns "" on success or a 400 validation message.
+/// Uses one direct Postgres connection with BEGIN/COMMIT/ROLLBACK so a
+/// mid-operation failure never leaves a partially replaced context.
+pub fn replace_context(user_id: str, body: str, pg_cfg: pg.Config) -> str needs { sql.Db, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } fails { sql.Error, pg.Error, std.sys.IoError } {
+    if body.len() > silo_api_blood.domain.MAX_SNAPSHOT_BYTES { return "interest context snapshot too large" }
+    let interests_arr = silo_api_blood.json_array_field(body, "interests")
+    let mutes_arr = silo_api_blood.json_array_field(body, "mutedKeys")
+    let refs_arr = silo_api_blood.json_array_field(body, "sourceRefs")
+    let interests = silo_api_blood.json_objects(interests_arr)
+    if interests.len() > silo_api_blood.domain.MAX_INTERESTS { return "too many interests" }
+    let mutes = silo_api_blood.json_strings(mutes_arr)
+    if mutes.len() > silo_api_blood.domain.MAX_MUTED_KEYS { return "too many muted keys" }
+    let refs = silo_api_blood.json_objects(refs_arr)
+    if refs.len() > silo_api_blood.domain.MAX_SOURCE_REFS { return "too many source refs" }
+    for i in 0..interests.len() {
+        let obj = interests[i]
+        let kind = silo_api_blood.json_string_field(obj, "kind").trim()
+        let key = silo_api_blood.json_string_field(obj, "key").trim()
+        if kind.is_empty() || kind.len() > 32u64 { return "interest kind required" }
+        if key.is_empty() || key.len() > 255u64 { return "interest key required" }
+    }
+    for i in 0..mutes.len() {
+        let key = mutes[i].trim()
+        if key.is_empty() || key.len() > 255u64 { return "muted key required" }
+    }
+    for i in 0..refs.len() {
+        let obj = refs[i]
+        let sk = silo_api_blood.json_string_field(obj, "sourceKind").trim()
+        let sid = silo_api_blood.json_string_field(obj, "sourceId").trim()
+        if sk.is_empty() || sk.len() > 64u64 { return "source kind required" }
+        if sid.is_empty() || sid.len() > 512u64 { return "source id required" }
+    }
+    let conn = pg.connect(pg_cfg)?
+    defer pg.Conn.close(move conn)
+    let _ = pg.Conn.simple_query(mut conn, "BEGIN")?
+    let result = try {
+        let _ = pg.Conn.exec(mut conn, "DELETE FROM interest_nodes WHERE user_id = $1", [pg.Param.text(user_id)], 0u64, .Auto)?
+        let _ = pg.Conn.exec(mut conn, "DELETE FROM interest_mutes WHERE user_id = $1", [pg.Param.text(user_id)], 0u64, .Auto)?
+        let _ = pg.Conn.exec(mut conn, "DELETE FROM source_refs WHERE user_id = $1", [pg.Param.text(user_id)], 0u64, .Auto)?
+        let _ = pg.Conn.exec(mut conn, "INSERT INTO interest_contexts (user_id, built_at, updated_at) VALUES ($1, now(), now()) ON CONFLICT (user_id) DO UPDATE SET built_at = now(), updated_at = now()", [pg.Param.text(user_id)], 0u64, .Auto)?
+        for i in 0..interests.len() {
+            let obj = interests[i]
+            let kind = silo_api_blood.json_string_field(obj, "kind").trim()
+            let key = silo_api_blood.json_string_field(obj, "key").trim()
+            let label = silo_api_blood.json_string_field(obj, "label")
+            let origin = silo_api_blood.json_string_field(obj, "origin")
+            let weight = silo_api_blood.json_f64_field(obj, "weight")
+            let enabled = if silo_api_blood.json_bool_field(obj, "enabled") { "true" } else { "false" }
+            let _ = pg.Conn.exec(mut conn,
+                "INSERT INTO interest_nodes (user_id, kind, key, label, weight, origin, enabled) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                [pg.Param.text(user_id), pg.Param.text(kind), pg.Param.text(key), pg.Param.text(label), pg.Param.ext(pg.FLOAT8, false, .Some(std.bytes.of_str(std.text.show(weight)))), pg.Param.text(origin), pg.Param.ext(pg.BOOL, false, .Some(std.bytes.of_str(enabled)))],
+                0u64, .Auto)?
+        }
+        for i in 0..mutes.len() {
+            let key = mutes[i].trim()
+            let _ = pg.Conn.exec(mut conn, "INSERT INTO interest_mutes (user_id, muted_key) VALUES ($1, $2)", [pg.Param.text(user_id), pg.Param.text(key)], 0u64, .Auto)?
+        }
+        for i in 0..refs.len() {
+            let obj = refs[i]
+            let sk = silo_api_blood.json_string_field(obj, "sourceKind").trim()
+            let sid = silo_api_blood.json_string_field(obj, "sourceId").trim()
+            let title = silo_api_blood.json_string_field(obj, "title")
+            let url = silo_api_blood.json_string_field(obj, "url")
+            let reason = silo_api_blood.json_string_field(obj, "reason")
+            let ikey = silo_api_blood.json_string_field(obj, "interestKey")
+            let _ = pg.Conn.exec(mut conn,
+                "INSERT INTO source_refs (user_id, source_kind, source_id, url, title, reason, interest_key) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                [pg.Param.text(user_id), pg.Param.text(sk), pg.Param.text(sid), silo_api_blood.pg_opt_text(url), pg.Param.text(title), silo_api_blood.pg_opt_text(reason), silo_api_blood.pg_opt_text(ikey)],
+                0u64, .Auto)?
+        }
+        true
+    } catch { _ => false }
+    if !result {
+        let _ = pg.Conn.simple_query(mut conn, "ROLLBACK")?
+        fail std.sys.io(std.sys.IoKind.Invalid, "interest context replace failed")
+    }
+    let _ = pg.Conn.simple_query(mut conn, "COMMIT")?
+    ""
+}
+pub fn delete_context(user_id: str) -> i64 needs { sql.Db } fails { sql.Error } {
+    let a = sql.exec("DELETE FROM interest_nodes WHERE user_id = $1", [sql.text(user_id)])?
+    let b = sql.exec("DELETE FROM interest_mutes WHERE user_id = $1", [sql.text(user_id)])?
+    let c = sql.exec("DELETE FROM source_refs WHERE user_id = $1", [sql.text(user_id)])?
+    let d = sql.exec("DELETE FROM interest_signal_aggregates WHERE user_id = $1", [sql.text(user_id)])?
+    let e = sql.exec("DELETE FROM interest_contexts WHERE user_id = $1", [sql.text(user_id)])?
+    a + b + c + d + e
+}
+
+pub fn record_feedback(user_id: str, kind: str, key: str, action: str) -> i64 needs { sql.Db } fails { sql.Error } {
+    sql.exec(
+        "INSERT INTO interest_signal_aggregates (user_id, kind, key, action_count, last_action, updated_at) VALUES ($1, $2, $3, 1, $4, now()) ON CONFLICT (user_id, kind, key) DO UPDATE SET action_count = interest_signal_aggregates.action_count + 1, last_action = EXCLUDED.last_action, updated_at = now()",
+        [sql.text(user_id), sql.text(kind), sql.text(key), sql.text(action)],
+    )?
+}
+
+pub fn aggregated() -> str needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<AggNodeRow>(
+        "SELECT kind, key, label, count(DISTINCT user_id) AS readers FROM interest_nodes WHERE enabled = true GROUP BY kind, key, label ORDER BY readers DESC, key LIMIT 100",
+        [],
+    )?
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"interests\":[")
+    for i in 0..rows.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        let n = rows[i]
+        out.push_str("{\"kind\":\"${silo_api_blood.domain.json_escape(n.kind)}\",\"key\":\"${silo_api_blood.domain.json_escape(n.key)}\",\"label\":\"${silo_api_blood.domain.json_escape(n.label)}\",\"weight\":${n.readers},\"origin\":\"aggregate\",\"enabled\":true}")
+    }
+    out.push_str("],\"mutedKeys\":[],\"sourceRefs\":[]}")
+    std.bytes.to_str(out.view_of()) ?? "{}"
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct AggNodeRow {
+    pub kind: str
+    pub key: str
+    pub label: str
+    pub readers: i64
+}

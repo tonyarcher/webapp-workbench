@@ -1,0 +1,250 @@
+namespace silo_api_blood.domain
+
+pub const MAX_INTERESTS: u64 = 500u64
+pub const MAX_MUTED_KEYS: u64 = 500u64
+pub const MAX_SOURCE_REFS: u64 = 200u64
+pub const MAX_SNAPSHOT_BYTES: u64 = 512_000u64
+pub const MAX_PICKS_RESPONSE_BYTES: u64 = 256_000u64
+pub const MAX_FEEDS: u64 = 10_000u64
+pub const MAX_ARTICLES: u64 = 100_000u64
+pub const RATE_LIMIT_PER_MIN: i64 = 120i64
+pub const RATE_WINDOW_SECONDS: i64 = 60i64
+pub const CORS_MAX_AGE: str = "3600"
+pub const DEFAULT_LIMIT: u64 = 50u64
+pub const MIN_LIMIT: u64 = 1u64
+pub const MAX_LIMIT: u64 = 100u64
+pub const DEFAULT_SINCE_HOURS: u64 = 168u64
+pub const MAX_SINCE_HOURS: u64 = 720u64
+pub const DEFAULT_PER_FEED_CAP: u64 = 2u64
+pub const MAX_PER_FEED_CAP: u64 = 10u64
+pub const INTEREST_WEIGHT: f64 = 0.2
+
+pub fn is_uuid(raw: str) -> bool {
+    let b: [u8] = raw
+    if b.len() != 36u64 { return false }
+    for i in 0..b.len() {
+        if i == 8u64 || i == 13u64 || i == 18u64 || i == 23u64 {
+            if b[i] != 45u8 { return false }
+        } else {
+            let c = b[i]
+            let hex = (c >= 48u8 && c <= 57u8) || (c >= 97u8 && c <= 102u8) || (c >= 65u8 && c <= 70u8)
+            if !hex { return false }
+        }
+    }
+    true
+}
+
+pub fn json_escape(raw: str) -> str {
+    let b: [u8] = raw
+    let out = std.bytes.Bytes.new()
+    for i in 0..b.len() {
+        let x = b[i]
+        if x == 34u8 { out.push_str("\\\"") }
+        else if x == 92u8 { out.push_str("\\\\") }
+        else if x == 10u8 { out.push_str("\\n") }
+        else if x == 13u8 { out.push_str("\\r") }
+        else if x == 9u8 { out.push_str("\\t") }
+        else if x <= 31u8 {
+            let h = std.enc.hex_str_in([x], std.enc.Case.Lower)
+            out.push_str("\\u00")
+            out.push_str(h)
+        } else {
+            out.push_byte(x)
+        }
+    }
+    std.bytes.to_str(out.view_of()) ?? ""
+}
+
+pub fn safe_request_id(raw: str) -> Option<str> {
+    if raw.is_empty() || raw.len() > 128u64 { return .None }
+    let b: [u8] = raw
+    for i in 0..b.len() {
+        if b[i] <= 32u8 || b[i] >= 127u8 { return .None }
+    }
+    .Some(raw.clone())
+}
+
+pub fn error_json(message: str) -> str {
+    "{\"error\":\"${json_escape(message)}\"}"
+}
+
+pub fn parse_allowed_origins(raw: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let b: [u8] = raw
+    let start = 0u64
+    for i in 0..=b.len() {
+        let sep = i == b.len() || b[i] == 44u8 || b[i] == 32u8 || b[i] == 9u8 || b[i] == 10u8
+        if sep && i > start {
+            out.push(std.bytes.to_str(b[start..i]) ?? "")
+        }
+        if sep { start = i + 1u64 }
+    }
+    out
+}
+
+pub fn host_of(value: str) -> str {
+    let b: [u8] = value
+    let start = if value.contains("://") {
+        (try { value.find("://")? } catch { std.NotFound { .. } => 0u64 }) + 3u64
+    } else { 0u64 }
+    let end = b.len()
+    for i in start..b.len() {
+        if b[i] == 47u8 || b[i] == 58u8 { end = i; break }
+    }
+    let text = value[start..end].trim()
+    if text.ends_with(".") { text[0u64..text.len() - 1u64].lower() } else { text.lower() }
+}
+
+pub fn is_same_host(origin: str, host: str) -> bool {
+    host_of(origin) == host_of(host)
+}
+
+pub fn allowed_origin(origin: Option<str>, host: Option<str>, allowlist: [str]) -> str {
+    let .Some(o) = origin else { return "" }
+    let same = match host {
+        .Some(h) => is_same_host(o, h),
+        .None => false,
+    }
+    let explicit = false
+    for i in 0..allowlist.len() {
+        if allowlist[i] == o { explicit = true }
+    }
+    if same || explicit { o.clone() } else { "" }
+}
+
+pub fn cors_headers(origin: str) -> str {
+    if origin.is_empty() { return "" }
+    "Access-Control-Allow-Origin: $origin\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Authorization, Content-Type, X-Api-Version, X-Request-ID\r\nAccess-Control-Max-Age: $CORS_MAX_AGE\r\n"
+}
+
+pub fn token_allowed(presented: Option<str>, configured: [str]) -> bool {
+    let .Some(tok) = presented else { return false }
+    if tok.is_empty() { return false }
+    let pb: [u8] = tok
+    for i in 0..configured.len() {
+        let cb: [u8] = configured[i]
+        if std.crypto.ct_eq(pb, cb) && pb.len == cb.len { return true }
+    }
+    false
+}
+
+pub fn query_param(query: str, name: str) -> str {
+    let needle = "$name="
+    for pair in query.split("&") {
+        if pair.starts_with(needle) { return percent_decode(pair[needle.len()..pair.len()].clone()) }
+    }
+    ""
+}
+
+pub fn percent_decode(raw: str) -> str {
+    let b: [u8] = raw
+    let out = std.bytes.Bytes.new()
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == 37u8 && i + 2u64 < b.len() {
+            let hex = raw[i + 1u64..i + 3u64]
+            let byte = try { std.enc.hex_decode_vec(hex)? } catch { _ => Vec.new<u8>() }
+            if byte.len() == 1u64 { out.push_byte(byte[0u64]); i = i + 3u64; continue }
+        }
+        if b[i] == 43u8 { out.push_byte(32u8) } else { out.push_byte(b[i]) }
+        i += 1u64
+    }
+    std.bytes.to_str(out.view_of()) ?? raw
+}
+
+pub fn normalize_xml_url(raw: str) -> str {
+    let trimmed = raw.trim().clone()
+    let scheme_end = (try { trimmed.find("://")? } catch { std.NotFound { .. } => return trimmed })
+    let scheme = trimmed[0u64..scheme_end].lower()
+    let rest = trimmed[scheme_end + 3u64..trimmed.len()].clone()
+    let b: [u8] = rest
+    let host_end = rest.len()
+    for i in 0..b.len() {
+        if b[i] == 47u8 || b[i] == 63u8 || b[i] == 35u8 { host_end = i; break }
+    }
+    let authority = rest[0u64..host_end].lower()
+    let tail = rest[host_end..rest.len()]
+    let clean_auth = if authority.ends_with(":443") && scheme == "https" {
+        authority[0u64..authority.len() - 4u64].clone()
+    } else if authority.ends_with(":80") && scheme == "http" {
+        authority[0u64..authority.len() - 3u64].clone()
+    } else {
+        authority
+    }
+    let clean_tail = if tail == "/" { "" } else if tail.ends_with("/") && !tail.ends_with("//") {
+        tail[0u64..tail.len() - 1u64].clone()
+    } else {
+        tail
+    }
+    "$scheme://$clean_auth$clean_tail"
+}
+
+pub fn valid_feedback_action(raw: str) -> bool {
+    let a = raw.trim().lower()
+    a == "more" || a == "less" || a == "mute" || a == "open" || a == "dismiss"
+}
+
+pub fn valid_volume(raw: str) -> bool {
+    raw == "less" || raw == "neutral" || raw == "more" || raw == "mute"
+}
+
+pub fn valid_framing(raw: str) -> bool {
+    raw == "supportive" || raw == "balanced" || raw == "opposing" || raw == "any"
+}
+
+pub fn clamp_limit(raw: str) -> u64 {
+    if raw.is_empty() { return DEFAULT_LIMIT }
+    let n = try { std.num.parse_u64(raw)? } catch { _ => return DEFAULT_LIMIT }
+    if n < MIN_LIMIT { MIN_LIMIT } else if n > MAX_LIMIT { MAX_LIMIT } else { n }
+}
+
+pub fn clamp_since_hours(raw: str) -> u64 {
+    if raw.is_empty() { return DEFAULT_SINCE_HOURS }
+    let n = try { std.num.parse_u64(raw)? } catch { _ => return DEFAULT_SINCE_HOURS }
+    if n < 1u64 { 1u64 } else if n > MAX_SINCE_HOURS { MAX_SINCE_HOURS } else { n }
+}
+
+pub fn clamp_per_feed_cap(raw: str) -> u64 {
+    if raw.is_empty() { return DEFAULT_PER_FEED_CAP }
+    let n = try { std.num.parse_u64(raw)? } catch { _ => return DEFAULT_PER_FEED_CAP }
+    if n < 1u64 { 1u64 } else if n > MAX_PER_FEED_CAP { MAX_PER_FEED_CAP } else { n }
+}
+
+test "uuid validation" {
+    assert is_uuid("11111111-1111-1111-1111-111111111111") == true
+    assert is_uuid("not-a-uuid") == false
+    assert is_uuid("11111111-1111-1111-1111-11111111111g") == false
+}
+
+test "token guard uses constant-time equality" {
+    let allowed = ["secret-a", "secret-b"]
+    assert token_allowed(.Some("secret-b"), allowed) == true
+    assert token_allowed(.Some("wrong"), allowed) == false
+    assert token_allowed(.None, allowed) == false
+    assert token_allowed(.Some("a"), []) == false
+}
+
+test "xml url canonicalization" {
+    assert normalize_xml_url("  HTTPS://Example.COM:443/feed/?q=1  ") == "https://example.com/feed/?q=1"
+    assert normalize_xml_url("http://example.com:80/") == "http://example.com"
+}
+
+test "cors and json escaping" {
+    let allow = ["https://assets.lan"]
+    assert allowed_origin(.Some("https://assets.lan"), .Some("silo.lan"), allow) == "https://assets.lan"
+    assert allowed_origin(.Some("https://evil.lan"), .Some("silo.lan"), allow) == ""
+    assert error_json("a\"b\\c") == "{\"error\":\"a\\\"b\\\\c\"}"
+    assert safe_request_id("bad\r\nX-Evil: 1") == .None
+    assert safe_request_id("req-123") == .Some("req-123")
+}
+
+test "query and limit bounds" {
+    assert query_param("a=1&limit=25&b=2", "limit") == "25"
+    assert query_param("xlimit=99&limit=25", "limit") == "25"
+    assert clamp_limit("0") == 1u64
+    assert clamp_limit("500") == 100u64
+    assert clamp_since_hours("9000") == 720u64
+    assert clamp_per_feed_cap("50") == 10u64
+    assert valid_feedback_action(" MORE ") == true
+    assert valid_feedback_action("delete") == false
+}

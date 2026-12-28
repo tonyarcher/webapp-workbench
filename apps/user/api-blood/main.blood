@@ -83,7 +83,7 @@ pub fn access_token(state: SettingsState, user_id: str, username: str, client_id
     let aud = json_escape(client_id)
     let name = json_escape(username)
     let payload = "{\"iss\":\"$iss\",\"sub\":\"$sub\",\"aud\":\"$aud\",\"iat\":$now_secs,\"exp\":$exp,\"preferred_username\":\"$name\",\"name\":\"$name\"$n}"
-    jws.sign_es256(state.signing_kid, state.signing_key_hex, payload)
+    blood_crypto.jws.sign_es256(state.signing_kid, state.signing_key_hex, payload)
 }
 
 pub fn mcp_token(state: SettingsState, user_id: str, username: str, client_id: str, writes: bool, now_secs: i64) -> str {
@@ -94,7 +94,11 @@ pub fn mcp_token(state: SettingsState, user_id: str, username: str, client_id: s
     let name = json_escape(username)
     let cid = json_escape(client_id)
     let payload = "{\"iss\":\"$iss\",\"sub\":\"$sub\",\"aud\":\"$aud\",\"iat\":$now_secs,\"exp\":$exp,\"preferred_username\":\"$name\",\"mcp_client_id\":\"$cid\",\"mcp_writes\":$writes}"
-    jws.sign_es256(state.signing_kid, state.signing_key_hex, payload)
+    blood_crypto.jws.sign_es256(state.signing_kid, state.signing_key_hex, payload)
+}
+
+pub fn pg_opt_text(raw: str) -> pg.Param {
+    if raw.is_empty() { pg.Param.null() } else { pg.Param.text(raw) }
 }
 
 pub fn now_secs() -> i64 needs { std.sys.Clock } {
@@ -135,10 +139,10 @@ pub fn discovery_json(settings: core.Settings) -> str {
 }
 
 pub fn jwks_json(state: SettingsState) -> str {
-    let key = p256.public_key(std.bigint.BigInt.parse_radix(state.signing_key_hex, 16u32) ?? std.bigint.BigInt.zero())
+    let key = blood_crypto.p256.public_key(std.bigint.BigInt.parse_radix(state.signing_key_hex, 16u32) ?? std.bigint.BigInt.zero())
     let x = std.bigint.BigInt.to_str_radix(key.x, 16u32)
     let y = std.bigint.BigInt.to_str_radix(key.y, 16u32)
-    "{\"keys\":[${jws.public_jwk(state.signing_kid, x, y)}]}"
+    "{\"keys\":[${blood_crypto.jws.public_jwk(state.signing_kid, x, y)}]}"
 }
 
 pub fn app_settings() -> core.Settings needs { std.sys.Env } fails { std.os.Errno } {
@@ -314,10 +318,10 @@ fn bearer_claims(req: http.Request, now: i64) -> Option<IdClaims> needs { std.sy
     let .Some(h) = req.header("Authorization") else { return .None }
     if !h.starts_with("Bearer ") { return .None }
     let token = h[7u64..h.len()].clone()
-    let key = p256.public_key(std.bigint.BigInt.parse_radix(secret_key()?, 16u32) ?? std.bigint.BigInt.zero())
+    let key = blood_crypto.p256.public_key(std.bigint.BigInt.parse_radix(secret_key()?, 16u32) ?? std.bigint.BigInt.zero())
     let x = std.bigint.BigInt.to_str_radix(key.x, 16u32)
     let y = std.bigint.BigInt.to_str_radix(key.y, 16u32)
-    if !jws.verify_es256(token, x, y) { return .None }
+    if !blood_crypto.jws.verify_es256(token, x, y) { return .None }
     let parts = token.split(".")
     let .Some(payload_b64) = parts.get_view(1u64) else { return .None }
     let payload_bytes = try { std.enc.base64_decode_vec(payload_b64, std.enc.Base64.UrlNoPad)? } catch { _ => return .None }

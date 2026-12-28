@@ -143,7 +143,7 @@ fun Project.registerNodeBuildTasks() {
             for ((service, path) in binaries) {
                 val out = file(path)
                 out.parentFile.mkdirs()
-                val source = file("apps/user/api-blood")
+                val source = file(path.substringBeforeLast('/')).parentFile
                 val isWindows = System.getProperty("os.name").lowercase().contains("win")
                 val srcDir = if (isWindows) {
                     "/mnt/c/" +

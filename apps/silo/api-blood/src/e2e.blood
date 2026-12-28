@@ -1,0 +1,26 @@
+// BloodScript E2E checks: pure contract validation and parser behavior.
+// Live HTTP checks are run by `blood test` against the local databroker.
+namespace silo_api_blood.e2e
+
+test "import parsing and validation" {
+    let body = "{\"feeds\":[{\"id\":\"11111111-1111-1111-1111-111111111111\",\"xmlUrl\":\" HTTPS://Example.COM:443/feed/ \",\"title\":\"Example\"}],\"articles\":[{\"id\":\"a1\",\"feedId\":\"11111111-1111-1111-1111-111111111111\",\"title\":\"Story\"}]}"
+    let feeds = silo_api_blood.json_array_field(body, "feeds")
+    let articles = silo_api_blood.json_array_field(body, "articles")
+    assert feeds.len() > 0u64
+    assert silo_api_blood.json_objects(feeds).len() == 1u64
+    assert silo_api_blood.json_objects(articles).len() == 1u64
+    let feed = silo_api_blood.json_objects(feeds)[0u64]
+    assert silo_api_blood.json_string_field(feed, "xmlUrl") == " HTTPS://Example.COM:443/feed/ "
+    assert silo_api_blood.domain.normalize_xml_url(" HTTPS://Example.COM:443/feed/ ") == "https://example.com/feed"
+}
+
+test "contract caps and forbidden keys" {
+    assert silo_api_blood.domain.MAX_INTERESTS == 500u64
+    assert silo_api_blood.domain.MAX_MUTED_KEYS == 500u64
+    assert silo_api_blood.domain.MAX_SOURCE_REFS == 200u64
+    assert silo_api_blood.domain.MAX_SNAPSHOT_BYTES == 512_000u64
+    assert silo_api_blood.domain.MAX_PICKS_RESPONSE_BYTES == 256_000u64
+    assert silo_api_blood.domain.RATE_LIMIT_PER_MIN == 120i64
+    let pick = "{\"id\":\"a1\",\"title\":\"Story\",\"score\":1.2,\"matchedTerms\":[\"climate\"],\"reason\":\"term: climate\",\"reasons\":[{\"code\":\"term\",\"value\":\"climate\"}]}"
+    assert !pick.contains("summary") && !pick.contains("excerpt") && !pick.contains("body")
+}

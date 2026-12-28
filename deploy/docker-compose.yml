@@ -381,6 +381,33 @@ services:
         networks:
             - workbench
 
+    silo-api-blood:
+        logging: *bounded-logs
+        build:
+            context: ..
+            dockerfile: deploy/silo-api-blood/Dockerfile
+        stop_grace_period: 10s
+        environment:
+            LOG_LEVEL: ${LOG_LEVEL:-info}
+            PORT: 3000
+            DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/silo_blood
+            OAUTH_JWKS_URI: http://user-api:3000/oauth/jwks
+            OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
+            SILO_AUDIENCE: ${SILO_AUDIENCE:-silo}
+            SILO_LEGACY_AUDIENCE: ${SILO_LEGACY_AUDIENCE:-eightball}
+            SILO_TOKEN: ${SILO_TOKEN:-}
+            SILO_READ_TOKEN: ${SILO_READ_TOKEN:-}
+            CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+            MIGRATIONS_DIR: /app/db/migration
+            # Required: 64 lowercase hex chars; no default key in the repo.
+            SIGNING_KEY_HEX: ${BLOOD_SIGNING_KEY_HEX:-}
+        depends_on:
+            postgres:
+                condition: service_healthy
+        restart: unless-stopped
+        networks:
+            - workbench
+
     eightball-api:
         logging: *bounded-logs
         build:

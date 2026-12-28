@@ -10,7 +10,8 @@
         "lemmy-mirror": "lemmy"
     },
     "nativeBinaries": {
-        "user-api-blood": "apps/user/api-blood/build/user-api-blood"
+        "user-api-blood": "apps/user/api-blood/build/user-api-blood",
+        "silo-api-blood": "apps/silo/api-blood/build/silo-api-blood"
     },
     "apiJars": {
         "user-api": "apps/user/api/build/libs/user-api-0.1.0.jar",
@@ -28,10 +29,11 @@
         "calendar-sync-api": { "path": "/calendar-sync/api/" },
         "radio-api": { "path": "/radio-station/api/" },
         "fitness-api": { "path": "/fitness/api/" },
-        "silo-api": { "path": "/silo/api/" },
         "eightball-api": { "path": "/eightball/api/" },
         "user-api": { "path": "/user-api/" },
-        "user-api-blood": { "path": "/user-api-v2/" }
+        "user-api-blood": { "path": "/user-api-v2/" },
+        "silo-api": { "path": "/silo/api/" },
+        "silo-api-blood": { "path": "/silo/api/v2/" }
     },
     "apps": [
         {
@@ -202,6 +204,12 @@
             "workspaces": ["user-api"],
             "services": ["user-api-blood"],
             "aliases": ["apps/user/api-blood"]
+        },
+        {
+            "id": "silo-api-blood",
+            "workspaces": ["silo-api"],
+            "services": ["silo-api-blood"],
+            "aliases": ["apps/silo/api-blood"]
         }
     ]
 }

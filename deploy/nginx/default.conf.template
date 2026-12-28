@@ -205,7 +205,8 @@ server {
 
     # APIs behind the gateway (JVM and Blood): prefix stripped, resolved through
     # Docker DNS, one entry per API (rendered from the API_ROUTES list in
-    # GatewaySupport.kt, including /user-api-v2/ for user-api-blood).
+    # GatewaySupport.kt, including /user-api-v2/ for user-api-blood and
+    # /silo/api/v2/ for silo-api-blood).
     # Location matching is longest-prefix, so placement here rather than beside
     # each app's static locations is irrelevant.
     @@API_ROUTES@@
