@@ -244,6 +244,34 @@ pub fn upsert_article_state(user_id: str, article_id: str, read: Option<bool>, s
     }
 }
 
+pub fn mark_read_all(user_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO article_state (user_id, article_id, read, read_at, starred) SELECT $1::uuid, a.id, true, now(), false FROM articles a JOIN subscriptions s ON s.feed_id = a.feed_id AND s.user_id = $1::uuid ON CONFLICT (user_id, article_id) DO UPDATE SET read = true, read_at = COALESCE(article_state.read_at, now())",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn mark_read_before(user_id: str, cutoff_ms: i64) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO article_state (user_id, article_id, read, read_at, starred) SELECT $1::uuid, a.id, true, now(), false FROM articles a JOIN subscriptions s ON s.feed_id = a.feed_id AND s.user_id = $1::uuid WHERE a.published_at < to_timestamp($2::double precision / 1000.0) ON CONFLICT (user_id, article_id) DO UPDATE SET read = true, read_at = now()",
+        [sql.text(user_id), sql.int(cutoff_ms)],
+    )?
+}
+
+pub fn mark_read_all_feed(user_id: str, feed_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO article_state (user_id, article_id, read, read_at, starred) SELECT $1::uuid, a.id, true, now(), false FROM articles a JOIN subscriptions s ON s.feed_id = a.feed_id AND s.user_id = $1::uuid WHERE a.feed_id = $2::uuid ON CONFLICT (user_id, article_id) DO UPDATE SET read = true, read_at = now()",
+        [sql.text(user_id), sql.text(feed_id)],
+    )?
+}
+
+pub fn mark_read_before_feed(user_id: str, feed_id: str, cutoff_ms: i64) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO article_state (user_id, article_id, read, read_at, starred) SELECT $1::uuid, a.id, true, now(), false FROM articles a JOIN subscriptions s ON s.feed_id = a.feed_id AND s.user_id = $1::uuid WHERE a.feed_id = $2::uuid AND a.published_at < to_timestamp($3::double precision / 1000.0) ON CONFLICT (user_id, article_id) DO UPDATE SET read = true, read_at = now()",
+        [sql.text(user_id), sql.text(feed_id), sql.int(cutoff_ms)],
+    )?
+}
+
 pub fn find_folder_by_title(user_id: str, title: str) -> Option<FolderRow> needs { sql.Db } fails { sql.Error } {
     let rows = sql.query_as<FolderRow>(
         "SELECT id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order FROM folders WHERE user_id = $1::uuid AND title = $2 LIMIT 1",

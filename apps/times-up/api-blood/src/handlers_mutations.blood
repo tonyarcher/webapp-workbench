@@ -26,7 +26,7 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
-    if path.starts_with("/articles/") && path != "/articles/stats" && path != "/articles/state" {
+    if path.starts_with("/articles/") && path != "/articles/stats" && path != "/articles/state" && path != "/articles/read-before" && path != "/articles/read-all" {
         let id = path[10u64..path.len()].clone()
         if id.is_empty() || id.contains("/") { return .None }
         if method == .Get { return .Some(handle_article_get(user_id, id)?) }
@@ -38,7 +38,8 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
 
 fn body_string(req: view http.Request) -> str {
     let span = req.body_span
-    std.bytes.to_str(req.rx.view_of()[span.off.to_u64()..(span.off.to_u64() + span.len.to_u64())]) ?? ""
+    if span.len == 0u32 { return "" }
+    std.bytes.to_str(req.rx.view_of()[span.off.to_u64()..(span.off.to_u64() + span.len.to_u64())]) ?? "__INVALID_UTF8__"
 }
 
 fn folder_row_json(row: times_up_api_blood.store.FolderRow) -> str {
@@ -116,10 +117,46 @@ fn json_array_after_key(body: str, key: str) -> Option<str> {
 }
 
 fn has_json_key(body: str, key: str) -> bool {
-    let needle = "\"${key}\":"
-    if body.contains(needle) { return true }
-    let needle2 = "\"${key}\" :"
-    body.contains(needle2)
+    let needle = "\"${key}\""
+    let at = try { body.find(needle)? } catch { std.NotFound { .. } => return false }
+    let b: [u8] = body
+    let i = at + needle.len()
+    while i < b.len() && (b[i] == 32u8 || b[i] == 9u8 || b[i] == 10u8 || b[i] == 13u8) { i += 1u64 }
+    i < b.len() && b[i] == 58u8
+}
+
+fn json_i64_after_key(body: str, key: str) -> Option<i64> {
+    let needle = "\"${key}\""
+    let at = try { body.find(needle)? } catch { std.NotFound { .. } => return .None }
+    let b: [u8] = body
+    let i = at + needle.len()
+    while i < b.len() && (b[i] == 32u8 || b[i] == 9u8 || b[i] == 10u8 || b[i] == 13u8) { i += 1u64 }
+    if i >= b.len() || b[i] != 58u8 { return .None }
+    i += 1u64
+    while i < b.len() && (b[i] == 32u8 || b[i] == 9u8 || b[i] == 10u8 || b[i] == 13u8) { i += 1u64 }
+    let start = i
+    if i < b.len() && b[i] == 45u8 { i += 1u64 }
+    let mut_any = false
+    while i < b.len() && b[i] >= 48u8 && b[i] <= 57u8 { mut_any = true; i += 1u64 }
+    if !mut_any { return .None }
+    let s = body[start..i].clone()
+    try { .Some(std.num.parse_i64(s)?) } catch { _ => .None }
+}
+
+fn json_string_after_key(body: str, key: str) -> Option<str> {
+    let needle = "\"${key}\""
+    let at = try { body.find(needle)? } catch { std.NotFound { .. } => return .None }
+    let b: [u8] = body
+    let i = at + needle.len()
+    while i < b.len() && (b[i] == 32u8 || b[i] == 9u8 || b[i] == 10u8 || b[i] == 13u8) { i += 1u64 }
+    if i >= b.len() || b[i] != 58u8 { return .None }
+    i += 1u64
+    while i < b.len() && (b[i] == 32u8 || b[i] == 9u8 || b[i] == 10u8 || b[i] == 13u8) { i += 1u64 }
+    if i >= b.len() || b[i] != 34u8 { return .None }
+    i += 1u64
+    let start = i
+    while i < b.len() && b[i] != 34u8 { i += 1u64 }
+    .Some(body[start..i].clone())
 }
 
 fn handle_folders_reorder(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
@@ -186,4 +223,51 @@ fn handle_articles_state_post(user_id: str, req: http.Request) -> http.Response 
         updated = updated + 1i64
     }
     blood_api_lib.json.json_response(200u16, "{\"ok\":true,\"updated\":${updated}}")
+}
+
+
+
+fn handle_articles_read_before_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    if body == "__INVALID_UTF8__" { return blood_api_lib.json.err_status(400u16, "invalid body") }
+    if body.contains("\\") { return blood_api_lib.json.err_status(400u16, "invalid body") }
+    let cutoff = match json_i64_after_key(body, "cutoff") { .Some(v) => v, .None => return blood_api_lib.json.err_status(400u16, "cutoff (epoch ms) is required") }
+    if body.contains("feedIds") {
+        if !has_json_key(body, "feedIds") { return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+        let arr = json_array_after_key(body, "feedIds")
+        let ids = match arr { .Some(v) => if v.trim().is_empty() { Vec.new<str>() } else { blood_api_lib.json.json_strings(v) }, .None => return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+        for i in 0..ids.len() { if !blood_api_lib.jwt.is_uuid(ids[i]) { return blood_api_lib.json.err_status(400u16, "invalid feed id") } }
+        for i in 0..ids.len() {
+            if times_up_api_blood.store.is_subscribed(user_id, ids[i])? {
+                times_up_api_blood.store.mark_read_before_feed(user_id, ids[i], cutoff)?
+            }
+        }
+        return blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+    }
+    if body.contains("feedId") || body.contains("feed") { return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+    times_up_api_blood.store.mark_read_before(user_id, cutoff)?
+    blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+}
+
+fn handle_articles_read_all_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    if body == "__INVALID_UTF8__" { return blood_api_lib.json.err_status(400u16, "invalid body") }
+    if body.contains("\\") { return blood_api_lib.json.err_status(400u16, "invalid body") }
+    let trimmed = body.trim()
+    if trimmed.is_empty() || trimmed == "{}" {
+        times_up_api_blood.store.mark_read_all(user_id)?
+        return blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+    }
+    if body.contains("feedIds") { return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+    if body.contains("feedId") {
+        if !has_json_key(body, "feedId") { return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+        let feed_id = match json_string_after_key(body, "feedId") { .Some(v) => v, .None => return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+        if !blood_api_lib.jwt.is_uuid(feed_id) { return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+        if times_up_api_blood.store.is_subscribed(user_id, feed_id)? {
+            times_up_api_blood.store.mark_read_all_feed(user_id, feed_id)?
+        }
+        return blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+    }
+    if body.contains("feed") { return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+    blood_api_lib.json.err_status(400u16, "invalid body")
 }

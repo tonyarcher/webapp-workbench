@@ -31,6 +31,8 @@ pub const R_FOLDERS_POST: u32 = 30u32
 pub const R_ARTICLES_STATS_GET: u32 = 40u32
 pub const R_ARTICLES_LIST_GET: u32 = 41u32
 pub const R_ARTICLES_STATE_POST: u32 = 42u32
+pub const R_ARTICLES_READ_BEFORE_POST: u32 = 43u32
+pub const R_ARTICLES_READ_ALL_POST: u32 = 44u32
 
 layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
@@ -46,6 +48,8 @@ layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio,
         b.add(.Get, "/articles/stats", R_ARTICLES_STATS_GET)?
         b.add(.Get, "/articles", R_ARTICLES_LIST_GET)?
         b.add(.Post, "/articles/state", R_ARTICLES_STATE_POST)?
+        b.add(.Post, "/articles/read-before", R_ARTICLES_READ_BEFORE_POST)?
+        b.add(.Post, "/articles/read-all", R_ARTICLES_READ_ALL_POST)?
         b.add(.Post, "/folders", R_FOLDERS_POST)?
         b.add(.Options, "/healthz", 100u32)?
         b.add(.Options, "/readyz", 101u32)?
@@ -59,6 +63,8 @@ layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio,
         b.add(.Options, "/articles/stats", 140u32)?
         b.add(.Options, "/articles", 141u32)?
         b.add(.Options, "/articles/state", 142u32)?
+        b.add(.Options, "/articles/read-before", 143u32)?
+        b.add(.Options, "/articles/read-all", 144u32)?
         b.add(.Options, "/folders", 130u32)?
     }
 
@@ -108,6 +114,8 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_ARTICLES_STATS_GET => handle_articles_stats_get(user_id)?,
         R_ARTICLES_LIST_GET => handle_articles_list_get(user_id)?,
         R_ARTICLES_STATE_POST => handle_articles_state_post(user_id, req)?,
+        R_ARTICLES_READ_BEFORE_POST => handle_articles_read_before_post(user_id, req)?,
+        R_ARTICLES_READ_ALL_POST => handle_articles_read_all_post(user_id, req)?,
         R_FOLDERS_POST => handle_folders_post(user_id, req)?,
         _ => blood_api_lib.json.err_status(404u16, "not found"),
     }
@@ -127,6 +135,8 @@ layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.
         b.add(.Get, "/articles/stats", R_ARTICLES_STATS_GET)?
         b.add(.Get, "/articles", R_ARTICLES_LIST_GET)?
         b.add(.Post, "/articles/state", R_ARTICLES_STATE_POST)?
+        b.add(.Post, "/articles/read-before", R_ARTICLES_READ_BEFORE_POST)?
+        b.add(.Post, "/articles/read-all", R_ARTICLES_READ_ALL_POST)?
         b.add(.Post, "/folders", R_FOLDERS_POST)?
         b.add(.Options, "/healthz", 100u32)?
         b.add(.Options, "/readyz", 101u32)?
@@ -140,6 +150,8 @@ layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.
         b.add(.Options, "/articles/stats", 140u32)?
         b.add(.Options, "/articles", 141u32)?
         b.add(.Options, "/articles/state", 142u32)?
+        b.add(.Options, "/articles/read-before", 143u32)?
+        b.add(.Options, "/articles/read-all", 144u32)?
         b.add(.Options, "/folders", 130u32)?
     }
 
