@@ -69,7 +69,7 @@
             "id": "sloan-api",
             "workspaces": ["sloan-api"],
             "services": ["sloan-api"],
-            "aliases": ["apps/sloan/api", "apps/sloan/api-blood"]
+            "aliases": ["apps/sloan/api-blood"]
         },
         {
             "id": "eightball",
@@ -109,7 +109,7 @@
             "id": "calendar-sync-api",
             "workspaces": ["calendar-sync-api"],
             "services": ["calendar-sync-api"],
-            "aliases": ["apps/calendar-sync/api"]
+            "aliases": ["apps/calendar-sync/api-blood"]
         },
         {
             "id": "radio-station",
@@ -124,7 +124,7 @@
             "id": "radio-api",
             "workspaces": ["radio-api"],
             "services": ["radio-api"],
-            "aliases": ["apps/radio-station/api"]
+            "aliases": ["apps/radio-station/api-blood"]
         },
         {
             "id": "football",
@@ -157,13 +157,13 @@
             "id": "eightball-api",
             "workspaces": ["eightball-api"],
             "services": ["eightball-api"],
-            "aliases": ["apps/eightball/api", "apps/eightball/api-blood"]
+            "aliases": ["apps/eightball/api-blood"]
         },
         {
             "id": "fitness-api",
             "workspaces": ["fitness-api"],
             "services": ["fitness-api"],
-            "aliases": ["apps/fitness/api"]
+            "aliases": ["apps/fitness/api-blood"]
         },
         {
             "id": "coldwater",
@@ -187,13 +187,13 @@
             "id": "user-api",
             "workspaces": ["user-api"],
             "services": ["user-api"],
-            "aliases": ["apps/user/api", "apps/user/api-blood"]
+            "aliases": ["apps/user/api-blood"]
         },
         {
             "id": "silo-api",
             "workspaces": ["silo-api"],
             "services": ["silo-api"],
-            "aliases": ["silo", "apps/silo/api", "apps/silo/api-blood"]
+            "aliases": ["silo", "apps/silo/api-blood"]
         }
     ]
 }
