@@ -1,17 +1,9 @@
-# fitness-api runtime. Compile on the host (`npm run build -w fitness-api` /
-# gradle bootJar), then copy the Spring Boot jar. deploy runs that host
-# build unless --no-build.
-
-# Exploded at image build so startup avoids nested-jar zip overhead.
-FROM eclipse-temurin:27-jre AS extract
-WORKDIR /build
-COPY apps/fitness/api/build/libs/fitness-api-0.1.0.jar /build/app.jar
-RUN java -Djarmode=tools -jar /build/app.jar extract --launcher --destination /build/extracted
-
-FROM eclipse-temurin:27-jre
+# Blood native runtime. Built on the host (gradle buildBlood); the image
+# carries only the stripped native binary, SQL migrations, and glibc + CA certs.
+FROM gcr.io/distroless/base-debian12:nonroot
 WORKDIR /app
+COPY apps/fitness/api-blood/build/fitness-api-blood /app/fitness-api-blood
+COPY apps/fitness/api-blood/db/migration /app/db/migration
 ENV PORT=3000
-COPY --from=extract /build/extracted /app
-USER nobody
 EXPOSE 3000
-CMD ["java", "-cp", ".", "org.springframework.boot.loader.launch.JarLauncher"]
+ENTRYPOINT ["/app/fitness-api-blood"]
