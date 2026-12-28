@@ -47,6 +47,8 @@ Keep this file updated on every phase commit.
 
 ## Verification log
 
+- 2026-12-28: Phase 3 auth gate: `19778404` enforces bearer auth before version/unmatched checks, matches Kotlin public exemptions (healthz/readyz/root/oauth unversioned rules, reading/websub/newsletter/boards shared public), offline mode validates bearer before 503. blood check/lint/test pass.
+
 - 2026-12-28: Plan created. No code changes deployed yet.
 
 ## Open decisions / risks
