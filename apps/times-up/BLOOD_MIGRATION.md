@@ -20,6 +20,8 @@ Keep this file updated on every phase commit.
 
 ## Side-by-side strategy
 
+- Target shape: split into 2 binaries later (**API** and **jobs runner**) when poller/ingest/jobs are ported; cache will be **Valkey** in a new Docker service.
+
 - Phases 2-6 add `times-up-api-blood` (Blood) at route `/times-up/api-blood/` while Kotlin keeps `/times-up/api/`.
 - Both services use the same `times_up` database and the same V1-V79 migrations.
 - Poller/scheduler jobs are gated by env flags during side-by-side operation to avoid duplicate writers.
