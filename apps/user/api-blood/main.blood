@@ -16,7 +16,7 @@ pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Err
         defer pool.close()
         provide { std.sys.TlsRoots.Empty, AppConfig.Fixed(cfg), sql.pg.Pooled(pool), Api.App } {
             let migrations_dir = std.sys.Env.var("MIGRATIONS_DIR") ?? "db/migration"
-        let _ = blood_api_lib.db.migrate(migrations_dir, pg_cfg, 23u64, 72113549i64)?
+        let _ = blood_api_lib.db.migrate(migrations_dir, pg_cfg, 24u64, 72113549i64)?
             let _ = blood_api_lib.common.emit_log(settings.service, settings.log_level, "info", "ready", "")?
             let result = try { http.serve_on_signals(listener, signals, http.ServeOptions {}, { _ => .Continue })? } catch { http.RouteConflict.Duplicate { path, .. } => { std.sys.Stdio.eprintln("duplicate route: $path"); return }
             http.RouteConflict.DuplicateRouteId { id } => { std.sys.Stdio.eprintln("duplicate route id: $id"); return }
