@@ -1,49 +1,5 @@
 namespace https_proxy
 
-fn read_all(fd: std.os.Fd) -> std.bytes.Bytes needs { std.sys.Net } {
-    let buf = std.bytes.Bytes.with_capacity(64 * 1024u64)
-    let total = 0u64
-    for _ in 0..256 {
-        let n = try { std.sys.Net.recv(fd, mut buf)? } catch { _ => break }
-        if n == 0u64 { break }
-        total += n
-        if total >= 64 * 1024u64 { break }
-        // stop when we have full headers+body for simple requests
-        let s = std.bytes.to_str(buf.view_of()[0u64..total]) ?? ""
-        let sep = try { s.find("\r\n\r\n")? } catch { std.NotFound { .. } => continue }
-        let cl = content_length(s)
-        let have = total - (sep + 4u64)
-        if have >= cl { break }
-    }
-    // shrink to total
-    let out = std.bytes.Bytes.with_capacity(total)
-    let v = buf.view_of()[0u64..total]
-    out.push_bytes(v)
-    out
-}
-
-fn content_length(head: str) -> u64 {
-    // naive
-    let lower = head.lower()
-    let needle = "content-length:"
-    let idx = try { lower.find(needle)? } catch { std.NotFound { .. } => return 0u64 }
-    let rest = lower[idx + needle.len()..lower.len()].trim()
-    let line_end = try { rest.find("\r\n")? } catch { std.NotFound { .. } => rest.len() }
-    try { std.num.parse_u64(rest[0u64..line_end].trim())? } catch { _ => 0u64 }
-}
-
-fn status_line(status: u16) -> str {
-    if status == 200u16 { "HTTP/1.1 200 OK" }
-    else if status == 400u16 { "HTTP/1.1 400 Bad Request" }
-    else if status == 404u16 { "HTTP/1.1 404 Not Found" }
-    else { "HTTP/1.1 502 Bad Gateway" }
-}
-
-fn send_json(fd: std.os.Fd, status: u16, body: str) needs { std.sys.Net } {
-    let resp = "${status_line(status)}\r\nContent-Type: application/json\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n\r\n$body"
-    let _ = try { std.sys.Net.send(fd, resp)? } catch { _ => () }
-}
-
 fn json_escape(raw: str) -> str {
     let b: [u8] = raw
     let out = std.bytes.Bytes.new()
@@ -54,7 +10,11 @@ fn json_escape(raw: str) -> str {
         else if x == 10u8 { out.push_str("\\n") }
         else if x == 13u8 { out.push_str("\\r") }
         else if x == 9u8 { out.push_str("\\t") }
-        else { out.push_byte(x) }
+        else if x <= 31u8 {
+            let h = std.enc.hex_str_in([x], std.enc.Case.Lower)
+            out.push_str("\\u00")
+            out.push_str(h)
+        } else { out.push_byte(x) }
     }
     std.bytes.to_str(out.view_of()) ?? ""
 }
@@ -67,7 +27,187 @@ fn json_string_field(src: str, key: str) -> str {
     rest[0u64..end].clone()
 }
 
-fn handle_fetch(body: str) -> (u16, str) needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.sys.Dns, std.tasks.Tasks } {
+fn json_num_field(src: str, key: str) -> f64 {
+    let needle = "\"${key}\":"
+    let idx = try { src.find(needle)? } catch { std.NotFound { .. } => return 0.0 }
+    let rest = src[idx + needle.len()..src.len()]
+    let i = 0u64
+    let b: [u8] = rest
+    while i < b.len() {
+        let c = b[i]
+        let ok = (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8 || c == 69u8 || c == 101u8 || c == 43u8
+        if !ok { break }
+        i += 1u64
+    }
+    if i == 0u64 { return 0.0 }
+    try { std.num.parse_f64(rest[0u64..i])? } catch { _ => 0.0 }
+}
+
+fn json_array_of_numbers(src: str, key: str) -> Vec<f64> {
+    let out = Vec.new<f64>()
+    let needle = "\"${key}\": ["
+    let idx = try { src.find(needle)? } catch { std.NotFound { .. } => return out }
+    let rest = src[idx + needle.len()..src.len()]
+    let i = 0u64
+    let b: [u8] = rest
+    while i < b.len() {
+        let c = b[i]
+        if c == 93u8 { break } // ]
+        if c == 110u8 && i + 3u64 < b.len() && rest[i..i+4u64] == "null" { out.push(0.0); i += 4u64; continue }
+        let ok = (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8
+        if !ok { i += 1u64; continue }
+        let s = i
+        while i < b.len() {
+            let d = b[i]
+            if (d >= 48u8 && d <= 57u8) || d == 46u8 || d == 45u8 { i += 1u64; continue }
+            break
+        }
+        let n = try { std.num.parse_f64(rest[s..i])? } catch { _ => 0.0 }
+        out.push(n)
+    }
+    out
+}
+
+fn fetch_upstream(url: str, bearer: str, body: str) -> str needs { http.Call } {
+    let req0 = if body.is_empty() { http.ClientRequest.get(url) } else { http.ClientRequest.post(url).with_json_body(body) }
+    let req1 = if bearer.is_empty() { req0 } else { try { req0.with_bearer(bearer)? } catch { _ => return "" } }
+    let resp = try { http.Call.execute(req1)? } catch { _ => return "" }
+    if !resp.is_ok() { return "" }
+    try { resp.text()? } catch { _ => "" }
+}
+
+fn percent_decode(raw: str) -> str {
+    let b: [u8] = raw
+    let out = std.bytes.Bytes.new()
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == 37u8 && i + 2u64 < b.len() {
+            let hex = raw[i + 1u64..i + 3u64]
+            let byte = try { std.enc.hex_decode_vec(hex)? } catch { _ => Vec.new<u8>() }
+            if byte.len() == 1u64 { out.push_byte(byte[0u64]); i += 3u64; continue }
+        }
+        if b[i] == 43u8 { out.push_byte(32u8) } else { out.push_byte(b[i]) }
+        i += 1u64
+    }
+    std.bytes.to_str(out.view_of()) ?? raw
+}
+
+fn query_param(query: str, name: str) -> str {
+    let needle = "${name}="
+    for pair in query.split("&") {
+        if pair.starts_with(needle) { return percent_decode(pair[needle.len()..pair.len()].clone()) }
+    }
+    ""
+}
+
+fn yahoo_chart(symbol: str, interval: str, range: str) -> str needs { http.Call, std.sys.Dns } {
+    let url = "https://query1.finance.yahoo.com/v8/finance/chart/${blood_api_lib.json.json_escape(symbol)}?interval=${blood_api_lib.json.json_escape(interval)}&range=${blood_api_lib.json.json_escape(range)}"
+    let body = fetch_upstream(url, "", "")
+    if body.is_empty() { return "" }
+    let meta_start = try { body.find("\"meta\":{")? } catch { std.NotFound { .. } => return "" }
+    let meta = body[meta_start + 7u64..body.len()].clone()
+    let price = json_num_field(meta, "regularMarketPrice")
+    let prev = json_num_field(meta, "chartPreviousClose")
+    let currency = json_string_field(meta, "currency")
+    let qidx = try { body.find("\"close\":[")? } catch { std.NotFound { .. } => return "{}" }
+    let closes_raw = body[qidx + 8u64..body.len()].clone()
+    let closes = json_array_of_numbers("", "close")
+    let endq = 0u64
+    let ii = 0u64
+    let bb: [u8] = closes_raw
+    while ii < bb.len() {
+        let c = bb[ii]
+        if c == 93u8 { endq = ii; break }
+        if c == 110u8 && ii + 4u64 <= bb.len() && closes_raw[ii..ii+4u64] == "null" { closes.push(0.0); ii += 4u64; continue }
+        if (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8 {
+            let s = ii
+            while ii < bb.len() {
+                let d = bb[ii]
+                if (d >= 48u8 && d <= 57u8) || d == 46u8 || d == 45u8 { ii += 1u64; continue }
+                break
+            }
+            let n = try { std.num.parse_f64(closes_raw[s..ii])? } catch { _ => 0.0 }
+            closes.push(n)
+            continue
+        }
+        ii += 1u64
+    }
+    let tidx = try { body.find("\"timestamp\":[")? } catch { std.NotFound { .. } => return "{}" }
+    let ts_raw = body[tidx + 13u64..body.len()].clone()
+    let timestamps = Vec.new<f64>()
+    let ii2 = 0u64
+    let bb2: [u8] = ts_raw
+    while ii2 < bb2.len() {
+        let c = bb2[ii2]
+        if c == 93u8 { break }
+        if (c >= 48u8 && c <= 57u8) || c == 46u8 {
+            let s = ii2
+            while ii2 < bb2.len() {
+                let d = bb2[ii2]
+                if (d >= 48u8 && d <= 57u8) || d == 46u8 { ii2 += 1u64; continue }
+                break
+            }
+            let n = try { std.num.parse_f64(ts_raw[s..ii2])? } catch { _ => 0.0 }
+            timestamps.push(n)
+            continue
+        }
+        ii2 += 1u64
+    }
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"symbol\":\"${blood_api_lib.json.json_escape(symbol)}\",\"price\":${std.text.show(price)},\"regularMarketPrice\":${std.text.show(price)},\"previousClose\":${std.text.show(prev)},\"currency\":\"${blood_api_lib.json.json_escape(currency)}\",\"bars\":[")
+    let n = closes.len()
+    if timestamps.len() < n { n = timestamps.len() }
+    let i = 0u64
+    while i < n {
+        if i > 0u64 { out.push_str(",") }
+        let t = (timestamps[i] * 1000.0).to_i64()
+        out.push_str("{\"t\":${std.text.show(t)},\"close\":${std.text.show(closes[i])}}")
+        i += 1u64
+    }
+    out.push_str("]}")
+    std.bytes.to_str(out.view_of()) ?? "{}"
+}
+
+fn read_all(fd: std.os.Fd) -> std.bytes.Bytes needs { std.sys.Net } {
+    let buf = std.bytes.Bytes.with_capacity(64 * 1024u64)
+    let total = 0u64
+    for _ in 0..256 {
+        let n = try { std.sys.Net.recv(fd, mut buf)? } catch { _ => break }
+        if n == 0u64 { break }
+        total += n
+        if total >= 64 * 1024u64 { break }
+        let s = std.bytes.to_str(buf.view_of()[0u64..total]) ?? ""
+        let sep = try { s.find("\r\n\r\n")? } catch { std.NotFound { .. } => continue }
+        let cl = content_length(s)
+        let have = total - (sep + 4u64)
+        if have >= cl { break }
+    }
+    let out = std.bytes.Bytes.with_capacity(total)
+    out.push_bytes(buf.view_of()[0u64..total])
+    out
+}
+
+fn content_length(head: str) -> u64 {
+    let lower = head.lower()
+    let needle = "content-length:"
+    let idx = try { lower.find(needle)? } catch { std.NotFound { .. } => return 0u64 }
+    let rest = lower[idx + needle.len()..lower.len()].trim()
+    let line_end = try { rest.find("\r\n")? } catch { std.NotFound { .. } => rest.len() }
+    try { std.num.parse_u64(rest[0u64..line_end].trim())? } catch { _ => 0u64 }
+}
+
+fn status_line(status: u16) -> str {
+    if status == 200u16 { "HTTP/1.1 200 OK" }
+    else if status == 400u16 { "HTTP/1.1 400 Bad Request" }
+    else { "HTTP/1.1 404 Not Found" }
+}
+
+fn send_json(fd: std.os.Fd, status: u16, body: str) needs { std.sys.Net } {
+    let resp = "${status_line(status)}\r\nContent-Type: application/json\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n\r\n$body"
+    let _ = try { std.sys.Net.send(fd, resp)? } catch { _ => () }
+}
+
+fn handle_fetch(body: str) -> (u16, str) needs { http.Call, std.sys.Dns } {
     let url = json_string_field(body, "url")
     let method = json_string_field(body, "method")
     let bearer = json_string_field(body, "bearer")
@@ -76,18 +216,14 @@ fn handle_fetch(body: str) -> (u16, str) needs { std.sys.Net, std.sys.Clock, std
     let m = if method.is_empty() { "GET" } else { method.upper() }
     let req0 = if m == "POST" { http.ClientRequest.post(url).with_json_body(req_body) } else { http.ClientRequest.get(url) }
     let req1 = if bearer.is_empty() { req0 } else { try { req0.with_bearer(bearer)? } catch { _ => return (502u16, "{\"error\":\"bad bearer\"}") } }
-    let resp = try {
-        provide { http.DnsLookup, http.Client.Live, http.Call.FromClient } {
-            http.Call.execute(req1)?
-        }
-    } catch { _ => return (502u16, "{\"error\":\"upstream error\"}") }
+    let resp = try { http.Call.execute(req1)? } catch { _ => return (502u16, "{\"error\":\"upstream error\"}") }
     let status = resp.status
     let text = try { resp.text()? } catch { _ => "" }
     (200u16, "{\"status\":${std.text.show(status)},\"body\":\"${json_escape(text)}\"}")
 }
 
-pub fn main() fails { std.sys.IoError, std.os.Errno } {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
+pub fn main() fails { std.sys.IoError, std.os.Errno, http.ClientError } {
+    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup, http.Client.Live, http.Call.FromClient } {
         let port_raw = std.sys.Env.var("PORT") ?? "3100"
         let port = (try { std.num.parse_u64(port_raw.trim())? } catch { _ => 3100u64 }).to_u16()
         let listener = http.listen_on(http.ANY_ADDR, port)?
@@ -97,12 +233,34 @@ pub fn main() fails { std.sys.IoError, std.os.Errno } {
             let conn = try { std.sys.Net.accept(listener)? } catch { _ => continue }
             let req = read_all(conn)
             let text = std.bytes.to_str(req.view_of()) ?? ""
-            let (status, out) = if text.starts_with("POST /fetch ") || text.starts_with("POST /fetch\r") {
-                let sep = try { text.find("\r\n\r\n")? } catch { std.NotFound { .. } => 0u64 }
-                let body = if sep > 0u64 { text[sep + 4u64..text.len()].clone() } else { "" }
-                handle_fetch(body)
-            } else if text.starts_with("GET /healthz ") {
+            let parts = text.split(" ")
+            let path = if parts.len() > 1u64 { parts[1u64].clone() } else { "" }
+            let qidx = try { path.find("?")? } catch { std.NotFound { .. } => path.len() }
+            let q = if qidx + 1u64 <= path.len() { path[qidx + 1u64..path.len()].clone() } else { "".clone() }
+            let base = if qidx > 0u64 { path[0u64..qidx].clone() } else { path.clone() }
+            let (status, out) = if base == "/healthz" {
                 (200u16, "{\"ok\":true}")
+            } else if base == "/quote" {
+                let sym = query_param(q, "symbol").upper()
+                let body = yahoo_chart(sym, "1d", "5d")
+                if body.is_empty() { (502u16, "{\"error\":\"upstream error\"}") } else { (200u16, body) }
+            } else if base == "/bars" {
+                let sym = query_param(q, "symbol").upper()
+                let interval = { let i = query_param(q, "interval"); if i.is_empty() { "1d".clone() } else { i } }
+                let range = { let r = query_param(q, "range"); if r.is_empty() { "1mo".clone() } else { r } }
+                let body = yahoo_chart(sym, interval, range)
+                if body.is_empty() { (502u16, "{\"error\":\"upstream error\"}") } else { (200u16, body) }
+            } else if base == "/search" {
+                let qstr = query_param(q, "q")
+                let url = "https://query1.finance.yahoo.com/v1/finance/search?q=${blood_api_lib.json.json_escape(qstr)}"
+                let body = fetch_upstream(url, "", "")
+                if body.is_empty() { (502u16, "{\"error\":\"upstream error\"}") } else { (200u16, body) }
+            } else if base == "/orders/parse" {
+                (404u16, "{\"error\":\"parse unavailable\"}")
+            } else if base == "/fetch" {
+                let sep = try { text.find("\r\n\r\n")? } catch { std.NotFound { .. } => 0u64 }
+                let b = if sep > 0u64 { text[sep + 4u64..text.len()].clone() } else { "" }
+                handle_fetch(b)
             } else {
                 (404u16, "{\"error\":\"not found\"}")
             }
