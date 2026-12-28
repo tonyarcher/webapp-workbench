@@ -136,14 +136,14 @@ pub fn update_override(user_id: str, metric: str, origin_id: str, value_si: f64,
     match note {
         .Some(n) => {
             let _ = sql.exec(
-                "UPDATE samples SET value_si = $4, note = $5, hidden = false WHERE user_id = $1::uuid AND metric = $2 AND origin_id = $3",
-                [sql.text(user_id), sql.text(metric), sql.text(origin_id), sql.float(value_si), sql.text(n)],
+                "UPDATE samples SET value_si = $4::double precision, note = $5, hidden = false WHERE user_id = $1::uuid AND metric = $2 AND origin_id = $3",
+                [sql.text(user_id), sql.text(metric), sql.text(origin_id), sql.text(std.text.show(value_si)), sql.text(n)],
             )?
         }
         .None => {
             let _ = sql.exec(
-                "UPDATE samples SET value_si = $4, note = NULL, hidden = false WHERE user_id = $1::uuid AND metric = $2 AND origin_id = $3",
-                [sql.text(user_id), sql.text(metric), sql.text(origin_id), sql.float(value_si)],
+                "UPDATE samples SET value_si = $4::double precision, note = NULL, hidden = false WHERE user_id = $1::uuid AND metric = $2 AND origin_id = $3",
+                [sql.text(user_id), sql.text(metric), sql.text(origin_id), sql.text(std.text.show(value_si))],
             )?
         }
     }
@@ -153,14 +153,14 @@ pub fn insert_override(user_id: str, metric: str, t_ms: i64, value_si: f64, orig
     match note {
         .Some(n) => {
             let _ = sql.exec(
-                "INSERT INTO samples (user_id, metric, t, value_si, source, origin_id, hidden, note) VALUES ($1::uuid, $2, to_timestamp($3::double precision / 1000.0), $4, 'override', $5, false, $6) ON CONFLICT (user_id, metric, t, source, origin_id) DO UPDATE SET value_si = EXCLUDED.value_si, note = EXCLUDED.note, hidden = false",
-                [sql.text(user_id), sql.text(metric), sql.int(t_ms), sql.float(value_si), sql.text(origin_id), sql.text(n)],
+                "INSERT INTO samples (user_id, metric, t, value_si, source, origin_id, hidden, note) VALUES ($1::uuid, $2, to_timestamp($3::double precision / 1000.0), $4::double precision, 'override', $5, false, $6) ON CONFLICT (user_id, metric, t, source, origin_id) DO UPDATE SET value_si = EXCLUDED.value_si, note = EXCLUDED.note, hidden = false",
+                [sql.text(user_id), sql.text(metric), sql.int(t_ms), sql.text(std.text.show(value_si)), sql.text(origin_id), sql.text(n)],
             )?
         }
         .None => {
             let _ = sql.exec(
-                "INSERT INTO samples (user_id, metric, t, value_si, source, origin_id, hidden, note) VALUES ($1::uuid, $2, to_timestamp($3::double precision / 1000.0), $4, 'override', $5, false, NULL) ON CONFLICT (user_id, metric, t, source, origin_id) DO UPDATE SET value_si = EXCLUDED.value_si, note = EXCLUDED.note, hidden = false",
-                [sql.text(user_id), sql.text(metric), sql.int(t_ms), sql.float(value_si), sql.text(origin_id)],
+                "INSERT INTO samples (user_id, metric, t, value_si, source, origin_id, hidden, note) VALUES ($1::uuid, $2, to_timestamp($3::double precision / 1000.0), $4::double precision, 'override', $5, false, NULL) ON CONFLICT (user_id, metric, t, source, origin_id) DO UPDATE SET value_si = EXCLUDED.value_si, note = EXCLUDED.note, hidden = false",
+                [sql.text(user_id), sql.text(metric), sql.int(t_ms), sql.text(std.text.show(value_si)), sql.text(origin_id)],
             )?
         }
     }
@@ -168,12 +168,12 @@ pub fn insert_override(user_id: str, metric: str, t_ms: i64, value_si: f64, orig
 
 pub fn upsert_sample(user_id: str, metric: str, t_ms: i64, value_si: f64, source: str, origin_id: str) -> () needs { sql.Db } fails { sql.Error } {
     let _ = sql.exec(
-        "INSERT INTO samples (user_id, metric, t, value_si, source, origin_id) VALUES ($1::uuid, $2, to_timestamp($3::double precision / 1000.0), $4, $5, $6) ON CONFLICT (user_id, metric, t, source, origin_id) DO UPDATE SET value_si = EXCLUDED.value_si",
-        [sql.text(user_id), sql.text(metric), sql.int(t_ms), sql.float(value_si), sql.text(source), sql.text(origin_id)],
+        "INSERT INTO samples (user_id, metric, t, value_si, source, origin_id) VALUES ($1::uuid, $2, to_timestamp($3::double precision / 1000.0), $4::double precision, $5, $6) ON CONFLICT (user_id, metric, t, source, origin_id) DO UPDATE SET value_si = EXCLUDED.value_si",
+        [sql.text(user_id), sql.text(metric), sql.int(t_ms), sql.text(std.text.show(value_si)), sql.text(source), sql.text(origin_id)],
     )?
 }
 
-pub fn insert_import(user_id: str, source: str, row_count: i64, error_count: i64, errors_json: str) -> Option<str> needs { sql.Db } fails { sql.Error } {
+pub fn insert_import(user_id: str, source: str, row_count: i64, error_count: i64, errors_json: str) -> str needs { sql.Db } fails { sql.Error } {
     sql.scalar<str>(
         "INSERT INTO imports (user_id, source, row_count, error_count, errors) VALUES ($1::uuid, $2, $3, $4, $5::jsonb) RETURNING id::text",
         [sql.text(user_id), sql.text(source), sql.int(row_count), sql.int(error_count), sql.text(errors_json)],
@@ -201,7 +201,7 @@ pub fn get_profile(user_id: str) -> Option<ProfileRow> needs { sql.Db } fails { 
 
 pub fn put_profile(user_id: str, sex: Option<str>, birth_year: Option<i32>, height_m: Option<f64>, display_unit: str, squat: Option<f64>, bench: Option<f64>, deadlift: Option<f64>, press: Option<f64>) -> () needs { sql.Db } fails { sql.Error } {
     let _ = sql.exec(
-        "INSERT INTO profile (user_id, sex, birth_year, height_m, display_unit, tm_squat_kg, tm_bench_kg, tm_deadlift_kg, tm_press_kg, updated_at) VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, now()) ON CONFLICT (user_id) DO UPDATE SET sex = EXCLUDED.sex, birth_year = EXCLUDED.birth_year, height_m = EXCLUDED.height_m, display_unit = EXCLUDED.display_unit, tm_squat_kg = EXCLUDED.tm_squat_kg, tm_bench_kg = EXCLUDED.tm_bench_kg, tm_deadlift_kg = EXCLUDED.tm_deadlift_kg, tm_press_kg = EXCLUDED.tm_press_kg, updated_at = now()",
+        "INSERT INTO profile (user_id, sex, birth_year, height_m, display_unit, tm_squat_kg, tm_bench_kg, tm_deadlift_kg, tm_press_kg, updated_at) VALUES ($1::uuid, $2, $3, $4::double precision, $5, $6::double precision, $7::double precision, $8::double precision, $9::double precision, now()) ON CONFLICT (user_id) DO UPDATE SET sex = EXCLUDED.sex, birth_year = EXCLUDED.birth_year, height_m = EXCLUDED.height_m, display_unit = EXCLUDED.display_unit, tm_squat_kg = EXCLUDED.tm_squat_kg, tm_bench_kg = EXCLUDED.tm_bench_kg, tm_deadlift_kg = EXCLUDED.tm_deadlift_kg, tm_press_kg = EXCLUDED.tm_press_kg, updated_at = now()",
         [
             sql.text(user_id),
             opt_text(sex),
@@ -220,8 +220,8 @@ fn opt_text(v: Option<str>) -> sql.Val {
     match v { .Some(x) => sql.text(x), .None => sql.null() }
 }
 fn opt_i32(v: Option<i32>) -> sql.Val {
-    match v { .Some(x) => sql.int(x as i64), .None => sql.null() }
+    match v { .Some(x) => sql.int(x.to_i64()), .None => sql.null() }
 }
 fn opt_f64(v: Option<f64>) -> sql.Val {
-    match v { .Some(x) => sql.float(x), .None => sql.null() }
+    match v { .Some(x) => sql.text(std.text.show(x)), .None => sql.null() }
 }
