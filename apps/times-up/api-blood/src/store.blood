@@ -151,3 +151,47 @@ pub fn create_folder(user_id: str, title: str) -> FolderRow needs { sql.Db } fai
     )?
     rows[0].clone()
 }
+
+pub fn find_folder_by_id(user_id: str, folder_id: str) -> Option<FolderRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<FolderRow>(
+        "SELECT id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order FROM folders WHERE user_id = $1::uuid AND id = $2::uuid LIMIT 1",
+        [sql.text(user_id), sql.text(folder_id)],
+    )?
+    if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
+
+pub fn folder_title_exists(user_id: str, title: str) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    sql.scalar_opt<str>(
+        "SELECT id::text FROM folders WHERE user_id = $1::uuid AND title = $2 LIMIT 1",
+        [sql.text(user_id), sql.text(title)],
+    )?
+}
+
+pub fn rename_folder(folder_id: str, title: str) -> FolderRow needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<FolderRow>(
+        "UPDATE folders SET title = $2 WHERE id = $1::uuid RETURNING id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order",
+        [sql.text(folder_id), sql.text(title)],
+    )?
+    rows[0].clone()
+}
+
+pub fn delete_folder(user_id: str, folder_id: str) -> bool needs { sql.Db } fails { sql.Error } {
+    let n = sql.exec("DELETE FROM folders WHERE user_id = $1::uuid AND id = $2::uuid", [sql.text(user_id), sql.text(folder_id)])?
+    n > 0i64
+}
+
+pub fn clear_saved_search_scope(user_id: str, scope_kind: str, scope_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "UPDATE saved_searches SET scope_kind = 'all', scope_id = NULL WHERE user_id = $1::uuid AND scope_kind = $2 AND scope_id = $3::uuid",
+        [sql.text(user_id), sql.text(scope_kind), sql.text(scope_id)],
+    )?
+}
+
+pub fn reorder_folders(user_id: str, ids: Vec<str>) -> () needs { sql.Db } fails { sql.Error } {
+    for i in 0..ids.len() {
+        let _ = sql.exec(
+            "UPDATE folders SET sort_order = $3 WHERE user_id = $1::uuid AND id = $2::uuid",
+            [sql.text(user_id), sql.text(ids[i]), sql.int(i.to_i64())],
+        )?
+    }
+}
