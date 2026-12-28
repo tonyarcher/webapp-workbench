@@ -7,6 +7,13 @@ pub struct SettingRow {
     pub value: str
 }
 
+@derive(sql.Row, Eq, Show)
+pub struct ViewSettingRow {
+    pub view_kind: str
+    pub view_id: str
+    pub settings: str
+}
+
 pub fn resolve_user_id(subject: str, username: str) -> str needs { sql.Db } fails { sql.Error } {
     let existing = sql.scalar_opt<str>("SELECT id::text FROM users WHERE subject = $1", [sql.text(subject)])?
     match existing {
@@ -21,6 +28,13 @@ pub fn resolve_user_id(subject: str, username: str) -> str needs { sql.Db } fail
 pub fn list_settings(user_id: str) -> Vec<SettingRow> needs { sql.Db } fails { sql.Error } {
     sql.query_as<SettingRow>(
         "SELECT setting_key, value FROM user_settings WHERE user_id = $1::uuid ORDER BY setting_key",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn list_view_settings(user_id: str) -> Vec<ViewSettingRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<ViewSettingRow>(
+        "SELECT view_kind, view_id, settings::text AS settings FROM view_settings WHERE user_id = $1::uuid ORDER BY view_kind, view_id",
         [sql.text(user_id)],
     )?
 }
