@@ -644,7 +644,7 @@ fn verdict_json(id: str, valid: bool, flagged: bool, method: str) -> str {
     "{\"id\":\"${blood_api_lib.json.json_escape(id)}\",\"valid\":${v},\"flagged\":${f},\"method\":\"${blood_api_lib.json.json_escape(method)}\"}"
 }
 
-pub fn handle_check(mut req: http.Request, s: view Settings) -> http.Response needs { sql.Db, std.sys.Clock, std.sys.Net, std.sys.Dns } {
+pub fn handle_check(mut req: http.Request, s: view Settings) -> http.Response needs { sql.Db, std.sys.Clock, std.sys.Net, std.sys.Dns, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks } {
     let raw = body_string(req)
     if !raw.contains("\"samples\"") || raw.contains("\"samples\":null") || raw.contains("\"samples\": null") {
         return err(400u16, "missing samples")
@@ -688,7 +688,7 @@ pub fn handle_check(mut req: http.Request, s: view Settings) -> http.Response ne
         i = i + 1u64
     }
 
-    let ai_enabled = s.ai_provider == "decision" && !s.typesafe_api_key.is_empty() && s.typesafe_base_url.starts_with("http://")
+    let ai_enabled = s.ai_provider == "decision" && !s.typesafe_api_key.is_empty()
     if !ai_enabled || candidates.is_empty() {
         return json_response(200u16, render_check_verdicts(candidates, invalid_ids, "", "code"))
     }
@@ -700,7 +700,7 @@ pub fn handle_check(mut req: http.Request, s: view Settings) -> http.Response ne
     if !consumed { return err(429u16, "AI budget used") }
 
     let payload = build_check_payload(s.typesafe_model, candidates)
-    let resp = blood_api_lib.plain_http.http_post_json_plain(s.typesafe_base_url, "/v1/systemone", s.typesafe_api_key, payload)
+    let resp = blood_api_lib.https_client.https_post_json("${s.typesafe_base_url}/v1/systemone", s.typesafe_api_key, payload)
     let body = match resp { .Some(v) => v, .None => return json_response(200u16, render_check_verdicts(candidates, invalid_ids, "", "code")) }
     json_response(200u16, render_check_verdicts(candidates, invalid_ids, body, "model"))
 }

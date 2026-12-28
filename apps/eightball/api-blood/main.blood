@@ -17,7 +17,7 @@ pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Err
         let _ = blood_api_lib.db.ensure_database(settings.database_url, settings.service)?
         let signals = std.sys.Signals.open([.Int, .Term])?
         defer signals.close() ?? ()
-        provide { AppConfig.Fixed(settings.clone(), pg_cfg.clone()), sql.pg.Open(sql.pg.PoolConfig.from_pg(pg_cfg)), Api.App } {
+        provide { AppConfig.Fixed(settings.clone(), pg_cfg.clone()), sql.pg.Open(sql.pg.PoolConfig.from_pg(pg_cfg)), std.tasks.PoolTasks, Api.App } {
             let _ = blood_api_lib.db.migrate(settings.migrations_dir, pg_cfg, 1u64, 72113551i64)?
             let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "info", "ready", "")?
             let listener = http.listen_on(http.ANY_ADDR, settings.port)?

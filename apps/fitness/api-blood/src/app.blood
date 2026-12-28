@@ -18,7 +18,7 @@ pub const R_PROFILE_GET: u32 = 11u32
 pub const R_PROFILE_PUT: u32 = 12u32
 pub const R_CHECK: u32 = 13u32
 
-layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
+layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/healthz", R_HEALTHZ)?
         b.add(.Get, "/readyz", R_READYZ)?
@@ -63,7 +63,7 @@ layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio,
     }
 }
 
-fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Response needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
+fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Response needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
     if http.unmatched_response(req) is .Some(answer) { return answer }
     if needs_version(path) && req.header("X-Api-Version") != .Some("1") {
         return blood_api_lib.json.err_status(404u16, "not found")
@@ -72,7 +72,7 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
 }
 
 fn route(settings: Settings, mut req: http.Request, _path: str) -> http.Response
-    needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
+    needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
     match req.route_id {
         R_HEALTHZ => blood_api_lib.json.json_response(200u16, "{\"ok\":true}"),
         R_READYZ => if blood_api_lib.db.ready() { blood_api_lib.json.json_response(200u16, "{\"ok\":true}") } else { blood_api_lib.json.json_response(503u16, "{\"ok\":false}") },
@@ -92,7 +92,7 @@ fn route(settings: Settings, mut req: http.Request, _path: str) -> http.Response
 }
 
 
-layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
+layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/healthz", R_HEALTHZ)?
         b.add(.Get, "/readyz", R_READYZ)?

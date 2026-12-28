@@ -59,7 +59,7 @@ fn http_put_json(base: str, token: str, path: str, body: str) -> bool needs { st
     blood_api_lib.plain_http.http_put_json_plain(base, "X-Silo-Token", token, path, body)
 }
 
-pub fn handle_wire_rank(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db, std.sys.Stdio } {
+pub fn handle_wire_rank(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db, std.sys.Stdio } {
     let (_sub, _username) = match require_user(req, s) { .Ok(v) => v, .Err(e) => return with_cors(e, req, s, "POST, OPTIONS") }
     let raw = body_string(req)
     let hook = blood_api_lib.json.json_string_field(raw, "hookText")
@@ -67,12 +67,8 @@ pub fn handle_wire_rank(req: view http.Request, s: view Settings) -> http.Respon
     let candidates = parse_rank_candidates(raw)
     if candidates.len() == 0u64 || candidates.len() > 24u64 { return with_cors(err(400u16, "candidates must contain 1-24 items"), req, s, "POST, OPTIONS") }
     if s.typesafe_api_key.is_empty() { return with_cors(err(503u16, "wire ranking unavailable"), req, s, "POST, OPTIONS") }
-    if !s.typesafe_base_url.starts_with("http://") {
-        // Direct HTTPS not supported in Blood runtime; use an internal plain-HTTP proxy via TYPESAFE_BASE_URL.
-        return with_cors(err(503u16, "wire ranking unavailable"), req, s, "POST, OPTIONS")
-    }
     let payload = build_rank_request(s.typesafe_model, hook, candidates.clone())
-    let resp = blood_api_lib.plain_http.http_post_json_plain(s.typesafe_base_url, "/v1/systemone", s.typesafe_api_key, payload)
+    let resp = blood_api_lib.https_client.https_post_json("${s.typesafe_base_url}/v1/systemone", s.typesafe_api_key, payload)
     let body = match resp { .Some(v) => v, .None => return with_cors(err(503u16, "wire ranking unavailable"), req, s, "POST, OPTIONS") }
     let scores = parse_rank_scores(body, candidates)
     let model = blood_api_lib.json.json_string_field(body, "model")

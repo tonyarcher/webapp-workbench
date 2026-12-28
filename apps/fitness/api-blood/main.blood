@@ -18,7 +18,7 @@ pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Err
         if settings.database_url.is_empty() {
             let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "warn", "database_url missing; serving healthz-only", "")?
             let pg_dummy = pg.Config.from_url("postgres://offline:offline@127.0.0.1:5432/offline")?
-            provide { AppConfig.Fixed(settings.clone(), pg_dummy), OfflineApp } {
+            provide { AppConfig.Fixed(settings.clone(), pg_dummy), std.tasks.PoolTasks, OfflineApp } {
                 let listener = http.listen_on(http.ANY_ADDR, settings.port)?
                 defer std.sys.Net.close(move listener) ?? ()
                 let result = try { http.serve_on_signals(listener, signals, http.ServeOptions {}, { _ => .Continue })? } catch { http.RouteConflict.DuplicateRouteId { id } => { std.sys.Stdio.eprintln("dup route id $id"); return }
@@ -29,7 +29,7 @@ pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Err
         }
         let pg_cfg = pg.Config.from_url(settings.database_url)?
         let _ = blood_api_lib.db.ensure_database(settings.database_url, settings.service)?
-        provide { AppConfig.Fixed(settings.clone(), pg_cfg.clone()), sql.pg.Open(sql.pg.PoolConfig.from_pg(pg_cfg)), Api.App } {
+        provide { AppConfig.Fixed(settings.clone(), pg_cfg.clone()), sql.pg.Open(sql.pg.PoolConfig.from_pg(pg_cfg)), std.tasks.PoolTasks, Api.App } {
             let _ = blood_api_lib.db.migrate(settings.migrations_dir, pg_cfg, 3u64, 72113552i64)?
             let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "info", "ready", "")?
             let listener = http.listen_on(http.ANY_ADDR, settings.port)?
