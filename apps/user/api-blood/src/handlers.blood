@@ -127,7 +127,7 @@ fn handle_authorize(settings: core.Settings, req: http.Request, now: i64) -> htt
         return err_json(400u16, "oauth", "invalid authorize request")
     }
     let .Some(user) = session_user(req, now)? else {
-        let dest = "${settings.login_path}?return=${percent_encode("/user-api-v2/oauth/authorize?$q")}"
+        let dest = "${settings.login_path}?return=${percent_encode("/user-api/oauth/authorize?$q")}"
         return http.Response.status(302u16).with_added_header("Location", dest)
     }
     let code = blood_api_lib.common.new_token()?

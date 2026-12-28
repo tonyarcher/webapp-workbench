@@ -23,7 +23,7 @@ pub fn settings_from_env() -> Settings needs { std.sys.Env } {
         port,
         database_url: std.sys.Env.var("DATABASE_URL") ?? "",
         log_level: blood_api_lib.common.parse_log_level(std.sys.Env.var("LOG_LEVEL") ?? "info"),
-        service: "silo-api-blood",
+        service: "silo-api",
         jwks_uri: std.sys.Env.var("OAUTH_JWKS_URI") ?? "http://user-api:3000/oauth/jwks",
         issuer: std.sys.Env.var("OAUTH_ISSUER") ?? "http://localhost/user-api",
         audience: std.sys.Env.var("SILO_AUDIENCE") ?? "silo",

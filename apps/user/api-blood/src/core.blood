@@ -42,7 +42,7 @@ pub fn settings_from_env() -> Settings needs { std.sys.Env } fails { std.os.Errn
     let port = port_u64.to_u16()
     let database_url = std.sys.Env.var("DATABASE_URL") ?? ""
     let log_level = blood_api_lib.common.parse_log_level(std.sys.Env.var("LOG_LEVEL") ?? "info")
-    let service = std.sys.Env.var("SERVICE") ?? "user-api-blood"
+    let service = std.sys.Env.var("SERVICE") ?? "user-api"
     let cookie_secure = truthy(std.sys.Env.var("COOKIE_SECURE"))
     let rp_id = std.sys.Env.var("WEBAUTHN_RP_ID") ?? "localhost"
     let origins = user_api_blood.domain.parse_origins(std.sys.Env.var("WEBAUTHN_ORIGINS") ?? "")

@@ -24,10 +24,9 @@
 #   fitness-api  - Kotlin JSON API (Spring Data JPA) for Fitness under /fitness/api/
 #                  (prefix stripped by the gateway). Postgres database `fitness`.
 #   user-web     - static, accounts landing page under /auth/ (object store via gateway).
-#   user-api     - Kotlin/Spring Boot identity API under /user-api/
+#   user-api     - Blood native identity API under /user-api/
 #                  (prefix stripped by the gateway). Postgres database `users`.
-#   user-api-blood - Blood native identity API under /user-api-v2/
-#                  (prefix stripped by the gateway). Postgres database `users_blood`.
+#   silo-api     - Blood native databroker under /silo/api/ on `silo`.
 #   forgejo      - Community git server + wiki under /git/ (prefix stripped by the gateway).
 #                  Postgres database `forgejo`, S3-backed objects on SeaweedFS.
 #                  SSH on the mapped host port (VPN only).
@@ -357,40 +356,11 @@ services:
         build:
             context: ..
             dockerfile: deploy/silo-api/Dockerfile
-        stop_grace_period: 30s
-        environment:
-            # Containers have no memory limit, so the JVM would size its heap
-            # against all host RAM. Cap it at 15% for every API.
-            JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=15}
-            SPRING_PROFILES_ACTIVE: prod
-            LOG_LEVEL: ${LOG_LEVEL:-info}
-            PORT: 3000
-            DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/silo
-            # Import writes require this token (X-Silo-Token). Real value stays
-            # in the untracked deploy/.env; empty disables writes.
-            SILO_TOKEN: ${SILO_TOKEN:-}
-            OAUTH_JWKS_URI: http://user-api:3000/oauth/jwks
-            OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
-            SILO_AUDIENCE: ${SILO_AUDIENCE:-silo}
-            # Asset-origin clients (Eightball Wire) read picks cross-origin.
-            CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
-        depends_on:
-            postgres:
-                condition: service_healthy
-        restart: unless-stopped
-        networks:
-            - workbench
-
-    silo-api-blood:
-        logging: *bounded-logs
-        build:
-            context: ..
-            dockerfile: deploy/silo-api-blood/Dockerfile
         stop_grace_period: 10s
         environment:
             LOG_LEVEL: ${LOG_LEVEL:-info}
             PORT: 3000
-            DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/silo_blood
+            DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/silo
             OAUTH_JWKS_URI: http://user-api:3000/oauth/jwks
             OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
             SILO_AUDIENCE: ${SILO_AUDIENCE:-silo}
@@ -455,68 +425,22 @@ services:
         build:
             context: ..
             dockerfile: deploy/user-api/Dockerfile
-        # Must exceed the 20s graceful shutdown phase in
-        # application-prod.yml, or compose SIGKILLs mid-request.
-        stop_grace_period: 30s
-        environment:
-            # Containers have no memory limit, so the JVM would size its heap
-            # against all host RAM. Cap it at 15% for every API.
-            JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=15}
-            # application-prod.yml: quiet framework logs, gzip, graceful shutdown.
-            SPRING_PROFILES_ACTIVE: prod
-            # JsonLog reads this; the app JSON lines are separate from the
-            # framework levels the prod profile sets.
-            LOG_LEVEL: ${LOG_LEVEL:-info}
-            PORT: 3000
-            DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/users
-            SERVICE: user-api
-            # Defaults derive from PUBLIC_ORIGIN so a deployment sets one public
-            # origin and cannot leave a service advertising a stale host. The
-            # fallback keeps plain-HTTP localhost working with no .env at all.
-            OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
-            # Two bases, because the OIDC discovery document publishes both.
-            # OAUTH_PUBLIC_BASE is followed by a BROWSER to the authorize
-            # endpoint, so it carries the gateway prefix. The other endpoints
-            # are called by client processes inside the compose network, where
-            # the gateway has already stripped that prefix and the public origin
-            # is not the way in. Publishing one base for all of them breaks
-            # exactly the server-to-server calls.
-            OAUTH_PUBLIC_BASE: ${OAUTH_PUBLIC_BASE:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
-            OAUTH_INTERNAL_BASE: ${OAUTH_INTERNAL_BASE:-http://user-api:3000}
-            CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
-            # Clients listed here are confidential: they may complete a flow
-            # without PKCE, and must then authenticate at the token endpoint.
-            # Digests, not secrets, so this is safe to read in a Settings dump.
-            OAUTH_CLIENT_SECRETS: ${OAUTH_CLIENT_SECRETS:-}
-            WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-localhost}
-            WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-http://localhost,http://127.0.0.1}
-        depends_on:
-            postgres:
-                condition: service_healthy
-        restart: unless-stopped
-        networks:
-            - workbench
-
-    user-api-blood:
-        logging: *bounded-logs
-        build:
-            context: ..
-            dockerfile: deploy/user-api-blood/Dockerfile
         stop_grace_period: 10s
         environment:
             LOG_LEVEL: ${LOG_LEVEL:-info}
             PORT: 3000
-            DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/users_blood
-            SERVICE: user-api-blood
-            OAUTH_ISSUER: ${OAUTH_ISSUER_BLOOD:-${PUBLIC_ORIGIN:-http://localhost}/user-api-v2}
-            OAUTH_PUBLIC_BASE: ${OAUTH_PUBLIC_BASE_BLOOD:-${PUBLIC_ORIGIN:-http://localhost}/user-api-v2}
-            OAUTH_INTERNAL_BASE: ${OAUTH_INTERNAL_BASE_BLOOD:-http://user-api-blood:3000}
+            DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/users
+            SERVICE: user-api
+            OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
+            OAUTH_PUBLIC_BASE: ${OAUTH_PUBLIC_BASE:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
+            OAUTH_INTERNAL_BASE: ${OAUTH_INTERNAL_BASE:-http://user-api:3000}
+            CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
             OAUTH_CLIENT_SECRETS: ${OAUTH_CLIENT_SECRETS:-}
             WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-localhost}
             WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-http://localhost,http://127.0.0.1}
+            MIGRATIONS_DIR: /app/db/migration
             # Required: 64 lowercase hex chars; no default key in the repo.
             SIGNING_KEY_HEX: ${BLOOD_SIGNING_KEY_HEX:-}
-            MIGRATIONS_DIR: /app/db/migration
         depends_on:
             postgres:
                 condition: service_healthy

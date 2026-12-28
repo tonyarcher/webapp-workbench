@@ -140,7 +140,7 @@ pub fn revoke_family(family_id: str) -> i64 needs { sql.Db } fails { sql.Error }
 pub struct FluRow { pub version: str }
 
 test "database name validation" {
-    assert blood_api_lib.db.valid_db_name("users_blood") == true
+    assert blood_api_lib.db.valid_db_name("users") == true
     assert blood_api_lib.db.valid_db_name("a1_b") == true
     assert blood_api_lib.db.valid_db_name("Users") == false
     assert blood_api_lib.db.valid_db_name("users;DROP") == false

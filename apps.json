@@ -10,13 +10,11 @@
         "lemmy-mirror": "lemmy"
     },
     "nativeBinaries": {
-        "user-api-blood": "apps/user/api-blood/build/user-api-blood",
-        "silo-api-blood": "apps/silo/api-blood/build/silo-api-blood"
+        "user-api": "apps/user/api-blood/build/user-api-blood",
+        "silo-api": "apps/silo/api-blood/build/silo-api-blood"
     },
     "apiJars": {
-        "user-api": "apps/user/api/build/libs/user-api-0.1.0.jar",
         "fitness-api": "apps/fitness/api/build/libs/fitness-api-0.1.0.jar",
-        "silo-api": "apps/silo/api/build/libs/silo-api-0.1.0.jar",
         "times-up-api": "apps/times-up/api/build/libs/times-up-api-0.1.0.jar",
         "sloan-api": "apps/sloan/api/build/libs/sloan-api-0.1.0.jar",
         "radio-api": "apps/radio-station/api/build/libs/radio-api-0.1.0.jar",
@@ -31,9 +29,7 @@
         "fitness-api": { "path": "/fitness/api/" },
         "eightball-api": { "path": "/eightball/api/" },
         "user-api": { "path": "/user-api/" },
-        "user-api-blood": { "path": "/user-api-v2/" },
-        "silo-api": { "path": "/silo/api/" },
-        "silo-api-blood": { "path": "/silo/api/v2/" }
+        "silo-api": { "path": "/silo/api/" }
     },
     "apps": [
         {
@@ -158,12 +154,6 @@
             "aliases": ["apps/fitness/app"]
         },
         {
-            "id": "silo-api",
-            "workspaces": ["silo-api"],
-            "services": ["silo-api"],
-            "aliases": ["silo", "apps/silo/api"]
-        },
-        {
             "id": "eightball-api",
             "workspaces": ["eightball-api"],
             "services": ["eightball-api"],
@@ -197,19 +187,13 @@
             "id": "user-api",
             "workspaces": ["user-api"],
             "services": ["user-api"],
-            "aliases": ["apps/user/api"]
+            "aliases": ["apps/user/api", "apps/user/api-blood"]
         },
         {
-            "id": "user-api-blood",
-            "workspaces": ["user-api"],
-            "services": ["user-api-blood"],
-            "aliases": ["apps/user/api-blood"]
-        },
-        {
-            "id": "silo-api-blood",
+            "id": "silo-api",
             "workspaces": ["silo-api"],
-            "services": ["silo-api-blood"],
-            "aliases": ["apps/silo/api-blood"]
+            "services": ["silo-api"],
+            "aliases": ["silo", "apps/silo/api", "apps/silo/api-blood"]
         }
     ]
 }

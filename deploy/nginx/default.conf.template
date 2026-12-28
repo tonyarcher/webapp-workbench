@@ -5,7 +5,7 @@
 # - `/baseball/`, `/times-up/`, `/eightball/`,
 #   `/clipstack/`, `/calendar-sync/`, `/radio-station/`, `/football/`, `/basketball/`, `/fitness/`,
 #   and `/auth/` proxy to the matching app services with the prefix stripped
-#   (`/user-api-v2/` proxies to the Blood identity API, prefix stripped).
+#   (`/user-api/` proxies to the Blood identity API, prefix stripped).
 #   (static nginx apps). `/user-api/` is the identity API (prefix stripped).
 #   `/git/` is Forgejo git + wiki (prefix stripped; ROOT_URL carries the public subpath).
 #   `/tiktok-scroll/` 301s to `/clipstack/`.
@@ -205,8 +205,7 @@ server {
 
     # APIs behind the gateway (JVM and Blood): prefix stripped, resolved through
     # Docker DNS, one entry per API (rendered from the API_ROUTES list in
-    # GatewaySupport.kt, including /user-api-v2/ for user-api-blood and
-    # /silo/api/v2/ for silo-api-blood).
+    # GatewaySupport.kt; /user-api/ and /silo/api/ are the Blood services).
     # Location matching is longest-prefix, so placement here rather than beside
     # each app's static locations is irrelevant.
     @@API_ROUTES@@

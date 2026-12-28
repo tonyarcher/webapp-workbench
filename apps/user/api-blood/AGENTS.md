@@ -1,8 +1,8 @@
-# Blood identity API (`user-api-blood`)
+# Blood identity API (`user-api`)
 
-Side-by-side Blood implementation of the workbench identity API. Served at
-`/user-api-v2/`, with its own Postgres database `users_blood` and the same
-23-migration schema as `apps/user/api`.
+Blood implementation of the workbench identity API, replacing the former
+Kotlin `user-api` in place at `/user-api/`. Uses the existing Postgres
+database `users` with the same 23-migration schema.
 
 **Pre-alpha warning:** Blood 0.0.24's `std.crypto` and `pkg/jwt` are unaudited.
 This service is an experiment behind the gateway; do not move live OAuth
@@ -21,7 +21,7 @@ clients to it until the crypto is audited.
   `X-Real-IP` / `X-Request-ID`. Blood listens plain HTTP on port 3000.
 - `X-Api-Version: 1` is required on all data routes. Probes and `/oauth/*` are
   unversioned, matching `apps/user/api`.
-- JSON stdout logging carries `service: "user-api-blood"`. Never log passwords,
+- JSON stdout logging carries `service: "user-api"`. Never log passwords,
   session tokens, client secrets, or PKCE verifiers.
 - Keep the service cloneable: accounts and auth tables only, no product tables.
 
@@ -34,8 +34,8 @@ with Clang 18. From the repo root:
   with `blood test`), not `.mjs` / Node scratch scripts.
 - `./gradlew buildBlood` runs `blood check`, `blood test`, and
   `blood build -o apps/user/api-blood/build/user-api-blood`.
-- Deploy with `./gradlew deploy -Pargs="local user-api-blood"`.
-- At boot the service creates `users_blood` if missing and applies `db/migration/V1..V23`
+- Deploy with `./gradlew deploy -Pargs="local user-api"`.
+- At boot the service creates `users` if missing and applies `db/migration/V1..V23`
   in order, tracked in `schema_migrations`. `MIGRATIONS_DIR` must be an absolute
   path to the directory holding those files (compose sets `/app/db/migration`).
 

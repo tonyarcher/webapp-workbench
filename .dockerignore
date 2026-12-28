@@ -153,9 +153,7 @@ deploy/fitness/**
 !deploy/fitness/nginx.conf
 !deploy/fitness-api
 !deploy/silo-api
-!deploy/silo-api-blood
 !deploy/user-api
-!deploy/user-api-blood
 !deploy/alloy
 deploy/alloy/**
 !deploy/alloy/Dockerfile

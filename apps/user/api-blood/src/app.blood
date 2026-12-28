@@ -122,7 +122,7 @@ fn route(settings: core.Settings, mut req: http.Request, path: str) -> http.Resp
     let state = AppConfig.state()
     let now = now_secs()
     match req.route_id {
-        web.R_ROOT => blood_api_lib.common.json_response(200u16, "{\"service\":\"user-api-blood\"}"),
+        web.R_ROOT => blood_api_lib.common.json_response(200u16, "{\"service\":\"user-api\"}"),
         web.R_HEALTHZ => blood_api_lib.common.json_response(200u16, "{\"ok\":true}"),
         web.R_READYZ => if blood_api_lib.db.ready() { blood_api_lib.common.json_response(200u16, "{\"ok\":true}") } else { blood_api_lib.common.json_response(503u16, "{\"ok\":false}") },
         web.R_CSRF => {

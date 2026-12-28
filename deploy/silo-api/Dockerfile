@@ -1,17 +1,9 @@
-# silo-api runtime. Compile on the host (`npm run build -w silo-api` /
-# gradle bootJar), then copy the Spring Boot jar. deploy runs that host
-# build unless --no-build.
-
-# Exploded at image build so startup avoids nested-jar zip overhead.
-FROM eclipse-temurin:27-jre AS extract
-WORKDIR /build
-COPY apps/silo/api/build/libs/silo-api-0.1.0.jar /build/app.jar
-RUN java -Djarmode=tools -jar /build/app.jar extract --launcher --destination /build/extracted
-
-FROM eclipse-temurin:27-jre
+# Blood native runtime. Built on the Linux host (gradle buildBlood); the image
+# carries only the stripped native binary, SQL migrations, and glibc + CA certs.
+FROM gcr.io/distroless/base-debian12:nonroot
 WORKDIR /app
+COPY apps/silo/api-blood/build/silo-api-blood /app/silo-api-blood
+COPY apps/silo/api-blood/db/migration /app/db/migration
 ENV PORT=3000
-COPY --from=extract /build/extracted /app
-USER nobody
 EXPOSE 3000
-CMD ["java", "-cp", ".", "org.springframework.boot.loader.launch.JarLauncher"]
+ENTRYPOINT ["/app/silo-api-blood"]

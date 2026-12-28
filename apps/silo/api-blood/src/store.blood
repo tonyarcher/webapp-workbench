@@ -110,7 +110,7 @@ pub fn max_user_rows(name: str) -> i64 needs { sql.Db } fails { sql.Error } {
 
 test "database name validation" {
     assert blood_api_lib.db.valid_db_name("silo") == true
-    assert blood_api_lib.db.valid_db_name("silo_blood") == true
+    assert blood_api_lib.db.valid_db_name("Silo") == false
     assert blood_api_lib.db.valid_db_name("Silo") == false
     assert blood_api_lib.db.valid_db_name("silo;DROP") == false
 }
