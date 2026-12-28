@@ -259,7 +259,8 @@ pub fn handle_trakt_token_refresh(req: view http.Request, s: view Settings) -> h
     if resp.status >= 400i64 && resp.status <= 499i64 {
         let _ = try { store.clear_trakt_tokens(user.id)? } catch { _ => () }
         if resp.status == 401i64 || resp.status == 403i64 { return err(401u16, "trakt authorization expired") }
-        return err(400u16, "trakt refresh failed")
+        if resp.status == 429i64 { return err(429u16, "trakt rate limited") }
+        return err(502u16, "trakt refresh failed")
     }
     if !resp.ok { return err(502u16, "trakt request failed") }
     let access = json_string_or_empty(resp.body, "access_token")
@@ -299,7 +300,8 @@ fn authorized_trakt_get(s: view Settings, user_id: str, creds: store.TraktCredRo
     if rr.status >= 400i64 && rr.status <= 499i64 {
         let _ = try { store.clear_trakt_tokens(user_id)? } catch { _ => () }
         if rr.status == 401i64 || rr.status == 403i64 { return ProxyResp { status: 401i64, body: "", ok: false } }
-        return ProxyResp { status: 400i64, body: "", ok: false }
+        if rr.status == 429i64 { return ProxyResp { status: 429i64, body: "", ok: false } }
+        return ProxyResp { status: 502i64, body: "", ok: false }
     }
     if !rr.ok { return ProxyResp { status: 502i64, body: "", ok: false } }
     let access = json_string_or_empty(rr.body, "access_token")
