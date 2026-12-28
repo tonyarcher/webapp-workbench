@@ -1,0 +1,89 @@
+// Data access for eightball. All SQL uses bound parameters.
+namespace eightball_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct UserRow {
+    pub id: str
+    pub subject: str
+    pub username: Option<str>
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct SettingsRow {
+    pub settings_json: str
+    pub updated_at: str
+}
+
+pub fn find_user_by_subject(subject: str) -> Option<UserRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<UserRow>("SELECT id::text, subject, username FROM users WHERE subject = $1", [sql.text(subject)])?
+}
+
+pub fn insert_user(subject: str, username: str) -> Option<UserRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<UserRow>(
+        "INSERT INTO users (label, subject, username, last_seen_at) VALUES ('identity', $1, NULLIF($2, ''), now()) ON CONFLICT (subject) DO NOTHING RETURNING id::text, subject, username",
+        [sql.text(subject), sql.text(username)],
+    )?
+}
+
+pub fn touch_user(id: str, username: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "UPDATE users SET username = COALESCE(NULLIF($2, ''), username), last_seen_at = now() WHERE id = $1::uuid AND (username IS DISTINCT FROM NULLIF($2, '') OR last_seen_at IS NULL OR last_seen_at < (now() - interval '1 hour'))",
+        [sql.text(id), sql.text(username)],
+    )?
+}
+
+pub fn ensure_user(subject: str, username: str) -> Option<UserRow> needs { sql.Db } fails { sql.Error } {
+    let existing = find_user_by_subject(subject)?
+    match existing {
+        .Some(u) => {
+            touch_user(u.id, username)?
+            .Some(u)
+        }
+        .None => {
+            let inserted = insert_user(subject, username)?
+            match inserted {
+                .Some(u) => .Some(u)
+                .None => {
+                    let raced = find_user_by_subject(subject)?
+                    match raced {
+                        .Some(u) => { touch_user(u.id, username)?; .Some(u) }
+                        .None => .None
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn get_settings(user_id: str) -> Option<SettingsRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<SettingsRow>(
+        "SELECT settings_json, updated_at::text FROM user_settings WHERE user_id = $1::uuid",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn put_settings(user_id: str, json: str) -> Option<SettingsRow> needs { sql.Db } fails { sql.Error } {
+    let existing = get_settings(user_id)?
+    match existing {
+        .Some(_) => {
+            let _ = sql.exec(
+                "UPDATE user_settings SET settings_json = $2, updated_at = now() WHERE user_id = $1::uuid",
+                [sql.text(user_id), sql.text(json)],
+            )?
+            get_settings(user_id)?
+        }
+        .None => {
+            let inserted = sql.query_opt<SettingsRow>(
+                "INSERT INTO user_settings (user_id, settings_json, updated_at) VALUES ($1::uuid, $2, now()) ON CONFLICT (user_id) DO NOTHING RETURNING settings_json, updated_at::text",
+                [sql.text(user_id), sql.text(json)],
+            )?
+            match inserted {
+                .Some(r) => .Some(r)
+                .None => {
+                    let _ = sql.exec("UPDATE user_settings SET settings_json = $2, updated_at = now() WHERE user_id = $1::uuid", [sql.text(user_id), sql.text(json)])?
+                    get_settings(user_id)?
+                }
+            }
+        }
+    }
+}

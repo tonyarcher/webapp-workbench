@@ -1,0 +1,114 @@
+namespace eightball_api_blood
+
+fn json_response(status: u16, move body: str) -> http.Response { blood_api_lib.common.json_response(status, move body) }
+fn err(status: u16, message: str) -> http.Response { blood_api_lib.common.err_status(status, message) }
+
+fn with_cors(move res: http.Response, req: view http.Request, s: view Settings, methods: str) -> http.Response {
+    let out = res
+    let allow = blood_api_lib.common.allowed_origin(req.header("Origin").map({ move v => v.clone() }), req.header("Host").map({ move v => v.clone() }), s.cors_origins.view_of())
+    if !allow.is_empty() {
+        out = out.with_header("Access-Control-Allow-Origin", allow)
+        out = out.with_header("Vary", "Origin")
+        out = out.with_header("Access-Control-Allow-Methods", methods)
+        out = out.with_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Api-Version, X-Request-ID")
+        out = out.with_header("Access-Control-Max-Age", blood_api_lib.common.CORS_MAX_AGE)
+    }
+    out
+}
+
+fn rid(req: view http.Request) -> str { blood_api_lib.common.safe_request_id(req.header("X-Request-ID") ?? "") ?? "" }
+fn now_secs() -> i64 needs { std.sys.Clock } { blood_api_lib.common.now_secs() }
+
+fn require_user(req: view http.Request, s: view Settings) -> std.Result<(str, str), http.Response> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random } {
+    blood_api_lib.jwt.require_bearer_identity(req.header("Authorization").map({ move v => v.clone() }), s.jwks_uri, s.issuer, s.audience, "", now_secs())
+}
+
+fn ensure_identity(subject: str, username: str) -> std.Result<store.UserRow, http.Response> needs { sql.Db, std.sys.Clock } {
+    let row = try { store.ensure_user(subject, username)? } catch { _ => return .Err(err(500u16, "internal error")) }
+    match row {
+        .Some(u) => .Ok(u)
+        .None => .Err(err(500u16, "internal error"))
+    }
+}
+
+pub fn handle_healthz(req: view http.Request, s: view Settings) -> http.Response {
+    with_cors(json_response(200u16, "{\"ok\":true}"), req, s, "GET, OPTIONS")
+}
+
+pub fn handle_readyz(req: view http.Request, s: view Settings) -> http.Response needs { sql.Db } {
+    let ok = blood_api_lib.db.ready()
+    let status = if ok { 200u16 } else { 503u16 }
+    with_cors(json_response(status, if ok { "{\"ok\":true}" } else { "{\"ok\":false}" }), req, s, "GET, OPTIONS")
+}
+
+pub fn handle_root(req: view http.Request, s: view Settings) -> http.Response {
+    with_cors(json_response(200u16, "{\"service\":\"${blood_api_lib.common.json_escape(s.service)}\"}"), req, s, "GET, OPTIONS")
+}
+
+pub fn handle_capabilities(req: view http.Request, s: view Settings) -> http.Response {
+    let features = "[\"settings-sync\",\"wire-signals\"]"
+    let features2 = if !s.typesafe_api_key.is_empty() { "[\"settings-sync\",\"wire-signals\",\"wire-ranking\"]" } else { features }
+    let features3 = if !s.silo_base_url.is_empty() && !s.silo_token.is_empty() {
+        if !s.typesafe_api_key.is_empty() { "[\"settings-sync\",\"wire-signals\",\"wire-ranking\",\"silo-feedback\"]" } else { "[\"settings-sync\",\"wire-signals\",\"silo-feedback\"]" }
+    } else { features2 }
+    with_cors(json_response(200u16, "{\"service\":\"eightball-api\",\"version\":\"0.1.0\",\"features\":$features3}"), req, s, "GET, OPTIONS")
+}
+
+pub fn handle_me(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db, std.sys.Stdio } {
+    let (sub, username) = match require_user(req, s) { .Ok(v) => v, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
+    let user = match ensure_identity(sub, username) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
+    let name_json = match user.username { .Some(n) => "\"${blood_api_lib.common.json_escape(n)}\"", .None => "null" }
+    with_cors(json_response(200u16, "{\"id\":\"${blood_api_lib.common.json_escape(user.id)}\",\"username\":$name_json}"), req, s, "GET, OPTIONS")
+}
+
+pub fn handle_settings_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db, std.sys.Stdio } {
+    let (sub, username) = match require_user(req, s) { .Ok(v) => v, .Err(e) => return with_cors(e, req, s, "GET, PUT, OPTIONS") }
+    let user = match ensure_identity(sub, username) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, PUT, OPTIONS") }
+    let row = try { store.get_settings(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
+    let body = match row {
+        .Some(r) => "{\"settings\":${r.settings_json},\"updatedAt\":\"${blood_api_lib.common.json_escape(r.updated_at)}\"}"
+        .None => "{\"settings\":null,\"updatedAt\":null}"
+    }
+    with_cors(json_response(200u16, body), req, s, "GET, PUT, OPTIONS")
+}
+
+pub fn handle_settings_put(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db, std.sys.Stdio } {
+    let (sub, username) = match require_user(req, s) { .Ok(v) => v, .Err(e) => return with_cors(e, req, s, "GET, PUT, OPTIONS") }
+    let user = match ensure_identity(sub, username) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, PUT, OPTIONS") }
+    let raw = body_string(req)
+    let obj = extract_settings_object(raw)
+    let .Some(json) = obj else { return with_cors(err(400u16, "settings must be a JSON object"), req, s, "GET, PUT, OPTIONS") }
+    let saved = try { store.put_settings(user.id, json)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
+    let .Some(r) = saved else { return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
+    with_cors(json_response(200u16, "{\"settings\":${r.settings_json},\"updatedAt\":\"${blood_api_lib.common.json_escape(r.updated_at)}\"}"), req, s, "GET, PUT, OPTIONS")
+}
+
+fn body_string(req: view http.Request) -> str { blood_api_lib.common.body_string(req) }
+
+fn extract_settings_object(raw: str) -> Option<str> {
+    let needle = "\"settings\""
+    let idx = try { raw.find(needle)? } catch { std.NotFound { .. } => return .None }
+    let rest = raw[idx + needle.len()..raw.len()]
+    let colon = try { rest.find(":")? } catch { std.NotFound { .. } => return .None }
+    let after = rest[colon + 1u64..rest.len()].trim()
+    let b: [u8] = after
+    if b.len() == 0u64 || b[0] != 123u8 { return .None }
+    let depth = 0i64
+    let in_str = false
+    let esc = false
+    let end = 0u64
+    for i in 0..b.len() {
+        let c = b[i]
+        if in_str {
+            if esc { esc = false }
+            else if c == 92u8 { esc = true }
+            else if c == 34u8 { in_str = false }
+            continue
+        }
+        if c == 34u8 { in_str = true; continue }
+        if c == 123u8 { depth += 1i64 }
+        if c == 125u8 { depth -= 1i64; if depth == 0i64 { end = i + 1u64; break } }
+    }
+    if end == 0u64 { return .None }
+    .Some(after[0u64..end].clone())
+}

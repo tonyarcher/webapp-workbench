@@ -1,0 +1,86 @@
+namespace eightball_api_blood
+
+pub fn handle_wire_signals(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db, std.sys.Stdio } {
+    let (sub, username) = match require_user(req, s) { .Ok(v) => v, .Err(e) => return with_cors(e, req, s, "POST, OPTIONS") }
+    let user = match ensure_identity(sub, username) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "POST, OPTIONS") }
+    let raw = body_string(req)
+    let signals = parse_signals(raw)
+    let count = signals.len()
+    if count == 0u64 || count > 12u64 {
+        if !raw.contains("\"signals\"") || count == 0u64 { return with_cors(err(400u16, "signals must contain 1-12 items"), req, s, "POST, OPTIONS") }
+    }
+    let forwarded = if s.silo_base_url != "" && s.silo_token != "" {
+        forward_signals(s.silo_base_url, s.silo_token, user.id, signals)
+    } else { false }
+    with_cors(json_response(200u16, "{\"accepted\":$count,\"forwarded\":$forwarded}"), req, s, "POST, OPTIONS")
+}
+
+struct WireSignal {
+    kind: str
+    key: str
+    action: str
+}
+
+fn parse_signals(raw: str) -> Vec<WireSignal> {
+    let out = Vec.new<WireSignal>()
+    for obj in blood_api_lib.common.json_objects(raw) {
+        let kind = blood_api_lib.common.json_string_field(obj, "kind").trim().lower()
+        let key0 = blood_api_lib.common.json_string_field(obj, "key").trim().lower()
+        let key = if key0.starts_with("#") { key0[1u64..key0.len()].clone() } else { key0 }
+        let action = blood_api_lib.common.json_string_field(obj, "action").trim().lower()
+        if !valid_kind(kind) || key.is_empty() || key.len() > 128u64 || !valid_action(action) { continue }
+        out.push(WireSignal { kind, key, action })
+        if out.len() >= 12u64 { break }
+    }
+    out
+}
+
+fn valid_kind(k: str) -> bool { k == "hashtag" || k == "domain" || k == "instance" || k == "group" || k == "author" || k == "keyword" }
+fn valid_action(a: str) -> bool { a == "more" || a == "less" || a == "mute" || a == "open" || a == "dismiss" }
+
+fn forward_signals(base: str, token: str, user_id: str, signals: Vec<WireSignal>) -> bool needs { std.sys.Net, std.sys.Dns } {
+    let base2 = if base.ends_with("/") { base[0u64..base.len()-1u64].clone() } else { base.clone() }
+    let ok = true
+    let i = 0u64
+    while i < signals.len() {
+        let kind = signals[i].kind.clone()
+        let key = signals[i].key.clone()
+        let action = signals[i].action.clone()
+        let body = "{\"kind\":\"${blood_api_lib.common.json_escape(kind)}\",\"key\":\"${blood_api_lib.common.json_escape(key)}\",\"action\":\"${blood_api_lib.common.json_escape(action)}\"}"
+        let path = "/internal/users/$user_id/interest-feedback"
+        let sent = http_put_json(base2, token, path, body)
+        if !sent { ok = false }
+        i += 1u64
+    }
+    ok
+}
+
+fn http_put_json(base: str, token: str, path: str, body: str) -> bool needs { std.sys.Net, std.sys.Dns } {
+    blood_api_lib.common.http_put_json_plain(base, "X-Silo-Token", token, path, body)
+}
+
+pub fn handle_wire_rank(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db, std.sys.Stdio } {
+    let (_sub, _username) = match require_user(req, s) { .Ok(v) => v, .Err(e) => return with_cors(e, req, s, "POST, OPTIONS") }
+    let raw = body_string(req)
+    let hook = blood_api_lib.common.json_string_field(raw, "hookText")
+    if hook.is_empty() || hook.len() > 500u64 { return with_cors(err(400u16, "hookText must be 1-500 characters"), req, s, "POST, OPTIONS") }
+    let candidates = parse_rank_candidates(raw)
+    if candidates.len() == 0u64 || candidates.len() > 24u64 { return with_cors(err(400u16, "candidates must contain 1-24 items"), req, s, "POST, OPTIONS") }
+    if s.typesafe_api_key.is_empty() { return with_cors(err(503u16, "wire ranking unavailable"), req, s, "POST, OPTIONS") }
+    let _ = hook; let _ = candidates; let _ = s.typesafe_base_url; let _ = s.typesafe_model
+    with_cors(err(503u16, "wire ranking unavailable"), req, s, "POST, OPTIONS")
+}
+
+struct RankCandidate { id: str, text: str }
+
+fn parse_rank_candidates(raw: str) -> Vec<RankCandidate> {
+    let out = Vec.new<RankCandidate>()
+    for obj in blood_api_lib.common.json_objects(raw) {
+        let id = blood_api_lib.common.json_string_field(obj, "id")
+        let text = blood_api_lib.common.json_string_field(obj, "text")
+        if id.is_empty() || text.is_empty() || text.len() > 500u64 { continue }
+        out.push(RankCandidate { id, text })
+        if out.len() >= 24u64 { break }
+    }
+    out
+}

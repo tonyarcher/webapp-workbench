@@ -1,17 +1,7 @@
-# sloan-api runtime. Compile on the host (`npm run build -w sloan-api` /
-# gradle bootJar), then copy the Spring Boot jar. deploy runs that host
-# build unless --no-build.
-
-# Exploded at image build so startup avoids nested-jar zip overhead.
-FROM eclipse-temurin:27-jre AS extract
-WORKDIR /build
-COPY apps/sloan/api/build/libs/sloan-api-0.1.0.jar /build/app.jar
-RUN java -Djarmode=tools -jar /build/app.jar extract --launcher --destination /build/extracted
-
-FROM eclipse-temurin:27-jre
+FROM gcr.io/distroless/base-debian12:nonroot
 WORKDIR /app
-ENV PORT=3000
-COPY --from=extract /build/extracted /app
-USER nobody
+COPY --chown=nonroot:nonroot apps/sloan/api-blood/build/sloan-api-blood /app/sloan-api-blood
+COPY --chown=nonroot:nonroot apps/sloan/api-blood/db/migration /app/db/migration
 EXPOSE 3000
-CMD ["java", "-cp", ".", "org.springframework.boot.loader.launch.JarLauncher"]
+USER nonroot
+ENTRYPOINT ["/app/sloan-api-blood"]

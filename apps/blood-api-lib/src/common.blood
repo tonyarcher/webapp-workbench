@@ -359,3 +359,43 @@ test "shared json and request helpers" {
     assert token_allowed(.Some("tok"), ["tok"]) == true
     assert is_same_host("https://silo.lan:443", "silo.lan") == true
 }
+
+/// Plain HTTP/1.1 PUT JSON to an http:// base URL. Returns true on 2xx.
+/// Intended for internal service-to-service calls on the compose network.
+pub fn http_put_json_plain(base: str, token_header: str, token: str, path: str, body: str) -> bool needs { std.sys.Net, std.sys.Dns } {
+    if !base.starts_with("http://") { return false }
+    let rest = base[7u64..base.len()].clone()
+    let slash = try { rest.find("/")? } catch { std.NotFound { .. } => rest.len() }
+    let hostport = rest[0u64..slash].clone()
+    let (host, port) = split_host_port(hostport)
+    let addrs = try { std.sys.Dns.resolve(host)? } catch { _ => return false }
+    if addrs.is_empty() { return false }
+    let ip = try { std.sys.Ipv4Addr.parse(addrs[0u64])? } catch { std.Malformed { .. } => return false }
+    let addr = std.sys.SocketAddr.v4(ip, port.to_u16())
+    let fd = try { std.sys.Net.connect(addr, .Some(std.os.Timespec { sec: 3i64, nsec: 0i64 }))? } catch { _ => return false }
+    defer std.sys.Net.close_quiet(move fd)
+    let host_header = if port == 80u64 { host } else { "$host:$port" }
+    let req = "PUT $path HTTP/1.1\r\nHost: $host_header\r\nContent-Type: application/json\r\n$token_header: $token\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n\r\n$body"
+    let _ = try { std.sys.Net.send(fd, req)? } catch { _ => return false }
+    let buf = std.bytes.Bytes.with_capacity(1024u64)
+    let n = try { std.sys.Net.recv(fd, mut buf)? } catch { _ => return false }
+    let text = std.bytes.to_str(buf.view_of()[0u64..n]) ?? ""
+    text.starts_with("HTTP/1.1 200") || text.starts_with("HTTP/1.1 201") || text.starts_with("HTTP/1.0 200")
+}
+
+fn split_host_port(hp: str) -> (str, u64) {
+    let colon = try { hp.find(":")? } catch { std.NotFound { .. } => return (hp.clone(), 80u64) }
+    let host = hp[0u64..colon].clone()
+    let port = try { std.num.parse_u64(hp[colon + 1u64..hp.len()])? } catch { _ => 80u64 }
+    (host, port)
+}
+
+
+/// Read the full request body as a UTF-8 string (best-effort).
+pub fn body_string(req: view http.Request) -> str {
+    let span = req.body_span
+    std.bytes.to_str(req.rx.view_of()[span.off..span.off + span.len]) ?? ""
+}
+
+/// Current wall-clock time in milliseconds.
+pub fn now_ms() -> i64 needs { std.sys.Clock } { now_secs() * 1000i64 }

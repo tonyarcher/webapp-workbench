@@ -1,0 +1,15 @@
+Package {
+    name: "eightball_api_blood"
+    version: "0.1.0"
+    entry: "eightball_api_blood.main"
+    deps: [
+        Dep { name: "blood_crypto", source: .Path { path: "../../blood-crypto" } }
+        Dep { name: "blood_api_lib", source: .Path { path: "../../blood-api-lib" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "sql", source: .Blood, caps: [.Clock] }
+        Dep { name: "sql.pg", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "pg", source: .Blood, caps: [.Clock, .Fs, .Net, .Random] }
+        Dep { name: "jwt", source: .Blood }
+        Dep { name: "log", source: .Blood, caps: [.Clock, .Env, .Fs, .Stdio] }
+    ]
+}

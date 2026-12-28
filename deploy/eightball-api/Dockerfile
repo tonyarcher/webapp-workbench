@@ -1,16 +1,7 @@
-# eightball-api runtime. Compile on the host (gradle bootJar), then copy
-# the Spring Boot jar. deploy runs that host build unless --no-build.
-
-# Exploded at image build so startup avoids nested-jar zip overhead.
-FROM eclipse-temurin:27-jre AS extract
-WORKDIR /build
-COPY apps/eightball/api/build/libs/eightball-api-0.1.0.jar /build/app.jar
-RUN java -Djarmode=tools -jar /build/app.jar extract --launcher --destination /build/extracted
-
-FROM eclipse-temurin:27-jre
+FROM gcr.io/distroless/base-debian12:nonroot
 WORKDIR /app
-ENV PORT=3000
-COPY --from=extract /build/extracted /app
-USER nobody
+COPY --chown=nonroot:nonroot apps/eightball/api-blood/build/eightball-api-blood /app/eightball-api-blood
+COPY --chown=nonroot:nonroot apps/eightball/api-blood/db/migration /app/db/migration
 EXPOSE 3000
-CMD ["java", "-cp", ".", "org.springframework.boot.loader.launch.JarLauncher"]
+USER nonroot
+ENTRYPOINT ["/app/eightball-api-blood"]

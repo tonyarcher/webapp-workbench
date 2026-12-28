@@ -1,0 +1,40 @@
+// Eightball API settings read from the environment.
+namespace eightball_api_blood
+
+pub struct Settings {
+    pub port: u16
+    pub database_url: str
+    pub log_level: str
+    pub service: str
+    pub jwks_uri: str
+    pub issuer: str
+    pub audience: str
+    pub cors_origins: Vec<str>
+    pub migrations_dir: str
+    pub silo_base_url: str
+    pub silo_token: str
+    pub typesafe_api_key: str
+    pub typesafe_model: str
+    pub typesafe_base_url: str
+}
+
+pub fn settings_from_env() -> Settings needs { std.sys.Env } {
+    let port_raw = std.sys.Env.var("PORT") ?? "3000"
+    let port = (try { std.num.parse_u64(port_raw.trim())? } catch { _ => 3000u64 }).to_u16()
+    Settings {
+        port,
+        database_url: std.sys.Env.var("DATABASE_URL") ?? "",
+        log_level: blood_api_lib.common.parse_log_level(std.sys.Env.var("LOG_LEVEL") ?? "info"),
+        service: std.sys.Env.var("SERVICE") ?? "eightball-api",
+        jwks_uri: std.sys.Env.var("OAUTH_JWKS_URI") ?? "http://user-api:3000/oauth/jwks",
+        issuer: std.sys.Env.var("OAUTH_ISSUER") ?? "http://localhost/user-api",
+        audience: std.sys.Env.var("EIGHTBALL_CLIENT_ID") ?? "eightball",
+        cors_origins: blood_api_lib.common.parse_allowed_origins(std.sys.Env.var("CORS_ALLOWED_ORIGINS") ?? ""),
+        migrations_dir: std.sys.Env.var("MIGRATIONS_DIR") ?? "db/migration",
+        silo_base_url: (std.sys.Env.var("SILO_BASE_URL") ?? "").trim().clone(),
+        silo_token: (std.sys.Env.var("SILO_TOKEN") ?? "").trim().clone(),
+        typesafe_api_key: (std.sys.Env.var("TYPESAFE_API_KEY") ?? "").trim().clone(),
+        typesafe_model: (std.sys.Env.var("TYPESAFE_MODEL") ?? "jev-1.14.0").trim().clone(),
+        typesafe_base_url: (std.sys.Env.var("TYPESAFE_BASE_URL") ?? "https://api.typesafe.ai").trim().clone(),
+    }
+}

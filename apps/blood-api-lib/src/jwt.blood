@@ -77,9 +77,37 @@ pub fn jwks_public_key(jwks_json: str, kid: str) -> Option<(str, str)> {
     .None
 }
 
+/// Decode payload and return (subject, preferred_username) when valid.
+pub fn verify_es256_identity(token: str, x_hex: str, y_hex: str, issuer: str, audience: str, legacy_audience: str, now_secs: i64) -> Option<(str, str)> {
+    if !blood_crypto.jws.verify_es256(token, x_hex, y_hex) { return Option.None<(str, str)> }
+    let parts = token.split(".")
+    let .Some(payload_b64) = parts.get_view(1u64) else { return .None }
+    let bytes = try { std.enc.base64_decode_vec(payload_b64, std.enc.Base64.UrlNoPad)? } catch { _ => return .None }
+    let payload = try { std.bytes.to_str(bytes.view_of())? } catch { _ => return .None }
+    if blood_api_lib.common.json_string_field(payload, "iss") != issuer { return .None }
+    let exp = blood_api_lib.common.json_i64_field(payload, "exp")
+    if exp <= now_secs { return .None }
+    let aud = blood_api_lib.common.json_string_field(payload, "aud")
+    if aud != audience && (legacy_audience.is_empty() || aud != legacy_audience) { return .None }
+    let sub = blood_api_lib.common.json_string_field(payload, "sub")
+    if !is_uuid(sub) { return .None }
+    let username = blood_api_lib.common.json_string_field(payload, "preferred_username")
+    .Some((sub, username))
+}
+
 /// Full Bearer header -> validated UUID subject. Returns 401 response on failure.
 pub fn require_bearer(auth_header: Option<str>, jwks_uri: str, issuer: str, audience: str, legacy_audience: str, now_secs: i64)
     -> std.Result<str, http.Response>
+    needs { std.sys.Net, std.sys.Dns } {
+    match require_bearer_identity(auth_header, jwks_uri, issuer, audience, legacy_audience, now_secs) {
+        .Ok((sub, _)) => .Ok(sub),
+        .Err(e) => .Err(e),
+    }
+}
+
+/// Full Bearer header -> validated (subject, preferred_username).
+pub fn require_bearer_identity(auth_header: Option<str>, jwks_uri: str, issuer: str, audience: str, legacy_audience: str, now_secs: i64)
+    -> std.Result<(str, str), http.Response>
     needs { std.sys.Net, std.sys.Dns } {
     let .Some(h) = auth_header else { return .Err(blood_api_lib.common.err_status(401u16, "unauthorized")) }
     if !h.starts_with("Bearer ") { return .Err(blood_api_lib.common.err_status(401u16, "unauthorized")) }
@@ -94,9 +122,9 @@ pub fn require_bearer(auth_header: Option<str>, jwks_uri: str, issuer: str, audi
         .None => return .Err(blood_api_lib.common.err_status(401u16, "unauthorized")),
     }
     let .Some((x, y)) = jwks_public_key(jwks, kid) else { return .Err(blood_api_lib.common.err_status(401u16, "unauthorized")) }
-    let sub = verify_es256_claims(token, x, y, issuer, audience, legacy_audience, now_secs)
-    match sub {
-        .Some(id) => .Ok(id),
+    let id = verify_es256_identity(token, x, y, issuer, audience, legacy_audience, now_secs)
+    match id {
+        .Some(v) => .Ok(v),
         .None => .Err(blood_api_lib.common.err_status(401u16, "unauthorized")),
     }
 }

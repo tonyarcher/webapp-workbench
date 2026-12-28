@@ -152,6 +152,15 @@ deploy/times-up/**
 deploy/fitness/**
 !deploy/fitness/nginx.conf
 !deploy/fitness-api
+!apps/eightball/api-blood
+!apps/eightball/api-blood/build/eightball-api-blood
+!apps/eightball/api-blood/db/migration
+!apps/eightball/api-blood/db/migration/**
+!apps/sloan/api-blood
+!apps/sloan/api-blood/build/sloan-api-blood
+!apps/sloan/api-blood/db/migration
+!apps/sloan/api-blood/db/migration/**
+!deploy/eightball-api
 !deploy/silo-api
 !deploy/user-api
 !deploy/alloy

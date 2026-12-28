@@ -1,0 +1,109 @@
+namespace sloan_api_blood
+
+fn needs_version(path: str) -> bool { path.starts_with("/api/v1/") }
+
+pub const R_HEALTHZ: u32 = 1u32
+pub const R_READYZ: u32 = 2u32
+pub const R_ROOT: u32 = 3u32
+pub const R_CONFIG_GET: u32 = 4u32
+pub const R_CONFIG_PUT: u32 = 5u32
+pub const R_QUOTE: u32 = 6u32
+pub const R_BARS: u32 = 7u32
+pub const R_SEARCH: u32 = 8u32
+pub const R_HOLDINGS: u32 = 9u32
+pub const R_CASH: u32 = 10u32
+pub const R_PORTFOLIO: u32 = 11u32
+pub const R_TRADES_GET: u32 = 12u32
+pub const R_TRADES_POST: u32 = 13u32
+pub const R_ORDERS_GET: u32 = 14u32
+pub const R_ORDERS_POST: u32 = 15u32
+pub const R_ORDER_CANCEL: u32 = 16u32
+pub const R_PARSE: u32 = 17u32
+
+layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/healthz", R_HEALTHZ)?
+        b.add(.Get, "/readyz", R_READYZ)?
+        b.add(.Get, "/", R_ROOT)?
+        b.add(.Get, "/api/v1/config", R_CONFIG_GET)?
+        b.add(.Put, "/api/v1/config", R_CONFIG_PUT)?
+        b.add(.Get, "/api/v1/quote", R_QUOTE)?
+        b.add(.Get, "/api/v1/bars", R_BARS)?
+        b.add(.Get, "/api/v1/search", R_SEARCH)?
+        b.add(.Get, "/api/v1/holdings", R_HOLDINGS)?
+        b.add(.Get, "/api/v1/cash", R_CASH)?
+        b.add(.Get, "/api/v1/portfolio", R_PORTFOLIO)?
+        b.add(.Get, "/api/v1/trades", R_TRADES_GET)?
+        b.add(.Post, "/api/v1/trades", R_TRADES_POST)?
+        b.add(.Get, "/api/v1/orders", R_ORDERS_GET)?
+        b.add(.Post, "/api/v1/orders", R_ORDERS_POST)?
+        b.add(.Post, "/api/v1/orders/{id}/cancel", R_ORDER_CANCEL)?
+        b.add(.Post, "/api/v1/orders/parse", R_PARSE)?
+        b.add(.Options, "/api/v1/config", 100u32)?
+        b.add(.Options, "/api/v1/quote", 101u32)?
+        b.add(.Options, "/api/v1/bars", 102u32)?
+        b.add(.Options, "/api/v1/search", 103u32)?
+        b.add(.Options, "/api/v1/holdings", 104u32)?
+        b.add(.Options, "/api/v1/cash", 105u32)?
+        b.add(.Options, "/api/v1/portfolio", 106u32)?
+        b.add(.Options, "/api/v1/trades", 107u32)?
+        b.add(.Options, "/api/v1/orders", 108u32)?
+        b.add(.Options, "/api/v1/orders/{id}/cancel", 109u32)?
+        b.add(.Options, "/api/v1/orders/parse", 110u32)?
+        b.add(.Options, "/healthz", 111u32)?
+        b.add(.Options, "/readyz", 112u32)?
+        b.add(.Options, "/", 113u32)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        let settings = AppConfig.settings()
+        let path = std.bytes.to_str(req.rx.view_of()[req.head.target.off.to_u64()..req.head.target.off.to_u64() + req.head.path_len.to_u64()]) ?? ""
+        let rid = try { blood_api_lib.common.request_id(req.header("X-Request-ID"), req.header("traceparent"))? } catch { _ => "unknown" }
+        let origin = blood_api_lib.common.allowed_origin(req.header("Origin"), req.header("Host"), settings.cors_origins.view_of())
+        let cors = blood_api_lib.common.cors_headers(origin, "GET, POST, PUT, DELETE, OPTIONS", "Authorization, Content-Type, X-Api-Version, X-Request-ID")
+        let answer = if req.head.method == .Options {
+            blood_api_lib.common.apply_cors(http.Response.status(204u16), cors)
+        } else {
+            let inner = try { dispatch(settings, mut req, path)? } catch { _ => blood_api_lib.common.err("internal error") }
+            blood_api_lib.common.apply_cors(inner, cors)
+        }
+        let _ = try { blood_api_lib.common.emit_log(settings.service, settings.log_level, if answer.status >= 500u16 { "error" } else { "info" }, "request", blood_api_lib.common.request_extra(std.text.show(req.head.method), path, answer.status, 0u64, rid))? } catch { _ => () }
+        answer.with_header("X-Request-ID", rid)
+    }
+}
+
+fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Response needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
+    if http.unmatched_response(req) is .Some(answer) { return answer }
+    if needs_version(path) && req.header("X-Api-Version") != .Some("1") {
+        return blood_api_lib.common.err_status(404u16, "not found")
+    }
+    try { route(settings, mut req, path)? } catch { _ => blood_api_lib.common.err("internal error") }
+}
+
+fn route(settings: Settings, mut req: http.Request, _path: str) -> http.Response
+    needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
+    match req.route_id {
+        R_HEALTHZ => blood_api_lib.common.json_response(200u16, "{\"ok\":true}"),
+        R_READYZ => if blood_api_lib.db.ready() { blood_api_lib.common.json_response(200u16, "{\"ok\":true}") } else { blood_api_lib.common.json_response(503u16, "{\"ok\":false}") },
+        R_ROOT => handle_root(req, settings),
+        R_CONFIG_GET => handle_config_get(req, settings),
+        R_CONFIG_PUT => handle_config_put(req, settings),
+        R_QUOTE => handle_quote(req, settings),
+        R_BARS => handle_bars(req, settings),
+        R_SEARCH => handle_search(req, settings),
+        R_HOLDINGS => handle_holdings(req, settings),
+        R_CASH => handle_cash(req, settings),
+        R_PORTFOLIO => handle_portfolio(req, settings),
+        R_TRADES_GET => handle_trades_get(req, settings),
+        R_TRADES_POST => handle_trade_post(req, settings),
+        R_ORDERS_GET => handle_orders_get(req, settings),
+        R_ORDERS_POST => handle_order_post(req, settings),
+        R_ORDER_CANCEL => {
+            let id_str = req.param(0u64) ?? ""
+            let order_id = try { std.num.parse_i64(id_str)? } catch { _ => return blood_api_lib.common.err_status(400u16, "invalid order id") }
+            handle_order_cancel(req, settings, order_id)
+        }
+        R_PARSE => handle_parse(req, settings),
+        _ => blood_api_lib.common.err_status(404u16, "not found")
+    }
+}

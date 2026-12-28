@@ -1,0 +1,247 @@
+namespace sloan_api_blood
+
+fn json(status: u16, move body: str) -> http.Response { blood_api_lib.common.json_response(status, move body) }
+fn err(status: u16, message: str) -> http.Response { blood_api_lib.common.err_status(status, message) }
+fn body_string(req: view http.Request) -> str { blood_api_lib.common.body_string(req) }
+fn now_secs() -> i64 needs { std.sys.Clock } { blood_api_lib.common.now_secs() }
+fn now_ms() -> i64 needs { std.sys.Clock } { blood_api_lib.common.now_ms() }
+
+fn with_cors(move res: http.Response, req: view http.Request, s: view Settings, methods: str) -> http.Response {
+    let out = res
+    let allow = blood_api_lib.common.allowed_origin(req.header("Origin").map({ move v => v.clone() }), req.header("Host").map({ move v => v.clone() }), s.cors_origins.view_of())
+    if !allow.is_empty() {
+        out = out.with_header("Access-Control-Allow-Origin", allow)
+        out = out.with_header("Vary", "Origin")
+        out = out.with_header("Access-Control-Allow-Methods", methods)
+        out = out.with_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Api-Version, X-Request-ID")
+        out = out.with_header("Access-Control-Max-Age", blood_api_lib.common.CORS_MAX_AGE)
+    }
+    out
+}
+
+fn require_user(req: view http.Request, s: view Settings) -> std.Result<store.UserRow, http.Response> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let audience = std.sys.Env.var("SLOAN_CLIENT_ID") ?? "sloan"
+    let id = match blood_api_lib.jwt.require_bearer_identity(req.header("Authorization").map({ move v => v.clone() }), s.jwks_uri, s.issuer, audience, "", now_secs()) {
+        .Ok((sub, username)) => (sub, username)
+        .Err(e) => return .Err(e)
+    }
+    let (sub, username) = id
+    let row = try { store.ensure_user(sub, username)? } catch { _ => return .Err(err(500u16, "internal error")) }
+    match row {
+        .Some(u) => .Ok(u)
+        Option.None => .Err(err(500u16, "internal error"))
+    }
+}
+
+pub fn handle_healthz(req: view http.Request, s: view Settings) -> http.Response { with_cors(json(200u16, "{\"ok\":true}"), req, s, "GET, OPTIONS") }
+pub fn handle_readyz(req: view http.Request, s: view Settings) -> http.Response needs { sql.Db } {
+    let ok = blood_api_lib.db.ready()
+    with_cors(json(if ok {200u16} else {503u16}, if ok { "{\"ok\":true}" } else { "{\"ok\":false}" }), req, s, "GET, OPTIONS")
+}
+pub fn handle_root(req: view http.Request, s: view Settings) -> http.Response {
+    with_cors(json(200u16, "{\"service\":\"sloan-api\",\"version\":\"0.1.0\",\"links\":{\"healthz\":\"/healthz\",\"readyz\":\"/readyz\"}}"), req, s, "GET, OPTIONS")
+}
+
+pub fn handle_config_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, PUT, OPTIONS") }
+    let rows = try { store.get_config(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
+    let out = std.bytes.Bytes.new(); out.push_str("{")
+    let i = 0u64
+    while i < rows.len() { if i > 0u64 { out.push_str(",") }; out.push_str("\"${blood_api_lib.common.json_escape(rows[i].key)}\":\"${blood_api_lib.common.json_escape(rows[i].value)}\""); i += 1u64 }
+    out.push_str("}")
+    with_cors(json(200u16, std.bytes.to_str(out.view_of()) ?? "{}"), req, s, "GET, PUT, OPTIONS")
+}
+
+pub fn handle_config_put(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, PUT, OPTIONS") }
+    let raw = body_string(req)
+    // Persist only known keys when present.
+    let start_date = blood_api_lib.common.json_string_field(raw, "startDate")
+    if !start_date.is_empty() {
+        let _ = try { store.put_config(user.id.clone(), "startDate", start_date)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
+    }
+    let currency = blood_api_lib.common.json_string_field(raw, "currency")
+    if !currency.is_empty() {
+        let _ = try { store.put_config(user.id.clone(), "currency", currency)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
+    }
+    if raw.contains("\"startingCashCents\"") {
+        let sc = blood_api_lib.common.json_i64_field(raw, "startingCashCents")
+        // Only persist when value is a positive integer; ignore unparseable/zero noise.
+        if sc > 0i64 {
+            let _ = try { store.put_config(user.id.clone(), "startingCashCents", std.text.show(sc))? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
+        }
+    }
+    handle_config_get(req, s)
+}
+
+fn trade_json(r: store.TradeRow) -> str {
+    "{\"id\":${std.text.show(r.id)},\"symbol\":\"${blood_api_lib.common.json_escape(r.symbol)}\",\"side\":\"${blood_api_lib.common.json_escape(r.side)}\",\"qty\":${std.text.show(r.qty)},\"price\":${std.text.show(r.price)},\"cashDeltaCents\":${std.text.show(r.cash_delta_cents)},\"mode\":\"${blood_api_lib.common.json_escape(r.mode)}\",\"executedAt\":${std.text.show(r.executed_at)},\"createdAt\":${std.text.show(r.created_at)}}"
+}
+fn order_json(r: store.OrderRow) -> str {
+    let tid = match r.trade_id { Option.Some(v) => std.text.show(v), Option.None => "null" }
+    let lp = match r.limit_price { Option.Some(v) => std.text.show(v), Option.None => "null" }
+    let sp = match r.stop_price { Option.Some(v) => std.text.show(v), Option.None => "null" }
+    let ex = match r.expires_at { Option.Some(v) => std.text.show(v), Option.None => "null" }
+    "{\"id\":${std.text.show(r.id)},\"symbol\":\"${blood_api_lib.common.json_escape(r.symbol)}\",\"side\":\"${blood_api_lib.common.json_escape(r.side)}\",\"qty\":${std.text.show(r.qty)},\"executeAt\":${std.text.show(r.execute_at)},\"status\":\"${blood_api_lib.common.json_escape(r.status)}\",\"createdAt\":${std.text.show(r.created_at)},\"tradeId\":$tid,\"orderType\":\"${blood_api_lib.common.json_escape(r.order_type)}\",\"tif\":\"${blood_api_lib.common.json_escape(r.tif)}\",\"limitPrice\":$lp,\"stopPrice\":$sp,\"expiresAt\":$ex,\"fillPriceSource\":\"${blood_api_lib.common.json_escape(r.fill_price_source)}\"}"
+}
+
+pub fn handle_trades_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, POST, OPTIONS") }
+    let rows = try { store.list_trades(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
+    let out = std.bytes.Bytes.new(); out.push_str("[")
+    let i = 0u64; while i < rows.len() { if i > 0u64 { out.push_str(",") }; out.push_str(trade_json(rows[i].clone())); i += 1u64 }
+    out.push_str("]"); with_cors(json(200u16, std.bytes.to_str(out.view_of()) ?? "[]"), req, s, "GET, POST, OPTIONS")
+}
+
+pub fn handle_orders_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, POST, OPTIONS") }
+    let rows = try { store.list_orders(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
+    let out = std.bytes.Bytes.new(); out.push_str("[")
+    let i = 0u64; while i < rows.len() { if i > 0u64 { out.push_str(",") }; out.push_str(order_json(rows[i].clone())); i += 1u64 }
+    out.push_str("]"); with_cors(json(200u16, std.bytes.to_str(out.view_of()) ?? "[]"), req, s, "GET, POST, OPTIONS")
+}
+
+fn cash_cents(trades: Vec<store.TradeRow>, starting_cents: i64) -> i64 {
+    let total = starting_cents
+    let i = 0u64
+    while i < trades.len() {
+        total = total + trades[i].cash_delta_cents
+        i = i + 1u64
+    }
+    total
+}
+
+pub fn handle_cash(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
+    let trades = try { store.list_trades(user.id.clone())? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, OPTIONS") }
+    let cfg = try { store.get_config(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, OPTIONS") }
+    let start = 10000000i64 // $100,000.00 default
+    let i = 0u64
+    while i < cfg.len() {
+        if cfg[i].key == "startingCashCents" { start = try { std.num.parse_i64(cfg[i].value)? } catch { _ => 10000000i64 } }
+        i += 1u64
+    }
+    let c = cash_cents(trades, start)
+    with_cors(json(200u16, "{\"cashCents\":$c}"), req, s, "GET, OPTIONS")
+}
+
+pub fn handle_holdings(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
+    let trades = try { store.list_trades(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, OPTIONS") }
+    let syms = Vec.new<str>()
+    let qtys = Vec.new<i64>()
+    let costs = Vec.new<i64>()
+    let i = 0u64
+    while i < trades.len() {
+        let sym = trades[i].symbol.clone()
+        let side = trades[i].side.clone()
+        let qty = trades[i].qty
+        let delta = if side == "buy" || side == "cover" { qty } else { 0i64 - qty }
+        let found_qty = 0i64
+        let found_cost = 0i64
+        let j0 = 0u64; while j0 < syms.len() { if syms[j0] == sym { found_qty = qtys[j0]; found_cost = costs[j0]; break }; j0 += 1u64 }
+        let cost_delta = if side == "buy" || side == "cover" {
+            (0i64 - trades[i].cash_delta_cents)
+        } else {
+            // Reduce cost basis proportionally on sell/short-cover-out.
+            if found_qty > 0i64 { 0i64 - ((found_cost * qty) / found_qty) } else { 0i64 }
+        }
+        let found = false
+        let j = 0u64; while j < syms.len() { if syms[j] == sym { qtys[j] = qtys[j] + delta; costs[j] = costs[j] + cost_delta; found = true; break }; j += 1u64 }
+        if !found { syms.push(sym); qtys.push(delta); costs.push(cost_delta) }
+        i += 1u64
+    }
+    let out = std.bytes.Bytes.new(); out.push_str("[")
+    let k = 0u64; let first = true
+    while k < syms.len() {
+        if qtys[k] != 0i64 {
+            let avg = if qtys[k] != 0i64 { costs[k] / qtys[k] } else { 0i64 }
+            if !first { out.push_str(",") }
+            out.push_str("{\"symbol\":\"${blood_api_lib.common.json_escape(syms[k])}\",\"name\":\"${blood_api_lib.common.json_escape(syms[k])}\",\"qty\":${std.text.show(qtys[k])},\"avgCostCents\":${std.text.show(avg)},\"costBasisCents\":${std.text.show(costs[k])},\"currentPrice\":0,\"marketValueCents\":0,\"unrealizedPnlCents\":0,\"unrealizedPnlPct\":0}")
+            first = false
+        }
+        k += 1u64
+    }
+    out.push_str("]")
+    with_cors(json(200u16, std.bytes.to_str(out.view_of()) ?? "[]"), req, s, "GET, OPTIONS")
+}
+
+pub fn handle_portfolio(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
+    let trades = try { store.list_trades(user.id.clone())? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, OPTIONS") }
+    let cfg = try { store.get_config(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, OPTIONS") }
+    let start = 10000000i64
+    let start_date = "1970-01-01"
+    let i = 0u64
+    while i < cfg.len() {
+        if cfg[i].key == "startingCashCents" { start = try { std.num.parse_i64(cfg[i].value)? } catch { _ => 10000000i64 } }
+        if cfg[i].key == "startDate" && !cfg[i].value.is_empty() { start_date = cfg[i].value.clone() }
+        i += 1u64
+    }
+    let c = cash_cents(trades, start)
+    let total_gain = c - start
+    let total_return = if start != 0i64 { ((total_gain.to_f64() / start.to_f64()) * 10000.0).to_i64().to_f64() / 100.0 } else { 0.0 }
+    let body = "{\"startingCashCents\":${std.text.show(start)},\"startDate\":\"${blood_api_lib.common.json_escape(start_date)}\",\"endDate\":\"${blood_api_lib.common.json_escape(start_date)}\",\"totalReturnPct\":${std.text.show(total_return)},\"points\":[],\"totalGainCents\":${std.text.show(total_gain)},\"cashCents\":${std.text.show(c)},\"equityCents\":${std.text.show(c)}}"
+    with_cors(json(200u16, body), req, s, "GET, OPTIONS")
+}
+
+
+pub fn handle_trade_post(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, POST, OPTIONS") }
+    let raw = body_string(req)
+    let symbol = blood_api_lib.common.json_string_field(raw, "symbol").trim().upper()
+    let side = blood_api_lib.common.json_string_field(raw, "side").trim().lower()
+    let qty = blood_api_lib.common.json_i64_field(raw, "qty")
+    if symbol.is_empty() || qty <= 0i64 { return with_cors(err(400u16, "invalid trade"), req, s, "GET, POST, OPTIONS") }
+    let ok_side = side == "buy" || side == "sell" || side == "short" || side == "cover"
+    if !ok_side { return with_cors(err(400u16, "invalid side"), req, s, "GET, POST, OPTIONS") }
+    let _ = user
+    let _ = raw
+    with_cors(err(503u16, "price provider unavailable"), req, s, "GET, POST, OPTIONS")
+}
+
+pub fn handle_order_post(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, POST, OPTIONS") }
+    let raw = body_string(req)
+    let symbol = blood_api_lib.common.json_string_field(raw, "symbol").trim().upper()
+    let side = blood_api_lib.common.json_string_field(raw, "side").trim().lower()
+    let qty = blood_api_lib.common.json_i64_field(raw, "qty")
+    let execute_at = blood_api_lib.common.json_i64_field(raw, "executeAt")
+    let order_type = { let t = blood_api_lib.common.json_string_field(raw, "orderType"); if t.is_empty() { "market" } else { t } }
+    let tif = { let t = blood_api_lib.common.json_string_field(raw, "tif"); if t.is_empty() { "GTC" } else { t } }
+    let limit_price: Option<f64> = if raw.contains("limitPrice") { let v = blood_api_lib.common.json_f64_field(raw, "limitPrice"); if v > 0.0 { Option.Some(v) } else { Option.None } } else { Option.None }
+    let stop_price: Option<f64> = if raw.contains("stopPrice") { let v = blood_api_lib.common.json_f64_field(raw, "stopPrice"); if v > 0.0 { Option.Some(v) } else { Option.None } } else { Option.None }
+    let expires_at: Option<i64> = if raw.contains("expiresAt") { let v = blood_api_lib.common.json_i64_field(raw, "expiresAt"); if v > 0i64 { Option.Some(v) } else { Option.None } } else { Option.None }
+    let fill_src = { let f = blood_api_lib.common.json_string_field(raw, "fillPriceSource"); if f.is_empty() { "last" } else { f } }
+    if symbol.is_empty() || qty <= 0i64 { return with_cors(err(400u16, "invalid order"), req, s, "GET, POST, OPTIONS") }
+    let ok_side = side == "buy" || side == "sell" || side == "short" || side == "cover"
+    if !ok_side { return with_cors(err(400u16, "invalid side"), req, s, "GET, POST, OPTIONS") }
+    let now = now_ms()
+    let row = try { store.insert_order(user.id, symbol, side, qty, execute_at, "pending", now, order_type, tif, limit_price, stop_price, expires_at, fill_src)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
+    match row { .Some(r) => with_cors(json(201u16, order_json(r)), req, s, "GET, POST, OPTIONS"), Option.None => with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
+}
+
+pub fn handle_order_cancel(req: view http.Request, s: view Settings, order_id: i64) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "POST, OPTIONS") }
+    let ok = try { store.cancel_order(user.id.clone(), order_id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "POST, OPTIONS") }
+    if !ok { return with_cors(err(404u16, "not found"), req, s, "POST, OPTIONS") }
+    let _ = user
+    with_cors(json(200u16, "{\"ok\":true}"), req, s, "POST, OPTIONS")
+}
+
+pub fn handle_quote(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
+    with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS")
+}
+pub fn handle_bars(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
+    with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS")
+}
+pub fn handle_search(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
+    with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS")
+}
+pub fn handle_parse(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+    let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "POST, OPTIONS") }
+    with_cors(err(503u16, "parse unavailable"), req, s, "POST, OPTIONS")
+}

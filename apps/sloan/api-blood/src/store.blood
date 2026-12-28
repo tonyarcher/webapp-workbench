@@ -1,0 +1,80 @@
+namespace sloan_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct UserRow { pub id: str, pub subject: str, pub username: Option<str> }
+
+@derive(sql.Row, Eq, Show)
+pub struct ConfigRow { pub key: str, pub value: str }
+
+@derive(sql.Row, Eq, Show)
+pub struct TradeRow {
+    pub id: i64
+    pub symbol: str
+    pub side: str
+    pub qty: i64
+    pub price: f64
+    pub cash_delta_cents: i64
+    pub mode: str
+    pub executed_at: i64
+    pub created_at: i64
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct OrderRow {
+    pub id: i64
+    pub symbol: str
+    pub side: str
+    pub qty: i64
+    pub execute_at: i64
+    pub status: str
+    pub created_at: i64
+    pub trade_id: Option<i64>
+    pub order_type: str
+    pub tif: str
+    pub limit_price: Option<f64>
+    pub stop_price: Option<f64>
+    pub expires_at: Option<i64>
+    pub fill_price_source: str
+}
+
+pub fn find_user_by_subject(subject: str) -> Option<UserRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<UserRow>("SELECT id::text, subject, username FROM users WHERE subject = $1", [sql.text(subject)])?
+}
+pub fn insert_user(subject: str, username: str) -> Option<UserRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<UserRow>("INSERT INTO users (subject, username) VALUES ($1, NULLIF($2,'')) ON CONFLICT (subject) DO NOTHING RETURNING id::text, subject, username", [sql.text(subject), sql.text(username)])?
+}
+pub fn ensure_user(subject: str, username: str) -> Option<UserRow> needs { sql.Db } fails { sql.Error } {
+    let existing = find_user_by_subject(subject)?
+    match existing { .Some(u) => .Some(u), .None => { let ins = insert_user(subject, username)?; match ins { .Some(u) => .Some(u), .None => find_user_by_subject(subject)? } } }
+}
+
+pub fn get_config(user_id: str) -> Vec<ConfigRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<ConfigRow>("SELECT key, value FROM game_config WHERE user_id = $1::uuid ORDER BY key", [sql.text(user_id)])?
+}
+pub fn put_config(user_id: str, key: str, value: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("INSERT INTO game_config (user_id, key, value) VALUES ($1::uuid,$2,$3) ON CONFLICT (user_id, key) DO UPDATE SET value = EXCLUDED.value", [sql.text(user_id), sql.text(key), sql.text(value)])?
+}
+pub fn list_trades(user_id: str) -> Vec<TradeRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<TradeRow>("SELECT id, symbol, side, qty, price, cash_delta_cents, mode, executed_at, created_at FROM trades WHERE user_id = $1::uuid ORDER BY executed_at DESC, id DESC", [sql.text(user_id)])?
+}
+pub fn list_orders(user_id: str) -> Vec<OrderRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<OrderRow>("SELECT id, symbol, side, qty, execute_at, status, created_at, trade_id, order_type, tif, limit_price, stop_price, expires_at, fill_price_source FROM orders WHERE user_id = $1::uuid ORDER BY created_at DESC, id DESC", [sql.text(user_id)])?
+}
+pub fn insert_trade(user_id: str, symbol: str, side: str, qty: i64, price: f64, cash_delta_cents: i64, mode: str, executed_at: i64, created_at: i64) -> Option<TradeRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<TradeRow>("INSERT INTO trades (user_id,symbol,side,qty,price,cash_delta_cents,mode,executed_at,created_at) VALUES ($1::uuid,$2,$3,$4,$5::double precision,$6,$7,$8,$9) RETURNING id, symbol, side, qty, price, cash_delta_cents, mode, executed_at, created_at",
+      [sql.text(user_id), sql.text(symbol), sql.text(side), sql.int(qty), sql.text(std.text.show(price)), sql.int(cash_delta_cents), sql.text(mode), sql.int(executed_at), sql.int(created_at)])?
+}
+pub fn insert_order(user_id: str, symbol: str, side: str, qty: i64, execute_at: i64, status: str, created_at: i64, order_type: str, tif: str, limit_price: Option<f64>, stop_price: Option<f64>, expires_at: Option<i64>, fill_price_source: str) -> Option<OrderRow> needs { sql.Db } fails { sql.Error } {
+    let lp = match limit_price { .Some(v) => sql.text(std.text.show(v)), .None => sql.null() }
+    let sp = match stop_price { .Some(v) => sql.text(std.text.show(v)), .None => sql.null() }
+    let ex = match expires_at { .Some(v) => sql.int(v), .None => sql.null() }
+    sql.query_opt<OrderRow>("INSERT INTO orders (user_id,symbol,side,qty,execute_at,status,created_at,order_type,tif,limit_price,stop_price,expires_at,fill_price_source) VALUES ($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10::double precision,$11::double precision,$12,$13) RETURNING id, symbol, side, qty, execute_at, status, created_at, trade_id, order_type, tif, limit_price, stop_price, expires_at, fill_price_source",
+      [sql.text(user_id), sql.text(symbol), sql.text(side), sql.int(qty), sql.int(execute_at), sql.text(status), sql.int(created_at), sql.text(order_type), sql.text(tif), lp, sp, ex, sql.text(fill_price_source)])?
+}
+pub fn cancel_order(user_id: str, order_id: i64) -> bool needs { sql.Db } fails { sql.Error } {
+    let n = sql.exec("UPDATE orders SET status='cancelled' WHERE id=$1 AND user_id=$2::uuid AND status='pending'", [sql.int(order_id), sql.text(user_id)])?
+    n > 0i64
+}
+pub fn get_order(user_id: str, order_id: i64) -> Option<OrderRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<OrderRow>("SELECT id, symbol, side, qty, execute_at, status, created_at, trade_id, order_type, tif, limit_price, stop_price, expires_at, fill_price_source FROM orders WHERE id=$1 AND user_id=$2::uuid", [sql.int(order_id), sql.text(user_id)])?
+}
