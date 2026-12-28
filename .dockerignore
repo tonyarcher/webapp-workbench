@@ -188,4 +188,13 @@ deploy/gateway/certs/*.installing
 deploy/hello/**
 !deploy/hello/**
 
+!apps/fitness/api-blood
+apps/fitness/api-blood/**
+!apps/fitness/api-blood/build
+apps/fitness/api-blood/build/**
+!apps/fitness/api-blood/build/fitness-api-blood
+!apps/fitness/api-blood/db
+apps/fitness/api-blood/db/**
+!apps/fitness/api-blood/db/migration
+!apps/fitness/api-blood/db/migration/**
 !apps/https-proxy/build/https-proxy
