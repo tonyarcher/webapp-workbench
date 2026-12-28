@@ -224,6 +224,18 @@ services:
         networks:
             - workbench
 
+    https-proxy:
+        logging: *bounded-logs
+        build:
+            context: ..
+            dockerfile: deploy/https-proxy/Dockerfile
+        stop_grace_period: 10s
+        environment:
+            PORT: 3100
+        restart: unless-stopped
+        networks:
+            - workbench
+
     sloan-api:
         logging: *bounded-logs
         build:
@@ -235,8 +247,8 @@ services:
             PORT: 3000
             DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/stock
             PRICE_PROVIDER: ${PRICE_PROVIDER:-yahoo}
-            PRICE_BASE_URL: ${PRICE_BASE_URL:-http://127.0.0.1:3100}
-            PARSE_BASE_URL: ${PARSE_BASE_URL:-http://127.0.0.1:3100}
+            PRICE_BASE_URL: ${PRICE_BASE_URL:-http://https-proxy:3100}
+            PARSE_BASE_URL: ${PARSE_BASE_URL:-http://https-proxy:3100}
             OAUTH_JWKS_URI: http://user-api:3000/oauth/jwks
             OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
             CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
