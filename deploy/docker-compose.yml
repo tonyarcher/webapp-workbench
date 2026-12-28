@@ -341,10 +341,12 @@ services:
             AI_PROVIDER: ${AI_PROVIDER:-}
             TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
             TYPESAFE_MODEL: ${TYPESAFE_MODEL:-jev-latest}
-            TYPESAFE_BASE_URL: ${TYPESAFE_BASE_URL:-https://api.typesafe.ai}
+            TYPESAFE_BASE_URL: ${TYPESAFE_BASE_URL:-http://https-proxy:3100}
         depends_on:
             postgres:
                 condition: service_healthy
+            https-proxy:
+                condition: service_started
         restart: unless-stopped
         networks:
             - workbench
@@ -393,11 +395,13 @@ services:
             SILO_TOKEN: ${SILO_TOKEN:-}
             TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
             TYPESAFE_MODEL: ${TYPESAFE_MODEL:-jev-latest}
-            TYPESAFE_BASE_URL: ${TYPESAFE_BASE_URL:-https://api.typesafe.ai}
+            TYPESAFE_BASE_URL: ${TYPESAFE_BASE_URL:-http://https-proxy:3100}
             MIGRATIONS_DIR: /app/db/migration
         depends_on:
             postgres:
                 condition: service_healthy
+            https-proxy:
+                condition: service_started
         restart: unless-stopped
         networks:
             - workbench
