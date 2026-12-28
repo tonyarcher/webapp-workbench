@@ -138,6 +138,9 @@ fn handle_feed_set_folders(user_id: str, feed_id: str, req: http.Request) -> htt
     let ids = if ids_json.trim().is_empty() { Vec.new<str>() } else { blood_api_lib.json.json_strings(ids_json) }
     for i in 0..ids.len() {
         if !blood_api_lib.jwt.is_uuid(ids[i]) { return blood_api_lib.json.err_status(400u16, "Unknown folder in folderIds") }
+        for j in 0..i {
+            if ids[j] == ids[i] { return blood_api_lib.json.err_status(400u16, "Unknown folder in folderIds") }
+        }
     }
     if !times_up_api_blood.store.is_subscribed(user_id, feed_id)? { return blood_api_lib.json.err_status(404u16, "Feed not found") }
     let owned = times_up_api_blood.store.list_owned_folder_ids(user_id, ids.clone())?

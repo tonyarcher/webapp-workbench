@@ -217,18 +217,9 @@ pub fn list_owned_folder_ids(user_id: str, ids: Vec<str>) -> Vec<str> needs { sq
 }
 
 pub fn replace_feed_memberships(user_id: str, feed_id: str, folder_ids: Vec<str>) -> () needs { sql.Db } fails { sql.Error } {
-    // One statement: delete old owned memberships then insert only owned requested folders.
-    // UUIDs are pre-validated by the handler.
-    let in_list = ""
-    for i in 0..folder_ids.len() {
-        let id = folder_ids[i]
-        if i > 0 { in_list = "${in_list},'${id}'::uuid" } else { in_list = "'${id}'::uuid" }
-    }
-    let insert = if folder_ids.len() == 0 {
-        "SELECT 1"
-    } else {
-        "INSERT INTO folder_feeds (folder_id, feed_id) SELECT f.id, '${feed_id}'::uuid FROM folders f WHERE f.user_id = '${user_id}'::uuid AND f.id IN (${in_list}) ON CONFLICT DO NOTHING"
-    }
-    let q = "WITH del AS (DELETE FROM folder_feeds ff USING folders f WHERE ff.feed_id = '${feed_id}'::uuid AND ff.folder_id = f.id AND f.user_id = '${user_id}'::uuid) ${insert}"
-    let _ = sql.exec(q, [])?
+    let wanted = blood_api_lib.json.json_array_str(folder_ids)
+    let _ = sql.scalar<i64>(
+        "WITH wanted AS (SELECT DISTINCT (value)::uuid AS folder_id FROM jsonb_array_elements_text($3::jsonb)), ins AS (INSERT INTO folder_feeds (folder_id, feed_id) SELECT f.id, $2::uuid FROM folders f JOIN wanted w ON w.folder_id = f.id WHERE f.user_id = $1::uuid ON CONFLICT DO NOTHING RETURNING 1), del AS (DELETE FROM folder_feeds ff USING folders f WHERE ff.feed_id = $2::uuid AND ff.folder_id = f.id AND f.user_id = $1::uuid AND NOT EXISTS (SELECT 1 FROM wanted w WHERE w.folder_id = ff.folder_id) RETURNING 1) SELECT (SELECT COUNT(*)::bigint FROM ins)",
+        [sql.text(user_id), sql.text(feed_id), sql.text(wanted)],
+    )?
 }
