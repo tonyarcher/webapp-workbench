@@ -221,8 +221,9 @@ pub fn main() fails { std.sys.IoError, std.os.Errno, http.ClientError } {
                 let m = if method.is_empty() { "GET" } else { method.upper() }
                 let ok_method = m == "GET" || m == "POST"
                 let ok_path = tpath.starts_with("/oauth/") || tpath.starts_with("/calendars/") || tpath.starts_with("/sync/")
+                let ok_base = trakt_base.starts_with("https://")
                 let has_dotdot = try { tpath.find("..")? } catch { std.NotFound { .. } => 18446744073709551615u64 }
-                let pair = if !ok_method || !tpath.starts_with("/") || has_dotdot != 18446744073709551615u64 || !ok_path {
+                let pair = if !ok_base || !ok_method || !tpath.starts_with("/") || has_dotdot != 18446744073709551615u64 || !ok_path {
                     (400u16, "{\"error\":\"invalid trakt request\"}")
                 } else {
                     let url = "${trakt_base}${tpath}"
