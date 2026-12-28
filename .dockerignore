@@ -201,6 +201,15 @@ apps/calendar-sync/api-blood/build/**
 apps/calendar-sync/api-blood/db/**
 !apps/calendar-sync/api-blood/db/migration
 !apps/calendar-sync/api-blood/db/migration/**
+!apps/radio-station/api-blood
+apps/radio-station/api-blood/**
+!apps/radio-station/api-blood/build
+apps/radio-station/api-blood/build/**
+!apps/radio-station/api-blood/build/radio-api-blood
+!apps/radio-station/api-blood/db
+apps/radio-station/api-blood/db/**
+!apps/radio-station/api-blood/db/migration
+!apps/radio-station/api-blood/db/migration/**
 !apps/fitness/api-blood/build/fitness-api-blood
 !apps/fitness/api-blood/db
 apps/fitness/api-blood/db/**

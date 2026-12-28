@@ -1,0 +1,229 @@
+namespace radio_api_blood
+
+fn json_response(status: u16, move body: str) -> http.Response { blood_api_lib.json.json_response(status, move body) }
+fn err(status: u16, message: str) -> http.Response { blood_api_lib.json.err_status(status, message) }
+
+fn body_string(req: view http.Request) -> str {
+    let span = req.body_span
+    std.bytes.to_str(req.rx.view_of()[span.off.to_u64()..(span.off.to_u64() + span.len.to_u64())]) ?? ""
+}
+
+fn query_string(req: view http.Request) -> str {
+    let target_len = req.head.target.len.to_u64()
+    let start = req.head.target.off.to_u64() + req.head.path_len.to_u64()
+    if target_len > start { std.bytes.to_str(req.rx.view_of()[start..(req.head.target.off.to_u64() + target_len)]) ?? "" } else { "" }
+}
+
+fn query_param(query: str, name: str) -> str {
+    let q = if query.starts_with("?") { query[1u64..query.len()].clone() } else { query.clone() }
+    for pair in q.split("&") {
+        let eq = try { pair.find("=")? } catch { std.NotFound { .. } => 18446744073709551615u64 }
+        if eq == 18446744073709551615u64 { if pair == name { return "" } }
+        else { let k = pair[0u64..eq].clone(); if k == name { return pair[(eq + 1u64)..pair.len()].clone() } }
+    }
+    ""
+}
+
+fn path_id(path: str, prefix: str, suffix: str) -> str {
+    if !path.starts_with(prefix) { return "" }
+    let rest = path[prefix.len()..path.len()].clone()
+    if !suffix.is_empty() {
+        if !rest.ends_with(suffix) { return "" }
+        return rest[0u64..(rest.len() - suffix.len())].clone()
+    }
+    rest
+}
+
+fn json_string_or_empty(src: str, key: str) -> str { blood_api_lib.json.json_string_field(src, key) }
+
+fn json_i64_or(src: str, key: str, fallback: i64) -> i64 {
+    let nb = std.bytes.Bytes.new()
+    nb.push_str("\"")
+    nb.push_str(key)
+    nb.push_str("\":")
+    let needle = std.bytes.to_str(nb.view_of()) ?? ""
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return fallback }
+    let rest = src[(at + needle.len())..src.len()].trim()
+    let b: [u8] = rest
+    let end = 0u64
+    while end < b.len() {
+        let c = b[end]
+        let ok = (c >= 48u8 && c <= 57u8) || c == 45u8
+        if !ok { break }
+        end = end + 1u64
+    }
+    if end == 0u64 { return fallback }
+    try { std.num.parse_i64(rest[0u64..end])? } catch { _ => fallback }
+}
+
+fn json_obj_field(src: str, key: str) -> str {
+    let nb = std.bytes.Bytes.new()
+    nb.push_str("\"")
+    nb.push_str(key)
+    nb.push_str("\":")
+    let needle = std.bytes.to_str(nb.view_of()) ?? ""
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return "" }
+    let rest = src[(at + needle.len())..src.len()].trim()
+    if !rest.starts_with("{") { return "" }
+    let b: [u8] = rest
+    let depth = 0i64
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == 123u8 { depth = depth + 1i64 }
+        if b[i] == 125u8 { depth = depth - 1i64; if depth == 0i64 { return rest[0u64..(i + 1u64)].clone() } }
+        i = i + 1u64
+    }
+    ""
+}
+
+fn weights_from_body(raw: str) -> domain.Weights {
+    let wsrc = json_obj_field(raw, "weights")
+    let src = if wsrc.is_empty() { raw } else { wsrc }
+    let hg = json_i64_or(src, "hitGravity", 70i64)
+    let gl = json_i64_or(src, "goldLeak", 15i64)
+    let temp = json_i64_or(src, "temperature", 40i64)
+    let sep = json_i64_or(src, "separation", 60i64)
+    let pom = json_i64_or(src, "powerOrbitMin", 90i64)
+    domain.canonicalize_weights(hg, gl, temp, sep, pom)
+}
+
+fn station_json(id: str, name: str, format: str) -> str {
+    "{\"id\":\"${blood_api_lib.json.json_escape(id)}\",\"name\":\"${blood_api_lib.json.json_escape(name)}\",\"format\":\"${blood_api_lib.json.json_escape(format)}\"}"
+}
+
+fn playlist_json(id: str, station_id: str, station_name: str, seed: str, starts_at: str, duration_ms: i64, weights_json: str) -> str {
+    "{\"id\":\"${blood_api_lib.json.json_escape(id)}\",\"stationId\":\"${blood_api_lib.json.json_escape(station_id)}\",\"stationName\":\"${blood_api_lib.json.json_escape(station_name)}\",\"seed\":\"${blood_api_lib.json.json_escape(seed)}\",\"startsAt\":${starts_at},\"durationMs\":${std.text.show(duration_ms)},\"weights\":${weights_json}}"
+}
+
+fn entry_json(idx: i64, track_id: str, artist: str, title: str, starts_at: str, duration_ms: i64, rotation: str, era: str, rank: i64) -> str {
+    "{\"idx\":${std.text.show(idx)},\"trackId\":\"${blood_api_lib.json.json_escape(track_id)}\",\"artist\":\"${blood_api_lib.json.json_escape(artist)}\",\"title\":\"${blood_api_lib.json.json_escape(title)}\",\"startsAt\":${starts_at},\"durationMs\":${std.text.show(duration_ms)},\"rotation\":\"${blood_api_lib.json.json_escape(rotation)}\",\"era\":\"${blood_api_lib.json.json_escape(era)}\",\"rank\":${std.text.show(rank)}}"
+}
+
+pub fn handle_stations(_req: view http.Request, _s: view Settings) -> http.Response needs { sql.Db } {
+    let rows = try { store.list_stations()? } catch { _ => return err(503u16, "database offline") }
+    let out = std.bytes.Bytes.new()
+    out.push_str("[")
+    let i = 0u64
+    while i < rows.len() {
+        if i > 0u64 { out.push_str(",") }
+        out.push_str(station_json(rows[i].id.clone(), rows[i].name.clone(), rows[i].format.clone()))
+        i = i + 1u64
+    }
+    out.push_str("]")
+    json_response(200u16, std.bytes.to_str(out.view_of()) ?? "[]")
+}
+
+pub fn handle_playlist_create(mut req: http.Request, _s: view Settings) -> http.Response needs { sql.Db, std.sys.Random, std.sys.Clock } {
+    let raw = body_string(req)
+    let station_id = json_string_or_empty(raw, "stationId")
+    let station = if station_id.is_empty() { "top40" } else { station_id }
+    let seed_raw = json_string_or_empty(raw, "seed")
+    let seed = domain.normalize_seed(seed_raw)
+    let starts_at = json_i64_or(raw, "startsAt", blood_api_lib.time.now_secs() * 1000i64)
+    let w = weights_from_body(raw)
+    let weights_json = domain.weights_json(w)
+
+    // idempotent lookup
+    let existing = try { store.find_playlist(station, seed.clone(), starts_at, weights_json.clone())? } catch { _ => return err(503u16, "database offline") }
+    match existing {
+        .Some(p) => {
+            let entries = try { store.get_entries(p.id.clone())? } catch { _ => return err(503u16, "database offline") }
+            return json_response(200u16, render_generated(p, entries))
+        }
+        .None => ()
+    }
+
+    let tracks = try { store.list_tracks()? } catch { _ => return err(503u16, "database offline") }
+    let domain_tracks = Vec.new<domain.Track>()
+    let i = 0u64
+    while i < tracks.len() {
+        let t = tracks[i].clone()
+        domain_tracks.push(domain.Track { id: t.id, artist: t.artist, title: t.title, duration_ms: t.duration_ms, year: t.year, genre: t.genre, era: t.era, rotation: t.rotation, rank: t.rank })
+        i = i + 1u64
+    }
+    let entries = domain.generate_week(domain_tracks, seed.clone(), starts_at, w)
+    let duration_ms = 7i64 * 24i64 * 60i64 * 60i64 * 1000i64
+    let playlist_id = try { store.insert_playlist(station, seed.clone(), starts_at, duration_ms, weights_json.clone())? } catch { _ => return err(503u16, "database offline") }
+    let j = 0u64
+    while j < entries.len() {
+        let e = entries[j].clone()
+        let _ = try { store.insert_entry(playlist_id.clone(), j.to_i64(), e.track_id, e.starts_at_ms, e.duration_ms)? } catch { _ => () }
+        j = j + 1u64
+    }
+    let prow = try { store.get_playlist(playlist_id.clone())? } catch { _ => return err(503u16, "database offline") }
+    match prow {
+        .Some(p) => {
+            let erows = try { store.get_entries(p.id.clone())? } catch { _ => Vec.new<store.EntryRow>() }
+            json_response(200u16, render_generated(p, erows))
+        }
+        .None => err(500u16, "internal error")
+    }
+}
+
+fn render_generated(p: store.PlaylistRow, entries: Vec<store.EntryRow>) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"playlist\":")
+    out.push_str(playlist_json(p.id.clone(), p.station_id.clone(), p.station_name.clone(), p.seed.clone(), p.starts_at.clone(), p.duration_ms, p.weights_json.clone()))
+    out.push_str(",\"entries\":[")
+    let i = 0u64
+    while i < entries.len() {
+        if i > 0u64 { out.push_str(",") }
+        let e = entries[i].clone()
+        out.push_str(entry_json(e.idx, e.track_id, e.artist, e.title, e.starts_at, e.duration_ms, e.rotation, e.era, e.rank))
+        i = i + 1u64
+    }
+    out.push_str("]}")
+    std.bytes.to_str(out.view_of()) ?? "{}"
+}
+
+pub fn handle_playlist_get(_req: view http.Request, path: str, _s: view Settings) -> http.Response needs { sql.Db } {
+    let id = path_id(path, "/playlists/", "")
+    if id.is_empty() { return err(400u16, "invalid playlist id") }
+    let row = try { store.get_playlist(id)? } catch { _ => return err(503u16, "database offline") }
+    match row {
+        .None => err(404u16, "playlist not found"),
+        .Some(p) => json_response(200u16, playlist_json(p.id, p.station_id, p.station_name, p.seed, p.starts_at, p.duration_ms, p.weights_json))
+    }
+}
+
+pub fn handle_playlist_entries(_req: view http.Request, path: str, _s: view Settings) -> http.Response needs { sql.Db } {
+    let id = path_id(path, "/playlists/", "/entries")
+    if id.is_empty() { return err(400u16, "invalid playlist id") }
+    let exists = try { store.get_playlist(id.clone())? } catch { _ => return err(503u16, "database offline") }
+    match exists { .None => return err(404u16, "playlist not found"), .Some(_) => () }
+    let entries = try { store.get_entries(id)? } catch { _ => return err(503u16, "database offline") }
+    let out = std.bytes.Bytes.new()
+    out.push_str("[")
+    let i = 0u64
+    while i < entries.len() {
+        if i > 0u64 { out.push_str(",") }
+        let e = entries[i].clone()
+        out.push_str(entry_json(e.idx, e.track_id, e.artist, e.title, e.starts_at, e.duration_ms, e.rotation, e.era, e.rank))
+        i = i + 1u64
+    }
+    out.push_str("]")
+    json_response(200u16, std.bytes.to_str(out.view_of()) ?? "[]")
+}
+
+pub fn handle_playlist_txt(req: view http.Request, path: str, _s: view Settings) -> http.Response needs { sql.Db } {
+    let id = path_id(path, "/playlists/", "/txt")
+    if id.is_empty() { return err(400u16, "invalid playlist id") }
+    let row = try { store.get_playlist(id.clone())? } catch { _ => return err(503u16, "database offline") }
+    let p = match row { .None => return err(404u16, "playlist not found"), .Some(v) => v }
+    let entries = try { store.get_entries(id)? } catch { _ => return err(503u16, "database offline") }
+    let q = query_string(req)
+    let tz = query_param(q, "tz")
+    let tz_name = if tz.is_empty() { "UTC" } else { tz }
+    // build domain entries
+    let dom = Vec.new<domain.Entry>()
+    let i = 0u64
+    while i < entries.len() {
+        let e = entries[i].clone()
+        let starts = try { std.num.parse_i64(e.starts_at)? } catch { _ => 0i64 }
+        dom.push(domain.Entry { track_id: e.track_id, artist: e.artist, title: e.title, starts_at_ms: starts, duration_ms: e.duration_ms, rotation: e.rotation, era: e.era, rank: e.rank })
+        i = i + 1u64
+    }
+    let w = domain.canonicalize_weights(70i64, 15i64, 40i64, 60i64, 90i64)
+    let body = domain.format_txt(p.station_name, p.seed.clone(), w, dom, tz_name)
+    http.Response.text(200u16, body).with_content_type("text/plain;charset=UTF-8").with_header("Content-Disposition", "attachment; filename=\"${p.seed}.txt\"")
+}

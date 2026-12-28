@@ -1,0 +1,178 @@
+namespace radio_api_blood.domain
+
+pub struct Weights {
+    pub hit_gravity: i64
+    pub gold_leak: i64
+    pub temperature: i64
+    pub separation: i64
+    pub power_orbit_min: i64
+}
+
+pub struct Track {
+    pub id: str
+    pub artist: str
+    pub title: str
+    pub duration_ms: i64
+    pub year: i64
+    pub genre: str
+    pub era: str
+    pub rotation: str
+    pub rank: i64
+}
+
+pub struct Entry {
+    pub track_id: str
+    pub artist: str
+    pub title: str
+    pub starts_at_ms: i64
+    pub duration_ms: i64
+    pub rotation: str
+    pub era: str
+    pub rank: i64
+}
+
+pub fn default_weights() -> Weights {
+    Weights { hit_gravity: 70i64, gold_leak: 15i64, temperature: 40i64, separation: 60i64, power_orbit_min: 90i64 }
+}
+
+fn clamp_i64(v: i64, min: i64, max: i64) -> i64 {
+    if v < min { min } else if v > max { max } else { v }
+}
+
+pub fn canonicalize_weights(hit_gravity: i64, gold_leak: i64, temperature: i64, separation: i64, power_orbit_min: i64) -> Weights {
+    Weights {
+        hit_gravity: clamp_i64(hit_gravity, 0i64, 100i64),
+        gold_leak: clamp_i64(gold_leak, 0i64, 100i64),
+        temperature: clamp_i64(temperature, 0i64, 100i64),
+        separation: clamp_i64(separation, 0i64, 100i64),
+        power_orbit_min: clamp_i64(power_orbit_min, 60i64, 150i64),
+    }
+}
+
+pub fn weights_json(w: Weights) -> str {
+    "{\"hitGravity\":${std.text.show(w.hit_gravity)},\"goldLeak\":${std.text.show(w.gold_leak)},\"temperature\":${std.text.show(w.temperature)},\"separation\":${std.text.show(w.separation)},\"powerOrbitMin\":${std.text.show(w.power_orbit_min)}}"
+}
+
+pub fn normalize_seed(raw: str) -> str {
+    let trimmed = raw.trim().lower()
+    if trimmed.is_empty() { return "pulse-101" }
+    trimmed
+}
+
+struct Rng { state: u64 }
+
+fn rng_new(seed: str) -> Rng {
+    // FNV-1a 64-bit
+    let b: [u8] = seed
+    let h = 14695981039346656037u64
+    let i = 0u64
+    while i < b.len() {
+        h = h ^ (b[i].to_u64())
+        h = h * 1099511628211u64
+        i = i + 1u64
+    }
+    if h == 0u64 { h = 1u64 }
+    Rng { state: h }
+}
+
+fn rng_next(rng: Rng) -> (Rng, f64) {
+    // xorshift64*
+    let x = rng.state
+    x = x ^ (x >> 12u64)
+    x = x ^ (x << 25u64)
+    x = x ^ (x >> 27u64)
+    let out = x * 2685821657736338717u64
+    let v = (out >> 11u64).to_f64() / 9007199254740992.0
+    (Rng { state: x }, v)
+}
+
+fn floor_u64(x: f64) -> u64 {
+    let i = x.to_i64()
+    let fi = i.to_f64()
+    if fi > x { (i - 1i64).to_u64() } else { i.to_u64() }
+}
+
+fn pick_uniform(rng: Rng, n: u64) -> (Rng, u64) {
+    let (r2, v) = rng_next(rng)
+    let idx = floor_u64(v * n.to_f64())
+    let safe = if idx >= n { n - 1u64 } else { idx }
+    (r2, safe)
+}
+
+fn is_power(t: Track) -> bool { t.rotation == "power" }
+fn is_current(t: Track) -> bool { t.rotation == "current" }
+fn is_recurrent(t: Track) -> bool { t.rotation == "recurrent" }
+fn is_gold_2000s(t: Track) -> bool { t.era == "gold-2000s" }
+fn is_gold_1990s(t: Track) -> bool { t.era == "gold-1990s" }
+
+fn bucket_tracks(tracks: view Vec<Track>, kind: str) -> Vec<Track> {
+    let out = Vec.new<Track>()
+    let i = 0u64
+    while i < tracks.len() {
+        let t = tracks[i].clone()
+        let ok = if kind == "power" { is_power(t.clone()) }
+            else if kind == "current" { is_current(t.clone()) }
+            else if kind == "recurrent" { is_recurrent(t.clone()) }
+            else if kind == "gold2000s" { is_gold_2000s(t.clone()) }
+            else if kind == "gold1990s" { is_gold_1990s(t.clone()) }
+            else { false }
+        if ok { out.push(t) }
+        i = i + 1u64
+    }
+    out
+}
+
+fn choose_bucket_name(rng: Rng, w: Weights) -> (Rng, str) {
+    let (r2, roll) = rng_next(rng)
+    let gold_leak = w.gold_leak.to_f64() / 100.0
+    if roll < gold_leak {
+        let (r3, roll2) = rng_next(r2)
+        if roll2 < 0.6 { (r3, "gold2000s") } else { (r3, "gold1990s") }
+    } else {
+        let (r3, roll2) = rng_next(r2)
+        // simple mix by hit gravity
+        let p_power = 0.25 + (w.hit_gravity.to_f64() / 100.0) * 0.35
+        let p_current = 0.45
+        if roll2 < p_power { (r3, "power") }
+        else if roll2 < p_power + p_current { (r3, "current") }
+        else { (r3, "recurrent") }
+    }
+}
+
+pub fn generate_week(tracks: Vec<Track>, seed: str, starts_at_ms: i64, w: Weights) -> Vec<Entry> {
+    let out = Vec.new<Entry>()
+    if tracks.is_empty() { return out }
+    let rng = rng_new(seed)
+    let week_ms = 7i64 * 24i64 * 60i64 * 60i64 * 1000i64
+    let end = starts_at_ms + week_ms
+    let now = starts_at_ms
+    let last_by_track = Vec.new<str>()
+    let last_by_artist = Vec.new<str>()
+    while now < end {
+        let (r2, bucket) = choose_bucket_name(rng, w)
+        rng = r2
+        let pool = bucket_tracks(tracks, bucket)
+        let use_pool = if pool.is_empty() { tracks.clone() } else { pool }
+        let (r3, idx) = pick_uniform(rng, use_pool.len())
+        rng = r3
+        let t = use_pool[idx].clone()
+        out.push(Entry { track_id: t.id.clone(), artist: t.artist.clone(), title: t.title.clone(), starts_at_ms: now, duration_ms: t.duration_ms, rotation: t.rotation.clone(), era: t.era.clone(), rank: t.rank })
+        now = now + t.duration_ms
+        if out.len() > 5000u64 { break }
+    }
+    out
+}
+
+pub fn format_txt(station_name: str, seed: str, w: Weights, entries: view Vec<Entry>, tz: str) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("${station_name} — ${seed}\n")
+    out.push_str("weights: ${weights_json(w)}\n")
+    out.push_str("timezone: ${tz}\n\n")
+    let i = 0u64
+    while i < entries.len() {
+        let e = entries[i]
+        out.push_str("${std.text.show(e.starts_at_ms)}\t${e.artist}\t${e.title}\n")
+        i = i + 1u64
+    }
+    std.bytes.to_str(out.view_of()) ?? ""
+}

@@ -15,11 +15,11 @@
         "eightball-api": "apps/eightball/api-blood/build/eightball-api-blood",
         "sloan-api": "apps/sloan/api-blood/build/sloan-api-blood",
         "fitness-api": "apps/fitness/api-blood/build/fitness-api-blood",
-        "calendar-sync-api": "apps/calendar-sync/api-blood/build/calendar-sync-api-blood"
+        "calendar-sync-api": "apps/calendar-sync/api-blood/build/calendar-sync-api-blood",
+        "radio-api": "apps/radio-station/api-blood/build/radio-api-blood"
     },
     "apiJars": {
-        "times-up-api": "apps/times-up/api/build/libs/times-up-api-0.1.0.jar",
-        "radio-api": "apps/radio-station/api/build/libs/radio-api-0.1.0.jar"
+        "times-up-api": "apps/times-up/api/build/libs/times-up-api-0.1.0.jar"
     },
     "apiRoutes": {
         "times-up-api": { "path": "/times-up/api/", "readTimeout": "120s" },

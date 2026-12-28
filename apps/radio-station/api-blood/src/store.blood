@@ -1,0 +1,94 @@
+// Data access for radio. All SQL uses bound parameters.
+namespace radio_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct StationRow {
+    pub id: str
+    pub name: str
+    pub format: str
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct TrackRow {
+    pub id: str
+    pub artist: str
+    pub title: str
+    pub duration_ms: i64
+    pub year: i64
+    pub genre: str
+    pub era: str
+    pub rotation: str
+    pub rank: i64
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct PlaylistRow {
+    pub id: str
+    pub station_id: str
+    pub station_name: str
+    pub seed: str
+    pub starts_at: str
+    pub duration_ms: i64
+    pub weights_json: str
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct EntryRow {
+    pub idx: i64
+    pub track_id: str
+    pub artist: str
+    pub title: str
+    pub starts_at: str
+    pub duration_ms: i64
+    pub rotation: str
+    pub era: str
+    pub rank: i64
+}
+
+pub fn list_stations() -> Vec<StationRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<StationRow>("SELECT id, name, format FROM stations ORDER BY name ASC", [])?
+}
+
+pub fn station_name(station_id: str) -> str needs { sql.Db } fails { sql.Error } {
+    let row = sql.query_opt<StationRow>("SELECT id, name, format FROM stations WHERE id = $1", [sql.text(station_id)])?
+    match row { .Some(s) => s.name, .None => station_id }
+}
+
+pub fn list_tracks() -> Vec<TrackRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<TrackRow>("SELECT id::text, artist, title, duration_ms::bigint, year::bigint, genre, era, rotation, rank::bigint FROM tracks ORDER BY rotation ASC, rank ASC", [])?
+}
+
+pub fn find_playlist(station_id: str, seed: str, starts_at_ms: i64, weights_json: str) -> Option<PlaylistRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<PlaylistRow>(
+        "SELECT p.id::text, p.station_id, s.name as station_name, p.seed, (EXTRACT(EPOCH FROM p.starts_at) * 1000)::bigint::text as starts_at, p.duration_ms::bigint, p.weights::text as weights_json FROM playlists p JOIN stations s ON s.id = p.station_id WHERE p.station_id = $1 AND p.seed = $2 AND p.starts_at = to_timestamp($3::double precision / 1000.0) AND p.weights::text = $4::text LIMIT 1",
+        [sql.text(station_id), sql.text(seed), sql.int(starts_at_ms), sql.text(weights_json)],
+    )?
+}
+
+pub fn get_playlist(id: str) -> Option<PlaylistRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<PlaylistRow>(
+        "SELECT p.id::text, p.station_id, s.name as station_name, p.seed, (EXTRACT(EPOCH FROM p.starts_at) * 1000)::bigint::text as starts_at, p.duration_ms::bigint, p.weights::text as weights_json FROM playlists p JOIN stations s ON s.id = p.station_id WHERE p.id = $1::uuid",
+        [sql.text(id)],
+    )?
+}
+
+pub fn get_entries(playlist_id: str) -> Vec<EntryRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<EntryRow>(
+        "SELECT e.idx::bigint, e.track_id::text, t.artist, t.title, (EXTRACT(EPOCH FROM e.starts_at) * 1000)::bigint::text as starts_at, e.duration_ms::bigint, t.rotation, t.era, t.rank::bigint FROM playlist_entries e JOIN tracks t ON t.id = e.track_id WHERE e.playlist_id = $1::uuid ORDER BY e.idx ASC",
+        [sql.text(playlist_id)],
+    )?
+}
+
+pub fn insert_playlist(station_id: str, seed: str, starts_at_ms: i64, duration_ms: i64, weights_json: str) -> str needs { sql.Db } fails { sql.Error } {
+    sql.scalar<str>(
+        "INSERT INTO playlists (id, station_id, seed, starts_at, duration_ms, weights) VALUES (gen_random_uuid(), $1, $2, to_timestamp($3::double precision / 1000.0), $4, $5::jsonb) RETURNING id::text",
+        [sql.text(station_id), sql.text(seed), sql.int(starts_at_ms), sql.int(duration_ms), sql.text(weights_json)],
+    )?
+}
+
+pub fn insert_entry(playlist_id: str, idx: i64, track_id: str, starts_at_ms: i64, duration_ms: i64) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO playlist_entries (playlist_id, idx, track_id, starts_at, duration_ms) VALUES ($1::uuid, $2, $3::uuid, to_timestamp($4::double precision / 1000.0), $5)",
+        [sql.text(playlist_id), sql.int(idx), sql.text(track_id), sql.int(starts_at_ms), sql.int(duration_ms)],
+    )?
+}
