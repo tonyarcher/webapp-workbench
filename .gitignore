@@ -77,3 +77,6 @@ times-up-tray.ps1
 # Local machine config (may carry secrets; never commit).
 local.properties
 deploy/hello/apps.json
+
+# Blood API build outputs
+apps/*/api-blood/build/
