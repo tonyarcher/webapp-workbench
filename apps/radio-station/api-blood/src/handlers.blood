@@ -91,14 +91,35 @@ fn station_json(id: str, name: str, format: str) -> str {
     "{\"id\":\"${blood_api_lib.json.json_escape(id)}\",\"name\":\"${blood_api_lib.json.json_escape(name)}\",\"format\":\"${blood_api_lib.json.json_escape(format)}\"}"
 }
 
-fn playlist_json(id: str, station_id: str, station_name: str, seed: str, starts_at: str, duration_ms: i64, weights_json: str) -> str {
-    "{\"id\":\"${blood_api_lib.json.json_escape(id)}\",\"stationId\":\"${blood_api_lib.json.json_escape(station_id)}\",\"stationName\":\"${blood_api_lib.json.json_escape(station_name)}\",\"seed\":\"${blood_api_lib.json.json_escape(seed)}\",\"startsAt\":${starts_at},\"durationMs\":${std.text.show(duration_ms)},\"weights\":${weights_json}}"
+struct PlaylistJsonArgs {
+    id: str
+    station_id: str
+    station_name: str
+    seed: str
+    starts_at: str
+    duration_ms: i64
+    weights_json: str
 }
 
-fn entry_json(idx: i64, track_id: str, artist: str, title: str, starts_at: str, duration_ms: i64, rotation: str, era: str, rank: i64) -> str {
-    "{\"idx\":${std.text.show(idx)},\"trackId\":\"${blood_api_lib.json.json_escape(track_id)}\",\"artist\":\"${blood_api_lib.json.json_escape(artist)}\",\"title\":\"${blood_api_lib.json.json_escape(title)}\",\"startsAt\":${starts_at},\"durationMs\":${std.text.show(duration_ms)},\"rotation\":\"${blood_api_lib.json.json_escape(rotation)}\",\"era\":\"${blood_api_lib.json.json_escape(era)}\",\"rank\":${std.text.show(rank)}}"
+struct EntryJsonArgs {
+    idx: i64
+    track_id: str
+    artist: str
+    title: str
+    starts_at: str
+    duration_ms: i64
+    rotation: str
+    era: str
+    rank: i64
 }
 
+fn playlist_json(p: PlaylistJsonArgs) -> str {
+    "{\"id\":\"${blood_api_lib.json.json_escape(p.id)}\",\"stationId\":\"${blood_api_lib.json.json_escape(p.station_id)}\",\"stationName\":\"${blood_api_lib.json.json_escape(p.station_name)}\",\"seed\":\"${blood_api_lib.json.json_escape(p.seed)}\",\"startsAt\":${p.starts_at},\"durationMs\":${std.text.show(p.duration_ms)},\"weights\":${p.weights_json}}"
+}
+
+fn entry_json(e: EntryJsonArgs) -> str {
+    "{\"idx\":${std.text.show(e.idx)},\"trackId\":\"${blood_api_lib.json.json_escape(e.track_id)}\",\"artist\":\"${blood_api_lib.json.json_escape(e.artist)}\",\"title\":\"${blood_api_lib.json.json_escape(e.title)}\",\"startsAt\":${e.starts_at},\"durationMs\":${std.text.show(e.duration_ms)},\"rotation\":\"${blood_api_lib.json.json_escape(e.rotation)}\",\"era\":\"${blood_api_lib.json.json_escape(e.era)}\",\"rank\":${std.text.show(e.rank)}}"
+}
 pub fn handle_stations(_req: view http.Request, _s: view Settings) -> http.Response needs { sql.Db } {
     let rows = try { store.list_stations()? } catch { _ => return err(503u16, "database offline") }
     let out = std.bytes.Bytes.new()
@@ -163,13 +184,13 @@ pub fn handle_playlist_create(mut req: http.Request, _s: view Settings) -> http.
 fn render_generated(p: store.PlaylistRow, entries: Vec<store.EntryRow>) -> str {
     let out = std.bytes.Bytes.new()
     out.push_str("{\"playlist\":")
-    out.push_str(playlist_json(p.id.clone(), p.station_id.clone(), p.station_name.clone(), p.seed.clone(), p.starts_at.clone(), p.duration_ms, p.weights_json.clone()))
+    out.push_str(playlist_json(PlaylistJsonArgs { id: p.id.clone(), station_id: p.station_id.clone(), station_name: p.station_name.clone(), seed: p.seed.clone(), starts_at: p.starts_at.clone(), duration_ms: p.duration_ms, weights_json: p.weights_json.clone() }))
     out.push_str(",\"entries\":[")
     let i = 0u64
     while i < entries.len() {
         if i > 0u64 { out.push_str(",") }
         let e = entries[i].clone()
-        out.push_str(entry_json(e.idx, e.track_id, e.artist, e.title, e.starts_at, e.duration_ms, e.rotation, e.era, e.rank))
+        out.push_str(entry_json(EntryJsonArgs { idx: e.idx, track_id: e.track_id, artist: e.artist, title: e.title, starts_at: e.starts_at, duration_ms: e.duration_ms, rotation: e.rotation, era: e.era, rank: e.rank }))
         i = i + 1u64
     }
     out.push_str("]}")
@@ -182,7 +203,7 @@ pub fn handle_playlist_get(_req: view http.Request, path: str, _s: view Settings
     let row = try { store.get_playlist(id)? } catch { _ => return err(503u16, "database offline") }
     match row {
         .None => err(404u16, "playlist not found"),
-        .Some(p) => json_response(200u16, playlist_json(p.id, p.station_id, p.station_name, p.seed, p.starts_at, p.duration_ms, p.weights_json))
+        .Some(p) => json_response(200u16, playlist_json(PlaylistJsonArgs { id: p.id, station_id: p.station_id, station_name: p.station_name, seed: p.seed, starts_at: p.starts_at, duration_ms: p.duration_ms, weights_json: p.weights_json }))
     }
 }
 
@@ -198,7 +219,7 @@ pub fn handle_playlist_entries(_req: view http.Request, path: str, _s: view Sett
     while i < entries.len() {
         if i > 0u64 { out.push_str(",") }
         let e = entries[i].clone()
-        out.push_str(entry_json(e.idx, e.track_id, e.artist, e.title, e.starts_at, e.duration_ms, e.rotation, e.era, e.rank))
+        out.push_str(entry_json(EntryJsonArgs { idx: e.idx, track_id: e.track_id, artist: e.artist, title: e.title, starts_at: e.starts_at, duration_ms: e.duration_ms, rotation: e.rotation, era: e.era, rank: e.rank }))
         i = i + 1u64
     }
     out.push_str("]")

@@ -1,0 +1,119 @@
+namespace fitness_api_blood
+
+struct Pt { t: i64, v: f64 }
+
+fn abs_f64(x: f64) -> f64 { if x < 0.0 { 0.0 - x } else { x } }
+
+fn floor_u64(x: f64) -> u64 {
+    let i = x.to_i64()
+    let fi = i.to_f64()
+    if fi > x { (i - 1i64).to_u64() } else { i.to_u64() }
+}
+
+fn lttb(move points: Vec<Pt>, limit: u64) -> Vec<Pt> {
+    if limit < 3u64 || points.len() <= limit { return points }
+    let out = Vec.new<Pt>()
+    out.push(Pt { t: points[0u64].t, v: points[0u64].v })
+    let bucket_size = (points.len() - 2u64).to_f64() / (limit - 2u64).to_f64()
+    let a = 0u64
+    let i = 0u64
+    while i < (limit - 2u64) {
+        let avg_start = floor_u64((i + 1u64).to_f64() * bucket_size) + 1u64
+        let avg_end_raw = floor_u64((i + 2u64).to_f64() * bucket_size) + 1u64
+        let avg_end = if avg_end_raw < points.len() { avg_end_raw } else { points.len() }
+
+        let avg_t_sum = 0.0
+        let avg_v_sum = 0.0
+        let avg_n = 0u64
+        let j = avg_start
+        while j < avg_end {
+            avg_t_sum = avg_t_sum + points[j].t.to_f64()
+            avg_v_sum = avg_v_sum + points[j].v
+            avg_n = avg_n + 1u64
+            j = j + 1u64
+        }
+        let avg_t = if avg_n == 0u64 { points[points.len() - 1u64].t.to_f64() } else { avg_t_sum / avg_n.to_f64() }
+        let avg_v = if avg_n == 0u64 { points[points.len() - 1u64].v } else { avg_v_sum / avg_n.to_f64() }
+
+        let range_start = floor_u64(i.to_f64() * bucket_size) + 1u64
+        let range_end_raw = floor_u64((i + 1u64).to_f64() * bucket_size) + 1u64
+        let range_end = if range_end_raw < points.len() { range_end_raw } else { points.len() }
+
+        let max_area = -1.0
+        let next_a = range_start
+        let k = range_start
+        while k < range_end {
+            let area = abs_f64((points[a].t.to_f64() - avg_t) * (points[k].v - points[a].v) - (points[a].t.to_f64() - points[k].t.to_f64()) * (avg_v - points[a].v))
+            if area > max_area {
+                max_area = area
+                next_a = k
+            }
+            k = k + 1u64
+        }
+        let picked = if next_a < points.len() { next_a } else { points.len() - 1u64 }
+        out.push(Pt { t: points[picked].t, v: points[picked].v })
+        a = picked
+        i = i + 1u64
+    }
+    out.push(Pt { t: points[points.len() - 1u64].t, v: points[points.len() - 1u64].v })
+    out
+}
+pub fn handle_series(req: view http.Request, _s: view Settings) -> http.Response needs { sql.Db } {
+    let q = query_string(req)
+    let metric_raw = query_param(q, "metric").trim()
+    if metric_raw.is_empty() { return err(400u16, "metric required") }
+    let parsed = parse_metric(metric_raw)
+    let metric = if parsed.is_empty() { metric_raw } else { parsed }
+    let from_ms = parse_i64_or(query_param(q, "from"), 0i64)
+    let to_ms = parse_i64_or(query_param(q, "to"), 4102444800000i64)
+    let rows = try { store.series_rows(store.LOCAL_USER_ID, metric, from_ms, to_ms, 5000i64)? } catch { _ => return err(503u16, "database offline") }
+    // rows come back DESC; build ASC points
+    let pts = Vec.new<Pt>()
+    let n = rows.len()
+    let i = 0u64
+    while i < n {
+        let idx = n - 1u64 - i
+        let r = rows[idx]
+        pts.push(Pt { t: r.t, v: r.value_si })
+        i = i + 1u64
+    }
+    let down = lttb(pts, 1500u64)
+
+    let points = std.bytes.Bytes.new()
+    points.push_str("[")
+    let pi = 0u64
+    while pi < down.len() {
+        if pi > 0u64 { points.push_str(",") }
+        let p = down[pi]
+        points.push_str("{\"t\":${std.text.show(p.t)},\"v\":${std.text.show(p.v)}}")
+        pi = pi + 1u64
+    }
+    points.push_str("]")
+
+    let origins = std.bytes.Bytes.new()
+    origins.push_str("[")
+    let origin_count = if n > 80u64 { 80u64 } else { n }
+    let j = 0u64
+    while j < origin_count {
+        let idx = origin_count - 1u64 - j
+        let r = rows[idx]
+        if j > 0u64 { origins.push_str(",") }
+        origins.push_str("{\"t\":${std.text.show(r.t)},\"valueSi\":${std.text.show(r.value_si)},\"originId\":\"${blood_api_lib.json.json_escape(r.origin_id)}\",\"source\":\"${blood_api_lib.json.json_escape(r.source)}\"}")
+        j = j + 1u64
+    }
+    origins.push_str("]")
+
+    let body = "{\"metric\":\"${blood_api_lib.json.json_escape(metric)}\",\"points\":${std.bytes.to_str(points.view_of()) ?? "[]"},\"n\":${std.text.show(n)},\"origins\":${std.bytes.to_str(origins.view_of()) ?? "[]"}}"
+    json_response(200u16, body)
+}
+
+struct ProfileJsonArgs {
+    sex: Option<str>
+    birth_year: Option<i32>
+    height_m: Option<f64>
+    display_unit: str
+    squat: Option<f64>
+    bench: Option<f64>
+    deadlift: Option<f64>
+    press: Option<f64>
+}

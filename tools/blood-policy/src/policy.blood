@@ -1,6 +1,7 @@
 // Blood policy checker ("detekt/biome" for Blood packages).
 // Config file (default blood-policy.json at repo root):
-//   { "max_file_lines": 300, "max_fn_lines": 30, "max_fn_branches": 15, "max_fn_args": 6 }
+//   { "max_file_lines": 500, "max_fn_lines": 30, "max_fn_branches": 10,
+//     "max_fn_args": 5, "max_files_per_dir": 10 }
 // Args: <root-dir> [config-path]
 namespace blood_policy
 
@@ -9,6 +10,7 @@ struct Limits {
     max_fn_lines: u64
     max_fn_branches: u64
     max_fn_args: u64
+    max_files_per_dir: u64
 }
 
 struct Finding {
@@ -18,7 +20,7 @@ struct Finding {
 }
 
 fn default_limits() -> Limits {
-    Limits { max_file_lines: 300u64, max_fn_lines: 30u64, max_fn_branches: 15u64, max_fn_args: 6u64 }
+    Limits { max_file_lines: 500u64, max_fn_lines: 30u64, max_fn_branches: 10u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
 }
 
 fn parse_limit(cfg: str, key: str, fallback: u64) -> u64 {
@@ -49,6 +51,7 @@ fn load_limits(path: str) -> Limits needs { std.sys.Fs } fails { std.sys.IoError
         max_fn_lines: parse_limit(cfg, "max_fn_lines", d.max_fn_lines),
         max_fn_branches: parse_limit(cfg, "max_fn_branches", d.max_fn_branches),
         max_fn_args: parse_limit(cfg, "max_fn_args", d.max_fn_args),
+        max_files_per_dir: parse_limit(cfg, "max_files_per_dir", d.max_files_per_dir),
     }
 }
 
@@ -94,12 +97,6 @@ fn count_commas(line: str) -> u64 {
     let tail4 = tail3[(next3 + 1u64)..tail3.len()].clone()
     let next4 = try { tail4.find(",")? } catch { std.NotFound { .. } => return n }
     n = 5u64
-    let tail5 = tail4[(next4 + 1u64)..tail4.len()].clone()
-    let next5 = try { tail5.find(",")? } catch { std.NotFound { .. } => return n }
-    n = 6u64
-    let tail6 = tail5[(next5 + 1u64)..tail5.len()].clone()
-    let next6 = try { tail6.find(",")? } catch { std.NotFound { .. } => return n }
-    n = 7u64
     n
 }
 
@@ -156,7 +153,9 @@ fn scan_file(path: str, limits: view Limits, mut findings: Vec<Finding>) -> () n
         if code.contains("eprintln") && (code.contains("TYPESAFE_API_KEY") || code.contains("client_secret") || code.contains("access_token") || code.contains("refresh_token") || code.contains("PASSWORD")) {
             push_finding(mut findings, path, line_no, "secret_log")
         }
-        if fn_start == 0u64 && code.starts_with("fn ") && code.contains("{") {
+        let opens_fn = code.starts_with("fn ") && code.contains("{")
+        let closes_on_same_line = code.ends_with("}") && !code.ends_with("=> }")
+        if fn_start == 0u64 && opens_fn && !closes_on_same_line {
             fn_start = line_no
             fn_branches = count_branches(code)
             if fn_args(code) > limits.max_fn_args {
@@ -184,6 +183,19 @@ fn emit(msg: str) -> () needs { std.os.Libc } fails { std.os.Errno } {
     std.os.eprint(msg)?
 }
 
+fn emit_json(path: str, line: u64, rule: str) -> () needs { std.os.Libc } fails { std.os.Errno } {
+    let b = std.bytes.Bytes.new()
+    b.push_str("{\"path\":\"")
+    b.push_str(path)
+    b.push_str("\",\"line\":")
+    b.push_str(std.text.show(line))
+    b.push_str(",\"rule\":\"")
+    b.push_str(rule)
+    b.push_str("\"}\n")
+    let msg = std.bytes.to_str(b.view_of()) ?? ""
+    emit(msg)?
+}
+
 pub fn main() fails { std.sys.IoError, std.os.Errno, std.Malformed } {
     provide { std.sys.Host, std.os.Libc } {
         let args = std.os.args()
@@ -198,6 +210,7 @@ pub fn main() fails { std.sys.IoError, std.os.Errno, std.Malformed } {
             scan_file(files[i], limits, mut findings)?
             i = i + 1u64
         }
+        check_all_dirs(root, limits.max_files_per_dir, files, mut findings)
         if findings.is_empty() {
             emit("blood policy: ok")?
         } else {
@@ -205,15 +218,41 @@ pub fn main() fails { std.sys.IoError, std.os.Errno, std.Malformed } {
             let j = 0u64
             while j < findings.len() {
                 let f = findings[j]
-                emit(f.path)?
-                emit(":")?
-                emit(std.text.show(f.line))?
-                emit(": ")?
-                emit(f.rule)?
-                emit("\n")?
+                emit_json(f.path, f.line, f.rule)?
                 j = j + 1u64
             }
             fail std.Malformed { at: findings.len() }
         }
     }
+}
+
+fn check_all_dirs(root: str, limit: u64, files: view Vec<str>, mut findings: Vec<Finding>) -> () {
+    let dirs = Vec.new<str>()
+    let i = 0u64
+    while i < files.len() {
+        let path = std.path.parent(files[i]) ?? root
+        if !contains_str(dirs, path) { dirs.push(path) }
+        i = i + 1u64
+    }
+    let d = 0u64
+    while d < dirs.len() {
+        let dir = dirs[d]
+        let count = 0u64
+        let j = 0u64
+        while j < files.len() {
+            let pd = try { std.path.parent(files[j])? } catch { std.NotFound { .. } => "" }
+            if pd == dir { count = count + 1u64 }
+            j = j + 1u64
+        }
+        if limit > 0u64 && count > limit {
+            findings.push(Finding { path: dir.clone(), line: 0u64, rule: "max_files_per_dir" })
+        }
+        d = d + 1u64
+    }
+}
+
+fn contains_str(items: view Vec<str>, needle: str) -> bool {
+    let i = 0u64
+    while i < items.len() { if items[i] == needle { return true }; i = i + 1u64 }
+    false
 }

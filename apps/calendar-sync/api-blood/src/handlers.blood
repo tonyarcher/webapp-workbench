@@ -83,8 +83,16 @@ fn proxy_fetch(s: view Settings, url: str, method: str, bearer: str, body: str) 
     }
 }
 
-fn trakt_call(s: view Settings, path: str, method: str, client_id: str, token: str, body: str) -> ProxyResp needs { std.sys.Net, std.sys.Dns } {
-    let payload = "{\"path\":\"${blood_api_lib.json.json_escape(path)}\",\"method\":\"${blood_api_lib.json.json_escape(method)}\",\"clientId\":\"${blood_api_lib.json.json_escape(client_id)}\",\"token\":\"${blood_api_lib.json.json_escape(token)}\",\"body\":\"${blood_api_lib.json.json_escape(body)}\"}"
+struct TraktReq {
+    path: str
+    method: str
+    client_id: str
+    token: str
+    body: str
+}
+
+fn trakt_call(s: view Settings, req: TraktReq) -> ProxyResp needs { std.sys.Net, std.sys.Dns } {
+    let payload = "{\"path\":\"${blood_api_lib.json.json_escape(req.path)}\",\"method\":\"${blood_api_lib.json.json_escape(req.method)}\",\"clientId\":\"${blood_api_lib.json.json_escape(req.client_id)}\",\"token\":\"${blood_api_lib.json.json_escape(req.token)}\",\"body\":\"${blood_api_lib.json.json_escape(req.body)}\"}"
     let resp = blood_api_lib.plain_http.http_post_json_plain(s.proxy_base_url, "/trakt", "", payload)
     match resp {
         .None => ProxyResp { status: 502i64, body: "", ok: false },
@@ -95,13 +103,12 @@ fn trakt_call(s: view Settings, path: str, method: str, client_id: str, token: s
         }
     }
 }
-
 fn trakt_get(s: view Settings, path: str, client_id: str, token: str) -> ProxyResp needs { std.sys.Net, std.sys.Dns } {
-    trakt_call(s, path, "GET", client_id, token, "")
+    trakt_call(s, TraktReq { path: path.clone(), method: "GET", client_id: client_id.clone(), token: token.clone(), body: "" })
 }
 
 fn trakt_post(s: view Settings, path: str, client_id: str, token: str, body: str) -> ProxyResp needs { std.sys.Net, std.sys.Dns } {
-    trakt_call(s, path, "POST", client_id, token, body)
+    trakt_call(s, TraktReq { path: path.clone(), method: "POST", client_id: client_id.clone(), token: token.clone(), body: body.clone() })
 }
 
 pub fn handle_trakt_cred_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {

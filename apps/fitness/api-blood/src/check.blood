@@ -1,0 +1,210 @@
+namespace fitness_api_blood
+
+fn avg_for_metric(rollups: view Vec<store.RollupRow>, metric: str) -> Option<f64> {
+    let found = false
+    let sum = 0.0
+    let count = 0i64
+    let i = 0u64
+    while i < rollups.len() {
+        if rollups[i].metric == metric {
+            match rollups[i].avg_si {
+                .Some(v) => { sum = sum + v; count = count + 1i64; found = true }
+                .None => ()
+            }
+        }
+        i = i + 1u64
+    }
+    if !found || count == 0i64 { .None } else { .Some(sum / count.to_f64()) }
+}
+
+fn latest_for_metric(latest: view Vec<store.LatestRow>, metric: str) -> Option<f64> {
+    let i = 0u64
+    while i < latest.len() {
+        if latest[i].metric == metric { return .Some(latest[i].value_si) }
+        i = i + 1u64
+    }
+    .None
+}
+
+fn history_for_metric(stats: view Vec<store.MetricStatsRow>, metric: str) -> i64 {
+    let i = 0u64
+    while i < stats.len() {
+        if stats[i].metric == metric { return stats[i].n }
+        i = i + 1u64
+    }
+    0i64
+}
+
+fn build_check_payload(model: str, candidates: view Vec<CheckCandidate>) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"model\":\"${blood_api_lib.json.json_escape(model)}\",\"state\":{\"candidates\":[")
+    let i = 0u64
+    while i < candidates.len() {
+        if i > 0u64 { out.push_str(",") }
+        let c = candidates[i]
+        let latest = match c.latest_si { .Some(v) => std.text.show(v), .None => "null" }
+        let avg = match c.avg_si { .Some(v) => std.text.show(v), .None => "null" }
+        out.push_str("{\"id\":\"${blood_api_lib.json.json_escape(c.id)}\",\"metric\":\"${blood_api_lib.json.json_escape(c.metric)}\",\"value\":${std.text.show(c.value_si)},\"latest\":${latest},\"average\":${avg},\"history\":${std.text.show(c.history_n)}}")
+        i = i + 1u64
+    }
+    out.push_str("]},\"questions\":{")
+    let j = 0u64
+    while j < candidates.len() {
+        if j > 0u64 { out.push_str(",") }
+        let id = candidates[j].id
+        out.push_str("\"${blood_api_lib.json.json_escape(id)}_plausible\":{\"type\":\"score\",\"instructions\":\"How plausible is `candidates[${std.text.show(j)}].value` for this metric given its history?\",\"criteria\":[\"Implausible, likely a parse or unit error\",\"Unusual but possible\",\"Fits history\"]}")
+        out.push_str(",")
+        out.push_str("\"${blood_api_lib.json.json_escape(id)}_review\":{\"type\":\"noul\",\"instructions\":\"Does `candidates[${std.text.show(j)}].value` need human review before import?\"}")
+        j = j + 1u64
+    }
+    out.push_str("}}")
+    std.bytes.to_str(out.view_of()) ?? "{}"
+}
+
+fn json_score_field(body: str, key: str, field: str) -> f64 {
+    // Find key object then field within a small window.
+    let needle = "\"${key}\":"
+    let at = try { body.find(needle)? } catch { std.NotFound { .. } => return -1.0 }
+    let rest = body[(at + needle.len())..body.len()].clone()
+    // bound to next top-level-ish key by looking for "s" or end; simple: search within 200 chars
+    let window_end = if rest.len() > 300u64 { 300u64 } else { rest.len() }
+    let window = rest[0u64..window_end].clone()
+    let fneedle = "\"${field}\":"
+    let fat = try { window.find(fneedle)? } catch { std.NotFound { .. } => return -1.0 }
+    let after = window[(fat + fneedle.len())..window.len()].trim()
+    let b: [u8] = after
+    let end = 0u64
+    while end < b.len() {
+        let c = b[end]
+        let ok = (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8
+        if !ok { break }
+        end = end + 1u64
+    }
+    if end == 0u64 { return -1.0 }
+    try { std.num.parse_f64(after[0u64..end])? } catch { _ => -1.0 }
+}
+
+fn verdict_json(id: str, valid: bool, flagged: bool, method: str) -> str {
+    let v = if valid { "true" } else { "false" }
+    let f = if flagged { "true" } else { "false" }
+    "{\"id\":\"${blood_api_lib.json.json_escape(id)}\",\"valid\":${v},\"flagged\":${f},\"method\":\"${blood_api_lib.json.json_escape(method)}\"}"
+}
+
+pub fn handle_check(mut req: http.Request, s: view Settings) -> http.Response needs { sql.Db, std.sys.Clock, std.sys.Net, std.sys.Dns } {
+    let raw = body_string(req)
+    if !raw.contains("\"samples\"") || raw.contains("\"samples\":null") || raw.contains("\"samples\": null") {
+        return err(400u16, "missing samples")
+    }
+    let arr = blood_api_lib.json.json_array_field(raw, "samples")
+    let items = blood_api_lib.json.json_objects(arr)
+    if items.len() > 20u64 {
+        return err(400u16, "too many samples")
+    }
+
+    // Build valid/invalid candidates.
+    let candidates = Vec.new<CheckCandidate>()
+    let invalid_ids = Vec.new<str>()
+    let latest_rows = try { store.latest(store.LOCAL_USER_ID)? } catch { _ => return err(503u16, "database offline") }
+    let rollup_rows = try { store.rollups(store.LOCAL_USER_ID)? } catch { _ => return err(503u16, "database offline") }
+    let stat_rows = try { store.stats(store.LOCAL_USER_ID)? } catch { _ => return err(503u16, "database offline") }
+
+    let i = 0u64
+    while i < items.len() {
+        let obj = items[i]
+        let id = "s${std.text.show(i)}"
+        let metric_raw = json_string_or_empty(obj, "metric")
+        let metric = parse_metric(metric_raw)
+        let has_v = json_number_present(obj, "valueSi")
+        let has_t = json_number_present(obj, "t")
+        let v = json_f64_or(obj, "valueSi", 0.0)
+        let t = json_f64_or(obj, "t", 0.0)
+        let valid = !metric.is_empty() && has_v && v.is_finite() && has_t && t.is_finite()
+        if valid {
+            candidates.push(CheckCandidate {
+                id: id,
+                metric: metric.clone(),
+                value_si: v,
+                latest_si: latest_for_metric(latest_rows, metric.clone()),
+                avg_si: avg_for_metric(rollup_rows, metric.clone()),
+                history_n: history_for_metric(stat_rows, metric),
+            })
+        } else {
+            invalid_ids.push(id)
+        }
+        i = i + 1u64
+    }
+
+    let ai_enabled = s.ai_provider == "decision" && !s.typesafe_api_key.is_empty() && s.typesafe_base_url.starts_with("http://")
+    if !ai_enabled || candidates.is_empty() {
+        return json_response(200u16, render_check_verdicts(candidates, invalid_ids, "", "code"))
+    }
+
+    // Quota (DB errors surface as 503; only false means over budget)
+    try { store.insert_quota_if_missing(store.LOCAL_USER_ID)? } catch { _ => return err(503u16, "database offline") }
+    try { store.reset_quota_windows(store.LOCAL_USER_ID)? } catch { _ => return err(503u16, "database offline") }
+    let consumed = try { store.consume_quota(store.LOCAL_USER_ID, s.ai_hourly_limit, s.ai_daily_limit)? } catch { _ => return err(503u16, "database offline") }
+    if !consumed { return err(429u16, "AI budget used") }
+
+    let payload = build_check_payload(s.typesafe_model, candidates)
+    let resp = blood_api_lib.plain_http.http_post_json_plain(s.typesafe_base_url, "/v1/systemone", s.typesafe_api_key, payload)
+    let body = match resp { .Some(v) => v, .None => return json_response(200u16, render_check_verdicts(candidates, invalid_ids, "", "code")) }
+    json_response(200u16, render_check_verdicts(candidates, invalid_ids, body, "model"))
+}
+
+fn render_check_verdicts(candidates: Vec<CheckCandidate>, invalid_ids: Vec<str>, answers_body: str, method: str) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"checks\":[")
+    let first = true
+    // invalid first? Kotlin preserves original ordering by building invalid by indices and merging. Easier to emit by id order s0..sN.
+    // We'll emit by scanning indices up to candidates+invalid count.
+    let total = candidates.len() + invalid_ids.len()
+    let idx = 0u64
+    while idx < total {
+        let id = "s${std.text.show(idx)}"
+        let is_invalid = contains_str(invalid_ids, id.clone())
+        if is_invalid {
+            if !first { out.push_str(",") }
+            out.push_str(verdict_json(id, false, false, "code"))
+            first = false
+            idx = idx + 1u64
+            continue
+        }
+        let cand = find_candidate(candidates, id.clone())
+        match cand {
+            .Some(c) => {
+                let flagged = if method == "model" && !answers_body.is_empty() {
+                    let p = json_score_field(answers_body, "${c.id}_plausible", "score")
+                    let r = json_score_field(answers_body, "${c.id}_review", "noul")
+                    if p < 0.0 || r < 0.0 { false } else { r >= 0.5 || (p / 2.0) <= 0.35 }
+                } else { false }
+                let m = if method == "model" && !answers_body.is_empty() {
+                    let p = json_score_field(answers_body, "${c.id}_plausible", "score")
+                    let r = json_score_field(answers_body, "${c.id}_review", "noul")
+                    if p < 0.0 || r < 0.0 { "code" } else { "model" }
+                } else { "code" }
+                if !first { out.push_str(",") }
+                out.push_str(verdict_json(id, true, flagged, m))
+                first = false
+            }
+            .None => ()
+        }
+        idx = idx + 1u64
+    }
+    out.push_str("]}")
+    std.bytes.to_str(out.view_of()) ?? "{\"checks\":[]}"
+}
+
+fn contains_str(items: view Vec<str>, needle: str) -> bool {
+    let i = 0u64
+    while i < items.len() { if items[i] == needle { return true }; i = i + 1u64 }
+    false
+}
+
+fn find_candidate(items: view Vec<CheckCandidate>, id: str) -> Option<CheckCandidate> {
+    let i = 0u64
+    while i < items.len() {
+        if items[i].id == id { return .Some(CheckCandidate { id: items[i].id.clone(), metric: items[i].metric.clone(), value_si: items[i].value_si, latest_si: items[i].latest_si, avg_si: items[i].avg_si, history_n: items[i].history_n }) }
+        i = i + 1u64
+    }
+    .None
+}

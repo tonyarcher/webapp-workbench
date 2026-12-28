@@ -38,21 +38,7 @@ layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio,
         b.add(.Get, "/orders", R_ORDERS_GET)?
         b.add(.Post, "/orders", R_ORDERS_POST)?
         b.add(.Post, "/orders/{id}/cancel", R_ORDER_CANCEL)?
-        b.add(.Post, "/orders/parse", R_PARSE)?
-        b.add(.Options, "/config", 100u32)?
-        b.add(.Options, "/quote", 101u32)?
-        b.add(.Options, "/bars", 102u32)?
-        b.add(.Options, "/search", 103u32)?
-        b.add(.Options, "/holdings", 104u32)?
-        b.add(.Options, "/cash", 105u32)?
-        b.add(.Options, "/portfolio", 106u32)?
-        b.add(.Options, "/trades", 107u32)?
-        b.add(.Options, "/orders", 108u32)?
-        b.add(.Options, "/orders/{id}/cancel", 109u32)?
-        b.add(.Options, "/orders/parse", 110u32)?
-        b.add(.Options, "/healthz", 111u32)?
-        b.add(.Options, "/readyz", 112u32)?
-        b.add(.Options, "/", 113u32)?
+        add_extra_routes(mut b)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
@@ -106,4 +92,22 @@ fn route(settings: Settings, mut req: http.Request, _path: str) -> http.Response
         R_PARSE => handle_parse(req, settings),
         _ => blood_api_lib.json.err_status(404u16, "not found")
     }
+}
+
+fn add_extra_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Post, "/orders/parse", R_PARSE)?
+        b.add(.Options, "/config", 100u32)?
+        b.add(.Options, "/quote", 101u32)?
+        b.add(.Options, "/bars", 102u32)?
+        b.add(.Options, "/search", 103u32)?
+        b.add(.Options, "/holdings", 104u32)?
+        b.add(.Options, "/cash", 105u32)?
+        b.add(.Options, "/portfolio", 106u32)?
+        b.add(.Options, "/trades", 107u32)?
+        b.add(.Options, "/orders", 108u32)?
+        b.add(.Options, "/orders/{id}/cancel", 109u32)?
+        b.add(.Options, "/orders/parse", 110u32)?
+        b.add(.Options, "/healthz", 111u32)?
+        b.add(.Options, "/readyz", 112u32)?
+        b.add(.Options, "/", 113u32)?
 }

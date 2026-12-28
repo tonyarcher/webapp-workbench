@@ -37,6 +37,26 @@ pub fn err_status(status: u16, message: str) -> http.Response {
     json_response(status, error_json(message))
 }
 
+fn push_unicode(mut out: std.bytes.Bytes, b: [u8], i: u64) -> u64 {
+    let h0 = hex_val(b[i + 2u64])
+    let h1 = hex_val(b[i + 3u64])
+    let h2 = hex_val(b[i + 4u64])
+    let h3 = hex_val(b[i + 5u64])
+    if h0 < 0i64 || h1 < 0i64 || h2 < 0i64 || h3 < 0i64 { return 0u64 }
+    let cp = h0 * 4096i64 + h1 * 256i64 + h2 * 16i64 + h3
+    if cp <= 127i64 {
+        out.push_byte(cp.to_u64().to_u8())
+    } else if cp <= 2047i64 {
+        out.push_byte((192i64 + cp / 64i64).to_u64().to_u8())
+        out.push_byte((128i64 + cp % 64i64).to_u64().to_u8())
+    } else {
+        out.push_byte((224i64 + cp / 4096i64).to_u64().to_u8())
+        out.push_byte((128i64 + (cp / 64i64) % 64i64).to_u64().to_u8())
+        out.push_byte((128i64 + cp % 64i64).to_u64().to_u8())
+    }
+    6u64
+}
+
 fn json_unescape_string(rest: str) -> str {
     let b: [u8] = rest
     let out = std.bytes.Bytes.new()
@@ -46,27 +66,28 @@ fn json_unescape_string(rest: str) -> str {
         if c == 34u8 { break }
         if c == 92u8 && i + 1u64 < b.len() {
             let n = b[i + 1u64]
-            if n == 34u8 { out.push_byte(34u8); i = i + 2u64; continue }
-            if n == 92u8 { out.push_byte(92u8); i = i + 2u64; continue }
-            if n == 110u8 { out.push_byte(10u8); i = i + 2u64; continue }
-            if n == 114u8 { out.push_byte(13u8); i = i + 2u64; continue }
-            if n == 116u8 { out.push_byte(9u8); i = i + 2u64; continue }
             if n == 117u8 && i + 5u64 < b.len() {
-                let h0 = hex_val(b[i + 2u64]); let h1 = hex_val(b[i + 3u64]); let h2 = hex_val(b[i + 4u64]); let h3 = hex_val(b[i + 5u64])
-                if h0 >= 0i64 && h1 >= 0i64 && h2 >= 0i64 && h3 >= 0i64 {
-                    let cp = h0 * 4096i64 + h1 * 256i64 + h2 * 16i64 + h3
-                    if cp <= 127i64 { out.push_byte(cp.to_u64().to_u8()) }
-                    else if cp <= 2047i64 { out.push_byte((192i64 + cp / 64i64).to_u64().to_u8()); out.push_byte((128i64 + cp % 64i64).to_u64().to_u8()) }
-                    else { out.push_byte((224i64 + cp / 4096i64).to_u64().to_u8()); out.push_byte((128i64 + (cp / 64i64) % 64i64).to_u64().to_u8()); out.push_byte((128i64 + cp % 64i64).to_u64().to_u8()) }
-                    i = i + 6u64
-                    continue
-                }
+                let step = push_unicode(mut out, b, i)
+                if step > 0u64 { i = i + step; continue }
             }
-            out.push_byte(n); i = i + 2u64; continue
+            let decoded = simple_escape(n)
+            out.push_byte(decoded)
+            i = i + 2u64
+            continue
         }
-        out.push_byte(c); i = i + 1u64
+        out.push_byte(c)
+        i = i + 1u64
     }
     std.bytes.to_str(out.view_of()) ?? ""
+}
+
+fn simple_escape(n: u8) -> u8 {
+    if n == 34u8 { 34u8 }
+    else if n == 92u8 { 92u8 }
+    else if n == 110u8 { 10u8 }
+    else if n == 114u8 { 13u8 }
+    else if n == 116u8 { 9u8 }
+    else { n }
 }
 
 fn hex_val(c: u8) -> i64 {

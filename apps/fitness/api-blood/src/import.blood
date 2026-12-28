@@ -1,0 +1,127 @@
+namespace fitness_api_blood
+
+pub fn handle_import(mut req: http.Request, _s: view Settings) -> http.Response needs { sql.Db } {
+    let raw = body_string(req)
+    let source_raw = json_string_or_empty(raw, "source")
+    let source = if source_raw.is_empty() { "import" } else { source_raw }
+    let arr = blood_api_lib.json.json_array_field(raw, "samples")
+    let items = blood_api_lib.json.json_objects(arr)
+    if items.len() > 2000u64 {
+        return err(400u16, "at most 2000 samples per request")
+    }
+    let stored = 0i64
+    let error_count = 0i64
+    let errors: Vec<str> = Vec.new()
+    let seen_metrics: Vec<str> = Vec.new()
+    let i = 0u64
+    while i < items.len() {
+        let obj = items[i]
+        let metric_raw = json_string_or_empty(obj, "metric")
+        let metric = parse_metric(metric_raw)
+        let origin_id = json_string_or_empty(obj, "originId")
+        let has_t = json_number_present(obj, "t")
+        let has_v = json_number_present(obj, "valueSi")
+        if metric.is_empty() || origin_id.is_empty() || !has_t || !has_v {
+            error_count += 1i64
+            if errors.len() < 20u64 { errors.push("invalid sample") }
+            i += 1u64
+            continue
+        }
+        let t = json_f64_or(obj, "t", 0.0)
+        let v = json_f64_or(obj, "valueSi", 0.0)
+        if !t.is_finite() || !v.is_finite() {
+            error_count += 1i64
+            if errors.len() < 20u64 { errors.push("invalid sample") }
+            i += 1u64
+            continue
+        }
+        let src = json_string_or_empty(obj, "source")
+        let ssrc = if src.is_empty() { source.clone() } else { src }
+        let _ = try { store.upsert_sample(store.LOCAL_USER_ID, metric.clone(), t.to_i64(), v, ssrc, origin_id)? } catch { _ => {
+            error_count += 1i64
+            if errors.len() < 20u64 { errors.push("db error") }
+            i += 1u64
+            continue
+        } }
+        stored += 1i64
+        // track metric for rollup rebuild
+        let seen = false
+        let m = 0u64
+        while m < seen_metrics.len() {
+            if seen_metrics[m] == metric { seen = true; break }
+            m += 1u64
+        }
+        if !seen { seen_metrics.push(metric.clone()) }
+        i += 1u64
+    }
+    // rebuild rollups per metric
+    let mi = 0u64
+    while mi < seen_metrics.len() {
+        let _ = try { store.rebuild_rollups(store.LOCAL_USER_ID, seen_metrics[mi].clone())? } catch { _ => () }
+        mi += 1u64
+    }
+    // record import
+    let errors_json = errors_to_json(errors)
+    let import_id = try { store.insert_import(store.LOCAL_USER_ID, source, stored, error_count, errors_json)? } catch { _ => "" }
+    if import_id.is_empty() {
+        json_response(200u16, "{\"stored\":${std.text.show(stored)},\"skipped\":${std.text.show(error_count)},\"errors\":${errors_json}}")
+    } else {
+        let _ = try { store.finish_import(import_id.clone())? } catch { _ => () }
+        json_response(200u16, "{\"importId\":\"${blood_api_lib.json.json_escape(import_id)}\",\"stored\":${std.text.show(stored)},\"skipped\":${std.text.show(error_count)},\"errors\":${errors_json}}")
+    }
+}
+
+fn errors_to_json(errors: Vec<str>) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("[")
+    let i = 0u64
+    while i < errors.len() {
+        if i > 0u64 { out.push_str(",") }
+        out.push_str("\"${blood_api_lib.json.json_escape(errors[i])}\"")
+        i += 1u64
+    }
+    out.push_str("]")
+    std.bytes.to_str(out.view_of()) ?? "[]"
+}
+
+pub fn handle_samples_patch(mut req: http.Request, _s: view Settings) -> http.Response needs { sql.Db } {
+    let raw = body_string(req)
+    let metric_raw = json_string_or_empty(raw, "metric")
+    let metric = parse_metric(metric_raw)
+    let origin_id = json_string_or_empty(raw, "originId")
+    if metric.is_empty() || origin_id.is_empty() {
+        return err(400u16, "metric and originId required")
+    }
+    let row = try { store.find_by_origin(store.LOCAL_USER_ID, metric.clone(), origin_id.clone())? } catch { _ => return err(503u16, "database offline") }
+    let r = match row { .Some(v) => v, .None => return err(404u16, "sample not found") }
+    let has_value = json_number_present(raw, "valueSi")
+    let hidden = blood_api_lib.json.json_bool_field(raw, "hidden")
+    let note = json_string_or_null(raw, "note")
+    if has_value {
+        let value_si = json_f64_or(raw, "valueSi", 0.0)
+        if !value_si.is_finite() { return err(400u16, "valueSi must be finite") }
+        if r.source == "override" {
+            let _ = try { store.update_override(store.LOCAL_USER_ID, metric.clone(), origin_id.clone(), value_si, note)? } catch { _ => return err(503u16, "database offline") }
+        } else {
+            let _ = try { store.hide_by_origin(store.LOCAL_USER_ID, metric.clone(), origin_id.clone())? } catch { _ => return err(503u16, "database offline") }
+            let _ = try { store.insert_override(store.LOCAL_USER_ID, metric.clone(), r.t, value_si, "override:${origin_id}", note)? } catch { _ => return err(503u16, "database offline") }
+        }
+        let _ = try { store.rebuild_rollups(store.LOCAL_USER_ID, metric)? } catch { _ => () }
+        return json_response(200u16, "{\"ok\":true,\"overridden\":true}")
+    }
+    if hidden {
+        let _ = try { store.hide_sample(store.LOCAL_USER_ID, metric.clone(), origin_id, note)? } catch { _ => return err(503u16, "database offline") }
+        let _ = try { store.rebuild_rollups(store.LOCAL_USER_ID, metric)? } catch { _ => () }
+        return json_response(200u16, "{\"ok\":true,\"hidden\":true}")
+    }
+    err(400u16, "valueSi or hidden required")
+}
+
+struct CheckCandidate {
+    id: str
+    metric: str
+    value_si: f64
+    latest_si: Option<f64>
+    avg_si: Option<f64>
+    history_n: i64
+}

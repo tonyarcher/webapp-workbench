@@ -59,21 +59,7 @@ layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio,
         b.add(.Get, "/internal/stats", R_STATS)?
         b.add(.Get, "/internal/users/{userId}/interest-context", R_INTERNAL_CONTEXT_GET)?
         b.add(.Put, "/internal/users/{userId}/interest-context", R_INTERNAL_CONTEXT_PUT)?
-        b.add(.Delete, "/internal/users/{userId}/interest-context", R_INTERNAL_CONTEXT_DEL)?
-        b.add(.Put, "/internal/users/{userId}/interest-feedback", R_INTERNAL_FEEDBACK)?
-        b.add(.Options, "/capabilities", 100u32)?
-        b.add(.Options, "/feeds", 101u32)?
-        b.add(.Options, "/feeds/{id}", 102u32)?
-        b.add(.Options, "/articles", 103u32)?
-        b.add(.Options, "/articles/recent", 104u32)?
-        b.add(.Options, "/articles/picks", 105u32)?
-        b.add(.Options, "/articles/{id}", 106u32)?
-        b.add(.Options, "/interests/aggregated", 107u32)?
-        b.add(.Options, "/users/me/interest-context", 108u32)?
-        b.add(.Options, "/internal/import", 109u32)?
-        b.add(.Options, "/internal/stats", 110u32)?
-        b.add(.Options, "/internal/users/{userId}/interest-context", 111u32)?
-        b.add(.Options, "/internal/users/{userId}/interest-feedback", 112u32)?
+        add_extra_routes(mut b)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
@@ -300,3 +286,20 @@ fn route(settings: Settings, mut req: http.Request, path: str) -> http.Response
     }
 }
 
+fn add_extra_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Delete, "/internal/users/{userId}/interest-context", R_INTERNAL_CONTEXT_DEL)?
+        b.add(.Put, "/internal/users/{userId}/interest-feedback", R_INTERNAL_FEEDBACK)?
+        b.add(.Options, "/capabilities", 100u32)?
+        b.add(.Options, "/feeds", 101u32)?
+        b.add(.Options, "/feeds/{id}", 102u32)?
+        b.add(.Options, "/articles", 103u32)?
+        b.add(.Options, "/articles/recent", 104u32)?
+        b.add(.Options, "/articles/picks", 105u32)?
+        b.add(.Options, "/articles/{id}", 106u32)?
+        b.add(.Options, "/interests/aggregated", 107u32)?
+        b.add(.Options, "/users/me/interest-context", 108u32)?
+        b.add(.Options, "/internal/import", 109u32)?
+        b.add(.Options, "/internal/stats", 110u32)?
+        b.add(.Options, "/internal/users/{userId}/interest-context", 111u32)?
+        b.add(.Options, "/internal/users/{userId}/interest-feedback", 112u32)?
+}

@@ -19,53 +19,8 @@ layer Api.App: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.sys
         b.add(.Get, "/.well-known/openid-configuration", web.R_DISCOVERY)?
         b.add(.Get, "/oauth/userinfo", web.R_USERINFO)?
         b.add(.Get, "/me/access", web.R_ME_ACCESS)?
-        b.add(.Post, "/me/meta", web.R_ME_META)?
-        b.add(.Get, "/admin/app-access", web.R_ADMIN_ACCESS)?
-        b.add(.Post, "/admin/app-access", web.R_ADMIN_ACCESS_POST)?
-        b.add(.Delete, "/admin/app-access/{id}", web.R_ADMIN_ACCESS_ID)?
-        b.add(.Post, "/totp/begin", web.R_TOTP_BEGIN)?
-        b.add(.Post, "/totp/confirm", web.R_TOTP_CONFIRM)?
-        b.add(.Post, "/passkey/register/begin", web.R_PASSKEY_REG_BEGIN)?
-        b.add(.Post, "/passkey/register/finish", web.R_PASSKEY_REG_FINISH)?
-        b.add(.Post, "/passkey/login/begin", web.R_PASSKEY_LOGIN_BEGIN)?
-        b.add(.Post, "/passkey/login/finish", web.R_PASSKEY_LOGIN_FINISH)?
-        b.add(.Get, "/oauth/mcp/clients", web.R_MCP_CLIENTS)?
-        b.add(.Post, "/oauth/mcp/clients", web.R_MCP_CLIENTS_POST)?
-        b.add(.Delete, "/oauth/mcp/clients/{id}", web.R_MCP_CLIENT_ID)?
-        b.add(.Patch, "/oauth/mcp/clients/{id}/consent", web.R_MCP_CONSENT)?
-        b.add(.Get, "/external/fediverse/config", web.R_FEDIVERSE_CONFIG)?
-        b.add(.Post, "/external/fediverse/start", web.R_FEDIVERSE_START)?
-        b.add(.Get, "/external/fediverse/callback", web.R_FEDIVERSE_CALLBACK)?
-        b.add(.Options, "/", 101u32)?
-        b.add(.Options, "/healthz", 102u32)?
-        b.add(.Options, "/readyz", 103u32)?
-        b.add(.Options, "/csrf", 104u32)?
-        b.add(.Options, "/me", 105u32)?
-        b.add(.Options, "/register", 106u32)?
-        b.add(.Options, "/login", 107u32)?
-        b.add(.Options, "/login/totp", 108u32)?
-        b.add(.Options, "/logout", 109u32)?
-        b.add(.Options, "/oauth/authorize", 110u32)?
-        b.add(.Options, "/oauth/token", 111u32)?
-        b.add(.Options, "/oauth/jwks", 112u32)?
-        b.add(.Options, "/.well-known/openid-configuration", 113u32)?
-        b.add(.Options, "/oauth/userinfo", 114u32)?
-        b.add(.Options, "/me/access", 115u32)?
-        b.add(.Options, "/me/meta", 116u32)?
-        b.add(.Options, "/admin/app-access", 117u32)?
-        b.add(.Options, "/admin/app-access/{id}", 118u32)?
-        b.add(.Options, "/totp/begin", 119u32)?
-        b.add(.Options, "/totp/confirm", 120u32)?
-        b.add(.Options, "/passkey/register/begin", 121u32)?
-        b.add(.Options, "/passkey/register/finish", 122u32)?
-        b.add(.Options, "/passkey/login/begin", 123u32)?
-        b.add(.Options, "/passkey/login/finish", 124u32)?
-        b.add(.Options, "/oauth/mcp/clients", 125u32)?
-        b.add(.Options, "/oauth/mcp/clients/{id}", 126u32)?
-        b.add(.Options, "/oauth/mcp/clients/{id}/consent", 127u32)?
-        b.add(.Options, "/external/fediverse/config", 128u32)?
-        b.add(.Options, "/external/fediverse/start", 129u32)?
-        b.add(.Options, "/external/fediverse/callback", 130u32)?
+        add_more_routes(mut b)?
+        add_extra_routes(mut b)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
@@ -146,3 +101,59 @@ fn route(settings: core.Settings, mut req: http.Request, path: str) -> http.Resp
     }
 }
 
+fn add_extra_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/external/fediverse/callback", web.R_FEDIVERSE_CALLBACK)?
+        b.add(.Options, "/", 101u32)?
+        b.add(.Options, "/healthz", 102u32)?
+        b.add(.Options, "/readyz", 103u32)?
+        b.add(.Options, "/csrf", 104u32)?
+        b.add(.Options, "/me", 105u32)?
+        b.add(.Options, "/register", 106u32)?
+        b.add(.Options, "/login", 107u32)?
+        b.add(.Options, "/login/totp", 108u32)?
+        b.add(.Options, "/logout", 109u32)?
+        b.add(.Options, "/oauth/authorize", 110u32)?
+        b.add(.Options, "/oauth/token", 111u32)?
+        b.add(.Options, "/oauth/jwks", 112u32)?
+        b.add(.Options, "/.well-known/openid-configuration", 113u32)?
+        b.add(.Options, "/oauth/userinfo", 114u32)?
+    add_options_routes(mut b)?
+}
+
+fn add_options_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Options, "/me/access", 115u32)?
+        b.add(.Options, "/me/meta", 116u32)?
+        b.add(.Options, "/admin/app-access", 117u32)?
+        b.add(.Options, "/admin/app-access/{id}", 118u32)?
+        b.add(.Options, "/totp/begin", 119u32)?
+        b.add(.Options, "/totp/confirm", 120u32)?
+        b.add(.Options, "/passkey/register/begin", 121u32)?
+        b.add(.Options, "/passkey/register/finish", 122u32)?
+        b.add(.Options, "/passkey/login/begin", 123u32)?
+        b.add(.Options, "/passkey/login/finish", 124u32)?
+        b.add(.Options, "/oauth/mcp/clients", 125u32)?
+        b.add(.Options, "/oauth/mcp/clients/{id}", 126u32)?
+        b.add(.Options, "/oauth/mcp/clients/{id}/consent", 127u32)?
+        b.add(.Options, "/external/fediverse/config", 128u32)?
+        b.add(.Options, "/external/fediverse/start", 129u32)?
+        b.add(.Options, "/external/fediverse/callback", 130u32)?
+}
+
+fn add_more_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Post, "/me/meta", web.R_ME_META)?
+        b.add(.Get, "/admin/app-access", web.R_ADMIN_ACCESS)?
+        b.add(.Post, "/admin/app-access", web.R_ADMIN_ACCESS_POST)?
+        b.add(.Delete, "/admin/app-access/{id}", web.R_ADMIN_ACCESS_ID)?
+        b.add(.Post, "/totp/begin", web.R_TOTP_BEGIN)?
+        b.add(.Post, "/totp/confirm", web.R_TOTP_CONFIRM)?
+        b.add(.Post, "/passkey/register/begin", web.R_PASSKEY_REG_BEGIN)?
+        b.add(.Post, "/passkey/register/finish", web.R_PASSKEY_REG_FINISH)?
+        b.add(.Post, "/passkey/login/begin", web.R_PASSKEY_LOGIN_BEGIN)?
+        b.add(.Post, "/passkey/login/finish", web.R_PASSKEY_LOGIN_FINISH)?
+        b.add(.Get, "/oauth/mcp/clients", web.R_MCP_CLIENTS)?
+        b.add(.Post, "/oauth/mcp/clients", web.R_MCP_CLIENTS_POST)?
+        b.add(.Delete, "/oauth/mcp/clients/{id}", web.R_MCP_CLIENT_ID)?
+        b.add(.Patch, "/oauth/mcp/clients/{id}/consent", web.R_MCP_CONSENT)?
+        b.add(.Get, "/external/fediverse/config", web.R_FEDIVERSE_CONFIG)?
+        b.add(.Post, "/external/fediverse/start", web.R_FEDIVERSE_START)?
+}

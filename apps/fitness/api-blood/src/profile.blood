@@ -1,0 +1,116 @@
+namespace fitness_api_blood
+
+fn profile_json(p: ProfileJsonArgs) -> str {
+    "{\"sex\":${json_opt_str(p.sex)},\"birthYear\":${json_opt_i32(p.birth_year)},\"heightM\":${json_opt_f64(p.height_m)},\"displayUnit\":\"${blood_api_lib.json.json_escape(p.display_unit)}\",\"tm\":{\"squat\":${json_opt_f64(p.squat)},\"bench\":${json_opt_f64(p.bench)},\"deadlift\":${json_opt_f64(p.deadlift)},\"press\":${json_opt_f64(p.press)}}}"
+}
+pub fn handle_profile_get(_req: view http.Request, _s: view Settings) -> http.Response needs { sql.Db } {
+    let row = try { store.get_profile(store.LOCAL_USER_ID)? } catch { _ => return err(503u16, "database offline") }
+    match row {
+        .Some(p) => json_response(200u16, profile_json(ProfileJsonArgs { sex: p.sex, birth_year: p.birth_year, height_m: p.height_m, display_unit: p.display_unit, squat: p.tm_squat_kg, bench: p.tm_bench_kg, deadlift: p.tm_deadlift_kg, press: p.tm_press_kg })),
+        .None => json_response(200u16, profile_json(ProfileJsonArgs { sex: .None, birth_year: .None, height_m: .None, display_unit: "kg", squat: .None, bench: .None, deadlift: .None, press: .None })),
+    }
+}
+
+fn json_string_or_null(src: str, key: str) -> Option<str> {
+    let needle = "\"${key}\":\""
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return .None }
+    let start = at + needle.len()
+    let b: [u8] = src
+    let i = start
+    while i < b.len() {
+        if b[i] == 34u8 { return .Some(src[start..i].clone()) }
+        i += 1u64
+    }
+    .None
+}
+
+fn json_f64_or_null(src: str, key: str) -> Option<f64> {
+    let needle = "\"${key}\":"
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return .None }
+    let rest = src[(at + needle.len())..src.len()].clone()
+    let trimmed = rest.trim()
+    if trimmed.starts_with("null") { return .None }
+    // read until delimiter
+    let b: [u8] = trimmed
+    let end = 0u64
+    while end < b.len() {
+        let c = b[end]
+        let ok = (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8
+        if !ok { break }
+        end += 1u64
+    }
+    if end == 0u64 { return .None }
+    let n = try { std.num.parse_f64(trimmed[0u64..end].trim())? } catch { _ => return .None }
+    .Some(n)
+}
+
+fn json_i32_or_null(src: str, key: str) -> Option<i32> {
+    let v = json_f64_or_null(src, key)
+    match v { .Some(n) => .Some(n.to_i32()), .None => .None }
+}
+
+pub fn handle_profile_put(mut req: http.Request, _s: view Settings) -> http.Response needs { sql.Db } {
+    let raw = body_string(req)
+    if raw.trim().is_empty() { return err(400u16, "missing body") }
+    let sex_raw = json_string_or_null(raw, "sex")
+    let sex: Option<str> = match sex_raw {
+        .Some(v) => if v == "male" || v == "female" { .Some(v) } else { .None },
+        .None => .None,
+    }
+    let birth_year = json_i32_or_null(raw, "birthYear")
+    let height_m = json_f64_or_null(raw, "heightM")
+    let display_unit_raw = json_string_or_null(raw, "displayUnit")
+    let display_unit = match display_unit_raw { .Some(v) => if v == "lb" { "lb" } else { "kg" }, .None => "kg" }
+    // tm nested object
+    let tm_start = try { raw.find("\"tm\"")? } catch { std.NotFound { .. } => 18446744073709551615u64 }
+    let tm_str = if tm_start == 18446744073709551615u64 { "" } else { raw[tm_start..raw.len()].clone() }
+    let squat = json_f64_or_null(tm_str, "squat")
+    let bench = json_f64_or_null(tm_str, "bench")
+    let deadlift = json_f64_or_null(tm_str, "deadlift")
+    let press = json_f64_or_null(tm_str, "press")
+    let _ = try { store.put_profile(store.LOCAL_USER_ID, sex.clone(), birth_year, height_m, display_unit, squat, bench, deadlift, press)? } catch { _ => return err(503u16, "database offline") }
+    json_response(200u16, profile_json(ProfileJsonArgs { sex, birth_year, height_m, display_unit, squat, bench, deadlift, press }))
+}
+
+fn json_string_or_empty(src: str, key: str) -> str {
+    let needle = "\"${key}\":\""
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return "" }
+    let start = at + needle.len()
+    let b: [u8] = src
+    let i = start
+    while i < b.len() {
+        if b[i] == 92u8 { i += 2u64; continue }
+        if b[i] == 34u8 { return src[start..i].clone() }
+        i += 1u64
+    }
+    ""
+}
+
+fn json_f64_or(src: str, key: str, fallback: f64) -> f64 {
+    let needle = "\"${key}\":"
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return fallback }
+    let rest = src[(at + needle.len())..src.len()].clone()
+    let trimmed = rest.trim()
+    if trimmed.starts_with("null") { return fallback }
+    let b: [u8] = trimmed
+    let end = 0u64
+    while end < b.len() {
+        let c = b[end]
+        let ok = (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8 || c == 101u8 || c == 69u8 || c == 43u8
+        if !ok { break }
+        end += 1u64
+    }
+    if end == 0u64 { return fallback }
+    try { std.num.parse_f64(trimmed[0u64..end].trim())? } catch { _ => fallback }
+}
+
+fn json_number_present(src: str, key: str) -> bool {
+    let needle = "\"${key}\":"
+    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return false }
+    let rest = src[(at + needle.len())..src.len()].trim()
+    if rest.starts_with("null") { return false }
+    let b: [u8] = rest
+    if b.len() == 0u64 { return false }
+    let c = b[0]
+    (c >= 48u8 && c <= 57u8) || c == 45u8
+}
