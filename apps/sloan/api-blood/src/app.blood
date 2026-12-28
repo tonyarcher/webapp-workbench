@@ -1,6 +1,6 @@
 namespace sloan_api_blood
 
-fn needs_version(path: str) -> bool { path.starts_with("/api/v1/") }
+fn needs_version(path: str) -> bool { path != "/healthz" && path != "/readyz" && path != "/" }
 
 pub const R_HEALTHZ: u32 = 1u32
 pub const R_READYZ: u32 = 2u32
@@ -25,31 +25,31 @@ layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio,
         b.add(.Get, "/healthz", R_HEALTHZ)?
         b.add(.Get, "/readyz", R_READYZ)?
         b.add(.Get, "/", R_ROOT)?
-        b.add(.Get, "/api/v1/config", R_CONFIG_GET)?
-        b.add(.Put, "/api/v1/config", R_CONFIG_PUT)?
-        b.add(.Get, "/api/v1/quote", R_QUOTE)?
-        b.add(.Get, "/api/v1/bars", R_BARS)?
-        b.add(.Get, "/api/v1/search", R_SEARCH)?
-        b.add(.Get, "/api/v1/holdings", R_HOLDINGS)?
-        b.add(.Get, "/api/v1/cash", R_CASH)?
-        b.add(.Get, "/api/v1/portfolio", R_PORTFOLIO)?
-        b.add(.Get, "/api/v1/trades", R_TRADES_GET)?
-        b.add(.Post, "/api/v1/trades", R_TRADES_POST)?
-        b.add(.Get, "/api/v1/orders", R_ORDERS_GET)?
-        b.add(.Post, "/api/v1/orders", R_ORDERS_POST)?
-        b.add(.Post, "/api/v1/orders/{id}/cancel", R_ORDER_CANCEL)?
-        b.add(.Post, "/api/v1/orders/parse", R_PARSE)?
-        b.add(.Options, "/api/v1/config", 100u32)?
-        b.add(.Options, "/api/v1/quote", 101u32)?
-        b.add(.Options, "/api/v1/bars", 102u32)?
-        b.add(.Options, "/api/v1/search", 103u32)?
-        b.add(.Options, "/api/v1/holdings", 104u32)?
-        b.add(.Options, "/api/v1/cash", 105u32)?
-        b.add(.Options, "/api/v1/portfolio", 106u32)?
-        b.add(.Options, "/api/v1/trades", 107u32)?
-        b.add(.Options, "/api/v1/orders", 108u32)?
-        b.add(.Options, "/api/v1/orders/{id}/cancel", 109u32)?
-        b.add(.Options, "/api/v1/orders/parse", 110u32)?
+        b.add(.Get, "/config", R_CONFIG_GET)?
+        b.add(.Put, "/config", R_CONFIG_PUT)?
+        b.add(.Get, "/quote", R_QUOTE)?
+        b.add(.Get, "/bars", R_BARS)?
+        b.add(.Get, "/search", R_SEARCH)?
+        b.add(.Get, "/holdings", R_HOLDINGS)?
+        b.add(.Get, "/cash", R_CASH)?
+        b.add(.Get, "/portfolio", R_PORTFOLIO)?
+        b.add(.Get, "/trades", R_TRADES_GET)?
+        b.add(.Post, "/trades", R_TRADES_POST)?
+        b.add(.Get, "/orders", R_ORDERS_GET)?
+        b.add(.Post, "/orders", R_ORDERS_POST)?
+        b.add(.Post, "/orders/{id}/cancel", R_ORDER_CANCEL)?
+        b.add(.Post, "/orders/parse", R_PARSE)?
+        b.add(.Options, "/config", 100u32)?
+        b.add(.Options, "/quote", 101u32)?
+        b.add(.Options, "/bars", 102u32)?
+        b.add(.Options, "/search", 103u32)?
+        b.add(.Options, "/holdings", 104u32)?
+        b.add(.Options, "/cash", 105u32)?
+        b.add(.Options, "/portfolio", 106u32)?
+        b.add(.Options, "/trades", 107u32)?
+        b.add(.Options, "/orders", 108u32)?
+        b.add(.Options, "/orders/{id}/cancel", 109u32)?
+        b.add(.Options, "/orders/parse", 110u32)?
         b.add(.Options, "/healthz", 111u32)?
         b.add(.Options, "/readyz", 112u32)?
         b.add(.Options, "/", 113u32)?
