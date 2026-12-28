@@ -216,7 +216,6 @@ fn should_fill_limit_stop(side: str, order_type: str, price: f64, limit_price: O
 }
 
 fn tick_due_orders(s: view Settings) -> () needs { sql.Db, std.sys.Net, std.sys.Dns, std.sys.Clock } {
-    let _ = try { store.expire_day_orders(now_ms())? } catch { _ => () }
     if s.price_base_url.is_empty() { return }
     let due = try { store.pending_due_orders(now_ms())? } catch { _ => return }
     let i = 0u64
@@ -251,11 +250,19 @@ pub fn handle_trade_post(req: view http.Request, s: view Settings) -> http.Respo
     let symbol = blood_api_lib.json.json_string_field(raw, "symbol").trim().upper()
     let side = blood_api_lib.json.json_string_field(raw, "side").trim().lower()
     let qty = blood_api_lib.json.json_i64_field(raw, "qty")
+    let order_type = { let t = blood_api_lib.json.json_string_field(raw, "orderType"); if t.is_empty() { "market".clone() } else { t } }
+    let limit_price: Option<f64> = if raw.contains("limitPrice") { let v = blood_api_lib.json.json_f64_field(raw, "limitPrice"); if v > 0.0 { Option.Some(v) } else { Option.None } } else { Option.None }
+    let stop_price: Option<f64> = if raw.contains("stopPrice") { let v = blood_api_lib.json.json_f64_field(raw, "stopPrice"); if v > 0.0 { Option.Some(v) } else { Option.None } } else { Option.None }
     if symbol.is_empty() || qty <= 0i64 { return with_cors(err(400u16, "invalid trade"), req, s, "GET, POST, OPTIONS") }
     let ok_side = side == "buy" || side == "sell" || side == "short" || side == "cover"
     if !ok_side { return with_cors(err(400u16, "invalid side"), req, s, "GET, POST, OPTIONS") }
+    if order_type != "market" {
+        let now = now_ms()
+        let row = try { store.insert_order(user.id, symbol, side, qty, now, "pending", now, order_type, "GTC", limit_price, stop_price, Option.None, "last")? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
+        return match row { Option.Some(r) => with_cors(json(201u16, order_json(r)), req, s, "GET, POST, OPTIONS"), Option.None => with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
+    }
     if s.price_base_url.is_empty() { return with_cors(err(503u16, "price provider unavailable"), req, s, "GET, POST, OPTIONS") }
-    let price = match fetch_quote_price(s.price_base_url, symbol.clone()) { .Some(p) => p, .None => return with_cors(err(503u16, "price provider unavailable"), req, s, "GET, POST, OPTIONS") }
+    let price = match fetch_quote_price(s.price_base_url, symbol.clone()) { Option.Some(p) => p, Option.None => return with_cors(err(503u16, "price provider unavailable"), req, s, "GET, POST, OPTIONS") }
     let cents = ((price * 100.0) * (qty.to_f64())).to_i64()
     let delta = if side == "buy" || side == "cover" { 0i64 - cents } else { cents }
     let now = now_ms()
