@@ -275,15 +275,33 @@ pub fn handle_quote(req: view http.Request, s: view Settings) -> http.Response n
         .None => with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS")
     }
 }
+fn proxy_get(req: view http.Request, s: view Settings, base: str, prefix: str) -> http.Response needs { std.sys.Net, std.sys.Dns } {
+    if base.is_empty() { return with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS") }
+    let target = req.head.target
+    let q = if target.len.to_u64() > target.off.to_u64() + req.head.path_len.to_u64() {
+        std.bytes.to_str(req.rx.view_of()[target.off.to_u64() + req.head.path_len.to_u64()..target.off.to_u64() + target.len.to_u64()]) ?? ""
+    } else { "" }
+    let path = "$prefix$q"
+    match blood_api_lib.common.http_get_json_plain(base, path, "") {
+        .Some(body) => with_cors(json(200u16, body), req, s, "GET, OPTIONS")
+        .None => with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS")
+    }
+}
+
 pub fn handle_bars(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
     let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
-    with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS")
+    proxy_get(req, s, s.price_base_url, "/bars")
 }
 pub fn handle_search(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
     let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
-    with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS")
+    proxy_get(req, s, s.price_base_url, "/search")
 }
 pub fn handle_parse(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
     let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "POST, OPTIONS") }
-    with_cors(err(503u16, "parse unavailable"), req, s, "POST, OPTIONS")
+    if s.parse_base_url.is_empty() { return with_cors(err(503u16, "parse unavailable"), req, s, "POST, OPTIONS") }
+    let raw = body_string(req)
+    match blood_api_lib.common.http_post_json_plain(s.parse_base_url, "/orders/parse", "", raw) {
+        .Some(body) => with_cors(json(200u16, body), req, s, "POST, OPTIONS")
+        .None => with_cors(err(503u16, "parse unavailable"), req, s, "POST, OPTIONS")
+    }
 }

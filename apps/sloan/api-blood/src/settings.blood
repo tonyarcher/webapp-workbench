@@ -11,6 +11,7 @@ pub struct Settings {
     pub migrations_dir: str
     pub price_provider: str
     pub price_base_url: str
+    pub parse_base_url: str
 }
 
 pub fn settings_from_env() -> Settings needs { std.sys.Env } {
@@ -27,5 +28,6 @@ pub fn settings_from_env() -> Settings needs { std.sys.Env } {
         migrations_dir: std.sys.Env.var("MIGRATIONS_DIR") ?? "db/migration",
         price_provider: (std.sys.Env.var("PRICE_PROVIDER") ?? "yahoo").trim().clone(),
         price_base_url: (std.sys.Env.var("PRICE_BASE_URL") ?? "").trim().clone(),
+        parse_base_url: (std.sys.Env.var("PARSE_BASE_URL") ?? "").trim().clone(),
     }
 }
