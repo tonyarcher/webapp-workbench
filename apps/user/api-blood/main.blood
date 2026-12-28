@@ -7,7 +7,7 @@ pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Err
         let db_url = settings.database_url
         let _ = blood_api_lib.db.ensure_database(db_url, settings.service)?
         let pg_cfg = pg.Config.from_url(db_url)?
-        let listener = http.listen(settings.port)?
+        let listener = http.listen_on(http.ANY_ADDR, settings.port)?
         defer std.sys.Net.close(move listener) ?? ()
         let signals = std.sys.Signals.open([.Int, .Term])?
         defer signals.close() ?? ()
