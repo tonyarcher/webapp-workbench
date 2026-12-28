@@ -60,63 +60,8 @@ fn json_opt_i64(v: Option<i64>) -> str {
     match v { .Some(n) => std.text.show(n), .None => "null" }
 }
 
-fn hex_val(c: u8) -> i64 {
-    if c >= 48u8 && c <= 57u8 { (c - 48u8).to_i64() }
-    else if c >= 97u8 && c <= 102u8 { (c - 87u8).to_i64() }
-    else if c >= 65u8 && c <= 70u8 { (c - 55u8).to_i64() }
-    else { -1i64 }
-}
-
-fn json_unescape_string(rest: str) -> str {
-    let b: [u8] = rest
-    let out = std.bytes.Bytes.new()
-    let i = 0u64
-    while i < b.len() {
-        let c = b[i]
-        if c == 34u8 { break }
-        if c == 92u8 && i + 1u64 < b.len() {
-            let n = b[i + 1u64]
-            if n == 34u8 { out.push_byte(34u8); i = i + 2u64; continue }
-            if n == 92u8 { out.push_byte(92u8); i = i + 2u64; continue }
-            if n == 110u8 { out.push_byte(10u8); i = i + 2u64; continue }
-            if n == 114u8 { out.push_byte(13u8); i = i + 2u64; continue }
-            if n == 116u8 { out.push_byte(9u8); i = i + 2u64; continue }
-            if n == 117u8 && i + 5u64 < b.len() {
-                let h0 = hex_val(b[i + 2u64])
-                let h1 = hex_val(b[i + 3u64])
-                let h2 = hex_val(b[i + 4u64])
-                let h3 = hex_val(b[i + 5u64])
-                if h0 >= 0i64 && h1 >= 0i64 && h2 >= 0i64 && h3 >= 0i64 {
-                    let cp = h0 * 4096i64 + h1 * 256i64 + h2 * 16i64 + h3
-                    if cp <= 127i64 {
-                        out.push_byte(cp.to_u64().to_u8())
-                    } else if cp <= 2047i64 {
-                        out.push_byte((192i64 + cp / 64i64).to_u64().to_u8())
-                        out.push_byte((128i64 + cp % 64i64).to_u64().to_u8())
-                    } else {
-                        out.push_byte((224i64 + cp / 4096i64).to_u64().to_u8())
-                        out.push_byte((128i64 + (cp / 64i64) % 64i64).to_u64().to_u8())
-                        out.push_byte((128i64 + cp % 64i64).to_u64().to_u8())
-                    }
-                    i = i + 6u64
-                    continue
-                }
-            }
-            out.push_byte(n)
-            i = i + 2u64
-            continue
-        }
-        out.push_byte(c)
-        i = i + 1u64
-    }
-    std.bytes.to_str(out.view_of()) ?? ""
-}
 fn json_string_or_empty(src: str, key: str) -> str {
-    let needle = "\"${key}\":\""
-    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return "" }
-    let start = at + needle.len()
-    let rest = src[start..src.len()].clone()
-    json_unescape_string(rest)
+    blood_api_lib.json.json_string_field(src, key)
 }
 
 struct ProxyResp {
