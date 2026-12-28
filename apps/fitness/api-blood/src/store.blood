@@ -1,0 +1,227 @@
+// Data access for fitness. All SQL uses bound parameters.
+namespace fitness_api_blood.store
+
+pub const LOCAL_USER_ID: str = "00000000-0000-4000-8000-000000000001"
+
+@derive(sql.Row, Eq, Show)
+pub struct MetricStatsRow {
+    pub metric: str
+    pub n: i64
+    pub first_t: i64
+    pub last_t: i64
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct LatestRow {
+    pub metric: str
+    pub t: i64
+    pub value_si: f64
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct SampleRow {
+    pub metric: str
+    pub t: i64
+    pub value_si: f64
+    pub source: str
+    pub origin_id: str
+    pub hidden: bool
+    pub note: Option<str>
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct SeriesRow {
+    pub t: i64
+    pub value_si: f64
+    pub origin_id: str
+    pub source: str
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct RollupRow {
+    pub metric: str
+    pub day: str
+    pub min_si: Option<f64>
+    pub max_si: Option<f64>
+    pub avg_si: Option<f64>
+    pub sum_si: Option<f64>
+    pub n: i32
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct ProfileRow {
+    pub sex: Option<str>
+    pub birth_year: Option<i32>
+    pub height_m: Option<f64>
+    pub display_unit: str
+    pub tm_squat_kg: Option<f64>
+    pub tm_bench_kg: Option<f64>
+    pub tm_deadlift_kg: Option<f64>
+    pub tm_press_kg: Option<f64>
+}
+
+pub fn stats(user_id: str) -> Vec<MetricStatsRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<MetricStatsRow>(
+        "SELECT metric, COUNT(*)::bigint AS n, (EXTRACT(EPOCH FROM MIN(t)) * 1000)::bigint AS first_t, (EXTRACT(EPOCH FROM MAX(t)) * 1000)::bigint AS last_t FROM samples WHERE user_id = $1::uuid AND hidden = false GROUP BY metric ORDER BY metric",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn latest(user_id: str) -> Vec<LatestRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<LatestRow>(
+        "SELECT DISTINCT ON (metric) metric, (EXTRACT(EPOCH FROM t) * 1000)::bigint AS t, value_si FROM samples WHERE user_id = $1::uuid AND hidden = false ORDER BY metric, t DESC, (source = 'override') DESC, value_si DESC",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn list_samples(user_id: str, metric: Option<str>, from_ms: i64, to_ms: i64, limit: i64) -> Vec<SampleRow> needs { sql.Db } fails { sql.Error } {
+    match metric {
+        .Some(m) => sql.query_as<SampleRow>(
+            "SELECT metric, (EXTRACT(EPOCH FROM t) * 1000)::bigint AS t, value_si, source, origin_id, hidden, note FROM samples WHERE user_id = $1::uuid AND hidden = false AND metric = $2 AND t >= to_timestamp($3::double precision / 1000.0) AND t <= to_timestamp($4::double precision / 1000.0) ORDER BY t ASC LIMIT $5",
+            [sql.text(user_id), sql.text(m), sql.int(from_ms), sql.int(to_ms), sql.int(limit)],
+        )?,
+        .None => sql.query_as<SampleRow>(
+            "SELECT metric, (EXTRACT(EPOCH FROM t) * 1000)::bigint AS t, value_si, source, origin_id, hidden, note FROM samples WHERE user_id = $1::uuid AND hidden = false AND t >= to_timestamp($2::double precision / 1000.0) AND t <= to_timestamp($3::double precision / 1000.0) ORDER BY t ASC LIMIT $4",
+            [sql.text(user_id), sql.int(from_ms), sql.int(to_ms), sql.int(limit)],
+        )?,
+    }
+}
+
+pub fn series_rows(user_id: str, metric: str, from_ms: i64, to_ms: i64, limit: i64) -> Vec<SeriesRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<SeriesRow>(
+        "SELECT (EXTRACT(EPOCH FROM t) * 1000)::bigint AS t, value_si, origin_id, source FROM samples WHERE user_id = $1::uuid AND metric = $2 AND hidden = false AND t >= to_timestamp($3::double precision / 1000.0) AND t <= to_timestamp($4::double precision / 1000.0) ORDER BY t DESC LIMIT $5",
+        [sql.text(user_id), sql.text(metric), sql.int(from_ms), sql.int(to_ms), sql.int(limit)],
+    )?
+}
+
+pub fn rollups(user_id: str) -> Vec<RollupRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<RollupRow>(
+        "SELECT metric, day::text, min_si, max_si, avg_si, sum_si, n FROM daily_rollups WHERE user_id = $1::uuid ORDER BY metric ASC, day ASC",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn find_by_origin(user_id: str, metric: str, origin_id: str) -> Option<SampleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<SampleRow>(
+        "SELECT metric, (EXTRACT(EPOCH FROM t) * 1000)::bigint AS t, value_si, source, origin_id, hidden, note FROM samples WHERE user_id = $1::uuid AND metric = $2 AND origin_id = $3 LIMIT 1",
+        [sql.text(user_id), sql.text(metric), sql.text(origin_id)],
+    )?
+}
+
+pub fn hide_by_origin(user_id: str, metric: str, origin_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "UPDATE samples SET hidden = true WHERE user_id = $1::uuid AND metric = $2 AND origin_id = $3",
+        [sql.text(user_id), sql.text(metric), sql.text(origin_id)],
+    )?
+}
+
+pub fn hide_sample(user_id: str, metric: str, origin_id: str, note: Option<str>) -> () needs { sql.Db } fails { sql.Error } {
+    match note {
+        .Some(n) => {
+            let _ = sql.exec(
+                "UPDATE samples SET hidden = true, note = COALESCE($4, note) WHERE user_id = $1::uuid AND metric = $2 AND origin_id = $3",
+                [sql.text(user_id), sql.text(metric), sql.text(origin_id), sql.text(n)],
+            )?
+        }
+        .None => {
+            let _ = sql.exec(
+                "UPDATE samples SET hidden = true WHERE user_id = $1::uuid AND metric = $2 AND origin_id = $3",
+                [sql.text(user_id), sql.text(metric), sql.text(origin_id)],
+            )?
+        }
+    }
+}
+
+pub fn update_override(user_id: str, metric: str, origin_id: str, value_si: f64, note: Option<str>) -> () needs { sql.Db } fails { sql.Error } {
+    match note {
+        .Some(n) => {
+            let _ = sql.exec(
+                "UPDATE samples SET value_si = $4, note = $5, hidden = false WHERE user_id = $1::uuid AND metric = $2 AND origin_id = $3",
+                [sql.text(user_id), sql.text(metric), sql.text(origin_id), sql.float(value_si), sql.text(n)],
+            )?
+        }
+        .None => {
+            let _ = sql.exec(
+                "UPDATE samples SET value_si = $4, note = NULL, hidden = false WHERE user_id = $1::uuid AND metric = $2 AND origin_id = $3",
+                [sql.text(user_id), sql.text(metric), sql.text(origin_id), sql.float(value_si)],
+            )?
+        }
+    }
+}
+
+pub fn insert_override(user_id: str, metric: str, t_ms: i64, value_si: f64, origin_id: str, note: Option<str>) -> () needs { sql.Db } fails { sql.Error } {
+    match note {
+        .Some(n) => {
+            let _ = sql.exec(
+                "INSERT INTO samples (user_id, metric, t, value_si, source, origin_id, hidden, note) VALUES ($1::uuid, $2, to_timestamp($3::double precision / 1000.0), $4, 'override', $5, false, $6) ON CONFLICT (user_id, metric, t, source, origin_id) DO UPDATE SET value_si = EXCLUDED.value_si, note = EXCLUDED.note, hidden = false",
+                [sql.text(user_id), sql.text(metric), sql.int(t_ms), sql.float(value_si), sql.text(origin_id), sql.text(n)],
+            )?
+        }
+        .None => {
+            let _ = sql.exec(
+                "INSERT INTO samples (user_id, metric, t, value_si, source, origin_id, hidden, note) VALUES ($1::uuid, $2, to_timestamp($3::double precision / 1000.0), $4, 'override', $5, false, NULL) ON CONFLICT (user_id, metric, t, source, origin_id) DO UPDATE SET value_si = EXCLUDED.value_si, note = EXCLUDED.note, hidden = false",
+                [sql.text(user_id), sql.text(metric), sql.int(t_ms), sql.float(value_si), sql.text(origin_id)],
+            )?
+        }
+    }
+}
+
+pub fn upsert_sample(user_id: str, metric: str, t_ms: i64, value_si: f64, source: str, origin_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO samples (user_id, metric, t, value_si, source, origin_id) VALUES ($1::uuid, $2, to_timestamp($3::double precision / 1000.0), $4, $5, $6) ON CONFLICT (user_id, metric, t, source, origin_id) DO UPDATE SET value_si = EXCLUDED.value_si",
+        [sql.text(user_id), sql.text(metric), sql.int(t_ms), sql.float(value_si), sql.text(source), sql.text(origin_id)],
+    )?
+}
+
+pub fn insert_import(user_id: str, source: str, row_count: i64, error_count: i64, errors_json: str) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    sql.scalar<str>(
+        "INSERT INTO imports (user_id, source, row_count, error_count, errors) VALUES ($1::uuid, $2, $3, $4, $5::jsonb) RETURNING id::text",
+        [sql.text(user_id), sql.text(source), sql.int(row_count), sql.int(error_count), sql.text(errors_json)],
+    )?
+}
+
+pub fn finish_import(import_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("UPDATE imports SET finished_at = now() WHERE id = $1::uuid", [sql.text(import_id)])?
+}
+
+pub fn rebuild_rollups(user_id: str, metric: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("DELETE FROM daily_rollups WHERE user_id = $1::uuid AND metric = $2", [sql.text(user_id), sql.text(metric)])?
+    let _ = sql.exec(
+        "INSERT INTO daily_rollups (user_id, metric, day, min_si, max_si, avg_si, sum_si, n) SELECT user_id, metric, (t AT TIME ZONE 'UTC')::date AS day, MIN(value_si), MAX(value_si), AVG(value_si), SUM(value_si), COUNT(*)::int FROM samples WHERE user_id = $1::uuid AND metric = $2 AND hidden = false GROUP BY user_id, metric, (t AT TIME ZONE 'UTC')::date",
+        [sql.text(user_id), sql.text(metric)],
+    )?
+}
+
+pub fn get_profile(user_id: str) -> Option<ProfileRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<ProfileRow>(
+        "SELECT sex, birth_year, height_m::double precision, display_unit, tm_squat_kg::double precision, tm_bench_kg::double precision, tm_deadlift_kg::double precision, tm_press_kg::double precision FROM profile WHERE user_id = $1::uuid",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn put_profile(user_id: str, sex: Option<str>, birth_year: Option<i32>, height_m: Option<f64>, display_unit: str, squat: Option<f64>, bench: Option<f64>, deadlift: Option<f64>, press: Option<f64>) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO profile (user_id, sex, birth_year, height_m, display_unit, tm_squat_kg, tm_bench_kg, tm_deadlift_kg, tm_press_kg, updated_at) VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, now()) ON CONFLICT (user_id) DO UPDATE SET sex = EXCLUDED.sex, birth_year = EXCLUDED.birth_year, height_m = EXCLUDED.height_m, display_unit = EXCLUDED.display_unit, tm_squat_kg = EXCLUDED.tm_squat_kg, tm_bench_kg = EXCLUDED.tm_bench_kg, tm_deadlift_kg = EXCLUDED.tm_deadlift_kg, tm_press_kg = EXCLUDED.tm_press_kg, updated_at = now()",
+        [
+            sql.text(user_id),
+            opt_text(sex),
+            opt_i32(birth_year),
+            opt_f64(height_m),
+            sql.text(display_unit),
+            opt_f64(squat),
+            opt_f64(bench),
+            opt_f64(deadlift),
+            opt_f64(press),
+        ],
+    )?
+}
+
+fn opt_text(v: Option<str>) -> sql.Val {
+    match v { .Some(x) => sql.text(x), .None => sql.null() }
+}
+fn opt_i32(v: Option<i32>) -> sql.Val {
+    match v { .Some(x) => sql.int(x as i64), .None => sql.null() }
+}
+fn opt_f64(v: Option<f64>) -> sql.Val {
+    match v { .Some(x) => sql.float(x), .None => sql.null() }
+}
