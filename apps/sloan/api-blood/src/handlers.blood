@@ -192,6 +192,29 @@ pub fn handle_portfolio(req: view http.Request, s: view Settings) -> http.Respon
 
 
 
+fn should_fill_limit_stop(side: str, order_type: str, price: f64, limit_price: Option<f64>, stop_price: Option<f64>) -> bool {
+    let is_buy = side == "buy" || side == "cover"
+    if order_type == "market" { return true }
+    if order_type == "limit" {
+        return match limit_price {
+            .Some(lp) => if is_buy { price <= lp } else { price >= lp }
+            .None => false
+        }
+    }
+    if order_type == "stop" {
+        return match stop_price {
+            .Some(sp) => if is_buy { price >= sp } else { price <= sp }
+            .None => false
+        }
+    }
+    if order_type == "stopLimit" {
+        let stop_ok = match stop_price { .Some(sp) => if is_buy { price >= sp } else { price <= sp }, .None => false }
+        let limit_ok = match limit_price { .Some(lp) => if is_buy { price <= lp } else { price >= lp }, .None => false }
+        return stop_ok && limit_ok
+    }
+    true
+}
+
 fn tick_due_orders(s: view Settings) -> () needs { sql.Db, std.sys.Net, std.sys.Dns, std.sys.Clock } {
     if s.price_base_url.is_empty() { return }
     let due = try { store.pending_due_orders(now_ms())? } catch { _ => return }
@@ -199,6 +222,7 @@ fn tick_due_orders(s: view Settings) -> () needs { sql.Db, std.sys.Net, std.sys.
     while i < due.len() {
         let o = due[i]
         let price = match fetch_quote_price(s.price_base_url, o.symbol.clone()) { .Some(p) => p, .None => { i += 1u64; continue } }
+        if !should_fill_limit_stop(o.side.clone(), o.order_type.clone(), price, o.limit_price, o.stop_price) { i += 1u64; continue }
         let cents = ((price * 100.0) * (o.qty.to_f64())).to_i64()
         let delta = if o.side == "buy" || o.side == "cover" { 0i64 - cents } else { cents }
         let now = now_ms()
