@@ -19,7 +19,7 @@ fn with_cors(move res: http.Response, req: view http.Request, s: view Settings, 
     out
 }
 
-fn require_user(req: view http.Request, s: view Settings) -> std.Result<store.UserRow, http.Response> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+fn require_user(req: view http.Request, s: view Settings) -> std.Result<store.UserRow, http.Response> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let audience = std.sys.Env.var("SLOAN_CLIENT_ID") ?? "sloan"
     let id = match blood_api_lib.jwt.require_bearer_identity(req.header("Authorization").map({ move v => v.clone() }), s.jwks_uri, s.issuer, audience, "", now_secs()) {
         .Ok((sub, username)) => (sub, username)
@@ -42,7 +42,7 @@ pub fn handle_root(req: view http.Request, s: view Settings) -> http.Response {
     with_cors(json(200u16, "{\"service\":\"sloan-api\",\"version\":\"0.1.0\",\"links\":{\"healthz\":\"/healthz\",\"readyz\":\"/readyz\"}}"), req, s, "GET, OPTIONS")
 }
 
-pub fn handle_config_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_config_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, PUT, OPTIONS") }
     let rows = try { store.get_config(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, PUT, OPTIONS") }
     let out = std.bytes.Bytes.new(); out.push_str("{")
@@ -52,7 +52,7 @@ pub fn handle_config_get(req: view http.Request, s: view Settings) -> http.Respo
     with_cors(json(200u16, std.bytes.to_str(out.view_of()) ?? "{}"), req, s, "GET, PUT, OPTIONS")
 }
 
-pub fn handle_config_put(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_config_put(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, PUT, OPTIONS") }
     let raw = body_string(req)
     // Persist only known keys when present.
@@ -85,7 +85,7 @@ fn order_json(r: store.OrderRow) -> str {
     "{\"id\":${std.text.show(r.id)},\"symbol\":\"${blood_api_lib.json.json_escape(r.symbol)}\",\"side\":\"${blood_api_lib.json.json_escape(r.side)}\",\"qty\":${std.text.show(r.qty)},\"executeAt\":${std.text.show(r.execute_at)},\"status\":\"${blood_api_lib.json.json_escape(r.status)}\",\"createdAt\":${std.text.show(r.created_at)},\"tradeId\":$tid,\"orderType\":\"${blood_api_lib.json.json_escape(r.order_type)}\",\"tif\":\"${blood_api_lib.json.json_escape(r.tif)}\",\"limitPrice\":$lp,\"stopPrice\":$sp,\"expiresAt\":$ex,\"fillPriceSource\":\"${blood_api_lib.json.json_escape(r.fill_price_source)}\"}"
 }
 
-pub fn handle_trades_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_trades_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, POST, OPTIONS") }
     tick_due_orders(s)
     let rows = try { store.list_trades(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
@@ -94,7 +94,7 @@ pub fn handle_trades_get(req: view http.Request, s: view Settings) -> http.Respo
     out.push_str("]"); with_cors(json(200u16, std.bytes.to_str(out.view_of()) ?? "[]"), req, s, "GET, POST, OPTIONS")
 }
 
-pub fn handle_orders_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_orders_get(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, POST, OPTIONS") }
     tick_due_orders(s)
     let rows = try { store.list_orders(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
@@ -113,7 +113,7 @@ fn cash_cents(trades: Vec<store.TradeRow>, starting_cents: i64) -> i64 {
     total
 }
 
-pub fn handle_cash(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_cash(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
     tick_due_orders(s)
     let trades = try { store.list_trades(user.id.clone())? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, OPTIONS") }
@@ -128,7 +128,7 @@ pub fn handle_cash(req: view http.Request, s: view Settings) -> http.Response ne
     with_cors(json(200u16, "{\"cashCents\":$c}"), req, s, "GET, OPTIONS")
 }
 
-pub fn handle_holdings(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_holdings(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
     tick_due_orders(s)
     let trades = try { store.list_trades(user.id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, OPTIONS") }
@@ -170,7 +170,7 @@ pub fn handle_holdings(req: view http.Request, s: view Settings) -> http.Respons
     with_cors(json(200u16, std.bytes.to_str(out.view_of()) ?? "[]"), req, s, "GET, OPTIONS")
 }
 
-pub fn handle_portfolio(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_portfolio(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
     tick_due_orders(s)
     let trades = try { store.list_trades(user.id.clone())? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "GET, OPTIONS") }
@@ -215,7 +215,7 @@ fn should_fill_limit_stop(side: str, order_type: str, price: f64, limit_price: O
     true
 }
 
-fn tick_due_orders(s: view Settings) -> () needs { sql.Db, std.sys.Net, std.sys.Dns, std.sys.Clock } {
+fn tick_due_orders(s: view Settings) -> () needs { sql.Db, std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.tasks.Tasks } {
     if s.price_base_url.is_empty() { return }
     let due = try { store.pending_due_orders(now_ms())? } catch { _ => return }
     let i = 0u64
@@ -234,9 +234,14 @@ fn tick_due_orders(s: view Settings) -> () needs { sql.Db, std.sys.Net, std.sys.
         i += 1u64
     }
 }
-fn fetch_quote_price(base: str, symbol: str) -> Option<f64> needs { std.sys.Net, std.sys.Dns } {
+fn fetch_quote_price(base: str, symbol: str) -> Option<f64> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.tasks.Tasks } {
     let path = "/quote?symbol=${blood_api_lib.json.json_escape(symbol)}"
-    let body = match blood_api_lib.plain_http.http_get_json_plain(base, path, "") { .Some(v) => v, .None => return Option.None<f64> }
+    let url = if base.ends_with("/") { "${base[0u64..base.len()-1u64]}$path" } else { "$base$path" }
+    let body = if base.starts_with("https://") {
+        match blood_api_lib.https_client.https_get_json(url) { .Some(v) => v, .None => return Option.None<f64> }
+    } else {
+        match blood_api_lib.plain_http.http_get_json_plain(base, path, "") { .Some(v) => v, .None => return Option.None<f64> }
+    }
     let price = blood_api_lib.json.json_f64_field(body, "price")
     if price > 0.0 { return Option.Some(price) }
     let close = blood_api_lib.json.json_f64_field(body, "close")
@@ -244,7 +249,7 @@ fn fetch_quote_price(base: str, symbol: str) -> Option<f64> needs { std.sys.Net,
     Option.None<f64>
 }
 
-pub fn handle_trade_post(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_trade_post(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, POST, OPTIONS") }
     let raw = body_string(req)
     let symbol = blood_api_lib.json.json_string_field(raw, "symbol").trim().upper()
@@ -262,7 +267,7 @@ pub fn handle_trade_post(req: view http.Request, s: view Settings) -> http.Respo
     match row { Option.Some(r) => with_cors(json(201u16, trade_json(r)), req, s, "GET, POST, OPTIONS"), Option.None => with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
 }
 
-pub fn handle_order_post(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_order_post(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, POST, OPTIONS") }
     let raw = body_string(req)
     let symbol = blood_api_lib.json.json_string_field(raw, "symbol").trim().upper()
@@ -283,7 +288,7 @@ pub fn handle_order_post(req: view http.Request, s: view Settings) -> http.Respo
     match row { .Some(r) => with_cors(json(201u16, order_json(r)), req, s, "GET, POST, OPTIONS"), Option.None => with_cors(err(500u16, "internal error"), req, s, "GET, POST, OPTIONS") }
 }
 
-pub fn handle_order_cancel(req: view http.Request, s: view Settings, order_id: i64) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_order_cancel(req: view http.Request, s: view Settings, order_id: i64) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "POST, OPTIONS") }
     let ok = try { store.cancel_order(user.id.clone(), order_id)? } catch { _ => return with_cors(err(500u16, "internal error"), req, s, "POST, OPTIONS") }
     if !ok { return with_cors(err(404u16, "not found"), req, s, "POST, OPTIONS") }
@@ -291,43 +296,40 @@ pub fn handle_order_cancel(req: view http.Request, s: view Settings, order_id: i
     with_cors(json(200u16, "{\"ok\":true}"), req, s, "POST, OPTIONS")
 }
 
-pub fn handle_quote(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_quote(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
-    if s.price_base_url.is_empty() { return with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS") }
-    let raw = body_string(req)
-    let _ = raw
-    let path = "/quote?symbol=${blood_api_lib.json.json_escape(blood_api_lib.request.query_param(std.bytes.to_str(req.rx.view_of()[req.head.target.off.to_u64() + req.head.path_len.to_u64() + 1u64..req.head.target.off.to_u64() + req.head.target.len.to_u64()]) ?? "", "symbol").upper())}"
-    match blood_api_lib.plain_http.http_get_json_plain(s.price_base_url, path, "") {
-        .Some(body) => with_cors(json(200u16, body), req, s, "GET, OPTIONS")
-        .None => with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS")
-    }
+    proxy_get(req, s, s.price_base_url, "/quote")
 }
-fn proxy_get(req: view http.Request, s: view Settings, base: str, prefix: str) -> http.Response needs { std.sys.Net, std.sys.Dns } {
+fn proxy_get(req: view http.Request, s: view Settings, base: str, prefix: str) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.tasks.Tasks } {
     if base.is_empty() { return with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS") }
     let target = req.head.target
     let q = if target.len.to_u64() > target.off.to_u64() + req.head.path_len.to_u64() {
         std.bytes.to_str(req.rx.view_of()[target.off.to_u64() + req.head.path_len.to_u64()..target.off.to_u64() + target.len.to_u64()]) ?? ""
     } else { "" }
     let path = "$prefix$q"
-    match blood_api_lib.plain_http.http_get_json_plain(base, path, "") {
+    let url = if base.ends_with("/") { "${base[0u64..base.len()-1u64]}$path" } else { "$base$path" }
+    let result = if base.starts_with("https://") { blood_api_lib.https_client.https_get_json(url) } else { blood_api_lib.plain_http.http_get_json_plain(base, path, "") }
+    match result {
         .Some(body) => with_cors(json(200u16, body), req, s, "GET, OPTIONS")
         .None => with_cors(err(503u16, "price provider unavailable"), req, s, "GET, OPTIONS")
     }
 }
 
-pub fn handle_bars(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_bars(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
     proxy_get(req, s, s.price_base_url, "/bars")
 }
-pub fn handle_search(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_search(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "GET, OPTIONS") }
     proxy_get(req, s, s.price_base_url, "/search")
 }
-pub fn handle_parse(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {
+pub fn handle_parse(req: view http.Request, s: view Settings) -> http.Response needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, std.sys.Poll, std.sys.TlsRoots, std.tasks.Tasks, sql.Db } {
     let _user = match require_user(req, s) { .Ok(u) => u, .Err(e) => return with_cors(e, req, s, "POST, OPTIONS") }
     if s.parse_base_url.is_empty() { return with_cors(err(503u16, "parse unavailable"), req, s, "POST, OPTIONS") }
     let raw = body_string(req)
-    match blood_api_lib.plain_http.http_post_json_plain(s.parse_base_url, "/orders/parse", "", raw) {
+    let url = if s.parse_base_url.ends_with("/") { "${s.parse_base_url[0u64..s.parse_base_url.len()-1u64]}/orders/parse" } else { "${s.parse_base_url}/orders/parse" }
+    let result = if s.parse_base_url.starts_with("https://") { blood_api_lib.https_client.https_post_json(url, "", raw) } else { blood_api_lib.plain_http.http_post_json_plain(s.parse_base_url, "/orders/parse", "", raw) }
+    match result {
         .Some(body) => with_cors(json(200u16, body), req, s, "POST, OPTIONS")
         .None => with_cors(err(503u16, "parse unavailable"), req, s, "POST, OPTIONS")
     }
