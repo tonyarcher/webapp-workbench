@@ -21,15 +21,18 @@ fn is_public_path(path: str, method: http.Method) -> bool {
 pub const R_HEALTHZ: u32 = 1u32
 pub const R_READYZ: u32 = 2u32
 pub const R_ROOT: u32 = 3u32
+pub const R_SETTINGS_GET: u32 = 10u32
 
 layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/healthz", R_HEALTHZ)?
         b.add(.Get, "/readyz", R_READYZ)?
         b.add(.Get, "/", R_ROOT)?
+        b.add(.Get, "/settings", R_SETTINGS_GET)?
         b.add(.Options, "/healthz", 100u32)?
         b.add(.Options, "/readyz", 101u32)?
         b.add(.Options, "/", 102u32)?
+        b.add(.Options, "/settings", 110u32)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
@@ -50,12 +53,13 @@ layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio,
 }
 
 fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Response needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
+    let user_id = ""
     if !is_public_path(path, req.head.method) {
         let now = blood_api_lib.time.now_secs()
         let auth = blood_api_lib.jwt.require_bearer_identity(req.header("Authorization").map({ move v => v.clone() }), settings.oauth_jwks_uri, settings.oauth_issuer, settings.oauth_audience, "", now)
         match auth {
             .Err(resp) => return resp,
-            .Ok((_sub, _name)) => (),
+            .Ok((sub, name)) => { user_id = times_up_api_blood.store.resolve_user_id(sub, name)? },
         }
     }
     if needs_version(path) && req.header("X-Api-Version") != .Some("1") {
@@ -66,8 +70,28 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_HEALTHZ => blood_api_lib.json.json_response(200u16, "{\"ok\":true}"),
         R_READYZ => if blood_api_lib.db.ready() { blood_api_lib.json.json_response(200u16, "{\"ok\":true}") } else { blood_api_lib.json.json_response(503u16, "{\"ok\":false}") },
         R_ROOT => blood_api_lib.json.json_response(200u16, "{\"service\":\"times-up-api-blood\",\"status\":\"migrating\"}"),
+        R_SETTINGS_GET => handle_settings_get(user_id)?,
         _ => blood_api_lib.json.err_status(404u16, "not found"),
     }
+}
+
+fn handle_settings_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_settings(user_id)?
+    let body = "{\"settings\":{"
+    let first = true
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let trimmed = row.value.trim()
+        if trimmed.is_empty() || trimmed == "null" { continue }
+        let valid = try { let _ = std.json.format_pretty(trimmed)?; true } catch { std.json.Bad { .. } => false }
+        if !valid { continue }
+        let comma = if first { "" } else { "," }
+        first = false
+        let key = blood_api_lib.json.json_escape(row.setting_key)
+        body = "${body}${comma}\"${key}\":${trimmed}"
+    }
+    body = "${body}}"
+    blood_api_lib.json.json_response(200u16, body)
 }
 
 layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
@@ -75,9 +99,11 @@ layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.
         b.add(.Get, "/healthz", R_HEALTHZ)?
         b.add(.Get, "/readyz", R_READYZ)?
         b.add(.Get, "/", R_ROOT)?
+        b.add(.Get, "/settings", R_SETTINGS_GET)?
         b.add(.Options, "/healthz", 100u32)?
         b.add(.Options, "/readyz", 101u32)?
         b.add(.Options, "/", 102u32)?
+        b.add(.Options, "/settings", 110u32)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {

@@ -1,0 +1,26 @@
+// Data access for times-up. All SQL uses bound parameters.
+namespace times_up_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct SettingRow {
+    pub setting_key: str
+    pub value: str
+}
+
+pub fn resolve_user_id(subject: str, username: str) -> str needs { sql.Db } fails { sql.Error } {
+    let existing = sql.scalar_opt<str>("SELECT id::text FROM users WHERE subject = $1", [sql.text(subject)])?
+    match existing {
+        .Some(id) => id,
+        .None => {
+            let _ = sql.exec("INSERT INTO users (subject, label, username, last_seen_at) VALUES ($1, 'identity', $2, now()) ON CONFLICT (subject) DO NOTHING", [sql.text(subject), sql.text(username)])?
+            sql.scalar<str>("SELECT id::text FROM users WHERE subject = $1", [sql.text(subject)])?
+        }
+    }
+}
+
+pub fn list_settings(user_id: str) -> Vec<SettingRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<SettingRow>(
+        "SELECT setting_key, value FROM user_settings WHERE user_id = $1::uuid ORDER BY setting_key",
+        [sql.text(user_id)],
+    )?
+}
