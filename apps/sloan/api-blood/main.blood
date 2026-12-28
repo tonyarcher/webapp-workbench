@@ -29,6 +29,7 @@ pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Err
                     if secs - last_tick >= 15i64 {
                         last_tick = secs
                         let _ = try { store.expire_day_orders(secs * 1000i64)? } catch { _ => () }
+                        sloan_api_blood.tick_due_orders(settings)
                     }
                     .Continue
                 })?

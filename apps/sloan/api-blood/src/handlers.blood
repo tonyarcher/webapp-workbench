@@ -215,7 +215,7 @@ fn should_fill_limit_stop(side: str, order_type: str, price: f64, limit_price: O
     false
 }
 
-fn tick_due_orders(s: view Settings) -> () needs { sql.Db, std.sys.Net, std.sys.Dns, std.sys.Clock } {
+pub fn tick_due_orders(s: view Settings) -> () needs { sql.Db, std.sys.Net, std.sys.Dns, std.sys.Clock } {
     let _ = try { store.expire_day_orders(now_ms())? } catch { _ => () }
     if s.price_base_url.is_empty() { return }
     let due = try { store.pending_due_orders(now_ms())? } catch { _ => return }
