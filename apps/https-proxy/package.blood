@@ -1,0 +1,9 @@
+Package {
+    name: "https_proxy"
+    version: "0.1.0"
+    entry: "https_proxy.main"
+    deps: [
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "log", source: .Blood, caps: [.Clock, .Env, .Fs, .Stdio] }
+    ]
+}
