@@ -35,6 +35,40 @@ pub struct SavedSearchRow {
     pub alert_push: bool
 }
 
+@derive(sql.Row, Eq, Show)
+pub struct FeedRow {
+    pub id: str
+    pub title: str
+    pub xml_url: str
+    pub site_url: str
+    pub icon: str
+    pub added_at_ms: i64
+    pub source_kind: str
+    pub item_selector: str
+    pub page_url: str
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct FeedSyncRow {
+    pub feed_id: str
+    pub last_fetched_at_ms: Option<i64>
+    pub last_error: Option<str>
+    pub consecutive_failures: i32
+    pub moved_to_url: Option<str>
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct FeedFolderRow {
+    pub feed_id: str
+    pub folder_id: str
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct FeedUnreadRow {
+    pub feed_id: str
+    pub cnt: i64
+}
+
 pub fn resolve_user_id(subject: str, username: str) -> str needs { sql.Db } fails { sql.Error } {
     let existing = sql.scalar_opt<str>("SELECT id::text FROM users WHERE subject = $1", [sql.text(subject)])?
     match existing {
@@ -70,6 +104,34 @@ pub fn list_folders(user_id: str) -> Vec<FolderRow> needs { sql.Db } fails { sql
 pub fn list_saved_searches(user_id: str) -> Vec<SavedSearchRow> needs { sql.Db } fails { sql.Error } {
     sql.query_as<SavedSearchRow>(
         "SELECT id::text AS id, title, query, scope_kind, scope_id::text AS scope_id, sort_order, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, alert, alert_push FROM saved_searches WHERE user_id = $1::uuid ORDER BY sort_order ASC, created_at ASC",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn list_feeds(user_id: str) -> Vec<FeedRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<FeedRow>(
+        "SELECT f.id::text AS id, f.title, f.xml_url, COALESCE(f.site_url, '') AS site_url, COALESCE(f.icon, '') AS icon, (EXTRACT(EPOCH FROM f.added_at) * 1000)::bigint AS added_at_ms, COALESCE(f.source_kind, 'rss') AS source_kind, COALESCE(f.item_selector, '') AS item_selector, COALESCE(f.page_url, '') AS page_url FROM feeds f JOIN subscriptions s ON s.feed_id = f.id WHERE s.user_id = $1::uuid ORDER BY f.added_at ASC",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn list_feed_sync(user_id: str) -> Vec<FeedSyncRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<FeedSyncRow>(
+        "SELECT fs.feed_id::text AS feed_id, (EXTRACT(EPOCH FROM fs.last_fetched_at) * 1000)::bigint AS last_fetched_at_ms, fs.last_error, fs.consecutive_failures, fs.moved_to_url FROM feed_sync fs JOIN subscriptions s ON s.feed_id = fs.feed_id WHERE s.user_id = $1::uuid",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn list_feed_folders(user_id: str) -> Vec<FeedFolderRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<FeedFolderRow>(
+        "SELECT ff.feed_id::text AS feed_id, ff.folder_id::text AS folder_id FROM folder_feeds ff JOIN folders fo ON fo.id = ff.folder_id WHERE fo.user_id = $1::uuid",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn list_unread_counts(user_id: str) -> Vec<FeedUnreadRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<FeedUnreadRow>(
+        "SELECT a.feed_id::text AS feed_id, COUNT(*)::bigint AS cnt FROM articles a JOIN subscriptions s ON s.feed_id = a.feed_id AND s.user_id = $1::uuid LEFT JOIN article_state st ON st.article_id = a.id AND st.user_id = $1::uuid WHERE st.read IS NOT TRUE GROUP BY a.feed_id",
         [sql.text(user_id)],
     )?
 }
