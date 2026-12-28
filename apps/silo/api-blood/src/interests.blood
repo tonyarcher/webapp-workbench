@@ -114,7 +114,7 @@ pub fn replace_context(user_id: str, body: str, pg_cfg: pg.Config) -> str needs 
     }
     let conn = pg.connect(pg_cfg)?
     defer pg.Conn.close(move conn)
-    let _ = pg.Conn.simple_query(mut conn, "BEGIN")?
+    blood_api_lib.tx.begin(mut conn)?
     let result = try {
         let _ = pg.Conn.exec(mut conn, "DELETE FROM interest_nodes WHERE user_id = $1", [pg.Param.text(user_id)], 0u64, .Auto)?
         let _ = pg.Conn.exec(mut conn, "DELETE FROM interest_mutes WHERE user_id = $1", [pg.Param.text(user_id)], 0u64, .Auto)?
@@ -153,10 +153,10 @@ pub fn replace_context(user_id: str, body: str, pg_cfg: pg.Config) -> str needs 
         true
     } catch { _ => false }
     if !result {
-        let _ = pg.Conn.simple_query(mut conn, "ROLLBACK")?
+        blood_api_lib.tx.rollback(mut conn)
         fail std.sys.io(std.sys.IoKind.Invalid, "interest context replace failed")
     }
-    let _ = pg.Conn.simple_query(mut conn, "COMMIT")?
+    blood_api_lib.tx.commit(mut conn)?
     ""
 }
 pub fn delete_context(user_id: str) -> i64 needs { sql.Db } fails { sql.Error } {

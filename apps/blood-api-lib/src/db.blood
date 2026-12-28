@@ -67,19 +67,19 @@ pub fn migrate(dir: str, pg_cfg: pg.Config, max_version: u64, advisory_key: i64)
         if done.is_some() { continue }
         let path = migration_path(dir, v)?
         let script = std.sys.Fs.read_text(path)?
-        let _ = pg.Conn.simple_query(mut conn, "BEGIN")?
+        blood_api_lib.tx.begin(mut conn)?
         let ran = try { let _ = pg.Conn.simple_query(mut conn, script)?; true } catch { _ => false }
         if !ran {
-            let _ = pg.Conn.simple_query(mut conn, "ROLLBACK")?
+            blood_api_lib.tx.rollback(mut conn)
             fail std.sys.io(std.sys.IoKind.Invalid, "migration V${v} failed")
         }
         let ledger = "INSERT INTO schema_migrations (version) VALUES ($1::integer) ON CONFLICT DO NOTHING"
         let recorded = try { let _ = pg.Conn.exec(mut conn, ledger, [pg.Param.text("$v")], 0u64, .Auto)?; true } catch { _ => false }
         if !recorded {
-            let _ = pg.Conn.simple_query(mut conn, "ROLLBACK")?
+            blood_api_lib.tx.rollback(mut conn)
             fail std.sys.io(std.sys.IoKind.Invalid, "migration ledger failed")
         }
-        let _ = pg.Conn.simple_query(mut conn, "COMMIT")?
+        blood_api_lib.tx.commit(mut conn)?
         applied += 1u64
     }
     applied
@@ -136,4 +136,18 @@ pub fn consume_quota(user_id: str, hourly_limit: i64, daily_limit: i64) -> bool 
         [sql.text(user_id), sql.int(hourly_limit), sql.int(daily_limit)],
     )?
     updated > 0i64
+}
+
+namespace blood_api_lib.tx
+
+pub fn begin(mut conn: pg.Conn) -> () needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } fails { pg.Error } {
+    let _ = pg.Conn.simple_query(mut conn, "BEGIN")?
+}
+
+pub fn commit(mut conn: pg.Conn) -> () needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } fails { pg.Error } {
+    let _ = pg.Conn.simple_query(mut conn, "COMMIT")?
+}
+
+pub fn rollback(mut conn: pg.Conn) -> () needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } {
+    try { let _ = pg.Conn.simple_query(mut conn, "ROLLBACK")? } catch { _ => () }
 }
