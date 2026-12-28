@@ -1,0 +1,39 @@
+// times-up API settings read from the environment.
+namespace times_up_api_blood
+
+pub struct Settings {
+    pub service: str
+    pub port: u16
+    pub log_level: str
+    pub database_url: str
+    pub migrations_dir: str
+    pub oauth_jwks_uri: str
+    pub oauth_issuer: str
+    pub oauth_audience: str
+    pub cors_origins: Vec<str>
+    pub public_origin: str
+    pub poller_enabled: bool
+    pub jobs_enabled: bool
+    pub migrate_enabled: bool
+}
+
+pub fn settings_from_env() -> Settings needs { std.sys.Env } {
+    let port_raw = std.sys.Env.var("PORT") ?? "3000"
+    let port = (try { std.num.parse_u64(port_raw.trim())? } catch { _ => 3000u64 }).to_u16()
+    Settings {
+        service: std.sys.Env.var("SERVICE_NAME") ?? "times-up-api-blood",
+        port,
+        log_level: blood_api_lib.log.parse_log_level(std.sys.Env.var("LOG_LEVEL") ?? "info"),
+        database_url: std.sys.Env.var("DATABASE_URL") ?? "",
+        migrations_dir: std.sys.Env.var("MIGRATIONS_DIR") ?? "db/migration",
+        oauth_jwks_uri: std.sys.Env.var("OAUTH_JWKS_URI") ?? "",
+        oauth_issuer: std.sys.Env.var("OAUTH_ISSUER") ?? "",
+        oauth_audience: std.sys.Env.var("OAUTH_AUDIENCE") ?? "times-up",
+        cors_origins: blood_api_lib.cors.parse_allowed_origins(std.sys.Env.var("CORS_ALLOWED_ORIGINS") ?? ""),
+        public_origin: std.sys.Env.var("PUBLIC_ORIGIN") ?? "http://localhost",
+        poller_enabled: (std.sys.Env.var("TIMES_UP_POLLER_ENABLED") ?? "false").trim().lower() == "true",
+        jobs_enabled: (std.sys.Env.var("TIMES_UP_JOBS_ENABLED") ?? "false").trim().lower() == "true",
+        // Side-by-side: Kotlin/Flyway owns migrations until cutover.
+        migrate_enabled: (std.sys.Env.var("TIMES_UP_MIGRATE_ENABLED") ?? "false").trim().lower() == "true",
+    }
+}

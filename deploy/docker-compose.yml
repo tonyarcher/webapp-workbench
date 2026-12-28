@@ -59,6 +59,7 @@ services:
             - '443:443'
         depends_on:
             - times-up-api
+            - times-up-api-blood
             - sloan-api
             - calendar-sync-api
             - radio-api
@@ -217,6 +218,32 @@ services:
             # Cross-origin client (assets on their own S3-backed origin) calling
             # the API. Empty = same-origin only, the current gateway deployment.
             CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+        depends_on:
+            postgres:
+                condition: service_healthy
+        restart: unless-stopped
+        networks:
+            - workbench
+
+    times-up-api-blood:
+        logging: *bounded-logs
+        build:
+            context: ..
+            dockerfile: deploy/times-up-api-blood/Dockerfile
+        stop_grace_period: 30s
+        environment:
+            LOG_LEVEL: ${LOG_LEVEL:-info}
+            PORT: 3000
+            DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/${POSTGRES_DB:-times_up}
+            OAUTH_JWKS_URI: http://user-api:3000/oauth/jwks
+            OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
+            PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost}
+            CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+            # Side-by-side with Kotlin: keep pollers/jobs off until cutover phase.
+            TIMES_UP_POLLER_ENABLED: ${TIMES_UP_POLLER_ENABLED:-false}
+            TIMES_UP_JOBS_ENABLED: ${TIMES_UP_JOBS_ENABLED:-false}
+            # Kotlin/Flyway owns schema migrations until cutover.
+            TIMES_UP_MIGRATE_ENABLED: ${TIMES_UP_MIGRATE_ENABLED:-false}
         depends_on:
             postgres:
                 condition: service_healthy

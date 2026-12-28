@@ -1,0 +1,91 @@
+namespace times_up_api_blood
+
+fn needs_version(path: str) -> bool {
+    path != "/healthz" && path != "/readyz" && path != "/"
+}
+
+pub const R_HEALTHZ: u32 = 1u32
+pub const R_READYZ: u32 = 2u32
+pub const R_ROOT: u32 = 3u32
+
+layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/healthz", R_HEALTHZ)?
+        b.add(.Get, "/readyz", R_READYZ)?
+        b.add(.Get, "/", R_ROOT)?
+        b.add(.Options, "/healthz", 100u32)?
+        b.add(.Options, "/readyz", 101u32)?
+        b.add(.Options, "/", 102u32)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        let settings = AppConfig.settings()
+        let path = std.bytes.to_str(req.rx.view_of()[req.head.target.off.to_u64()..req.head.target.off.to_u64() + req.head.path_len.to_u64()]) ?? ""
+        let rid = try { blood_api_lib.request.request_id(req.header("X-Request-ID"), req.header("traceparent"))? } catch { _ => "unknown" }
+        let origin = blood_api_lib.cors.allowed_origin(req.header("Origin"), req.header("Host"), settings.cors_origins.view_of())
+        let cors = blood_api_lib.cors.cors_headers(origin, "GET, POST, PATCH, PUT, DELETE, OPTIONS", "Authorization, Content-Type, X-Api-Version, X-Request-ID")
+        let answer = if req.head.method == .Options {
+            blood_api_lib.cors.apply_cors(http.Response.status(204u16), cors)
+        } else {
+            let inner = try { dispatch(settings, mut req, path)? } catch { _ => blood_api_lib.json.err("internal error") }
+            blood_api_lib.cors.apply_cors(inner, cors)
+        }
+        let _ = try { blood_api_lib.log.emit_log(settings.service, settings.log_level, if answer.status >= 500u16 { "error" } else { "info" }, "request", blood_api_lib.request.request_extra(std.text.show(req.head.method), path, answer.status, 0u64, rid))? } catch { _ => () }
+        answer.with_header("X-Request-ID", rid)
+    }
+}
+
+fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Response needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } fails { sql.Error, std.sys.IoError, std.os.Errno, pg.Error } {
+    if http.unmatched_response(req) is .Some(answer) { return answer }
+    if needs_version(path) && req.header("X-Api-Version") != .Some("1") {
+        return blood_api_lib.json.err_status(404u16, "not found")
+    }
+    match req.route_id {
+        R_HEALTHZ => blood_api_lib.json.json_response(200u16, "{\"ok\":true}"),
+        R_READYZ => if blood_api_lib.db.ready() { blood_api_lib.json.json_response(200u16, "{\"ok\":true}") } else { blood_api_lib.json.json_response(503u16, "{\"ok\":false}") },
+        R_ROOT => blood_api_lib.json.json_response(200u16, "{\"service\":\"times-up-api-blood\",\"status\":\"migrating\"}"),
+        _ => blood_api_lib.json.err_status(404u16, "not found"),
+    }
+}
+
+layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/healthz", R_HEALTHZ)?
+        b.add(.Get, "/readyz", R_READYZ)?
+        b.add(.Get, "/", R_ROOT)?
+        b.add(.Options, "/healthz", 100u32)?
+        b.add(.Options, "/readyz", 101u32)?
+        b.add(.Options, "/", 102u32)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        let settings = AppConfig.settings()
+        let path = std.bytes.to_str(req.rx.view_of()[req.head.target.off.to_u64()..req.head.target.off.to_u64() + req.head.path_len.to_u64()]) ?? ""
+        let rid = try { blood_api_lib.request.request_id(req.header("X-Request-ID"), req.header("traceparent"))? } catch { _ => "unknown" }
+        let origin = blood_api_lib.cors.allowed_origin(req.header("Origin"), req.header("Host"), settings.cors_origins.view_of())
+        let cors = blood_api_lib.cors.cors_headers(origin, "GET, POST, PATCH, PUT, DELETE, OPTIONS", "Authorization, Content-Type, X-Api-Version, X-Request-ID")
+        let answer = if req.head.method == .Options {
+            blood_api_lib.cors.apply_cors(http.Response.status(204u16), cors)
+        } else {
+            let inner = if http.unmatched_response(req) is .Some(unmatched) {
+                unmatched
+            } else {
+                match req.route_id {
+                    R_HEALTHZ => blood_api_lib.json.json_response(200u16, "{\"ok\":true}"),
+                    R_READYZ => blood_api_lib.json.json_response(503u16, "{\"ok\":false}"),
+                    R_ROOT => blood_api_lib.json.json_response(200u16, "{\"service\":\"times-up-api-blood\",\"status\":\"migrating\"}"),
+                    _ => {
+                        if needs_version(path) && req.header("X-Api-Version") != .Some("1") {
+                            blood_api_lib.json.err_status(404u16, "not found")
+                        } else {
+                            blood_api_lib.json.err_status(503u16, "database offline")
+                        }
+                    }
+                }
+            }
+            blood_api_lib.cors.apply_cors(inner, cors)
+        }
+        let _ = try { blood_api_lib.log.emit_log(settings.service, settings.log_level, if answer.status >= 500u16 { "error" } else { "info" }, "request", blood_api_lib.request.request_extra(std.text.show(req.head.method), path, answer.status, 0u64, rid))? } catch { _ => () }
+        answer.with_header("X-Request-ID", rid)
+    }
+}
