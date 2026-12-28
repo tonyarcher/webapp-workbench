@@ -5,6 +5,7 @@
  * them up and registers the deploy task itself.
  *
  *   gradle buildAll    JS workspaces + every Kotlin API boot jar
+ *   gradle buildBlood  Blood native API binaries (Linux / WSL2)
  *   gradle buildJvm    Kotlin/Spring APIs only (bootJar)
  *   gradle buildNode   JS workspaces only (no APIs)
  *   gradle verify      formatters and linters (see VerifySupport)
@@ -32,6 +33,7 @@ import workbench.deployTokens
 import workbench.deployValidate
 import workbench.filteredApps
 import workbench.gatewayEnv
+import workbench.nativeBinaries
 import workbench.prepareGateway
 import workbench.publishAppAssets
 import workbench.registerNodeBuildTasks
@@ -138,7 +140,7 @@ tasks.register("deploy") {
             dependsOn("buildNode")
         } else {
             // Same app selection as -Papps (gradle deploy -Pargs=times-up -Papps=times-up).
-            dependsOn("buildAll")
+            dependsOn("buildAll", "buildBlood")
             // The schema-docs explorer bundle rides along with API deploys.
             dependsOn("buildSchemaExplorer")
         }
@@ -165,11 +167,15 @@ tasks.register("deploy") {
         }
         val services = deployServices()
         if (!skipBuild) {
-            // Jars for the selected services; a bare deploy checks every API.
-            val wanted = services.ifEmpty { apiJars.paths.keys.toList() }
-            val missing = apiJars.paths.filterKeys { it in wanted }.values.filter { !file(it).exists() }
-            if (missing.isNotEmpty()) {
-                error("Missing Kotlin boot jars (run `gradle buildAll` first): ${missing.joinToString(", ")}")
+            // Jars and native binaries for the selected services; a bare deploy checks every API.
+            val wanted = services.ifEmpty { (apiJars.paths.keys + nativeBinaries.paths.keys).toList() }
+            val missingJars = apiJars.paths.filterKeys { it in wanted }.values.filter { !file(it).exists() }
+            if (missingJars.isNotEmpty()) {
+                error("Missing Kotlin boot jars (run `gradle buildAll` first): ${missingJars.joinToString(", ")}")
+            }
+            val missingBinaries = nativeBinaries.paths.filterKeys { it in wanted }.values.filter { !file(it).exists() }
+            if (missingBinaries.isNotEmpty()) {
+                error("Missing native binaries (run `gradle buildBlood` first): ${missingBinaries.joinToString(", ")}")
             }
         }
         val gatewayStale = prepareGateway(services)

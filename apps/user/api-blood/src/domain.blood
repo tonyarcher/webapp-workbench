@@ -1,0 +1,306 @@
+namespace user_api_blood.domain
+
+pub const USERNAME_MIN_LEN: u64 = 3u64
+pub const USERNAME_MAX_LEN: u64 = 32u64
+pub const PASSWORD_MIN: u64 = 12u64
+pub const PASSWORD_MAX: u64 = 128u64
+pub const LOCKOUT_FAILURES: u64 = 5u64
+pub const LOCKOUT_SECS: i64 = 900i64
+pub const MAX_RETURN_PATH_CHARS: u64 = 1024u64
+pub const PENDING_MAX_AGE_SEC: u64 = 300u64
+pub const BACKUP_CODE_COUNT: u64 = 10u64
+pub const SESSION_MAX_AGE_SEC: u64 = 43200u64
+pub const ACCESS_TTL_SEC: i64 = 900i64
+pub const REFRESH_TTL_SEC: i64 = 604800i64
+pub const AUTH_CODE_TTL_SEC: i64 = 600i64
+pub const RATE_LIMIT: u64 = 30u64
+pub const RATE_WINDOW_MS: u64 = 600000u64
+pub const MAX_IP_CHARS: u64 = 64u64
+pub const MIN_CODE_CHALLENGE_CHARS: u64 = 43u64
+
+// ASCII byte constants, avoiding untyped character literals in comparisons.
+pub const A_LO: u8 = 97u8
+pub const Z_LO: u8 = 122u8
+pub const A_UP: u8 = 65u8
+pub const Z_UP: u8 = 90u8
+pub const ZERO: u8 = 48u8
+pub const NINE: u8 = 57u8
+pub const UNDERSCORE: u8 = 95u8
+pub const DASH: u8 = 45u8
+pub const DOT: u8 = 46u8
+pub const TILDE: u8 = 126u8
+pub const SPACE: u8 = 32u8
+pub const TAB: u8 = 9u8
+pub const LF: u8 = 10u8
+pub const CR: u8 = 13u8
+pub const COMMA: u32 = 44u32
+pub const SLASH: u8 = 47u8
+pub const BACKSLASH: u8 = 92u8
+pub const COLON: u8 = 58u8
+
+/// Trim and lowercase an untrusted username before validation or lookup.
+pub fn normalize_username(raw: str) -> str {
+    let trimmed = raw.trim().clone()
+    let b: [u8] = trimmed
+    let out: str = ""
+    for i in 0..b.len() {
+        let x = b[i]
+        if x >= A_UP && x <= Z_UP { std.text.push_char(mut out, std.text.Char((x + 32u8).to_u32())) } else { std.text.push_char(mut out, std.text.Char(x.to_u32())) }
+    }
+    out
+}
+
+/// Match `^[a-z][a-z0-9_]{2,31}$` without regex compilation on every request.
+pub fn valid_username(raw: str) -> Option<str> {
+    let name = normalize_username(raw)
+    if !is_valid_username(name) { return Option.None }
+    .Some(name.clone())
+}
+
+pub fn is_valid_username(name: str) -> bool {
+    let b: [u8] = name
+    if b.len() < USERNAME_MIN_LEN || b.len() > USERNAME_MAX_LEN { return false }
+    if b[0] < A_LO || b[0] > Z_LO { return false }
+    for i in 1..b.len() {
+        let c = b[i]
+        let lower = c >= A_LO && c <= Z_LO
+        let digit = c >= ZERO && c <= NINE
+        if !lower && !digit && c != UNDERSCORE { return false }
+    }
+    true
+}
+
+pub fn valid_password(password: str, username: str) -> bool {
+    let len = password.len()
+    if len < PASSWORD_MIN || len > PASSWORD_MAX { return false }
+    if password.trim().is_empty() { return false }
+    password != username
+}
+
+pub fn is_locked(now_secs: i64, locked_until: Option<i64>) -> bool {
+    match locked_until {
+        .Some(until) => now_secs < until,
+        .None => false,
+    }
+}
+
+pub fn record_failure(now_secs: i64, failed_logins: i64) -> (i64, Option<i64>) {
+    let next = failed_logins + 1
+    if next >= LOCKOUT_FAILURES.to_i64() { (next, .Some(now_secs + LOCKOUT_SECS)) } else { (next, .None) }
+}
+
+pub fn clear_failures() -> (i64, Option<i64>) {
+    (0i64, .None)
+}
+
+/// Reject open redirects and control characters in login return paths.
+pub fn safe_return_path(raw: Option<str>) -> Option<str> {
+    let .Some(path) = raw else { return .None }
+    let path = path.clone()
+    if path.is_empty() || path.len() > MAX_RETURN_PATH_CHARS { return .None }
+    if !path.starts_with("/") { return .None }
+    if path.starts_with("//") || path.starts_with("/\\") { return .None }
+    if path.contains("://") || path.contains("\\") { return .None }
+    let b: [u8] = path
+    for i in 0..b.len() {
+        let c = b[i]
+        if c <= 31u8 || c == SPACE || c == TAB || c == LF || c == CR { return .None }
+    }
+    .Some(path)
+}
+
+pub fn valid_code_verifier(verifier: str) -> bool {
+    let b: [u8] = verifier
+    if b.len() < 43u64 || b.len() > 128u64 { return false }
+    for i in 0..b.len() {
+        let c = b[i]
+        let lower = c >= A_LO && c <= Z_LO
+        let upper = c >= A_UP && c <= Z_UP
+        let digit = c >= ZERO && c <= NINE
+        if !lower && !digit && !upper && c != DOT && c != UNDERSCORE && c != DASH && c != TILDE { return false }
+    }
+    true
+}
+
+pub fn valid_app_name(name: str) -> bool {
+    let b: [u8] = name
+    if b.len() < 1u64 || b.len() > 64u64 { return false }
+    let first = b[0]
+    if !((first >= A_LO && first <= Z_LO) || (first >= ZERO && first <= NINE)) { return false }
+    for i in 1..b.len() {
+        let c = b[i]
+        if !((c >= A_LO && c <= Z_LO) || (c >= ZERO && c <= NINE) || c == DASH) { return false }
+    }
+    true
+}
+
+pub fn valid_role_name(name: str) -> bool {
+    let b: [u8] = name
+    if b.len() < 1u64 || b.len() > 32u64 { return false }
+    if b[0] < A_LO || b[0] > Z_LO { return false }
+    for i in 1..b.len() {
+        let c = b[i]
+        if !((c >= A_LO && c <= Z_LO) || (c >= ZERO && c <= NINE) || c == DASH) { return false }
+    }
+    true
+}
+
+pub fn normalize_otp(code: str) -> str {
+    let b: [u8] = code
+    let out: str = ""
+    for i in 0..b.len() {
+        let c = b[i]
+        if c >= ZERO && c <= NINE { std.text.push_char(mut out, std.text.Char(c.to_u32())) }
+    }
+    out
+}
+
+pub fn otp_looks_like_totp(code: str) -> bool {
+    normalize_otp(code).len() == 6u64
+}
+
+pub fn valid_rp_id(rp: str) -> bool {
+    !rp.is_empty() && !rp.contains(" ") && !rp.contains("/") && !rp.contains(":")
+}
+
+pub fn parse_origins(raw: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    for part in raw.split(",") {
+        let origin = part.trim()
+        if origin.starts_with("https://") || origin.starts_with("http://") { out.push(origin) }
+    }
+    out
+}
+
+pub fn parse_allowed_origins(raw: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let b: [u8] = raw
+    let start: u64 = 0u64
+    for i in 0..=b.len() {
+        let sep = i == b.len() || b[i] == COMMA.to_u8() || b[i] == SPACE || b[i] == TAB || b[i] == LF
+        if sep && i > start {
+            out.push(std.bytes.to_str(b[start..i]) ?? "")
+        }
+        if sep { start = i + 1u64 }
+    }
+    out
+}
+
+/// Only the origin host is compared: TLS terminates at the gateway, so scheme
+/// and port never survive the proxy intact.
+pub fn host_of(value: str) -> str {
+    let b: [u8] = value
+    let start = if value.contains("://") {
+        try { value.find("://")? } catch { std.NotFound { .. } => 0u64 } + 3u64
+    } else {
+        0u64
+    }
+    let end = b.len()
+    for i in start..b.len() {
+        if b[i] == SLASH || b[i] == COLON {
+            end = i
+            break
+        }
+    }
+    let trimmed = value[start..end].trim()
+    if trimmed.ends_with(".") { trimmed[0u64..trimmed.len() - 1u64].lower() } else { trimmed.lower() }
+}
+
+pub fn is_same_host(origin: str, host: str) -> bool {
+    host_of(origin) == host_of(host)
+}
+
+pub fn origin_of(url: str) -> Option<str> {
+    let scheme_end = try { url.find("://")? } catch { std.NotFound { .. } => return .None }
+    let scheme = url[0u64..scheme_end]
+    let rest = url[scheme_end + 3u64..url.len()]
+    let b: [u8] = rest
+    let end = b.len()
+    for i in 0..b.len() {
+        if b[i] == SLASH { end = i; break }
+    }
+    let authority = rest[0u64..end]
+    if authority.is_empty() { return .None }
+    let default_port = (scheme == "https" && authority.ends_with(":443")) || (scheme == "http" && authority.ends_with(":80"))
+    if default_port { .Some("$scheme://${authority[0u64..authority.len() - 4u64]}") } else { .Some("$scheme://$authority") }
+}
+
+pub fn is_loopback(origin: str) -> bool {
+    let h = host_of(origin)
+    h == "localhost" || h == "127.0.0.1" || h == "::1" || h == "[::1]"
+}
+
+/// Fail closed when the browser-facing base is not an allowed WebAuthn origin.
+pub fn public_origin_allowed(public_base: str, origins: [str]) -> bool {
+    let .Some(origin) = origin_of(public_base) else { return false }
+    for allowed in origins {
+        if origin_of(allowed) == .Some("") { return false }
+        if allowed.ends_with(":443") || allowed.ends_with(":80") { return false }
+        if allowed == origin { return true }
+    }
+    is_loopback(origin) && {
+        for allowed in origins {
+            if is_loopback(allowed) { return true }
+        }
+        false
+    }
+}
+
+pub fn client_ip(real_ip: Option<str>, remote_addr: str) -> str {
+    match real_ip {
+        .Some(v) if !v.trim().is_empty() => trim_ip(v.trim().clone()),
+        _ => trim_ip(remote_addr.clone()),
+    }
+}
+
+priv fn trim_ip(move value: str) -> str {
+    if value.len() <= MAX_IP_CHARS { value } else { value[0u64..MAX_IP_CHARS].clone() }
+}
+
+test "username validation" {
+    assert is_valid_username("abc") == true
+    assert is_valid_username("a_b1") == true
+    assert is_valid_username("ab") == false
+    assert is_valid_username("1abc") == false
+    assert is_valid_username("ABC") == false
+    assert is_valid_username("a-b") == false
+    assert normalize_username("  Alice_1 ") == "alice_1"
+    assert valid_username("  Alice_1 ") == .Some("alice_1")
+}
+
+test "password rules" {
+    assert valid_password("twelvechars!!", "alice") == true
+    assert valid_password("short", "alice") == false
+    assert valid_password("alice", "alice") == false
+}
+
+test "lockout after five failures" {
+    let (n1, l1) = record_failure(1000i64, 0i64)
+    assert n1 == 1i64 && l1 == .None
+    let (n5, l5) = record_failure(1004i64, 4i64)
+    assert n5 == 5i64 && l5 == .Some(1904i64)
+    assert is_locked(1903i64, l5) == true
+    assert is_locked(1904i64, l5) == false
+}
+
+test "safe return path rejects open redirects" {
+    assert safe_return_path(.Some("/auth/?return=%2F")) == .Some("/auth/?return=%2F")
+    assert safe_return_path(.Some("//evil.com")) == .None
+    assert safe_return_path(.Some("/\\evil.com")) == .None
+    assert safe_return_path(.Some("https://evil.com")) == .None
+    assert safe_return_path(.None) == .None
+}
+
+test "pkce and otp helpers" {
+    assert valid_code_verifier("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456")
+    assert valid_code_verifier("short") == false
+    assert normalize_otp("123 456") == "123456"
+    assert otp_looks_like_totp("123 456") == true
+}
+
+test "origin checks" {
+    assert host_of("https://thinkpad.lan:443/user-api") == "thinkpad.lan"
+    assert is_same_host("https://thinkpad.lan", "thinkpad.lan:443") == true
+    assert public_origin_allowed("https://thinkpad.lan/user-api-v2", ["https://thinkpad.lan"]) == true
+    assert public_origin_allowed("https://evil.lan/user-api-v2", ["https://thinkpad.lan"]) == false
+}

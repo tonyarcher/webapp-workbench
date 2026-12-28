@@ -134,6 +134,45 @@ fun Project.registerNodeBuildTasks() {
         )
     }
 
+    tasks.register("buildBlood") {
+        group = "build"
+        description = "Build Blood native API binaries (Linux x86-64 via WSL2 or Linux host)"
+        doLast {
+            val wanted = filteredServices()
+            val binaries = appCatalog.nativeBinaries.filter { (service, _) -> appFilter.isEmpty() || service in wanted }
+            for ((service, path) in binaries) {
+                val out = file(path)
+                out.parentFile.mkdirs()
+                val source = file("apps/user/api-blood")
+                val isWindows = System.getProperty("os.name").lowercase().contains("win")
+                val srcDir = if (isWindows) {
+                    "/mnt/c/" +
+                        source.absolutePath.replace('\\', '/').removePrefix("C:/").lowercase()
+                } else {
+                    source.absolutePath
+                }
+                val outPath = if (isWindows) {
+                    "/mnt/c/" +
+                        out.absolutePath.replace('\\', '/').removePrefix("C:/").lowercase()
+                } else {
+                    out.absolutePath
+                }
+                val script = listOf(
+                    "export PATH=\$HOME/.blood/bin:\$PATH",
+                    "cd '$srcDir'",
+                    "blood check && blood test && blood build -o '$outPath'",
+                ).joinToString("; ")
+                val argv = if (isWindows) {
+                    listOf("wsl", "-d", "Ubuntu", "--", "bash", "-lc", script)
+                } else {
+                    listOf("bash", "-lc", script)
+                }
+                val result = runCapture(rootDir, argv)
+                if (result.code != 0) error("buildBlood failed for $service:\n${result.stdout}\n${result.stderr}")
+            }
+        }
+    }
+
     tasks.register("buildAll") {
         group = "build"
         description = "Build JS workspaces and every Kotlin API boot jar"

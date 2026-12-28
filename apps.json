@@ -9,6 +9,9 @@
         "gts": "gotosocial",
         "lemmy-mirror": "lemmy"
     },
+    "nativeBinaries": {
+        "user-api-blood": "apps/user/api-blood/build/user-api-blood"
+    },
     "apiJars": {
         "user-api": "apps/user/api/build/libs/user-api-0.1.0.jar",
         "fitness-api": "apps/fitness/api/build/libs/fitness-api-0.1.0.jar",
@@ -27,7 +30,8 @@
         "fitness-api": { "path": "/fitness/api/" },
         "silo-api": { "path": "/silo/api/" },
         "eightball-api": { "path": "/eightball/api/" },
-        "user-api": { "path": "/user-api/" }
+        "user-api": { "path": "/user-api/" },
+        "user-api-blood": { "path": "/user-api-v2/" }
     },
     "apps": [
         {
@@ -192,6 +196,12 @@
             "workspaces": ["user-api"],
             "services": ["user-api"],
             "aliases": ["apps/user/api"]
+        },
+        {
+            "id": "user-api-blood",
+            "workspaces": ["user-api"],
+            "services": ["user-api-blood"],
+            "aliases": ["apps/user/api-blood"]
         }
     ]
 }

@@ -38,7 +38,7 @@ private val APP_ENTRY_KEYS: Set<String> = setOf(
 internal fun appsCatalogProblems(root: java.io.File): List<String> {
     val problems = mutableListOf<String>()
     val catalog = loadCatalogMap(root)
-    for (key in listOf("composeFile", "dockerOnly", "apiJars", "apps")) {
+    for (key in listOf("composeFile", "dockerOnly", "apiJars", "nativeBinaries", "apps")) {
         if (key !in catalog) problems.add("apps.json missing top-level key $key")
     }
     val entries = catalogAppEntries(catalog)
@@ -85,6 +85,16 @@ internal fun appsCatalogProblems(root: java.io.File): List<String> {
     val allServices = entries.flatMap { entry -> (entry["services"] as? List<*>)?.map { it.toString() } ?: emptyList() }
     if (allServices.size != allServices.toSet().size) problems.add("apps.json services are not unique across apps")
     val jars = catalog["apiJars"] as? Map<*, *>
+    val nativeBinaries = catalog["nativeBinaries"] as? Map<*, *> ?: emptyMap<Any, Any>()
+    for ((service, path) in nativeBinaries) {
+        if (service.toString() !in allServices) problems.add("nativeBinaries service $service is not an app service")
+        if (path !is String || path.isEmpty() || !path.startsWith("apps/") || !path.contains("/build/")) {
+            problems.add("nativeBinaries[$service] must be a non-empty executable path")
+        }
+    }
+    for ((service, _) in jars ?: emptyMap<Any, Any>()) {
+        if (service.toString() in nativeBinaries) problems.add("service $service is in both apiJars and nativeBinaries")
+    }
     if (jars == null || jars.isEmpty()) {
         problems.add("apps.json.apiJars must be a non-empty object")
     } else {

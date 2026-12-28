@@ -15,6 +15,12 @@ class ApiJars(val paths: Map<String, String>)
 val Project.apiJars: ApiJars
     get() = ApiJars(appCatalog.apiJars)
 
+/** Native binary paths keyed by compose service (what the Blood Dockerfile copies). */
+class NativeBinaries(val paths: Map<String, String>)
+
+val Project.nativeBinaries: NativeBinaries
+    get() = NativeBinaries(appCatalog.nativeBinaries)
+
 val Project.composeFile: String
     get() = appCatalog.composeFile
 

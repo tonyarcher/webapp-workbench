@@ -1,0 +1,227 @@
+// Isolated NIST P-256 ECDSA (ES256) implementation using std.bigint.
+// This is the single module to replace when Blood gains audited P-256 support.
+namespace user_api_blood.p256
+
+// P-256 domain parameters (FIPS 186-4 / SEC 2).
+pub const P_HEX: str = "ffffffff00000001000000000000000000000000ffffffffffffffffffffffff"
+pub const N_HEX: str = "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"
+pub const B_HEX: str = "5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b"
+pub const GX_HEX: str = "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"
+pub const GY_HEX: str = "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5"
+
+pub fn P() -> std.bigint.BigInt { std.bigint.BigInt.parse_radix(P_HEX, 16u32) ?? std.bigint.BigInt.zero() }
+pub fn N() -> std.bigint.BigInt { std.bigint.BigInt.parse_radix(N_HEX, 16u32) ?? std.bigint.BigInt.zero() }
+pub fn B() -> std.bigint.BigInt { std.bigint.BigInt.parse_radix(B_HEX, 16u32) ?? std.bigint.BigInt.zero() }
+pub fn Gx() -> std.bigint.BigInt { std.bigint.BigInt.parse_radix(GX_HEX, 16u32) ?? std.bigint.BigInt.zero() }
+pub fn Gy() -> std.bigint.BigInt { std.bigint.BigInt.parse_radix(GY_HEX, 16u32) ?? std.bigint.BigInt.zero() }
+
+pub struct Point {
+    pub x: std.bigint.BigInt
+    pub y: std.bigint.BigInt
+    pub infinity: bool
+}
+
+pub fn point_infinity() -> Point {
+    Point { x: std.bigint.BigInt.zero(), y: std.bigint.BigInt.zero(), infinity: true }
+}
+
+pub fn generator() -> Point {
+    Point { x: Gx(), y: Gy(), infinity: false }
+}
+
+/// Non-negative remainder in [0, P), handling negative inputs by adding P first.
+pub fn mod_p(a: std.bigint.BigInt) -> std.bigint.BigInt {
+    let v = if a.is_neg() { std.bigint.BigInt.add(a, std.bigint.BigInt.mul(P(), P())) } else { a }
+    let (q, r) = (try { std.bigint.BigInt.div_rem(v, P())? } catch { std.DivByZero { .. } => (std.bigint.BigInt.zero(), std.bigint.BigInt.zero()) })
+    if r.is_neg() { std.bigint.BigInt.add(r, P()) } else { r }
+}
+
+pub fn mod_n(a: std.bigint.BigInt) -> std.bigint.BigInt {
+    let v = if a.is_neg() { std.bigint.BigInt.add(a, std.bigint.BigInt.mul(N(), N())) } else { a }
+    let (q, r) = (try { std.bigint.BigInt.div_rem(v, N())? } catch { std.DivByZero { .. } => (std.bigint.BigInt.zero(), std.bigint.BigInt.zero()) })
+    if r.is_neg() { std.bigint.BigInt.add(r, N()) } else { r }
+}
+
+/// Modular inverse of a modulo m (prime), via extended Euclid on magnitudes.
+pub fn mod_inv(a: std.bigint.BigInt, m: std.bigint.BigInt) -> std.bigint.BigInt {
+    let t = std.bigint.BigInt.zero()
+    let new_t = std.bigint.BigInt.one()
+    let r = m.clone()
+    let new_r = mod_with(a, m)
+    while !new_r.is_zero() {
+        let (q, rem) = (try { std.bigint.BigInt.div_rem(r, new_r)? } catch { std.DivByZero { .. } => (std.bigint.BigInt.zero(), std.bigint.BigInt.zero()) })
+        let tmp_t = std.bigint.BigInt.sub(t, std.bigint.BigInt.mul(q, new_t))
+        t = new_t
+        new_t = tmp_t
+        r = new_r
+        new_r = rem
+    }
+    if t.is_neg() { mod_with(std.bigint.BigInt.add(t, m), m) } else { mod_with(t, m) }
+}
+
+/// Non-negative remainder of a modulo an arbitrary positive modulus m.
+priv fn mod_with(a: std.bigint.BigInt, m: std.bigint.BigInt) -> std.bigint.BigInt {
+    let v = if a.is_neg() { std.bigint.BigInt.add(a, std.bigint.BigInt.mul(m, m)) } else { a }
+    let (q, r) = (try { std.bigint.BigInt.div_rem(v, m)? } catch { std.DivByZero { .. } => (std.bigint.BigInt.zero(), std.bigint.BigInt.zero()) })
+    if r.is_neg() { std.bigint.BigInt.add(r, m) } else { r }
+}
+
+pub fn point_add(move a: Point, move b: Point) -> Point {
+    if a.infinity { return b }
+    if b.infinity { return a }
+    let p = P()
+    if a.x == b.x {
+        if mod_p(std.bigint.BigInt.add(a.y, b.y)).is_zero() { return point_infinity() }
+        // lambda = (3*x^2 + a) / (2*y) with a = -3 mod p
+        let x2 = mod_p(std.bigint.BigInt.mul(a.x, a.x))
+        let num = mod_p(std.bigint.BigInt.sub(std.bigint.BigInt.mul(std.bigint.BigInt.from_u64(3u64), x2), std.bigint.BigInt.from_u64(3u64)))
+        let den = mod_p(std.bigint.BigInt.mul(std.bigint.BigInt.from_u64(2u64), a.y))
+        let lam = mod_p(std.bigint.BigInt.mul(num, mod_inv(den, p)))
+        let x3 = mod_p(std.bigint.BigInt.sub(std.bigint.BigInt.mul(std.bigint.BigInt.mul(lam, lam), std.bigint.BigInt.one()), std.bigint.BigInt.mul(std.bigint.BigInt.from_u64(2u64), a.x)))
+        let y3 = mod_p(std.bigint.BigInt.sub(std.bigint.BigInt.mul(lam, std.bigint.BigInt.sub(a.x, x3)), a.y))
+        Point { x: x3, y: y3, infinity: false }
+    } else {
+        let lam = mod_p(std.bigint.BigInt.mul(std.bigint.BigInt.sub(b.y, a.y), mod_inv(mod_p(std.bigint.BigInt.sub(b.x, a.x)), p)))
+        let x3 = mod_p(std.bigint.BigInt.sub(std.bigint.BigInt.sub(std.bigint.BigInt.mul(lam, lam), a.x), b.x))
+        let y3 = mod_p(std.bigint.BigInt.sub(std.bigint.BigInt.mul(lam, std.bigint.BigInt.sub(a.x, x3)), a.y))
+        Point { x: x3, y: y3, infinity: false }
+    }
+}
+
+pub fn scalar_mul(k: std.bigint.BigInt, move pt: Point) -> Point {
+    let acc = point_infinity()
+    let base = pt
+    let e = mod_n(k)
+    let bits = e.bit_len()
+    for i in 0..bits {
+        let bit = std.bigint.BigInt.bit_and(std.bigint.BigInt.shr(e, i), std.bigint.BigInt.one())
+        if !bit.is_zero() { acc = point_add(move acc, base.clone()) }
+        let b = base.clone()
+        base = point_add(move base, b)
+    }
+    acc
+}
+
+pub fn public_key(private_scalar: std.bigint.BigInt) -> Point {
+    scalar_mul(private_scalar, move generator())
+}
+
+pub fn point_from_coords(x_hex: str, y_hex: str) -> Point {
+    Point {
+        x: std.bigint.BigInt.parse_radix(x_hex, 16u32) ?? std.bigint.BigInt.zero(),
+        y: std.bigint.BigInt.parse_radix(y_hex, 16u32) ?? std.bigint.BigInt.zero(),
+        infinity: false,
+    }
+}
+
+/// Fixed-width 32-byte big-endian encoding of a non-negative integer.
+pub fn to_32_bytes(v: std.bigint.BigInt) -> Vec<u8> {
+    let hex = std.bigint.BigInt.to_str_radix(v, 16u32)
+    let padded = pad_left_64(hex)
+    std.enc.hex_decode_vec(padded) ?? Vec.new<u8>()
+}
+
+pub fn from_32_bytes(bs: [u8]) -> std.bigint.BigInt {
+    std.bigint.BigInt.parse_radix(std.enc.hex_str(bs), 16u32) ?? std.bigint.BigInt.zero()
+}
+
+priv fn pad_left_64(hex: str) -> str {
+    let out: str = ""
+    let missing = 64u64 - hex.len()
+    for i in 0..missing { out.push("0") }
+    "$out$hex"
+}
+
+pub fn big_of_u64(v: u64) -> std.bigint.BigInt { std.bigint.BigInt.from_u64(v) }
+
+/// Sign a 32-byte digest with ECDSA P-256, returning 64 bytes (r || s).
+/// Deterministic k = SHA-256(digest || private_scalar) is a placeholder until
+/// RFC 6979 is added; the signing key must be kept secret.
+pub fn sign_digest(private_scalar: std.bigint.BigInt, digest: [u8]) -> Vec<u8> {
+    let z = from_32_bytes(digest)
+    let mut_bytes: Vec<u8> = to_32_bytes(private_scalar)
+    let hash_input = std.bytes.Bytes.new()
+    hash_input.push_bytes(digest)
+    hash_input.push_bytes(mut_bytes.view_of())
+    let k = from_32_bytes(std.crypto.sha256(hash_input.view_of()))
+    let kp = scalar_mul(k, move generator())
+    let r = mod_n(kp.x)
+    let kinv = mod_inv(k, N())
+    let s = mod_n(std.bigint.BigInt.mul(kinv, std.bigint.BigInt.add(z, std.bigint.BigInt.mul(r, private_scalar))))
+    let out = std.bytes.Bytes.new()
+    out.push_bytes(to_32_bytes(r).view_of())
+    out.push_bytes(to_32_bytes(s).view_of())
+    std.bytes.Bytes.into_vec(out)
+}
+
+/// Verify a 64-byte ECDSA P-256 signature (r || s) over a 32-byte digest.
+pub fn verify_digest(public: Point, digest: [u8], sig: [u8]) -> bool {
+    if public.infinity || sig.len() != 64u64 || digest.len() != 32u64 { return false }
+    let r = from_32_bytes(sig[0u64..32u64])
+    let s = from_32_bytes(sig[32u64..64u64])
+    if r.is_zero() || s.is_zero() || r >= N() || s >= N() { return false }
+    let z = from_32_bytes(digest)
+    let s_inv = mod_inv(s, N())
+    let u1 = mod_n(std.bigint.BigInt.mul(z, s_inv))
+    let u2 = mod_n(std.bigint.BigInt.mul(r, s_inv))
+    let p1 = scalar_mul(u1, move generator())
+    let p2 = scalar_mul(u2, public.clone())
+    let total = point_add(move p1, move p2)
+    if total.infinity { return false }
+    mod_n(total.x) == r
+}
+
+test "p-256 doubling matches known 2G" {
+    let g = generator()
+    let copy = g.clone()
+    let two_g = point_add(move g, copy)
+    assert std.bigint.BigInt.to_str_radix(two_g.x, 16u32) == "7cf27b188d034f7e8a52380304b51ac3c08969e277f21b35a60b48fc47669978"
+    assert std.bigint.BigInt.to_str_radix(two_g.y, 16u32) == "7775510db8ed040293d9ac69f7430dbba7dade63ce982299e04b79d227873d1"
+}
+
+test "mod_inv respects the passed modulus" {
+    let n = N()
+    let a = std.bigint.BigInt.from_u64(2u64)
+    assert mod_with(std.bigint.BigInt.mul(a, mod_inv(a, n)), n) == std.bigint.BigInt.one()
+    let p = P()
+    assert mod_with(std.bigint.BigInt.mul(a, mod_inv(a, p)), p) == std.bigint.BigInt.one()
+}
+
+test "mod_inv inverts small values" {
+    let p = P()
+    let a = std.bigint.BigInt.from_u64(2u64)
+    let inv = mod_inv(a, p)
+    assert mod_p(std.bigint.BigInt.mul(a, inv)) == std.bigint.BigInt.one()
+    assert mod_p(std.bigint.BigInt.mul(std.bigint.BigInt.from_u64(17u64), mod_inv(std.bigint.BigInt.from_u64(17u64), p))) == std.bigint.BigInt.one()
+}
+
+test "known public key" {
+    let d = std.bigint.BigInt.parse_radix("c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721", 16u32) ?? std.bigint.BigInt.zero()
+    let q = public_key(d)
+    assert std.bigint.BigInt.to_str_radix(q.x, 16u32) == "60fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb6"
+    assert std.bigint.BigInt.to_str_radix(q.y, 16u32) == "7903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"
+}
+
+test "p-256 sign and verify" {
+    let d = std.bigint.BigInt.parse_radix("c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721", 16u32) ?? std.bigint.BigInt.zero()
+    let q = public_key(d)
+    let digest = std.crypto.sha256("sample")
+    let sig = sign_digest(d, digest)
+    assert sig.len() == 64u64
+    assert verify_digest(q, digest, sig.view_of()) == true
+    let bad = std.crypto.sha256("tampered")
+    assert verify_digest(q, bad, sig.view_of()) == false
+}
+
+test "p-256 generator is on curve" {
+    let lhs = mod_p(std.bigint.BigInt.sub(std.bigint.BigInt.mul(Gy(), Gy()), std.bigint.BigInt.mul(std.bigint.BigInt.mul(Gx(), Gx()), Gx())))
+    let rhs = mod_p(std.bigint.BigInt.sub(B(), std.bigint.BigInt.mul(std.bigint.BigInt.from_u64(3u64), Gx())))
+    assert lhs == rhs
+    assert mod_p(std.bigint.BigInt.sub(lhs, rhs)).is_zero()
+}
+
+test "mod_p handles negative inputs" {
+    let m = std.bigint.BigInt.from_i64(-1i64)
+    assert mod_p(m) == std.bigint.BigInt.sub(P(), std.bigint.BigInt.one())
+    assert mod_p(std.bigint.BigInt.zero()).is_zero()
+}

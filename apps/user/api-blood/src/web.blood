@@ -1,0 +1,111 @@
+// HTTP application for the Blood identity API. `http.App` layer; every route is
+// declared once, and all middleware (request ID, CORS, CSRF, auth, rate limits)
+// runs in `handle`.
+namespace user_api_blood.web
+
+pub const SESSION_COOKIE: str = "wb_session"
+pub const PENDING_COOKIE: str = "wb_pending"
+pub const CSRF_COOKIE: str = "wb_csrf"
+pub const CSRF_HEADER: str = "X-CSRF-Token"
+pub const SESSION_MAX_AGE_SEC: u64 = 43200u64
+pub const RATE_LIMIT: i64 = 30i64
+pub const RATE_WINDOW_SEC: i64 = 600i64
+
+// Route ids
+pub const R_ROOT: u32 = 0u32
+pub const R_HEALTHZ: u32 = 1u32
+pub const R_READYZ: u32 = 2u32
+pub const R_CSRF: u32 = 3u32
+pub const R_ME: u32 = 4u32
+pub const R_REGISTER: u32 = 5u32
+pub const R_LOGIN: u32 = 6u32
+pub const R_LOGIN_TOTP: u32 = 7u32
+pub const R_LOGOUT: u32 = 8u32
+pub const R_OAUTH_AUTHORIZE: u32 = 9u32
+pub const R_OAUTH_TOKEN: u32 = 10u32
+pub const R_OAUTH_JWKS: u32 = 11u32
+pub const R_DISCOVERY: u32 = 12u32
+pub const R_USERINFO: u32 = 13u32
+pub const R_ME_ACCESS: u32 = 14u32
+pub const R_ME_META: u32 = 15u32
+pub const R_ADMIN_ACCESS: u32 = 16u32
+pub const R_ADMIN_ACCESS_POST: u32 = 30u32
+pub const R_ADMIN_ACCESS_ID: u32 = 17u32
+pub const R_TOTP_BEGIN: u32 = 18u32
+pub const R_TOTP_CONFIRM: u32 = 19u32
+pub const R_PASSKEY_REG_BEGIN: u32 = 20u32
+pub const R_PASSKEY_LOGIN_BEGIN: u32 = 28u32
+pub const R_PASSKEY_REG_FINISH: u32 = 21u32
+pub const R_PASSKEY_LOGIN_FINISH: u32 = 29u32
+pub const R_MCP_CLIENTS: u32 = 22u32
+pub const R_MCP_CLIENTS_POST: u32 = 31u32
+pub const R_MCP_CLIENT_ID: u32 = 23u32
+pub const R_MCP_CONSENT: u32 = 24u32
+pub const R_FEDIVERSE_CONFIG: u32 = 25u32
+pub const R_FEDIVERSE_START: u32 = 26u32
+pub const R_FEDIVERSE_CALLBACK: u32 = 27u32
+
+pub fn err_json(status: u16, move kind: str, move message: str) -> http.Response {
+    json_response(status, "{\"err\":{\"type\":\"$kind\",\"message\":\"$message\"}}")
+}
+
+pub fn json_response(status: u16, move body: str) -> http.Response {
+    http.Response.text(status, move body).with_content_type("application/json")
+}
+
+pub fn ok_json(move body: str) -> http.Response {
+    json_response(200u16, move body)
+}
+
+/// Set-Cookie line matching the Kotlin API's cookie policy.
+pub fn cookie_line(name: str, value: str, http_only: bool, secure: bool, max_age: u64) -> str {
+    let opts = http.CookieOptions { http_only: http_only, secure: secure, same_site: http.SameSite.Lax, path: "/", max_age: .Some(max_age) }
+    http.Cookie.format(name, value, opts) ?? ""
+}
+
+pub fn session_cookie(value: str, secure: bool, max_age: u64) -> str {
+    cookie_line(SESSION_COOKIE, value, true, secure, max_age)
+}
+
+pub fn csrf_cookie(value: str, secure: bool) -> str {
+    cookie_line(CSRF_COOKIE, value, false, secure, SESSION_MAX_AGE_SEC)
+}
+
+pub fn needs_version(path: str) -> bool {
+    !(path == "/" || path == "/healthz" || path == "/readyz" || path == "/csrf" || path == "/oauth/authorize" || path == "/oauth/token" || path == "/oauth/jwks" || path == "/.well-known/openid-configuration" || path == "/oauth/userinfo" || path == "/external/fediverse/callback")
+}
+
+pub fn needs_csrf(method: http.Method, path: str, bearer: bool) -> bool {
+    if path == "/oauth/token" || bearer { return false }
+    if method == .Post { return true }
+    let mutating = method == .Delete || method == .Put || method == .Patch
+    mutating && path.starts_with("/admin/")
+}
+
+pub fn csrf_ok(cookie: Option<str>, header: Option<str>) -> bool {
+    match cookie {
+        .Some(c) => match header {
+            .Some(h) => !c.is_empty() && !h.is_empty() && user_api_blood.core.ct_eq_str(c, h),
+            .None => false,
+        },
+        .None => false,
+    }
+}
+
+pub fn cors_origin(origin: Option<str>, settings: user_api_blood.core.Settings) -> str {
+    let .Some(o) = origin else { return "" }
+    let allowed = user_api_blood.domain.is_same_host(o, settings.public_base)
+    let explicit = false
+    for i in 0..settings.origins.len() {
+        if o == settings.origins[i] { explicit = true }
+    }
+    if !allowed && !explicit { "" } else { o.clone() }
+}
+
+pub fn cors_headers(origin: Option<str>, settings: user_api_blood.core.Settings) -> str {
+    let o = cors_origin(origin, settings)
+    if o.is_empty() { "" } else {
+        "Access-Control-Allow-Origin: $o\r\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\nAccess-Control-Allow-Headers: Authorization, Content-Type, X-Api-Version, X-CSRF-Token, X-Request-ID\r\nAccess-Control-Max-Age: 3600\r\n"
+    }
+}
+

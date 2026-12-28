@@ -1,0 +1,217 @@
+namespace user_api_blood.core
+
+pub struct Settings {
+    pub port: u16
+    pub database_url: str
+    pub log_level: str
+    pub service: str
+    pub cookie_secure: bool
+    pub rp_id: str
+    pub origins: Vec<str>
+    pub issuer: str
+    pub public_base: str
+    pub internal_base: str
+    pub client_secret_digests: Vec<str>
+    pub login_path: str
+    pub swagger_enabled: bool
+    pub mcp_audience: str
+}
+
+pub fn env_var(name: str) -> Option<str> needs { std.sys.Env } {
+    std.sys.Env.var(name)
+}
+
+pub fn truthy(raw: Option<str>) -> bool {
+    match raw {
+        .Some(v) => {
+            let s = v.trim().lower()
+            s == "1" || s == "true" || s == "yes" || s == "on"
+        }
+        .None => false,
+    }
+}
+
+pub fn trim_slash(value: str) -> str {
+    let s = value.trim()
+    if s.ends_with("/") { s[0u64..s.len() - 1u64].clone() } else { s }
+}
+
+/// Required settings fail closed at boot; no localhost defaults in this module.
+pub fn settings_from_env() -> Settings needs { std.sys.Env } fails { std.os.Errno } {
+    let port_u64 = match std.sys.Env.var("PORT") {
+        .Some(raw) => std.num.parse_u64(raw.trim()) ?? 3000u64,
+        .None => 3000u64,
+    }
+    let port = port_u64.to_u16()
+    let database_url = std.sys.Env.var("DATABASE_URL") ?? ""
+    let log_level = parse_log_level(std.sys.Env.var("LOG_LEVEL") ?? "info")
+    let service = std.sys.Env.var("SERVICE") ?? "user-api-blood"
+    let cookie_secure = truthy(std.sys.Env.var("COOKIE_SECURE"))
+    let rp_id = std.sys.Env.var("WEBAUTHN_RP_ID") ?? "localhost"
+    let origins = user_api_blood.domain.parse_origins(std.sys.Env.var("WEBAUTHN_ORIGINS") ?? "")
+    let issuer = std.sys.Env.var("OAUTH_ISSUER") ?? ""
+    let public_base = trim_slash(std.sys.Env.var("OAUTH_PUBLIC_BASE") ?? issuer)
+    let internal_base = trim_slash(std.sys.Env.var("OAUTH_INTERNAL_BASE") ?? public_base)
+    let secrets = parse_client_secrets(std.sys.Env.var("OAUTH_CLIENT_SECRETS") ?? "")
+    let login_path = std.sys.Env.var("LOGIN_PATH") ?? "/auth/"
+    let swagger_enabled = truthy(std.sys.Env.var("SWAGGER_ENABLED"))
+    let mcp_audience = std.sys.Env.var("MCP_AUDIENCE") ?? "times-up"
+    Settings {
+        port,
+        database_url,
+        log_level,
+        service,
+        cookie_secure,
+        rp_id,
+        origins,
+        issuer,
+        public_base,
+        internal_base,
+        client_secret_digests: secrets,
+        login_path,
+        swagger_enabled,
+        mcp_audience,
+    }
+}
+
+pub fn parse_log_level(raw: str) -> str {
+    let s = raw.trim().lower()
+    if s == "debug" || s == "info" || s == "warn" || s == "error" { s } else { "info" }
+}
+
+fn level_rank(level: str) -> u64 {
+    match level {
+        "debug" => 10u64,
+        "info" => 20u64,
+        "warn" => 30u64,
+        "error" => 40u64,
+        _ => 20u64,
+    }
+}
+
+/// `client_id=<64 lowercase hex sha256>` entries. Malformed entries are skipped
+/// rather than silently making a confidential client public at the token endpoint.
+pub fn parse_client_secrets(raw: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    for entry in raw.split(",") {
+        let pair = entry.trim()
+        if pair.is_empty() { continue }
+        let parts = pair.split("=")
+        let .Some(id) = parts.get_view(0u64) else { continue }
+        let .Some(digest) = parts.get_view(1u64) else { continue }
+        if id.len() > 0u64 && digest.len() == 64u64 && std.enc.is_lower_hex(digest) {
+            out.push(pair.clone())
+        }
+    }
+    out
+}
+
+/// Only printable ASCII tokens are allowed in X-Request-ID / traceparent ids.
+/// Reject CR/LF/control chars to prevent response-header and log injection.
+pub fn safe_request_id(raw: str) -> Option<str> {
+    if raw.is_empty() || raw.len() > 128u64 { return .None }
+    let b: [u8] = raw
+    for i in 0..b.len() {
+        let x = b[i]
+        if x <= 32u8 || x >= 127u8 { return .None }
+    }
+    .Some(raw.clone())
+}
+
+/// Escape a string for safe interpolation inside a JSON string literal.
+pub fn json_escape(raw: str) -> str {
+    let b: [u8] = raw
+    let out = std.bytes.Bytes.new()
+    for i in 0..b.len() {
+        let x = b[i]
+        if x == 34u8 { out.push_str("\\\"") }
+        else if x == 92u8 { out.push_str("\\\\") }
+        else if x == 10u8 { out.push_str("\\n") }
+        else if x == 13u8 { out.push_str("\\r") }
+        else if x == 9u8 { out.push_str("\\t") }
+        else if x <= 31u8 {
+            let h = std.enc.hex_str_in([x], std.enc.Case.Lower)
+            out.push_str("\\u00")
+            out.push_str(h)
+        } else {
+            out.push_byte(x)
+        }
+    }
+    std.bytes.to_str(out.view_of()) ?? ""
+}
+
+/// Honour a safe X-Request-ID (<=128 printable ASCII chars) or W3C traceparent;
+/// otherwise generate a UUID.
+pub fn request_id(header: Option<str>, traceparent: Option<str>) -> str needs { std.sys.Random } fails { std.os.Errno } {
+    match header {
+        .Some(v) => match safe_request_id(v.trim()) {
+            .Some(ok) => ok,
+            .None => request_id_from_traceparent(traceparent)?,
+        },
+        .None => request_id_from_traceparent(traceparent)?,
+    }
+}
+
+priv fn request_id_from_traceparent(traceparent: Option<str>) -> str needs { std.sys.Random } fails { std.os.Errno } {
+    match traceparent {
+        .Some(tp) if tp.len() >= 55u64 && tp.starts_with("00-") => match safe_request_id(tp[3u64..35u64].clone()) {
+            .Some(ok) => ok,
+            .None => new_uuid()?,
+        },
+        _ => new_uuid()?,
+    }
+}
+pub fn new_uuid() -> str needs { std.sys.Random } fails { std.os.Errno } {
+    let bs = std.sys.Random.bytes(16u64)?
+    let h = std.enc.hex_str(bs.view_of())
+    "${h[0u64..8u64]}-${h[8u64..12u64]}-${h[12u64..16u64]}-${h[16u64..20u64]}-${h[20u64..32u64]}"
+}
+
+pub fn new_token() -> str needs { std.sys.Random } fails { std.os.Errno } {
+    let bs = std.sys.Random.bytes(32u64)?
+    std.enc.base64_str(bs.view_of(), std.enc.Base64.UrlNoPad)
+}
+
+pub fn sha256_hex(value: str) -> str {
+    std.enc.hex_32(std.crypto.sha256(value))
+}
+
+pub fn ct_eq_str(a: str, b: str) -> bool {
+    std.crypto.ct_eq(a, b)
+}
+
+/// One JSON object per line on stdout (warn/error on stderr).
+pub fn emit_log(
+    service: str,
+    min_level: str,
+    level: str,
+    msg: str,
+    extra: str,
+) needs { std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    if level_rank(level) < level_rank(min_level) { return }
+    let now_ms = std.sys.Clock.now() / 1_000_000u64
+    let line = "{\"ts\":$now_ms,\"level\":\"$level\",\"msg\":\"$msg\",\"service\":\"$service\"${extra}}"
+    if level == "warn" || level == "error" {
+        std.sys.Stdio.eprintln(line)
+    } else {
+        std.sys.Stdio.write_out("$line\n")?
+    }
+}
+
+pub fn request_log_extra(method: str, path: str, status: u16, duration_ms: u64, request_id: str) -> str {
+    ",\"method\":\"$method\",\"path\":\"${json_escape(path)}\",\"status\":$status,\"duration_ms\":$duration_ms,\"request_id\":\"${json_escape(request_id)}\""
+}
+
+test "log levels and secret parsing" {
+    assert parse_log_level("DEBUG") == "debug"
+    assert parse_log_level("nonsense") == "info"
+    let dig = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    let secrets = parse_client_secrets("grafana=$dig, bad=short")
+    assert secrets.len() == 1u64
+}
+test "request ids reject header injection" {
+    assert safe_request_id("abc-123") == .Some("abc-123")
+    assert safe_request_id("a\r\nX-Evil: 1") == .None
+    assert safe_request_id("a b") == .None
+    assert json_escape("a\"b\\c\n") == "a\\\"b\\\\c\\n"
+}

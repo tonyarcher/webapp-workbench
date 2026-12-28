@@ -26,6 +26,8 @@
 #   user-web     - static, accounts landing page under /auth/ (object store via gateway).
 #   user-api     - Kotlin/Spring Boot identity API under /user-api/
 #                  (prefix stripped by the gateway). Postgres database `users`.
+#   user-api-blood - Blood native identity API under /user-api-v2/
+#                  (prefix stripped by the gateway). Postgres database `users_blood`.
 #   forgejo      - Community git server + wiki under /git/ (prefix stripped by the gateway).
 #                  Postgres database `forgejo`, S3-backed objects on SeaweedFS.
 #                  SSH on the mapped host port (VPN only).
@@ -461,6 +463,33 @@ services:
             OAUTH_CLIENT_SECRETS: ${OAUTH_CLIENT_SECRETS:-}
             WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-localhost}
             WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-http://localhost,http://127.0.0.1}
+        depends_on:
+            postgres:
+                condition: service_healthy
+        restart: unless-stopped
+        networks:
+            - workbench
+
+    user-api-blood:
+        logging: *bounded-logs
+        build:
+            context: ..
+            dockerfile: deploy/user-api-blood/Dockerfile
+        stop_grace_period: 10s
+        environment:
+            LOG_LEVEL: ${LOG_LEVEL:-info}
+            PORT: 3000
+            DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/users_blood
+            SERVICE: user-api-blood
+            OAUTH_ISSUER: ${OAUTH_ISSUER_BLOOD:-${PUBLIC_ORIGIN:-http://localhost}/user-api-v2}
+            OAUTH_PUBLIC_BASE: ${OAUTH_PUBLIC_BASE_BLOOD:-${PUBLIC_ORIGIN:-http://localhost}/user-api-v2}
+            OAUTH_INTERNAL_BASE: ${OAUTH_INTERNAL_BASE_BLOOD:-http://user-api-blood:3000}
+            OAUTH_CLIENT_SECRETS: ${OAUTH_CLIENT_SECRETS:-}
+            WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-localhost}
+            WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-http://localhost,http://127.0.0.1}
+            # Required: 64 lowercase hex chars; no default key in the repo.
+            SIGNING_KEY_HEX: ${BLOOD_SIGNING_KEY_HEX:-}
+            MIGRATIONS_DIR: /app/db/migration
         depends_on:
             postgres:
                 condition: service_healthy

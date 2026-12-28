@@ -33,6 +33,7 @@ data class HostApp(
 
 data class AppCatalog(
     val composeFile: String,
+    val nativeBinaries: Map<String, String>,
     val apiJars: Map<String, String>,
     val apiRoutes: Map<String, ApiRouteSpec>,
     val apps: Map<String, HostApp>,
@@ -147,12 +148,13 @@ fun loadAppCatalog(rootDir: java.io.File): AppCatalog {
         error("could not parse app catalog ${file.invariantSeparatorsPath}: ${error.message}")
     } ?: error("could not parse app catalog ${file.invariantSeparatorsPath}: expected an object")
     val composeFile = catalogString(root["composeFile"], "apps.json.composeFile")
+    val nativeBinaries = catalogStringMap(root["nativeBinaries"] ?: emptyMap<Any, Any>(), "apps.json.nativeBinaries")
     val apiJars = catalogStringMap(root["apiJars"], "apps.json.apiJars")
     if (apiJars.isEmpty()) error("apps.json.apiJars must not be empty")
     val apiRoutes = LinkedHashMap<String, ApiRouteSpec>()
     catalogObject(root["apiRoutes"] ?: emptyMap<Any, Any>(), "apps.json.apiRoutes").forEach { (service, entry) ->
-        if (service !in apiJars) {
-            error("apps.json.apiRoutes[\"$service\"]: no such service in apiJars")
+        if (service !in apiJars && service !in nativeBinaries) {
+            error("apps.json.apiRoutes[\"$service\"]: no such service in apiJars or nativeBinaries")
         }
         val obj = catalogObject(entry, "apps.json.apiRoutes[\"$service\"]")
         val unknown = obj.keys - setOf("path", "readTimeout")
@@ -222,6 +224,7 @@ fun loadAppCatalog(rootDir: java.io.File): AppCatalog {
     }
     return AppCatalog(
         composeFile = composeFile,
+        nativeBinaries = nativeBinaries,
         apiJars = apiJars,
         apiRoutes = apiRoutes,
         apps = apps,
