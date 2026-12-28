@@ -26,6 +26,13 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
+    if path.starts_with("/articles/") && path != "/articles/stats" {
+        let id = path[10u64..path.len()].clone()
+        if id.is_empty() || id.contains("/") { return .None }
+        if method == .Get { return .Some(handle_article_get(user_id, id)?) }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
     .None
 }
 
@@ -128,6 +135,14 @@ fn handle_folders_reorder(user_id: str, req: http.Request) -> http.Response need
     if uuids.len() == 0 { return blood_api_lib.json.json_response(200u16, "{\"ok\":true}") }
     times_up_api_blood.store.reorder_folders(user_id, uuids)?
     blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+}
+
+fn handle_article_get(user_id: str, article_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let row = times_up_api_blood.store.get_article_for_user(user_id, article_id)?
+    match row {
+        .Some(a) => blood_api_lib.json.json_response(200u16, article_json(a)),
+        .None => blood_api_lib.json.err_status(404u16, "article not found"),
+    }
 }
 
 fn handle_feed_set_folders(user_id: str, feed_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {

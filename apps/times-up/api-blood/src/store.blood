@@ -214,6 +214,14 @@ pub fn list_articles(user_id: str, limit: i64) -> Vec<ArticleRow> needs { sql.Db
     )?
 }
 
+pub fn get_article_for_user(user_id: str, article_id: str) -> Option<ArticleRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<ArticleRow>(
+        "SELECT a.id, a.feed_id::text AS feed_id, a.guid, a.title, (EXTRACT(EPOCH FROM a.published_at) * 1000)::bigint AS published_ms, (EXTRACT(EPOCH FROM a.fetched_at) * 1000)::bigint AS fetched_at_ms, CASE WHEN COALESCE(s.read,false) THEN 1 ELSE 0 END AS read, COALESCE(s.starred,false) AS starred, a.popularity, a.hot, a.link, a.author, a.summary, a.image, a.norm_link, a.comments, a.engagement, a.body_words FROM articles a LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid WHERE a.id = $2 AND (EXISTS (SELECT 1 FROM subscriptions sub WHERE sub.user_id = $1::uuid AND sub.feed_id = a.feed_id) OR EXISTS (SELECT 1 FROM sources src WHERE src.user_id = $1::uuid AND src.feed_id = a.feed_id)) LIMIT 1",
+        [sql.text(user_id), sql.text(article_id)],
+    )?
+    if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
+
 pub fn find_folder_by_title(user_id: str, title: str) -> Option<FolderRow> needs { sql.Db } fails { sql.Error } {
     let rows = sql.query_as<FolderRow>(
         "SELECT id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order FROM folders WHERE user_id = $1::uuid AND title = $2 LIMIT 1",
