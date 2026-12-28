@@ -17,6 +17,8 @@ pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Err
         let _ = blood_api_lib.db.ensure_database(settings.database_url, settings.service)?
         let signals = std.sys.Signals.open([.Int, .Term])?
         defer signals.close() ?? ()
+        let proxy = try { std.sys.spawn_io(std.sys.command("/app/https-proxy"), std.sys.SpawnOptions.piped())? } catch { _ => return }
+        defer proxy.abort()
         provide { AppConfig.Fixed(settings.clone(), pg_cfg.clone()), sql.pg.Open(sql.pg.PoolConfig.from_pg(pg_cfg)), Api.App } {
             let _ = blood_api_lib.db.migrate(settings.migrations_dir, pg_cfg, 3u64, 72113552i64)?
             let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "info", "ready", "")?
