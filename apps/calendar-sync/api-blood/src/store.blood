@@ -1,0 +1,118 @@
+// Data access for calendar-sync. All SQL uses bound parameters.
+namespace calendar_sync_api_blood.store
+
+pub const LOCAL_USER_ID: str = "00000000-0000-4000-8000-000000000001"
+
+@derive(sql.Row, Eq, Show)
+pub struct UserRow {
+    pub id: str
+    pub subject: str
+    pub username: Option<str>
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct TraktCredRow {
+    pub client_id: str
+    pub client_secret: str
+    pub access_token: Option<str>
+    pub refresh_token: Option<str>
+    pub expires_at_epoch: Option<i64>
+}
+
+pub fn find_user_by_subject(subject: str) -> Option<UserRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<UserRow>("SELECT id::text, subject, username FROM users WHERE subject = $1", [sql.text(subject)])?
+}
+
+pub fn insert_user(subject: str, username: str) -> Option<UserRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<UserRow>(
+        "INSERT INTO users (label, subject, username, last_seen_at) VALUES ('identity', $1, NULLIF($2, ''), now()) ON CONFLICT (subject) DO NOTHING RETURNING id::text, subject, username",
+        [sql.text(subject), sql.text(username)],
+    )?
+}
+
+pub fn touch_user(id: str, username: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "UPDATE users SET username = COALESCE(NULLIF($2, ''), username), last_seen_at = now() WHERE id = $1::uuid AND (username IS DISTINCT FROM NULLIF($2, '') OR last_seen_at IS NULL OR last_seen_at < (now() - interval '1 hour'))",
+        [sql.text(id), sql.text(username)],
+    )?
+}
+
+pub fn ensure_user(subject: str, username: str) -> Option<UserRow> needs { sql.Db } fails { sql.Error } {
+    let existing = find_user_by_subject(subject)?
+    match existing {
+        .Some(u) => {
+            touch_user(u.id, username)?
+            .Some(u)
+        }
+        .None => {
+            let inserted = insert_user(subject, username)?
+            match inserted {
+                .Some(u) => .Some(u)
+                .None => {
+                    let raced = find_user_by_subject(subject)?
+                    match raced {
+                        .Some(u) => { touch_user(u.id, username)?; .Some(u) }
+                        .None => .None
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn get_trakt_credentials(user_id: str) -> Option<TraktCredRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<TraktCredRow>(
+        "SELECT client_id, client_secret, access_token, refresh_token, (EXTRACT(EPOCH FROM expires_at))::bigint AS expires_at_epoch FROM trakt_credentials WHERE user_id = $1::uuid",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn upsert_trakt_credentials(user_id: str, client_id: str, client_secret: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO trakt_credentials (user_id, client_id, client_secret, access_token, refresh_token, expires_at) VALUES ($1::uuid, $2, $3, NULL, NULL, NULL) ON CONFLICT (user_id) DO UPDATE SET client_id = EXCLUDED.client_id, client_secret = EXCLUDED.client_secret, access_token = NULL, refresh_token = NULL, expires_at = NULL",
+        [sql.text(user_id), sql.text(client_id), sql.text(client_secret)],
+    )?
+}
+
+pub fn clear_trakt_credentials(user_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("DELETE FROM trakt_credentials WHERE user_id = $1::uuid", [sql.text(user_id)])?
+}
+
+pub fn store_trakt_tokens(user_id: str, access_token: str, refresh_token: str, expires_in_secs: i64) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "UPDATE trakt_credentials SET access_token = $2, refresh_token = $3, expires_at = now() + ($4 * interval '1 second') WHERE user_id = $1::uuid",
+        [sql.text(user_id), sql.text(access_token), sql.text(refresh_token), sql.int(expires_in_secs)],
+    )?
+}
+
+pub fn clear_trakt_tokens(user_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "UPDATE trakt_credentials SET access_token = NULL, refresh_token = NULL, expires_at = NULL WHERE user_id = $1::uuid",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn get_quota(user_id: str) -> Option<i64> needs { sql.Db } fails { sql.Error } {
+    let _ = user_id
+    Option.None
+}
+
+pub fn insert_quota_if_missing(user_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO ai_quota (user_id, hour_start, hour_count, day_start, day_count, version) VALUES ($1::uuid, now(), 0, date_trunc('day', now() at time zone 'utc') at time zone 'utc', 0, 0) ON CONFLICT (user_id) DO NOTHING",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn reset_quota_windows(user_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("UPDATE ai_quota SET hour_start = now(), hour_count = 0, version = version + 1 WHERE user_id = $1::uuid AND hour_start < now() - interval '1 hour'", [sql.text(user_id)])?
+    let _ = sql.exec("UPDATE ai_quota SET day_start = (date_trunc('day', now() at time zone 'utc') at time zone 'utc'), day_count = 0, version = version + 1 WHERE user_id = $1::uuid AND day_start < (date_trunc('day', now() at time zone 'utc') at time zone 'utc')", [sql.text(user_id)])?
+}
+
+pub fn consume_quota(user_id: str, hourly_limit: i64, daily_limit: i64) -> bool needs { sql.Db } fails { sql.Error } {
+    let updated = sql.exec(
+        "UPDATE ai_quota SET hour_count = hour_count + 1, day_count = day_count + 1, version = version + 1 WHERE user_id = $1::uuid AND hour_count < $2 AND day_count < $3",
+        [sql.text(user_id), sql.int(hourly_limit), sql.int(daily_limit)],
+    )?
+    updated > 0i64
+}

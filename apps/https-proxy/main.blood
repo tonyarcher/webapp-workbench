@@ -1,73 +1,5 @@
 namespace https_proxy
 
-fn json_escape(raw: str) -> str {
-    let b: [u8] = raw
-    let out = std.bytes.Bytes.new()
-    for i in 0..b.len() {
-        let x = b[i]
-        if x == 34u8 { out.push_str("\\\"") }
-        else if x == 92u8 { out.push_str("\\\\") }
-        else if x == 10u8 { out.push_str("\\n") }
-        else if x == 13u8 { out.push_str("\\r") }
-        else if x == 9u8 { out.push_str("\\t") }
-        else if x <= 31u8 {
-            let h = std.enc.hex_str_in([x], std.enc.Case.Lower)
-            out.push_str("\\u00")
-            out.push_str(h)
-        } else { out.push_byte(x) }
-    }
-    std.bytes.to_str(out.view_of()) ?? ""
-}
-
-fn json_string_field(src: str, key: str) -> str {
-    let needle = "\"${key}\":\""
-    let idx = try { src.find(needle)? } catch { std.NotFound { .. } => return "" }
-    let rest = src[idx + needle.len()..src.len()]
-    let end = try { rest.find("\"")? } catch { std.NotFound { .. } => return "" }
-    rest[0u64..end].clone()
-}
-
-fn json_num_field(src: str, key: str) -> f64 {
-    let needle = "\"${key}\":"
-    let idx = try { src.find(needle)? } catch { std.NotFound { .. } => return 0.0 }
-    let rest = src[idx + needle.len()..src.len()]
-    let i = 0u64
-    let b: [u8] = rest
-    while i < b.len() {
-        let c = b[i]
-        let ok = (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8 || c == 69u8 || c == 101u8 || c == 43u8
-        if !ok { break }
-        i += 1u64
-    }
-    if i == 0u64 { return 0.0 }
-    try { std.num.parse_f64(rest[0u64..i])? } catch { _ => 0.0 }
-}
-
-fn json_array_of_numbers(src: str, key: str) -> Vec<f64> {
-    let out = Vec.new<f64>()
-    let needle = "\"${key}\": ["
-    let idx = try { src.find(needle)? } catch { std.NotFound { .. } => return out }
-    let rest = src[idx + needle.len()..src.len()]
-    let i = 0u64
-    let b: [u8] = rest
-    while i < b.len() {
-        let c = b[i]
-        if c == 93u8 { break } // ]
-        if c == 110u8 && i + 3u64 < b.len() && rest[i..i+4u64] == "null" { out.push(0.0); i += 4u64; continue }
-        let ok = (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8
-        if !ok { i += 1u64; continue }
-        let s = i
-        while i < b.len() {
-            let d = b[i]
-            if (d >= 48u8 && d <= 57u8) || d == 46u8 || d == 45u8 { i += 1u64; continue }
-            break
-        }
-        let n = try { std.num.parse_f64(rest[s..i])? } catch { _ => 0.0 }
-        out.push(n)
-    }
-    out
-}
-
 fn fetch_upstream(url: str, bearer: str, body: str) -> str needs { http.Call } {
     let req0 = if body.is_empty() { http.ClientRequest.get(url) } else { http.ClientRequest.post(url).with_json_body(body) }
     let req1 = if bearer.is_empty() { req0 } else { try { req0.with_bearer(bearer)? } catch { _ => return "" } }
@@ -277,6 +209,44 @@ pub fn main() fails { std.sys.IoError, std.os.Errno, http.ClientError } {
                 let url = "${upstream}/v1/systemone"
                 let upstream_body = fetch_upstream(url, bearer, req_body)
                 if upstream_body.is_empty() { (502u16, "{\"error\":\"upstream error\"}") } else { (200u16, upstream_body) }
+            } else if base == "/trakt" {
+                let sep = try { text.find("\r\n\r\n")? } catch { std.NotFound { .. } => 0u64 }
+                let b = if sep > 0u64 { text[sep + 4u64..text.len()].clone() } else { "" }
+                let tpath = json_string_field(b, "path")
+                let method = json_string_field(b, "method")
+                let client_id = json_string_field(b, "clientId")
+                let token = json_string_field(b, "token")
+                let req_body = json_string_field(b, "body")
+                let trakt_base = std.sys.Env.var("TRAKT_BASE_URL") ?? "https://api.trakt.tv"
+                let m = if method.is_empty() { "GET" } else { method.upper() }
+                let ok_method = m == "GET" || m == "POST"
+                let ok_path = tpath.starts_with("/oauth/") || tpath.starts_with("/calendars/") || tpath.starts_with("/sync/")
+                let has_dotdot = try { tpath.find("..")? } catch { std.NotFound { .. } => 18446744073709551615u64 }
+                let pair = if !ok_method || !tpath.starts_with("/") || has_dotdot != 18446744073709551615u64 || !ok_path {
+                    (400u16, "{\"error\":\"invalid trakt request\"}")
+                } else {
+                    let url = "${trakt_base}${tpath}"
+                    try {
+                        let req0 = if m == "POST" { http.ClientRequest.post(url).with_json_body(req_body) } else { http.ClientRequest.get(url) }
+                        let req1 = req0.with_header("trakt-api-version", "2")?
+                        let req1b = req1.with_header("trakt-api-key", client_id)?
+                        let req2 = if token.is_empty() { req1b } else { req1b.with_bearer(token)? }
+                        let resp = http.Call.execute(req2)?
+                        let status = resp.status
+                        let out_body = try { resp.text()? } catch { _ => "" }
+                        let escaped = json_escape(out_body)
+                        let status_str = std.text.show(status.to_i64())
+                        let ob = std.bytes.Bytes.new()
+                        ob.push_str("{\"status\":")
+                        ob.push_str(status_str)
+                        ob.push_str(",\"body\":\"")
+                        ob.push_str(escaped)
+                        ob.push_str("\"}")
+                        let out_json = std.bytes.to_str(ob.view_of()) ?? "{\"status\":502,\"body\":\"\"}"
+                        (200u16, out_json)
+                    } catch { _ => (502u16, "{\"error\":\"upstream error\"}") }
+                }
+                pair
             } else if base == "/fetch" {
                 let sep = try { text.find("\r\n\r\n")? } catch { std.NotFound { .. } => 0u64 }
                 let b = if sep > 0u64 { text[sep + 4u64..text.len()].clone() } else { "" }

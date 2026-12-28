@@ -1,0 +1,51 @@
+// calendar-sync API settings read from the environment.
+namespace calendar_sync_api_blood
+
+pub struct Settings {
+    pub port: u16
+    pub database_url: str
+    pub log_level: str
+    pub service: str
+    pub jwks_uri: str
+    pub issuer: str
+    pub audience: str
+    pub cors_origins: Vec<str>
+    pub migrations_dir: str
+    pub trakt_base_url: str
+    pub proxy_base_url: str
+    pub ai_provider: str
+    pub typesafe_api_key: str
+    pub typesafe_model: str
+    pub typesafe_base_url: str
+    pub ai_hourly_limit: i64
+    pub ai_daily_limit: i64
+    pub ai_max_input_chars: i64
+}
+
+pub fn settings_from_env() -> Settings needs { std.sys.Env } {
+    let port_raw = std.sys.Env.var("PORT") ?? "3000"
+    let port = (try { std.num.parse_u64(port_raw.trim())? } catch { _ => 3000u64 }).to_u16()
+    let hourly_raw = std.sys.Env.var("AI_HOURLY_LIMIT") ?? "30"
+    let daily_raw = std.sys.Env.var("AI_DAILY_LIMIT") ?? "100"
+    let max_raw = std.sys.Env.var("AI_MAX_INPUT_CHARS") ?? "8000"
+    Settings {
+        port,
+        database_url: std.sys.Env.var("DATABASE_URL") ?? "",
+        log_level: blood_api_lib.log.parse_log_level(std.sys.Env.var("LOG_LEVEL") ?? "info"),
+        service: std.sys.Env.var("SERVICE") ?? "calendar-sync-api",
+        jwks_uri: std.sys.Env.var("OAUTH_JWKS_URI") ?? "http://user-api:3000/oauth/jwks",
+        issuer: std.sys.Env.var("OAUTH_ISSUER") ?? "http://localhost/user-api",
+        audience: std.sys.Env.var("CALENDAR_CLIENT_ID") ?? "calendar-sync",
+        cors_origins: blood_api_lib.cors.parse_allowed_origins(std.sys.Env.var("CORS_ALLOWED_ORIGINS") ?? ""),
+        migrations_dir: std.sys.Env.var("MIGRATIONS_DIR") ?? "db/migration",
+        trakt_base_url: (std.sys.Env.var("TRAKT_BASE_URL") ?? "https://api.trakt.tv").trim().clone(),
+        proxy_base_url: (std.sys.Env.var("PROXY_BASE_URL") ?? "http://https-proxy:3100").trim().clone(),
+        ai_provider: (std.sys.Env.var("AI_PROVIDER") ?? "").trim().lower().clone(),
+        typesafe_api_key: (std.sys.Env.var("TYPESAFE_API_KEY") ?? "").trim().clone(),
+        typesafe_model: (std.sys.Env.var("TYPESAFE_MODEL") ?? "jev-latest").trim().clone(),
+        typesafe_base_url: (std.sys.Env.var("TYPESAFE_BASE_URL") ?? "http://https-proxy:3100").trim().clone(),
+        ai_hourly_limit: try { std.num.parse_i64(hourly_raw.trim())? } catch { _ => 30i64 },
+        ai_daily_limit: try { std.num.parse_i64(daily_raw.trim())? } catch { _ => 100i64 },
+        ai_max_input_chars: try { std.num.parse_i64(max_raw.trim())? } catch { _ => 8000i64 },
+    }
+}

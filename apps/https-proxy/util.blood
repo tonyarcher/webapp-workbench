@@ -1,0 +1,89 @@
+namespace https_proxy
+
+fn json_escape(raw: str) -> str {
+    let b: [u8] = raw
+    let out = std.bytes.Bytes.new()
+    for i in 0..b.len() {
+        let x = b[i]
+        if x == 34u8 { out.push_str("\\\"") }
+        else if x == 92u8 { out.push_str("\\\\") }
+        else if x == 10u8 { out.push_str("\\n") }
+        else if x == 13u8 { out.push_str("\\r") }
+        else if x == 9u8 { out.push_str("\\t") }
+        else if x <= 31u8 {
+            let h = std.enc.hex_str_in([x], std.enc.Case.Lower)
+            out.push_str("\\u00")
+            out.push_str(h)
+        } else { out.push_byte(x) }
+    }
+    std.bytes.to_str(out.view_of()) ?? ""
+}
+
+fn json_string_field(src: str, key: str) -> str {
+    let needle = "\"${key}\":\""
+    let idx = try { src.find(needle)? } catch { std.NotFound { .. } => return "" }
+    let rest = src[idx + needle.len()..src.len()]
+    let b: [u8] = rest
+    let out = std.bytes.Bytes.new()
+    let i = 0u64
+    while i < b.len() {
+        let c = b[i]
+        if c == 34u8 { break }
+        if c == 92u8 && i + 1u64 < b.len() {
+            let n = b[i + 1u64]
+            if n == 34u8 { out.push_byte(34u8); i = i + 2u64; continue }
+            if n == 92u8 { out.push_byte(92u8); i = i + 2u64; continue }
+            if n == 110u8 { out.push_byte(10u8); i = i + 2u64; continue }
+            if n == 114u8 { out.push_byte(13u8); i = i + 2u64; continue }
+            if n == 116u8 { out.push_byte(9u8); i = i + 2u64; continue }
+            out.push_byte(n)
+            i = i + 2u64
+            continue
+        }
+        out.push_byte(c)
+        i = i + 1u64
+    }
+    std.bytes.to_str(out.view_of()) ?? ""
+}
+
+fn json_num_field(src: str, key: str) -> f64 {
+    let needle = "\"${key}\":"
+    let idx = try { src.find(needle)? } catch { std.NotFound { .. } => return 0.0 }
+    let rest = src[idx + needle.len()..src.len()]
+    let i = 0u64
+    let b: [u8] = rest
+    while i < b.len() {
+        let c = b[i]
+        let ok = (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8 || c == 69u8 || c == 101u8 || c == 43u8
+        if !ok { break }
+        i += 1u64
+    }
+    if i == 0u64 { return 0.0 }
+    try { std.num.parse_f64(rest[0u64..i])? } catch { _ => 0.0 }
+}
+
+fn json_array_of_numbers(src: str, key: str) -> Vec<f64> {
+    let out = Vec.new<f64>()
+    let needle = "\"${key}\": ["
+    let idx = try { src.find(needle)? } catch { std.NotFound { .. } => return out }
+    let rest = src[idx + needle.len()..src.len()]
+    let i = 0u64
+    let b: [u8] = rest
+    while i < b.len() {
+        let c = b[i]
+        if c == 93u8 { break } // ]
+        if c == 110u8 && i + 3u64 < b.len() && rest[i..i+4u64] == "null" { out.push(0.0); i += 4u64; continue }
+        let ok = (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8
+        if !ok { i += 1u64; continue }
+        let s = i
+        while i < b.len() {
+            let d = b[i]
+            if (d >= 48u8 && d <= 57u8) || d == 46u8 || d == 45u8 { i += 1u64; continue }
+            break
+        }
+        let n = try { std.num.parse_f64(rest[s..i])? } catch { _ => 0.0 }
+        out.push(n)
+    }
+    out
+}
+

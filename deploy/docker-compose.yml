@@ -266,31 +266,24 @@ services:
         build:
             context: ..
             dockerfile: deploy/calendar-sync-api/Dockerfile
-        # Must exceed the 20s graceful shutdown phase in
-        # application-prod.yml, or compose SIGKILLs mid-request.
-        stop_grace_period: 30s
+        stop_grace_period: 10s
         environment:
-            # Containers have no memory limit, so the JVM would size its heap
-            # against all host RAM. Cap it at 15% for every API.
-            JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=15}
-            # application-prod.yml: quiet framework logs, gzip, graceful shutdown.
-            SPRING_PROFILES_ACTIVE: prod
-            # JsonLog reads this; the app JSON lines are separate from the
-            # framework levels the prod profile sets.
             LOG_LEVEL: ${LOG_LEVEL:-info}
             PORT: 3000
             DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/calendar
             OAUTH_JWKS_URI: http://user-api:3000/oauth/jwks
-            # Defaults derive from PUBLIC_ORIGIN so a deployment sets one public
-            # origin and cannot leave a service advertising a stale host. The
-            # fallback keeps plain-HTTP localhost working with no .env at all.
             OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
-            # Cross-origin client (assets on their own S3-backed origin) calling
-            # the API. Empty = same-origin only, the current gateway deployment.
             CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+            PROXY_BASE_URL: ${PROXY_BASE_URL:-http://https-proxy:3100}
+            AI_PROVIDER: ${AI_PROVIDER:-}
+            TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+            TYPESAFE_MODEL: ${TYPESAFE_MODEL:-jev-latest}
+            TYPESAFE_BASE_URL: ${TYPESAFE_BASE_URL:-http://https-proxy:3100}
         depends_on:
             postgres:
                 condition: service_healthy
+            https-proxy:
+                condition: service_started
         restart: unless-stopped
         networks:
             - workbench

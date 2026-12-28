@@ -1,16 +1,9 @@
-# calendar-sync-api runtime. Compile on the host (`gradle bootJar`), then copy
-# the Spring Boot jar. deploy runs that host build unless --no-build.
-
-# Exploded at image build so startup avoids nested-jar zip overhead.
-FROM eclipse-temurin:27-jre AS extract
-WORKDIR /build
-COPY apps/calendar-sync/api/build/libs/calendar-sync-api-0.1.0.jar /build/app.jar
-RUN java -Djarmode=tools -jar /build/app.jar extract --launcher --destination /build/extracted
-
-FROM eclipse-temurin:27-jre
+# Blood native runtime. Built on the host (gradle buildBlood); the image
+# carries only the stripped native binary, SQL migrations, and glibc + CA certs.
+FROM gcr.io/distroless/base-debian12:nonroot
 WORKDIR /app
+COPY apps/calendar-sync/api-blood/build/calendar-sync-api-blood /app/calendar-sync-api-blood
+COPY apps/calendar-sync/api-blood/db/migration /app/db/migration
 ENV PORT=3000
-COPY --from=extract /build/extracted /app
-USER nobody
 EXPOSE 3000
-CMD ["java", "-cp", ".", "org.springframework.boot.loader.launch.JarLauncher"]
+ENTRYPOINT ["/app/calendar-sync-api-blood"]

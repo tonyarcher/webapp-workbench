@@ -192,6 +192,15 @@ deploy/hello/**
 apps/fitness/api-blood/**
 !apps/fitness/api-blood/build
 apps/fitness/api-blood/build/**
+!apps/calendar-sync/api-blood
+apps/calendar-sync/api-blood/**
+!apps/calendar-sync/api-blood/build
+apps/calendar-sync/api-blood/build/**
+!apps/calendar-sync/api-blood/build/calendar-sync-api-blood
+!apps/calendar-sync/api-blood/db
+apps/calendar-sync/api-blood/db/**
+!apps/calendar-sync/api-blood/db/migration
+!apps/calendar-sync/api-blood/db/migration/**
 !apps/fitness/api-blood/build/fitness-api-blood
 !apps/fitness/api-blood/db
 apps/fitness/api-blood/db/**
