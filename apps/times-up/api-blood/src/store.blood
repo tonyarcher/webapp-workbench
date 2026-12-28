@@ -185,6 +185,35 @@ pub fn stats_topics_for_reads(user_id: str) -> Vec<StatsTopicRow> needs { sql.Db
     )?
 }
 
+@derive(sql.Row, Eq, Show)
+pub struct ArticleRow {
+    pub id: str
+    pub feed_id: str
+    pub guid: str
+    pub title: str
+    pub published_ms: i64
+    pub fetched_at_ms: i64
+    pub read: i32
+    pub starred: bool
+    pub popularity: f64
+    pub hot: f64
+    pub link: Option<str>
+    pub author: Option<str>
+    pub summary: Option<str>
+    pub image: Option<str>
+    pub norm_link: Option<str>
+    pub comments: Option<i32>
+    pub engagement: Option<f64>
+    pub body_words: Option<i32>
+}
+
+pub fn list_articles(user_id: str, limit: i64) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<ArticleRow>(
+        "SELECT a.id, a.feed_id::text AS feed_id, a.guid, a.title, (EXTRACT(EPOCH FROM a.published_at) * 1000)::bigint AS published_ms, (EXTRACT(EPOCH FROM a.fetched_at) * 1000)::bigint AS fetched_at_ms, CASE WHEN COALESCE(s.read,false) THEN 1 ELSE 0 END AS read, COALESCE(s.starred,false) AS starred, a.popularity, a.hot, a.link, a.author, a.summary, a.image, a.norm_link, a.comments, a.engagement, a.body_words FROM articles a JOIN subscriptions sub ON sub.feed_id = a.feed_id AND sub.user_id = $1::uuid LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid ORDER BY a.published_at DESC, a.id DESC LIMIT $2",
+        [sql.text(user_id), sql.int(limit)],
+    )?
+}
+
 pub fn find_folder_by_title(user_id: str, title: str) -> Option<FolderRow> needs { sql.Db } fails { sql.Error } {
     let rows = sql.query_as<FolderRow>(
         "SELECT id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order FROM folders WHERE user_id = $1::uuid AND title = $2 LIMIT 1",

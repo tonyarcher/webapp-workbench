@@ -316,3 +316,39 @@ fn handle_articles_stats_get(user_id: str) -> http.Response needs { sql.Db } fai
     let body = "{\"articlesRead\":${read_count},\"articlesTotal\":${total},\"minutesRead\":${minutes_total},\"topicMix\":${topic_json},\"monthlyRecap\":[]}"
     blood_api_lib.json.json_response(200u16, body)
 }
+
+fn article_json(row: times_up_api_blood.store.ArticleRow) -> str {
+    let id = blood_api_lib.json.json_escape(row.id)
+    let feed_id = blood_api_lib.json.json_escape(row.feed_id)
+    let guid = blood_api_lib.json.json_escape(row.guid)
+    let title = blood_api_lib.json.json_escape(row.title)
+    let published = row.published_ms
+    let fetched = row.fetched_at_ms
+    let read = row.read
+    let starred = if row.starred { "true" } else { "false" }
+    let popularity = row.popularity
+    let hot = row.hot
+    let link = json_opt_str(row.link)
+    let author = json_opt_str(row.author)
+    let summary = json_opt_str(row.summary)
+    let image = json_opt_str(row.image)
+    let norm_link = json_opt_str(row.norm_link)
+    let comments = match row.comments { .Some(v) => "${v}", .None => "null" }
+    let engagement = match row.engagement { .Some(v) => std.text.show(v), .None => "null" }
+    let body_words = match row.body_words { .Some(v) => "${v}", .None => "null" }
+    "{\"id\":\"${id}\",\"feedId\":\"${feed_id}\",\"guid\":\"${guid}\",\"title\":\"${title}\",\"published\":${published},\"fetchedAt\":${fetched},\"read\":${read},\"starred\":${starred},\"popularity\":${popularity},\"hot\":${hot},\"link\":${link},\"author\":${author},\"summary\":${summary},\"content\":null,\"image\":${image},\"normLink\":${norm_link},\"comments\":${comments},\"engagement\":${engagement},\"scores\":null,\"clusterLabel\":null,\"clusterGrowth\":null,\"affinity\":null,\"bodyWords\":${body_words}}"
+}
+
+fn handle_articles_list_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_articles(user_id, 50i64)?
+    let body = "{\"items\":["
+    let first = true
+    for i in 0..rows.len() {
+        let comma = if first { "" } else { "," }
+        first = false
+        let item = article_json(rows[i].clone())
+        body = "${body}${comma}${item}"
+    }
+    body = "${body}],\"nextCursor\":null}"
+    blood_api_lib.json.json_response(200u16, body)
+}
