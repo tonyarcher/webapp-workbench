@@ -14,6 +14,27 @@ pub struct ViewSettingRow {
     pub settings: str
 }
 
+@derive(sql.Row, Eq, Show)
+pub struct FolderRow {
+    pub id: str
+    pub title: str
+    pub created_at_ms: i64
+    pub sort_order: i32
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct SavedSearchRow {
+    pub id: str
+    pub title: str
+    pub query: str
+    pub scope_kind: str
+    pub scope_id: Option<str>
+    pub sort_order: i32
+    pub created_at_ms: i64
+    pub alert: bool
+    pub alert_push: bool
+}
+
 pub fn resolve_user_id(subject: str, username: str) -> str needs { sql.Db } fails { sql.Error } {
     let existing = sql.scalar_opt<str>("SELECT id::text FROM users WHERE subject = $1", [sql.text(subject)])?
     match existing {
@@ -35,6 +56,20 @@ pub fn list_settings(user_id: str) -> Vec<SettingRow> needs { sql.Db } fails { s
 pub fn list_view_settings(user_id: str) -> Vec<ViewSettingRow> needs { sql.Db } fails { sql.Error } {
     sql.query_as<ViewSettingRow>(
         "SELECT view_kind, view_id, settings::text AS settings FROM view_settings WHERE user_id = $1::uuid ORDER BY view_kind, view_id",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn list_folders(user_id: str) -> Vec<FolderRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<FolderRow>(
+        "SELECT id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order FROM folders WHERE user_id = $1::uuid ORDER BY sort_order ASC, created_at ASC",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn list_saved_searches(user_id: str) -> Vec<SavedSearchRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<SavedSearchRow>(
+        "SELECT id::text AS id, title, query, scope_kind, scope_id::text AS scope_id, sort_order, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, alert, alert_push FROM saved_searches WHERE user_id = $1::uuid ORDER BY sort_order ASC, created_at ASC",
         [sql.text(user_id)],
     )?
 }

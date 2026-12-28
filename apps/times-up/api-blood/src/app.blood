@@ -23,6 +23,7 @@ pub const R_READYZ: u32 = 2u32
 pub const R_ROOT: u32 = 3u32
 pub const R_SETTINGS_GET: u32 = 10u32
 pub const R_VIEW_SETTINGS_GET: u32 = 11u32
+pub const R_LIBRARY_FOLDERS_GET: u32 = 20u32
 
 layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
@@ -31,11 +32,13 @@ layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio,
         b.add(.Get, "/", R_ROOT)?
         b.add(.Get, "/settings", R_SETTINGS_GET)?
         b.add(.Get, "/view-settings", R_VIEW_SETTINGS_GET)?
+        b.add(.Get, "/library/folders", R_LIBRARY_FOLDERS_GET)?
         b.add(.Options, "/healthz", 100u32)?
         b.add(.Options, "/readyz", 101u32)?
         b.add(.Options, "/", 102u32)?
         b.add(.Options, "/settings", 110u32)?
         b.add(.Options, "/view-settings", 111u32)?
+        b.add(.Options, "/library/folders", 120u32)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
@@ -75,6 +78,7 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_ROOT => blood_api_lib.json.json_response(200u16, "{\"service\":\"times-up-api-blood\",\"status\":\"migrating\"}"),
         R_SETTINGS_GET => handle_settings_get(user_id)?,
         R_VIEW_SETTINGS_GET => handle_view_settings_get(user_id)?,
+        R_LIBRARY_FOLDERS_GET => handle_library_folders_get(user_id)?,
         _ => blood_api_lib.json.err_status(404u16, "not found"),
     }
 }
@@ -121,6 +125,42 @@ fn handle_view_settings_get(user_id: str) -> http.Response needs { sql.Db } fail
     blood_api_lib.json.json_response(200u16, body)
 }
 
+fn handle_library_folders_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let folders = times_up_api_blood.store.list_folders(user_id)?
+    let saved = times_up_api_blood.store.list_saved_searches(user_id)?
+    let body = "{\"folders\":["
+    let first = true
+    for i in 0..folders.len() {
+        let row = folders[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        let id = blood_api_lib.json.json_escape(row.id)
+        let title = blood_api_lib.json.json_escape(row.title)
+        let created = row.created_at_ms
+        let sort = row.sort_order
+        body = "${body}${comma}{\"id\":\"${id}\",\"title\":\"${title}\",\"createdAt\":${created},\"sortOrder\":${sort}}"
+    }
+    body = "${body}],\"savedSearches\":["
+    first = true
+    for i in 0..saved.len() {
+        let row = saved[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        let id = blood_api_lib.json.json_escape(row.id)
+        let title = blood_api_lib.json.json_escape(row.title)
+        let query = blood_api_lib.json.json_escape(row.query)
+        let scope_kind = blood_api_lib.json.json_escape(row.scope_kind)
+        let scope_id = match row.scope_id { .Some(v) => { let sid = blood_api_lib.json.json_escape(v); "\"${sid}\"" }, .None => "null" }
+        let sort = row.sort_order
+        let created = row.created_at_ms
+        let alert = if row.alert { "true" } else { "false" }
+        let alert_push = if row.alert_push { "true" } else { "false" }
+        body = "${body}${comma}{\"id\":\"${id}\",\"title\":\"${title}\",\"query\":\"${query}\",\"scopeKind\":\"${scope_kind}\",\"scopeId\":${scope_id},\"sortOrder\":${sort},\"createdAt\":${created},\"unread\":0,\"alert\":${alert},\"alertPush\":${alert_push}}"
+    }
+    body = "${body}]}"
+    blood_api_lib.json.json_response(200u16, body)
+}
+
 layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
         b.add(.Get, "/healthz", R_HEALTHZ)?
@@ -128,11 +168,13 @@ layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.
         b.add(.Get, "/", R_ROOT)?
         b.add(.Get, "/settings", R_SETTINGS_GET)?
         b.add(.Get, "/view-settings", R_VIEW_SETTINGS_GET)?
+        b.add(.Get, "/library/folders", R_LIBRARY_FOLDERS_GET)?
         b.add(.Options, "/healthz", 100u32)?
         b.add(.Options, "/readyz", 101u32)?
         b.add(.Options, "/", 102u32)?
         b.add(.Options, "/settings", 110u32)?
         b.add(.Options, "/view-settings", 111u32)?
+        b.add(.Options, "/library/folders", 120u32)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
