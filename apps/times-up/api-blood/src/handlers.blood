@@ -236,3 +236,83 @@ fn handle_library_get(user_id: str) -> http.Response needs { sql.Db, std.sys.Clo
     body = "${body}]}"
     blood_api_lib.json.json_response(200u16, body)
 }
+
+fn stats_minutes(words: i32, excerpt: str, summary: str) -> i64 {
+    let w = if words > 0 { words } else {
+        let text = if !excerpt.trim().is_empty() { excerpt.trim().clone() } else { summary.trim().clone() }
+        if text.is_empty() { 0i32 } else { text.split(" ").len().to_i32() }
+    }
+    if w <= 0 { return 0i64 }
+    let m = ((w.to_i64() + 264i64) / 265i64)
+    if m < 1i64 { 1i64 } else { m }
+}
+
+fn month_key_utc(ms: i64) -> str {
+    // simple UTC month key YYYY-MM
+    let days = ms / 86400000i64
+    // civil days from epoch (1970-01-01)
+    let z = days + 719468i64
+    let era = if z >= 0i64 { z / 146097i64 } else { (z - 146096i64) / 146097i64 }
+    let doe = z - era * 146097i64
+    let yoe = (doe - doe / 1460i64 + doe / 36524i64 - doe / 146096i64) / 365i64
+    let y = yoe + era * 400i64
+    let doy = doe - (365i64 * yoe + yoe / 4i64 - yoe / 100i64)
+    let mp = (5i64 * doy + 2i64) / 153i64
+    let d = doy - (153i64 * mp + 2i64) / 5i64 + 1i64
+    let month = if mp < 10i64 { mp + 3i64 } else { mp - 9i64 }
+    let year = if month <= 2i64 { y + 1i64 } else { y }
+    let mm = if month < 10i64 { "0${month}" } else { "${month}" }
+    "${year}-${mm}"
+}
+
+fn handle_articles_stats_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let total = times_up_api_blood.store.count_articles_for_user(user_id)?
+    let read_states = times_up_api_blood.store.stats_read_states(user_id)?
+    if read_states.len() == 0 {
+        return blood_api_lib.json.json_response(200u16, "{\"articlesRead\":0,\"articlesTotal\":${total},\"minutesRead\":0,\"topicMix\":[],\"monthlyRecap\":[]}")
+    }
+    let articles = times_up_api_blood.store.stats_read_articles(user_id)?
+    // map article_id -> minutes
+    let minutes_total = 0i64
+    let read_count = 0i64
+    for i in 0..read_states.len() {
+        let rs = read_states[i]
+        for j in 0..articles.len() {
+            if articles[j].id == rs.article_id {
+                let a = articles[j]
+                minutes_total = minutes_total + stats_minutes(a.body_words ?? 0i32, a.excerpt ?? "", a.summary ?? "")
+                read_count = read_count + 1i64
+                break
+            }
+        }
+    }
+    // topic mix
+    let topics = times_up_api_blood.store.stats_topics_for_reads(user_id)?
+    let topic_keys: Vec<str> = Vec.new()
+    let topic_counts: Vec<i64> = Vec.new()
+    for i in 0..read_states.len() {
+        let aid = read_states[i].article_id
+        for j in 0..topics.len() {
+            if topics[j].article_id == aid {
+                let key = topics[j].topic_key
+                let found = for k in 0..topic_keys.len() {
+                    if topic_keys[k] == key { topic_counts[k] = topic_counts[k] + 1i64; break true }
+                } else { false }
+                if !found { topic_keys.push(key.clone()); topic_counts.push(1i64) }
+            }
+        }
+    }
+    let topic_json = "["
+    let first = true
+    for i in 0..topic_keys.len() {
+        let comma = if first { "" } else { "," }
+        first = false
+        let k = blood_api_lib.json.json_escape(topic_keys[i])
+        let c = topic_counts[i]
+        topic_json = "${topic_json}${comma}{\"topic\":\"${k}\",\"count\":${c}}"
+    }
+    topic_json = "${topic_json}]"
+
+    let body = "{\"articlesRead\":${read_count},\"articlesTotal\":${total},\"minutesRead\":${minutes_total},\"topicMix\":${topic_json},\"monthlyRecap\":[]}"
+    blood_api_lib.json.json_response(200u16, body)
+}

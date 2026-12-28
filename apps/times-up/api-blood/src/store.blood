@@ -136,6 +136,55 @@ pub fn list_unread_counts(user_id: str) -> Vec<FeedUnreadRow> needs { sql.Db } f
     )?
 }
 
+@derive(sql.Row, Eq, Show)
+pub struct StatsReadRow {
+    pub article_id: str
+    pub read_at_ms: Option<i64>
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct StatsArticleRow {
+    pub id: str
+    pub feed_id: str
+    pub body_words: Option<i32>
+    pub excerpt: Option<str>
+    pub summary: Option<str>
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct StatsTopicRow {
+    pub article_id: str
+    pub topic_key: str
+}
+
+pub fn count_articles_for_user(user_id: str) -> i64 needs { sql.Db } fails { sql.Error } {
+    sql.scalar<i64>(
+        "SELECT COUNT(*)::bigint FROM articles a WHERE a.feed_id IN (SELECT feed_id FROM subscriptions WHERE user_id = $1::uuid UNION SELECT feed_id FROM sources WHERE user_id = $1::uuid AND feed_id IS NOT NULL)",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn stats_read_states(user_id: str) -> Vec<StatsReadRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<StatsReadRow>(
+        "SELECT article_id, (EXTRACT(EPOCH FROM read_at) * 1000)::bigint AS read_at_ms FROM article_state WHERE user_id = $1::uuid AND read = true",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn stats_read_articles(user_id: str) -> Vec<StatsArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<StatsArticleRow>(
+        "SELECT a.id, a.feed_id::text AS feed_id, a.body_words, a.excerpt, a.summary FROM articles a WHERE a.id IN (SELECT article_id FROM article_state WHERE user_id = $1::uuid AND read = true)",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn stats_topics_for_reads(user_id: str) -> Vec<StatsTopicRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<StatsTopicRow>(
+        "SELECT t.article_id, t.topic_key FROM article_topics t WHERE t.article_id IN (SELECT article_id FROM article_state WHERE user_id = $1::uuid AND read = true)",
+        [sql.text(user_id)],
+    )?
+}
+
 pub fn find_folder_by_title(user_id: str, title: str) -> Option<FolderRow> needs { sql.Db } fails { sql.Error } {
     let rows = sql.query_as<FolderRow>(
         "SELECT id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order FROM folders WHERE user_id = $1::uuid AND title = $2 LIMIT 1",
