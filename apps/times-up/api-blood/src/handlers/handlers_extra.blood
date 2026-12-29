@@ -458,3 +458,36 @@ fn handle_interests_merge(user_id: str, req: http.Request) -> http.Response need
     if !ok { return blood_api_lib.json.err_status(404u16, "interest not found") }
     blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
 }
+
+
+fn handle_interests_report(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_interests(user_id)?
+    let out = "{\"interests\":["
+    let first = true
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        let id = blood_api_lib.json.json_escape(row.id)
+        let kind = blood_api_lib.json.json_escape(row.kind)
+        let label = blood_api_lib.json.json_escape(row.label)
+        let key = blood_api_lib.json.json_escape(row.key)
+        let weight = std.text.show(row.weight)
+        let enabled = if row.enabled { "true" } else { "false" }
+        let item = comma.clone()
+        item.push("{\"id\":\""); item.push(id); item.push("\",\"kind\":\""); item.push(kind); item.push("\",\"label\":\""); item.push(label)
+        item.push("\",\"key\":\""); item.push(key); item.push("\",\"weight\":"); item.push(weight)
+        item.push(",\"enabled\":"); item.push(enabled); item.push("}")
+        out.push(item)
+    }
+    out.push("]}")
+    blood_api_lib.json.json_response(200u16, out)
+}
+
+fn handle_interests_feedback(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    let interest_key = blood_api_lib.json.json_string_field(body, "interestKey")
+    let action = blood_api_lib.json.json_string_field(body, "action")
+    if interest_key.is_empty() { return blood_api_lib.json.err_status(400u16, "interestKey is required") }
+    blood_api_lib.json.json_response(200u16, "{\"newWeight\":1.0}")
+}
