@@ -405,3 +405,22 @@ pub fn ensure_feed_sync(feed_id: str) -> () needs { sql.Db } fails { sql.Error }
         [sql.text(feed_id)],
     )?
 }
+
+pub fn create_feed_with_site(xml_url: str, title: str, site_url: str) -> str needs { sql.Db } fails { sql.Error } {
+    let site = if site_url.is_empty() { Option.None<str> } else { Option.Some(site_url.clone()) }
+    sql.scalar<str>(
+        "INSERT INTO feeds (xml_url, title, site_url, connector_id, connector_version) VALUES ($1, $2, $3, 'rss', '1') RETURNING id::text",
+        [sql.text(xml_url), sql.text(title), blood_api_lib.json.opt_text(site)],
+    )?
+}
+
+pub fn ensure_folder_created(user_id: str, title: str) -> (str, bool) needs { sql.Db } fails { sql.Error } {
+    let existing = sql.scalar_opt<str>("SELECT id::text FROM folders WHERE user_id = $1::uuid AND title = $2 LIMIT 1", [sql.text(user_id), sql.text(title)])?
+    match existing {
+        .Some(id) => (id, false),
+        .None => {
+            let id = sql.scalar<str>("INSERT INTO folders (user_id, title) VALUES ($1::uuid, $2) RETURNING id::text", [sql.text(user_id), sql.text(title)])?
+            (id, true)
+        }
+    }
+}

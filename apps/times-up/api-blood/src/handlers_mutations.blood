@@ -344,3 +344,82 @@ fn handle_feeds_post(user_id: str, req: http.Request) -> http.Response needs { s
     }
     blood_api_lib.json.err_status(404u16, "Feed not found")
 }
+
+fn handle_opml_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    if body == "__INVALID_UTF8__" { return blood_api_lib.json.err_status(400u16, "xml string is required") }
+    let xml = blood_api_lib.json.json_string_field(body, "xml")
+    if xml.is_empty() { return blood_api_lib.json.err_status(400u16, "xml string is required") }
+    // Minimal OPML 2.0 outline scanner: track folder stack, extract xmlUrl/title/htmlUrl.
+    let lines = xml.lines()
+    let folder_stack: Vec<str> = Vec.new()
+    let added_feeds = 0i64
+    let added_folders = 0i64
+    let subscribed = 0i64
+    let skipped = 0i64
+    for i in 0..lines.len() {
+        let line = lines[i].trim()
+        if line.starts_with("</outline>") {
+            if folder_stack.len() > 0u64 { let _ = try { folder_stack.pop()?.len() } catch { std.NotFound { .. } => 0u64 } }
+            continue
+        }
+        if !line.starts_with("<outline") { continue }
+        let xml_url = xml_attr(line, "xmlUrl")
+        if xml_url.is_empty() {
+            if line.ends_with("/>") { continue }
+            let title = xml_attr(line, "title")
+            let text = if title.is_empty() { xml_attr(line, "text") } else { title }
+            if !text.is_empty() { folder_stack.push(text.clone()) }
+            continue
+        }
+        if !xml_url.starts_with("http://") && !xml_url.starts_with("https://") { skipped = skipped + 1i64; continue }
+        let parsed = try { std.url.parse_view(xml_url)? } catch { std.Malformed { .. } => { skipped = skipped + 1i64; continue } }
+        let host = parsed.host.to_owned()
+        if host.is_empty() { skipped = skipped + 1i64; continue }
+        let title = xml_attr(line, "title")
+        let feed_title = if title.is_empty() { host } else { title }
+        let site_url = xml_attr(line, "htmlUrl")
+        let existing = times_up_api_blood.store.find_feed_by_xml_url(xml_url)?
+        let feed_id = match existing {
+            .Some(id) => id,
+            .None => { added_feeds = added_feeds + 1i64; times_up_api_blood.store.create_feed_with_site(xml_url, feed_title, site_url)? },
+        }
+        if !times_up_api_blood.store.is_subscribed(user_id, feed_id)? {
+            times_up_api_blood.store.ensure_subscription(user_id, feed_id)?
+            subscribed = subscribed + 1i64
+        }
+        times_up_api_blood.store.ensure_feed_sync(feed_id)?
+        for j in 0..folder_stack.len() {
+            let (folder_id, created) = times_up_api_blood.store.ensure_folder_created(user_id, folder_stack[j])?
+            if created { added_folders = added_folders + 1i64 }
+            times_up_api_blood.store.add_feed_membership_returning(folder_id, feed_id)?
+        }
+    }
+    let folders = times_up_api_blood.store.list_folders(user_id)?
+    let feeds = times_up_api_blood.store.list_feeds(user_id)?
+    let body = "{\"addedFeeds\":${added_feeds},\"addedFolders\":${added_folders},\"subscribedFeeds\":${subscribed},\"skippedFeeds\":${skipped},\"folders\":["
+    let out = body
+    let first = true
+    for i in 0..folders.len() {
+        let comma = if first { "" } else { "," }
+        first = false
+        out = "${out}${comma}${folder_row_json(folders[i].clone())}"
+    }
+    out = "${out}],\"feeds\":["
+    first = true
+    for i in 0..feeds.len() {
+        let comma = if first { "" } else { "," }
+        first = false
+        out = "${out}${comma}${feed_row_json(feeds[i].clone(), Vec.new<str>(), 0i64, Option.None<times_up_api_blood.store.FeedSyncRow>, 0i64)}"
+    }
+    out = "${out}]}"
+    blood_api_lib.json.json_response(200u16, out)
+}
+
+fn xml_attr(line: str, name: str) -> str {
+    let needle = "${name}=\""
+    let at = try { line.find(needle)? } catch { std.NotFound { .. } => return "" }
+    let start = at + needle.len()
+    let end = try { line.find_from("\"", start)? } catch { std.NotFound { .. } => line.len() }
+    line[start..end].clone()
+}
