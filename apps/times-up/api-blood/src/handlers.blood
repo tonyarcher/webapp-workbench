@@ -486,3 +486,21 @@ fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response n
     }
     blood_api_lib.json.json_response(200u16, out)
 }
+
+
+fn handle_front_page_get(user_id: str) -> http.Response needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_front_page_articles(user_id, 50i64)?
+    let body = "{\"generatedAt\":"
+    body.push(std.text.show(blood_api_lib.time.now_ms()))
+    body.push(",\"articles\":[");
+    let first = true
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        let item = article_json(row.clone())
+        body.push(comma); body.push(item)
+    }
+    body.push("]}")
+    blood_api_lib.json.json_response(200u16, body)
+}

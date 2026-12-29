@@ -43,6 +43,7 @@ pub const R_BOARDS_GET: u32 = 70u32
 pub const R_BUNDLES_GET: u32 = 76u32
 pub const R_BOARDS_POST: u32 = 71u32
 pub const R_ALERTS_GET: u32 = 72u32
+pub const R_FRONT_PAGE_GET: u32 = 77u32
 pub const R_SAVED_ARTICLES_GET: u32 = 73u32
 pub const R_SAVED_ARTICLES_POST: u32 = 74u32
 pub const R_SYNC_POST: u32 = 75u32
@@ -87,6 +88,7 @@ fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Post, "/boards", R_BOARDS_POST)?
     b.add(.Post, "/feeds", R_FEEDS_POST)?
     b.add(.Get, "/alerts", R_ALERTS_GET)?
+    b.add(.Get, "/front-page", R_FRONT_PAGE_GET)?
     b.add(.Get, "/clusters", R_CLUSTERS_GET)?
     b.add(.Post, "/affinity", R_AFFINITY_POST)?
     b.add(.Get, "/corrections", R_CORRECTIONS_GET)?
@@ -196,6 +198,7 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_CORRECTIONS_GET => handle_corrections_get(user_id, 72i64, 50i64)?,
         R_BOARDS_POST => handle_boards_post(user_id, req)?,
         R_ALERTS_GET => handle_alerts_get(user_id)?,
+        R_FRONT_PAGE_GET => handle_front_page_get(user_id)?,
         R_SAVED_ARTICLES_GET => handle_saved_articles_get(user_id)?,
         R_SAVED_ARTICLES_POST => handle_saved_articles_post(user_id, req)?,
         R_SYNC_POST => handle_sync_post(user_id)?,
