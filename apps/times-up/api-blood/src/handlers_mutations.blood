@@ -121,10 +121,9 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
-    match handle_board_mutation(user_id, path, method, req)? {
-        .Some(resp) => .Some(resp),
-        .None => .None,
-    }
+    let boards = handle_board_mutation(user_id, path, method, req)?
+    if boards is .Some(_) { return boards }
+    handle_note_mutation(user_id, path, method, req)?
 }
 
 fn body_string(req: view http.Request) -> str {
@@ -513,4 +512,66 @@ fn xml_attr(line: str, name: str) -> str {
     let start = at + needle.len()
     let end = try { line.find_from("\"", start)? } catch { std.NotFound { .. } => line.len() }
     line[start..end].clone()
+}
+
+fn note_row_json(row: times_up_api_blood.store.NoteRow) -> str {
+    let id = blood_api_lib.json.json_escape(row.article_id)
+    let body = blood_api_lib.json.json_escape(row.body)
+    let updated = row.updated_at_ms
+    "{\"articleId\":\"${id}\",\"body\":\"${body}\",\"updatedAt\":${updated}}"
+}
+
+fn handle_notes_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_notes(user_id)?
+    let out = "{\"items\":["
+    let body = out
+    let first = true
+    for i in 0..rows.len() {
+        let comma = if first { "" } else { "," }
+        first = false
+        body = "${body}${comma}${note_row_json(rows[i].clone())}"
+    }
+    let done = "${body}]}"
+    blood_api_lib.json.json_response(200u16, done)
+}
+
+fn handle_note_mutation(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
+    if path.starts_with("/notes/") {
+        let article_id = path[7u64..path.len()].clone()
+        if article_id.is_empty() || article_id.contains("/") { return .None }
+        if method == .Get {
+            let row = times_up_api_blood.store.get_note(user_id, article_id)?
+            return .Some(match row {
+                .Some(r) => blood_api_lib.json.json_response(200u16, note_row_json(r)),
+                .None => blood_api_lib.json.json_response(200u16, "{\"articleId\":\"${blood_api_lib.json.json_escape(article_id)}\",\"body\":\"\",\"updatedAt\":0}"),
+            })
+        }
+        if method == .Put {
+            let body = body_string(req)
+            if !has_json_key(body, "body") { return .Some(blood_api_lib.json.err_status(400u16, "body is required")) }
+            let text = blood_api_lib.json.json_string_field(body, "body")
+            if text.len() > 10000u64 { return .Some(blood_api_lib.json.err_status(400u16, "note too large")) }
+            let existing = times_up_api_blood.store.get_note(user_id, article_id)?
+            let current_updated = match existing { .Some(r) => r.updated_at_ms, .None => 0i64 }
+            if has_json_key(body, "baseUpdatedAt") {
+                let base = match json_i64_after_key(body, "baseUpdatedAt") { .Some(v) => v, .None => return .Some(blood_api_lib.json.err_status(400u16, "invalid baseUpdatedAt")) }
+                if base != current_updated { return .Some(blood_api_lib.json.err_status(409u16, "note changed on another device")) }
+            }
+            if text.trim().is_empty() {
+                times_up_api_blood.store.delete_note(user_id, article_id)?
+                return .Some(blood_api_lib.json.json_response(200u16, "{\"articleId\":\"${blood_api_lib.json.json_escape(article_id)}\",\"body\":\"\",\"updatedAt\":0}"))
+            }
+            if !times_up_api_blood.store.article_is_owned(user_id, article_id)? {
+                return .Some(blood_api_lib.json.err_status(404u16, "article not found"))
+            }
+            let row = times_up_api_blood.store.upsert_note(user_id, article_id, text)?
+            return .Some(blood_api_lib.json.json_response(200u16, note_row_json(row)))
+        }
+        if method == .Delete {
+            times_up_api_blood.store.delete_note(user_id, article_id)?
+            return .Some(blood_api_lib.json.json_response(200u16, "{\"ok\":true}"))
+        }
+        return .None
+    }
+    .None
 }
