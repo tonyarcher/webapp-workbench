@@ -203,6 +203,8 @@ fn handle_missing_stubs(user_id: str, path: str, method: http.Method) -> Option<
         if path == "/admin/feeds/ops" { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
         if path == "/admin/feeds/ops/summary" { return .Some(blood_api_lib.json.json_response(200u16, "{\"ok\":true}")) }
         if path == "/admin/feeds/moved" { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
+        let body_stub = handle_article_body_stub(user_id, path, method)?
+        if body_stub is .Some(_) { return body_stub }
         if path.starts_with("/feeds/") && path.ends_with("/similar") { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
         if path.starts_with("/feeds/") && path.ends_with("/source") { return .Some(blood_api_lib.json.err_status(404u16, "not found")) }
         if path.starts_with("/articles/") && path.ends_with("/cluster") { return .Some(blood_api_lib.json.err_status(404u16, "not found")) }
@@ -306,60 +308,6 @@ fn handle_boards_reorder(user_id: str, req: http.Request) -> http.Response needs
 
 
 
-fn handle_corrections_get(user_id: str, hours: i64, limit: i64) -> http.Response needs { sql.Db } fails { sql.Error } {
-    let rows = times_up_api_blood.store.list_recent_articles(user_id, hours, 500i64)?
-    let out = "{\"items\":["
-    let first = true
-    let count = 0i64
-    for i in 0..rows.len() {
-        if count >= limit { break }
-        let row = rows[i]
-        let text = row.title.clone()
-        text.push(" ")
-        text.push(match row.summary { .Some(v) => v, .None => "" })
-        text.push(" ")
-        text.push(match row.excerpt { .Some(v) => v, .None => "" })
-        let text = std.text.lower(text)
-        let kind = if text.contains("retract") || text.contains("withdrawn") { "retraction" }
-            else if text.contains("correction") || text.contains("errata") || text.contains("corrected") { "correction" }
-            else if text.contains("clarification") || text.contains("editor's note") || text.contains("earlier version") { "clarification" }
-            else if text.contains("updated") { "update" }
-            else { "" }
-        if kind.is_empty() { continue }
-        let comma = if first { "" } else { "," }
-        first = false
-        count = count + 1i64
-        let title = blood_api_lib.json.json_escape(row.title)
-        let link = match row.link { .Some(v) => { let e = blood_api_lib.json.json_escape(v); let q = "\""; q.push(e); q.push("\""); q }, .None => "null" }
-        let feed = blood_api_lib.json.json_escape(row.feed_title)
-        let snippet = blood_api_lib.json.json_escape(match row.summary { .Some(v) => v, .None => "" })
-        let item = comma.clone()
-        item.push("{\"articleId\":\""); item.push(blood_api_lib.json.json_escape(row.id)); item.push("\",\"title\":\""); item.push(title)
-        item.push("\",\"link\":"); item.push(link); item.push(",\"feedTitle\":\""); item.push(feed)
-        item.push("\",\"kind\":\""); item.push(kind); item.push("\",\"matched\":\""); item.push(kind)
-        item.push("\",\"snippet\":\""); item.push(snippet); item.push("\",\"publishedAt\":"); item.push(std.text.show(row.published_ms)); item.push("}")
-        out.push(item)
-    }
-    out.push("]}")
-    blood_api_lib.json.json_response(200u16, out)
-}
-
-fn edition_json(row: times_up_api_blood.store.EditionRow) -> str {
-    let id = blood_api_lib.json.json_escape(row.id)
-    let body = match row.body { .Some(v) => v, .None => "{}" }
-    let model = match row.model { .Some(v) => { let e = blood_api_lib.json.json_escape(v); let q = "\""; q.push(e); q.push("\""); q }, .None => "null" }
-    let window_hours = ((row.window_end_ms - row.window_start_ms) / 3600000i64)
-    let generated = row.created_at_ms
-    let out = "{\"id\":\""
-    out.push(id); out.push("\",\"generatedAt\":"); out.push(std.text.show(generated))
-    out.push(",\"windowHours\":"); out.push(std.text.show(window_hours))
-    out.push(",\"status\":\""); out.push(row.status); out.push("\"")
-    out.push(",\"model\":"); out.push(model)
-    out.push(",\"sections\":"); out.push(body)
-    out.push("}")
-    out
-}
-
 fn handle_edition_list(user_id: str, limit: i64) -> http.Response needs { sql.Db } fails { sql.Error } {
     let rows = times_up_api_blood.store.list_editions(user_id, limit)?
     let out = "{\"editions\":[ "
@@ -396,3 +344,26 @@ fn handle_edition_latest(user_id: str) -> http.Response needs { sql.Db } fails {
         .None => blood_api_lib.json.err_status(404u16, "not found"),
     }
 }
+fn handle_article_body_stub(user_id: str, path: str, method: http.Method) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
+    if path.starts_with("/articles/") && path.ends_with("/body.raw") {
+        let id = path[10u64..(path.len() - 8u64)].clone()
+        if id.is_empty() || !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
+        let body = times_up_api_blood.store.get_article_body(user_id, id)?
+        match body { .Some(v) => return .Some(http.Response.text(200u16, (match v { .Some(t) => t, .None => "" }).clone())), .None => return .Some(blood_api_lib.json.err_status(404u16, "article not found")) }
+    }
+    if path.starts_with("/articles/") && path.ends_with("/body") {
+        let id = path[10u64..(path.len() - 5u64)].clone()
+        if id.is_empty() || !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
+        let body = times_up_api_blood.store.get_article_body(user_id, id)?
+        match body {
+            .Some(v) => {
+                let val = match v { .Some(t) => { let e = blood_api_lib.json.json_escape(t); let q = "\""; q.push(e); q.push("\""); q }, .None => "null" }
+                let out = "{\"body\":"; out.push(val); out.push("}")
+                return .Some(blood_api_lib.json.json_response(200u16, out))
+            },
+            .None => return .Some(blood_api_lib.json.err_status(404u16, "article not found")),
+        }
+    }
+    .None
+}
+
