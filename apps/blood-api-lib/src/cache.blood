@@ -1,0 +1,104 @@
+// Cache service with Valkey and local/no-op implementations.
+namespace blood_api_lib.cache
+
+pub service Cache {
+    fn ping() -> bool
+    fn acquire_lock(key: str, ttl_secs: i64) -> bool
+    fn release_lock(key: str) -> ()
+    fn set_value(key: str, value: str, ttl_secs: i64) -> bool
+    fn get_value(key: str) -> Option<str>
+}
+
+/// No-op local cache (used when Valkey is unavailable/disabled).
+pub layer LocalCache: Cache {
+    fn ping() -> bool { true }
+    fn acquire_lock(key: str, ttl_secs: i64) -> bool { true }
+    fn release_lock(key: str) -> () { () }
+    fn set_value(key: str, value: str, ttl_secs: i64) -> bool { true }
+    fn get_value(key: str) -> Option<str> { .None }
+}
+
+fn resp_bulk(value: str) -> str {
+    let n = std.text.show(value.len())
+    let s = "$"
+    s.push(n)
+    s.push("\r\n")
+    s.push(value)
+    s.push("\r\n")
+    s
+}
+
+fn resp_array(parts: Vec<str>) -> str {
+    let s = "*"
+    s.push(std.text.show(parts.len()))
+    s.push("\r\n")
+    for i in 0..parts.len() { s.push(resp_bulk(parts[i])) }
+    s
+}
+
+fn parse_host_port(url: str) -> (str, u64) {
+    let raw = if url.starts_with("redis://") { url[8u64..url.len()].clone() }
+        else if url.starts_with("valkey://") { url[9u64..url.len()].clone() }
+        else { url.clone() }
+    let slash = try { raw.find("/")? } catch { std.NotFound { .. } => raw.len() }
+    let hostport = raw[0u64..slash].clone()
+    let colon = try { hostport.find(":")? } catch { std.NotFound { .. } => hostport.len() }
+    if colon < hostport.len() {
+            let host = hostport[0u64..colon].clone()
+            let port = try { std.num.parse_i64(hostport[(colon + 1u64)..hostport.len()].clone())? } catch { _ => 6379i64 }
+            (host, if port > 0i64 { port.to_u64() } else { 6379u64 })
+    } else {
+        (hostport, 6379u64)
+    }
+}
+
+fn send_cmd(url: str, parts: Vec<str>) -> Option<str> needs { std.sys.Net, std.sys.Dns } {
+    let (host, port) = parse_host_port(url)
+    let addrs = try { std.sys.Dns.resolve(host)? } catch { _ => return .None }
+    if addrs.is_empty() { return .None }
+    let ip = try { std.sys.Ipv4Addr.parse(addrs[0u64])? } catch { std.Malformed { .. } => return .None }
+    let addr = std.sys.SocketAddr.v4(ip, port.to_u16())
+    let fd = try { std.sys.Net.connect(addr, .Some(std.os.Timespec { sec: 2i64, nsec: 0i64 }))? } catch { _ => return .None }
+    defer std.sys.Net.close_quiet(move fd)
+    let msg = resp_array(parts)
+    let _ = try { std.sys.Net.send(fd, msg)? } catch { _ => return .None }
+    let buf = std.bytes.Bytes.with_capacity(4096u64)
+    let total = try { std.sys.Net.recv(fd, mut buf)? } catch { _ => 0u64 }
+    let text = std.bytes.to_str(buf.view_of()[0u64..total]) ?? ""
+    if text.is_empty() { .None } else { .Some(text) }
+}
+
+pub layer ValkeyCache(move url: str): Cache needs { std.sys.Net, std.sys.Dns } {
+    fn ping() -> bool {
+        let parts: Vec<str> = Vec.new(); parts.push("PING")
+        match send_cmd(url, parts) { .Some(v) => v.starts_with("+PONG"), .None => false }
+    }
+    fn acquire_lock(key: str, ttl_secs: i64) -> bool {
+        let parts: Vec<str> = Vec.new()
+        parts.push("SET"); parts.push(key.clone()); parts.push("1"); parts.push("NX"); parts.push("EX"); parts.push(std.text.show(ttl_secs))
+        match send_cmd(url, parts) {
+            .Some(v) => v.starts_with("+OK"),
+            .None => true, // fail-open when cache unavailable
+        }
+    }
+    fn release_lock(key: str) -> () {
+        let parts: Vec<str> = Vec.new()
+        parts.push("DEL"); parts.push(key.clone())
+        let _ = send_cmd(url, parts)
+    }
+    fn set_value(key: str, value: str, ttl_secs: i64) -> bool {
+        let parts: Vec<str> = Vec.new()
+        parts.push("SET"); parts.push(key.clone()); parts.push(value.clone()); parts.push("EX"); parts.push(std.text.show(ttl_secs))
+        match send_cmd(url, parts) { .Some(v) => v.starts_with("+OK"), .None => false }
+    }
+    fn get_value(key: str) -> Option<str> {
+        let parts: Vec<str> = Vec.new(); parts.push("GET"); parts.push(key.clone())
+        let resp = match send_cmd(url, parts) { .Some(v) => v, .None => return .None }
+        if resp.starts_with("$-1") { return .None }
+        if !resp.starts_with("$") { return .None }
+        let line_end = try { resp.find("\r\n")? } catch { std.NotFound { .. } => return .None }
+        let start = line_end + 2u64
+        let end = try { resp.find_from("\r\n", start)? } catch { std.NotFound { .. } => resp.len() }
+        .Some(resp[start..end].clone())
+    }
+}

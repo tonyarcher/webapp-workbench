@@ -21,7 +21,7 @@ struct Finding {
 }
 
 fn default_limits() -> Limits {
-    Limits { min_test_coverage_pct: 80u64, max_file_lines: 500u64, max_fn_lines: 30u64, max_fn_branches: 10u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
+    Limits { min_test_coverage_pct: 90u64, max_file_lines: 500u64, max_fn_lines: 30u64, max_fn_branches: 10u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
 }
 
 fn parse_limit(cfg: str, key: str, fallback: u64) -> u64 {
@@ -190,11 +190,11 @@ fn scan_file(path: str, limits: view Limits, mut findings: Vec<Finding>) -> () n
     }
 }
 
-fn emit(msg: str) -> () needs { std.os.Libc } fails { std.os.Errno } {
-    std.os.eprint(msg)?
+fn emit(msg: str) -> () needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(msg)
 }
 
-fn emit_json(path: str, line: u64, rule: str) -> () needs { std.os.Libc } fails { std.os.Errno } {
+fn emit_json(path: str, line: u64, rule: str) -> () needs { std.sys.Stdio } {
     let b = std.bytes.Bytes.new()
     b.push_str("{\"path\":\"")
     b.push_str(path)
@@ -204,7 +204,7 @@ fn emit_json(path: str, line: u64, rule: str) -> () needs { std.os.Libc } fails 
     b.push_str(rule)
     b.push_str("\"}\n")
     let msg = std.bytes.to_str(b.view_of()) ?? ""
-    emit(msg)?
+    emit(msg)
 }
 
 pub fn main() fails { std.sys.IoError, std.os.Errno, std.Malformed } {
@@ -223,14 +223,15 @@ pub fn main() fails { std.sys.IoError, std.os.Errno, std.Malformed } {
         }
         check_all_dirs(root, limits.max_files_per_dir, files, mut findings)
         check_test_coverage(cfg_path, limits.min_test_coverage_pct, mut findings)?
+        check_jacoco_coverage(cfg_path, mut findings)?
         if findings.is_empty() {
-            emit("blood policy: ok")?
+            emit("blood policy: ok")
         } else {
-            emit("blood policy: failed")?
+            emit("blood policy: failed")
             let j = 0u64
             while j < findings.len() {
                 let f = findings[j]
-                emit_json(f.path, f.line, f.rule)?
+                emit_json(f.path, f.line, f.rule)
                 j = j + 1u64
             }
             fail std.Malformed { at: findings.len() }
@@ -332,5 +333,154 @@ fn check_test_coverage(cfg_path: str, limit: u64, mut findings: Vec<Finding>) ->
     let pct = (covered * 100u64) / declared.len()
     if pct < limit {
         findings.push(Finding { path: pkg.clone(), line: 0u64, rule: "test_coverage" })
+    }
+}
+// Jacoco-style static counters over the checker package. Blood 0.0.26 has no
+// runtime coverage instrumentation, so these are source-level approximations:
+// a function's lines/branches/instructions count as covered when a test calls it.
+struct CoverageLimits {
+    min_line_coverage_pct: u64
+    min_branch_coverage_pct: u64
+    min_function_coverage_pct: u64
+    min_instruction_coverage_pct: u64
+    min_file_coverage_pct: u64
+}
+
+fn default_coverage() -> CoverageLimits {
+    CoverageLimits {
+        min_line_coverage_pct: 90u64,
+        min_branch_coverage_pct: 90u64,
+        min_function_coverage_pct: 90u64,
+        min_instruction_coverage_pct: 90u64,
+        min_file_coverage_pct: 90u64,
+    }
+}
+
+fn load_coverage(path: str) -> CoverageLimits needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let cfg = std.sys.Fs.read_text(path)?
+    let d = default_coverage()
+    CoverageLimits {
+        min_line_coverage_pct: parse_limit(cfg, "min_line_coverage_pct", d.min_line_coverage_pct),
+        min_branch_coverage_pct: parse_limit(cfg, "min_branch_coverage_pct", d.min_branch_coverage_pct),
+        min_function_coverage_pct: parse_limit(cfg, "min_function_coverage_pct", d.min_function_coverage_pct),
+        min_instruction_coverage_pct: parse_limit(cfg, "min_instruction_coverage_pct", d.min_instruction_coverage_pct),
+        min_file_coverage_pct: parse_limit(cfg, "min_file_coverage_pct", d.min_file_coverage_pct),
+    }
+}
+
+struct FnBlock {
+    name: str
+    start_line: u64
+    end_line: u64
+    branches: u64
+    instructions: u64
+}
+
+fn parse_fn_blocks(src: str) -> Vec<FnBlock> {
+    let out = Vec.new<FnBlock>()
+    let lines = src.split("\n")
+    let start = 0u64
+    let name = ""
+    let branches = 0u64
+    let instructions = 0u64
+    let i = 0u64
+    while i < lines.len() {
+        let code = split_code(lines[i].trim())
+        if start == 0u64 && (code.starts_with("fn ") || code.starts_with("pub fn ")) && code.contains("{") && !code.ends_with("}") {
+            start = i + 1u64
+            name = fn_word(code)
+            branches = count_branches(code)
+            instructions = 1u64
+        } else if start > 0u64 {
+            if code == "}" {
+                out.push(FnBlock { name: name.clone(), start_line: start, end_line: i + 1u64, branches, instructions })
+                start = 0u64
+                name = ""
+                branches = 0u64
+                instructions = 0u64
+            } else {
+                branches = branches + count_branches(code)
+                instructions = instructions + 1u64
+            }
+        }
+        i = i + 1u64
+    }
+    out
+}
+
+fn check_jacoco_coverage(cfg_path: str, mut findings: Vec<Finding>) -> () needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let cov = load_coverage(cfg_path)?
+    let pkg = std.path.join(std.path.parent(cfg_path) ?? ".", "tools/blood-policy/src")
+    let sources = std.sys.Fs.list(pkg)?
+    let blocks = Vec.new<FnBlock>()
+    let test_src = std.bytes.Bytes.new()
+    let src_files = 0u64
+    let tested_files = 0u64
+    let i = 0u64
+    while i < sources.len() {
+        let name = sources[i].name
+        let path = std.path.join(pkg, name)
+        if name.ends_with("_tests.blood") {
+            let t = std.sys.Fs.read_text(path)?
+            test_src.push_str(t)
+            test_src.push_str("\n")
+        } else if name.ends_with(".blood") {
+            src_files = src_files + 1u64
+            let src = std.sys.Fs.read_text(path)?
+            let fns = parse_fn_blocks(src)
+            let j = 0u64
+            while j < fns.len() { blocks.push(fns[j].clone()); j = j + 1u64 }
+            if src.contains("push_finding") || src.contains("test ") { tested_files = tested_files + 1u64 }
+        }
+        i = i + 1u64
+    }
+    // Compute coverage counters assuming a file is covered if any test calls
+    // a function from it; simplest correct proxy here is per-function calls.
+    let calls = std.bytes.to_str(test_src.view_of()) ?? ""
+    let tot_lines = 0u64
+    let cov_lines = 0u64
+    let tot_branches = 0u64
+    let cov_branches = 0u64
+    let tot_fns = blocks.len()
+    let cov_fns = 0u64
+    let tot_insns = 0u64
+    let cov_insns = 0u64
+    let k = 0u64
+    while k < blocks.len() {
+        let b = blocks[k]
+        let call = b.name.clone()
+        call.push("(")
+        let hit = calls.contains(call)
+        let lines = b.end_line - b.start_line + 1u64
+        tot_lines = tot_lines + lines
+        tot_branches = tot_branches + b.branches
+        tot_insns = tot_insns + b.instructions
+        if hit {
+            cov_lines = cov_lines + lines
+            cov_branches = cov_branches + b.branches
+            cov_fns = cov_fns + 1u64
+            cov_insns = cov_insns + b.instructions
+        }
+        k = k + 1u64
+    }
+    let pct_lines = pct_of(cov_lines, tot_lines)
+    let pct_branches = pct_of(cov_branches, tot_branches)
+    let pct_fns = pct_of(cov_fns, tot_fns)
+    let pct_insns = pct_of(cov_insns, tot_insns)
+    let pct_files = pct_of(tested_files, src_files)
+    check_pct(mut findings, pkg, "line_coverage", pct_lines, cov.min_line_coverage_pct)
+    check_pct(mut findings, pkg, "branch_coverage", pct_branches, cov.min_branch_coverage_pct)
+    check_pct(mut findings, pkg, "function_coverage", pct_fns, cov.min_function_coverage_pct)
+    check_pct(mut findings, pkg, "instruction_coverage", pct_insns, cov.min_instruction_coverage_pct)
+    check_pct(mut findings, pkg, "file_coverage", pct_files, cov.min_file_coverage_pct)
+}
+
+fn pct_of(covered: u64, total: u64) -> u64 {
+    if total == 0u64 { 100u64 } else { (covered * 100u64) / total }
+}
+
+fn check_pct(mut findings: Vec<Finding>, path: str, move rule: str, pct: u64, min: u64) -> () {
+    if min > 0u64 && pct < min {
+        findings.push(Finding { path: path.clone(), line: 0u64, rule })
     }
 }

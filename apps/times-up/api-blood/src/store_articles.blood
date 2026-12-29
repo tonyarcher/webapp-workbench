@@ -81,10 +81,11 @@ pub struct ArticleQuery {
     pub sort: str
     pub unread_only: bool
     pub limit: i64
+    pub since_ms: Option<i64>
 }
 
 pub fn list_articles(user_id: str, limit: i64) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
-    list_articles_scoped(user_id, ArticleQuery { scope_kind: "all", scope_id: "", sort: "newest", unread_only: false, limit: limit })?
+    list_articles_scoped(user_id, ArticleQuery { scope_kind: "all", scope_id: "", sort: "newest", unread_only: false, limit: limit, since_ms: .None })?
 }
 
 pub fn list_articles_scoped(user_id: str, q: ArticleQuery) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
@@ -93,18 +94,43 @@ pub fn list_articles_scoped(user_id: str, q: ArticleQuery) -> Vec<ArticleRow> ne
     let sort = q.sort
     let unread_only = q.unread_only
     let limit = q.limit
-    let where = if unread_only { " AND COALESCE(s.read,false) = false" } else { "" }
-    let order = if sort == "hot" { " ORDER BY a.hot DESC, a.published_at DESC, a.id DESC" } else { " ORDER BY a.published_at DESC, a.id DESC" }
+    let since_ms = q.since_ms
+    let where_unread = if unread_only { " AND COALESCE(s.read,false) = false" } else { "" }
+    let order = if sort == "hot" { " ORDER BY a.hot DESC, a.published_at DESC, a.id DESC" } else if sort == "oldest" { " ORDER BY a.published_at ASC, a.id ASC" } else { " ORDER BY a.published_at DESC, a.id DESC" }
     if scope_kind == "feed" {
-        let q = "${article_select()} WHERE a.feed_id = $2::uuid${where}${order} LIMIT $3"
-        return sql.query_as<ArticleRow>(q, [sql.text(user_id), sql.text(scope_id), sql.int(limit)])?
+        match since_ms {
+            .Some(since) => {
+                let qsql = "${article_select()} WHERE a.feed_id = $2::uuid${where_unread} AND a.published_at >= to_timestamp($3::double precision / 1000.0)${order} LIMIT $4"
+                return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.text(scope_id), sql.int(since), sql.int(limit)])?
+            },
+            .None => {
+                let qsql = "${article_select()} WHERE a.feed_id = $2::uuid${where_unread}${order} LIMIT $3"
+                return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.text(scope_id), sql.int(limit)])?
+            },
+        }
     }
     if scope_kind == "folder" {
-        let q = "${article_select()} JOIN folder_feeds ff ON ff.feed_id = a.feed_id AND ff.folder_id = $2::uuid JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid WHERE true${where}${order} LIMIT $3"
-        return sql.query_as<ArticleRow>(q, [sql.text(user_id), sql.text(scope_id), sql.int(limit)])?
+        match since_ms {
+            .Some(since) => {
+                let qsql = "${article_select()} JOIN folder_feeds ff ON ff.feed_id = a.feed_id AND ff.folder_id = $2::uuid JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid WHERE true${where_unread} AND a.published_at >= to_timestamp($3::double precision / 1000.0)${order} LIMIT $4"
+                return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.text(scope_id), sql.int(since), sql.int(limit)])?
+            },
+            .None => {
+                let qsql = "${article_select()} JOIN folder_feeds ff ON ff.feed_id = a.feed_id AND ff.folder_id = $2::uuid JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid WHERE true${where_unread}${order} LIMIT $3"
+                return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.text(scope_id), sql.int(limit)])?
+            },
+        }
     }
-    let q = "${article_select()} WHERE true${where}${order} LIMIT $2"
-    sql.query_as<ArticleRow>(q, [sql.text(user_id), sql.int(limit)])?
+    match since_ms {
+        .Some(since) => {
+            let qsql = "${article_select()} WHERE true${where_unread} AND a.published_at >= to_timestamp($2::double precision / 1000.0)${order} LIMIT $3"
+            sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.int(since), sql.int(limit)])?
+        },
+        .None => {
+            let qsql = "${article_select()} WHERE true${where_unread}${order} LIMIT $2"
+            sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.int(limit)])?
+        },
+    }
 }
 
 pub fn get_article_for_user(user_id: str, article_id: str) -> Option<ArticleRow> needs { sql.Db } fails { sql.Error } {
@@ -177,4 +203,22 @@ pub fn home_candidates(user_id: str, unread_only: bool, limit: i64) -> Vec<HomeC
     let filter = if unread_only { "AND COALESCE(s.read, false) = false" } else { "" }
     let q = "SELECT ff.folder_id::text AS folder_id, a.id AS article_id, a.hot, COALESCE(s.read, false) AS was_read FROM folder_feeds ff JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid JOIN articles a ON a.feed_id = ff.feed_id LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid WHERE 1=1 ${filter} ORDER BY a.published_at DESC, a.id DESC LIMIT $2"
     sql.query_as<HomeCandidateRow>(q, [sql.text(user_id), sql.int(limit)])?
+}
+
+
+@derive(sql.Row, Eq, Show)
+pub struct ExcerptRow {
+    pub excerpt: Option<str>
+    pub summary: Option<str>
+}
+
+pub fn get_article_excerpt(user_id: str, article_id: str) -> Option<Option<str>> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<ExcerptRow>(
+        "SELECT a.excerpt, a.summary FROM articles a WHERE a.id = $2 AND (EXISTS (SELECT 1 FROM subscriptions sub WHERE sub.user_id = $1::uuid AND sub.feed_id = a.feed_id) OR EXISTS (SELECT 1 FROM sources src WHERE src.user_id = $1::uuid AND src.feed_id = a.feed_id)) LIMIT 1",
+        [sql.text(user_id), sql.text(article_id)],
+    )?
+    if rows.len() == 0 { return .None }
+    let ex = rows[0].excerpt.clone()
+    if ex.is_some() { return .Some(ex) }
+    .Some(rows[0].summary.clone())
 }

@@ -141,3 +141,94 @@ pub fn body_string_opt(req: view http.Request) -> Option<str> {
     if span.len == 0u32 { return Option.Some("") }
     try { Option.Some(std.bytes.to_str(req.rx.view_of()[span.off..span.off + span.len])?) } catch { std.Malformed { .. } => .None }
 }
+
+
+/// Slice the raw contents of a JSON object value at a key.
+pub fn json_object_after_key(body: str, key: str) -> Option<str> {
+    let i = match json_key_value_start(body, key) { .Some(v) => v, .None => return .None }
+    let b: [u8] = body
+    if i >= b.len() || b[i] != 123u8 { return .None }
+    i += 1u64
+    let start = i
+    let depth = 1u64
+    let in_str = false
+    let esc = false
+    while i < b.len() {
+        let c = b[i]
+        if in_str {
+            if esc { esc = false }
+            else if c == 92u8 { esc = true }
+            else if c == 34u8 { in_str = false }
+            i += 1u64
+            continue
+        }
+        if c == 34u8 { in_str = true; i += 1u64; continue }
+        if c == 123u8 { depth += 1u64 }
+        else if c == 125u8 {
+            depth -= 1u64
+            if depth == 0u64 { return Option.Some(body[start..i].clone()) }
+        }
+        i += 1u64
+    }
+    .None
+}
+
+/// Parse flat-ish top-level JSON object entries into (key, rawValue) pairs.
+pub fn json_object_entries(raw: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = Vec.new()
+    let b: [u8] = raw
+    let i = 0u64
+    while i < b.len() {
+        while i < b.len() && (b[i] == 32u8 || b[i] == 9u8 || b[i] == 10u8 || b[i] == 13u8 || b[i] == 44u8) { i += 1u64 }
+        if i >= b.len() || b[i] != 34u8 { i += 1u64; continue }
+        i += 1u64
+        let key_start = i
+        while i < b.len() && b[i] != 34u8 { if b[i] == 92u8 { i += 1u64 }; i += 1u64 }
+        let key = raw[key_start..i].clone()
+        if i < b.len() { i += 1u64 }
+        while i < b.len() && b[i] != 58u8 { i += 1u64 }
+        if i < b.len() { i += 1u64 }
+        while i < b.len() && (b[i] == 32u8 || b[i] == 9u8 || b[i] == 10u8 || b[i] == 13u8) { i += 1u64 }
+        if i >= b.len() { break }
+        let val_start = i
+        let depth_obj = 0i64
+        let depth_arr = 0i64
+        let in_str = false
+        let esc = false
+        while i < b.len() {
+            let c = b[i]
+            if in_str {
+                if esc { esc = false }
+                else if c == 92u8 { esc = true }
+                else if c == 34u8 { in_str = false }
+                i += 1u64
+                continue
+            }
+            if c == 34u8 { in_str = true; i += 1u64; continue }
+            if c == 123u8 { depth_obj += 1i64 }
+            else if c == 125u8 { if depth_obj == 0i64 && depth_arr == 0i64 { break }; depth_obj -= 1i64 }
+            else if c == 91u8 { depth_arr += 1i64 }
+            else if c == 93u8 { depth_arr -= 1i64 }
+            if depth_obj == 0i64 && depth_arr == 0i64 && c == 44u8 { break }
+            i += 1u64
+        }
+        let value = raw[val_start..i].trim().clone()
+        if !key.is_empty() && !value.is_empty() { out.push((key, value)) }
+    }
+    out
+}
+
+
+test "json_object_entries keeps nested values" {
+    let raw = "\"a\":1,\"b\":{\"x\":2},\"c\":[1,2],\"d\":\"hi\""
+    let entries = json_object_entries(raw)
+    assert entries.len() == 4u64
+    assert entries[0u64].0 == "a"
+    assert entries[0u64].1 == "1"
+    assert entries[1u64].0 == "b"
+    assert entries[1u64].1 == "{\"x\":2}"
+    assert entries[2u64].0 == "c"
+    assert entries[2u64].1 == "[1,2]"
+    assert entries[3u64].0 == "d"
+    assert entries[3u64].1 == "\"hi\""
+}

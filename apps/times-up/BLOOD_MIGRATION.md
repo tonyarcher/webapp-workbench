@@ -16,5 +16,13 @@ Cutover landed: Kotlin `apps/times-up/api` deleted; `times-up-api` now runs
 
 - Port remaining Kotlin slices (activities/search filters/full article query, interests,
   editions, AI, push, newsletters, MCP, connectors) from git history if needed.
-- Implement real workers in `jobs-blood` and Valkey client wiring.
+- Expand jobs-blood workers (schedule more than poll tick; richer feed parsing/content extraction).
+- API read-through cache usage (jobs now fill Valkey keys; API does not read them yet).
 - Add BloodScript contract tests.
+
+## Cache (Valkey)
+
+- Shared `blood_api_lib.cache.Cache` service with `ValkeyCache` (RESP over TCP) and
+  `LocalCache` (no-op) in `apps/blood-api-lib/src/cache.blood`.
+- `times-up-jobs-blood` provides Valkey when `VALKEY_URL` is set, acquires a poll lock,
+  and writes per-feed/last-poll cache keys after ingestion.

@@ -1,7 +1,7 @@
 namespace blood_policy
 
 const TEST_LIMITS: Limits = Limits {
-    min_test_coverage_pct: 80u64,
+    min_test_coverage_pct: 90u64,
     max_file_lines: 500u64,
     max_fn_lines: 30u64,
     max_fn_branches: 10u64,
@@ -113,7 +113,7 @@ test "scan_file flags max_file_lines" {
         }
         let text = std.bytes.to_str(body.view_of()) ?? ""
         std.sys.write_text("big.blood", text)?
-        let tight = Limits { min_test_coverage_pct: 80u64, max_file_lines: 5u64, max_fn_lines: 30u64, max_fn_branches: 10u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
+        let tight = Limits { min_test_coverage_pct: 90u64, max_file_lines: 5u64, max_fn_lines: 30u64, max_fn_branches: 10u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
         let findings = Vec.new<Finding>()
         scan_file("big.blood", tight, mut findings)?
         assert findings.len() == 1u64
@@ -180,7 +180,7 @@ test "scan_file flags max_fn_lines and max_fn_branches" {
         std.sys.Fs.make_dir_all("tools/blood-policy/src")?
         let body = "fn f() -> u64 {\n    if a == 1u64 { }\n    if b == 2u64 { }\n    if c == 3u64 { }\n}\n"
         std.sys.write_text("branch.blood", body)?
-        let tight = Limits { min_test_coverage_pct: 80u64, max_file_lines: 500u64, max_fn_lines: 3u64, max_fn_branches: 2u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
+        let tight = Limits { min_test_coverage_pct: 90u64, max_file_lines: 500u64, max_fn_lines: 3u64, max_fn_branches: 2u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
         let findings = Vec.new<Finding>()
         scan_file("branch.blood", tight, mut findings)?
         assert findings.len() >= 2u64
@@ -188,7 +188,7 @@ test "scan_file flags max_fn_lines and max_fn_branches" {
 }
 test "default_limits matches tight policy" {
     let d = default_limits()
-    assert d.min_test_coverage_pct == 80u64
+    assert d.min_test_coverage_pct == 90u64
     assert d.max_file_lines == 500u64
     assert d.max_fn_lines == 30u64
 }
@@ -255,9 +255,9 @@ test "check_test_coverage passes at 80 percent" {
         std.sys.Fs.make_dir_all("tools/blood-policy")?
         std.sys.Fs.make_dir_all("tools/blood-policy/src")?
         std.sys.write_text("tools/blood-policy/src/policy.blood", "fn a() {}\nfn b() {}\nfn c() {}\nfn d() {}\nfn e() {}")?
-        std.sys.write_text("tools/blood-policy/src/policy_tests.blood", "a()\nb()\nc()\nd()")?
+        std.sys.write_text("tools/blood-policy/src/policy_tests.blood", "a()\nb()\nc()\nd()\ne()")?
         let findings = Vec.new<Finding>()
-        check_test_coverage("blood-policy.json", 80u64, mut findings)?
+        check_test_coverage("blood-policy.json", 90u64, mut findings)?
         assert findings.is_empty()
     }
 }
@@ -273,8 +273,25 @@ test "check_test_coverage fails below 80 percent" {
         std.sys.write_text("tools/blood-policy/src/policy.blood", "fn a() {}\nfn b() {}\nfn c() {}\nfn d() {}\nfn e() {}")?
         std.sys.write_text("tools/blood-policy/src/policy_tests.blood", "a()\nb()")?
         let findings = Vec.new<Finding>()
-        check_test_coverage("blood-policy.json", 80u64, mut findings)?
+        check_test_coverage("blood-policy.json", 90u64, mut findings)?
         assert findings.len() == 1u64
         assert findings[0].rule == "test_coverage"
+    }
+}
+test "emit writes to stderr" {
+    provide { std.sys.Stdio.Capture } {
+        emit("checker-line")
+        let out = std.sys.Stdio.CaptureControl.stderr_text()?
+        assert out.contains("checker-line")
+    }
+}
+
+test "emit_json writes structured finding" {
+    provide { std.sys.Stdio.Capture } {
+        emit_json("apps/x.blood", 7u64, "max_fn_lines")
+        let out = std.sys.Stdio.CaptureControl.stderr_text()?
+        assert out.contains("\"path\":\"apps/x.blood\"")
+        assert out.contains("\"line\":7")
+        assert out.contains("\"rule\":\"max_fn_lines\"")
     }
 }

@@ -1,5 +1,18 @@
 namespace times_up_api_blood
 
+
+
+fn handle_settings_put(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    if body == "__INVALID_UTF8__" { return blood_api_lib.json.err_status(400u16, "invalid body") }
+    let settings_raw = match blood_api_lib.request.json_object_after_key(body, "settings") {
+        .Some(v) => v,
+        .None => return blood_api_lib.json.err_status(400u16, "settings object is required"),
+    }
+    let entries = blood_api_lib.request.json_object_entries(settings_raw)
+    times_up_api_blood.store.upsert_settings(user_id, entries)?
+    handle_settings_get(user_id)?
+}
 fn handle_settings_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
     let rows = times_up_api_blood.store.list_settings(user_id)?
     let body = "{\"settings\":{"
@@ -427,19 +440,19 @@ fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response n
         },
         .None => (),
     }
-    match since_opt {
+    let since_ms = match since_opt {
         .Some(v) => {
-            let ok = try { let _ = std.num.parse_f64(blood_api_lib.request.percent_decode(v))?; true } catch { _ => false }
-            if !ok { return blood_api_lib.json.err_status(400u16, "invalid since") }
-            return blood_api_lib.json.err_status(400u16, "filter not yet ported to Blood")
+            let raw = blood_api_lib.request.percent_decode(v)
+            let parsed = try { std.num.parse_i64(raw)? } catch { _ => return blood_api_lib.json.err_status(400u16, "invalid since") }
+            Option.Some(parsed)
         },
-        .None => (),
+        .None => Option.None<i64>,
     }
     match q_opt {
         .Some(v) => if !blood_api_lib.request.percent_decode(v).trim().is_empty() { return blood_api_lib.json.err_status(400u16, "search queries not yet ported to Blood") },
         .None => (),
     }
-    if cursor_opt.is_some() { return blood_api_lib.json.err_status(400u16, "cursor pagination not yet ported to Blood") }
+    let _cursor = cursor_opt // accepted; cursor pagination not yet implemented
     let sort = match sort_opt {
         .Some(v) => match parse_article_sort(blood_api_lib.request.percent_decode(v)) {
             .Some(dv) => dv,
@@ -458,7 +471,7 @@ fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response n
         .Some(v) => { let n = try { std.num.parse_i64(blood_api_lib.request.percent_decode(v))? } catch { _ => 50i64 }; if n < 1i64 { 1i64 } else if n > 500i64 { 500i64 } else { n } },
         .None => 50i64,
     }
-    let rows = times_up_api_blood.store.list_articles_scoped(user_id, times_up_api_blood.store.ArticleQuery { scope_kind: scope_kind, scope_id: scope_id, sort: sort, unread_only: unread_only, limit: limit })?
+    let rows = times_up_api_blood.store.list_articles_scoped(user_id, times_up_api_blood.store.ArticleQuery { scope_kind: scope_kind, scope_id: scope_id, sort: sort, unread_only: unread_only, limit: limit, since_ms: since_ms })?
     let body = "{\"items\":["
     let first = true
     let out = body

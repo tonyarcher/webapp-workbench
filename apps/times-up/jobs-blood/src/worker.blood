@@ -8,7 +8,7 @@ fn http_get(url: str) -> Option<str> needs { http.Call, std.sys.Dns } {
     try { Option.Some(resp.text()?) } catch { _ => .None }
 }
 
-pub fn poll_once(service: str, min_level: str) -> i64 needs { sql.Db, http.Call, std.sys.Dns, std.sys.Clock, std.sys.Stdio } fails { sql.Error, std.sys.IoError } {
+fn poll_once_locked(service: str, min_level: str) -> i64 needs { sql.Db, http.Call, std.sys.Dns, std.sys.Clock, std.sys.Stdio, blood_api_lib.cache.Cache } fails { sql.Error, std.sys.IoError } {
     let feeds = times_up_jobs_blood.store.due_feeds(20i64)?
     let now = blood_api_lib.time.now_ms()
     let ok = 0i64
@@ -24,6 +24,10 @@ pub fn poll_once(service: str, min_level: str) -> i64 needs { sql.Db, http.Call,
                 }
                 times_up_jobs_blood.store.record_feed_fetch(feed.feed_id, Option.None<str>)?
                 let extra = ",\"feed\":\"${fid}\",\"inserted\":${inserted}"
+                let key_polled = "times-up:feed:${feed.feed_id}:last_polled_ms"
+                let key_inserted = "times-up:feed:${feed.feed_id}:last_inserted"
+                let _ = blood_api_lib.cache.Cache.set_value(key_polled, "${now}", 3600i64)
+                let _ = blood_api_lib.cache.Cache.set_value(key_inserted, "${inserted}", 3600i64)
                 let _ = blood_api_lib.log.emit_log(service, min_level, "info", "feed polled", extra)?
                 ok = ok + 1i64
             },
@@ -34,5 +38,22 @@ pub fn poll_once(service: str, min_level: str) -> i64 needs { sql.Db, http.Call,
             },
         }
     }
+    let _ = blood_api_lib.cache.Cache.set_value("times-up:jobs:last_poll_ms", "${now}", 3600i64)
+    let _ = blood_api_lib.cache.Cache.set_value("times-up:jobs:last_polled_count", "${ok}", 3600i64)
     ok
+}
+
+pub fn poll_once(service: str, min_level: str) -> i64 needs { sql.Db, http.Call, std.sys.Dns, std.sys.Clock, std.sys.Stdio, blood_api_lib.cache.Cache } fails { sql.Error, std.sys.IoError } {
+    let lock_key = "times-up:jobs:poll-lock"
+    if !blood_api_lib.cache.Cache.acquire_lock(lock_key, 300i64) {
+        let _ = blood_api_lib.log.emit_log(service, min_level, "info", "poll skipped lock", "")?
+        return 0i64
+    }
+    let result = try { poll_once_locked(service, min_level)? } catch { _ => {
+        blood_api_lib.cache.Cache.release_lock(lock_key)
+        let _ = blood_api_lib.log.emit_log(service, min_level, "error", "poll tick failed", "")?
+        return 0i64
+    } }
+    blood_api_lib.cache.Cache.release_lock(lock_key)
+    result
 }
