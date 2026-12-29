@@ -455,7 +455,10 @@ fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response n
     let (cursor_k, cursor_id) = match cursor_opt {
         .Some(v) => {
             let dv = blood_api_lib.request.percent_decode(v)
-            match decode_article_cursor(dv) { .Some((k, id)) => (Option.Some(k), Option.Some(id)), .None => (Option.None<f64>, Option.None<str>) }
+            match decode_article_cursor(dv) {
+                .Some((k, id)) => (Option.Some(k), Option.Some(id)),
+                .None => return blood_api_lib.json.err_status(400u16, "invalid cursor"),
+            }
         },
         .None => (Option.None<f64>, Option.None<str>),
     }
@@ -477,17 +480,30 @@ fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response n
         .Some(v) => { let n = try { std.num.parse_i64(blood_api_lib.request.percent_decode(v))? } catch { _ => 50i64 }; if n < 1i64 { 1i64 } else if n > 500i64 { 500i64 } else { n } },
         .None => 50i64,
     }
-    let rows = times_up_api_blood.store.list_articles_scoped(user_id, times_up_api_blood.store.ArticleQuery { scope_kind: scope_kind, scope_id: scope_id, sort: sort, unread_only: unread_only, limit: limit, since_ms: since_ms, cursor_k: cursor_k, cursor_id: cursor_id })?
-    let body = "{\"items\":["
+    let fetch_limit = limit + 1i64
+    let rows = times_up_api_blood.store.list_articles_scoped(user_id, times_up_api_blood.store.ArticleQuery { scope_kind: scope_kind, scope_id: scope_id, sort: sort.clone(), unread_only: unread_only, limit: fetch_limit, since_ms: since_ms, cursor_k: cursor_k, cursor_id: cursor_id })?
+    let has_more = rows.len() > limit.to_u64()
+    let page_len = if has_more { limit.to_u64() } else { rows.len() }
+    let out = "{\"items\":["
     let first = true
-    let out = body
-    for i in 0..rows.len() {
+    let i = 0u64
+    while i < page_len {
         let row = rows[i]
         let comma = if first { "" } else { "," }
         first = false
-        let item = article_json(row.clone())
-        out = "${out}${comma}${item}"
+        out.push(comma)
+        out.push(article_json(row.clone()))
+        i = i + 1u64
     }
-    let done = "${out}],\"nextCursor\":null}"
-    blood_api_lib.json.json_response(200u16, done)
+    if has_more && page_len > 0u64 {
+        let last = rows[page_len - 1u64]
+        let k = if sort == "hot" { last.hot } else { last.published_ms.to_f64() }
+        let enc = encode_article_cursor(k, last.id)
+        out.push("],\"nextCursor\":\"")
+        out.push(blood_api_lib.json.json_escape(enc))
+        out.push("\"}")
+    } else {
+        out.push("]}")
+    }
+    blood_api_lib.json.json_response(200u16, out)
 }
