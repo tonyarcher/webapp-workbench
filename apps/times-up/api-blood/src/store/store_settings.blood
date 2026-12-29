@@ -146,3 +146,27 @@ pub fn latest_edition(user_id: str) -> Option<EditionRow> needs { sql.Db } fails
     )?
     if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
 }
+
+
+pub fn mute_entity(user_id: str, entity_key: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO entity_mutes (user_id, entity_key, forgotten) VALUES ($1::uuid, $2, false) ON CONFLICT (user_id, entity_key) DO UPDATE SET forgotten = false",
+        [sql.text(user_id), sql.text(entity_key)],
+    )?
+}
+
+pub fn forget_entity(user_id: str, entity_key: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO entity_mutes (user_id, entity_key, forgotten) VALUES ($1::uuid, $2, true) ON CONFLICT (user_id, entity_key) DO UPDATE SET forgotten = true",
+        [sql.text(user_id), sql.text(entity_key)],
+    )?
+}
+
+pub fn unmute_entity(user_id: str, entity_key: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("DELETE FROM entity_mutes WHERE user_id = $1::uuid AND entity_key = $2", [sql.text(user_id), sql.text(entity_key)])?
+}
+
+pub fn is_entity_forgotten(user_id: str, entity_key: str) -> bool needs { sql.Db } fails { sql.Error } {
+    let n = sql.scalar_opt<i64>("SELECT 1 FROM entity_mutes WHERE user_id = $1::uuid AND entity_key = $2 AND forgotten = true", [sql.text(user_id), sql.text(entity_key)])?
+    n.is_some()
+}

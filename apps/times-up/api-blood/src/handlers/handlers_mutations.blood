@@ -1,6 +1,31 @@
 namespace times_up_api_blood
 
 
+
+
+fn handle_entity_mutation(user_id: str, path: str, method: http.Method) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
+    if path == "/entities" {
+        if method == .Get { return .Some(blood_api_lib.json.json_response(200u16, "{\"entities\":[]}")) }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
+    if path.starts_with("/entities/") {
+        let rest = path[10u64..path.len()].clone()
+        let key = if rest.ends_with("/mute") { rest[0u64..(rest.len() - 5u64)].clone() } else if rest.ends_with("/forget") { rest[0u64..(rest.len() - 7u64)].clone() } else { rest }
+        if key.is_empty() || key.contains("/") { return .None }
+        if method == .Get { return .Some(blood_api_lib.json.err_status(404u16, "entity not found")) }
+        if path.ends_with("/mute") {
+            if method == .Post { times_up_api_blood.store.mute_entity(user_id, key)?; let out = "{\"entityKey\":\""; out.push(blood_api_lib.json.json_escape(key)); out.push("\",\"muted\":true,\"forgotten\":false}"); return .Some(blood_api_lib.json.json_response(200u16, out)) }
+            if method == .Delete { times_up_api_blood.store.unmute_entity(user_id, key)?; return .Some(blood_api_lib.json.json_response(200u16, "{\"ok\":true}")) }
+        }
+        if path.ends_with("/forget") {
+            if method == .Post { times_up_api_blood.store.forget_entity(user_id, key)?; let out = "{\"entityKey\":\""; out.push(blood_api_lib.json.json_escape(key)); out.push("\",\"muted\":true,\"forgotten\":true}"); return .Some(blood_api_lib.json.json_response(200u16, out)) }
+        }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
+    .None
+}
 fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
     if path == "/folders/reorder" {
         if method == .Post { return .Some(handle_folders_reorder(user_id, req)?) }
@@ -111,6 +136,8 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
     }
     let stub = handle_missing_stubs(user_id, path, method)?
     if stub is .Some(_) { return stub }
+    let ent = handle_entity_mutation(user_id, path, method)?
+    if ent is .Some(_) { return ent }
     handle_highlights_mutation(user_id, path, method, req)?
 }
 
