@@ -40,6 +40,7 @@ pub const R_OPML_GET: u32 = 50u32
 pub const R_FEEDS_POST: u32 = 60u32
 pub const R_OPML_POST: u32 = 51u32
 pub const R_BOARDS_GET: u32 = 70u32
+pub const R_BUNDLES_GET: u32 = 76u32
 pub const R_BOARDS_POST: u32 = 71u32
 pub const R_ALERTS_GET: u32 = 72u32
 pub const R_SAVED_ARTICLES_GET: u32 = 73u32
@@ -79,6 +80,7 @@ fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Get, "/opml", R_OPML_GET)?
     b.add(.Post, "/opml", R_OPML_POST)?
     b.add(.Get, "/boards", R_BOARDS_GET)?
+    b.add(.Get, "/bundles", R_BUNDLES_GET)?
     b.add(.Get, "/notes", R_NOTES_GET)?
     b.add(.Get, "/editions", R_EDITIONS_LIST)?
     b.add(.Get, "/editions/latest", R_EDITIONS_LATEST)?
@@ -111,6 +113,7 @@ fn add_options_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Options, "/articles/read-all", 144u32)?
     b.add(.Options, "/articles/home", 145u32)?
     b.add(.Options, "/boards", 170u32)?
+    b.add(.Options, "/bundles", 176u32)?
     b.add(.Options, "/notes", 180u32)?
     b.add(.Options, "/opml", 150u32)?
     b.add(.Options, "/feeds", 160u32)?
@@ -183,6 +186,7 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_OPML_GET => handle_opml_get(user_id)?,
         R_OPML_POST => handle_opml_post(user_id, req)?,
         R_BOARDS_GET => handle_boards_get(user_id)?,
+        R_BUNDLES_GET => handle_bundles_list(),
         R_NOTES_GET => handle_notes_get(user_id)?,
         R_EDITIONS_LIST => handle_edition_list(user_id, 10i64)?,
         R_EDITIONS_LATEST => handle_edition_latest(user_id)?,

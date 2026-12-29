@@ -26,6 +26,28 @@ fn handle_entity_mutation(user_id: str, path: str, method: http.Method) -> Optio
     }
     .None
 }
+
+
+fn handle_bundle_mutation(path: str, method: http.Method, user_id: str, req: http.Request) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
+    if path.starts_with("/bundles/") && path.ends_with("/import") {
+        let rest = path[9u64..path.len()].clone()
+        let suffix = "/import"
+        if rest.len() <= suffix.len() { return .None }
+        let id = rest[0u64..(rest.len() - suffix.len())].clone()
+        if id.is_empty() || id.contains("/") { return .None }
+        if method == .Post { return .Some(handle_bundles_import(id, user_id, req)?) }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
+    if path.starts_with("/bundles/") {
+        let id = path[9u64..path.len()].clone()
+        if id.is_empty() || id.contains("/") { return .None }
+        if method == .Get { return .Some(handle_bundles_get(id)) }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
+    .None
+}
 fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
     if path == "/folders/reorder" {
         if method == .Post { return .Some(handle_folders_reorder(user_id, req)?) }

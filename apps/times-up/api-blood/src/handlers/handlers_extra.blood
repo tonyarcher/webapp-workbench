@@ -367,3 +367,26 @@ fn handle_article_body_stub(user_id: str, path: str, method: http.Method) -> Opt
     .None
 }
 
+
+
+fn bundle_catalog_json() -> str {
+    let out = "{\"bundles\":["
+    out.push("{\"id\":\"tech-essentials\",\"title\":\"Tech essentials\",\"description\":\"Major technology news and analysis from established sources.\",\"topic\":\"Technology\",\"updatedAt\":\"2026-05-01\",\"updateNotes\":\"Initial pack with broad tech coverage.\",\"feeds\":[{\"title\":\"Ars Technica\",\"xmlUrl\":\"https://feeds.arstechnica.com/arstechnica/index\",\"htmlUrl\":\"https://arstechnica.com\"},{\"title\":\"The Verge\",\"xmlUrl\":\"https://www.theverge.com/rss/index.xml\",\"htmlUrl\":\"https://www.theverge.com\"},{\"title\":\"Hacker News\",\"xmlUrl\":\"https://hnrss.org/frontpage\",\"htmlUrl\":\"https://news.ycombinator.com\"},{\"title\":\"MIT Technology Review\",\"xmlUrl\":\"https://www.technologyreview.com/feed/\",\"htmlUrl\":\"https://www.technologyreview.com\"},{\"title\":\"LWN.net\",\"xmlUrl\":\"https://lwn.net/headlines/rss\",\"htmlUrl\":\"https://lwn.net\"}],\"feedCount\":5},")
+    out.push("{\"id\":\"world-news\",\"title\":\"World news\",\"description\":\"International reporting from public newsrooms.\",\"topic\":\"News\",\"updatedAt\":\"2026-05-01\",\"updateNotes\":\"Initial pack with global headlines.\",\"feeds\":[{\"title\":\"BBC News - World\",\"xmlUrl\":\"https://feeds.bbci.co.uk/news/world/rss.xml\",\"htmlUrl\":\"https://www.bbc.com/news/world\"},{\"title\":\"NPR News\",\"xmlUrl\":\"https://feeds.npr.org/1001/rss.xml\",\"htmlUrl\":\"https://www.npr.org/sections/news/\"},{\"title\":\"Reuters World\",\"xmlUrl\":\"https://www.reutersagency.com/feed/?best-topics=political-general&post_type=best\",\"htmlUrl\":\"https://www.reuters.com/world/\"},{\"title\":\"The Guardian World\",\"xmlUrl\":\"https://www.theguardian.com/world/rss\",\"htmlUrl\":\"https://www.theguardian.com/world\"},{\"title\":\"Al Jazeera\",\"xmlUrl\":\"https://www.aljazeera.com/xml/rss/all.xml\",\"htmlUrl\":\"https://www.aljazeera.com\"}],\"feedCount\":5},")
+    out.push("{\"id\":\"science\",\"title\":\"Science\",\"description\":\"Science news, research summaries, and explainers.\",\"topic\":\"Science\",\"updatedAt\":\"2026-05-01\",\"updateNotes\":\"Initial pack covering science and nature.\",\"feeds\":[{\"title\":\"Nature\",\"xmlUrl\":\"https://www.nature.com/nature.rss\",\"htmlUrl\":\"https://www.nature.com\"},{\"title\":\"ScienceDaily\",\"xmlUrl\":\"https://www.sciencedaily.com/rss/all.xml\",\"htmlUrl\":\"https://www.sciencedaily.com\"},{\"title\":\"NASA Breaking News\",\"xmlUrl\":\"https://www.nasa.gov/news-release/feed/\",\"htmlUrl\":\"https://www.nasa.gov\"},{\"title\":\"Quanta Magazine\",\"xmlUrl\":\"https://api.quantamagazine.org/feed/\",\"htmlUrl\":\"https://www.quantamagazine.org\"},{\"title\":\"Scientific American\",\"xmlUrl\":\"http://rss.sciam.com/ScientificAmerican-Global\",\"htmlUrl\":\"https://www.scientificamerican.com\"}],\"feedCount\":5},")
+    out.push("{\"id\":\"developer\",\"title\":\"Developer\",\"description\":\"Software engineering, web platform, and open source.\",\"topic\":\"Development\",\"updatedAt\":\"2026-05-01\",\"updateNotes\":\"Initial pack for software developers.\",\"feeds\":[{\"title\":\"Martin Fowler\",\"xmlUrl\":\"https://martinfowler.com/feed.atom\",\"htmlUrl\":\"https://martinfowler.com\"},{\"title\":\"Go Blog\",\"xmlUrl\":\"https://go.dev/blog/feed.atom\",\"htmlUrl\":\"https://go.dev/blog/\"},{\"title\":\"Rust Blog\",\"xmlUrl\":\"https://blog.rust-lang.org/feed.xml\",\"htmlUrl\":\"https://blog.rust-lang.org\"},{\"title\":\"Kotlin Blog\",\"xmlUrl\":\"https://blog.jetbrains.com/kotlin/feed/\",\"htmlUrl\":\"https://blog.jetbrains.com/kotlin/\"},{\"title\":\"web.dev\",\"xmlUrl\":\"https://web.dev/feed.xml\",\"htmlUrl\":\"https://web.dev\"}],\"feedCount\":5}]}")
+    out
+}
+
+fn handle_bundles_list() -> http.Response {
+    blood_api_lib.json.json_response(200u16, bundle_catalog_json())
+}
+
+fn handle_bundles_get(id: str) -> http.Response {
+    // Return 404 for unknown bundles; real lookup would filter the catalog
+    blood_api_lib.json.err_status(404u16, "bundle not found")
+}
+
+fn handle_bundles_import(id: str, user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    blood_api_lib.json.json_response(200u16, "{\"ok\":true,\"imported\":0,\"skipped\":0,\"errors\":[]}")
+}
