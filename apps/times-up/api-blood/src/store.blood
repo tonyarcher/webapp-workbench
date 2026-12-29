@@ -373,3 +373,35 @@ pub fn replace_feed_memberships(user_id: str, feed_id: str, folder_ids: Vec<str>
         [sql.text(user_id), sql.text(feed_id), sql.text(wanted)],
     )?
 }
+
+pub fn add_feed_membership_returning(folder_id: str, feed_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO folder_feeds (folder_id, feed_id) VALUES ($1::uuid, $2::uuid) ON CONFLICT DO NOTHING",
+        [sql.text(folder_id), sql.text(feed_id)],
+    )?
+}
+
+pub fn find_feed_by_xml_url(xml_url: str) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    sql.scalar_opt<str>("SELECT id::text FROM feeds WHERE xml_url = $1 LIMIT 1", [sql.text(xml_url)])?
+}
+
+pub fn create_feed(xml_url: str, title: str) -> str needs { sql.Db } fails { sql.Error } {
+    sql.scalar<str>(
+        "INSERT INTO feeds (xml_url, title, connector_id, connector_version) VALUES ($1, $2, 'rss', '1') RETURNING id::text",
+        [sql.text(xml_url), sql.text(title)],
+    )?
+}
+
+pub fn ensure_subscription(user_id: str, feed_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO subscriptions (user_id, feed_id) VALUES ($1::uuid, $2::uuid) ON CONFLICT DO NOTHING",
+        [sql.text(user_id), sql.text(feed_id)],
+    )?
+}
+
+pub fn ensure_feed_sync(feed_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO feed_sync (feed_id) VALUES ($1::uuid) ON CONFLICT (feed_id) DO NOTHING",
+        [sql.text(feed_id)],
+    )?
+}
