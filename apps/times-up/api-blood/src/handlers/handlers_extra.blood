@@ -492,3 +492,22 @@ fn handle_interests_feedback(user_id: str, req: http.Request) -> http.Response n
     if interest_key.is_empty() { return blood_api_lib.json.err_status(400u16, "interestKey is required") }
     blood_api_lib.json.json_response(200u16, "{\"newWeight\":1.0}")
 }
+
+
+fn handle_article_cluster(article_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    if !blood_api_lib.jwt.is_uuid(article_id) { return blood_api_lib.json.err_status(400u16, "invalid article id") }
+    let cluster = times_up_api_blood.store.find_cluster_for_article(article_id)?
+    match cluster {
+        .Some(c) => {
+            let id = blood_api_lib.json.json_escape(c.id)
+            let label = blood_api_lib.json.json_escape(c.label)
+            let out = "{\"id\":\""; out.push(id); out.push("\",\"label\":\""); out.push(label)
+            out.push("\",\"memberCount\":"); out.push(std.text.show(c.member_count))
+            out.push(",\"growthRate\":"); out.push(std.text.show(c.growth_rate))
+            out.push(",\"firstSeen\":"); out.push(std.text.show(c.first_seen_ms))
+            out.push(",\"lastSeen\":"); out.push(std.text.show(c.last_seen_ms)); out.push("}")
+            blood_api_lib.json.json_response(200u16, out)
+        },
+        .None => blood_api_lib.json.err_status(404u16, "not found"),
+    }
+}

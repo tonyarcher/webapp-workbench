@@ -356,3 +356,22 @@ pub fn search_articles(user_id: str, q: str, limit: i64) -> Vec<ArticleRow> need
         [sql.text(user_id), sql.text(q), sql.int(limit)],
     )?
 }
+
+
+@derive(sql.Row, Eq, Show)
+pub struct ArticleClusterRow {
+    pub id: str
+    pub label: str
+    pub member_count: i32
+    pub growth_rate: f64
+    pub first_seen_ms: i64
+    pub last_seen_ms: i64
+}
+
+pub fn find_cluster_for_article(article_id: str) -> Option<ArticleClusterRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<ArticleClusterRow>(
+        "SELECT tc.id::text AS id, tc.label, tc.member_count, tc.growth_rate, (EXTRACT(EPOCH FROM tc.first_seen) * 1000)::bigint AS first_seen_ms, (EXTRACT(EPOCH FROM tc.last_seen) * 1000)::bigint AS last_seen_ms FROM topic_clusters tc JOIN topic_cluster_members m ON m.cluster_id = tc.id WHERE m.article_id = $1 LIMIT 1",
+        [sql.text(article_id)],
+    )?
+    if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
