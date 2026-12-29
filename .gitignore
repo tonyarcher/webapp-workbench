@@ -80,4 +80,5 @@ deploy/hello/apps.json
 
 # Blood API build outputs
 apps/*/api-blood/build/
+apps/*/jobs-blood/build/
 apps/https-proxy/build/
