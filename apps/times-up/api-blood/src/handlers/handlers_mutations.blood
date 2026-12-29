@@ -161,6 +161,17 @@ fn handle_saved_search_mutation(user_id: str, path: str, method: http.Method, re
     }
     .None
 }
+
+fn handle_cluster_mutation(path: str, method: http.Method) -> Option<http.Response> {
+    if !path.starts_with("/clusters/") { return .None }
+    if method == .Options { return .Some(http.Response.status(204u16)) }
+    if method != .Get { return .Some(blood_api_lib.json.err_status(405u16, "method not allowed")) }
+    if path.ends_with("/members") { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
+    if path.ends_with("/storyline") { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
+    if path.ends_with("/primer") { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
+    if path.ends_with("/spectrum") { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
+    .None
+}
 fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
     if path == "/folders/reorder" {
         if method == .Post { return .Some(handle_folders_reorder(user_id, req)?) }
@@ -184,6 +195,16 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if id.contains("/") { return .None }
         if !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid feed id")) }
         if method == .Put { return .Some(handle_feed_set_folders(user_id, id, req)?) }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
+    if path.starts_with("/articles/") && path.ends_with("/provenance") {
+        let rest = path[10u64..path.len()].clone()
+        let suffix = "/provenance"
+        if rest.len() <= suffix.len() { return .None }
+        let id = rest[0u64..(rest.len() - suffix.len())].clone()
+        if id.is_empty() || id.contains("/") || !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
+        if method == .Get { let out = "{\"articleId\":\""; out.push(blood_api_lib.json.json_escape(id)); out.push("\",\"sources\":[]}"); return .Some(blood_api_lib.json.json_response(200u16, out)) }
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
@@ -236,6 +257,8 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
     if entries is .Some(_) { return entries }
     let saved_search = handle_saved_search_mutation(user_id, path, method, req)?
     if saved_search is .Some(_) { return saved_search }
+    let cluster = handle_cluster_mutation(path, method)
+    if cluster is .Some(_) { return cluster }
     handle_highlights_mutation(user_id, path, method, req)?
 }
 
