@@ -1,0 +1,177 @@
+namespace blood_policy
+
+const TEST_LIMITS: Limits = Limits {
+    max_file_lines: 500u64,
+    max_fn_lines: 30u64,
+    max_fn_branches: 10u64,
+    max_fn_args: 5u64,
+    max_files_per_dir: 10u64,
+}
+
+fn sample_file() -> str {
+    "fn alpha(a: str, b: str) -> str {\n" +
+    "    let x = a\n" +
+    "    if x.is_empty() { return b }\n" +
+    "    x\n" +
+    "}\n"
+}
+
+test "parse_limit reads config values" {
+    let cfg = "{\"max_file_lines\": 500, \"max_fn_lines\": 30, \"max_fn_branches\": 10, \"max_fn_args\": 5, \"max_files_per_dir\": 10}"
+    assert parse_limit(cfg, "max_file_lines", 1u64) == 500u64
+    assert parse_limit(cfg, "max_fn_lines", 1u64) == 30u64
+    assert parse_limit(cfg, "max_fn_branches", 1u64) == 10u64
+    assert parse_limit(cfg, "max_fn_args", 1u64) == 5u64
+    assert parse_limit(cfg, "max_files_per_dir", 1u64) == 10u64
+}
+
+test "parse_limit falls back on missing key" {
+    assert parse_limit("{}", "max_file_lines", 500u64) == 500u64
+    assert parse_limit("not json", "max_fn_lines", 30u64) == 30u64
+}
+
+test "split_code strips comments" {
+    let a = split_code("let x = 1 // comment")
+    assert a == "let x = 1"
+    let b = split_code("  fn f() {  ")
+    assert b == "fn f() {"
+}
+
+test "count_commas counts up to 7" {
+    assert count_commas("") == 0u64
+    assert count_commas("a: str") == 0u64
+    assert count_commas("a: str, b: str") == 1u64
+    assert count_commas("a,b,c,d,e,f") == 5u64
+}
+
+test "count_branches counts branch keywords" {
+    assert count_branches("if x { y }") == 1u64
+    assert count_branches("let x = 1") == 0u64
+    assert count_branches("if x { y }") == 1u64
+}
+
+test "fn_args counts arguments" {
+    assert fn_args("fn f() -> str {") == 0u64
+    assert fn_args("fn f(a: str, b: i64, c: str) -> str {") == 3u64
+    assert fn_args("fn f") == 0u64
+}
+
+test "contains_str finds entries" {
+    let xs = Vec.new<str>()
+    xs.push("alpha")
+    xs.push("beta")
+    assert contains_str(xs, "alpha")
+    assert contains_str(xs, "beta")
+    assert !contains_str(xs, "gamma")
+}
+
+test "is_ignored_path skips generated dirs" {
+    assert is_ignored_path("apps/x/build/a.blood")
+    assert is_ignored_path("apps/x/node_modules/a.blood")
+    assert is_ignored_path("apps/x/dist/a.blood")
+    assert !is_ignored_path("apps/x/src/a.blood")
+}
+
+test "check_all_dirs enforces max_files_per_dir" {
+    let files = Vec.new<str>()
+    files.push("apps/x/src/a.blood")
+    files.push("apps/x/src/b.blood")
+    let findings = Vec.new<Finding>()
+    check_all_dirs("apps", 1u64, files, mut findings)
+    assert findings.len() == 1u64
+    assert findings[0].rule == "max_files_per_dir"
+    let ok = Vec.new<Finding>()
+    check_all_dirs("apps", 10u64, files, mut ok)
+    assert ok.is_empty()
+}
+
+test "default_limits matches tight policy" {
+    let d = default_limits()
+    assert d.max_file_lines == 500u64
+    assert d.max_fn_lines == 30u64
+    assert d.max_fn_branches == 10u64
+    assert d.max_fn_args == 5u64
+    assert d.max_files_per_dir == 10u64
+}
+test "load_limits reads config from MemFs" {
+    provide { std.sys.MemFs } {
+        let fs = std.r#test.MemFs.new()
+        std.sys.write_text("blood-policy.json", "{\"max_file_lines\": 500, \"max_fn_lines\": 30, \"max_fn_branches\": 10, \"max_fn_args\": 5, \"max_files_per_dir\": 10}")?
+        let l = load_limits("blood-policy.json")?
+        assert l.max_file_lines == 500u64
+        assert l.max_fn_lines == 30u64
+        assert l.max_fn_branches == 10u64
+        assert l.max_fn_args == 5u64
+        assert l.max_files_per_dir == 10u64
+    }
+}
+
+test "scan_file flags max_file_lines" {
+    provide { std.sys.MemFs } {
+        let fs = std.r#test.MemFs.new()
+        let body = std.bytes.Bytes.new()
+        let i = 0u64
+        while i < 10u64 {
+            body.push_str("let x = 1\n")
+            i = i + 1u64
+        }
+        let text = std.bytes.to_str(body.view_of()) ?? ""
+        std.sys.write_text("big.blood", text)?
+        let tight = Limits { max_file_lines: 5u64, max_fn_lines: 30u64, max_fn_branches: 10u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
+        let findings = Vec.new<Finding>()
+        scan_file("big.blood", tight, mut findings)?
+        assert findings.len() == 1u64
+        assert findings[0].rule == "max_file_lines"
+    }
+}
+
+test "scan_file flags max_fn_args" {
+    provide { std.sys.MemFs } {
+        let fs = std.r#test.MemFs.new()
+        let body = "fn f(a: str, b: str, c: str, d: str, e: str, f: str) -> str {\n    a\n}\n"
+        std.sys.write_text("args.blood", body)?
+        let findings = Vec.new<Finding>()
+        scan_file("args.blood", TEST_LIMITS, mut findings)?
+        assert findings.len() == 1u64
+        assert findings[0].rule == "max_fn_args"
+    }
+}
+test "count_branches detects while and for" {
+    assert count_branches("while i < 10 {") == 1u64
+    assert count_branches("for x in y {") == 1u64
+    assert count_branches("match x {") == 1u64
+    assert count_branches("let x = 1") == 0u64
+}
+
+test "count_commas handles 1 to 6" {
+    assert count_commas("a: str") == 0u64
+    assert count_commas("a: str, b: str") == 1u64
+    assert count_commas("a,b,c,d,e,f") == 5u64
+}
+
+test "scan_file flags sql_interpolation let_mut and secret_log" {
+    provide { std.sys.MemFs } {
+        let fs = std.r#test.MemFs.new()
+        let b = std.bytes.Bytes.new()
+        b.push_str("let mut q = \"sql.exec(\\\"SELECT $")
+        b.push_byte(123u8)
+        b.push_str("x}\")\"\nstd.sys.Stdio.eprintln(\"client_secret\")\n")
+        let body = std.bytes.to_str(b.view_of()) ?? ""
+        std.sys.write_text("bad.blood", body)?
+        let findings = Vec.new<Finding>()
+        scan_file("bad.blood", TEST_LIMITS, mut findings)?
+        assert findings.len() == 3u64
+    }
+}
+
+test "scan_file flags max_fn_lines and max_fn_branches" {
+    provide { std.sys.MemFs } {
+        let fs = std.r#test.MemFs.new()
+        let body = "fn f() -> u64 {\n    if a == 1u64 { }\n    if b == 2u64 { }\n    if c == 3u64 { }\n}\n"
+        std.sys.write_text("branch.blood", body)?
+        let tight = Limits { max_file_lines: 500u64, max_fn_lines: 3u64, max_fn_branches: 2u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
+        let findings = Vec.new<Finding>()
+        scan_file("branch.blood", tight, mut findings)?
+        assert findings.len() >= 2u64
+    }
+}

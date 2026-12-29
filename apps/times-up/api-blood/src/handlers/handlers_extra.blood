@@ -1,0 +1,9 @@
+namespace times_up_api_blood
+
+fn handle_sync_post(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_feeds(user_id)?
+    for i in 0..rows.len() {
+        let _ = sql.exec("UPDATE feed_sync SET last_fetched_at = NULL, next_attempt_at = NULL WHERE feed_id = $1::uuid", [sql.text(rows[i].id)])?
+    }
+    blood_api_lib.json.json_response(200u16, "{\"queued\":${rows.len()}}")
+}

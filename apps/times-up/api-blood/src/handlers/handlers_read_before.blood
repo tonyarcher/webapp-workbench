@@ -1,0 +1,43 @@
+fn parse_feed_ids(body: str) -> std.Result<Vec<str>, http.Response> {
+    if !blood_api_lib.request.has_json_key(body, "feedIds") {
+        return .Err(blood_api_lib.json.err_status(400u16, "invalid feed id"))
+    }
+    let arr = blood_api_lib.request.json_array_after_key(body, "feedIds")
+    match arr {
+        .Some(v) => {
+            if v.trim().is_empty() { return .Ok(Vec.new<str>()) }
+            let ids = blood_api_lib.json.json_strings(v)
+            let i = 0u64
+            while i < ids.len() {
+                if !blood_api_lib.jwt.is_uuid(ids[i]) {
+                    return .Err(blood_api_lib.json.err_status(400u16, "invalid feed id"))
+                }
+                i = i + 1u64
+            }
+            .Ok(ids)
+        }
+        .None => .Err(blood_api_lib.json.err_status(400u16, "invalid feed id")),
+    }
+}
+namespace times_up_api_blood
+
+fn handle_articles_read_before_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    if body == "__INVALID_UTF8__" { return blood_api_lib.json.err_status(400u16, "invalid body") }
+    if body.contains("\\") { return blood_api_lib.json.err_status(400u16, "invalid body") }
+    let cutoff = match blood_api_lib.request.json_i64_after_key(body, "cutoff") { .Some(v) => v, .None => return blood_api_lib.json.err_status(400u16, "cutoff (epoch ms) is required") }
+    if body.contains("feedIds") {
+        let ids = match parse_feed_ids(body) { .Ok(v) => v, .Err(e) => return e }
+        let i = 0u64
+        while i < ids.len() {
+            if times_up_api_blood.store.is_subscribed(user_id, ids[i])? {
+                times_up_api_blood.store.mark_read_before_feed(user_id, ids[i], cutoff)?
+            }
+            i = i + 1u64
+        }
+        return blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+    }
+    if body.contains("feedId") || body.contains("feed") { return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+    times_up_api_blood.store.mark_read_before(user_id, cutoff)?
+    blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+}

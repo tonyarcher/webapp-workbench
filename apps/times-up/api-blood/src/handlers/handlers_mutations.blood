@@ -256,28 +256,6 @@ fn handle_articles_state_post(user_id: str, req: http.Request) -> http.Response 
 
 
 
-fn handle_articles_read_before_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
-    let body = body_string(req)
-    if body == "__INVALID_UTF8__" { return blood_api_lib.json.err_status(400u16, "invalid body") }
-    if body.contains("\\") { return blood_api_lib.json.err_status(400u16, "invalid body") }
-    let cutoff = match blood_api_lib.request.json_i64_after_key(body, "cutoff") { .Some(v) => v, .None => return blood_api_lib.json.err_status(400u16, "cutoff (epoch ms) is required") }
-    if body.contains("feedIds") {
-        if !blood_api_lib.request.has_json_key(body, "feedIds") { return blood_api_lib.json.err_status(400u16, "invalid feed id") }
-        let arr = blood_api_lib.request.json_array_after_key(body, "feedIds")
-        let ids = match arr { .Some(v) => if v.trim().is_empty() { Vec.new<str>() } else { blood_api_lib.json.json_strings(v) }, .None => return blood_api_lib.json.err_status(400u16, "invalid feed id") }
-        for i in 0..ids.len() { if !blood_api_lib.jwt.is_uuid(ids[i]) { return blood_api_lib.json.err_status(400u16, "invalid feed id") } }
-        for i in 0..ids.len() {
-            if times_up_api_blood.store.is_subscribed(user_id, ids[i])? {
-                times_up_api_blood.store.mark_read_before_feed(user_id, ids[i], cutoff)?
-            }
-        }
-        return blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
-    }
-    if body.contains("feedId") || body.contains("feed") { return blood_api_lib.json.err_status(400u16, "invalid feed id") }
-    times_up_api_blood.store.mark_read_before(user_id, cutoff)?
-    blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
-}
-
 fn handle_articles_read_all_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
     let body = body_string(req)
     if body == "__INVALID_UTF8__" { return blood_api_lib.json.err_status(400u16, "invalid body") }
@@ -518,32 +496,4 @@ fn handle_saved_articles_post(user_id: str, req: http.Request) -> http.Response 
             }
         },
     }
-}
-
-fn handle_alerts_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
-    let rows = times_up_api_blood.store.list_alert_saved_searches(user_id)?
-    let out = "{\"alerts\":["
-    let body = out
-    let first = true
-    let result = body
-    for i in 0..rows.len() {
-        let row = rows[i]
-        let comma = if first { "" } else { "," }
-        first = false
-        let id = blood_api_lib.json.json_escape(row.id)
-        let title = blood_api_lib.json.json_escape(row.title)
-        let query = blood_api_lib.json.json_escape(row.query)
-        let push = if row.alert_push { "true" } else { "false" }
-        result = "${result}${comma}{\"id\":\"${id}\",\"title\":\"${title}\",\"query\":\"${query}\",\"alertPush\":${push},\"hits\":[]}"
-    }
-    let done = "${result}]}"
-    blood_api_lib.json.json_response(200u16, done)
-}
-
-fn handle_sync_post(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
-    let rows = times_up_api_blood.store.list_feeds(user_id)?
-    for i in 0..rows.len() {
-        let _ = sql.exec("UPDATE feed_sync SET last_fetched_at = NULL, next_attempt_at = NULL WHERE feed_id = $1::uuid", [sql.text(rows[i].id)])?
-    }
-    blood_api_lib.json.json_response(200u16, "{\"queued\":${rows.len()}}")
 }
