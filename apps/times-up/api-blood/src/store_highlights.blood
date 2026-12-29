@@ -45,3 +45,26 @@ pub fn update_highlight(user_id: str, highlight_id: str, color: Option<str>, not
 pub fn delete_highlight(user_id: str, highlight_id: str) -> () needs { sql.Db } fails { sql.Error } {
     let _ = sql.exec("DELETE FROM article_highlights WHERE id = $1::uuid AND user_id = $2::uuid", [sql.text(highlight_id), sql.text(user_id)])?
 }
+
+@derive(sql.Row, Eq, Show)
+pub struct HighlightNoteRow {
+    pub id: str
+    pub article_id: str
+    pub quote: str
+    pub prefix: Option<str>
+    pub suffix: Option<str>
+    pub color: str
+    pub note: Option<str>
+    pub created_at_ms: i64
+    pub article_title: str
+    pub feed_id: str
+    pub feed_title: Option<str>
+    pub published_at_ms: i64
+}
+
+pub fn notes_for_user(user_id: str) -> Vec<HighlightNoteRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<HighlightNoteRow>(
+        "SELECT h.id::text AS id, h.article_id, h.quote, h.prefix, h.suffix, h.color, h.note, (EXTRACT(EPOCH FROM h.created_at) * 1000)::bigint AS created_at_ms, a.title AS article_title, a.feed_id::text AS feed_id, f.title AS feed_title, (EXTRACT(EPOCH FROM a.published_at) * 1000)::bigint AS published_at_ms FROM article_highlights h JOIN articles a ON a.id = h.article_id LEFT JOIN feeds f ON f.id = a.feed_id WHERE h.user_id = $1::uuid ORDER BY h.created_at DESC",
+        [sql.text(user_id)],
+    )?
+}

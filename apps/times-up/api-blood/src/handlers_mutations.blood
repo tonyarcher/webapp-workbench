@@ -705,7 +705,31 @@ fn valid_highlight_color(color: str) -> bool {
 
 fn handle_highlights_mutation(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
     if path == "/highlights" && method == .Get {
-        return .Some(blood_api_lib.json.json_response(200u16, "[]"))
+        let rows = times_up_api_blood.store.notes_for_user(user_id)?
+        let out = "["
+        let body = out
+        let first = true
+        let result = body
+        for i in 0..rows.len() {
+            let row = rows[i]
+            let comma = if first { "" } else { "," }
+            first = false
+            let id = blood_api_lib.json.json_escape(row.id)
+            let article_id = blood_api_lib.json.json_escape(row.article_id)
+            let quote = blood_api_lib.json.json_escape(row.quote)
+            let prefix = json_opt_str(row.prefix)
+            let suffix = json_opt_str(row.suffix)
+            let color = blood_api_lib.json.json_escape(row.color)
+            let note = json_opt_str(row.note)
+            let created = row.created_at_ms
+            let article_title = blood_api_lib.json.json_escape(row.article_title)
+            let feed_id = blood_api_lib.json.json_escape(row.feed_id)
+            let feed_title = json_opt_str(row.feed_title)
+            let published = row.published_at_ms
+            result = "${result}${comma}{\"id\":\"${id}\",\"articleId\":\"${article_id}\",\"quote\":\"${quote}\",\"prefix\":${prefix},\"suffix\":${suffix},\"color\":\"${color}\",\"note\":${note},\"createdAt\":${created},\"articleTitle\":\"${article_title}\",\"feedId\":\"${feed_id}\",\"feedTitle\":${feed_title},\"publishedAt\":${published}}"
+        }
+        let done = "${result}]"
+        return .Some(blood_api_lib.json.json_response(200u16, done))
     }
     if path.starts_with("/articles/") && path.ends_with("/highlights") {
         let rest = path[10u64..(path.len() - 11u64)].clone()
