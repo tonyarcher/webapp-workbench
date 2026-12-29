@@ -222,14 +222,10 @@ fn handle_token(settings: core.Settings, mut req: http.Request, now: i64) -> htt
     }
     if grant == "refresh_token" {
         let raw = query_param(form, "refresh_token")
-        let secret = query_param(form, "client_secret")
-        if client_id.is_empty() && !confidential_client(settings, "") {
-            return blood_api_lib.json.json_response(400u16, "{\"error\":\"invalid_client\"}")
-        }
-        if confidential_client(settings, client_id) && !client_secret_ok(settings, client_id, secret) {
-            return blood_api_lib.json.json_response(400u16, "{\"error\":\"invalid_client\"}")
-        }
-        let tok = match store.take_refresh(blood_api_lib.security.sha256_hex(raw), client_id, now)? {
+        // The refresh token is a single-use capability; client_id comes from the
+        // stored row (matching the former Kotlin rotateRefresh), so public PKCE
+        // clients need not resend it on rotation.
+        let tok = match store.take_refresh(blood_api_lib.security.sha256_hex(raw), now)? {
             .Ok(row) => row,
             .Reused { family_id } => {
                 let _ = store.revoke_family(family_id)?

@@ -118,10 +118,10 @@ pub enum RefreshOutcome {
     Invalid
 }
 
-pub fn take_refresh(token_hash: str, client_id: str, now_secs: i64) -> RefreshOutcome needs { sql.Db } fails { sql.Error } {
+pub fn take_refresh(token_hash: str, now_secs: i64) -> RefreshOutcome needs { sql.Db } fails { sql.Error } {
     let fresh = sql.query_opt<RefreshRow>(
-        "UPDATE oauth_refresh_tokens SET revoked = true WHERE token_hash = $1 AND client_id = $2 AND expires_at > to_timestamp($3) AND revoked = false RETURNING family_id::text, user_id::text, client_id",
-        [sql.text(token_hash), sql.text(client_id), sql.int(now_secs)],
+        "UPDATE oauth_refresh_tokens SET revoked = true WHERE token_hash = $1 AND expires_at > to_timestamp($2) AND revoked = false RETURNING family_id::text, user_id::text, client_id",
+        [sql.text(token_hash), sql.int(now_secs)],
     )?
     if fresh is .Some(row) { return .Ok(row) }
     let reused = sql.scalar_opt<str>("SELECT family_id::text FROM oauth_refresh_tokens WHERE token_hash = $1 AND revoked = true", [sql.text(token_hash)])?
