@@ -187,6 +187,16 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
+    if path.starts_with("/articles/") && path.ends_with("/image") {
+        let rest = path[10u64..path.len()].clone()
+        let suffix = "/image"
+        if rest.len() <= suffix.len() { return .None }
+        let id = rest[0u64..(rest.len() - suffix.len())].clone()
+        if id.is_empty() || id.contains("/") || !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
+        if method == .Post { return .Some(blood_api_lib.json.json_response(200u16, "{\"ok\":true}")) }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
     if path.starts_with("/articles/") && path.ends_with("/excerpt") {
         let rest = path[10u64..path.len()].clone()
         let suffix = "/excerpt"
