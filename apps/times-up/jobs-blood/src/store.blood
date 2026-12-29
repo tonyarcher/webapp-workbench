@@ -1,0 +1,42 @@
+// Parameterized Postgres queries for the jobs runner.
+namespace times_up_jobs_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct DueFeedRow {
+    pub feed_id: str
+    pub xml_url: str
+    pub title: str
+    pub source_kind: str
+}
+
+pub fn due_feeds(limit: i64) -> Vec<DueFeedRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<DueFeedRow>(
+        "SELECT f.id::text AS feed_id, f.xml_url, f.title, COALESCE(f.source_kind, 'rss') AS source_kind FROM feeds f JOIN feed_sync fs ON fs.feed_id = f.id WHERE COALESCE(f.source_kind, 'rss') IN ('rss', 'scrape', 'browser') AND ((fs.next_attempt_at IS NOT NULL AND fs.next_attempt_at <= now()) OR (fs.next_attempt_at IS NULL AND (fs.last_fetched_at IS NULL OR fs.last_fetched_at < now() - interval '15 minutes'))) AND COALESCE(fs.paused, false) = false ORDER BY fs.last_fetched_at ASC NULLS FIRST LIMIT $1",
+        [sql.int(limit)],
+    )?
+}
+
+pub fn record_feed_fetch(feed_id: str, last_error: Option<str>) -> () needs { sql.Db } fails { sql.Error } {
+    let backoff = match last_error { .Some(_) => "next_attempt_at = now() + interval '5 minutes', consecutive_failures = consecutive_failures + 1", .None => "next_attempt_at = NULL, consecutive_failures = 0" }
+    let q = "UPDATE feed_sync SET last_fetched_at = now(), last_error = $2, ${backoff} WHERE feed_id = $1::uuid"
+    let _ = sql.exec(q, [sql.text(feed_id), blood_api_lib.json.opt_text(last_error)])?
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct ParsedItem {
+    pub guid: str
+    pub title: str
+    pub link: Option<str>
+    pub author: Option<str>
+    pub summary: Option<str>
+    pub published_ms: i64
+}
+
+pub fn insert_article(feed_id: str, item: ParsedItem) -> bool needs { sql.Db } fails { sql.Error } {
+    let id = blood_api_lib.security.sha256_hex("${feed_id}:${item.guid}")
+    let n = sql.exec(
+        "INSERT INTO articles (id, feed_id, guid, title, link, author, summary, published_at) VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, to_timestamp($8::double precision / 1000.0)) ON CONFLICT (id) DO NOTHING",
+        [sql.text(id), sql.text(feed_id), sql.text(item.guid), sql.text(item.title), blood_api_lib.json.opt_text(item.link), blood_api_lib.json.opt_text(item.author), blood_api_lib.json.opt_text(item.summary), sql.int(item.published_ms)],
+    )?
+    n > 0i64
+}

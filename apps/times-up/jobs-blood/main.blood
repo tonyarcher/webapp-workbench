@@ -8,18 +8,45 @@ layer IdleApp: http.App needs { std.sys.Clock, std.sys.Stdio } {
     }
 }
 
-pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, pg.Error, std.Malformed } {
+pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Error, pg.Error, std.Malformed } {
     provide { std.sys.Host } {
         let settings = settings_from_env()
         let signals = std.sys.Signals.open([.Int, .Term])?
         defer signals.close() ?? ()
         let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "info", "ready", "")?
-        if !settings.enabled {
-            let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "info", "jobs disabled", "")?
+        if !settings.database_url.is_empty() {
+            let pg_cfg = pg.Config.from_url(settings.database_url)?
+            provide { sql.pg.Open(sql.pg.PoolConfig.from_pg(pg_cfg)) } {
+                if settings.enabled {
+                    let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "info", "poll worker started", "")?
+                    let interval_ns = settings.poll_interval_ms * 1_000_000u64
+                    let stop = false
+                    while !stop {
+                        match std.sys.Signals.wait(signals, Option.Some(interval_ns))? {
+                            .Some(_) => { stop = true; break },
+                            .None => (),
+                        }
+                        let polled = provide { http.DnsLookup, std.tasks.Tasks.Deterministic, http.Client.Live, http.Call.FromClient } {
+                            times_up_jobs_blood.worker.poll_once(settings.service, settings.log_level)?
+                        }
+                        let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "info", "poll tick complete", ",\"feeds\":${polled}")?
+                    }
+                    return
+                } else {
+                    let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "info", "jobs disabled", "")?
+                }
+                // Stay alive on SIGINT/SIGTERM so compose does not spin a restart loop.
+                provide { IdleApp } {
+                    let listener = http.listen_on(http.ANY_ADDR, 0u16)?
+                    defer std.sys.Net.close(move listener) ?? ()
+                    let result = try { http.serve_on_signals(listener, signals, http.ServeOptions {}, { _ => .Continue })? } catch { http.RouteConflict.DuplicateRouteId { id } => { std.sys.Stdio.eprintln("dup route id $id"); return }
+                            _ => { std.sys.Stdio.eprintln("other serve error"); return } }
+                    let _ = result
+                }
+            }
+            return
         }
-        // TODO: poll/ingest/offload/websub/digest/cleanup workers + Valkey client.
-        // Stay alive on SIGINT/SIGTERM even when jobs are disabled so compose
-        // does not spin a restart loop on a zero exit.
+        let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "warn", "database_url missing; idle", "")?
         provide { IdleApp } {
             let listener = http.listen_on(http.ANY_ADDR, 0u16)?
             defer std.sys.Net.close(move listener) ?? ()

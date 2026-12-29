@@ -1,0 +1,38 @@
+// Feed poll worker: fetches due feeds and inserts new articles.
+namespace times_up_jobs_blood.worker
+
+fn http_get(url: str) -> Option<str> needs { http.Call, std.sys.Dns } {
+    let req = http.ClientRequest.get(url)
+    let resp = try { http.Call.execute(req)? } catch { _ => return .None }
+    if !resp.is_ok() { return .None }
+    try { Option.Some(resp.text()?) } catch { _ => .None }
+}
+
+pub fn poll_once(service: str, min_level: str) -> i64 needs { sql.Db, http.Call, std.sys.Dns, std.sys.Clock, std.sys.Stdio } fails { sql.Error, std.sys.IoError } {
+    let feeds = times_up_jobs_blood.store.due_feeds(20i64)?
+    let now = blood_api_lib.time.now_ms()
+    let ok = 0i64
+    for i in 0..feeds.len() {
+        let feed = feeds[i]
+        let fid = blood_api_lib.json.json_escape(feed.feed_id)
+        match http_get(feed.xml_url) {
+            .Some(xml) => {
+                let parsed = times_up_jobs_blood.feed_xml.parse_feed(xml, now)
+                let inserted = 0i64
+                for j in 0..parsed.items.len() {
+                    if times_up_jobs_blood.store.insert_article(feed.feed_id, parsed.items[j].clone())? { inserted = inserted + 1i64 }
+                }
+                times_up_jobs_blood.store.record_feed_fetch(feed.feed_id, Option.None<str>)?
+                let extra = ",\"feed\":\"${fid}\",\"inserted\":${inserted}"
+                let _ = blood_api_lib.log.emit_log(service, min_level, "info", "feed polled", extra)?
+                ok = ok + 1i64
+            },
+            .None => {
+                times_up_jobs_blood.store.record_feed_fetch(feed.feed_id, Option.Some("fetch failed"))?
+                let extra = ",\"feed\":\"${fid}\""
+                let _ = blood_api_lib.log.emit_log(service, min_level, "warn", "feed failed", extra)?
+            },
+        }
+    }
+    ok
+}

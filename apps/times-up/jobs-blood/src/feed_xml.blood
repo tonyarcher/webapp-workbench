@@ -1,0 +1,257 @@
+// Minimal RSS 2.0 / Atom XML item scanner for the jobs runner.
+namespace times_up_jobs_blood.feed_xml
+
+@derive(Eq, Show)
+pub struct ParsedFeed {
+    pub items: Vec<times_up_jobs_blood.store.ParsedItem>
+}
+
+fn unescape_xml(raw: str) -> str {
+    raw.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&amp;", "&")
+}
+
+fn tag_body(block: str, tag: str) -> str {
+    let open = "<${tag}"
+    let at = try { block.find(open)? } catch { std.NotFound { .. } => return "" }
+    let b: [u8] = block
+    let i = at + open.len()
+    let gt = false
+    while i < b.len() {
+        if b[i] == 62u8 { gt = true; break }
+        i += 1u64
+    }
+    if !gt { return "" }
+    let start = i + 1u64
+    let close = "</${tag}>"
+    let end = try { block.find_from(close, start)? } catch { std.NotFound { .. } => return "" }
+    unescape_xml(block[start..end].trim())
+}
+
+fn attr_value(tag: str, name: str) -> str {
+    let needle = "${name}=\""
+    let at = try { tag.find(needle)? } catch { std.NotFound { .. } => return "" }
+    let start = at + needle.len()
+    let end = try { tag.find_from("\"", start)? } catch { std.NotFound { .. } => return "" }
+    unescape_xml(tag[start..end].clone())
+}
+
+fn split_tags(xml: str, tag: str) -> Vec<str> {
+    let open = "<${tag}"
+    let close = "</${tag}>"
+    let out: Vec<str> = Vec.new()
+    let b: [u8] = xml
+    let i = 0u64
+    while i < b.len() {
+        let at = try { xml.find_from(open, i)? } catch { std.NotFound { .. } => break }
+        let j = at + open.len()
+        while j < b.len() && b[j] != 62u8 { j += 1u64 }
+        if j >= b.len() { break }
+        // Skip self-closing tags.
+        if b[j - 1u64] == 47u8 { i = j + 1u64; continue }
+        let end = try { xml.find_from(close, j + 1u64)? } catch { std.NotFound { .. } => break }
+        let head = xml[at..(j + 1u64)].clone()
+        let body = if head.starts_with("<${tag} ") { xml[(j + 1u64)..end].clone() } else { xml[at..(end + close.len())].clone() }
+        out.push(body)
+        i = end + close.len()
+    }
+    out
+}
+
+fn leap_year(y: i64) -> bool {
+    (y % 4i64 == 0i64 && y % 100i64 != 0i64) || y % 400i64 == 0i64
+}
+
+fn days_in_month(y: i64, m: i64) -> i64 {
+    if m == 2i64 { if leap_year(y) { 29i64 } else { 28i64 } }
+    else if m == 4i64 || m == 6i64 || m == 9i64 || m == 11i64 { 30i64 }
+    else { 31i64 }
+}
+
+fn civil_days(y: i64, m: i64, d: i64) -> i64 {
+    let yy = if m <= 2i64 { y - 1i64 } else { y }
+    let era = if yy >= 0i64 { yy / 400i64 } else { (yy - 399i64) / 400i64 }
+    let yoe = yy - era * 400i64
+    let mp = if m > 2i64 { m - 3i64 } else { m + 9i64 }
+    let doy = (153i64 * mp + 2i64) / 5i64 + d - 1i64
+    let doe = yoe * 365i64 + yoe / 4i64 - yoe / 100i64 + doy
+    era * 146097i64 + doe - 719468i64
+}
+
+fn is_digits(s: str, a: u64, b: u64) -> bool {
+    let bytes: [u8] = s
+    for i in a..b { if bytes[i] < 48u8 || bytes[i] > 57u8 { return false } }
+    b > a
+}
+
+fn parse_int(s: str, a: u64, b: u64) -> Option<i64> {
+    if !is_digits(s, a, b) { return .None }
+    try { Option.Some(std.num.parse_i64(s[a..b].clone())?) } catch { _ => .None }
+}
+
+fn parse_date(raw: str, fallback: i64) -> i64 {
+    let s = raw.trim()
+    if s.len() < 19u64 { return fallback }
+    if s[4u64..5u64] == "-" && s[7u64..8u64] == "-" && s[10u64..11u64] == "T" {
+        let year = match parse_int(s, 0u64, 4u64) { .Some(v) => v, .None => return fallback }
+        let month = match parse_int(s, 5u64, 7u64) { .Some(v) => v, .None => return fallback }
+        let day = match parse_int(s, 8u64, 10u64) { .Some(v) => v, .None => return fallback }
+        let hour = match parse_int(s, 11u64, 13u64) { .Some(v) => v, .None => return fallback }
+        let min = match parse_int(s, 14u64, 16u64) { .Some(v) => v, .None => return fallback }
+        let sec = match parse_int(s, 17u64, 19u64) { .Some(v) => v, .None => return fallback }
+        if month < 1i64 || month > 12i64 || day < 1i64 || day > days_in_month(year, month) { return fallback }
+        let offset_secs = match iso_offset(s) { Option.Some(v) => v, Option.None => return fallback }
+        let secs = civil_days(year, month, day) * 86400i64 + hour * 3600i64 + min * 60i64 + sec - offset_secs
+        return secs * 1000i64 + iso_millis(s)
+    }
+    let parts = s.split(" ")
+    let year = rfc822_year(parts)
+    let month = rfc822_month(parts)
+    let day = rfc822_day(parts)
+    let (hour, min, sec) = rfc822_time(parts)
+    if year < 1970i64 || month < 1i64 || month > 12i64 || day < 1i64 || day > days_in_month(year, month) || hour < 0i64 { return fallback }
+    let total = civil_days(year, month, day) * 86400i64 + hour * 3600i64 + min * 60i64 + sec - rfc822_offset(parts)
+    total * 1000i64
+}
+
+fn iso_millis(s: str) -> i64 {
+    let dot = try { s.find_from(".", 19u64)? } catch { std.NotFound { .. } => return 0i64 }
+    let end = dot + 1u64
+    let b: [u8] = s
+    while end < b.len() && b[end] >= 48u8 && b[end] <= 57u8 { end += 1u64 }
+    let count = end - dot - 1u64
+    if count == 0u64 { return 0i64 }
+    let take = if count > 3u64 { 3u64 } else { count }
+    let n = try { std.num.parse_i64(s[(dot + 1u64)..(dot + 1u64 + take)].clone())? } catch { _ => return 0i64 }
+    if count == 1u64 { n * 100i64 } else if count == 2u64 { n * 10i64 } else { n }
+}
+
+fn iso_offset(s: str) -> Option<i64> {
+    let n = s.len()
+    if n < 24u64 { return Option.Some(0i64) }
+    let has_colon = n >= 25u64 && s[n - 3u64..(n - 2u64)] == ":"
+    let off_start = if has_colon { n - 6u64 } else { n - 5u64 }
+    let sign = s[off_start..(off_start + 1u64)].clone()
+    if sign != "+" && sign != "-" { return Option.Some(0i64) }
+    let oh = match parse_int(s, off_start + 1u64, off_start + 3u64) { .Some(v) => v, .None => return Option.None<i64> }
+    let om = if has_colon { match parse_int(s, n - 2u64, n) { .Some(v) => v, .None => return Option.None<i64> } } else { match parse_int(s, off_start + 3u64, n) { .Some(v) => v, .None => return Option.None<i64> } }
+    Option.Some((oh * 3600i64 + om * 60i64) * (if sign == "-" { -1i64 } else { 1i64 }))
+}
+
+fn rfc822_year(parts: Vec<str>) -> i64 {
+    for i in 0..parts.len() {
+        let p = parts[i].trim()
+        if p.len() == 4u64 && is_digits(p, 0u64, 4u64) { return parse_int(p, 0u64, 4u64) ?? 0i64 }
+    }
+    0i64
+}
+
+fn rfc822_day(parts: Vec<str>) -> i64 {
+    for i in 0..parts.len() {
+        let p = parts[i].trim()
+        if p.len() == 3u64 && is_digits(p, 0u64, 2u64) && p[2u64..3u64] == "," { return parse_int(p, 0u64, 2u64) ?? 0i64 }
+        if p.len() == 2u64 && is_digits(p, 0u64, 2u64) { return parse_int(p, 0u64, 2u64) ?? 0i64 }
+    }
+    0i64
+}
+
+fn rfc822_month(parts: Vec<str>) -> i64 {
+    let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+    for i in 0..parts.len() {
+        let low = parts[i].trim().lower()
+        for m in 0..12u64 { if months[m] == low { return m.to_i64() + 1i64 } }
+    }
+    0i64
+}
+
+fn rfc822_time(parts: Vec<str>) -> (i64, i64, i64) {
+    for i in 0..parts.len() {
+        let p = parts[i].trim()
+        if p.contains(":") {
+            let nums = p.split(":")
+            if nums.len() >= 2u64 {
+                let h = try { std.num.parse_i64(nums[0u64])? } catch { _ => 0i64 }
+                let m = try { std.num.parse_i64(nums[1u64])? } catch { _ => 0i64 }
+                let s = if nums.len() >= 3u64 { try { std.num.parse_i64(nums[2u64])? } catch { _ => 0i64 } } else { 0i64 }
+                return (h, m, s)
+            }
+        }
+    }
+    (-1i64, 0i64, 0i64)
+}
+
+fn rfc822_offset(parts: Vec<str>) -> i64 {
+    for i in 0..parts.len() {
+        let p = parts[i].trim()
+        if p.len() == 5u64 && (p.starts_with("+") || p.starts_with("-")) {
+            let oh = try { std.num.parse_i64(p[1u64..3u64].clone())? } catch { _ => 0i64 }
+            let om = try { std.num.parse_i64(p[3u64..5u64].clone())? } catch { _ => 0i64 }
+            return (oh * 3600i64 + om * 60i64) * (if p.starts_with("-") { -1i64 } else { 1i64 })
+        }
+    }
+    0i64
+}
+
+fn link_href(block: str) -> str {
+    let at = try { block.find("<link")? } catch { std.NotFound { .. } => return "" }
+    let b: [u8] = block
+    let i = at + 5u64
+    while i < b.len() && b[i] != 62u8 { i += 1u64 }
+    if i >= b.len() { return "" }
+    attr_value(block[at..(i + 1u64)].clone(), "href")
+}
+
+pub fn parse_feed(xml: str, now_ms: i64) -> ParsedFeed {
+    let items: Vec<times_up_jobs_blood.store.ParsedItem> = Vec.new()
+    let rss_items = split_tags(xml, "item")
+    for i in 0..rss_items.len() {
+        let block = rss_items[i]
+        let guid = tag_body(block, "guid")
+        let link = tag_body(block, "link")
+        let id = if guid.is_empty() { link.clone() } else { guid }
+        if id.is_empty() { continue }
+        let title = tag_body(block, "title")
+        let author = tag_body(block, "author")
+        let summary = tag_body(block, "description")
+        let published = parse_date(tag_body(block, "pubDate"), now_ms)
+        items.push(times_up_jobs_blood.store.ParsedItem {
+            guid: id,
+            title: if title.is_empty() { "(untitled)" } else { title },
+            link: if link.is_empty() { Option.None<str> } else { Option.Some(link) },
+            author: if author.is_empty() { Option.None<str> } else { Option.Some(author) },
+            summary: if summary.is_empty() { Option.None<str> } else { Option.Some(summary) },
+            published_ms: published,
+        })
+    }
+    let atom_entries = split_tags(xml, "entry")
+    for i in 0..atom_entries.len() {
+        let block = atom_entries[i]
+        let link = link_href(block)
+        let id = tag_body(block, "id")
+        let guid = if id.is_empty() { link.clone() } else { id }
+        if guid.is_empty() { continue }
+        let title = tag_body(block, "title")
+        let summary = tag_body(block, "summary")
+        let author = tag_body(block, "name")
+        let published = parse_date(tag_body(block, "published"), parse_date(tag_body(block, "updated"), now_ms))
+        items.push(times_up_jobs_blood.store.ParsedItem {
+            guid,
+            title: if title.is_empty() { "(untitled)" } else { title },
+            link: if link.is_empty() { Option.None<str> } else { Option.Some(link) },
+            author: if author.is_empty() { Option.None<str> } else { Option.Some(author) },
+            summary: if summary.is_empty() { Option.None<str> } else { Option.Some(summary) },
+            published_ms: published,
+        })
+    }
+    ParsedFeed { items }
+}
+
+test "parse_date ISO and RFC-822" {
+    // 2025-07-31T08:30:00Z = 1753950600s
+    assert parse_date("2025-07-31T08:30:00Z", 0i64) == 1753950600000i64
+    assert parse_date("2025-07-31T03:30:00-05:00", 0i64) == 1753950600000i64
+    assert parse_date("Wed, 30 Jul 2025 10:00:00 GMT", 0i64) == 1753869600000i64
+    assert parse_date("bad date", 123i64) == 123i64
+    assert parse_date("2025-07-31T08:30:00+0500", 0i64) == 1753932600000i64
+    assert parse_date("2025-07-31T08:30:00.123+02:00", 0i64) == 1753943400123i64
+    assert parse_date("2025-07-31T08:30:00+XX:00", 123i64) == 123i64
+}
