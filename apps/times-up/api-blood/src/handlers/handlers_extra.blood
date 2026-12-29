@@ -343,3 +343,56 @@ fn handle_corrections_get(user_id: str, hours: i64, limit: i64) -> http.Response
     out.push("]}")
     blood_api_lib.json.json_response(200u16, out)
 }
+
+fn edition_json(row: times_up_api_blood.store.EditionRow) -> str {
+    let id = blood_api_lib.json.json_escape(row.id)
+    let body = match row.body { .Some(v) => v, .None => "{}" }
+    let model = match row.model { .Some(v) => { let e = blood_api_lib.json.json_escape(v); let q = "\""; q.push(e); q.push("\""); q }, .None => "null" }
+    let window_hours = ((row.window_end_ms - row.window_start_ms) / 3600000i64)
+    let generated = row.created_at_ms
+    let out = "{\"id\":\""
+    out.push(id); out.push("\",\"generatedAt\":"); out.push(std.text.show(generated))
+    out.push(",\"windowHours\":"); out.push(std.text.show(window_hours))
+    out.push(",\"status\":\""); out.push(row.status); out.push("\"")
+    out.push(",\"model\":"); out.push(model)
+    out.push(",\"sections\":"); out.push(body)
+    out.push("}")
+    out
+}
+
+fn handle_edition_list(user_id: str, limit: i64) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_editions(user_id, limit)?
+    let out = "{\"editions\":[ "
+    let first = true
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        let id = blood_api_lib.json.json_escape(row.id)
+        let generated = row.created_at_ms
+        let window_hours = ((row.window_end_ms - row.window_start_ms) / 3600000i64)
+        out.push(comma)
+        out.push("{\"id\":\""); out.push(id); out.push("\",\"generatedAt\":"); out.push(std.text.show(generated))
+        out.push(",\"windowHours\":"); out.push(std.text.show(window_hours))
+        out.push(",\"status\":\""); out.push(row.status); out.push("\"}")
+    }
+    out.push("]}")
+    blood_api_lib.json.json_response(200u16, out)
+}
+
+fn handle_edition_get(user_id: str, id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    if !blood_api_lib.jwt.is_uuid(id) { return blood_api_lib.json.err_status(400u16, "invalid edition id") }
+    let row = times_up_api_blood.store.get_edition(user_id, id)?
+    match row {
+        .Some(r) => blood_api_lib.json.json_response(200u16, edition_json(r)),
+        .None => blood_api_lib.json.err_status(404u16, "not found"),
+    }
+}
+
+fn handle_edition_latest(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let row = times_up_api_blood.store.latest_edition(user_id)?
+    match row {
+        .Some(r) => blood_api_lib.json.json_response(200u16, edition_json(r)),
+        .None => blood_api_lib.json.err_status(404u16, "not found"),
+    }
+}

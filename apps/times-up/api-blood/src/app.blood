@@ -46,6 +46,10 @@ pub const R_SAVED_ARTICLES_GET: u32 = 73u32
 pub const R_SAVED_ARTICLES_POST: u32 = 74u32
 pub const R_SYNC_POST: u32 = 75u32
 pub const R_NOTES_GET: u32 = 80u32
+pub const R_EDITIONS_LIST: u32 = 95u32
+pub const R_EDITIONS_LATEST: u32 = 96u32
+pub const R_EDITIONS_GET: u32 = 97u32
+pub const R_EDITIONS_BUILD: u32 = 98u32
 pub const R_CLUSTERS_GET: u32 = 90u32
 pub const R_AFFINITY_POST: u32 = 91u32
 pub const R_CORRECTIONS_GET: u32 = 92u32
@@ -76,6 +80,8 @@ fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Post, "/opml", R_OPML_POST)?
     b.add(.Get, "/boards", R_BOARDS_GET)?
     b.add(.Get, "/notes", R_NOTES_GET)?
+    b.add(.Get, "/editions", R_EDITIONS_LIST)?
+    b.add(.Get, "/editions/latest", R_EDITIONS_LATEST)?
     b.add(.Post, "/boards", R_BOARDS_POST)?
     b.add(.Post, "/feeds", R_FEEDS_POST)?
     b.add(.Get, "/alerts", R_ALERTS_GET)?
@@ -178,9 +184,12 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_OPML_POST => handle_opml_post(user_id, req)?,
         R_BOARDS_GET => handle_boards_get(user_id)?,
         R_NOTES_GET => handle_notes_get(user_id)?,
+        R_EDITIONS_LIST => handle_edition_list(user_id, 10i64)?,
+        R_EDITIONS_LATEST => handle_edition_latest(user_id)?,
+        R_EDITIONS_GET => handle_edition_get(user_id, path[10u64..path.len()].clone())?,
         R_CLUSTERS_GET => blood_api_lib.json.json_response(200u16, "{\"clusters\":[]}"),
         R_AFFINITY_POST => handle_affinity_post(user_id, req)?,
-        R_CORRECTIONS_GET => blood_api_lib.json.json_response(200u16, "{\"items\":[]}"),
+        R_CORRECTIONS_GET => handle_corrections_get(user_id, 72i64, 50i64)?,
         R_BOARDS_POST => handle_boards_post(user_id, req)?,
         R_ALERTS_GET => handle_alerts_get(user_id)?,
         R_SAVED_ARTICLES_GET => handle_saved_articles_get(user_id)?,

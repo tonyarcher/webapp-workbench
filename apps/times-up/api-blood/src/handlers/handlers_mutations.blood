@@ -86,6 +86,19 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
     if entries is .Some(_) { return entries }
     let saved_search = handle_saved_search_mutation(user_id, path, method, req)?
     if saved_search is .Some(_) { return saved_search }
+    if path.starts_with("/editions/") && path != "/editions/latest" && path != "/editions/build" {
+        let id = path[9u64..path.len()].clone()
+        if id.is_empty() || id.contains("/") { return .None }
+        if !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid edition id")) }
+        if method == .Get { return .Some(handle_edition_get(user_id, id)?) }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
+    if path == "/editions/build" {
+        if method == .Post { return .Some(blood_api_lib.json.err_status(501u16, "edition build not ported")) }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
     let cluster = handle_cluster_mutation(path, method)
     if cluster is .Some(_) { return cluster }
     if path == "/highlights" {

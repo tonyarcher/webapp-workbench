@@ -111,3 +111,38 @@ pub fn upsert_view_setting(user_id: str, view_kind: str, view_id: str, settings:
         [sql.text(user_id), sql.text(view_kind), sql.text(view_id), sql.text(settings)],
     )?
 }
+
+
+@derive(sql.Row, Eq, Show)
+pub struct EditionRow {
+    pub id: str
+    pub window_start_ms: i64
+    pub window_end_ms: i64
+    pub status: str
+    pub body: Option<str>
+    pub model: Option<str>
+    pub created_at_ms: i64
+}
+
+pub fn list_editions(user_id: str, limit: i64) -> Vec<EditionRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<EditionRow>(
+        "SELECT id::text AS id, (EXTRACT(EPOCH FROM window_start) * 1000)::bigint AS window_start_ms, (EXTRACT(EPOCH FROM window_end) * 1000)::bigint AS window_end_ms, status, body, model, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms FROM editions WHERE user_id = $1::uuid ORDER BY created_at DESC LIMIT $2",
+        [sql.text(user_id), sql.int(limit)],
+    )?
+}
+
+pub fn get_edition(user_id: str, edition_id: str) -> Option<EditionRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<EditionRow>(
+        "SELECT id::text AS id, (EXTRACT(EPOCH FROM window_start) * 1000)::bigint AS window_start_ms, (EXTRACT(EPOCH FROM window_end) * 1000)::bigint AS window_end_ms, status, body, model, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms FROM editions WHERE user_id = $1::uuid AND id = $2::uuid LIMIT 1",
+        [sql.text(user_id), sql.text(edition_id)],
+    )?
+    if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
+
+pub fn latest_edition(user_id: str) -> Option<EditionRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<EditionRow>(
+        "SELECT id::text AS id, (EXTRACT(EPOCH FROM window_start) * 1000)::bigint AS window_start_ms, (EXTRACT(EPOCH FROM window_end) * 1000)::bigint AS window_end_ms, status, body, model, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms FROM editions WHERE user_id = $1::uuid ORDER BY created_at DESC LIMIT 1",
+        [sql.text(user_id)],
+    )?
+    if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
