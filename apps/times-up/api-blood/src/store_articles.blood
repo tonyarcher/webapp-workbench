@@ -124,7 +124,7 @@ pub fn list_articles_scoped(user_id: str, q: ArticleQuery) -> Vec<ArticleRow> ne
     let cursor_k = match q.cursor_k { .Some(v) => v, .None => 0.0 }
     let cursor_id = match q.cursor_id { .Some(v) => v, .None => "" }
     let where_unread = if unread_only { " AND COALESCE(s.read,false) = false" } else { "" }
-    let order = if sort == "hot" { " ORDER BY a.hot DESC, a.published_at DESC, a.id DESC" } else if sort == "oldest" { " ORDER BY a.published_at ASC, a.id ASC" } else { " ORDER BY a.published_at DESC, a.id DESC" }
+    let order = if sort == "hot" || sort == "need" { " ORDER BY a.hot DESC, a.published_at DESC, a.id DESC" } else if sort == "oldest" { " ORDER BY a.published_at ASC, a.id ASC" } else { " ORDER BY a.published_at DESC, a.id DESC" }
     if scope_kind == "feed" {
         match since_ms {
             .Some(since) => {

@@ -17,7 +17,7 @@ fn parse_article_scope(raw: str) -> Option<(str, str)> {
 }
 
 fn parse_article_sort(raw: str) -> Option<str> {
-    if raw == "newest" || raw == "hot" || raw == "oldest" { .Some(raw.clone()) } else { .None }
+    if raw == "newest" || raw == "hot" || raw == "oldest" || raw == "need" { .Some(raw.clone()) } else { .None }
 }
 
 test "parse_article_scope accepts feed and folder uuids" {
@@ -33,7 +33,7 @@ test "parse_article_sort accepts supported values" {
     match parse_article_sort("newest") { .Some(v) => assert v == "newest", .None => assert false }
     match parse_article_sort("hot") { .Some(v) => assert v == "hot", .None => assert false }
     match parse_article_sort("oldest") { .Some(v) => assert v == "oldest", .None => assert false }
-    match parse_article_sort("need") { .None => (), .Some(_) => assert false }
+    match parse_article_sort("need") { .Some(v) => assert v == "need", .None => assert false }
 }
 
 
