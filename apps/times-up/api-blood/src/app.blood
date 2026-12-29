@@ -131,7 +131,7 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_LIBRARY_COUNTS_GET => handle_library_counts_get(user_id)?,
         R_LIBRARY_GET => handle_library_get(user_id)?,
         R_ARTICLES_STATS_GET => handle_articles_stats_get(user_id)?,
-        R_ARTICLES_LIST_GET => handle_articles_list_get(user_id)?,
+        R_ARTICLES_LIST_GET => handle_articles_query_get(user_id, req)?,
         R_ARTICLES_STATE_POST => handle_articles_state_post(user_id, req)?,
         R_ARTICLES_READ_BEFORE_POST => handle_articles_read_before_post(user_id, req)?,
         R_ARTICLES_READ_ALL_POST => handle_articles_read_all_post(user_id, req)?,

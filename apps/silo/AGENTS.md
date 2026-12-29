@@ -3,8 +3,8 @@
 Silo: the source databroker split out of Times Up (see GitHub issue #519 for
 the decision record and triggers).
 
-- `api/` — see `apps/silo/api/AGENTS.md`. Own process, own image, own
-  `silo` database. Holds the global feed/article metadata library plus
+- `api-blood/` — see `apps/silo/api-blood/AGENTS.md`. Own process, own image,
+  own `silo` database. Holds the global feed/article metadata library plus
   hard per-user interest rows and derived context. Subscriptions, read
   states, boards, and highlights stay in times-up-api.
 - Times Up remains authoritative while Silo ramps up: the library is seeded

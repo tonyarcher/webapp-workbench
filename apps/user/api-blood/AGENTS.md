@@ -4,7 +4,7 @@ Blood implementation of the workbench identity API, replacing the former
 Kotlin `user-api` in place at `/user-api/`. Uses the existing Postgres
 database `users` with the same 23-migration schema.
 
-**Pre-alpha warning:** Blood 0.0.24's `std.crypto` and `pkg/jwt` are unaudited.
+**Pre-alpha warning:** Blood 0.0.26's `std.crypto` and `pkg/jwt` are unaudited.
 This service is an experiment behind the gateway; do not move live OAuth
 clients to it until the crypto is audited.
 
@@ -27,7 +27,7 @@ clients to it until the crypto is audited.
 
 ## Build and verification
 
-Host Linux (WSL2 Ubuntu) has Blood 0.0.24 installed at `~/.blood/bin/blood`
+Host Linux (WSL2 Ubuntu) has Blood 0.0.26 installed at `~/.blood/bin/blood`
 with Clang 18. From the repo root:
 
 - Tests and E2E checks for this service use BloodScript (`.blood` test blocks

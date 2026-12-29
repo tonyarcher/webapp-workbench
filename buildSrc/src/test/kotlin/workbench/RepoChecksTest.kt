@@ -99,8 +99,15 @@ class CiFlagsTest {
     fun missingFlagIsReportedOnTheRealWorkflow() {
         val root = findRepoRoot()
         val workflow = java.io.File(root, ".github/workflows/ci.yml").readText()
-        val build = java.io.File(root, "apps/user/api/build.gradle.kts").readText()
-        assertEquals(emptyList(), ciFlagProblems(workflow, build))
-        assertFalse(ciJvmSteps(workflow).isEmpty())
+        val steps = ciJvmSteps(workflow)
+        assertFalse(steps.isEmpty())
+        for ((line, args) in steps) {
+            val values = ciFlagValues(ciStepCommand(args))
+            assertTrue(values.isNotEmpty(), "ci.yml line $line runs $CI_JVM_TASK without -Pintegration")
+            assertTrue(
+                values.none { it in setOf("", "false", "0", "no", "off") },
+                "ci.yml line $line disables -Pintegration with $values",
+            )
+        }
     }
 }

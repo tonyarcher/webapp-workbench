@@ -60,7 +60,7 @@
         },
         {
             "id": "times-up-api-blood",
-            "workspaces": ["times-up-api-blood"],
+            "workspaces": [],
             "services": ["times-up-api-blood"],
             "aliases": ["apps/times-up/api-blood"]
         },
@@ -75,7 +75,7 @@
         },
         {
             "id": "sloan-api",
-            "workspaces": ["sloan-api"],
+            "workspaces": [],
             "services": ["sloan-api"],
             "aliases": ["apps/sloan/api-blood"]
         },
@@ -115,7 +115,7 @@
         },
         {
             "id": "calendar-sync-api",
-            "workspaces": ["calendar-sync-api"],
+            "workspaces": [],
             "services": ["calendar-sync-api"],
             "aliases": ["apps/calendar-sync/api-blood"]
         },
@@ -130,7 +130,7 @@
         },
         {
             "id": "radio-api",
-            "workspaces": ["radio-api"],
+            "workspaces": [],
             "services": ["radio-api"],
             "aliases": ["apps/radio-station/api-blood"]
         },
@@ -163,13 +163,13 @@
         },
         {
             "id": "eightball-api",
-            "workspaces": ["eightball-api"],
+            "workspaces": [],
             "services": ["eightball-api"],
             "aliases": ["apps/eightball/api-blood"]
         },
         {
             "id": "fitness-api",
-            "workspaces": ["fitness-api"],
+            "workspaces": [],
             "services": ["fitness-api"],
             "aliases": ["apps/fitness/api-blood"]
         },
@@ -193,13 +193,13 @@
         },
         {
             "id": "user-api",
-            "workspaces": ["user-api"],
+            "workspaces": [],
             "services": ["user-api"],
             "aliases": ["apps/user/api-blood"]
         },
         {
             "id": "silo-api",
-            "workspaces": ["silo-api"],
+            "workspaces": [],
             "services": ["silo-api"],
             "aliases": ["silo", "apps/silo/api-blood"]
         }

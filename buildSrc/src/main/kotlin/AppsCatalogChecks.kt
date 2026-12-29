@@ -42,6 +42,7 @@ internal fun appsCatalogProblems(root: java.io.File): List<String> {
         if (key !in catalog) problems.add("apps.json missing top-level key $key")
     }
     val entries = catalogAppEntries(catalog)
+    val nativeBinaries = catalog["nativeBinaries"] as? Map<*, *> ?: emptyMap<Any, Any>()
     val ids = entries.map { it["id"]?.toString() }
     if (ids.size != ids.toSet().size) problems.add("apps.json app ids are not unique: $ids")
     for (entry in entries) {
@@ -52,9 +53,14 @@ internal fun appsCatalogProblems(root: java.io.File): List<String> {
                 problems.add("${entry["id"]}.$key must be a list")
                 continue
             }
-            if (values.isEmpty()) problems.add("${entry["id"]}.$key must be non-empty")
+            if (key == "services" && values.isEmpty()) problems.add("${entry["id"]}.$key must be non-empty")
             if (values.any { it !is String }) problems.add("${entry["id"]}.$key entries must be strings")
             if (values.size != values.toSet().size) problems.add("${entry["id"]}.$key has duplicates")
+        }
+        val serviceNames = (entry["services"] as? List<*>)?.map { it.toString() } ?: emptyList()
+        val workspacesList = entry["workspaces"] as? List<*>
+        if (workspacesList != null && workspacesList.isEmpty() && !serviceNames.all { it in nativeBinaries }) {
+            problems.add("${entry["id"]}.workspaces must not be empty unless every service is a native binary")
         }
         val aliases = entry["aliases"]
         if (aliases != null && aliases !is List<*>) problems.add("${entry["id"]}.aliases must be a list")
@@ -85,7 +91,6 @@ internal fun appsCatalogProblems(root: java.io.File): List<String> {
     val allServices = entries.flatMap { entry -> (entry["services"] as? List<*>)?.map { it.toString() } ?: emptyList() }
     if (allServices.size != allServices.toSet().size) problems.add("apps.json services are not unique across apps")
     val jars = catalog["apiJars"] as? Map<*, *>
-    val nativeBinaries = catalog["nativeBinaries"] as? Map<*, *> ?: emptyMap<Any, Any>()
     for ((service, path) in nativeBinaries) {
         if (service.toString() !in allServices) problems.add("nativeBinaries service $service is not an app service")
         if (path !is String || path.isEmpty() || !path.startsWith("apps/") || !path.contains("/build/")) {

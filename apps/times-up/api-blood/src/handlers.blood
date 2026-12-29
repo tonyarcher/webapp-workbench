@@ -393,3 +393,84 @@ fn handle_opml_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.E
     xml = "${xml}\n</body>\n</opml>"
     http.Response.text(200u16, xml).with_content_type("text/xml; charset=utf-8")
 }
+
+fn query_param_opt(query: str, name: str) -> Option<str> {
+    let q = if query.starts_with("?") { query[1u64..query.len()].clone() } else { query.clone() }
+    for pair in q.split("&") {
+        let eq = try { pair.find("=")? } catch { std.NotFound { .. } => {
+            if pair == name { return Option.Some("") }
+            continue
+        } }
+        if pair[0u64..eq].clone() == name { return Option.Some(pair[(eq + 1u64)..pair.len()].clone()) }
+    }
+    .None
+}
+
+fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let target_off = req.head.target.off.to_u64()
+    let target_end = target_off + req.head.target.len.to_u64()
+    let path_end = target_off + req.head.path_len.to_u64()
+    let query = if target_end > path_end { std.bytes.to_str(req.rx.view_of()[path_end..target_end]) ?? "" } else { "" }
+    let scope_opt = query_param_opt(query, "scope")
+    let sort_opt = query_param_opt(query, "sort")
+    let unread_raw = query_param_opt(query, "unreadOnly")
+    let q_opt = query_param_opt(query, "q")
+    let since_opt = query_param_opt(query, "since")
+    let cursor_opt = query_param_opt(query, "cursor")
+    let limit_opt = query_param_opt(query, "limit")
+    match unread_raw {
+        .Some(v) => if blood_api_lib.request.percent_decode(v) != "1" { return blood_api_lib.json.err_status(400u16, "filter not yet ported to Blood") },
+        .None => (),
+    }
+    match limit_opt {
+        .Some(v) => {
+            let raw = blood_api_lib.request.percent_decode(v)
+            let length_ok = raw.len() >= 1u64 && raw.len() <= 3u64
+            let digits_ok = for i in 0..raw.len() {
+                let b: [u8] = raw
+                if b[i] < 48u8 || b[i] > 57u8 { break false }
+            } else { true }
+            if !length_ok || !digits_ok { return blood_api_lib.json.err_status(400u16, "invalid limit") }
+        },
+        .None => (),
+    }
+    match since_opt {
+        .Some(v) => {
+            let ok = try { let _ = std.num.parse_f64(blood_api_lib.request.percent_decode(v))?; true } catch { _ => false }
+            if !ok { return blood_api_lib.json.err_status(400u16, "invalid since") }
+            return blood_api_lib.json.err_status(400u16, "filter not yet ported to Blood")
+        },
+        .None => (),
+    }
+    match q_opt {
+        .Some(v) => if !blood_api_lib.request.percent_decode(v).trim().is_empty() { return blood_api_lib.json.err_status(400u16, "search queries not yet ported to Blood") },
+        .None => (),
+    }
+    if cursor_opt.is_some() { return blood_api_lib.json.err_status(400u16, "cursor pagination not yet ported to Blood") }
+    match sort_opt {
+        .Some(v) => if blood_api_lib.request.percent_decode(v) != "newest" { return blood_api_lib.json.err_status(400u16, "sort not yet ported to Blood") },
+        .None => (),
+    }
+    match scope_opt {
+        .Some(v) => if blood_api_lib.request.percent_decode(v) != "all" { return blood_api_lib.json.err_status(400u16, "scoped articles not yet ported to Blood") },
+        .None => (),
+    }
+    if unread_raw.is_some() { return blood_api_lib.json.err_status(400u16, "filter not yet ported to Blood") }
+    let limit = match limit_opt {
+        .Some(v) => { let n = try { std.num.parse_i64(blood_api_lib.request.percent_decode(v))? } catch { _ => 50i64 }; if n < 1i64 { 1i64 } else if n > 500i64 { 500i64 } else { n } },
+        .None => 50i64,
+    }
+    let rows = times_up_api_blood.store.list_articles(user_id, limit)?
+    let body = "{\"items\":["
+    let first = true
+    let out = body
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        let item = article_json(row.clone())
+        out = "${out}${comma}${item}"
+    }
+    let done = "${out}],\"nextCursor\":null}"
+    blood_api_lib.json.json_response(200u16, done)
+}

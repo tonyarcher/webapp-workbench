@@ -182,9 +182,12 @@ fun loadAppCatalog(rootDir: java.io.File): AppCatalog {
         val id = catalogString(obj["id"], "$where.id")
         if (id in apps) error("$where: duplicate app id \"$id\"")
         val workspaces = catalogStringList(obj["workspaces"], "$where.workspaces")
-        if (workspaces.isEmpty()) error("$where.workspaces must not be empty")
         val services = catalogStringList(obj["services"], "$where.services")
         if (services.isEmpty()) error("$where.services must not be empty")
+        // Native Blood APIs have no npm workspace; every other app must declare one.
+        if (workspaces.isEmpty() && !services.all { it in nativeBinaries }) {
+            error("$where.workspaces must not be empty unless every service is a native binary")
+        }
         val basePath = catalogStringOr(obj["basePath"], "$where.basePath", "")
         val label = catalogStringOr(obj["label"], "$where.label", "")
         val gatewayPath = catalogStringOr(obj["gatewayPath"], "$where.gatewayPath", "")

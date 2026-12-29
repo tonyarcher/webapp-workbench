@@ -48,7 +48,11 @@ fun Project.registerNodeBuildTasks() {
     // not part of this chain. jsWorkspacesOf classifies by the catalog's `services`
     // list rather than by a workspace's npm `build` script, so it stays correct when
     // the APIs carry no npm build shim.
-    val appsToBuild = selectedApps().filter { app -> jsWorkspacesOf(app).any { workspaceDirs[it] != null && file("${workspaceDirs[it]}/package.json").exists() } }
+    val appsToBuild = selectedApps().filter { app ->
+        jsWorkspacesOf(app).any { workspace ->
+            workspaceDirs[workspace] != null && file("${workspaceDirs[workspace]}/package.json").exists()
+        }
+    }
 
     val nodeTasks = LinkedHashMap<String, TaskProvider<Exec>>()
     val nodeChains = mutableListOf<TaskProvider<Exec>>()
@@ -57,7 +61,9 @@ fun Project.registerNodeBuildTasks() {
         var previous: TaskProvider<Exec>? = null
         // Index within the JavaScript workspaces only, so the last one is the app
         // itself even when the catalog also lists Kotlin services for that app.
-        val jsWorkspaces = jsWorkspacesOf(app).filter { workspaceDirs[it] != null && file("${workspaceDirs[it]}/package.json").exists() }
+        val jsWorkspaces = jsWorkspacesOf(app).filter { workspace ->
+            workspaceDirs[workspace] != null && file("${workspaceDirs[workspace]}/package.json").exists()
+        }
         jsWorkspaces.forEachIndexed { index, workspace ->
             val isLast = index == jsWorkspaces.lastIndex
             if (isLast && workspace in nodeTasks) {
