@@ -295,3 +295,61 @@ test "emit_json writes structured finding" {
         assert out.contains("\"rule\":\"max_fn_lines\"")
     }
 }
+test "default_coverage defaults to 90" {
+    let d = default_coverage()
+    assert d.min_line_coverage_pct == 90u64
+    assert d.min_branch_coverage_pct == 90u64
+    assert d.min_function_coverage_pct == 90u64
+    assert d.min_instruction_coverage_pct == 90u64
+    assert d.min_file_coverage_pct == 90u64
+}
+
+test "load_coverage reads all coverage settings" {
+    provide { std.sys.MemFs } {
+        let fs = std.r#test.MemFs.new()
+        std.sys.write_text("blood-policy.json", "{\"min_line_coverage_pct\": 90, \"min_branch_coverage_pct\": 90, \"min_function_coverage_pct\": 90, \"min_instruction_coverage_pct\": 90, \"min_file_coverage_pct\": 90}")?
+        let c = load_coverage("blood-policy.json")?
+        assert c.min_line_coverage_pct == 90u64
+        assert c.min_branch_coverage_pct == 90u64
+        assert c.min_function_coverage_pct == 90u64
+        assert c.min_instruction_coverage_pct == 90u64
+        assert c.min_file_coverage_pct == 90u64
+    }
+}
+
+test "pct_of computes percentages" {
+    assert pct_of(9u64, 10u64) == 90u64
+    assert pct_of(0u64, 0u64) == 100u64
+}
+
+test "check_pct reports under threshold" {
+    let f = Vec.new<Finding>()
+    check_pct(mut f, "x.blood", "line_coverage", 80u64, 90u64)
+    assert f.len() == 1u64
+    assert f[0].rule == "line_coverage"
+    let ok = Vec.new<Finding>()
+    check_pct(mut ok, "x.blood", "line_coverage", 95u64, 90u64)
+    assert ok.is_empty()
+}
+
+test "parse_fn_blocks parses functions" {
+    let b = parse_fn_blocks("fn alpha() -> u64 {\n    if x == 1u64 { return 1 }\n    2\n}\n")
+    assert b.len() == 1u64
+    assert b[0].name == "alpha"
+    assert b[0].branches >= 1u64
+}
+
+test "check_jacoco_coverage runs against MemFs" {
+    provide { std.sys.MemFs } {
+        let fs = std.r#test.MemFs.new()
+        std.sys.Fs.make_dir_all("tools")?
+        std.sys.Fs.make_dir_all("tools/blood-policy")?
+        std.sys.Fs.make_dir_all("tools/blood-policy/src")?
+        std.sys.write_text("blood-policy.json", "{\"min_line_coverage_pct\": 0, \"min_branch_coverage_pct\": 0, \"min_function_coverage_pct\": 0, \"min_instruction_coverage_pct\": 0, \"min_file_coverage_pct\": 0}")?
+        std.sys.write_text("tools/blood-policy/src/policy.blood", "fn a() -> u64 {\n    1\n}\n")?
+        std.sys.write_text("tools/blood-policy/src/policy_tests.blood", "assert a() == 1")?
+        let f = Vec.new<Finding>()
+        check_jacoco_coverage("blood-policy.json", mut f)?
+        assert f.is_empty()
+    }
+}

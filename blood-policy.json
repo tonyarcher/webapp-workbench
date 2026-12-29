@@ -5,9 +5,9 @@
   "max_fn_args": 5,
   "max_files_per_dir": 10,
   "min_test_coverage_pct": 90,
-  "min_line_coverage_pct": 0,
-  "min_branch_coverage_pct": 0,
-  "min_function_coverage_pct": 0,
-  "min_instruction_coverage_pct": 0,
-  "min_file_coverage_pct": 0
+  "min_line_coverage_pct": 90,
+  "min_branch_coverage_pct": 90,
+  "min_function_coverage_pct": 90,
+  "min_instruction_coverage_pct": 90,
+  "min_file_coverage_pct": 90
 }
