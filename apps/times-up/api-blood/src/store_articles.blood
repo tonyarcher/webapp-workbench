@@ -348,3 +348,11 @@ pub fn list_front_page_articles(user_id: str, limit: i64) -> Vec<ArticleRow> nee
         [sql.text(user_id), sql.int(limit)],
     )?
 }
+
+
+pub fn search_articles(user_id: str, q: str, limit: i64) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<ArticleRow>(
+        "SELECT a.id, a.feed_id::text AS feed_id, a.guid, a.title, (EXTRACT(EPOCH FROM a.published_at) * 1000)::bigint AS published_ms, (EXTRACT(EPOCH FROM a.fetched_at) * 1000)::bigint AS fetched_at_ms, CASE WHEN COALESCE(s.read,false) THEN 1 ELSE 0 END AS read, COALESCE(s.starred,false) AS starred, a.popularity, a.hot, a.link, a.author, a.summary, a.image, a.norm_link, a.comments, a.engagement, a.body_words FROM articles a JOIN subscriptions sub ON sub.feed_id = a.feed_id AND sub.user_id = $1::uuid LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid WHERE rss_search_text(a.title, a.summary, a.author, a.domain, a.link, a.excerpt) ILIKE '%' || $2 || '%' ORDER BY a.published_at DESC, a.id DESC LIMIT $3",
+        [sql.text(user_id), sql.text(q), sql.int(limit)],
+    )?
+}
