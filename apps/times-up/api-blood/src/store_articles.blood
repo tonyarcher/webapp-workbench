@@ -71,11 +71,40 @@ pub struct ArticleRow {
     pub body_words: Option<i32>
 }
 
+fn article_select() -> str {
+    "SELECT a.id, a.feed_id::text AS feed_id, a.guid, a.title, (EXTRACT(EPOCH FROM a.published_at) * 1000)::bigint AS published_ms, (EXTRACT(EPOCH FROM a.fetched_at) * 1000)::bigint AS fetched_at_ms, CASE WHEN COALESCE(s.read,false) THEN 1 ELSE 0 END AS read, COALESCE(s.starred,false) AS starred, a.popularity, a.hot, a.link, a.author, a.summary, a.image, a.norm_link, a.comments, a.engagement, a.body_words FROM articles a JOIN subscriptions sub ON sub.feed_id = a.feed_id AND sub.user_id = $1::uuid LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid"
+}
+
+pub struct ArticleQuery {
+    pub scope_kind: str
+    pub scope_id: str
+    pub sort: str
+    pub unread_only: bool
+    pub limit: i64
+}
+
 pub fn list_articles(user_id: str, limit: i64) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
-    sql.query_as<ArticleRow>(
-        "SELECT a.id, a.feed_id::text AS feed_id, a.guid, a.title, (EXTRACT(EPOCH FROM a.published_at) * 1000)::bigint AS published_ms, (EXTRACT(EPOCH FROM a.fetched_at) * 1000)::bigint AS fetched_at_ms, CASE WHEN COALESCE(s.read,false) THEN 1 ELSE 0 END AS read, COALESCE(s.starred,false) AS starred, a.popularity, a.hot, a.link, a.author, a.summary, a.image, a.norm_link, a.comments, a.engagement, a.body_words FROM articles a JOIN subscriptions sub ON sub.feed_id = a.feed_id AND sub.user_id = $1::uuid LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid ORDER BY a.published_at DESC, a.id DESC LIMIT $2",
-        [sql.text(user_id), sql.int(limit)],
-    )?
+    list_articles_scoped(user_id, ArticleQuery { scope_kind: "all", scope_id: "", sort: "newest", unread_only: false, limit: limit })?
+}
+
+pub fn list_articles_scoped(user_id: str, q: ArticleQuery) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
+    let scope_kind = q.scope_kind
+    let scope_id = q.scope_id
+    let sort = q.sort
+    let unread_only = q.unread_only
+    let limit = q.limit
+    let where = if unread_only { " AND COALESCE(s.read,false) = false" } else { "" }
+    let order = if sort == "hot" { " ORDER BY a.hot DESC, a.published_at DESC, a.id DESC" } else { " ORDER BY a.published_at DESC, a.id DESC" }
+    if scope_kind == "feed" {
+        let q = "${article_select()} WHERE a.feed_id = $2::uuid${where}${order} LIMIT $3"
+        return sql.query_as<ArticleRow>(q, [sql.text(user_id), sql.text(scope_id), sql.int(limit)])?
+    }
+    if scope_kind == "folder" {
+        let q = "${article_select()} JOIN folder_feeds ff ON ff.feed_id = a.feed_id AND ff.folder_id = $2::uuid JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid WHERE true${where}${order} LIMIT $3"
+        return sql.query_as<ArticleRow>(q, [sql.text(user_id), sql.text(scope_id), sql.int(limit)])?
+    }
+    let q = "${article_select()} WHERE true${where}${order} LIMIT $2"
+    sql.query_as<ArticleRow>(q, [sql.text(user_id), sql.int(limit)])?
 }
 
 pub fn get_article_for_user(user_id: str, article_id: str) -> Option<ArticleRow> needs { sql.Db } fails { sql.Error } {

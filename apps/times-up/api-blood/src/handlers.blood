@@ -406,9 +406,14 @@ fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response n
     let since_opt = blood_api_lib.request.query_param_opt(query, "since")
     let cursor_opt = blood_api_lib.request.query_param_opt(query, "cursor")
     let limit_opt = blood_api_lib.request.query_param_opt(query, "limit")
-    match unread_raw {
-        .Some(v) => if blood_api_lib.request.percent_decode(v) != "1" { return blood_api_lib.json.err_status(400u16, "filter not yet ported to Blood") },
-        .None => (),
+    let unread_only = match unread_raw {
+        .Some(v) => {
+            let dv = blood_api_lib.request.percent_decode(v)
+            if dv == "1" || dv == "true" { true }
+            else if dv == "0" || dv == "false" || dv.is_empty() { false }
+            else { return blood_api_lib.json.err_status(400u16, "invalid unreadOnly") }
+        },
+        .None => false,
     }
     match limit_opt {
         .Some(v) => {
@@ -435,20 +440,25 @@ fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response n
         .None => (),
     }
     if cursor_opt.is_some() { return blood_api_lib.json.err_status(400u16, "cursor pagination not yet ported to Blood") }
-    match sort_opt {
-        .Some(v) => if blood_api_lib.request.percent_decode(v) != "newest" { return blood_api_lib.json.err_status(400u16, "sort not yet ported to Blood") },
-        .None => (),
+    let sort = match sort_opt {
+        .Some(v) => match parse_article_sort(blood_api_lib.request.percent_decode(v)) {
+            .Some(dv) => dv,
+            .None => return blood_api_lib.json.err_status(400u16, "sort not yet ported to Blood"),
+        },
+        .None => "newest",
     }
-    match scope_opt {
-        .Some(v) => if blood_api_lib.request.percent_decode(v) != "all" { return blood_api_lib.json.err_status(400u16, "scoped articles not yet ported to Blood") },
-        .None => (),
+    let (scope_kind, scope_id) = match scope_opt {
+        .Some(v) => match parse_article_scope(blood_api_lib.request.percent_decode(v)) {
+            .Some(parsed) => parsed,
+            .None => return blood_api_lib.json.err_status(400u16, "invalid scope"),
+        },
+        .None => ("all", ""),
     }
-    if unread_raw.is_some() { return blood_api_lib.json.err_status(400u16, "filter not yet ported to Blood") }
     let limit = match limit_opt {
         .Some(v) => { let n = try { std.num.parse_i64(blood_api_lib.request.percent_decode(v))? } catch { _ => 50i64 }; if n < 1i64 { 1i64 } else if n > 500i64 { 500i64 } else { n } },
         .None => 50i64,
     }
-    let rows = times_up_api_blood.store.list_articles(user_id, limit)?
+    let rows = times_up_api_blood.store.list_articles_scoped(user_id, times_up_api_blood.store.ArticleQuery { scope_kind: scope_kind, scope_id: scope_id, sort: sort, unread_only: unread_only, limit: limit })?
     let body = "{\"items\":["
     let first = true
     let out = body

@@ -1,0 +1,37 @@
+namespace times_up_api_blood
+
+
+fn parse_article_scope(raw: str) -> Option<(str, str)> {
+    if raw == "all" || raw.is_empty() { return .Some(("all", "")) }
+    if raw.starts_with("feed:") {
+        let id = raw[5u64..raw.len()].clone()
+        if blood_api_lib.jwt.is_uuid(id) { return .Some(("feed", id)) }
+        return .None
+    }
+    if raw.starts_with("folder:") {
+        let id = raw[7u64..raw.len()].clone()
+        if blood_api_lib.jwt.is_uuid(id) { return .Some(("folder", id)) }
+        return .None
+    }
+    .None
+}
+
+fn parse_article_sort(raw: str) -> Option<str> {
+    if raw == "newest" || raw == "hot" { .Some(raw.clone()) } else { .None }
+}
+
+test "parse_article_scope accepts feed and folder uuids" {
+    match parse_article_scope("all") { .Some((k, id)) => { assert k == "all"; assert id == "" }, .None => assert false }
+    match parse_article_scope("feed:9352f2aa-073d-4498-af32-45b656f0b8c5") { .Some((k, id)) => { assert k == "feed"; assert id == "9352f2aa-073d-4498-af32-45b656f0b8c5" }, .None => assert false }
+    match parse_article_scope("folder:9352f2aa-073d-4498-af32-45b656f0b8c5") { .Some((k, id)) => { assert k == "folder"; assert id == "9352f2aa-073d-4498-af32-45b656f0b8c5" }, .None => assert false }
+    match parse_article_scope("feed:not-a-uuid") { .None => (), .Some(_) => assert false }
+    match parse_article_scope("folder:not-a-uuid") { .None => (), .Some(_) => assert false }
+    match parse_article_scope("weird:9352f2aa-073d-4498-af32-45b656f0b8c5") { .None => (), .Some(_) => assert false }
+}
+
+test "parse_article_sort accepts supported values" {
+    match parse_article_sort("newest") { .Some(v) => assert v == "newest", .None => assert false }
+    match parse_article_sort("hot") { .Some(v) => assert v == "hot", .None => assert false }
+    match parse_article_sort("oldest") { .None => (), .Some(_) => assert false }
+    match parse_article_sort("need") { .None => (), .Some(_) => assert false }
+}
