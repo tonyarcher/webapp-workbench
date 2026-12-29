@@ -88,7 +88,7 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
     if saved_search is .Some(_) { return saved_search }
     let cluster = handle_cluster_mutation(path, method)
     if cluster is .Some(_) { return cluster }
-    let stub = handle_missing_stubs(path, method)
+    let stub = handle_missing_stubs(user_id, path, method)?
     if stub is .Some(_) { return stub }
     handle_highlights_mutation(user_id, path, method, req)?
 }

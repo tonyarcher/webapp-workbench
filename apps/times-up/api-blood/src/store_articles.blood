@@ -288,3 +288,11 @@ pub fn record_affinity(user_id: str, article_id: str, amount: f64) -> () needs {
         [sql.text(user_id), sql.text(article_id), sql.text(std.text.show(amount))],
     )?
 }
+
+
+pub fn get_article_body(user_id: str, article_id: str) -> Option<Option<str>> needs { sql.Db } fails { sql.Error } {
+    let owned = article_is_owned(user_id, article_id)?
+    if !owned { return .None }
+    let body = sql.scalar_opt<str>("SELECT content_html FROM article_bodies WHERE article_id = $1", [sql.text(article_id)])?
+    .Some(body)
+}

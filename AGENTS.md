@@ -268,6 +268,8 @@ precedent.
 ### Naming
 
 - camelCase functions/vars, PascalCase types/classes, SCREAMING_SNAKE module constants.
+- Use descriptive names for files, functions, and variables. Prefer a long clear name over a short ambiguous one. Avoid one-letter and abbreviated names except tiny loop indexes or well-known conventions.
+- One file, one purpose. Give each file a specific, descriptive name that says what it owns. Do not create grab-bag files.
 - Kebab-case custom elements, CSS classes, and CSS custom properties. App-specific element prefixes live in that app’s `AGENTS.md`.
 - Component events: kebab-case strings; dispatch helpers named `emit*` (`emitClose`).
 
