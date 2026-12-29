@@ -57,3 +57,10 @@ pub fn reorder_board_entries(board_id: str, ids: Vec<str>) -> () needs { sql.Db 
         let _ = sql.exec("UPDATE board_entries SET sort_order = $3 WHERE board_id = $1::uuid AND article_id = $2", [sql.text(board_id), sql.text(ids[i]), sql.int(i.to_i64())])?
     }
 }
+
+pub fn list_entries_for_shared_board(board_id: str) -> Vec<BoardEntryRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<BoardEntryRow>(
+        "SELECT id::text AS id, article_id, feed_id::text AS feed_id, feed_title, title, link, author, summary, (EXTRACT(EPOCH FROM published_at) * 1000)::bigint AS published_ms, note, (EXTRACT(EPOCH FROM added_at) * 1000)::bigint AS added_at_ms, sort_order, (content_storage_key IS NOT NULL OR content_html IS NOT NULL) AS content_pending FROM board_entries WHERE board_id = $1::uuid ORDER BY sort_order ASC, added_at ASC",
+        [sql.text(board_id)],
+    )?
+}

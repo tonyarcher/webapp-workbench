@@ -123,6 +123,8 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
     }
     let boards = handle_board_mutation(user_id, path, method, req)?
     if boards is .Some(_) { return boards }
+    let share = handle_board_share_mutation(user_id, path, method)?
+    if share is .Some(_) { return share }
     let notes = handle_note_mutation(user_id, path, method, req)?
     if notes is .Some(_) { return notes }
     let entries = handle_board_entries_mutation(user_id, path, method, req)?
@@ -765,6 +767,56 @@ fn handle_highlights_mutation(user_id: str, path: str, method: http.Method, req:
         if method == .Delete {
             times_up_api_blood.store.delete_highlight(user_id, hid)?
             return .Some(blood_api_lib.json.json_response(200u16, "{\"ok\":true}"))
+        }
+        return .None
+    }
+    .None
+}
+
+fn handle_board_share_mutation(user_id: str, path: str, method: http.Method) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
+    if path.starts_with("/boards/shared/") {
+        let token = path[15u64..path.len()].clone()
+        if token.is_empty() || token.contains("/") { return .None }
+        if method == .Get {
+            let board = times_up_api_blood.store.find_board_by_share_token(token)?
+            return .Some(match board {
+                .Some(b) => {
+                    let rows = times_up_api_blood.store.list_entries_for_shared_board(b.id)?
+                    let out = "{\"title\":\"${blood_api_lib.json.json_escape(b.title)}\",\"entries\":["
+                    let body = out
+                    let first = true
+                    let result = body
+                    for i in 0..rows.len() {
+                        let comma = if first { "" } else { "," }
+                        first = false
+                        result = "${result}${comma}${board_entry_json(rows[i].clone())}"
+                    }
+                    let done = "${result}]}"
+                    blood_api_lib.json.json_response(200u16, done)
+                },
+                .None => blood_api_lib.json.err_status(404u16, "shared board not found"),
+            })
+        }
+        return .None
+    }
+    if path.starts_with("/boards/") && path.ends_with("/share") {
+        let rest = path[8u64..(path.len() - 6u64)].clone()
+        if rest.is_empty() || rest.contains("/") || !blood_api_lib.jwt.is_uuid(rest) { return .None }
+        let board = times_up_api_blood.store.find_board_by_id(user_id, rest)?
+        let board = match board { .Some(b) => b, .None => return .None }
+        if method == .Post {
+            let tok = times_up_api_blood.store.mint_board_share(user_id, board.id)?
+            return .Some(match tok {
+                .Some(t) => blood_api_lib.json.json_response(200u16, "{\"token\":\"${blood_api_lib.json.json_escape(t)}\"}"),
+                .None => blood_api_lib.json.err_status(409u16, "could not mint a share link"),
+            })
+        }
+        if method == .Delete {
+            let row = times_up_api_blood.store.revoke_board_share(user_id, board.id)?
+            return .Some(match row {
+                .Some(r) => blood_api_lib.json.json_response(200u16, board_row_json(r)),
+                .None => blood_api_lib.json.err_status(404u16, "board not found"),
+            })
         }
         return .None
     }
