@@ -78,3 +78,7 @@ pub fn ensure_folder_created(user_id: str, title: str) -> (str, bool) needs { sq
         }
     }
 }
+
+pub fn feed_title_for(feed_id: str) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    sql.scalar_opt<str>("SELECT title FROM feeds WHERE id = $1::uuid LIMIT 1", [sql.text(feed_id)])?
+}

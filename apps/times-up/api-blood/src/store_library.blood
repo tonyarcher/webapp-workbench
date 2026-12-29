@@ -41,3 +41,51 @@ pub fn list_unread_counts(user_id: str) -> Vec<FeedUnreadRow> needs { sql.Db } f
         [sql.text(user_id)],
     )?
 }
+
+@derive(sql.Row, Eq, Show)
+pub struct SavedArticleRow {
+    pub id: str
+    pub article_id: str
+    pub feed_id: Option<str>
+    pub feed_title: Option<str>
+    pub title: str
+    pub link: Option<str>
+    pub author: Option<str>
+    pub summary: Option<str>
+    pub published_ms: Option<i64>
+    pub saved_at_ms: i64
+}
+
+pub fn list_saved_articles(user_id: str) -> Vec<SavedArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<SavedArticleRow>(
+        "SELECT id::text AS id, article_id, feed_id::text AS feed_id, feed_title, title, link, author, summary, (EXTRACT(EPOCH FROM published_at) * 1000)::bigint AS published_ms, (EXTRACT(EPOCH FROM saved_at) * 1000)::bigint AS saved_at_ms FROM saved_articles WHERE user_id = $1::uuid ORDER BY saved_at DESC LIMIT 200",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn find_saved_article(user_id: str, article_id: str) -> Option<SavedArticleRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<SavedArticleRow>(
+        "SELECT id::text AS id, article_id, feed_id::text AS feed_id, feed_title, title, link, author, summary, (EXTRACT(EPOCH FROM published_at) * 1000)::bigint AS published_ms, (EXTRACT(EPOCH FROM saved_at) * 1000)::bigint AS saved_at_ms FROM saved_articles WHERE user_id = $1::uuid AND article_id = $2 LIMIT 1",
+        [sql.text(user_id), sql.text(article_id)],
+    )?
+    if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
+
+pub fn create_saved_article(user_id: str, article: times_up_api_blood.store.ArticleRow, feed_title: Option<str>) -> SavedArticleRow needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<SavedArticleRow>(
+        "INSERT INTO saved_articles (id, user_id, article_id, feed_id, feed_title, title, link, author, summary, published_at) VALUES (gen_random_uuid(), $1::uuid, $2, $3::uuid, $4, $5, $6, $7, $8, to_timestamp($9::double precision / 1000.0)) RETURNING id::text AS id, article_id, feed_id::text AS feed_id, feed_title, title, link, author, summary, (EXTRACT(EPOCH FROM published_at) * 1000)::bigint AS published_ms, (EXTRACT(EPOCH FROM saved_at) * 1000)::bigint AS saved_at_ms",
+        [sql.text(user_id), sql.text(article.id), sql.text(article.feed_id), blood_api_lib.json.opt_text(feed_title), sql.text(article.title), blood_api_lib.json.opt_text(article.link), blood_api_lib.json.opt_text(article.author), blood_api_lib.json.opt_text(article.summary), sql.int(article.published_ms)],
+    )?
+    rows[0].clone()
+}
+
+pub fn delete_saved_article(user_id: str, article_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("DELETE FROM saved_articles WHERE user_id = $1::uuid AND article_id = $2", [sql.text(user_id), sql.text(article_id)])?
+}
+
+pub fn list_alert_saved_searches(user_id: str) -> Vec<SavedSearchRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<SavedSearchRow>(
+        "SELECT id::text AS id, title, query, scope_kind, scope_id::text AS scope_id, sort_order, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, alert, alert_push FROM saved_searches WHERE user_id = $1::uuid AND alert = true ORDER BY sort_order ASC, created_at ASC",
+        [sql.text(user_id)],
+    )?
+}

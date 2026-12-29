@@ -39,6 +39,10 @@ pub const R_FEEDS_POST: u32 = 60u32
 pub const R_OPML_POST: u32 = 51u32
 pub const R_BOARDS_GET: u32 = 70u32
 pub const R_BOARDS_POST: u32 = 71u32
+pub const R_ALERTS_GET: u32 = 72u32
+pub const R_SAVED_ARTICLES_GET: u32 = 73u32
+pub const R_SAVED_ARTICLES_POST: u32 = 74u32
+pub const R_SYNC_POST: u32 = 75u32
 pub const R_NOTES_GET: u32 = 80u32
 
 fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
@@ -63,6 +67,10 @@ fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Get, "/notes", R_NOTES_GET)?
     b.add(.Post, "/boards", R_BOARDS_POST)?
     b.add(.Post, "/feeds", R_FEEDS_POST)?
+    b.add(.Get, "/alerts", R_ALERTS_GET)?
+    b.add(.Get, "/saved-articles", R_SAVED_ARTICLES_GET)?
+    b.add(.Post, "/saved-articles", R_SAVED_ARTICLES_POST)?
+    b.add(.Post, "/sync", R_SYNC_POST)?
     b.add(.Post, "/folders", R_FOLDERS_POST)?
 }
 
@@ -87,6 +95,9 @@ fn add_options_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Options, "/opml", 150u32)?
     b.add(.Options, "/feeds", 160u32)?
     b.add(.Options, "/folders", 130u32)?
+    b.add(.Options, "/alerts", 172u32)?
+    b.add(.Options, "/saved-articles", 173u32)?
+    b.add(.Options, "/sync", 175u32)?
 }
 
 layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
@@ -149,6 +160,10 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_BOARDS_GET => handle_boards_get(user_id)?,
         R_NOTES_GET => handle_notes_get(user_id)?,
         R_BOARDS_POST => handle_boards_post(user_id, req)?,
+        R_ALERTS_GET => handle_alerts_get(user_id)?,
+        R_SAVED_ARTICLES_GET => handle_saved_articles_get(user_id)?,
+        R_SAVED_ARTICLES_POST => handle_saved_articles_post(user_id, req)?,
+        R_SYNC_POST => handle_sync_post(user_id)?,
         R_FEEDS_POST => handle_feeds_post(user_id, req)?,
         R_FOLDERS_POST => handle_folders_post(user_id, req)?,
         _ => blood_api_lib.json.err_status(404u16, "not found"),
