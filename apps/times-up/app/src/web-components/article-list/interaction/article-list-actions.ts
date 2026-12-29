@@ -81,7 +81,12 @@ export async function markShownReadAction(host: { items: Article[]; hideRead: bo
     }
     if (!ids.length) return;
     const ok = await markShownRead(ids);
-    if (!ok) return;
+    if (!ok) {
+        // Reset so the list recovers instead of staying stuck with
+        // optimistically-painted read rows and no refresh.
+        await host.reset();
+        return;
+    }
     host.hideRead = true;
     await host.reset();
 }
