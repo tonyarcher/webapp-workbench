@@ -195,6 +195,7 @@ fn handle_missing_stubs(user_id: str, path: str, method: http.Method) -> Option<
     }
     if method == .Get {
         if path == "/articles/facets" { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
+        if path == "/numbers" { return .Some(blood_api_lib.json.json_response(200u16, "{\"numbers\":[],\"disagreements\":[]}")) }
         if path == "/bundles" { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
         if path == "/editions" { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
         if path == "/editions/latest" { return .Some(blood_api_lib.json.err_status(404u16, "not found")) }
