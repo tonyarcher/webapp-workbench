@@ -2,36 +2,6 @@ namespace times_up_api_blood
 
 
 
-fn handle_settings_put(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
-    let body = body_string(req)
-    if body == "__INVALID_UTF8__" { return blood_api_lib.json.err_status(400u16, "invalid body") }
-    let settings_raw = match blood_api_lib.request.json_object_after_key(body, "settings") {
-        .Some(v) => v,
-        .None => return blood_api_lib.json.err_status(400u16, "settings object is required"),
-    }
-    let entries = blood_api_lib.request.json_object_entries(settings_raw)
-    times_up_api_blood.store.upsert_settings(user_id, entries)?
-    handle_settings_get(user_id)?
-}
-fn handle_settings_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
-    let rows = times_up_api_blood.store.list_settings(user_id)?
-    let body = "{\"settings\":{"
-    let first = true
-    for i in 0..rows.len() {
-        let row = rows[i]
-        let trimmed = row.value.trim()
-        if trimmed.is_empty() || trimmed == "null" { continue }
-        let valid = try { let _ = std.json.format_pretty(trimmed)?; true } catch { std.json.Bad { .. } => false }
-        if !valid { continue }
-        let comma = if first { "" } else { "," }
-        first = false
-        let key = blood_api_lib.json.json_escape(row.setting_key)
-        body = "${body}${comma}\"${key}\":${trimmed}"
-    }
-    body = "${body}}"
-    blood_api_lib.json.json_response(200u16, body)
-}
-
 fn view_settings_storage_key(view_kind: str, view_id: str) -> str {
     if view_kind == "all" || view_kind == "default" { view_kind.clone() } else { "${view_kind}:${view_id}" }
 }
@@ -78,6 +48,16 @@ fn handle_view_settings_get(user_id: str) -> http.Response needs { sql.Db } fail
     blood_api_lib.json.json_response(200u16, body)
 }
 
+fn article_matches_q(row: times_up_api_blood.store.ArticleRow, q: str) -> bool {
+    let needle = q
+    let title = std.text.lower(row.title)
+    if title.contains(needle) { return true }
+    let summary = match row.summary { .Some(v) => std.text.lower(v), .None => "" }
+    if summary.contains(needle) { return true }
+    let author = match row.author { .Some(v) => std.text.lower(v), .None => "" }
+    author.contains(needle)
+}
+
 fn handle_library_folders_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
     let folders = times_up_api_blood.store.list_folders(user_id)?
     let saved = times_up_api_blood.store.list_saved_searches(user_id)?
@@ -122,50 +102,6 @@ fn feed_health(last_error: Option<str>, failures: i32, last_fetched_at_ms: Optio
         .Some(fetched) => if now_ms - fetched > 604800000i64 { "stale" } else { "ok" },
         .None => "ok",
     }
-}
-
-fn json_opt_str(v: Option<str>) -> str {
-    match v {
-        .Some(s) => { let escaped = blood_api_lib.json.json_escape(s); "\"${escaped}\"" },
-        .None => "null",
-    }
-}
-
-fn json_opt_i64(v: Option<i64>) -> str {
-    match v { .Some(n) => "${n}", .None => "null" }
-}
-
-fn json_string_or_null(s: str) -> str {
-    if s.is_empty() { "null" } else { let escaped = blood_api_lib.json.json_escape(s); "\"${escaped}\"" }
-}
-
-fn feed_row_json(row: times_up_api_blood.store.FeedRow, folder_ids: Vec<str>, unread: i64, sync: Option<times_up_api_blood.store.FeedSyncRow>, now_ms: i64) -> str {
-    let id = blood_api_lib.json.json_escape(row.id)
-    let title = blood_api_lib.json.json_escape(row.title)
-    let url = blood_api_lib.json.json_escape(row.xml_url)
-    let site_url = json_string_or_null(row.site_url)
-    let icon = json_string_or_null(row.icon)
-    let added = row.added_at_ms
-    let source_kind = blood_api_lib.json.json_escape(row.source_kind)
-    let item_selector = json_string_or_null(row.item_selector)
-    let page_url = json_string_or_null(row.page_url)
-    let fids = "["
-    let first = true
-    for i in 0..folder_ids.len() {
-        let comma = if first { "" } else { "," }
-        first = false
-        let fid = blood_api_lib.json.json_escape(folder_ids[i])
-        fids = "${fids}${comma}\"${fid}\""
-    }
-    fids = "${fids}]"
-    let (last_fetched, last_error, failures, moved_to_url, status) = match sync {
-        .Some(s) => {
-            let health = feed_health(s.last_error.clone(), s.consecutive_failures, s.last_fetched_at_ms, now_ms)
-            (json_opt_i64(s.last_fetched_at_ms), json_opt_str(s.last_error), s.consecutive_failures, json_opt_str(s.moved_to_url), health)
-        },
-        .None => ("null", "null", 0i32, "null", "ok"),
-    }
-    "{\"id\":\"${id}\",\"title\":\"${title}\",\"url\":\"${url}\",\"folderIds\":${fids},\"unread\":${unread},\"addedAt\":${added},\"siteUrl\":${site_url},\"icon\":${icon},\"lastFetchedAt\":${last_fetched},\"lastError\":${last_error},\"consecutiveFailures\":${failures},\"status\":\"${status}\",\"sourceKind\":\"${source_kind}\",\"itemSelector\":${item_selector},\"pageUrl\":${page_url},\"movedToUrl\":${moved_to_url}}"
 }
 
 fn handle_library_feeds_get(user_id: str) -> http.Response needs { sql.Db, std.sys.Clock } fails { sql.Error } {
@@ -471,9 +407,12 @@ fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response n
         },
         .None => Option.None<i64>,
     }
-    match q_opt {
-        .Some(v) => if !blood_api_lib.request.percent_decode(v).trim().is_empty() { return blood_api_lib.json.err_status(400u16, "search queries not yet ported to Blood") },
-        .None => (),
+    let q = match q_opt {
+        .Some(v) => {
+            let dv = std.text.lower(blood_api_lib.request.percent_decode(v).trim())
+            if dv.is_empty() { Option.None<str> } else { Option.Some(dv) }
+        },
+        .None => Option.None<str>,
     }
     let (cursor_k, cursor_id) = match cursor_opt {
         .Some(v) => {
@@ -503,8 +442,15 @@ fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response n
         .Some(v) => { let n = try { std.num.parse_i64(blood_api_lib.request.percent_decode(v))? } catch { _ => 50i64 }; if n < 1i64 { 1i64 } else if n > 500i64 { 500i64 } else { n } },
         .None => 50i64,
     }
-    let fetch_limit = limit + 1i64
-    let rows = times_up_api_blood.store.list_articles_scoped(user_id, times_up_api_blood.store.ArticleQuery { scope_kind: scope_kind, scope_id: scope_id, sort: sort.clone(), unread_only: unread_only, limit: fetch_limit, since_ms: since_ms, cursor_k: cursor_k, cursor_id: cursor_id })?
+    let has_q = q.is_some()
+    let fetch_limit = if has_q { 500i64 } else { limit + 1i64 }
+    let rows_all = times_up_api_blood.store.list_articles_scoped(user_id, times_up_api_blood.store.ArticleQuery { scope_kind: scope_kind, scope_id: scope_id, sort: sort.clone(), unread_only: unread_only, limit: fetch_limit, since_ms: since_ms, cursor_k: cursor_k, cursor_id: cursor_id, q: q.clone() })?
+    let rows = if has_q {
+        let needle = match q { .Some(v) => v, .None => "" }
+        let filtered: Vec<times_up_api_blood.store.ArticleRow> = Vec.new()
+        for i in 0..rows_all.len() { if article_matches_q(rows_all[i].clone(), needle) { filtered.push(rows_all[i].clone()) } }
+        filtered
+    } else { rows_all }
     let has_more = rows.len() > limit.to_u64()
     let page_len = if has_more { limit.to_u64() } else { rows.len() }
     let out = "{\"items\":["
