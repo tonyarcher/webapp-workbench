@@ -1,19 +1,12 @@
 namespace blood_policy
 
 const TEST_LIMITS: Limits = Limits {
+    min_test_coverage_pct: 80u64,
     max_file_lines: 500u64,
     max_fn_lines: 30u64,
     max_fn_branches: 10u64,
     max_fn_args: 5u64,
     max_files_per_dir: 10u64,
-}
-
-fn sample_file() -> str {
-    "fn alpha(a: str, b: str) -> str {\n" +
-    "    let x = a\n" +
-    "    if x.is_empty() { return b }\n" +
-    "    x\n" +
-    "}\n"
 }
 
 test "parse_limit reads config values" {
@@ -85,17 +78,15 @@ test "check_all_dirs enforces max_files_per_dir" {
     assert ok.is_empty()
 }
 
-test "default_limits matches tight policy" {
-    let d = default_limits()
-    assert d.max_file_lines == 500u64
-    assert d.max_fn_lines == 30u64
-    assert d.max_fn_branches == 10u64
-    assert d.max_fn_args == 5u64
-    assert d.max_files_per_dir == 10u64
-}
+
 test "load_limits reads config from MemFs" {
     provide { std.sys.MemFs } {
         let fs = std.r#test.MemFs.new()
+        std.sys.Fs.make_dir_all("apps")?
+        std.sys.Fs.make_dir_all("apps/build")?
+        std.sys.Fs.make_dir_all("tools")?
+        std.sys.Fs.make_dir_all("tools/blood-policy")?
+        std.sys.Fs.make_dir_all("tools/blood-policy/src")?
         std.sys.write_text("blood-policy.json", "{\"max_file_lines\": 500, \"max_fn_lines\": 30, \"max_fn_branches\": 10, \"max_fn_args\": 5, \"max_files_per_dir\": 10}")?
         let l = load_limits("blood-policy.json")?
         assert l.max_file_lines == 500u64
@@ -109,6 +100,11 @@ test "load_limits reads config from MemFs" {
 test "scan_file flags max_file_lines" {
     provide { std.sys.MemFs } {
         let fs = std.r#test.MemFs.new()
+        std.sys.Fs.make_dir_all("apps")?
+        std.sys.Fs.make_dir_all("apps/build")?
+        std.sys.Fs.make_dir_all("tools")?
+        std.sys.Fs.make_dir_all("tools/blood-policy")?
+        std.sys.Fs.make_dir_all("tools/blood-policy/src")?
         let body = std.bytes.Bytes.new()
         let i = 0u64
         while i < 10u64 {
@@ -117,7 +113,7 @@ test "scan_file flags max_file_lines" {
         }
         let text = std.bytes.to_str(body.view_of()) ?? ""
         std.sys.write_text("big.blood", text)?
-        let tight = Limits { max_file_lines: 5u64, max_fn_lines: 30u64, max_fn_branches: 10u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
+        let tight = Limits { min_test_coverage_pct: 80u64, max_file_lines: 5u64, max_fn_lines: 30u64, max_fn_branches: 10u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
         let findings = Vec.new<Finding>()
         scan_file("big.blood", tight, mut findings)?
         assert findings.len() == 1u64
@@ -128,6 +124,11 @@ test "scan_file flags max_file_lines" {
 test "scan_file flags max_fn_args" {
     provide { std.sys.MemFs } {
         let fs = std.r#test.MemFs.new()
+        std.sys.Fs.make_dir_all("apps")?
+        std.sys.Fs.make_dir_all("apps/build")?
+        std.sys.Fs.make_dir_all("tools")?
+        std.sys.Fs.make_dir_all("tools/blood-policy")?
+        std.sys.Fs.make_dir_all("tools/blood-policy/src")?
         let body = "fn f(a: str, b: str, c: str, d: str, e: str, f: str) -> str {\n    a\n}\n"
         std.sys.write_text("args.blood", body)?
         let findings = Vec.new<Finding>()
@@ -152,6 +153,11 @@ test "count_commas handles 1 to 6" {
 test "scan_file flags sql_interpolation let_mut and secret_log" {
     provide { std.sys.MemFs } {
         let fs = std.r#test.MemFs.new()
+        std.sys.Fs.make_dir_all("apps")?
+        std.sys.Fs.make_dir_all("apps/build")?
+        std.sys.Fs.make_dir_all("tools")?
+        std.sys.Fs.make_dir_all("tools/blood-policy")?
+        std.sys.Fs.make_dir_all("tools/blood-policy/src")?
         let b = std.bytes.Bytes.new()
         b.push_str("let mut q = \"sql.exec(\\\"SELECT $")
         b.push_byte(123u8)
@@ -167,11 +173,108 @@ test "scan_file flags sql_interpolation let_mut and secret_log" {
 test "scan_file flags max_fn_lines and max_fn_branches" {
     provide { std.sys.MemFs } {
         let fs = std.r#test.MemFs.new()
+        std.sys.Fs.make_dir_all("apps")?
+        std.sys.Fs.make_dir_all("apps/build")?
+        std.sys.Fs.make_dir_all("tools")?
+        std.sys.Fs.make_dir_all("tools/blood-policy")?
+        std.sys.Fs.make_dir_all("tools/blood-policy/src")?
         let body = "fn f() -> u64 {\n    if a == 1u64 { }\n    if b == 2u64 { }\n    if c == 3u64 { }\n}\n"
         std.sys.write_text("branch.blood", body)?
-        let tight = Limits { max_file_lines: 500u64, max_fn_lines: 3u64, max_fn_branches: 2u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
+        let tight = Limits { min_test_coverage_pct: 80u64, max_file_lines: 500u64, max_fn_lines: 3u64, max_fn_branches: 2u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
         let findings = Vec.new<Finding>()
         scan_file("branch.blood", tight, mut findings)?
         assert findings.len() >= 2u64
+    }
+}
+test "default_limits matches tight policy" {
+    let d = default_limits()
+    assert d.min_test_coverage_pct == 80u64
+    assert d.max_file_lines == 500u64
+    assert d.max_fn_lines == 30u64
+}
+
+test "fn_word extracts function name" {
+    assert fn_word("fn alpha(a: str) -> str {") == "alpha"
+    assert fn_word("pub fn beta(mut x: i64) -> () {") == "beta"
+}
+
+test "declared_fns lists functions" {
+    let src = "fn helper() -> u64 { 1 }\npub fn public_one(a: str) -> str { a }\n"
+    let names = declared_fns(src)
+    assert names.len() == 2u64
+    assert names[0] == "helper"
+    assert names[1] == "public_one"
+}
+
+test "read_test_calls finds exercised helpers" {
+    provide { std.sys.MemFs } {
+        let fs = std.r#test.MemFs.new()
+        std.sys.Fs.make_dir_all("apps")?
+        std.sys.Fs.make_dir_all("apps/build")?
+        std.sys.Fs.make_dir_all("tools")?
+        std.sys.Fs.make_dir_all("tools/blood-policy")?
+        std.sys.Fs.make_dir_all("tools/blood-policy/src")?
+        std.sys.write_text("policy.blood", "fn helper() -> u64 { 1 }\n")?
+        std.sys.write_text("t.blood", "test \"a\" { assert helper(1) == 1 }")?
+        let calls = read_test_calls("policy.blood", "t.blood")?
+        assert contains_str(calls, "helper")
+        assert !contains_str(calls, "untested")
+    }
+}
+test "push_finding records rule" {
+    let findings = Vec.new<Finding>()
+    push_finding(mut findings, "a.blood", 42u64, "sample_rule")
+    assert findings.len() == 1u64
+    assert findings[0].path == "a.blood"
+    assert findings[0].line == 42u64
+    assert findings[0].rule == "sample_rule"
+}
+
+test "list_files discovers blood files under MemFs" {
+    provide { std.sys.MemFs } {
+        let fs = std.r#test.MemFs.new()
+        std.sys.Fs.make_dir_all("apps")?
+        std.sys.Fs.make_dir_all("apps/build")?
+        std.sys.Fs.make_dir_all("tools")?
+        std.sys.Fs.make_dir_all("tools/blood-policy")?
+        std.sys.Fs.make_dir_all("tools/blood-policy/src")?
+        std.sys.write_text("apps/a.blood", "fn x() {}")?
+        std.sys.write_text("apps/build/b.blood", "fn y() {}")?
+        let files = Vec.new<str>()
+        list_files("apps", mut files)?
+        assert files.len() == 1u64
+    }
+}
+
+test "check_test_coverage passes at 80 percent" {
+    provide { std.sys.MemFs } {
+        let fs = std.r#test.MemFs.new()
+        std.sys.Fs.make_dir_all("apps")?
+        std.sys.Fs.make_dir_all("apps/build")?
+        std.sys.Fs.make_dir_all("tools")?
+        std.sys.Fs.make_dir_all("tools/blood-policy")?
+        std.sys.Fs.make_dir_all("tools/blood-policy/src")?
+        std.sys.write_text("tools/blood-policy/src/policy.blood", "fn a() {}\nfn b() {}\nfn c() {}\nfn d() {}\nfn e() {}")?
+        std.sys.write_text("tools/blood-policy/src/policy_tests.blood", "a()\nb()\nc()\nd()")?
+        let findings = Vec.new<Finding>()
+        check_test_coverage("blood-policy.json", 80u64, mut findings)?
+        assert findings.is_empty()
+    }
+}
+
+test "check_test_coverage fails below 80 percent" {
+    provide { std.sys.MemFs } {
+        let fs = std.r#test.MemFs.new()
+        std.sys.Fs.make_dir_all("apps")?
+        std.sys.Fs.make_dir_all("apps/build")?
+        std.sys.Fs.make_dir_all("tools")?
+        std.sys.Fs.make_dir_all("tools/blood-policy")?
+        std.sys.Fs.make_dir_all("tools/blood-policy/src")?
+        std.sys.write_text("tools/blood-policy/src/policy.blood", "fn a() {}\nfn b() {}\nfn c() {}\nfn d() {}\nfn e() {}")?
+        std.sys.write_text("tools/blood-policy/src/policy_tests.blood", "a()\nb()")?
+        let findings = Vec.new<Finding>()
+        check_test_coverage("blood-policy.json", 80u64, mut findings)?
+        assert findings.len() == 1u64
+        assert findings[0].rule == "test_coverage"
     }
 }

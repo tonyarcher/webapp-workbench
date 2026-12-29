@@ -6,6 +6,7 @@
 namespace blood_policy
 
 struct Limits {
+    min_test_coverage_pct: u64
     max_file_lines: u64
     max_fn_lines: u64
     max_fn_branches: u64
@@ -20,7 +21,7 @@ struct Finding {
 }
 
 fn default_limits() -> Limits {
-    Limits { max_file_lines: 500u64, max_fn_lines: 30u64, max_fn_branches: 10u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
+    Limits { min_test_coverage_pct: 80u64, max_file_lines: 500u64, max_fn_lines: 30u64, max_fn_branches: 10u64, max_fn_args: 5u64, max_files_per_dir: 10u64 }
 }
 
 fn parse_limit(cfg: str, key: str, fallback: u64) -> u64 {
@@ -47,6 +48,7 @@ fn load_limits(path: str) -> Limits needs { std.sys.Fs } fails { std.sys.IoError
     let cfg = std.sys.Fs.read_text(path)?
     let d = default_limits()
     Limits {
+        min_test_coverage_pct: parse_limit(cfg, "min_test_coverage_pct", d.min_test_coverage_pct),
         max_file_lines: parse_limit(cfg, "max_file_lines", d.max_file_lines),
         max_fn_lines: parse_limit(cfg, "max_fn_lines", d.max_fn_lines),
         max_fn_branches: parse_limit(cfg, "max_fn_branches", d.max_fn_branches),
@@ -59,13 +61,14 @@ fn is_ignored_path(path: str) -> bool {
     path.contains("/build/") || path.contains("/node_modules/") || path.contains("/dist/")
 }
 
-fn list_files(dir: str, mut out: Vec<str>) -> () needs { std.os.Libc } fails { std.os.Errno } {
-    let entries = std.os.list_dir(dir)?
+fn list_files(dir: str, mut out: Vec<str>) -> () needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let entries = std.sys.Fs.list(dir)?
     let i = 0u64
     while i < entries.len() {
         let entry = entries[i]
         let full = std.path.join(dir, entry.name)
-        if entry.kind is std.sys.FileKind.Dir {
+        let st = std.sys.Fs.lstat(full)?
+        if st.kind is std.sys.FileKind.Dir {
             if !is_ignored_path(full) {
                 list_files(full, mut out)?
             }
@@ -79,6 +82,14 @@ fn list_files(dir: str, mut out: Vec<str>) -> () needs { std.os.Libc } fails { s
 fn split_code(line: str) -> str {
     let at = try { line.find("//")? } catch { std.NotFound { .. } => return line.trim() }
     line[0u64..at].trim().clone()
+}
+
+fn fn_word(line: str) -> str {
+    let start = 0u64
+    if line.starts_with("pub fn ") { start = 7u64 } else { start = 3u64 }
+    let rest = line[start..line.len()].trim()
+    let idx = try { rest.find("(")? } catch { std.NotFound { .. } => return "" }
+    rest[0u64..idx].trim().clone()
 }
 
 fn count_commas(line: str) -> u64 {
@@ -211,6 +222,7 @@ pub fn main() fails { std.sys.IoError, std.os.Errno, std.Malformed } {
             i = i + 1u64
         }
         check_all_dirs(root, limits.max_files_per_dir, files, mut findings)
+        check_test_coverage(cfg_path, limits.min_test_coverage_pct, mut findings)?
         if findings.is_empty() {
             emit("blood policy: ok")?
         } else {
@@ -255,4 +267,70 @@ fn contains_str(items: view Vec<str>, needle: str) -> bool {
     let i = 0u64
     while i < items.len() { if items[i] == needle { return true }; i = i + 1u64 }
     false
+}
+// Test-coverage gate: require >= 80% of this package's functions to be
+// exercised by *_tests.blood. Reads the sources directly (no compiler API).
+fn declared_fns(src: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let lines = src.split("\n")
+    let i = 0u64
+    while i < lines.len() {
+        let code = split_code(lines[i].trim())
+        if (code.starts_with("fn ") || code.starts_with("pub fn ")) && code.contains("(") {
+            let name = fn_word(code)
+            if !name.is_empty() && name != "main" { out.push(name) }
+        }
+        i = i + 1u64
+    }
+    out
+}
+
+fn read_test_calls(src_path: str, test_path: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let src = std.sys.Fs.read_text(src_path)?
+    let tests = std.sys.Fs.read_text(test_path)?
+    let out = Vec.new<str>()
+    let fns = declared_fns(src)
+    let f = 0u64
+    while f < fns.len() {
+        let name = fns[f].clone()
+        let call = name.clone()
+        call.push("(")
+        if tests.contains(call) { out.push(name) }
+        f = f + 1u64
+    }
+    out
+}
+
+fn check_test_coverage(cfg_path: str, limit: u64, mut findings: Vec<Finding>) -> () needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    // Compute the package dir from the config path (blood-policy.json at repo root).
+    let pkg = std.path.join(std.path.parent(cfg_path) ?? ".", "tools/blood-policy/src")
+    let sources = std.sys.Fs.list(pkg)?
+    let declared = Vec.new<str>()
+    let called = Vec.new<str>()
+    let i = 0u64
+    while i < sources.len() {
+        let name = sources[i].name
+        if name.ends_with(".blood") && !name.ends_with("_tests.blood") {
+            let src = std.sys.Fs.read_text(std.path.join(pkg, name))?
+            let fns = declared_fns(src)
+            let j = 0u64
+            while j < fns.len() { declared.push(fns[j].clone()); j = j + 1u64 }
+        } else if name.ends_with("_tests.blood") {
+            let calls = read_test_calls(std.path.join(pkg, "policy.blood"), std.path.join(pkg, name))?
+            let j = 0u64
+            while j < calls.len() { called.push(calls[j].clone()); j = j + 1u64 }
+        }
+        i = i + 1u64
+    }
+    if declared.is_empty() { return }
+    let covered = 0u64
+    let d = 0u64
+    while d < declared.len() {
+        if contains_str(called, declared[d].clone()) { covered = covered + 1u64 }
+        d = d + 1u64
+    }
+    let pct = (covered * 100u64) / declared.len()
+    if pct < limit {
+        findings.push(Finding { path: pkg.clone(), line: 0u64, rule: "test_coverage" })
+    }
 }
