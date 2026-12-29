@@ -156,7 +156,13 @@ internal fun verifySpecs(
             "cd '$rootStr'",
             "/tmp/blood-policy-verify apps blood-policy.json",
         ).joinToString("; ")
-        entries.add(VerifyCheck("blood-lint", "wsl", listOf("wsl", "-d", "Ubuntu", "--", "bash", "-lc", script)))
+        val tool = if (isWindows) "wsl" else "bash"
+        val argv = if (isWindows) {
+            listOf("wsl", "-d", "Ubuntu", "--", "bash", "-lc", script)
+        } else {
+            listOf("bash", "-lc", script)
+        }
+        entries.add(VerifyCheck("blood-lint", tool, argv))
     }
     if (!scoped) entries.addAll(GLOBAL_SCANS)
     return entries

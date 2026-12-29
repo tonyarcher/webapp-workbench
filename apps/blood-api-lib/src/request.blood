@@ -61,3 +61,83 @@ pub fn percent_decode(raw: str) -> str {
     }
     std.bytes.to_str(out.view_of()) ?? raw
 }
+
+/// Presence-aware query parameter lookup. Bare keys yield Some("").
+pub fn query_param_opt(query: str, name: str) -> Option<str> {
+    let q = if query.starts_with("?") { query[1u64..query.len()].clone() } else { query.clone() }
+    for pair in q.split("&") {
+        let eq = try { pair.find("=")? } catch { std.NotFound { .. } => {
+            if pair == name { return Option.Some("") }
+            continue
+        } }
+        if pair[0u64..eq].clone() == name { return Option.Some(pair[(eq + 1u64)..pair.len()].clone()) }
+    }
+    .None
+}
+
+/// Locate a JSON key's colon, skipping whitespace after the quoted key.
+/// Returns the byte offset immediately after ':' or None.
+pub fn json_key_value_start(body: str, key: str) -> Option<u64> {
+    let needle = "\"${key}\""
+    let at = try { body.find(needle)? } catch { std.NotFound { .. } => return .None }
+    let b: [u8] = body
+    let i = at + needle.len()
+    while i < b.len() && (b[i] == 32u8 || b[i] == 9u8 || b[i] == 10u8 || b[i] == 13u8) { i += 1u64 }
+    if i >= b.len() || b[i] != 58u8 { return .None }
+    i += 1u64
+    while i < b.len() && (b[i] == 32u8 || b[i] == 9u8 || b[i] == 10u8 || b[i] == 13u8) { i += 1u64 }
+    Option.Some(i)
+}
+
+pub fn has_json_key(body: str, key: str) -> bool {
+    json_key_value_start(body, key).is_some()
+}
+
+/// Parse a JSON integer value at a top-level-style key. Stops at non-digits.
+pub fn json_i64_after_key(body: str, key: str) -> Option<i64> {
+    let i = match json_key_value_start(body, key) { .Some(v) => v, .None => return .None }
+    let b: [u8] = body
+    let start = i
+    if i < b.len() && b[i] == 45u8 { i += 1u64 }
+    let any_digits = false
+    while i < b.len() && b[i] >= 48u8 && b[i] <= 57u8 { any_digits = true; i += 1u64 }
+    if !any_digits { return .None }
+    try { Option.Some(std.num.parse_i64(body[start..i].clone())?) } catch { _ => .None }
+}
+
+/// Parse a JSON string value at a key. Returns None if not a quoted string.
+pub fn json_string_after_key(body: str, key: str) -> Option<str> {
+    let i = match json_key_value_start(body, key) { .Some(v) => v, .None => return .None }
+    let b: [u8] = body
+    if i >= b.len() || b[i] != 34u8 { return .None }
+    i += 1u64
+    let start = i
+    while i < b.len() && b[i] != 34u8 { i += 1u64 }
+    Option.Some(body[start..i].clone())
+}
+
+/// Slice the raw contents of a JSON array value at a key.
+pub fn json_array_after_key(body: str, key: str) -> Option<str> {
+    let i = match json_key_value_start(body, key) { .Some(v) => v, .None => return .None }
+    let b: [u8] = body
+    if i >= b.len() || b[i] != 91u8 { return .None }
+    i += 1u64
+    let start = i
+    let depth = 1u64
+    while i < b.len() {
+        if b[i] == 91u8 { depth += 1u64 }
+        else if b[i] == 93u8 {
+            depth -= 1u64
+            if depth == 0u64 { return Option.Some(body[start..i].clone()) }
+        }
+        i += 1u64
+    }
+    .None
+}
+
+/// Decode request body as UTF-8, returning None on invalid bytes.
+pub fn body_string_opt(req: view http.Request) -> Option<str> {
+    let span = req.body_span
+    if span.len == 0u32 { return Option.Some("") }
+    try { Option.Some(std.bytes.to_str(req.rx.view_of()[span.off..span.off + span.len])?) } catch { std.Malformed { .. } => .None }
+}

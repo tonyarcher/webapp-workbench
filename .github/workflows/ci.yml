@@ -230,6 +230,23 @@ jobs:
                   Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
                   Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser -AllowClobber
 
+            - name: Cache Blood toolchain
+              uses: actions/cache@v6
+              id: cache-blood
+              with:
+                  path: ~/.blood
+                  key: blood-0.0.26-${{ runner.os }}-${{ runner.arch }}
+            - name: Install Blood toolchain
+              if: steps.cache-blood.outputs.cache-hit != 'true'
+              run: |
+                  mkdir -p "$HOME/.blood/toolchains/v0.0.26" "$HOME/.blood/bin"
+                  curl -fsSL -o /tmp/blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-x86_64.tar.gz
+                  echo "48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6  /tmp/blood.tar.gz" | sha256sum -c -
+                  tar -xzf /tmp/blood.tar.gz -C "$HOME/.blood/toolchains/v0.0.26"
+                  ln -sfn toolchains/v0.0.26 "$HOME/.blood/default"
+                  ln -sfn ../default/blood "$HOME/.blood/bin/blood"
+                  ln -sfn ../default/blood-dev "$HOME/.blood/bin/blood-dev"
+
             # Strict on purpose. Without it ./gradlew verify prints SKIP and still exits 0 when
             # a tool is missing from PATH, so a broken install step above would show up
             # as a green build that ran none of the linters it claims to enforce. With

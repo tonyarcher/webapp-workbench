@@ -394,30 +394,18 @@ fn handle_opml_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.E
     http.Response.text(200u16, xml).with_content_type("text/xml; charset=utf-8")
 }
 
-fn query_param_opt(query: str, name: str) -> Option<str> {
-    let q = if query.starts_with("?") { query[1u64..query.len()].clone() } else { query.clone() }
-    for pair in q.split("&") {
-        let eq = try { pair.find("=")? } catch { std.NotFound { .. } => {
-            if pair == name { return Option.Some("") }
-            continue
-        } }
-        if pair[0u64..eq].clone() == name { return Option.Some(pair[(eq + 1u64)..pair.len()].clone()) }
-    }
-    .None
-}
-
 fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
     let target_off = req.head.target.off.to_u64()
     let target_end = target_off + req.head.target.len.to_u64()
     let path_end = target_off + req.head.path_len.to_u64()
     let query = if target_end > path_end { std.bytes.to_str(req.rx.view_of()[path_end..target_end]) ?? "" } else { "" }
-    let scope_opt = query_param_opt(query, "scope")
-    let sort_opt = query_param_opt(query, "sort")
-    let unread_raw = query_param_opt(query, "unreadOnly")
-    let q_opt = query_param_opt(query, "q")
-    let since_opt = query_param_opt(query, "since")
-    let cursor_opt = query_param_opt(query, "cursor")
-    let limit_opt = query_param_opt(query, "limit")
+    let scope_opt = blood_api_lib.request.query_param_opt(query, "scope")
+    let sort_opt = blood_api_lib.request.query_param_opt(query, "sort")
+    let unread_raw = blood_api_lib.request.query_param_opt(query, "unreadOnly")
+    let q_opt = blood_api_lib.request.query_param_opt(query, "q")
+    let since_opt = blood_api_lib.request.query_param_opt(query, "since")
+    let cursor_opt = blood_api_lib.request.query_param_opt(query, "cursor")
+    let limit_opt = blood_api_lib.request.query_param_opt(query, "limit")
     match unread_raw {
         .Some(v) => if blood_api_lib.request.percent_decode(v) != "1" { return blood_api_lib.json.err_status(400u16, "filter not yet ported to Blood") },
         .None => (),

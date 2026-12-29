@@ -41,50 +41,58 @@ pub const R_BOARDS_GET: u32 = 70u32
 pub const R_BOARDS_POST: u32 = 71u32
 pub const R_NOTES_GET: u32 = 80u32
 
+fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+    b.add(.Get, "/healthz", R_HEALTHZ)?
+    b.add(.Get, "/readyz", R_READYZ)?
+    b.add(.Get, "/", R_ROOT)?
+    b.add(.Get, "/settings", R_SETTINGS_GET)?
+    b.add(.Get, "/view-settings", R_VIEW_SETTINGS_GET)?
+    b.add(.Get, "/library/folders", R_LIBRARY_FOLDERS_GET)?
+    b.add(.Get, "/library/feeds", R_LIBRARY_FEEDS_GET)?
+    b.add(.Get, "/library/counts", R_LIBRARY_COUNTS_GET)?
+    b.add(.Get, "/library", R_LIBRARY_GET)?
+    b.add(.Get, "/articles/stats", R_ARTICLES_STATS_GET)?
+    b.add(.Get, "/articles", R_ARTICLES_LIST_GET)?
+    b.add(.Post, "/articles/state", R_ARTICLES_STATE_POST)?
+    b.add(.Post, "/articles/read-before", R_ARTICLES_READ_BEFORE_POST)?
+    b.add(.Post, "/articles/read-all", R_ARTICLES_READ_ALL_POST)?
+    b.add(.Post, "/articles/home", R_ARTICLES_HOME_POST)?
+    b.add(.Get, "/opml", R_OPML_GET)?
+    b.add(.Post, "/opml", R_OPML_POST)?
+    b.add(.Get, "/boards", R_BOARDS_GET)?
+    b.add(.Get, "/notes", R_NOTES_GET)?
+    b.add(.Post, "/boards", R_BOARDS_POST)?
+    b.add(.Post, "/feeds", R_FEEDS_POST)?
+    b.add(.Post, "/folders", R_FOLDERS_POST)?
+}
+
+fn add_options_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+    b.add(.Options, "/healthz", 100u32)?
+    b.add(.Options, "/readyz", 101u32)?
+    b.add(.Options, "/", 102u32)?
+    b.add(.Options, "/settings", 110u32)?
+    b.add(.Options, "/view-settings", 111u32)?
+    b.add(.Options, "/library/folders", 120u32)?
+    b.add(.Options, "/library/feeds", 121u32)?
+    b.add(.Options, "/library/counts", 122u32)?
+    b.add(.Options, "/library", 123u32)?
+    b.add(.Options, "/articles/stats", 140u32)?
+    b.add(.Options, "/articles", 141u32)?
+    b.add(.Options, "/articles/state", 142u32)?
+    b.add(.Options, "/articles/read-before", 143u32)?
+    b.add(.Options, "/articles/read-all", 144u32)?
+    b.add(.Options, "/articles/home", 145u32)?
+    b.add(.Options, "/boards", 170u32)?
+    b.add(.Options, "/notes", 180u32)?
+    b.add(.Options, "/opml", 150u32)?
+    b.add(.Options, "/feeds", 160u32)?
+    b.add(.Options, "/folders", 130u32)?
+}
+
 layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
-        b.add(.Get, "/healthz", R_HEALTHZ)?
-        b.add(.Get, "/readyz", R_READYZ)?
-        b.add(.Get, "/", R_ROOT)?
-        b.add(.Get, "/settings", R_SETTINGS_GET)?
-        b.add(.Get, "/view-settings", R_VIEW_SETTINGS_GET)?
-        b.add(.Get, "/library/folders", R_LIBRARY_FOLDERS_GET)?
-        b.add(.Get, "/library/feeds", R_LIBRARY_FEEDS_GET)?
-        b.add(.Get, "/library/counts", R_LIBRARY_COUNTS_GET)?
-        b.add(.Get, "/library", R_LIBRARY_GET)?
-        b.add(.Get, "/articles/stats", R_ARTICLES_STATS_GET)?
-        b.add(.Get, "/articles", R_ARTICLES_LIST_GET)?
-        b.add(.Post, "/articles/state", R_ARTICLES_STATE_POST)?
-        b.add(.Post, "/articles/read-before", R_ARTICLES_READ_BEFORE_POST)?
-        b.add(.Post, "/articles/read-all", R_ARTICLES_READ_ALL_POST)?
-        b.add(.Post, "/articles/home", R_ARTICLES_HOME_POST)?
-        b.add(.Get, "/opml", R_OPML_GET)?
-        b.add(.Post, "/opml", R_OPML_POST)?
-        b.add(.Get, "/boards", R_BOARDS_GET)?
-        b.add(.Get, "/notes", R_NOTES_GET)?
-        b.add(.Post, "/boards", R_BOARDS_POST)?
-        b.add(.Post, "/feeds", R_FEEDS_POST)?
-        b.add(.Post, "/folders", R_FOLDERS_POST)?
-        b.add(.Options, "/healthz", 100u32)?
-        b.add(.Options, "/readyz", 101u32)?
-        b.add(.Options, "/", 102u32)?
-        b.add(.Options, "/settings", 110u32)?
-        b.add(.Options, "/view-settings", 111u32)?
-        b.add(.Options, "/library/folders", 120u32)?
-        b.add(.Options, "/library/feeds", 121u32)?
-        b.add(.Options, "/library/counts", 122u32)?
-        b.add(.Options, "/library", 123u32)?
-        b.add(.Options, "/articles/stats", 140u32)?
-        b.add(.Options, "/articles", 141u32)?
-        b.add(.Options, "/articles/state", 142u32)?
-        b.add(.Options, "/articles/read-before", 143u32)?
-        b.add(.Options, "/articles/read-all", 144u32)?
-        b.add(.Options, "/articles/home", 145u32)?
-        b.add(.Options, "/boards", 170u32)?
-        b.add(.Options, "/notes", 180u32)?
-        b.add(.Options, "/opml", 150u32)?
-        b.add(.Options, "/feeds", 160u32)?
-        b.add(.Options, "/folders", 130u32)?
+        add_data_routes(mut b)?
+        add_options_routes(mut b)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
@@ -149,48 +157,8 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
 
 layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
-        b.add(.Get, "/healthz", R_HEALTHZ)?
-        b.add(.Get, "/readyz", R_READYZ)?
-        b.add(.Get, "/", R_ROOT)?
-        b.add(.Get, "/settings", R_SETTINGS_GET)?
-        b.add(.Get, "/view-settings", R_VIEW_SETTINGS_GET)?
-        b.add(.Get, "/library/folders", R_LIBRARY_FOLDERS_GET)?
-        b.add(.Get, "/library/feeds", R_LIBRARY_FEEDS_GET)?
-        b.add(.Get, "/library/counts", R_LIBRARY_COUNTS_GET)?
-        b.add(.Get, "/library", R_LIBRARY_GET)?
-        b.add(.Get, "/articles/stats", R_ARTICLES_STATS_GET)?
-        b.add(.Get, "/articles", R_ARTICLES_LIST_GET)?
-        b.add(.Post, "/articles/state", R_ARTICLES_STATE_POST)?
-        b.add(.Post, "/articles/read-before", R_ARTICLES_READ_BEFORE_POST)?
-        b.add(.Post, "/articles/read-all", R_ARTICLES_READ_ALL_POST)?
-        b.add(.Post, "/articles/home", R_ARTICLES_HOME_POST)?
-        b.add(.Get, "/opml", R_OPML_GET)?
-        b.add(.Post, "/opml", R_OPML_POST)?
-        b.add(.Get, "/boards", R_BOARDS_GET)?
-        b.add(.Get, "/notes", R_NOTES_GET)?
-        b.add(.Post, "/boards", R_BOARDS_POST)?
-        b.add(.Post, "/feeds", R_FEEDS_POST)?
-        b.add(.Post, "/folders", R_FOLDERS_POST)?
-        b.add(.Options, "/healthz", 100u32)?
-        b.add(.Options, "/readyz", 101u32)?
-        b.add(.Options, "/", 102u32)?
-        b.add(.Options, "/settings", 110u32)?
-        b.add(.Options, "/view-settings", 111u32)?
-        b.add(.Options, "/library/folders", 120u32)?
-        b.add(.Options, "/library/feeds", 121u32)?
-        b.add(.Options, "/library/counts", 122u32)?
-        b.add(.Options, "/library", 123u32)?
-        b.add(.Options, "/articles/stats", 140u32)?
-        b.add(.Options, "/articles", 141u32)?
-        b.add(.Options, "/articles/state", 142u32)?
-        b.add(.Options, "/articles/read-before", 143u32)?
-        b.add(.Options, "/articles/read-all", 144u32)?
-        b.add(.Options, "/articles/home", 145u32)?
-        b.add(.Options, "/boards", 170u32)?
-        b.add(.Options, "/notes", 180u32)?
-        b.add(.Options, "/opml", 150u32)?
-        b.add(.Options, "/feeds", 160u32)?
-        b.add(.Options, "/folders", 130u32)?
+        add_data_routes(mut b)?
+        add_options_routes(mut b)?
     }
 
     fn handle(mut req: http.Request) -> http.Response {
