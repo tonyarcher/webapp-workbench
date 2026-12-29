@@ -89,3 +89,33 @@ pub fn list_alert_saved_searches(user_id: str) -> Vec<SavedSearchRow> needs { sq
         [sql.text(user_id)],
     )?
 }
+
+
+pub fn create_saved_search(user_id: str, title: str, query: str, scope_kind: str, scope_id: Option<str>, alert: bool, alert_push: bool) -> SavedSearchRow needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<SavedSearchRow>(
+        "INSERT INTO saved_searches (id, user_id, title, query, scope_kind, scope_id, sort_order, alert, alert_push) VALUES (gen_random_uuid(), $1::uuid, $2, $3, $4, $5::uuid, COALESCE((SELECT MAX(sort_order)+1 FROM saved_searches WHERE user_id=$1::uuid),0), $6, $7) RETURNING id::text AS id, title, query, scope_kind, scope_id::text AS scope_id, sort_order, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, alert, alert_push",
+        [sql.text(user_id), sql.text(title), sql.text(query), sql.text(scope_kind), blood_api_lib.json.opt_text(scope_id), sql.bool(alert), sql.bool(alert_push)],
+    )?
+    rows[0].clone()
+}
+
+pub fn update_saved_search(user_id: str, id: str, title: str, query: str, scope_kind: str, scope_id: Option<str>, alert: bool, alert_push: bool) -> Option<SavedSearchRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<SavedSearchRow>(
+        "UPDATE saved_searches SET title=$3, query=$4, scope_kind=$5, scope_id=$6::uuid, alert=$7, alert_push=$8 WHERE user_id=$1::uuid AND id=$2::uuid RETURNING id::text AS id, title, query, scope_kind, scope_id::text AS scope_id, sort_order, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, alert, alert_push",
+        [sql.text(user_id), sql.text(id), sql.text(title), sql.text(query), sql.text(scope_kind), blood_api_lib.json.opt_text(scope_id), sql.bool(alert), sql.bool(alert_push)],
+    )?
+    if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
+
+pub fn delete_saved_search(user_id: str, id: str) -> bool needs { sql.Db } fails { sql.Error } {
+    let n = sql.exec("DELETE FROM saved_searches WHERE user_id=$1::uuid AND id=$2::uuid", [sql.text(user_id), sql.text(id)])?
+    n > 0i64
+}
+
+pub fn reorder_saved_searches(user_id: str, ids: Vec<str>) -> () needs { sql.Db } fails { sql.Error } {
+    let n = 0i64
+    for i in 0..ids.len() {
+        let _ = sql.exec("UPDATE saved_searches SET sort_order=$3 WHERE user_id=$1::uuid AND id=$2::uuid", [sql.text(user_id), sql.text(ids[i]), sql.int(n)])?
+        n = n + 1i64
+    }
+}

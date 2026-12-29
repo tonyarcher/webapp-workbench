@@ -88,6 +88,79 @@ fn handle_boards_reorder(user_id: str, req: http.Request) -> http.Response needs
     blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
 }
 
+
+
+fn saved_search_json(row: times_up_api_blood.store.SavedSearchRow) -> str {
+    let id = blood_api_lib.json.json_escape(row.id)
+    let title = blood_api_lib.json.json_escape(row.title)
+    let query = blood_api_lib.json.json_escape(row.query)
+    let scope_kind = blood_api_lib.json.json_escape(row.scope_kind)
+    let scope_id = match row.scope_id { .Some(v) => { let sid = blood_api_lib.json.json_escape(v); let q = "\""; q.push(sid); q.push("\""); q }, .None => "null" }
+    let alert = if row.alert { "true" } else { "false" }
+    let alert_push = if row.alert_push { "true" } else { "false" }
+    let out = "{\"id\":\""
+    out.push(id); out.push("\",\"title\":\""); out.push(title); out.push("\",\"query\":\""); out.push(query)
+    out.push("\",\"scopeKind\":\""); out.push(scope_kind); out.push("\",\"scopeId\":"); out.push(scope_id)
+    out.push(",\"sortOrder\":"); out.push(std.text.show(row.sort_order))
+    out.push(",\"createdAt\":"); out.push(std.text.show(row.created_at_ms))
+    out.push(",\"unread\":0,\"alert\":"); out.push(alert); out.push(",\"alertPush\":"); out.push(alert_push); out.push("}")
+    out
+}
+
+fn handle_saved_search_mutation(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
+    if path == "/saved-searches/reorder" {
+        if method == .Post {
+            let body = body_string(req)
+            let ids_json = match blood_api_lib.request.json_array_after_key(body, "ids") { .Some(v) => v, .None => return .Some(blood_api_lib.json.err_status(400u16, "ids array is required")) }
+            let ids = blood_api_lib.json.json_strings(ids_json)
+            times_up_api_blood.store.reorder_saved_searches(user_id, ids)?
+            return .Some(blood_api_lib.json.json_response(200u16, "{\"ok\":true}"))
+        }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
+    if path == "/saved-searches" {
+        if method == .Post {
+            let body = body_string(req)
+            let title = blood_api_lib.json.json_string_field(body, "title")
+            let query = blood_api_lib.json.json_string_field(body, "query")
+            if title.is_empty() || query.is_empty() { return .Some(blood_api_lib.json.err_status(400u16, "title and query are required")) }
+            let scope_kind = if blood_api_lib.request.has_json_key(body, "scopeKind") { blood_api_lib.json.json_string_field(body, "scopeKind") } else { "all" }
+            let scope_id = if blood_api_lib.request.has_json_key(body, "scopeId") { let v = blood_api_lib.json.json_string_field(body, "scopeId"); if v.is_empty() { Option.None<str> } else { Option.Some(v) } } else { Option.None<str> }
+            let alert = body.contains("\"alert\":true")
+            let alert_push = body.contains("\"alertPush\":true")
+            let row = times_up_api_blood.store.create_saved_search(user_id, title, query, scope_kind, scope_id, alert, alert_push)?
+            return .Some(blood_api_lib.json.json_response(200u16, saved_search_json(row)))
+        }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
+    if path.starts_with("/saved-searches/") {
+        let id = path[16u64..path.len()].clone()
+        if id.is_empty() || id.contains("/") { return .None }
+        if !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid saved search id")) }
+        if method == .Put {
+            let body = body_string(req)
+            let title = blood_api_lib.json.json_string_field(body, "title")
+            let query = blood_api_lib.json.json_string_field(body, "query")
+            if title.is_empty() || query.is_empty() { return .Some(blood_api_lib.json.err_status(400u16, "title and query are required")) }
+            let scope_kind = if blood_api_lib.request.has_json_key(body, "scopeKind") { blood_api_lib.json.json_string_field(body, "scopeKind") } else { "all" }
+            let scope_id = if blood_api_lib.request.has_json_key(body, "scopeId") { let v = blood_api_lib.json.json_string_field(body, "scopeId"); if v.is_empty() { Option.None<str> } else { Option.Some(v) } } else { Option.None<str> }
+            let alert = body.contains("\"alert\":true")
+            let alert_push = body.contains("\"alertPush\":true")
+            let row = times_up_api_blood.store.update_saved_search(user_id, id, title, query, scope_kind, scope_id, alert, alert_push)?
+            match row { .Some(v) => return .Some(blood_api_lib.json.json_response(200u16, saved_search_json(v))), .None => return .Some(blood_api_lib.json.err_status(404u16, "saved search not found")) }
+        }
+        if method == .Delete {
+            let deleted = times_up_api_blood.store.delete_saved_search(user_id, id)?
+            if !deleted { return .Some(blood_api_lib.json.err_status(404u16, "saved search not found")) }
+            return .Some(blood_api_lib.json.json_response(200u16, "{\"ok\":true}"))
+        }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
+    .None
+}
 fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
     if path == "/folders/reorder" {
         if method == .Post { return .Some(handle_folders_reorder(user_id, req)?) }
@@ -151,6 +224,8 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
     if notes is .Some(_) { return notes }
     let entries = handle_board_entries_mutation(user_id, path, method, req)?
     if entries is .Some(_) { return entries }
+    let saved_search = handle_saved_search_mutation(user_id, path, method, req)?
+    if saved_search is .Some(_) { return saved_search }
     handle_highlights_mutation(user_id, path, method, req)?
 }
 
