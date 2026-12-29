@@ -390,3 +390,71 @@ fn handle_bundles_get(id: str) -> http.Response {
 fn handle_bundles_import(id: str, user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
     blood_api_lib.json.json_response(200u16, "{\"ok\":true,\"imported\":0,\"skipped\":0,\"errors\":[]}")
 }
+
+fn interest_json(row: times_up_api_blood.store.InterestRow) -> str {
+    let id = blood_api_lib.json.json_escape(row.id)
+    let kind = blood_api_lib.json.json_escape(row.kind)
+    let label = blood_api_lib.json.json_escape(row.label)
+    let key = blood_api_lib.json.json_escape(row.key)
+    let origin = blood_api_lib.json.json_escape(row.origin)
+    let feed_id = match row.feed_id { .Some(v) => { let e = blood_api_lib.json.json_escape(v); let q = "\""; q.push(e); q.push("\""); q }, .None => "null" }
+    let out = "{\"id\":\""; out.push(id); out.push("\",\"kind\":\""); out.push(kind); out.push("\",\"label\":\""); out.push(label)
+    out.push("\",\"key\":\""); out.push(key); out.push("\",\"weight\":"); out.push(std.text.show(row.weight))
+    out.push(",\"origin\":\""); out.push(origin); out.push("\",\"feedId\":"); out.push(feed_id)
+    out.push(",\"enabled\":"); out.push(if row.enabled { "true" } else { "false" }); out.push(",\"createdAt\":"); out.push(std.text.show(row.created_at_ms)); out.push("}")
+    out
+}
+
+fn handle_interests_list(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_interests(user_id)?
+    let out = "{\"items\":["
+    let first = true
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        out.push(comma); out.push(interest_json(row.clone()))
+    }
+    out.push("]}")
+    blood_api_lib.json.json_response(200u16, out)
+}
+
+fn handle_interests_add(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    let kind = blood_api_lib.json.json_string_field(body, "kind")
+    let label = blood_api_lib.json.json_string_field(body, "label")
+    if kind.is_empty() || label.is_empty() { return blood_api_lib.json.err_status(400u16, "kind and label are required") }
+    let id = times_up_api_blood.store.add_interest(user_id, kind, label)?
+    let out = "{\"id\":\""; out.push(blood_api_lib.json.json_escape(id)); out.push("\"}"); blood_api_lib.json.json_response(200u16, out)
+}
+
+fn handle_interests_edit(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    let id = blood_api_lib.json.json_string_field(body, "id")
+    if id.is_empty() { return blood_api_lib.json.err_status(400u16, "id is required") }
+    let label = if blood_api_lib.request.has_json_key(body, "label") { Option.Some(blood_api_lib.json.json_string_field(body, "label")) } else { Option.None<str> }
+    let enabled = if body.contains("\"enabled\":true") { Option.Some(true) } else if body.contains("\"enabled\":false") { Option.Some(false) } else { Option.None<bool> }
+    let ok = times_up_api_blood.store.edit_interest(user_id, id, label, enabled, Option.None<f64>)?
+    if !ok { return blood_api_lib.json.err_status(404u16, "interest not found") }
+    blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+}
+
+fn handle_interests_forget(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    let id = blood_api_lib.json.json_string_field(body, "id")
+    if id.is_empty() { return blood_api_lib.json.err_status(400u16, "id is required") }
+    let reason = blood_api_lib.json.json_string_field(body, "reason")
+    let ok = times_up_api_blood.store.forget_interest(user_id, id)?
+    if !ok { return blood_api_lib.json.err_status(404u16, "interest not found") }
+    blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+}
+
+fn handle_interests_merge(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    let id = blood_api_lib.json.json_string_field(body, "id")
+    let target_id = blood_api_lib.json.json_string_field(body, "targetId")
+    if id.is_empty() || target_id.is_empty() { return blood_api_lib.json.err_status(400u16, "id and targetId are required") }
+    let ok = times_up_api_blood.store.merge_interests(user_id, id, target_id)?
+    if !ok { return blood_api_lib.json.err_status(404u16, "interest not found") }
+    blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+}

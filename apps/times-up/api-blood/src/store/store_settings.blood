@@ -170,3 +170,58 @@ pub fn is_entity_forgotten(user_id: str, entity_key: str) -> bool needs { sql.Db
     let n = sql.scalar_opt<i64>("SELECT 1 FROM entity_mutes WHERE user_id = $1::uuid AND entity_key = $2 AND forgotten = true", [sql.text(user_id), sql.text(entity_key)])?
     n.is_some()
 }
+
+
+@derive(sql.Row, Eq, Show)
+pub struct InterestRow {
+    pub id: str
+    pub kind: str
+    pub label: str
+    pub key: str
+    pub weight: f64
+    pub origin: str
+    pub feed_id: Option<str>
+    pub enabled: bool
+    pub created_at_ms: i64
+}
+
+pub fn list_interests(user_id: str) -> Vec<InterestRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<InterestRow>(
+        "SELECT id::text AS id, kind, label, key, weight, origin, feed_id::text AS feed_id, enabled, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms FROM interests WHERE user_id = $1::uuid ORDER BY weight DESC, created_at DESC",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn add_interest(user_id: str, kind: str, label: str) -> str needs { sql.Db } fails { sql.Error } {
+    let key = std.text.lower(label)
+    let rows = sql.query_as<InterestRow>(
+        "INSERT INTO interests (id, user_id, kind, label, key, origin, enabled) VALUES (gen_random_uuid(), $1::uuid, $2, $3, $4, 'manual', true) ON CONFLICT (user_id, kind, key) DO NOTHING RETURNING id::text AS id, kind, label, key, weight, origin, feed_id::text AS feed_id, enabled, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms",
+        [sql.text(user_id), sql.text(kind), sql.text(label), sql.text(key)],
+    )?
+    if rows.len() > 0 { rows[0].id.clone() } else {
+        let existing = sql.scalar<str>("SELECT id::text FROM interests WHERE user_id = $1::uuid AND kind = $2 AND key = $3", [sql.text(user_id), sql.text(kind), sql.text(key)])?
+        existing
+    }
+}
+
+pub fn edit_interest(user_id: str, id: str, label: Option<str>, enabled: Option<bool>, weight: Option<f64>) -> bool needs { sql.Db } fails { sql.Error } {
+    let lbl = match label { .Some(v) => v, .None => "" }
+    let ena = match enabled { .Some(v) => if v { 1i64 } else { 0i64 }, .None => -1i64 }
+    let wgt = match weight { .Some(v) => v, .None => -1.0 }
+    let n = sql.exec(
+        "UPDATE interests SET label = CASE WHEN $3 = '' THEN label ELSE $3 END, enabled = CASE WHEN $4 = -1 THEN enabled ELSE ($4 = 1) END, weight = CASE WHEN $5 < 0 THEN weight ELSE $5 END WHERE user_id = $1::uuid AND id = $2::uuid",
+        [sql.text(user_id), sql.text(id), sql.text(lbl), sql.int(ena), sql.text(std.text.show(wgt))],
+    )?
+    n > 0i64
+}
+
+pub fn forget_interest(user_id: str, id: str) -> bool needs { sql.Db } fails { sql.Error } {
+    let n = sql.exec("DELETE FROM interests WHERE user_id = $1::uuid AND id = $2::uuid", [sql.text(user_id), sql.text(id)])?
+    n > 0i64
+}
+
+pub fn merge_interests(user_id: str, id: str, target_id: str) -> bool needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("UPDATE interests SET weight = weight + (SELECT weight FROM interests WHERE id = $2::uuid AND user_id = $1::uuid), enabled = true WHERE id = $3::uuid AND user_id = $1::uuid", [sql.text(user_id), sql.text(id), sql.text(target_id)])?
+    let _ = sql.exec("DELETE FROM interests WHERE id = $1::uuid AND user_id = $2::uuid", [sql.text(id), sql.text(user_id)])?
+    true
+}

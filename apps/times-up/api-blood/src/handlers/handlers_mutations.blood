@@ -48,6 +48,27 @@ fn handle_bundle_mutation(path: str, method: http.Method, user_id: str, req: htt
     }
     .None
 }
+
+
+fn handle_interest_mutation(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
+    if path == "/interests" {
+        if method == .Get { return .Some(handle_interests_list(user_id)?) }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
+    if path == "/interests/edit" || path == "/interests/add" || path == "/interests/forget" || path == "/interests/merge" {
+        if method == .Post {
+            let resp = if path == "/interests/edit" { handle_interests_edit(user_id, req)? }
+                else if path == "/interests/add" { handle_interests_add(user_id, req)? }
+                else if path == "/interests/forget" { handle_interests_forget(user_id, req)? }
+                else { handle_interests_merge(user_id, req)? }
+            return .Some(resp)
+        }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
+    .None
+}
 fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
     if path == "/folders/reorder" {
         if method == .Post { return .Some(handle_folders_reorder(user_id, req)?) }
