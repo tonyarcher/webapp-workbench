@@ -24,6 +24,7 @@ pub const R_ROOT: u32 = 3u32
 pub const R_SETTINGS_GET: u32 = 10u32
 pub const R_SETTINGS_PUT: u32 = 12u32
 pub const R_VIEW_SETTINGS_GET: u32 = 11u32
+pub const R_VIEW_SETTINGS_PUT: u32 = 13u32
 pub const R_LIBRARY_FOLDERS_GET: u32 = 20u32
 pub const R_LIBRARY_FEEDS_GET: u32 = 21u32
 pub const R_LIBRARY_COUNTS_GET: u32 = 22u32
@@ -54,6 +55,7 @@ fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Get, "/settings", R_SETTINGS_GET)?
     b.add(.Put, "/settings", R_SETTINGS_PUT)?
     b.add(.Get, "/view-settings", R_VIEW_SETTINGS_GET)?
+    b.add(.Put, "/view-settings", R_VIEW_SETTINGS_PUT)?
     b.add(.Get, "/library/folders", R_LIBRARY_FOLDERS_GET)?
     b.add(.Get, "/library/feeds", R_LIBRARY_FEEDS_GET)?
     b.add(.Get, "/library/counts", R_LIBRARY_COUNTS_GET)?
@@ -151,6 +153,7 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_SETTINGS_GET => handle_settings_get(user_id)?,
         R_SETTINGS_PUT => handle_settings_put(user_id, req)?,
         R_VIEW_SETTINGS_GET => handle_view_settings_get(user_id)?,
+        R_VIEW_SETTINGS_PUT => handle_view_settings_put(user_id, req)?,
         R_LIBRARY_FOLDERS_GET => handle_library_folders_get(user_id)?,
         R_LIBRARY_FEEDS_GET => handle_library_feeds_get(user_id)?,
         R_LIBRARY_COUNTS_GET => handle_library_counts_get(user_id)?,

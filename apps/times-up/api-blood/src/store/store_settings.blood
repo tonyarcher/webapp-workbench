@@ -103,3 +103,11 @@ pub fn upsert_settings(user_id: str, entries: Vec<(str, str)>) -> () needs { sql
         )?
     }
 }
+
+
+pub fn upsert_view_setting(user_id: str, view_kind: str, view_id: str, settings: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO view_settings (user_id, view_kind, view_id, settings, version, updated_at) VALUES ($1::uuid, $2, $3, $4::jsonb, 1, now()) ON CONFLICT (user_id, view_kind, view_id) DO UPDATE SET settings = EXCLUDED.settings, version = view_settings.version + 1, updated_at = now()",
+        [sql.text(user_id), sql.text(view_kind), sql.text(view_id), sql.text(settings)],
+    )?
+}
