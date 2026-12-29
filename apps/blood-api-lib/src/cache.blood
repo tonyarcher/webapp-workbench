@@ -9,7 +9,6 @@ pub service Cache {
     fn get_value(key: str) -> Option<str>
 }
 
-/// No-op local cache (used when Valkey is unavailable/disabled).
 pub layer LocalCache: Cache {
     fn ping() -> bool { true }
     fn acquire_lock(key: str, ttl_secs: i64) -> bool { true }
@@ -21,17 +20,13 @@ pub layer LocalCache: Cache {
 fn resp_bulk(value: str) -> str {
     let n = std.text.show(value.len())
     let s = "$"
-    s.push(n)
-    s.push("\r\n")
-    s.push(value)
-    s.push("\r\n")
+    s.push(n); s.push("\r\n"); s.push(value); s.push("\r\n")
     s
 }
 
 fn resp_array(parts: Vec<str>) -> str {
     let s = "*"
-    s.push(std.text.show(parts.len()))
-    s.push("\r\n")
+    s.push(std.text.show(parts.len())); s.push("\r\n")
     for i in 0..parts.len() { s.push(resp_bulk(parts[i])) }
     s
 }
@@ -44,12 +39,51 @@ fn parse_host_port(url: str) -> (str, u64) {
     let hostport = raw[0u64..slash].clone()
     let colon = try { hostport.find(":")? } catch { std.NotFound { .. } => hostport.len() }
     if colon < hostport.len() {
-            let host = hostport[0u64..colon].clone()
-            let port = try { std.num.parse_i64(hostport[(colon + 1u64)..hostport.len()].clone())? } catch { _ => 6379i64 }
-            (host, if port > 0i64 { port.to_u64() } else { 6379u64 })
+        let host = hostport[0u64..colon].clone()
+        let port = try { std.num.parse_i64(hostport[(colon + 1u64)..hostport.len()].clone())? } catch { _ => 6379i64 }
+        (host, if port > 0i64 { port.to_u64() } else { 6379u64 })
     } else {
         (hostport, 6379u64)
     }
+}
+
+// Read a complete RESP frame into buf. Returns true on success, false on error/truncation.
+fn read_frame(fd: std.os.Fd, mut buf: std.bytes.Bytes, max_bytes: u64) -> bool needs { std.sys.Net } {
+    let total = 0u64
+    let bulk_len = 0i64
+    let header_done = false
+    let need_bytes = 0u64
+    while total < max_bytes {
+        let n = try { std.sys.Net.recv(fd, mut buf)? } catch { _ => return false }
+        if n == 0u64 { break }
+        total = total + n
+        if !header_done {
+            let text = std.bytes.to_str(buf.view_of()[0u64..total]) ?? ""
+            let i = try { text.find("\r\n")? } catch { std.NotFound { .. } => continue }
+            let header = text[0u64..i].clone()
+            if header.starts_with("$") {
+                let len_str = header[1u64..header.len()].clone()
+                let len = try { std.num.parse_i64(len_str)? } catch { _ => return false }
+                if len < 0i64 {
+                    need_bytes = total
+                    header_done = true
+                    if total >= need_bytes { return true }
+                } else {
+                    bulk_len = len
+                    need_bytes = total + (len.to_u64() + 2u64)
+                    header_done = true
+                    if total >= need_bytes { return true }
+                }
+            } else {
+                need_bytes = total
+                header_done = true
+                return true
+            }
+        } else {
+            if total >= need_bytes { return true }
+        }
+    }
+    false
 }
 
 fn send_cmd(url: str, parts: Vec<str>) -> Option<str> needs { std.sys.Net, std.sys.Dns } {
@@ -61,9 +95,11 @@ fn send_cmd(url: str, parts: Vec<str>) -> Option<str> needs { std.sys.Net, std.s
     let fd = try { std.sys.Net.connect(addr, .Some(std.os.Timespec { sec: 2i64, nsec: 0i64 }))? } catch { _ => return .None }
     defer std.sys.Net.close_quiet(move fd)
     let msg = resp_array(parts)
+    // send all bytes
     let _ = try { std.sys.Net.send(fd, msg)? } catch { _ => return .None }
     let buf = std.bytes.Bytes.with_capacity(4096u64)
-    let total = try { std.sys.Net.recv(fd, mut buf)? } catch { _ => 0u64 }
+    if !read_frame(fd, mut buf, 1 * 1024 * 1024u64) { return .None }
+    let total = buf.len()
     let text = std.bytes.to_str(buf.view_of()[0u64..total]) ?? ""
     if text.is_empty() { .None } else { .Some(text) }
 }
@@ -101,4 +137,17 @@ pub layer ValkeyCache(move url: str): Cache needs { std.sys.Net, std.sys.Dns } {
         let end = try { resp.find_from("\r\n", start)? } catch { std.NotFound { .. } => resp.len() }
         .Some(resp[start..end].clone())
     }
+}
+
+
+test "parse_host_port handles defaults" {
+    let (h, p) = parse_host_port("redis://valkey:6379")
+    assert h == "valkey"
+    assert p == 6379u64
+    let (h2, p2) = parse_host_port("localhost")
+    assert h2 == "localhost"
+    assert p2 == 6379u64
+    let (h3, p3) = parse_host_port("redis://127.0.0.1:6380/foo")
+    assert h3 == "127.0.0.1"
+    assert p3 == 6380u64
 }
