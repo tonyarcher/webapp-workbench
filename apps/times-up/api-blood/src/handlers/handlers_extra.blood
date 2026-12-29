@@ -511,3 +511,18 @@ fn handle_article_cluster(article_id: str) -> http.Response needs { sql.Db } fai
         .None => blood_api_lib.json.err_status(404u16, "not found"),
     }
 }
+
+
+fn handle_edition_build(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let target_off = req.head.target.off.to_u64()
+    let target_end = target_off + req.head.target.len.to_u64()
+    let path_end = target_off + req.head.path_len.to_u64()
+    let query = if target_end > path_end { std.bytes.to_str(req.rx.view_of()[path_end..target_end]) ?? "" } else { "" }
+    let window_hours = match blood_api_lib.request.query_param_opt(query, "windowHours") {
+        .Some(v) => { let n = try { std.num.parse_i64(v)? } catch { _ => 24i64 }; if n < 1i64 { 24i64 } else if n > 168i64 { 168i64 } else { n } },
+        .None => 24i64,
+    }
+    let id = times_up_api_blood.store.create_edition(user_id, window_hours)?
+    let out = "{\"id\":\""; out.push(blood_api_lib.json.json_escape(id)); out.push("\",\"status\":\"building\"}")
+    blood_api_lib.json.json_response(200u16, out)
+}

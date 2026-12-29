@@ -225,3 +225,17 @@ pub fn merge_interests(user_id: str, id: str, target_id: str) -> bool needs { sq
     let _ = sql.exec("DELETE FROM interests WHERE id = $1::uuid AND user_id = $2::uuid", [sql.text(id), sql.text(user_id)])?
     true
 }
+
+
+@derive(sql.Row, Eq, Show)
+pub struct EditionIdRow {
+    pub id: str
+}
+
+pub fn create_edition(user_id: str, window_hours: i64) -> str needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<EditionIdRow>(
+        "INSERT INTO editions (id, user_id, window_start, window_end, status, created_at) VALUES (gen_random_uuid(), $1::uuid, now() - ($2::int * interval '1 hour'), now(), 'building', now()) RETURNING id::text AS id",
+        [sql.text(user_id), sql.int(window_hours)],
+    )?
+    rows[0].id.clone()
+}

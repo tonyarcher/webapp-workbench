@@ -98,6 +98,7 @@ fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Post, "/interests/merge", R_INTERESTS_MERGE)?
     b.add(.Get, "/editions", R_EDITIONS_LIST)?
     b.add(.Get, "/editions/latest", R_EDITIONS_LATEST)?
+    b.add(.Post, "/editions/build", R_EDITIONS_BUILD)?
     b.add(.Post, "/boards", R_BOARDS_POST)?
     b.add(.Post, "/feeds", R_FEEDS_POST)?
     b.add(.Get, "/alerts", R_ALERTS_GET)?
@@ -212,6 +213,7 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_INTERESTS_MERGE => handle_interests_merge(user_id, req)?,
         R_EDITIONS_LIST => handle_edition_list(user_id, 10i64)?,
         R_EDITIONS_LATEST => handle_edition_latest(user_id)?,
+        R_EDITIONS_BUILD => handle_edition_build(user_id, req)?,
         R_EDITIONS_GET => handle_edition_get(user_id, path[10u64..path.len()].clone())?,
         R_CLUSTERS_GET => blood_api_lib.json.json_response(200u16, "{\"clusters\":[]}"),
         R_AFFINITY_POST => handle_affinity_post(user_id, req)?,
