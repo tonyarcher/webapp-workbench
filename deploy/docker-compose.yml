@@ -251,6 +251,27 @@ services:
         networks:
             - workbench
 
+    times-up-jobs-blood:
+        logging: *bounded-logs
+        build:
+            context: ..
+            dockerfile: deploy/times-up-jobs-blood/Dockerfile
+        stop_grace_period: 30s
+        environment:
+            LOG_LEVEL: ${LOG_LEVEL:-info}
+            DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/${POSTGRES_DB:-times_up}
+            VALKEY_URL: redis://valkey:6379
+            TIMES_UP_JOBS_ENABLED: ${TIMES_UP_JOBS_ENABLED:-false}
+            TIMES_UP_POLL_INTERVAL_MS: ${TIMES_UP_POLL_INTERVAL_MS:-60000}
+        depends_on:
+            postgres:
+                condition: service_healthy
+            valkey:
+                condition: service_started
+        restart: unless-stopped
+        networks:
+            - workbench
+
     https-proxy:
         logging: *bounded-logs
         build:

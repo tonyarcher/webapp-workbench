@@ -1,0 +1,31 @@
+// Times Up jobs runner. Separate binary from the HTTP API.
+namespace times_up_jobs_blood
+
+layer IdleApp: http.App needs { std.sys.Clock, std.sys.Stdio } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } { }
+    fn handle(mut req: http.Request) -> http.Response {
+        http.Response.status(404u16)
+    }
+}
+
+pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, pg.Error, std.Malformed } {
+    provide { std.sys.Host } {
+        let settings = settings_from_env()
+        let signals = std.sys.Signals.open([.Int, .Term])?
+        defer signals.close() ?? ()
+        let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "info", "ready", "")?
+        if !settings.enabled {
+            let _ = blood_api_lib.log.emit_log(settings.service, settings.log_level, "info", "jobs disabled", "")?
+        }
+        // TODO: poll/ingest/offload/websub/digest/cleanup workers + Valkey client.
+        // Stay alive on SIGINT/SIGTERM even when jobs are disabled so compose
+        // does not spin a restart loop on a zero exit.
+        provide { IdleApp } {
+            let listener = http.listen_on(http.ANY_ADDR, 0u16)?
+            defer std.sys.Net.close(move listener) ?? ()
+            let result = try { http.serve_on_signals(listener, signals, http.ServeOptions {}, { _ => .Continue })? } catch { http.RouteConflict.DuplicateRouteId { id } => { std.sys.Stdio.eprintln("dup route id $id"); return }
+                    _ => { std.sys.Stdio.eprintln("other serve error"); return } }
+            let _ = result
+        }
+    }
+}

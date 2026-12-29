@@ -1,0 +1,25 @@
+// Times Up jobs runner settings.
+namespace times_up_jobs_blood
+
+pub struct Settings {
+    pub service: str
+    pub log_level: str
+    pub database_url: str
+    pub valkey_url: str
+    pub poll_interval_ms: u64
+    pub enabled: bool
+}
+
+pub fn settings_from_env() -> Settings needs { std.sys.Env } {
+    let interval_raw = std.sys.Env.var("TIMES_UP_POLL_INTERVAL_MS") ?? "60000"
+    let interval = try { std.num.parse_u64(interval_raw.trim())? } catch { _ => 60000u64 }
+    let enabled = (std.sys.Env.var("TIMES_UP_JOBS_ENABLED") ?? "false").trim().lower() == "true"
+    Settings {
+        service: std.sys.Env.var("SERVICE_NAME") ?? "times-up-jobs-blood",
+        log_level: blood_api_lib.log.parse_log_level(std.sys.Env.var("LOG_LEVEL") ?? "info"),
+        database_url: std.sys.Env.var("DATABASE_URL") ?? "",
+        valkey_url: std.sys.Env.var("VALKEY_URL") ?? "redis://valkey:6379",
+        poll_interval_ms: interval,
+        enabled: enabled,
+    }
+}
