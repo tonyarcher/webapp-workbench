@@ -234,8 +234,10 @@ jobs:
               uses: actions/cache@v6
               id: cache-blood
               with:
-                  path: ~/.blood
-                  key: blood-0.0.26-${{ runner.os }}-${{ runner.arch }}
+                  path: |
+                      ~/.blood
+                      ~/.cache/blood
+                  key: blood-0.0.26-v2-${{ runner.os }}-${{ runner.arch }}
             - name: Install Blood toolchain
               if: steps.cache-blood.outputs.cache-hit != 'true'
               run: |

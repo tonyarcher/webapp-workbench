@@ -150,6 +150,7 @@ internal fun verifySpecs(
         val script = listOf(
             "export PATH=\$HOME/.blood/bin:\$PATH",
             "cd '$rootStr/apps'",
+            "blood pkg fetch",
             "blood lint --format=compact",
             "cd '$rootStr/tools/blood-policy'",
             "blood build -o /tmp/blood-policy-verify",
