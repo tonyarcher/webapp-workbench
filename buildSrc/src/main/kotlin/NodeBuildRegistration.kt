@@ -179,6 +179,49 @@ fun Project.registerNodeBuildTasks() {
         }
     }
 
+    tasks.register("buildBloodWasm") {
+        group = "build"
+        description = "Build opt-in WASI preview1 .wasm artifacts for Blood APIs (times-up-api-blood)"
+        doLast {
+            val wanted = filteredServices()
+            val binaries = appCatalog.nativeBinaries.filter { (service, _) ->
+                (appFilter.isEmpty() || service in wanted) && service == "times-up-api-blood"
+            }
+            for ((service, path) in binaries) {
+                val nativeOut = file(path)
+                val out = file(nativeOut.parentFile.path + "/" + nativeOut.nameWithoutExtension + ".wasm")
+                out.parentFile.mkdirs()
+                val source = nativeOut.parentFile.parentFile
+                val isWindows = System.getProperty("os.name").lowercase().contains("win")
+                val srcDir = if (isWindows) {
+                    "/mnt/c/" + source.absolutePath.replace('\\', '/').removePrefix("C:/").lowercase()
+                } else {
+                    source.absolutePath
+                }
+                val outPath = if (isWindows) {
+                    "/mnt/c/" + out.absolutePath.replace('\\', '/').removePrefix("C:/").lowercase()
+                } else {
+                    out.absolutePath
+                }
+                val script = listOf(
+                    "export PATH=\$HOME/.blood/bin:\$PATH",
+                    "cd '$srcDir'",
+                    "blood check && blood lint && blood build --target wasm32-wasip1 --release -o '$outPath'",
+                ).joinToString("; ")
+                val argv = if (isWindows) {
+                    listOf("wsl", "-d", "Ubuntu", "--", "bash", "-lc", script)
+                } else {
+                    listOf("bash", "-lc", script)
+                }
+                val buildResult = runCapture(rootDir, argv)
+                if (buildResult.code !=
+                    0
+                ) {
+                    error("buildBloodWasm failed for $service:\n" + buildResult.stdout + "\n" + buildResult.stderr)
+                }
+            }
+        }
+    }
     tasks.register("buildAll") {
         group = "build"
         description = "Build JS workspaces and every Kotlin API boot jar"
