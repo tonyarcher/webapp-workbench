@@ -315,3 +315,28 @@ pub fn list_recent_articles(user_id: str, hours: i64, limit: i64) -> Vec<RecentA
         [sql.text(user_id), sql.int(hours), sql.int(limit)],
     )?
 }
+
+
+@derive(sql.Row, Eq, Show)
+pub struct TopicClusterRow {
+    pub id: str
+    pub label: str
+    pub member_count: i32
+    pub growth_rate: f64
+    pub first_seen_ms: i64
+    pub last_seen_ms: i64
+}
+
+pub fn list_topic_clusters(limit: i64) -> Vec<TopicClusterRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<TopicClusterRow>(
+        "SELECT id::text AS id, label, member_count, growth_rate, (EXTRACT(EPOCH FROM first_seen) * 1000)::bigint AS first_seen_ms, (EXTRACT(EPOCH FROM last_seen) * 1000)::bigint AS last_seen_ms FROM topic_clusters ORDER BY member_count DESC, last_seen DESC LIMIT $1",
+        [sql.int(limit)],
+    )?
+}
+
+pub fn list_cluster_members(cluster_id: str, limit: i64) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<ArticleRow>(
+        "SELECT a.id, a.feed_id::text AS feed_id, a.guid, a.title, (EXTRACT(EPOCH FROM a.published_at) * 1000)::bigint AS published_ms, (EXTRACT(EPOCH FROM a.fetched_at) * 1000)::bigint AS fetched_at_ms, 0 AS read, false AS starred, a.popularity, a.hot, a.link, a.author, a.summary, a.image, a.norm_link, a.comments, a.engagement, a.body_words FROM articles a JOIN topic_cluster_members m ON m.article_id = a.id WHERE m.cluster_id = $1 ORDER BY a.published_at DESC LIMIT $2",
+        [sql.text(cluster_id), sql.int(limit)],
+    )?
+}
