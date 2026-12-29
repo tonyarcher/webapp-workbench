@@ -59,6 +59,8 @@ pub const R_EDITIONS_GET: u32 = 97u32
 pub const R_EDITIONS_BUILD: u32 = 98u32
 pub const R_CLUSTERS_GET: u32 = 90u32
 pub const R_AFFINITY_POST: u32 = 91u32
+pub const R_AI_SUMMARIZE: u32 = 93u32
+pub const R_AI_HIGHLIGHTS: u32 = 94u32
 pub const R_CORRECTIONS_GET: u32 = 92u32
 
 fn add_core_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
@@ -102,6 +104,8 @@ fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Get, "/front-page", R_FRONT_PAGE_GET)?
     b.add(.Get, "/clusters", R_CLUSTERS_GET)?
     b.add(.Post, "/affinity", R_AFFINITY_POST)?
+    b.add(.Post, "/ai/summarize", R_AI_SUMMARIZE)?
+    b.add(.Get, "/ai/highlights/{id}", R_AI_HIGHLIGHTS)?
     b.add(.Get, "/corrections", R_CORRECTIONS_GET)?
     b.add(.Get, "/saved-articles", R_SAVED_ARTICLES_GET)?
     b.add(.Post, "/saved-articles", R_SAVED_ARTICLES_POST)?
@@ -211,6 +215,7 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_EDITIONS_GET => handle_edition_get(user_id, path[10u64..path.len()].clone())?,
         R_CLUSTERS_GET => blood_api_lib.json.json_response(200u16, "{\"clusters\":[]}"),
         R_AFFINITY_POST => handle_affinity_post(user_id, req)?,
+        R_AI_SUMMARIZE => blood_api_lib.json.json_response(200u16, "{\"summary\":\"\"}"),
         R_CORRECTIONS_GET => handle_corrections_get(user_id, 72i64, 50i64)?,
         R_BOARDS_POST => handle_boards_post(user_id, req)?,
         R_ALERTS_GET => handle_alerts_get(user_id)?,
