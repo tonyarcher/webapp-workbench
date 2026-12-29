@@ -88,6 +88,14 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
     if saved_search is .Some(_) { return saved_search }
     let cluster = handle_cluster_mutation(path, method)
     if cluster is .Some(_) { return cluster }
+    if path == "/highlights" {
+        if method == .Get {
+            let r = handle_highlights_mutation(user_id, path, method, req)?
+            match r { .Some(v) => return .Some(v), .None => return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
+        }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
+    }
     let stub = handle_missing_stubs(user_id, path, method)?
     if stub is .Some(_) { return stub }
     handle_highlights_mutation(user_id, path, method, req)?
