@@ -35,3 +35,25 @@ test "parse_article_sort accepts supported values" {
     match parse_article_sort("oldest") { .Some(v) => assert v == "oldest", .None => assert false }
     match parse_article_sort("need") { .None => (), .Some(_) => assert false }
 }
+
+
+pub fn encode_article_cursor(k: f64, id: str) -> str {
+    let kid = blood_api_lib.json.json_escape(id)
+    let ktxt = std.text.show(k)
+    let json = "{"
+    json.push("\"k\":")
+    json.push(ktxt)
+    json.push(",\"id\":\"")
+    json.push(kid)
+    json.push("\"}")
+    std.enc.base64_str(json, std.enc.Base64.UrlNoPad)
+}
+
+pub fn decode_article_cursor(raw: str) -> Option<(f64, str)> {
+    let bytes = try { std.enc.base64_decode_vec(raw, std.enc.Base64.UrlNoPad)? } catch { _ => return .None }
+    let text = std.bytes.to_str(bytes.view_of()) ?? ""
+    let id = blood_api_lib.json.json_string_field(text, "id")
+    if id.is_empty() { return .None }
+    let k = blood_api_lib.json.json_f64_field(text, "k")
+    .Some((k, id))
+}

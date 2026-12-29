@@ -82,10 +82,12 @@ pub struct ArticleQuery {
     pub unread_only: bool
     pub limit: i64
     pub since_ms: Option<i64>
+    pub cursor_k: Option<f64>
+    pub cursor_id: Option<str>
 }
 
 pub fn list_articles(user_id: str, limit: i64) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
-    list_articles_scoped(user_id, ArticleQuery { scope_kind: "all", scope_id: "", sort: "newest", unread_only: false, limit: limit, since_ms: .None })?
+    list_articles_scoped(user_id, ArticleQuery { scope_kind: "all", scope_id: "", sort: "newest", unread_only: false, limit: limit, since_ms: .None, cursor_k: .None, cursor_id: .None })?
 }
 
 pub fn list_articles_scoped(user_id: str, q: ArticleQuery) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
