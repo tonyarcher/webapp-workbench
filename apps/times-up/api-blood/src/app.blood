@@ -50,7 +50,7 @@ pub const R_CLUSTERS_GET: u32 = 90u32
 pub const R_AFFINITY_POST: u32 = 91u32
 pub const R_CORRECTIONS_GET: u32 = 92u32
 
-fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+fn add_core_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Get, "/healthz", R_HEALTHZ)?
     b.add(.Get, "/readyz", R_READYZ)?
     b.add(.Get, "/", R_ROOT)?
@@ -58,6 +58,10 @@ fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Put, "/settings", R_SETTINGS_PUT)?
     b.add(.Get, "/view-settings", R_VIEW_SETTINGS_GET)?
     b.add(.Put, "/view-settings", R_VIEW_SETTINGS_PUT)?
+}
+
+fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+    add_core_routes(mut b)?
     b.add(.Get, "/library/folders", R_LIBRARY_FOLDERS_GET)?
     b.add(.Get, "/library/feeds", R_LIBRARY_FEEDS_GET)?
     b.add(.Get, "/library/counts", R_LIBRARY_COUNTS_GET)?
@@ -175,7 +179,7 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_BOARDS_GET => handle_boards_get(user_id)?,
         R_NOTES_GET => handle_notes_get(user_id)?,
         R_CLUSTERS_GET => blood_api_lib.json.json_response(200u16, "{\"clusters\":[]}"),
-        R_AFFINITY_POST => blood_api_lib.json.json_response(200u16, "{\"ok\":true}"),
+        R_AFFINITY_POST => handle_affinity_post(user_id, req)?,
         R_CORRECTIONS_GET => blood_api_lib.json.json_response(200u16, "{\"items\":[]}"),
         R_BOARDS_POST => handle_boards_post(user_id, req)?,
         R_ALERTS_GET => handle_alerts_get(user_id)?,

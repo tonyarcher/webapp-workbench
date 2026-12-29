@@ -58,6 +58,16 @@ fn article_matches_q(row: times_up_api_blood.store.ArticleRow, q: str) -> bool {
     author.contains(needle)
 }
 
+fn handle_affinity_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    let article_id = blood_api_lib.json.json_string_field(body, "articleId")
+    let amount = blood_api_lib.json.json_f64_field(body, "amount")
+    if article_id.is_empty() { return blood_api_lib.json.err_status(400u16, "articleId is required") }
+    if !times_up_api_blood.store.article_is_owned(user_id, article_id)? { return blood_api_lib.json.err_status(404u16, "article not found") }
+    times_up_api_blood.store.record_affinity(user_id, article_id, amount)?
+    blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+}
+
 fn handle_library_folders_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
     let folders = times_up_api_blood.store.list_folders(user_id)?
     let saved = times_up_api_blood.store.list_saved_searches(user_id)?
