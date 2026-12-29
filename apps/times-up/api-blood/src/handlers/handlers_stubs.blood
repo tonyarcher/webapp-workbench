@@ -1,0 +1,62 @@
+namespace times_up_api_blood
+
+fn correction_kind(text: str) -> str {
+    if text.contains("retract") || text.contains("withdrawn") { return "retraction" }
+    if text.contains("correction") || text.contains("errata") || text.contains("corrected") { return "correction" }
+    if text.contains("clarification") || text.contains("editor's note") || text.contains("earlier version") { return "clarification" }
+    if text.contains("updated") { return "update" }
+    ""
+}
+
+fn correction_item_json(row: times_up_api_blood.store.RecentArticleRow, kind: str, comma: str) -> str {
+    let title = blood_api_lib.json.json_escape(row.title)
+    let link = match row.link { .Some(v) => { let e = blood_api_lib.json.json_escape(v); let q = "\""; q.push(e); q.push("\""); q }, .None => "null" }
+    let feed = blood_api_lib.json.json_escape(row.feed_title)
+    let snippet = blood_api_lib.json.json_escape(match row.summary { .Some(v) => v, .None => "" })
+    let item = comma.clone()
+    item.push("{\"articleId\":\""); item.push(blood_api_lib.json.json_escape(row.id)); item.push("\",\"title\":\""); item.push(title)
+    item.push("\",\"link\":"); item.push(link); item.push(",\"feedTitle\":\""); item.push(feed)
+    item.push("\",\"kind\":\""); item.push(kind); item.push("\",\"matched\":\""); item.push(kind)
+    item.push("\",\"snippet\":\""); item.push(snippet); item.push("\",\"publishedAt\":"); item.push(std.text.show(row.published_ms)); item.push("}")
+    item
+}
+
+fn handle_corrections_get(user_id: str, hours: i64, limit: i64) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_recent_articles(user_id, hours, 500i64)?
+    let out = "{\"items\":["
+    let first = true
+    let count = 0i64
+    for i in 0..rows.len() {
+        if count >= limit { break }
+        let row = rows[i]
+        let text = row.title.clone()
+        text.push(" ")
+        text.push(match row.summary { .Some(v) => v, .None => "" })
+        text.push(" ")
+        text.push(match row.excerpt { .Some(v) => v, .None => "" })
+        let kind = correction_kind(std.text.lower(text))
+        if kind.is_empty() { continue }
+        let comma = if first { "" } else { "," }
+        first = false
+        count = count + 1i64
+        out.push(correction_item_json(row, kind, comma))
+    }
+    out.push("]}")
+    blood_api_lib.json.json_response(200u16, out)
+}
+
+fn edition_json(row: times_up_api_blood.store.EditionRow) -> str {
+    let id = blood_api_lib.json.json_escape(row.id)
+    let body = match row.body { .Some(v) => v, .None => "{}" }
+    let model = match row.model { .Some(v) => { let e = blood_api_lib.json.json_escape(v); let q = "\""; q.push(e); q.push("\""); q }, .None => "null" }
+    let window_hours = ((row.window_end_ms - row.window_start_ms) / 3600000i64)
+    let generated = row.created_at_ms
+    let out = "{\"id\":\""
+    out.push(id); out.push("\",\"generatedAt\":"); out.push(std.text.show(generated))
+    out.push(",\"windowHours\":"); out.push(std.text.show(window_hours))
+    out.push(",\"status\":\""); out.push(row.status); out.push("\"")
+    out.push(",\"model\":"); out.push(model)
+    out.push(",\"sections\":"); out.push(body)
+    out.push("}")
+    out
+}

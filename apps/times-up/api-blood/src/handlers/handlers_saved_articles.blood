@@ -1,0 +1,55 @@
+namespace times_up_api_blood
+
+fn saved_article_json(row: times_up_api_blood.store.SavedArticleRow) -> str {
+    let id = blood_api_lib.json.json_escape(row.id)
+    let article_id = blood_api_lib.json.json_escape(row.article_id)
+    let feed_id = json_opt_str(row.feed_id)
+    let feed_title = json_opt_str(row.feed_title)
+    let title = blood_api_lib.json.json_escape(row.title)
+    let link = json_opt_str(row.link)
+    let author = json_opt_str(row.author)
+    let summary = json_opt_str(row.summary)
+    let published = json_opt_i64(row.published_ms)
+    let saved = row.saved_at_ms
+    "{\"id\":\"${id}\",\"articleId\":\"${article_id}\",\"feedId\":${feed_id},\"feedTitle\":${feed_title},\"title\":\"${title}\",\"link\":${link},\"author\":${author},\"summary\":${summary},\"content\":null,\"contentPending\":false,\"published\":${published},\"savedAt\":${saved}}"
+}
+
+fn handle_saved_articles_mutation(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
+    if path == "/saved-articles" {
+        if method == .Get { return .Some(handle_saved_articles_get(user_id)?) }
+        if method == .Post { return .Some(handle_saved_articles_post(user_id, req)?) }
+        return .None
+    }
+    if path.starts_with("/saved-articles/") {
+        let rest = path[16u64..path.len()].clone()
+        if rest.ends_with("/content") && method == .Get {
+            let id = rest[0u64..(rest.len() - 8u64)].clone()
+            if id.is_empty() || id.contains("/") { return .None }
+            let existing = times_up_api_blood.store.find_saved_article(user_id, id)?
+            return .Some(match existing {
+                .Some(_) => blood_api_lib.json.json_response(200u16, "{\"content\":null}"),
+                .None => blood_api_lib.json.err_status(404u16, "saved article not found"),
+            })
+        }
+        if !rest.is_empty() && !rest.contains("/") && method == .Delete {
+            times_up_api_blood.store.delete_saved_article(user_id, rest)?
+            return .Some(blood_api_lib.json.json_response(200u16, "{\"ok\":true}"))
+        }
+    }
+    .None
+}
+
+fn handle_saved_articles_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_saved_articles(user_id)?
+    let out = "{\"items\":["
+    let body = out
+    let first = true
+    let result = body
+    for i in 0..rows.len() {
+        let comma = if first { "" } else { "," }
+        first = false
+        result = "${result}${comma}${saved_article_json(rows[i].clone())}"
+    }
+    let done = "${result}]}"
+    blood_api_lib.json.json_response(200u16, done)
+}
