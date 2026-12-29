@@ -296,3 +296,22 @@ pub fn get_article_body(user_id: str, article_id: str) -> Option<Option<str>> ne
     let body = sql.scalar_opt<str>("SELECT content_html FROM article_bodies WHERE article_id = $1", [sql.text(article_id)])?
     .Some(body)
 }
+
+
+@derive(sql.Row, Eq, Show)
+pub struct RecentArticleRow {
+    pub id: str
+    pub title: str
+    pub link: Option<str>
+    pub feed_title: str
+    pub published_ms: i64
+    pub summary: Option<str>
+    pub excerpt: Option<str>
+}
+
+pub fn list_recent_articles(user_id: str, hours: i64, limit: i64) -> Vec<RecentArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<RecentArticleRow>(
+        "SELECT a.id, a.title, a.link, f.title AS feed_title, (EXTRACT(EPOCH FROM a.published_at) * 1000)::bigint AS published_ms, a.summary, a.excerpt FROM articles a JOIN subscriptions sub ON sub.feed_id = a.feed_id AND sub.user_id = $1::uuid LEFT JOIN feeds f ON f.id = a.feed_id WHERE a.published_at >= now() - ($2::int * interval '1 hour') ORDER BY a.published_at DESC LIMIT $3",
+        [sql.text(user_id), sql.int(hours), sql.int(limit)],
+    )?
+}

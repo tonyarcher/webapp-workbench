@@ -304,3 +304,42 @@ fn handle_boards_reorder(user_id: str, req: http.Request) -> http.Response needs
 
 
 
+
+
+fn handle_corrections_get(user_id: str, hours: i64, limit: i64) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_recent_articles(user_id, hours, 500i64)?
+    let out = "{\"items\":["
+    let first = true
+    let count = 0i64
+    for i in 0..rows.len() {
+        if count >= limit { break }
+        let row = rows[i]
+        let text = row.title.clone()
+        text.push(" ")
+        text.push(match row.summary { .Some(v) => v, .None => "" })
+        text.push(" ")
+        text.push(match row.excerpt { .Some(v) => v, .None => "" })
+        let text = std.text.lower(text)
+        let kind = if text.contains("retract") || text.contains("withdrawn") { "retraction" }
+            else if text.contains("correction") || text.contains("errata") || text.contains("corrected") { "correction" }
+            else if text.contains("clarification") || text.contains("editor's note") || text.contains("earlier version") { "clarification" }
+            else if text.contains("updated") { "update" }
+            else { "" }
+        if kind.is_empty() { continue }
+        let comma = if first { "" } else { "," }
+        first = false
+        count = count + 1i64
+        let title = blood_api_lib.json.json_escape(row.title)
+        let link = match row.link { .Some(v) => { let e = blood_api_lib.json.json_escape(v); let q = "\""; q.push(e); q.push("\""); q }, .None => "null" }
+        let feed = blood_api_lib.json.json_escape(row.feed_title)
+        let snippet = blood_api_lib.json.json_escape(match row.summary { .Some(v) => v, .None => "" })
+        let item = comma.clone()
+        item.push("{\"articleId\":\""); item.push(blood_api_lib.json.json_escape(row.id)); item.push("\",\"title\":\""); item.push(title)
+        item.push("\",\"link\":"); item.push(link); item.push(",\"feedTitle\":\""); item.push(feed)
+        item.push("\",\"kind\":\""); item.push(kind); item.push("\",\"matched\":\""); item.push(kind)
+        item.push("\",\"snippet\":\""); item.push(snippet); item.push("\",\"publishedAt\":"); item.push(std.text.show(row.published_ms)); item.push("}")
+        out.push(item)
+    }
+    out.push("]}")
+    blood_api_lib.json.json_response(200u16, out)
+}
