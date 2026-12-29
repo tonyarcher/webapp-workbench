@@ -181,11 +181,11 @@ fun Project.registerNodeBuildTasks() {
 
     tasks.register("buildBloodWasm") {
         group = "build"
-        description = "Build opt-in WASI preview1 .wasm artifacts for Blood APIs (times-up-api-blood)"
+        description = "Build opt-in WASI preview1 .wasm artifacts for Blood APIs (times-up-api)"
         doLast {
             val wanted = filteredServices()
             val binaries = appCatalog.nativeBinaries.filter { (service, _) ->
-                (appFilter.isEmpty() || service in wanted) && service == "times-up-api-blood"
+                (appFilter.isEmpty() || service in wanted) && service == "times-up-api"
             }
             for ((service, path) in binaries) {
                 val nativeOut = file(path)

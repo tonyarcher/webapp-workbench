@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Times Up reader UI. Shared TypeScript / Lit / CSS / workflow: repo-root `AGENTS.md`.
-The JSON API and poller are `apps/times-up/api` — see its `AGENTS.md`.
+The JSON API is `apps/times-up/api-blood` and the jobs runner is `apps/times-up/jobs-blood`.
 
 ## Auth
 
@@ -42,6 +42,6 @@ The JSON API and poller are `apps/times-up/api` — see its `AGENTS.md`.
 
 ## Verification
 
-- API or schema changes need assertions in the `apps/times-up/api` tests.
+- API or schema changes need assertions in the `apps/times-up/api-blood` tests.
 - Changes under `src/services/` or `src/db/` need assertions in the matching
   `scripts/smoke.ts` or `scripts/db/db-smoke.ts`.

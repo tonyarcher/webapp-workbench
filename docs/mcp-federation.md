@@ -6,7 +6,7 @@ Status: **keep per-API MCP**; revisit when a listed trigger fires.
 ## Today
 
 - `times-up-api` is the only API that exposes MCP. It serves the Spring AI
-  MODERN transport at `/mcp` (`apps/times-up/api/src/main/kotlin/timesupapi/mcp/`),
+  MODERN transport at `/mcp` (replaced by the Blood API in `apps/times-up/api-blood/`),
   reached through the gateway at `/times-up/api/mcp`.
 - The gateway (`deploy/nginx/default.conf.template`) is a plain HTTP reverse
   proxy. It routes prefixes to services and knows nothing about MCP.

@@ -21,7 +21,7 @@ pub fn settings_from_env() -> Settings needs { std.sys.Env } {
     let port_raw = std.sys.Env.var("PORT") ?? "3000"
     let port = (try { std.num.parse_u64(port_raw.trim())? } catch { _ => 3000u64 }).to_u16()
     Settings {
-        service: std.sys.Env.var("SERVICE_NAME") ?? "times-up-api-blood",
+        service: std.sys.Env.var("SERVICE_NAME") ?? "times-up-api",
         port,
         log_level: blood_api_lib.log.parse_log_level(std.sys.Env.var("LOG_LEVEL") ?? "info"),
         database_url: std.sys.Env.var("DATABASE_URL") ?? "",
@@ -33,7 +33,6 @@ pub fn settings_from_env() -> Settings needs { std.sys.Env } {
         public_origin: std.sys.Env.var("PUBLIC_ORIGIN") ?? "http://localhost",
         poller_enabled: (std.sys.Env.var("TIMES_UP_POLLER_ENABLED") ?? "false").trim().lower() == "true",
         jobs_enabled: (std.sys.Env.var("TIMES_UP_JOBS_ENABLED") ?? "false").trim().lower() == "true",
-        // Side-by-side: Kotlin/Flyway owns migrations until cutover.
-        migrate_enabled: (std.sys.Env.var("TIMES_UP_MIGRATE_ENABLED") ?? "false").trim().lower() == "true",
+        migrate_enabled: (std.sys.Env.var("TIMES_UP_MIGRATE_ENABLED") ?? "true").trim().lower() == "true",
     }
 }

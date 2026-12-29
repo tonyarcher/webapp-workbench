@@ -158,5 +158,5 @@ curl -k https://thinkpad.lan/times-up/
 - `FEATURES.md` — shipped feature inventory and partial-feature follow-ups.
 - `PORTABLE_INTERESTS.md` — interest archive/report schema and conflict rules.
 - `DB_SCALE_PLAN.md` — storage architecture, measurements, and scale triggers.
-- `AGENTS.md`, `app/AGENTS.md`, `api/AGENTS.md` — enforceable project rules.
+- `AGENTS.md`, `app/AGENTS.md`, `api-blood/AGENTS.md` — enforceable project rules.
 - GitHub issues labeled `times-up` and `moonshot` — unfinished product work.

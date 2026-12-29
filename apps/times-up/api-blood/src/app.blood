@@ -131,7 +131,7 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
     match req.route_id {
         R_HEALTHZ => blood_api_lib.json.json_response(200u16, "{\"ok\":true}"),
         R_READYZ => if blood_api_lib.db.ready() { blood_api_lib.json.json_response(200u16, "{\"ok\":true}") } else { blood_api_lib.json.json_response(503u16, "{\"ok\":false}") },
-        R_ROOT => blood_api_lib.json.json_response(200u16, "{\"service\":\"times-up-api-blood\",\"status\":\"migrating\"}"),
+        R_ROOT => blood_api_lib.json.json_response(200u16, "{\"service\":\"times-up-api\",\"status\":\"ready\"}"),
         R_SETTINGS_GET => handle_settings_get(user_id)?,
         R_VIEW_SETTINGS_GET => handle_view_settings_get(user_id)?,
         R_LIBRARY_FOLDERS_GET => handle_library_folders_get(user_id)?,
@@ -193,7 +193,7 @@ layer OfflineApp: http.App needs { AppConfig, std.sys.Clock, std.sys.Stdio, std.
                 match req.route_id {
                     R_HEALTHZ => blood_api_lib.json.json_response(200u16, "{\"ok\":true}"),
                     R_READYZ => blood_api_lib.json.json_response(503u16, "{\"ok\":false}"),
-                    R_ROOT => blood_api_lib.json.json_response(200u16, "{\"service\":\"times-up-api-blood\",\"status\":\"migrating\"}"),
+                    R_ROOT => blood_api_lib.json.json_response(200u16, "{\"service\":\"times-up-api\",\"status\":\"ready\"}"),
                     _ => blood_api_lib.json.err_status(503u16, "database offline"),
                 }
             }

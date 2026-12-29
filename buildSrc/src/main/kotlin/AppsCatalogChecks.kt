@@ -100,9 +100,7 @@ internal fun appsCatalogProblems(root: java.io.File): List<String> {
     for ((service, _) in jars ?: emptyMap<Any, Any>()) {
         if (service.toString() in nativeBinaries) problems.add("service $service is in both apiJars and nativeBinaries")
     }
-    if (jars == null || jars.isEmpty()) {
-        problems.add("apps.json.apiJars must be a non-empty object")
-    } else {
+    if (!jars.isNullOrEmpty()) {
         for ((service, path) in jars) {
             if (service.toString() !in allServices) problems.add("apiJars service $service is not an app service")
             if (path !is String || path.isEmpty()) problems.add("apiJars[$service] must be a non-empty string")

@@ -46,8 +46,7 @@ fun settingsJson(path: java.io.File): Map<String, Any?> {
 
 val apiModules: List<Pair<String, String>> = run {
     val root = settingsJson(file("apps.json"))
-    val jars = root["apiJars"] as? Map<*, *> ?: error("apps.json.apiJars: expected an object")
-    if (jars.isEmpty()) error("apps.json.apiJars must not be empty")
+    val jars = root["apiJars"] as? Map<*, *> ?: emptyMap<Any, Any>()
     jars.map { (service, jar) ->
         if (service !is String || service.isEmpty() || jar !is String || jar.isEmpty()) {
             error("apps.json.apiJars: expected service names to jar paths")

@@ -17,15 +17,12 @@
         "fitness-api": "apps/fitness/api-blood/build/fitness-api-blood",
         "calendar-sync-api": "apps/calendar-sync/api-blood/build/calendar-sync-api-blood",
         "radio-api": "apps/radio-station/api-blood/build/radio-api-blood",
-        "times-up-api-blood": "apps/times-up/api-blood/build/times-up-api-blood",
+        "times-up-api": "apps/times-up/api-blood/build/times-up-api-blood",
         "times-up-jobs-blood": "apps/times-up/jobs-blood/build/times-up-jobs-blood"
     },
-    "apiJars": {
-        "times-up-api": "apps/times-up/api/build/libs/times-up-api-0.1.0.jar"
-    },
+    "apiJars": {},
     "apiRoutes": {
-        "times-up-api": { "path": "/times-up/api/", "readTimeout": "120s" },
-        "times-up-api-blood": { "path": "/times-up/api-blood/" },
+        "times-up-api": { "path": "/times-up/api/" },
         "sloan-api": { "path": "/sloan/api/" },
         "calendar-sync-api": { "path": "/calendar-sync/api/" },
         "radio-api": { "path": "/radio-station/api/" },
@@ -55,15 +52,9 @@
         },
         {
             "id": "times-up-api",
-            "workspaces": ["times-up-api"],
-            "services": ["times-up-api"],
-            "aliases": ["apps/times-up/api"]
-        },
-        {
-            "id": "times-up-api-blood",
             "workspaces": [],
-            "services": ["times-up-api-blood"],
-            "aliases": ["apps/times-up/api-blood"]
+            "services": ["times-up-api"],
+            "aliases": ["apps/times-up/api", "apps/times-up/api-blood", "times-up-api-blood"]
         },
         {
             "id": "times-up-jobs-blood",

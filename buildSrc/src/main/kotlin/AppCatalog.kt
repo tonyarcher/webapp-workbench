@@ -149,8 +149,7 @@ fun loadAppCatalog(rootDir: java.io.File): AppCatalog {
     } ?: error("could not parse app catalog ${file.invariantSeparatorsPath}: expected an object")
     val composeFile = catalogString(root["composeFile"], "apps.json.composeFile")
     val nativeBinaries = catalogStringMap(root["nativeBinaries"] ?: emptyMap<Any, Any>(), "apps.json.nativeBinaries")
-    val apiJars = catalogStringMap(root["apiJars"], "apps.json.apiJars")
-    if (apiJars.isEmpty()) error("apps.json.apiJars must not be empty")
+    val apiJars = catalogStringMap(root["apiJars"] ?: emptyMap<Any, Any>(), "apps.json.apiJars")
     val apiRoutes = LinkedHashMap<String, ApiRouteSpec>()
     catalogObject(root["apiRoutes"] ?: emptyMap<Any, Any>(), "apps.json.apiRoutes").forEach { (service, entry) ->
         if (service !in apiJars && service !in nativeBinaries) {

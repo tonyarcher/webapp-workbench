@@ -1,6 +1,6 @@
 # Times Up
 
-Times Up is a private feed reader and daily briefing app. The `app/` half is a Vite + vanilla TypeScript UI. The `api/` half is a Kotlin JSON API and feed poller. `AGENTS.md` has the product rules; `app/AGENTS.md` and `api/AGENTS.md` have the half-specific rules.
+Times Up is a private feed reader and daily briefing app. The `app/` half is a Vite + vanilla TypeScript UI. The `api-blood/` half is a Blood JSON API; `jobs-blood/` is the separate jobs runner. `AGENTS.md` has the product rules; `app/AGENTS.md` and `api-blood/AGENTS.md` have the half-specific rules.
 
 - `OVERVIEW.md` explains the product, architecture, data flows, and operations.
 - `FEATURES.md` records shipped features and partial-feature follow-ups.

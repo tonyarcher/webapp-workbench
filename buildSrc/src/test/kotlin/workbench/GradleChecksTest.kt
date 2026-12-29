@@ -62,6 +62,6 @@ class GradleChecksTest {
                 "${path.parentFile} must not carry its own detekt.yml copy",
             )
         }
-        assertTrue(referenced > 0)
+        // No Kotlin APIs remain after the Times Up cutover.
     }
 }

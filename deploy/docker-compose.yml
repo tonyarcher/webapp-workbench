@@ -2,8 +2,8 @@
 #   gateway  - nginx Alpine, port 80; serves `/` (hello) and routes subpaths.
 #   baseball - nginx static, serves the Baseball Vite app under /baseball/.
 #   times-up - nginx static, serves Times Up under /times-up/.
-#   times-up-api    - Kotlin JSON API + feed poller for Times Up under
-#                /times-up/api/ (prefix stripped by the gateway).
+#   times-up-api    - Blood JSON API for Times Up under /times-up/api/
+#                (prefix stripped by the gateway).
 #   postgres   - shared Postgres instance; each app gets its own database.
 #                Data persists in the `pgdata` named volume across rebuilds.
 #   sloan - nginx static, serves the Sloan Vite SPA under /sloan/
@@ -59,7 +59,6 @@ services:
             - '443:443'
         depends_on:
             - times-up-api
-            - times-up-api-blood
             - sloan-api
             - calendar-sync-api
             - radio-api
@@ -128,122 +127,19 @@ services:
         build:
             context: ..
             dockerfile: deploy/times-up-api/Dockerfile
-        # Must exceed the 20s graceful shutdown phase in
-        # application-prod.yml, or compose SIGKILLs mid-request.
-        stop_grace_period: 30s
-        environment:
-            # Containers have no memory limit, so the JVM would size its heap
-            # against all host RAM. Cap it at 15% for every API.
-            JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=15}
-            # application-prod.yml: quiet framework logs, gzip, graceful shutdown.
-            SPRING_PROFILES_ACTIVE: prod
-            # JsonLog reads this; the app JSON lines are separate from the
-            # framework levels the prod profile sets.
-            LOG_LEVEL: ${LOG_LEVEL:-info}
-            PORT: 3000
-            DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/${POSTGRES_DB:-times_up}
-            OAUTH_JWKS_URI: http://user-api:3000/oauth/jwks
-            # Defaults derive from PUBLIC_ORIGIN so a deployment sets one public
-            # origin and cannot leave a service advertising a stale host. The
-            # fallback keeps plain-HTTP localhost working with no .env at all.
-            OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
-            # MCP modern-transport Origin/Host validation (#572) reads this.
-            PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost}
-            # WebSub hub callbacks (P3): hubs must reach /websub/callback/**
-            # through the gateway, so the base carries the /times-up/api prefix
-            # the gateway strips. Blank disables hub subscriptions (polling only).
-            WEBSUB_CALLBACK_BASE_URL: ${WEBSUB_CALLBACK_BASE_URL:-${PUBLIC_ORIGIN:-http://localhost}/times-up/api}
-            # Reddit app-only OAuth (P10): register an app to enable ingestion;
-            # unset means follows record a not-configured error instead of fetching.
-            REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID:-}
-            REDDIT_CLIENT_SECRET: ${REDDIT_CLIENT_SECRET:-}
-            REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-}
-            # Operator subjects for admin surfaces (comma-separated IdP subs, deploy/.env only).
-            TIMES_UP_ADMIN_SUBJECTS: ${TIMES_UP_ADMIN_SUBJECTS:-}
-            # Silo mirror (metadata dual-write on ingest). Token shared with
-            # silo-api via SILO_TOKEN in deploy/.env; blank base disables it.
-            SILO_BASE_URL: ${SILO_BASE_URL:-}
-            SILO_TOKEN: ${SILO_TOKEN:-}
-            # Server AI summarization (optional). Empty AI_PROVIDER disables the
-            # /ai backend. Secrets stay in the untracked deploy/.env; compose only
-            # passes them through at run, never into the image.
-            AI_PROVIDER: ${AI_PROVIDER:-}
-            AI_API_URL: ${AI_API_URL:-}
-            AI_MODEL: ${AI_MODEL:-}
-            AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-90000}
-            AI_HOURLY_LIMIT: ${AI_HOURLY_LIMIT:-30}
-            AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-100}
-            AI_API_USER: ${AI_API_USER:-}
-            AI_API_PASSWORD: ${AI_API_PASSWORD:-}
-            # TypeSafe decision-model key for front-page ranking
-            # (AI_PROVIDER=decision). Empty by default; the real value stays
-            # in the untracked deploy/.env.
-            # Web Push VAPID keypair (F3). Per-deployment secrets in the
-            # untracked deploy/.env; empty disables server push.
-            VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
-            VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-            VAPID_SUBJECT: ${VAPID_SUBJECT:-}
-            TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
-            # Article text lives in the object store (Q1 slice 3, P12).
-            # Bodies and full excerpts are gzip objects; Postgres keeps the
-            # article row, user state, and a bounded excerpt head for search.
-            # The compose network reaches the store as http://seaweedfs:8333.
-            # Offload defaults to on with 0 days, so every stored body moves.
-            # Leave TIMES_UP_BODY_S3_ENDPOINT unset for local SeaweedFS; set it to an
-            # empty value for real AWS so the SDK uses its own endpoint.
-            TIMES_UP_BODY_S3_ENDPOINT: ${TIMES_UP_BODY_S3_ENDPOINT-${RSS_BODY_S3_ENDPOINT-http://seaweedfs:8333}}
-            TIMES_UP_BODY_S3_REGION: ${TIMES_UP_BODY_S3_REGION-${RSS_BODY_S3_REGION:-us-east-1}}
-            TIMES_UP_BODY_S3_BUCKET: ${TIMES_UP_BODY_S3_BUCKET-${RSS_BODY_S3_BUCKET:-${S3_BUCKET:-}}}
-            TIMES_UP_BODY_S3_PREFIX: ${TIMES_UP_BODY_S3_PREFIX-${RSS_BODY_S3_PREFIX:-times-up/bodies}}
-            TIMES_UP_BODY_S3_ACCESS_KEY: ${TIMES_UP_BODY_S3_ACCESS_KEY-${RSS_BODY_S3_ACCESS_KEY:-${S3_ACCESS_KEY:-}}}
-            TIMES_UP_BODY_S3_SECRET_KEY: ${TIMES_UP_BODY_S3_SECRET_KEY-${RSS_BODY_S3_SECRET_KEY:-${S3_SECRET_KEY:-}}}
-            TIMES_UP_BODY_OFFLOAD_ENABLED: ${TIMES_UP_BODY_OFFLOAD_ENABLED-${RSS_BODY_OFFLOAD_ENABLED:-true}}
-            TIMES_UP_BODY_OFFLOAD_AFTER_DAYS: ${TIMES_UP_BODY_OFFLOAD_AFTER_DAYS-${RSS_BODY_OFFLOAD_AFTER_DAYS:-0}}
-            BODY_OFFLOAD_MS: ${BODY_OFFLOAD_MS:-2000}
-            TIMES_UP_EXCERPT_S3_PREFIX: ${TIMES_UP_EXCERPT_S3_PREFIX-${RSS_EXCERPT_S3_PREFIX:-times-up/excerpts}}
-            TIMES_UP_EXCERPT_OFFLOAD_ENABLED: ${TIMES_UP_EXCERPT_OFFLOAD_ENABLED-${RSS_EXCERPT_OFFLOAD_ENABLED:-true}}
-            TIMES_UP_EXCERPT_OFFLOAD_MS: ${TIMES_UP_EXCERPT_OFFLOAD_MS-${RSS_EXCERPT_OFFLOAD_MS:-2000}}
-            TIMES_UP_EXCERPT_HEAD_CHARS: ${TIMES_UP_EXCERPT_HEAD_CHARS-${RSS_EXCERPT_HEAD_CHARS:-800}}
-            # Automatic offload trigger and confirmable cold-object purge (Q1).
-            TIMES_UP_BODY_OFFLOAD_REQUIRE_PRESSURE: ${TIMES_UP_BODY_OFFLOAD_REQUIRE_PRESSURE-${RSS_BODY_OFFLOAD_REQUIRE_PRESSURE:-false}}
-            TIMES_UP_BODY_DB_SIZE_TRIGGER_GB: ${TIMES_UP_BODY_DB_SIZE_TRIGGER_GB-${RSS_BODY_DB_SIZE_TRIGGER_GB:-2}}
-            TIMES_UP_BODY_BACKUP_MINUTES_TRIGGER: ${TIMES_UP_BODY_BACKUP_MINUTES_TRIGGER-${RSS_BODY_BACKUP_MINUTES_TRIGGER:-15}}
-            TIMES_UP_BACKUP_DURATION_MINUTES: ${TIMES_UP_BACKUP_DURATION_MINUTES-${RSS_BACKUP_DURATION_MINUTES:-0}}
-            TIMES_UP_BODY_PURGE_ENABLED: ${TIMES_UP_BODY_PURGE_ENABLED-${RSS_BODY_PURGE_ENABLED:-true}}
-            TIMES_UP_BODY_PURGE_AFTER_DAYS: ${TIMES_UP_BODY_PURGE_AFTER_DAYS-${RSS_BODY_PURGE_AFTER_DAYS:-30}}
-            TIMES_UP_EXCERPT_PURGE_AFTER_DAYS: ${TIMES_UP_EXCERPT_PURGE_AFTER_DAYS-${RSS_EXCERPT_PURGE_AFTER_DAYS:-30}}
-            TIMES_UP_AUDIT_RETENTION_DAYS: ${TIMES_UP_AUDIT_RETENTION_DAYS:-180}
-            AUDIT_PRUNE_MS: ${AUDIT_PRUNE_MS:-86400000}
-            BODY_PURGE_MS: ${BODY_PURGE_MS:-3600000}
-            # Cross-origin client (assets on their own S3-backed origin) calling
-            # the API. Empty = same-origin only, the current gateway deployment.
-            CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
-        depends_on:
-            postgres:
-                condition: service_healthy
-        restart: unless-stopped
-        networks:
-            - workbench
-
-    times-up-api-blood:
-        logging: *bounded-logs
-        build:
-            context: ..
-            dockerfile: deploy/times-up-api-blood/Dockerfile
         stop_grace_period: 30s
         environment:
             LOG_LEVEL: ${LOG_LEVEL:-info}
             PORT: 3000
+            MIGRATIONS_DIR: /app/db/migration
             DATABASE_URL: postgres://${POSTGRES_USER:-rss}:${POSTGRES_PASSWORD:-rss}@postgres:5432/${POSTGRES_DB:-times_up}
             OAUTH_JWKS_URI: http://user-api:3000/oauth/jwks
             OAUTH_ISSUER: ${OAUTH_ISSUER:-${PUBLIC_ORIGIN:-http://localhost}/user-api}
             PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost}
             CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
-            # Side-by-side with Kotlin: keep pollers/jobs off until cutover phase.
             TIMES_UP_POLLER_ENABLED: ${TIMES_UP_POLLER_ENABLED:-false}
             TIMES_UP_JOBS_ENABLED: ${TIMES_UP_JOBS_ENABLED:-false}
-            # Kotlin/Flyway owns schema migrations until cutover.
-            TIMES_UP_MIGRATE_ENABLED: ${TIMES_UP_MIGRATE_ENABLED:-false}
+            TIMES_UP_MIGRATE_ENABLED: ${TIMES_UP_MIGRATE_ENABLED:-true}
         depends_on:
             postgres:
                 condition: service_healthy

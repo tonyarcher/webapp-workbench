@@ -13,7 +13,7 @@ Smart uses for decision models in this monorepo. One rule first.
 
 ## Phase 1 — done now
 
-### RSS spam screen (`apps/times-up/api`)
+### RSS spam screen (`apps/times-up/api-blood`)
 
 `DecisionScoreProvider` asks a fourth question per candidate: `_spam` noul.
 `worthy` is scaled by `(1 - spam)`. Spam missing or malformed defaults to `0`

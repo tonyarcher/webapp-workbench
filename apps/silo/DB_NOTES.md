@@ -47,7 +47,7 @@ same ideas:
 - **Feed identity (V4).** Canonical URL merge and `feeds_xml_url_uidx` are
   Silo's implementation for #648, modeled on Times Up's feed-pool dedupe and
   `uq_feeds_xml_url` in
-  [`V3__identity_and_pool.sql`](../times-up/api/src/main/resources/db/migration/V3__identity_and_pool.sql).
+  [`V3__identity_and_pool.sql`](../times-up/api-blood/db/migration/V3__identity_and_pool.sql).
 - **Compact aggregates (V5).** `interest_signal_aggregates` replaces the old
   append-only `interest_signals` log per Silo #652. Times Up still keeps its
   own append-only `interest_action_log`, which V79 tunes instead of replacing,
@@ -59,7 +59,7 @@ same ideas:
    The library is preloaded cluster-wide, but each database needs its own
    `CREATE EXTENSION`. [`V6__postgres_tuning.sql`](api/src/main/resources/db/migration/V6__postgres_tuning.sql)
    uses the guarded pattern from
-   [`V79__postgres_tuning.sql`](../times-up/api/src/main/resources/db/migration/V79__postgres_tuning.sql)
+   [`V79__postgres_tuning.sql`](../times-up/api-blood/db/migration/V79__postgres_tuning.sql)
    (only when preloaded) so stock-Postgres dev databases still migrate.
 2. **Autovacuum thresholds (done in V6, #704).** `articles` was at 10.4% dead
    tuples; the other tables have no meaningful churn. V6 sets

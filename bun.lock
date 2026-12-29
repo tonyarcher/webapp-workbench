@@ -277,10 +277,6 @@
         "typescript": "7.0.2",
       },
     },
-    "apps/times-up/api": {
-      "name": "times-up-api",
-      "version": "0.1.0",
-    },
     "apps/times-up/app": {
       "name": "times-up",
       "version": "0.1.0",
@@ -1384,8 +1380,6 @@
     "table-layout": ["table-layout@4.1.1", "", { "dependencies": { "array-back": "^6.2.2", "wordwrapjs": "^5.1.0" } }, "sha512-iK5/YhZxq5GO5z8wb0bY1317uDF3Zjpha0QFFLA8/trAoiLbQD0HUbMesEaxyzUgDxi2QlcbM8IvqOlEjgoXBA=="],
 
     "times-up": ["times-up@workspace:apps/times-up/app"],
-
-    "times-up-api": ["times-up-api@workspace:apps/times-up/api"],
 
     "tinybench": ["tinybench@6.2.5", "", {}, "sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA=="],
 

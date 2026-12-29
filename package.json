@@ -25,7 +25,6 @@
         "verify": "gradle verify -Pchanged --console=plain",
         "dev:baseball": "bun run --cwd apps/baseball dev",
         "dev:times-up": "bun run --cwd apps/times-up/app dev",
-        "dev:times-up-api": "bun run --cwd apps/times-up/api dev",
         "dev:sloan": "bun run --cwd apps/sloan dev",
         "dev:eightball": "bun run --cwd apps/eightball dev",
         "dev:clipstack": "bun run --cwd apps/clipstack dev",

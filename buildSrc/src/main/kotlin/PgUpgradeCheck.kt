@@ -22,7 +22,6 @@ internal const val PG_DATABASES_SQL: String =
 
 internal val PG_ROUTES: List<String> = listOf(
     "/user-api/healthz",
-    "/times-up/api-blood/healthz",
     "/auth/",
     "/times-up/",
     "/fitness/",
@@ -41,7 +40,6 @@ internal val PG_ROUTES: List<String> = listOf(
 internal val PG_APIS: List<String> = listOf(
     "user-api",
     "times-up-api",
-    "times-up-api-blood",
     "fitness-api",
     "sloan-api",
     "radio-api",

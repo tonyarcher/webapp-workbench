@@ -1,7 +1,7 @@
 # Fitness
 
 Fitness tracker: a Vite + Lit UI (`app/`) backed by a Kotlin JSON API (`api/`).
-`AGENTS.md` has the product notes; `app/AGENTS.md` and `api/AGENTS.md` have the
+`AGENTS.md` has the product notes; `app/AGENTS.md` and `api-blood/AGENTS.md` have the
 halves.
 
 - Shared math and parsers live in `apps/fitness/app/src/core` and are **not copied

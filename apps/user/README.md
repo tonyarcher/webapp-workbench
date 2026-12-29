@@ -1,7 +1,7 @@
 # User
 
 Identity: the accounts landing page (`app/`) plus the shared identity API
-(`api/`). `AGENTS.md` has the product notes; `app/AGENTS.md` and `api/AGENTS.md`
+(`api-blood/`). `AGENTS.md` has the product notes; `app/AGENTS.md` and `api-blood/AGENTS.md`
 have the halves.
 
 - The app is served at `/auth/` and calls the API at the origin-absolute

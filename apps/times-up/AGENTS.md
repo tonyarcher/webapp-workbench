@@ -1,13 +1,12 @@
 # AGENTS.md
 
-Times Up product: reader UI (`app`) plus JSON API and feed poller (`api`). Root
+Times Up product: reader UI (`app`) plus Blood JSON API (`api-blood`) and jobs runner (`jobs-blood`). Root
 `AGENTS.md` covers workflow, git, and monorepo rules.
 
 - `app/` — see `apps/times-up/app/AGENTS.md` for the reader UI, its auth, and its
   cache-key rules.
-- `api/` — see `apps/times-up/api/AGENTS.md` for the API, the global feed pool, and
-  the poller's shutdown rule. It owns the `times_up` database; do not put Times Up tables
-  in `user-api`.
+- `api-blood/` — see `apps/times-up/api-blood/AGENTS.md`; owns the `times_up` database and the HTTP contract.
+- `jobs-blood/` — separate jobs runner binary; owns the poller and scheduled jobs.
 - Identity is `user-api` (OAuth2 Code + PKCE via `user-client`). Every reader
   signs in, and the API identifies a user from the JWT subject — there is no
   per-browser cookie.
