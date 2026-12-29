@@ -63,16 +63,34 @@ pub fn fetch_jwks(uri: str) -> Option<str> needs { std.sys.Net, std.sys.Dns } {
     .Some(text[sep + 4u64..text.len()].clone())
 }
 
+fn pad_hex_64(hex: str) -> str {
+    if hex.len() >= 64u64 { return hex.clone() }
+    let out: str = ""
+    let missing = 64u64 - hex.len()
+    for _ in 0..missing { out.push("0") }
+    "$out$hex"
+}
+
+fn b64url_to_hex(raw: str) -> Option<str> {
+    let bytes = try { std.enc.base64_decode_vec(raw, std.enc.Base64.UrlNoPad)? } catch { _ => return .None }
+    if bytes.is_empty() { return .None }
+    .Some(pad_hex_64(std.enc.hex_str(bytes.view_of())))
+}
+
 /// Select the first JWK matching `kid` (or the first usable key if kid empty).
+/// Returns (x_hex, y_hex) decoded from base64url JWK coordinates.
 pub fn jwks_public_key(jwks_json: str, kid: str) -> Option<(str, str)> {
     for obj in blood_api_lib.json.json_objects(jwks_json) {
         if !kid.is_empty() {
             let k = blood_api_lib.json.json_string_field(obj, "kid")
             if !k.is_empty() && k != kid { continue }
         }
-        let x = blood_api_lib.json.json_string_field(obj, "x")
-        let y = blood_api_lib.json.json_string_field(obj, "y")
-        if !x.is_empty() && !y.is_empty() { return .Some((x, y)) }
+        let x = b64url_to_hex(blood_api_lib.json.json_string_field(obj, "x"))
+        let y = b64url_to_hex(blood_api_lib.json.json_string_field(obj, "y"))
+        match (x, y) {
+            (.Some(xh), .Some(yh)) => return .Some((xh, yh)),
+            _ => (),
+        }
     }
     .None
 }
@@ -127,4 +145,48 @@ pub fn require_bearer_identity(auth_header: Option<str>, jwks_uri: str, issuer: 
         .Some(v) => .Ok(v),
         .None => .Err(blood_api_lib.json.err_status(401u16, "unauthorized")),
     }
+}
+
+test "jwks_public_key decodes base64url coords to hex" {
+    let d = "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"
+    let key = blood_crypto.p256.public_key(std.bigint.BigInt.parse_radix(d, 16u32) ?? std.bigint.BigInt.zero())
+    let x_hex = std.bigint.BigInt.to_str_radix(key.x, 16u32)
+    let y_hex = std.bigint.BigInt.to_str_radix(key.y, 16u32)
+    let jwk = blood_crypto.jws.public_jwk("k1", x_hex, y_hex)
+    let jwks = "{\"keys\":[$jwk]}"
+    let pair = jwks_public_key(jwks, "k1")
+    match pair {
+        .Some((x, y)) => {
+            assert x.len() == 64u64
+            assert y.len() == 64u64
+            assert x == pad_hex_64(x_hex)
+            assert y == pad_hex_64(y_hex)
+        },
+        .None => assert false,
+    }
+    let missing = jwks_public_key(jwks, "other")
+    match missing { .None => (), .Some(_) => assert false }
+    let bad = "{\"keys\":[{\"kid\":\"k1\",\"x\":\"%%%\",\"y\":\"%%%\"}]}"
+    match jwks_public_key(bad, "k1") { .None => (), .Some(_) => assert false }
+}
+
+test "jwks coords round-trip through verify_es256_identity" {
+    let d = "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"
+    let key = blood_crypto.p256.public_key(std.bigint.BigInt.parse_radix(d, 16u32) ?? std.bigint.BigInt.zero())
+    let x_hex = std.bigint.BigInt.to_str_radix(key.x, 16u32)
+    let y_hex = std.bigint.BigInt.to_str_radix(key.y, 16u32)
+    let jwk = blood_crypto.jws.public_jwk("k1", x_hex, y_hex)
+    let jwks = "{\"keys\":[$jwk]}"
+    let .Some((x, y)) = jwks_public_key(jwks, "k1") else { assert false; return }
+    let token = blood_crypto.jws.sign_es256("k1", d, "{\"iss\":\"https://issuer\",\"sub\":\"f48f8aad-1d10-4733-93e7-8cc6c3210bec\",\"aud\":\"times-up\",\"exp\":2000000000,\"iat\":1900000000,\"preferred_username\":\"tony\"}")
+    let id = verify_es256_identity(token, x, y, "https://issuer", "times-up", "", 1950000000i64)
+    match id {
+        .Some((sub, name)) => {
+            assert sub == "f48f8aad-1d10-4733-93e7-8cc6c3210bec"
+            assert name == "tony"
+        },
+        .None => assert false,
+    }
+    let bad = verify_es256_identity(token, x, y, "https://issuer", "times-up", "", 2000000001i64)
+    match bad { .None => (), .Some(_) => assert false }
 }
