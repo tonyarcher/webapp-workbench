@@ -114,7 +114,7 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
-    if path.starts_with("/articles/") && path != "/articles/stats" && path != "/articles/state" && path != "/articles/read-before" && path != "/articles/read-all" && path != "/articles/home" {
+    if path.starts_with("/articles/") && !path.ends_with("/highlights") && !path.contains("/highlights/") && path != "/articles/stats" && path != "/articles/state" && path != "/articles/read-before" && path != "/articles/read-all" && path != "/articles/home" {
         let id = path[10u64..path.len()].clone()
         if id.is_empty() || id.contains("/") { return .None }
         if method == .Get { return .Some(handle_article_get(user_id, id)?) }
@@ -125,7 +125,9 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
     if boards is .Some(_) { return boards }
     let notes = handle_note_mutation(user_id, path, method, req)?
     if notes is .Some(_) { return notes }
-    handle_board_entries_mutation(user_id, path, method, req)?
+    let entries = handle_board_entries_mutation(user_id, path, method, req)?
+    if entries is .Some(_) { return entries }
+    handle_highlights_mutation(user_id, path, method, req)?
 }
 
 fn body_string(req: view http.Request) -> str {
@@ -679,6 +681,92 @@ fn handle_board_entries_mutation(user_id: str, path: str, method: http.Method, r
                 })
             }
         }
+    }
+    .None
+}
+
+fn highlight_row_json(row: times_up_api_blood.store.HighlightRow) -> str {
+    let id = blood_api_lib.json.json_escape(row.id)
+    let article_id = blood_api_lib.json.json_escape(row.article_id)
+    let quote = blood_api_lib.json.json_escape(row.quote)
+    let prefix = json_opt_str(row.prefix)
+    let suffix = json_opt_str(row.suffix)
+    let color = blood_api_lib.json.json_escape(row.color)
+    let note = json_opt_str(row.note)
+    let created = row.created_at_ms
+    "{\"id\":\"${id}\",\"articleId\":\"${article_id}\",\"quote\":\"${quote}\",\"prefix\":${prefix},\"suffix\":${suffix},\"color\":\"${color}\",\"note\":${note},\"createdAt\":${created}}"
+}
+
+fn valid_highlight_color(color: str) -> bool {
+    color == "yellow" || color == "green" || color == "blue" || color == "pink"
+}
+
+fn handle_highlights_mutation(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
+    if path == "/highlights" && method == .Get {
+        return .Some(blood_api_lib.json.json_response(200u16, "[]"))
+    }
+    if path.starts_with("/articles/") && path.ends_with("/highlights") {
+        let rest = path[10u64..(path.len() - 11u64)].clone()
+        if rest.is_empty() || rest.contains("/") { return .None }
+        if method == .Get {
+            if !times_up_api_blood.store.article_is_owned(user_id, rest)? { return .Some(blood_api_lib.json.err_status(404u16, "article not found")) }
+            let rows = times_up_api_blood.store.list_highlights(user_id, rest)?
+            let out = "["
+            let body = out
+            let first = true
+            let result = body
+            for i in 0..rows.len() {
+                let comma = if first { "" } else { "," }
+                first = false
+                result = "${result}${comma}${highlight_row_json(rows[i].clone())}"
+            }
+            let done = "${result}]"
+            return .Some(blood_api_lib.json.json_response(200u16, done))
+        }
+        if method == .Post {
+            if !times_up_api_blood.store.article_is_owned(user_id, rest)? { return .Some(blood_api_lib.json.err_status(404u16, "article not found")) }
+            let body = body_string(req)
+            let quote = blood_api_lib.json.json_string_field(body, "quote").trim().clone()
+            if quote.is_empty() || quote.len() > 4000u64 { return .Some(blood_api_lib.json.err_status(400u16, "quote is required")) }
+            let color = blood_api_lib.json.json_string_field(body, "color")
+            let color = if color.is_empty() { "yellow" } else { color }
+            if !valid_highlight_color(color) { return .Some(blood_api_lib.json.err_status(400u16, "invalid color")) }
+            let prefix_raw = blood_api_lib.json.json_string_field(body, "prefix")
+            let suffix_raw = blood_api_lib.json.json_string_field(body, "suffix")
+            let note_raw = blood_api_lib.json.json_string_field(body, "note")
+            let prefix = if prefix_raw.is_empty() { Option.None<str> } else { Option.Some(prefix_raw) }
+            let suffix = if suffix_raw.is_empty() { Option.None<str> } else { Option.Some(suffix_raw) }
+            let note = if note_raw.is_empty() { Option.None<str> } else { Option.Some(note_raw) }
+            let row = times_up_api_blood.store.create_highlight(user_id, rest, quote, prefix, suffix, color, note)?
+            return .Some(blood_api_lib.json.json_response(200u16, highlight_row_json(row)))
+        }
+        return .None
+    }
+    if path.starts_with("/articles/") && path.contains("/highlights/") {
+        let rest = path[10u64..path.len()].clone()
+        let marker = "/highlights/"
+        let at = try { rest.find(marker)? } catch { std.NotFound { .. } => return .None }
+        let article_id = rest[0u64..at].clone()
+        let hid = rest[(at + marker.len())..rest.len()].clone()
+        if article_id.is_empty() || hid.is_empty() || hid.contains("/") || !blood_api_lib.jwt.is_uuid(hid) { return .None }
+        let existing = times_up_api_blood.store.find_highlight(user_id, article_id, hid)?
+        let existing = match existing { .Some(h) => h, .None => return .Some(blood_api_lib.json.err_status(404u16, "highlight not found")) }
+        if method == .Patch {
+            let body = body_string(req)
+            let color_opt = if has_json_key(body, "color") { Option.Some(blood_api_lib.json.json_string_field(body, "color")) } else { Option.None<str> }
+            match color_opt { .Some(c) => if !valid_highlight_color(c) { return .Some(blood_api_lib.json.err_status(400u16, "invalid color")) }, .None => () }
+            let has_note = has_json_key(body, "note")
+            let note_raw = blood_api_lib.json.json_string_field(body, "note").trim().clone()
+            let clear_note = has_note && note_raw.is_empty()
+            let note_opt = if note_raw.is_empty() { Option.None<str> } else { Option.Some(note_raw) }
+            let row = times_up_api_blood.store.update_highlight(user_id, hid, color_opt, note_opt, clear_note)?
+            return .Some(blood_api_lib.json.json_response(200u16, highlight_row_json(row)))
+        }
+        if method == .Delete {
+            times_up_api_blood.store.delete_highlight(user_id, hid)?
+            return .Some(blood_api_lib.json.json_response(200u16, "{\"ok\":true}"))
+        }
+        return .None
     }
     .None
 }

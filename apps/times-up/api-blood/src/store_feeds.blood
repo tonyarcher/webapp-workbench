@@ -1,0 +1,80 @@
+namespace times_up_api_blood.store
+
+pub fn is_subscribed(user_id: str, feed_id: str) -> bool needs { sql.Db } fails { sql.Error } {
+    let row = sql.scalar_opt<i64>(
+        "SELECT 1 FROM subscriptions WHERE user_id = $1::uuid AND feed_id = $2::uuid LIMIT 1",
+        [sql.text(user_id), sql.text(feed_id)],
+    )?
+    row.is_some()
+}
+
+pub fn list_owned_folder_ids(user_id: str, ids: Vec<str>) -> Vec<str> needs { sql.Db } fails { sql.Error } {
+    let out: Vec<str> = Vec.new()
+    for i in 0..ids.len() {
+        let found = sql.scalar_opt<str>(
+            "SELECT id::text FROM folders WHERE user_id = $1::uuid AND id = $2::uuid",
+            [sql.text(user_id), sql.text(ids[i])],
+        )?
+        match found { .Some(v) => out.push(v), .None => () }
+    }
+    out
+}
+
+pub fn replace_feed_memberships(user_id: str, feed_id: str, folder_ids: Vec<str>) -> () needs { sql.Db } fails { sql.Error } {
+    let wanted = blood_api_lib.json.json_array_str(folder_ids)
+    let _ = sql.scalar<i64>(
+        "WITH wanted AS (SELECT DISTINCT (value)::uuid AS folder_id FROM jsonb_array_elements_text($3::jsonb)), ins AS (INSERT INTO folder_feeds (folder_id, feed_id) SELECT f.id, $2::uuid FROM folders f JOIN wanted w ON w.folder_id = f.id WHERE f.user_id = $1::uuid ON CONFLICT DO NOTHING RETURNING 1), del AS (DELETE FROM folder_feeds ff USING folders f WHERE ff.feed_id = $2::uuid AND ff.folder_id = f.id AND f.user_id = $1::uuid AND NOT EXISTS (SELECT 1 FROM wanted w WHERE w.folder_id = ff.folder_id) RETURNING 1) SELECT (SELECT COUNT(*)::bigint FROM ins)",
+        [sql.text(user_id), sql.text(feed_id), sql.text(wanted)],
+    )?
+}
+
+pub fn add_feed_membership_returning(folder_id: str, feed_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO folder_feeds (folder_id, feed_id) VALUES ($1::uuid, $2::uuid) ON CONFLICT DO NOTHING",
+        [sql.text(folder_id), sql.text(feed_id)],
+    )?
+}
+
+pub fn find_feed_by_xml_url(xml_url: str) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    sql.scalar_opt<str>("SELECT id::text FROM feeds WHERE xml_url = $1 LIMIT 1", [sql.text(xml_url)])?
+}
+
+pub fn create_feed(xml_url: str, title: str) -> str needs { sql.Db } fails { sql.Error } {
+    sql.scalar<str>(
+        "INSERT INTO feeds (xml_url, title, connector_id, connector_version) VALUES ($1, $2, 'rss', '1') RETURNING id::text",
+        [sql.text(xml_url), sql.text(title)],
+    )?
+}
+
+pub fn ensure_subscription(user_id: str, feed_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO subscriptions (user_id, feed_id) VALUES ($1::uuid, $2::uuid) ON CONFLICT DO NOTHING",
+        [sql.text(user_id), sql.text(feed_id)],
+    )?
+}
+
+pub fn ensure_feed_sync(feed_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO feed_sync (feed_id) VALUES ($1::uuid) ON CONFLICT (feed_id) DO NOTHING",
+        [sql.text(feed_id)],
+    )?
+}
+
+pub fn create_feed_with_site(xml_url: str, title: str, site_url: str) -> str needs { sql.Db } fails { sql.Error } {
+    let site = if site_url.is_empty() { Option.None<str> } else { Option.Some(site_url.clone()) }
+    sql.scalar<str>(
+        "INSERT INTO feeds (xml_url, title, site_url, connector_id, connector_version) VALUES ($1, $2, $3, 'rss', '1') RETURNING id::text",
+        [sql.text(xml_url), sql.text(title), blood_api_lib.json.opt_text(site)],
+    )?
+}
+
+pub fn ensure_folder_created(user_id: str, title: str) -> (str, bool) needs { sql.Db } fails { sql.Error } {
+    let existing = sql.scalar_opt<str>("SELECT id::text FROM folders WHERE user_id = $1::uuid AND title = $2 LIMIT 1", [sql.text(user_id), sql.text(title)])?
+    match existing {
+        .Some(id) => (id, false),
+        .None => {
+            let id = sql.scalar<str>("INSERT INTO folders (user_id, title) VALUES ($1::uuid, $2) RETURNING id::text", [sql.text(user_id), sql.text(title)])?
+            (id, true)
+        }
+    }
+}

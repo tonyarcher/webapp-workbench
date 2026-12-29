@@ -1,0 +1,151 @@
+namespace times_up_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct StatsReadRow {
+    pub article_id: str
+    pub read_at_ms: Option<i64>
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct StatsArticleRow {
+    pub id: str
+    pub feed_id: str
+    pub body_words: Option<i32>
+    pub excerpt: Option<str>
+    pub summary: Option<str>
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct StatsTopicRow {
+    pub article_id: str
+    pub topic_key: str
+}
+
+pub fn count_articles_for_user(user_id: str) -> i64 needs { sql.Db } fails { sql.Error } {
+    sql.scalar<i64>(
+        "SELECT COUNT(*)::bigint FROM articles a WHERE a.feed_id IN (SELECT feed_id FROM subscriptions WHERE user_id = $1::uuid UNION SELECT feed_id FROM sources WHERE user_id = $1::uuid AND feed_id IS NOT NULL)",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn stats_read_states(user_id: str) -> Vec<StatsReadRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<StatsReadRow>(
+        "SELECT article_id, (EXTRACT(EPOCH FROM read_at) * 1000)::bigint AS read_at_ms FROM article_state WHERE user_id = $1::uuid AND read = true",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn stats_read_articles(user_id: str) -> Vec<StatsArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<StatsArticleRow>(
+        "SELECT a.id, a.feed_id::text AS feed_id, a.body_words, a.excerpt, a.summary FROM articles a WHERE a.id IN (SELECT article_id FROM article_state WHERE user_id = $1::uuid AND read = true)",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn stats_topics_for_reads(user_id: str) -> Vec<StatsTopicRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<StatsTopicRow>(
+        "SELECT t.article_id, t.topic_key FROM article_topics t WHERE t.article_id IN (SELECT article_id FROM article_state WHERE user_id = $1::uuid AND read = true)",
+        [sql.text(user_id)],
+    )?
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct ArticleRow {
+    pub id: str
+    pub feed_id: str
+    pub guid: str
+    pub title: str
+    pub published_ms: i64
+    pub fetched_at_ms: i64
+    pub read: i32
+    pub starred: bool
+    pub popularity: f64
+    pub hot: f64
+    pub link: Option<str>
+    pub author: Option<str>
+    pub summary: Option<str>
+    pub image: Option<str>
+    pub norm_link: Option<str>
+    pub comments: Option<i32>
+    pub engagement: Option<f64>
+    pub body_words: Option<i32>
+}
+
+pub fn list_articles(user_id: str, limit: i64) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<ArticleRow>(
+        "SELECT a.id, a.feed_id::text AS feed_id, a.guid, a.title, (EXTRACT(EPOCH FROM a.published_at) * 1000)::bigint AS published_ms, (EXTRACT(EPOCH FROM a.fetched_at) * 1000)::bigint AS fetched_at_ms, CASE WHEN COALESCE(s.read,false) THEN 1 ELSE 0 END AS read, COALESCE(s.starred,false) AS starred, a.popularity, a.hot, a.link, a.author, a.summary, a.image, a.norm_link, a.comments, a.engagement, a.body_words FROM articles a JOIN subscriptions sub ON sub.feed_id = a.feed_id AND sub.user_id = $1::uuid LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid ORDER BY a.published_at DESC, a.id DESC LIMIT $2",
+        [sql.text(user_id), sql.int(limit)],
+    )?
+}
+
+pub fn get_article_for_user(user_id: str, article_id: str) -> Option<ArticleRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<ArticleRow>(
+        "SELECT a.id, a.feed_id::text AS feed_id, a.guid, a.title, (EXTRACT(EPOCH FROM a.published_at) * 1000)::bigint AS published_ms, (EXTRACT(EPOCH FROM a.fetched_at) * 1000)::bigint AS fetched_at_ms, CASE WHEN COALESCE(s.read,false) THEN 1 ELSE 0 END AS read, COALESCE(s.starred,false) AS starred, a.popularity, a.hot, a.link, a.author, a.summary, a.image, a.norm_link, a.comments, a.engagement, a.body_words FROM articles a LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid WHERE a.id = $2 AND (EXISTS (SELECT 1 FROM subscriptions sub WHERE sub.user_id = $1::uuid AND sub.feed_id = a.feed_id) OR EXISTS (SELECT 1 FROM sources src WHERE src.user_id = $1::uuid AND src.feed_id = a.feed_id)) LIMIT 1",
+        [sql.text(user_id), sql.text(article_id)],
+    )?
+    if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
+
+pub fn article_is_owned(user_id: str, article_id: str) -> bool needs { sql.Db } fails { sql.Error } {
+    let row = sql.scalar_opt<i64>(
+        "SELECT 1 FROM articles a WHERE a.id = $2 AND (EXISTS (SELECT 1 FROM subscriptions sub WHERE sub.user_id = $1::uuid AND sub.feed_id = a.feed_id) OR EXISTS (SELECT 1 FROM sources src WHERE src.user_id = $1::uuid AND src.feed_id = a.feed_id)) LIMIT 1",
+        [sql.text(user_id), sql.text(article_id)],
+    )?
+    row.is_some()
+}
+
+pub fn upsert_article_state(user_id: str, article_id: str, read: Option<bool>, starred: Option<bool>) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("INSERT INTO article_state (user_id, article_id, read, starred) VALUES ($1::uuid, $2, false, false) ON CONFLICT (user_id, article_id) DO NOTHING", [sql.text(user_id), sql.text(article_id)])?
+    match read {
+        .Some(true) => { let _ = sql.exec("UPDATE article_state SET read = true, read_at = now() WHERE user_id = $1::uuid AND article_id = $2", [sql.text(user_id), sql.text(article_id)])? },
+        .Some(false) => { let _ = sql.exec("UPDATE article_state SET read = false, read_at = NULL WHERE user_id = $1::uuid AND article_id = $2", [sql.text(user_id), sql.text(article_id)])? },
+        .None => (),
+    }
+    match starred {
+        .Some(true) => { let _ = sql.exec("UPDATE article_state SET starred = true WHERE user_id = $1::uuid AND article_id = $2", [sql.text(user_id), sql.text(article_id)])? },
+        .Some(false) => { let _ = sql.exec("UPDATE article_state SET starred = false WHERE user_id = $1::uuid AND article_id = $2", [sql.text(user_id), sql.text(article_id)])? },
+        .None => (),
+    }
+}
+
+pub fn mark_read_all(user_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO article_state (user_id, article_id, read, read_at, starred) SELECT $1::uuid, a.id, true, now(), false FROM articles a JOIN subscriptions s ON s.feed_id = a.feed_id AND s.user_id = $1::uuid ON CONFLICT (user_id, article_id) DO UPDATE SET read = true, read_at = COALESCE(article_state.read_at, now())",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn mark_read_before(user_id: str, cutoff_ms: i64) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO article_state (user_id, article_id, read, read_at, starred) SELECT $1::uuid, a.id, true, now(), false FROM articles a JOIN subscriptions s ON s.feed_id = a.feed_id AND s.user_id = $1::uuid WHERE a.published_at < to_timestamp($2::double precision / 1000.0) ON CONFLICT (user_id, article_id) DO UPDATE SET read = true, read_at = now()",
+        [sql.text(user_id), sql.int(cutoff_ms)],
+    )?
+}
+
+pub fn mark_read_all_feed(user_id: str, feed_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO article_state (user_id, article_id, read, read_at, starred) SELECT $1::uuid, a.id, true, now(), false FROM articles a JOIN subscriptions s ON s.feed_id = a.feed_id AND s.user_id = $1::uuid WHERE a.feed_id = $2::uuid ON CONFLICT (user_id, article_id) DO UPDATE SET read = true, read_at = now()",
+        [sql.text(user_id), sql.text(feed_id)],
+    )?
+}
+
+pub fn mark_read_before_feed(user_id: str, feed_id: str, cutoff_ms: i64) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO article_state (user_id, article_id, read, read_at, starred) SELECT $1::uuid, a.id, true, now(), false FROM articles a JOIN subscriptions s ON s.feed_id = a.feed_id AND s.user_id = $1::uuid WHERE a.feed_id = $2::uuid AND a.published_at < to_timestamp($3::double precision / 1000.0) ON CONFLICT (user_id, article_id) DO UPDATE SET read = true, read_at = now()",
+        [sql.text(user_id), sql.text(feed_id), sql.int(cutoff_ms)],
+    )?
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct HomeCandidateRow {
+    pub folder_id: str
+    pub article_id: str
+    pub hot: f64
+    pub was_read: bool
+}
+
+pub fn home_candidates(user_id: str, unread_only: bool, limit: i64) -> Vec<HomeCandidateRow> needs { sql.Db } fails { sql.Error } {
+    let filter = if unread_only { "AND COALESCE(s.read, false) = false" } else { "" }
+    let q = "SELECT ff.folder_id::text AS folder_id, a.id AS article_id, a.hot, COALESCE(s.read, false) AS was_read FROM folder_feeds ff JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid JOIN articles a ON a.feed_id = ff.feed_id LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid WHERE 1=1 ${filter} ORDER BY a.published_at DESC, a.id DESC LIMIT $2"
+    sql.query_as<HomeCandidateRow>(q, [sql.text(user_id), sql.int(limit)])?
+}

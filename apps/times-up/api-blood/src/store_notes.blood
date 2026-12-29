@@ -1,0 +1,35 @@
+namespace times_up_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct NoteRow {
+    pub article_id: str
+    pub body: str
+    pub updated_at_ms: i64
+}
+
+pub fn list_notes(user_id: str) -> Vec<NoteRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<NoteRow>(
+        "SELECT article_id, body, (EXTRACT(EPOCH FROM updated_at) * 1000)::bigint AS updated_at_ms FROM user_notes WHERE user_id = $1::uuid ORDER BY updated_at DESC LIMIT 500",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn get_note(user_id: str, article_id: str) -> Option<NoteRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<NoteRow>(
+        "SELECT article_id, body, (EXTRACT(EPOCH FROM updated_at) * 1000)::bigint AS updated_at_ms FROM user_notes WHERE user_id = $1::uuid AND article_id = $2 LIMIT 1",
+        [sql.text(user_id), sql.text(article_id)],
+    )?
+    if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
+
+pub fn upsert_note(user_id: str, article_id: str, body: str) -> NoteRow needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<NoteRow>(
+        "INSERT INTO user_notes (id, user_id, article_id, body, updated_at) VALUES (gen_random_uuid(), $1::uuid, $2, $3, now()) ON CONFLICT (user_id, article_id) DO UPDATE SET body = EXCLUDED.body, updated_at = now() RETURNING article_id, body, (EXTRACT(EPOCH FROM updated_at) * 1000)::bigint AS updated_at_ms",
+        [sql.text(user_id), sql.text(article_id), sql.text(body)],
+    )?
+    rows[0].clone()
+}
+
+pub fn delete_note(user_id: str, article_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("DELETE FROM user_notes WHERE user_id = $1::uuid AND article_id = $2", [sql.text(user_id), sql.text(article_id)])?
+}

@@ -1,0 +1,94 @@
+namespace times_up_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct SettingRow {
+    pub setting_key: str
+    pub value: str
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct ViewSettingRow {
+    pub view_kind: str
+    pub view_id: str
+    pub settings: str
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct FolderRow {
+    pub id: str
+    pub title: str
+    pub created_at_ms: i64
+    pub sort_order: i32
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct SavedSearchRow {
+    pub id: str
+    pub title: str
+    pub query: str
+    pub scope_kind: str
+    pub scope_id: Option<str>
+    pub sort_order: i32
+    pub created_at_ms: i64
+    pub alert: bool
+    pub alert_push: bool
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct FeedRow {
+    pub id: str
+    pub title: str
+    pub xml_url: str
+    pub site_url: str
+    pub icon: str
+    pub added_at_ms: i64
+    pub source_kind: str
+    pub item_selector: str
+    pub page_url: str
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct FeedSyncRow {
+    pub feed_id: str
+    pub last_fetched_at_ms: Option<i64>
+    pub last_error: Option<str>
+    pub consecutive_failures: i32
+    pub moved_to_url: Option<str>
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct FeedFolderRow {
+    pub feed_id: str
+    pub folder_id: str
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct FeedUnreadRow {
+    pub feed_id: str
+    pub cnt: i64
+}
+
+pub fn resolve_user_id(subject: str, username: str) -> str needs { sql.Db } fails { sql.Error } {
+    let existing = sql.scalar_opt<str>("SELECT id::text FROM users WHERE subject = $1", [sql.text(subject)])?
+    match existing {
+        .Some(id) => id,
+        .None => {
+            let _ = sql.exec("INSERT INTO users (subject, label, username, last_seen_at) VALUES ($1, 'identity', $2, now()) ON CONFLICT (subject) DO NOTHING", [sql.text(subject), sql.text(username)])?
+            sql.scalar<str>("SELECT id::text FROM users WHERE subject = $1", [sql.text(subject)])?
+        }
+    }
+}
+
+pub fn list_settings(user_id: str) -> Vec<SettingRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<SettingRow>(
+        "SELECT setting_key, value FROM user_settings WHERE user_id = $1::uuid ORDER BY setting_key",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn list_view_settings(user_id: str) -> Vec<ViewSettingRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<ViewSettingRow>(
+        "SELECT view_kind, view_id, settings::text AS settings FROM view_settings WHERE user_id = $1::uuid ORDER BY view_kind, view_id",
+        [sql.text(user_id)],
+    )?
+}

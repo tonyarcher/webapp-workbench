@@ -1,0 +1,60 @@
+namespace times_up_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct BoardRow {
+    pub id: str
+    pub title: str
+    pub created_at_ms: i64
+    pub sort_order: i32
+    pub shared: bool
+}
+
+pub fn list_boards(user_id: str) -> Vec<BoardRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<BoardRow>(
+        "SELECT id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order, (share_token IS NOT NULL) AS shared FROM boards WHERE user_id = $1::uuid ORDER BY sort_order ASC, created_at ASC",
+        [sql.text(user_id)],
+    )?
+    rows
+}
+
+pub fn find_board_by_title(user_id: str, title: str) -> Option<BoardRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<BoardRow>(
+        "SELECT id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order, (share_token IS NOT NULL) AS shared FROM boards WHERE user_id = $1::uuid AND title = $2 LIMIT 1",
+        [sql.text(user_id), sql.text(title)],
+    )?
+    if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
+
+pub fn find_board_by_id(user_id: str, board_id: str) -> Option<BoardRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<BoardRow>(
+        "SELECT id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order, (share_token IS NOT NULL) AS shared FROM boards WHERE user_id = $1::uuid AND id = $2::uuid LIMIT 1",
+        [sql.text(user_id), sql.text(board_id)],
+    )?
+    if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
+
+pub fn create_board(user_id: str, title: str) -> BoardRow needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<BoardRow>(
+        "INSERT INTO boards (id, user_id, title) VALUES (gen_random_uuid(), $1::uuid, $2) RETURNING id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order, (share_token IS NOT NULL) AS shared",
+        [sql.text(user_id), sql.text(title)],
+    )?
+    rows[0].clone()
+}
+
+pub fn rename_board(board_id: str, title: str) -> BoardRow needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<BoardRow>(
+        "UPDATE boards SET title = $2 WHERE id = $1::uuid RETURNING id::text AS id, title, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms, sort_order, (share_token IS NOT NULL) AS shared",
+        [sql.text(board_id), sql.text(title)],
+    )?
+    rows[0].clone()
+}
+
+pub fn delete_board(user_id: str, board_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("DELETE FROM boards WHERE user_id = $1::uuid AND id = $2::uuid", [sql.text(user_id), sql.text(board_id)])?
+}
+
+pub fn reorder_boards(user_id: str, ids: Vec<str>) -> () needs { sql.Db } fails { sql.Error } {
+    for i in 0..ids.len() {
+        let _ = sql.exec("UPDATE boards SET sort_order = $3 WHERE user_id = $1::uuid AND id = $2::uuid", [sql.text(user_id), sql.text(ids[i]), sql.int(i.to_i64())])?
+    }
+}
