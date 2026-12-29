@@ -517,3 +517,61 @@ pub fn upsert_note(user_id: str, article_id: str, body: str) -> NoteRow needs { 
 pub fn delete_note(user_id: str, article_id: str) -> () needs { sql.Db } fails { sql.Error } {
     let _ = sql.exec("DELETE FROM user_notes WHERE user_id = $1::uuid AND article_id = $2", [sql.text(user_id), sql.text(article_id)])?
 }
+
+@derive(sql.Row, Eq, Show)
+pub struct BoardEntryRow {
+    pub id: str
+    pub article_id: str
+    pub feed_id: Option<str>
+    pub feed_title: Option<str>
+    pub title: str
+    pub link: Option<str>
+    pub author: Option<str>
+    pub summary: Option<str>
+    pub published_ms: Option<i64>
+    pub note: str
+    pub added_at_ms: i64
+    pub sort_order: i32
+    pub content_pending: bool
+}
+
+pub fn list_board_entries(user_id: str, board_id: str) -> Vec<BoardEntryRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<BoardEntryRow>(
+        "SELECT be.id::text AS id, be.article_id, be.feed_id::text AS feed_id, be.feed_title, be.title, be.link, be.author, be.summary, (EXTRACT(EPOCH FROM be.published_at) * 1000)::bigint AS published_ms, be.note, (EXTRACT(EPOCH FROM be.added_at) * 1000)::bigint AS added_at_ms, be.sort_order, (be.content_storage_key IS NOT NULL OR be.content_html IS NOT NULL) AS content_pending FROM board_entries be JOIN boards b ON b.id = be.board_id AND b.user_id = $1::uuid WHERE be.board_id = $2::uuid ORDER BY be.sort_order ASC, be.added_at ASC",
+        [sql.text(user_id), sql.text(board_id)],
+    )?
+}
+
+pub fn find_board_entry(board_id: str, article_id: str) -> Option<BoardEntryRow> needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<BoardEntryRow>(
+        "SELECT id::text AS id, article_id, feed_id::text AS feed_id, feed_title, title, link, author, summary, (EXTRACT(EPOCH FROM published_at) * 1000)::bigint AS published_ms, note, (EXTRACT(EPOCH FROM added_at) * 1000)::bigint AS added_at_ms, sort_order, (content_storage_key IS NOT NULL OR content_html IS NOT NULL) AS content_pending FROM board_entries WHERE board_id = $1::uuid AND article_id = $2 LIMIT 1",
+        [sql.text(board_id), sql.text(article_id)],
+    )?
+    if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
+
+pub fn create_board_entry(board_id: str, article: ArticleRow) -> BoardEntryRow needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<BoardEntryRow>(
+        "INSERT INTO board_entries (id, board_id, article_id, feed_id, feed_title, title, link, author, summary, published_at, note, sort_order) VALUES (gen_random_uuid(), $1::uuid, $2, $3::uuid, (SELECT title FROM feeds WHERE id = $3::uuid), $4, $5, $6, $7, to_timestamp($8::double precision / 1000.0), '', (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM board_entries WHERE board_id = $1::uuid)) RETURNING id::text AS id, article_id, feed_id::text AS feed_id, feed_title, title, link, author, summary, (EXTRACT(EPOCH FROM published_at) * 1000)::bigint AS published_ms, note, (EXTRACT(EPOCH FROM added_at) * 1000)::bigint AS added_at_ms, sort_order, (content_storage_key IS NOT NULL OR content_html IS NOT NULL) AS content_pending",
+        [sql.text(board_id), sql.text(article.id), sql.text(article.feed_id), sql.text(article.title), blood_api_lib.json.opt_text(article.link), blood_api_lib.json.opt_text(article.author), blood_api_lib.json.opt_text(article.summary), sql.int(article.published_ms)],
+    )?
+    rows[0].clone()
+}
+
+pub fn delete_board_entry(board_id: str, article_id: str) -> () needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec("DELETE FROM board_entries WHERE board_id = $1::uuid AND article_id = $2", [sql.text(board_id), sql.text(article_id)])?
+}
+
+pub fn update_board_entry_note(board_id: str, article_id: str, note: str) -> BoardEntryRow needs { sql.Db } fails { sql.Error } {
+    let rows = sql.query_as<BoardEntryRow>(
+        "UPDATE board_entries SET note = $3 WHERE board_id = $1::uuid AND article_id = $2 RETURNING id::text AS id, article_id, feed_id::text AS feed_id, feed_title, title, link, author, summary, (EXTRACT(EPOCH FROM published_at) * 1000)::bigint AS published_ms, note, (EXTRACT(EPOCH FROM added_at) * 1000)::bigint AS added_at_ms, sort_order, (content_storage_key IS NOT NULL OR content_html IS NOT NULL) AS content_pending",
+        [sql.text(board_id), sql.text(article_id), sql.text(note)],
+    )?
+    rows[0].clone()
+}
+
+pub fn reorder_board_entries(board_id: str, ids: Vec<str>) -> () needs { sql.Db } fails { sql.Error } {
+    for i in 0..ids.len() {
+        let _ = sql.exec("UPDATE board_entries SET sort_order = $3 WHERE board_id = $1::uuid AND article_id = $2", [sql.text(board_id), sql.text(ids[i]), sql.int(i.to_i64())])?
+    }
+}
