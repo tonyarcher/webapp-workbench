@@ -12,7 +12,7 @@ ON CONFLICT (client_id) DO NOTHING;
 -- uuid is that strategy's row in its own `authentication` table. Wiki.js 3 has
 -- no rootUrl setting, so it serves itself on a port rather than behind a gateway
 -- prefix -- the 3.x page loads assets from root-relative /_assets/... URLs, which
--- escape a prefix and 404. See tools/seed_wiki_oidc.py, which inserts the
+-- escape a prefix and 404. The seeder inserts the
 -- strategy with the id below so this URI is stable across a rebuild.
 --
 -- The id is uuid5(NAMESPACE_DNS, 'wiki.oidc.strategy.thinkpad.lan'), so it can be

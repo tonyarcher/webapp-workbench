@@ -34,7 +34,8 @@ with Clang 18. From the repo root:
   with `blood test`), not `.mjs` / Node scratch scripts.
 - `blood check && blood test && blood lint && blood build -o build/user-api-blood`
   from `apps/user/api-blood` builds the native binary. This package is currently
-  skipped by `node scripts/build.mjs` because WASI linking fails under Blood 0.0.26.
+  skipped by `npm run build:wasm` because WASI linking fails under Blood 0.0.26,
+  but its native binary is built by `npm run build:blood`.
 - Deploy with `npm run deploy`.
 - At boot the service creates `users` if missing and applies `db/migration/V1..V23`
   in order, tracked in `schema_migrations`. `MIGRATIONS_DIR` must be an absolute

@@ -22,8 +22,8 @@ script tests checks backticked paths, `npm run` scripts, Gradle task names and
 app counts against whatever derives them. `apps.json` has no equivalent, so the
 same rule should be extended to it.
 
-**What the script checks.** A Python tool under `tools/`, because that is what
-helpers are here. Assertions, each failing with the location so a bad catalog
+**What the script checks.** An `.mjs` helper under `scripts/`, matching the
+project's TypeScript/Node tooling. Assertions, each failing with the location so a bad catalog
 never half-builds the tree:
 
 - every `dockerOnly` value is a real service in the compose file

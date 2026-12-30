@@ -1,5 +1,5 @@
 # hadolint findings for the deploy images. Threshold is "warning", so the
-# info-level noise below is reported but never fails verify.py.
+# info-level noise below is reported but never fails verification.
 failure-threshold: warning
 
 ignored:

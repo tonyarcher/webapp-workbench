@@ -38,39 +38,6 @@ deploy/nginx/default.conf
 deploy/*.dump
 deploy/*.dump.*
 
-# Gradle / Kotlin
-.gradle/
-.kotlin/
-# The wrapper is committed, so a fresh clone and CI use the same Gradle version
-# without relying on whichever Gradle a machine or runner image happens to ship.
-# Root Gradle report dir (root build.gradle.kts only; nested apps/*/api/build/ ignored below)
-/build/
-buildSrc/build/
-buildSrc/.gradle/
-apps/user/api/build/
-apps/user/api/.kotlin/
-apps/fitness/api/build/
-apps/fitness/api/.kotlin/
-apps/times-up/api/build/
-apps/times-up/api/.kotlin/
-apps/sloan/api/build/
-apps/sloan/api/.kotlin/
-apps/radio-station/api/build/
-apps/radio-station/api/.kotlin/
-apps/calendar-sync/api/build/
-apps/eightball/api/build/
-apps/eightball/api/.kotlin/
-apps/calendar-sync/api/.kotlin/
-apps/silo/api/build/
-apps/silo/api/.kotlin/
-apps/schema-docs/explorer/build/
-apps/schema-docs/explorer/.gradle/
-apps/schema-docs/explorer/.kotlin/
-apps/schema-docs/explorer/kotlin-js-store/
-
-# Python
-__pycache__/
-*.pyc
 apps/times-up/app/scripts/times-up-tray.ps1
 times-up-tray.ps1
 *.ps1
@@ -82,3 +49,9 @@ deploy/hello/apps.json
 apps/*/api-blood/build/
 apps/*/jobs-blood/build/
 apps/https-proxy/build/
+
+# Kotlin/JS schema-docs explorer build output
+apps/schema-docs/explorer/build/
+apps/schema-docs/explorer/.gradle/
+apps/schema-docs/explorer/.kotlin/
+apps/schema-docs/explorer/kotlin-js-store/

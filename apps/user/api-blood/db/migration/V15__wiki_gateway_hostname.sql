@@ -3,7 +3,7 @@
 -- fallback port.
 --
 -- The strategy id is the same pinned uuid5 as the rows below, because it is the
--- same Wiki.js strategy row (tools/seed_wiki_oidc.py inserts it under that id).
+-- same Wiki.js strategy row (pinned by uuid5 below).
 -- user-api matches redirect_uri exactly, so a missing row is a 400 at
 -- /oauth/authorize rather than a warning.
 INSERT INTO oauth_redirect_uris (client_id, redirect_uri) VALUES

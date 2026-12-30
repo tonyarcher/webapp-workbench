@@ -19,7 +19,7 @@ Docker Compose reverse-proxy stack. Workflow and monorepo rules: repo-root
 ## Rules
 
 - TypeScript and Blood compile on the **host** before deploy
-  (`node scripts/build.mjs` and `npm run build`). Static apps are published
+  (`npm run build:blood` and `npm run build`). Static apps are published
   to the object store and served by the gateway; API images copy host-built
   native or WASI binaries.
 - **Do not compile inside Docker.** Do not run `tsc`, Vite, or `blood` in
@@ -60,7 +60,7 @@ preload setting changes.
 
 OAuth redirect URIs live in the `oauth_redirect_uris` table, and WebAuthn
 origins come from `WEBAUTHN_ORIGINS`. If the origin is not localhost or
-127.0.0.1, add matching redirect rows for it — **do not expect the Kotlin to
+127.0.0.1, add matching redirect rows for it — **do not expect the API to
 derive them from the environment.**
 
 ## S3 object store (every static app)
@@ -190,7 +190,7 @@ S3Support.schemaDocsToken); the hello page links it as Schemas.
 
 Docker never garbage-collects, so the daemon's disk grows with every deploy
 (images and build cache). The cleanup job lives in the ops-scripts repo, not
-here: cron/docker/cleanup.py, documented in its cron/docker/README.md. Run it
+here: the cleanup job in ops-scripts (cron/docker/README.md). Run it
 when `docker system df` shows large reclaimable space or a deploy hits disk
 pressure. SeaweedFS and Postgres are infrastructure: the store holds only
 republished assets and the databases are small, so reclaim Docker images and

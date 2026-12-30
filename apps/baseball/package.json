@@ -7,7 +7,6 @@
         "dev": "vite",
         "build": "tsc --noEmit && vite build",
         "preview": "vite preview",
-        "lint": "oxlint",
         "test:unit": "vitest run",
         "test:browser": "wtr --coverage",
         "test:coverage": "vitest run --coverage && bun run test:browser",
@@ -35,7 +34,6 @@
         "@web/test-runner": "^1.0.1",
         "@web/test-runner-playwright": "^1.0.2",
         "fake-indexeddb": "^6.2.9",
-        "oxlint": "^1.98.0",
         "typescript": "7.0.2",
         "vite": "^8.4.4",
         "vitest": "^5.1.2"

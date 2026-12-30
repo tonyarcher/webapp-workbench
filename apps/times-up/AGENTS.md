@@ -10,7 +10,7 @@ Times Up product: reader UI (`app`) plus Blood JSON API (`api-blood`) and jobs r
 - Identity is `user-api` (OAuth2 Code + PKCE via `user-client`). Every reader
   signs in, and the API identifies a user from the JWT subject — there is no
   per-browser cookie.
-- Work on both halves together: `node scripts/build.mjs`, `npm run build`, `npm run deploy`.
+- Work on both halves together: `npm run build:blood`, `npm run build`, `npm run deploy`.
 - Comment on the relevant GitHub issue with progress, noteworthy findings,
   stale assumptions, and important tradeoffs as they arise, and say how to
   verify the changes.

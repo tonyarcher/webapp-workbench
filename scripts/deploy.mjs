@@ -17,8 +17,35 @@ if (existsSync(envFile)) {
     }
 }
 
-function run(command, args, extraEnv = {}) {
-    const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', env: { ...env, ...extraEnv } });
+function toPosix(path) {
+    const normalized = path.replace(/\\/g, '/');
+    return process.platform === 'win32'
+        ? '/mnt/' + normalized.replace(/^([A-Za-z]):/, (_, letter) => letter.toLowerCase())
+        : normalized;
+}
+
+function run(command, args, extraEnv = {}, cwd = root) {
+    let actualCommand = command;
+    let actualArgs = args;
+    let actualCwd = cwd;
+    if (command === 'blood' && process.platform === 'win32') {
+        const quoted = args.map((item) => "'" + item.replace(/'/g, "'\\''") + "'").join(' ');
+        actualCommand = 'wsl';
+        actualArgs = [
+            '-d',
+            'Ubuntu',
+            '--',
+            'bash',
+            '-lc',
+            'export PATH="$HOME/.blood/bin:$PATH"; cd ' + "'" + toPosix(cwd) + "'" + '; blood ' + quoted,
+        ];
+        actualCwd = root;
+    }
+    const result = spawnSync(actualCommand, actualArgs, {
+        cwd: actualCwd,
+        stdio: 'inherit',
+        env: { ...env, ...extraEnv },
+    });
     if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
@@ -127,9 +154,83 @@ function publishAssets() {
     }
 }
 
+const bloodOnly = args.includes('--build-blood');
+const wantWasm = args.includes('--wasm') || args.includes('--wasi');
+// Packages whose WASI link fails under Blood 0.0.26 (__wasi_clock_time_get).
+const WASI_UNSUPPORTED = new Set([
+    'user/api-blood',
+    'silo/api-blood',
+    'eightball/api-blood',
+    'sloan/api-blood',
+    'https-proxy',
+]);
+const BLOOD_PACKAGES = [
+    'user/api-blood',
+    'silo/api-blood',
+    'eightball/api-blood',
+    'sloan/api-blood',
+    'fitness/api-blood',
+    'calendar-sync/api-blood',
+    'radio-station/api-blood',
+    'times-up/api-blood',
+    'times-up/jobs-blood',
+    'https-proxy',
+];
+
+/** Native output paths from apps.json (what the Dockerfiles copy). */
+const nativeOutputs = new Map(
+    Object.values(catalog.nativeBinaries).map((out) => [out.substring(0, out.indexOf('/build/')), out]),
+);
+nativeOutputs.set('apps/https-proxy', 'apps/https-proxy/build/https-proxy');
+
+/** Build native Blood binaries for every package; WASI .wasm is opt-in. */
+function buildBlood() {
+    for (const pkg of BLOOD_PACKAGES) {
+        const dir = join(root, 'apps', pkg);
+        const nativeOut = nativeOutputs.get('apps/' + pkg);
+        if (nativeOut) {
+            const outName = nativeOut.substring(nativeOut.lastIndexOf('/') + 1);
+            run('blood', ['build', '-o', 'build/' + outName], {}, dir);
+        }
+        if (wantWasm && !WASI_UNSUPPORTED.has(pkg)) {
+            const name =
+                readFileSync(join(dir, 'package.blood'), 'utf8').match(/^\s*name:\s*"([^"]+)"/m)?.[1] ||
+                pkg.split('/').pop();
+            run('blood', ['build', '--target', 'wasm32-wasip1', '--release', '-o', 'build/' + name + '.wasm'], {}, dir);
+        }
+    }
+}
+
+/** Build every JS workspace with a build script, baking each app's APP_BASE_PATH. */
+function buildJs() {
+    const appByWorkspace = new Map();
+    for (const app of catalog.apps) {
+        for (const name of app.workspaces || []) {
+            // An app's own workspace is the last one in its list; earlier ones are shared libs.
+            appByWorkspace.set(name, app);
+        }
+    }
+    for (const [name, dir] of packageDirs) {
+        const manifest = JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));
+        if (!manifest.scripts?.build) continue;
+        const app = appByWorkspace.get(name);
+        run('bun', ['run', '--filter', name, 'build'], {
+            APP_BASE_PATH: app?.basePath || '',
+        });
+    }
+}
+
+if (bloodOnly) {
+    buildBlood();
+    process.exit(0);
+}
+
 if (!down && !status) {
     checkGateway();
-    if (!noBuild) run('node', [join(root, 'scripts', 'build.mjs'), '--all']);
+    if (!noBuild) {
+        buildBlood();
+        buildJs();
+    }
     publishAssets();
 }
 

@@ -12,10 +12,7 @@
         "dev:app": "bun run --cwd app dev",
         "build": "echo sloan app builds via workspace",
         "typecheck": "bun run --filter=@sloan/app typecheck && bun run --filter=@sloan/shared typecheck",
-        "lint": "oxlint --type-aware",
         "test": "bun run --filter=@sloan/app test"
     },
-    "devDependencies": {
-        "oxlint-tsgolint": "^7.0.2009"
-    }
+    "devDependencies": {}
 }

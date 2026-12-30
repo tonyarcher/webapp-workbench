@@ -33,7 +33,7 @@ files in that tree rather than a table that would go stale.
 npm install        # installs all workspaces and builds the library dists
 npm run build      # builds every workspace
 npm test           # runs every workspace's tests
-node scripts/build.mjs   # Blood check, lint and WASI preview1 builds
+npm run build:blood      # Blood native binaries for every package
 ```
 
 Install the Blood toolchain (0.0.26) from https://github.com/anomalyco/blood/releases
@@ -43,14 +43,14 @@ Everything that can build on a host, JS workspaces and Blood APIs together:
 
 ```sh
 (cd apps && blood check && blood lint && blood test)
-node scripts/build.mjs      # WASI preview1 .wasm artifacts
+npm run build:wasm       # opt-in WASI preview1 .wasm artifacts
 npm run build                 # JS workspaces
 ```
 
-Four packages (`user`, `silo`, `eightball`, `sloan` api-blood) use `std.sys.io` /
-`std.crypto.argon`, which fail WASI linking under Blood 0.0.26 with an undefined
-`__wasi_clock_time_get` symbol. The script reports them as skipped; native builds
-for those packages still work with `blood build` in their package directory.
+Five packages (`user`, `silo`, `eightball`, `sloan` api-blood, and `https-proxy`)
+are excluded from `npm run build:wasm` because WASI linking fails under Blood 0.0.26
+with undefined `__wasi_clock_time_get` / `close` symbols. Native builds for those
+packages still work with `npm run build:blood` or `blood build` in the package directory.
 
 Per-app dev servers are `npm run dev:<app>`. The full set is the `dev:*` scripts
 in the root `package.json`; read that rather than a list here.

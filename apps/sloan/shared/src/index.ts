@@ -506,7 +506,6 @@ export function parsePlaceOrderRequest(raw: unknown): PlaceOrderRequest {
     return buildPlaceOrderRequest(raw);
 }
 
-// oxlint-disable-next-line complexity
 function buildPlaceOrderRequest(raw: Record<string, unknown>): PlaceOrderRequest {
     const symbol = parseSymbol(raw['symbol']);
     const side = parseSide(raw['side']);

@@ -35,7 +35,7 @@ jobs:
                   fetch-depth: 0
             - uses: oven-sh/setup-bun@v2
               with:
-                  bun-version: '1.5.0'
+                  bun-version: "1.5.0"
             - uses: actions/setup-node@v7
               with:
                   node-version: 26
@@ -98,7 +98,7 @@ jobs:
             - uses: actions/checkout@v7
             - uses: oven-sh/setup-bun@v2
               with:
-                  bun-version: '1.5.0'
+                  bun-version: "1.5.0"
             - uses: actions/setup-node@v7
               with:
                   node-version: 26
@@ -136,7 +136,7 @@ jobs:
             - uses: actions/checkout@v7
             - uses: oven-sh/setup-bun@v2
               with:
-                  bun-version: '1.5.0'
+                  bun-version: "1.5.0"
             - run: bun install --frozen-lockfile
             - name: Cache Blood toolchain
               uses: actions/cache@v6
@@ -168,9 +168,30 @@ jobs:
                       apps/*/jobs-blood/build/*-blood
                       apps/https-proxy/build/https-proxy
                   key: blood-artifacts-${{ hashFiles('apps/**/*.blood', 'apps.json', 'apps/workspace.blood') }}
-            - run: |
-                  node scripts/build.mjs --check
-                  node scripts/build.mjs
+            - name: Blood check, lint, test
+              run: |
+                  cd apps
+                  blood check && blood lint && blood test
+            - name: Build native Blood binaries
+              run: |
+                  set -eu
+                  node -e '
+                    const fs=require("fs"),cp=require("child_process");
+                    const out=Object.values(JSON.parse(fs.readFileSync("apps.json","utf8")).nativeBinaries);
+                    out.push("apps/https-proxy/build/https-proxy");
+                    for(const path of out){
+                      const dir=path.substring(0,path.indexOf("/build/"));
+                      const name=path.substring(path.lastIndexOf("/")+1);
+                      const r=cp.spawnSync("blood",["build","-o","build/"+name],{cwd:dir,stdio:"inherit"});
+                      if(r.status)process.exit(r.status);
+                    }'
+            - name: Build WASI preview1 artifacts (opt-in)
+              run: |
+                  set -eu
+                  for pkg in fitness/api-blood calendar-sync/api-blood radio-station/api-blood times-up/api-blood times-up/jobs-blood; do
+                      name=$(awk -F'"' '/^[[:space:]]*name: / { print $2; exit }' "apps/$pkg/package.blood")
+                      (cd "apps/$pkg" && blood build --target wasm32-wasip1 --release -o "build/$name.wasm")
+                  done
 
     verify:
         name: Verify (formatters and linters)
@@ -190,23 +211,16 @@ jobs:
                   fetch-depth: 0
             - uses: oven-sh/setup-bun@v2
               with:
-                  bun-version: '1.5.0'
+                  bun-version: "1.5.0"
             - uses: actions/setup-node@v7
               with:
                   node-version: 26
             - name: Install JS tools
-              # prettier/biome/oxlint are devDependencies, so install puts them in
+              # biome is a devDependency, so install puts it in
               # node_modules/.bin, which GitHub Actions does not add to PATH.
               run: |
                   bun install --frozen-lockfile
                   echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
-
-            - uses: actions/setup-python@v6
-              with:
-                  python-version: '3.12'
-
-            - name: Install Python tools
-              run: python -m pip install --upgrade pip && python -m pip install ruff ty yamllint sqlfluff
 
             - name: Install shellcheck
               run: |

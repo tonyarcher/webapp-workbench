@@ -12,7 +12,7 @@ rot silently.
 
 So do not add lists of apps, packages, files, scripts, endpoints, exports, or services
 here, and do not restate a count. Put those where they are derived — `apps.json`,
-`package.json`, a Gradle or Vite config, or the filesystem — and point at it. When a fact
+`package.json`, a Vite config, or the filesystem — and point at it. When a fact
 is only knowable by reading the code, say where to read it instead of copying it.
 
 Two things are exempt, because they are decisions rather than listings: naming a
@@ -28,7 +28,7 @@ npm-workspaces monorepo of small TypeScript web apps plus Blood APIs.
 Most apps are Vite + Lit custom elements (no UI framework). Sloan is the
 exception: plain Vite static SPA with decorator-free Lit.
 Shared code lives under `apps/` too, beside whatever serves it. APIs are
-Blood packages under `apps/workspace.blood`, built by `node scripts/build.mjs`.
+Blood packages under `apps/workspace.blood`, built with `blood build`.
 
 **Services:** `user-api` is a standalone identity provider (OAuth/OIDC, JWKS).
 Other apps are clients. Each webapp that needs Postgres has **its own API**
@@ -70,20 +70,21 @@ Library `prepare` scripts build `dist/` on install. After changing a package, re
 | Build all (JS)                | `npm run build` (delegates `--workspaces --if-present`; Blood APIs build via Blood, not npm)                                                                      |
 | Test all                      | `npm test`                                                                                                                                                        |
 | Typecheck all                 | `npm run typecheck`                                                                                                                                               |
-| Lint all                      | `npm run lint`                                                                                                                                                    |
+| Lint APIs                     | `blood lint` (JS relies on `npm run typecheck` and `npm run format:check`)                                                                                        |
 | Dev server (one app)          | `npm run dev:<app>` for any app with a UI or an API (for example `dev:baseball`, `dev:times-up`). The full set is the `dev:*` scripts in the root `package.json`. |
-| Build (entry point)           | `node scripts/build.mjs` (Blood check/lint/WASI build) and `npm run build` (JS)                                                                                   |
-| Build everything, one command | `node scripts/build.mjs && npm run build`; Blood toolchain 0.0.26 on PATH                                                                                         |
-| Deploy compose stack          | `npm run deploy` (WASI build + docker compose up --build)                                                                                                         |
+| Build (entry point)           | `npm run build:blood` (native Blood binaries) and `npm run build` (JS)                                                                                            |
+| Build everything, one command | `npm run build:blood && npm run build`; Blood toolchain 0.0.26 on PATH                                                                                            |
+| Deploy compose stack          | `npm run deploy` (native Blood build + docker compose up --build)                                                                                                 |
 | Format everything             | `npm run format` (biome format --write). Check only: `npm run format:check`.                                                                                      |
 | Verify changed code           | `git push` runs the pre-push test/verify gate and CI runs full checks; do not duplicate them locally. Run `npm run verify` only to debug a failure or when asked. |
 
 Per-app commands run inside the app directory (e.g. `cd apps/baseball && npm test`).
 
 Blood 0.0.26 builds WASI preview1 artifacts with `blood build --target wasm32-wasip1 --release`.
-The root `scripts/build.mjs` runs `blood check`, `blood lint` and the WASI build for each
-package; four packages that depend on `std.sys.io` / `std.crypto.argon` are skipped because
-Blood 0.0.26's WASI linker cannot resolve `__wasi_clock_time_get`.
+Native binaries are built for every Blood package with `blood build`; five packages
+(`user`, `silo`, `eightball`, `sloan` api-blood, and `https-proxy`) are excluded from
+`npm run build:wasm` because WASI linking fails under Blood 0.0.26
+(`__wasi_clock_time_get` / `close` undefined).
 
 `apps/baseball` runs @web/test-runner in real Chromium for its widget tests and
 Playwright on `:5199` (`headless: true`) for e2e. Fresh machine: `npx playwright install`.
@@ -92,9 +93,9 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
 ## Workflow
 
 1. Read this file and the workspace `AGENTS.md`. Deploy the affected app(s) to local Docker first (`npm run deploy`), then verify the baseline before changing code.
-   Write code directly with the edit/write tools. Do not write Python, shell,
-   PowerShell, or TypeScript code that writes or edits code (no generator or
-   transform scripts). Scripts that only run tests, builds, or deploys are fine.
+   Write code directly with the edit/write tools. Do not write shell, PowerShell,
+   or TypeScript code that writes or edits code (no generator or transform
+   scripts). Scripts that only run tests, builds, or deploys are fine.
 2. Work test-first. Write the failing test, run it, and confirm it fails for the
    expected reason. Then make the smallest change that passes. For refactors that
    must not change behavior, pin the current output with a characterization test
@@ -181,13 +182,10 @@ on the second consumer, not the first.
 
 ## Agent tools
 
-Temp/scratch scripts are `.mjs` run with node, stdlib only (user-wide rule). Do not add
-Python as an app runtime or a workspace dependency. Do not reach for bash or PowerShell for
-a new helper unless you are extending an existing npm/build script (e.g.
-`scripts/*.mjs`, `stamp-sw.mjs`, `write-sw.mjs`). Scratch scripts stay out of the repo;
-kept helpers go in root `tools/` (existing `.ts`/`.py` helpers stay as they are), never
-inside an app. Database work is Kotlin module code or `psql` script files, not ad-hoc
-scripting from `.mjs` or Python scratch files.
+Temp/scratch scripts are `.mjs` run with node, stdlib only. Keep project
+helpers in `.mjs` or `.ts`; do not add another app runtime or workspace
+dependency. Database work lives in Blood SQL modules or `psql` script files,
+not ad-hoc scripting from `.mjs`.
 
 ## Shared conventions (Vite + Lit)
 
@@ -197,14 +195,12 @@ documents its own exceptions (decorator-free Lit, “no comments unless asked”
 Pure `*-core` packages follow TypeScript, formatting, comments, and workflow
 only — not Lit/CSS/PWA.
 
-Aim for custom-element classes under 300 lines. the `verify` Gradle task enforces 500
-as a hard ceiling, not a target. When an element grows, move handlers and DOM
+Aim for custom-element classes under 300 lines. When an element grows, move handlers and DOM
 builders into sibling modules that take the element as a narrow host interface;
 do not split one cohesive template into unrelated files.
 
-the `verify` Gradle task also enforces at most 10 direct TS/JS files in any one
-folder under an app `src`, `test`, `scripts`, or `e2e` tree. Split by domain
-subfolder; do not grow a flat folder past the limit.
+Keep at most 10 direct TS/JS files in any one folder under an app `src`,
+`test`, `scripts`, or `e2e` tree. Split by domain subfolder.
 
 Never solve the ceiling by compacting lines, and never create a `*-helpers.ts`
 grab bag. TypeScript interfaces cannot carry implementations, so the shared-host
@@ -216,8 +212,7 @@ precedent.
 
 - Prefer interface-based design to a shared utility module for behavior that
   shares host state or lifecycle. In TypeScript that means a small interface
-  plus an abstract class carrying the default methods, or a mixin; in Kotlin it
-  means an interface with default method bodies. Stateless logic stays a
+  plus an abstract class carrying the default methods, or a mixin. Stateless logic stays a
   standalone function with explicit dependencies, as above. Name the
   abstraction for its domain role (`OrganizeViewBase`, `DropTarget`), not for
   its mechanics (`*Helpers`, `*Utils`).
@@ -225,8 +220,8 @@ precedent.
 ### TypeScript
 
 - Strict on the set in `apps/sloan/tsconfig.base.json`. Keep every workspace tsconfig on that set.
-- TypeScript version pins live in the workspace `package.json` files. Root `ttsc` and `vite-plugin-dts` are
-  verified against that line (`npx ttsc --version`, full `npm run build`).
+- TypeScript version pins live in the workspace `package.json` files; `npm run typecheck`
+  and `npm run build` verify them.
 - Erasable-only syntax: no enums, namespaces, or parameter properties. Declare fields
   explicitly and assign them in the constructor.
 - Client: `target: ES2022`, `moduleResolution: bundler`; `.ts` import specifiers are allowed where `allowImportingTsExtensions` is on.
@@ -253,8 +248,8 @@ precedent.
 
 ### Formatting
 
-- Layout is config, not prose: root `.prettierrc.json`, `.editorconfig`, `.gitattributes`. Run `npm run format`. Do not restate those settings here.
-- `oxlint` owns correctness.
+- Layout is config, not prose: root `biome.json`, `.editorconfig`, `.gitattributes`. Run `npm run format`. Do not restate those settings here.
+- Biome owns formatting; TypeScript and Blood checks own correctness.
 - Underscore separators in large numbers (`30_000`). Ternary chains for small conditionals; early-return guards.
 
 ### Naming
@@ -283,7 +278,7 @@ precedent.
 - Plain CSS, kebab-case classes, no nesting.
 - Theme via CSS custom properties on `:root` / `[data-theme='...']`. Components use `var(--...)`, never hardcoded colors.
 - Honor `prefers-reduced-motion`.
-- Styles live in a `.css` file imported with `?inline`, not in a `css` template inside the `.ts`. `unsafeCSS` takes a `string`, so neither `tsc` nor the bundler inspects it. `prettier` does parse it, so the `verify` task fails a malformed stylesheet before it ships — what nothing catches is a selector that matches nothing, or a property that does nothing.
+- Styles live in a `.css` file imported with `?inline`, not in a `css` template inside the `.ts`. `unsafeCSS` takes a `string`, so neither `tsc` nor the bundler inspects it. `biome` parses it, so `npm run format:check` fails a malformed stylesheet — what nothing catches is a selector that matches nothing, or a property that does nothing.
 
 ### Accessibility
 
@@ -339,10 +334,10 @@ No other app has an audit, so the rules below are on you until one does.
   lives in a `*-core` package stays there — do not copy it into the app. New packages follow
   **Shared package vs app module** (second consumer, or headless domain — not the first screen).
 - Persistence goes through `src/db/` (or the app’s store module), never raw IndexedDB in components.
-- **Postgres is Kotlin JPA (or Python), not TypeScript.** One database per service, and
+- **Postgres belongs to Blood APIs, not TypeScript.** One database per service, and
   the `DATABASE_URL` each API receives at run time is the record of which database it
   owns — read it there, since a database name need not match its service name. New tables
-  are Spring Data `JpaRepository` + Flyway. Do not grow Node `pg`. Do not merge product
+  are numbered SQL migrations in the owning API's `db/migration/`. Do not grow Node `pg`. Do not merge product
   schemas into `user-api`. IndexedDB in the browser is fine.
 - Floating promises: `void` plus `.catch(...)`. IndexedDB writes await `tx.done`. Multi-store writes use one transaction.
 - Async work is owned by the UI object that started it (`AbortSignal` + `isConnected`). Headless helpers must not run a loop against the shared game/store. After every `await`, recheck mode and that the element is still connected.
@@ -376,9 +371,11 @@ or a shared logging workspace until a second language needs the same code.
   `blood test`, and `blood lint` after edits.
 - Policy limits live in `blood-policy.json` (500 lines/file, 30 lines/function,
   10 branches/function, 10 files/dir, 90% coverage floors).
-- WASI preview1 builds use `node scripts/build.mjs`; four packages using
-  `std.sys.io` / `std.crypto.argon` are skipped until Blood's WASI linker
-  resolves `__wasi_clock_time_get`.
+- Native binaries are the default build target (`npm run build:blood`).
+- WASI preview1 `.wasm` artifacts are opt-in with `npm run build:wasm`;
+  five packages (`user`, `silo`, `eightball`, `sloan` api-blood, and
+  `https-proxy`) are excluded until Blood's WASI linker resolves
+  `__wasi_clock_time_get` / `close`.
 
 ## API versioning
 
@@ -403,10 +400,9 @@ fetchers cannot send custom headers.
   tests without coverage; run `test:coverage` in the JS workspace you touched
   when changing covered logic.
 - Smoke tests (`scripts/smoke.ts`, `db-smoke.ts`, …) cover pure logic — extend them when touching those modules.
-- API/schema changes that boot Postgres need assertions in that service's own JUnit and
-  Flyway tests. Do not add a Node integration script for new server data: the Node
-  servers were replaced by Kotlin APIs, and each API's database is exercised through
-  that service's own tests.
+- API/schema changes that boot Postgres need assertions in that service's own
+  Blood tests and migrations. Do not add a Node integration script for new
+  server data.
 - Library changes need tests in that package (`scripts/smoke.ts` or co-located `*.test.ts`).
 - Secrets: `gitleaks detect` when touching auth, env, or API code.
 - Dependencies: `osv-scanner -r .` or `npm audit` on lockfile changes.
@@ -428,7 +424,7 @@ Before commit: staged files must not include `.env` / `.env.*` except `.env.exam
 ## Git and monorepo rules
 
 - Gitflow (lite): `develop` is the default branch, the integration line, and the deploy line — feature branches come off `develop`, PR back into it, and deploys build from `develop`. Do not merge to `main`; it is retired and receives no merges.
-- Work in the main checkout (`C:\Users\tony\projects\webapp-workbench` on this machine); branch there. Do not create git worktrees. On a fresh clone run `npm install`, install Blood 0.0.26, then `node scripts/build.mjs` before `npm run deploy`. `deploy/.env` stays in the tree, untracked (never commit it).
+- Work in the main checkout (`C:\Users\tony\projects\webapp-workbench` on this machine); branch there. Do not create git worktrees. On a fresh clone run `npm install`, install Blood 0.0.26, then `npm run build:blood` before `npm run deploy`. `deploy/.env` stays in the tree, untracked (never commit it).
 - Do not edit root `package.json` workspace globs without checking every app still installs.
 - Do not reintroduce per-app `package-lock.json` files; the root lockfile is authoritative.
 - Keep `deploy/` at the repo root; compose build contexts assume the repo root.

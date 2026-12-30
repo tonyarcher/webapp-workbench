@@ -21,4 +21,4 @@ monorepo rules.
   JWT, so a change here reaches every signed-in surface. Two consequences: keep
   it cloneable to its own repo (accounts and auth only, never product tables),
   and register clients as OAuth rows in the database rather than in code.
-- Work on both halves together: `node scripts/build.mjs`, `npm run build`, `npm run deploy`.
+- Work on both halves together: `npm run build:blood`, `npm run build`, `npm run deploy`.
