@@ -13,7 +13,6 @@ fn stats_minutes(words: i32, excerpt: str, summary: str) -> i64 {
 fn month_key_utc(ms: i64) -> str {
     // simple UTC month key YYYY-MM
     let days = ms / 86400000i64
-    // civil days from epoch (1970-01-01)
     let z = days + 719468i64
     let era = if z >= 0i64 { z / 146097i64 } else { (z - 146096i64) / 146097i64 }
     let doe = z - era * 146097i64
@@ -21,11 +20,94 @@ fn month_key_utc(ms: i64) -> str {
     let y = yoe + era * 400i64
     let doy = doe - (365i64 * yoe + yoe / 4i64 - yoe / 100i64)
     let mp = (5i64 * doy + 2i64) / 153i64
-    let d = doy - (153i64 * mp + 2i64) / 5i64 + 1i64
     let month = if mp < 10i64 { mp + 3i64 } else { mp - 9i64 }
     let year = if month <= 2i64 { y + 1i64 } else { y }
     let mm = if month < 10i64 { "0${month}" } else { "${month}" }
     "${year}-${mm}"
+}
+
+fn recap_push(mut months: Vec<str>, mut counts: Vec<i64>, mut minutes: Vec<i64>, month: str, mins: i64) -> () {
+    for i in 0..months.len() {
+        if months[i] == month { counts[i] = counts[i] + 1i64; minutes[i] = minutes[i] + mins; return }
+    }
+    months.push(month.clone())
+    counts.push(1i64)
+    minutes.push(mins)
+}
+
+fn monthly_recap_json(months: Vec<str>, counts: Vec<i64>, minutes: Vec<i64>) -> str {
+    let used: Vec<bool> = Vec.new()
+    for _ in 0..months.len() { used.push(false) }
+    let out = "["
+    let first = true
+    let emitted = 0u64
+    while emitted < months.len() {
+        let best = 0u64
+        let have = false
+        for i in 0..months.len() {
+            if used[i] { continue }
+            if !have || months[i] > months[best] { best = i; have = true }
+        }
+        if !have { break }
+        used[best] = true
+        emitted = emitted + 1u64
+        let comma = if first { "" } else { "," }
+        first = false
+        let m = blood_api_lib.json.json_escape(months[best])
+        let c = counts[best]
+        let mm = minutes[best]
+        out = "${out}${comma}{\"month\":\"${m}\",\"articlesRead\":${c},\"minutesRead\":${mm}}"
+    }
+    "${out}]"
+}
+
+fn stats_topic_json(read_states: Vec<times_up_api_blood.store.StatsReadRow>, topics: Vec<times_up_api_blood.store.StatsTopicRow>) -> str {
+    let topic_keys: Vec<str> = Vec.new()
+    let topic_counts: Vec<i64> = Vec.new()
+    for i in 0..read_states.len() {
+        let aid = read_states[i].article_id.clone()
+        for j in 0..topics.len() {
+            if topics[j].article_id == aid {
+                let key = topics[j].topic_key.clone()
+                let found = for k in 0..topic_keys.len() {
+                    if topic_keys[k] == key { topic_counts[k] = topic_counts[k] + 1i64; break true }
+                } else { false }
+                if !found { topic_keys.push(key); topic_counts.push(1i64) }
+            }
+        }
+    }
+    let out = "["
+    let first = true
+    for i in 0..topic_keys.len() {
+        let comma = if first { "" } else { "," }
+        first = false
+        let k = blood_api_lib.json.json_escape(topic_keys[i])
+        let c = topic_counts[i]
+        out = "${out}${comma}{\"topic\":\"${k}\",\"count\":${c}}"
+    }
+    "${out}]"
+}
+
+fn stats_totals_json(read_states: Vec<times_up_api_blood.store.StatsReadRow>, articles: Vec<times_up_api_blood.store.StatsArticleRow>) -> (i64, i64, str) {
+    let minutes_total = 0i64
+    let read_count = 0i64
+    let months: Vec<str> = Vec.new()
+    let month_counts: Vec<i64> = Vec.new()
+    let month_minutes: Vec<i64> = Vec.new()
+    for i in 0..read_states.len() {
+        let rs = read_states[i].clone()
+        for j in 0..articles.len() {
+            if articles[j].id == rs.article_id {
+                let a = articles[j].clone()
+                let mins = stats_minutes(a.body_words ?? 0i32, a.excerpt ?? "", a.summary ?? "")
+                minutes_total = minutes_total + mins
+                read_count = read_count + 1i64
+                match rs.read_at_ms { .Some(ms) => recap_push(mut months, mut month_counts, mut month_minutes, month_key_utc(ms), mins), .None => () }
+                break
+            }
+        }
+    }
+    (read_count, minutes_total, monthly_recap_json(months, month_counts, month_minutes))
 }
 
 fn handle_articles_stats_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
@@ -35,48 +117,10 @@ fn handle_articles_stats_get(user_id: str) -> http.Response needs { sql.Db } fai
         return blood_api_lib.json.json_response(200u16, "{\"articlesRead\":0,\"articlesTotal\":${total},\"minutesRead\":0,\"topicMix\":[],\"monthlyRecap\":[]}")
     }
     let articles = times_up_api_blood.store.stats_read_articles(user_id)?
-    // map article_id -> minutes
-    let minutes_total = 0i64
-    let read_count = 0i64
-    for i in 0..read_states.len() {
-        let rs = read_states[i]
-        for j in 0..articles.len() {
-            if articles[j].id == rs.article_id {
-                let a = articles[j]
-                minutes_total = minutes_total + stats_minutes(a.body_words ?? 0i32, a.excerpt ?? "", a.summary ?? "")
-                read_count = read_count + 1i64
-                break
-            }
-        }
-    }
-    // topic mix
+    let (read_count, minutes_total, recap_json) = stats_totals_json(read_states.clone(), articles)
     let topics = times_up_api_blood.store.stats_topics_for_reads(user_id)?
-    let topic_keys: Vec<str> = Vec.new()
-    let topic_counts: Vec<i64> = Vec.new()
-    for i in 0..read_states.len() {
-        let aid = read_states[i].article_id
-        for j in 0..topics.len() {
-            if topics[j].article_id == aid {
-                let key = topics[j].topic_key
-                let found = for k in 0..topic_keys.len() {
-                    if topic_keys[k] == key { topic_counts[k] = topic_counts[k] + 1i64; break true }
-                } else { false }
-                if !found { topic_keys.push(key.clone()); topic_counts.push(1i64) }
-            }
-        }
-    }
-    let topic_json = "["
-    let first = true
-    for i in 0..topic_keys.len() {
-        let comma = if first { "" } else { "," }
-        first = false
-        let k = blood_api_lib.json.json_escape(topic_keys[i])
-        let c = topic_counts[i]
-        topic_json = "${topic_json}${comma}{\"topic\":\"${k}\",\"count\":${c}}"
-    }
-    topic_json = "${topic_json}]"
-
-    let body = "{\"articlesRead\":${read_count},\"articlesTotal\":${total},\"minutesRead\":${minutes_total},\"topicMix\":${topic_json},\"monthlyRecap\":[]}"
+    let topic_json = stats_topic_json(read_states, topics)
+    let body = "{\"articlesRead\":${read_count},\"articlesTotal\":${total},\"minutesRead\":${minutes_total},\"topicMix\":${topic_json},\"monthlyRecap\":${recap_json}}"
     blood_api_lib.json.json_response(200u16, body)
 }
 
@@ -114,4 +158,33 @@ fn handle_articles_list_get(user_id: str) -> http.Response needs { sql.Db } fail
     }
     body = "${body}],\"nextCursor\":null}"
     blood_api_lib.json.json_response(200u16, body)
+}
+
+test "month_key_utc formats epoch milliseconds" {
+    assert month_key_utc(0i64) == "1970-01"
+    assert month_key_utc(1704067200000i64) == "2024-01"
+    assert month_key_utc(1706745600000i64) == "2024-02"
+}
+
+test "monthly_recap_json renders month buckets" {
+    let months: Vec<str> = ["2024-01", "2024-02"]
+    let counts: Vec<i64> = [2i64, 1i64]
+    let minutes: Vec<i64> = [15i64, 3i64]
+    let json = monthly_recap_json(months, counts, minutes)
+    assert json.contains("2024-01")
+    assert json.contains("articlesRead")
+    assert json.starts_with("[{")
+    assert json.ends_with("}]")
+}
+
+test "monthly_recap_json sorts newest month first" {
+    let months: Vec<str> = ["2023-12", "2024-02", "2024-01"]
+    let counts: Vec<i64> = [1i64, 1i64, 1i64]
+    let minutes: Vec<i64> = [1i64, 2i64, 3i64]
+    let json = monthly_recap_json(months, counts, minutes)
+    let i_new = try { json.find("2024-02")? } catch { std.NotFound { .. } => 999u64 }
+    let i_mid = try { json.find("2024-01")? } catch { std.NotFound { .. } => 999u64 }
+    let i_old = try { json.find("2023-12")? } catch { std.NotFound { .. } => 999u64 }
+    assert i_new < i_mid
+    assert i_mid < i_old
 }
