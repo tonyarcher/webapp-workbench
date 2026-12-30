@@ -4,16 +4,9 @@ fn json_response(status: u16, move body: str) -> http.Response { blood_api_lib.j
 fn err(status: u16, message: str) -> http.Response { blood_api_lib.json.err_status(status, message) }
 
 fn with_cors(move res: http.Response, req: view http.Request, s: view Settings, methods: str) -> http.Response {
-    let out = res
     let allow = blood_api_lib.cors.allowed_origin(req.header("Origin").map({ move v => v.clone() }), req.header("Host").map({ move v => v.clone() }), s.cors_origins.view_of())
-    if !allow.is_empty() {
-        out = out.with_header("Access-Control-Allow-Origin", allow)
-        out = out.with_header("Vary", "Origin")
-        out = out.with_header("Access-Control-Allow-Methods", methods)
-        out = out.with_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Api-Version, X-Request-ID")
-        out = out.with_header("Access-Control-Max-Age", "3600")
-    }
-    out
+    let headers = blood_api_lib.cors.cors_headers(allow, methods, "Authorization, Content-Type, X-Api-Version, X-Request-ID")
+    blood_api_lib.cors.apply_cors(move res, headers)
 }
 
 fn rid(req: view http.Request) -> str { blood_api_lib.request.safe_request_id(req.header("X-Request-ID") ?? "") ?? "" }

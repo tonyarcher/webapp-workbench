@@ -38,25 +38,13 @@ pub fn claims_from_json(payload: str) -> Option<IdClaims> {
 }
 
 pub fn json_string_field(src: str, key: str) -> Option<str> {
-    let needle = "\"$key\":\""
-    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return .None }
-    let start = at + needle.len()
-    let b: [u8] = src
-    let i = start
-    while i < b.len() {
-        if b[i] == 34u8 { return .Some(src[start..i].clone()) }
-        i += 1u64
-    }
-    .None
+    let s = blood_api_lib.json.json_string_field(src, key)
+    if s.is_empty() { .None } else { .Some(s) }
 }
 
 pub fn json_i64_field(src: str, key: str) -> Option<i64> {
-    let needle = "\"$key\":"
-    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return .None }
-    let rest = src[at + needle.len()..src.len()]
-    let end = try { rest.find(",")? } catch { std.NotFound { .. } => rest.len() }
-    let result = try { std.num.parse_i64(rest[0u64..end].trim())? } catch { std.Malformed { .. } | std.Overflow { .. } => return .None }
-    .Some(result)
+    if !blood_api_lib.request.has_json_key(src, key) { return .None }
+    .Some(blood_api_lib.json.json_i64_field(src, key))
 }
 
 
@@ -85,9 +73,7 @@ pub fn mcp_token(state: SettingsState, user_id: str, username: str, client_id: s
     blood_crypto.jws.sign_es256(state.signing_kid, state.signing_key_hex, payload)
 }
 
-pub fn now_secs() -> i64 needs { std.sys.Clock } {
-    std.time.wall_ns() / 1_000_000_000i64
-}
+pub fn now_secs() -> i64 needs { std.sys.Clock } { blood_api_lib.time.now_secs() }
 
 pub fn pkce_s256(verifier: str) -> str {
     std.enc.base64_str(std.crypto.sha256(verifier), std.enc.Base64.UrlNoPad)

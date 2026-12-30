@@ -7,16 +7,9 @@ fn now_secs() -> i64 needs { std.sys.Clock } { blood_api_lib.time.now_secs() }
 fn now_ms() -> i64 needs { std.sys.Clock } { blood_api_lib.time.now_ms() }
 
 fn with_cors(move res: http.Response, req: view http.Request, s: view Settings, methods: str) -> http.Response {
-    let out = res
     let allow = blood_api_lib.cors.allowed_origin(req.header("Origin").map({ move v => v.clone() }), req.header("Host").map({ move v => v.clone() }), s.cors_origins.view_of())
-    if !allow.is_empty() {
-        out = out.with_header("Access-Control-Allow-Origin", allow)
-        out = out.with_header("Vary", "Origin")
-        out = out.with_header("Access-Control-Allow-Methods", methods)
-        out = out.with_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Api-Version, X-Request-ID")
-        out = out.with_header("Access-Control-Max-Age", "3600")
-    }
-    out
+    let headers = blood_api_lib.cors.cors_headers(allow, methods, "Authorization, Content-Type, X-Api-Version, X-Request-ID")
+    blood_api_lib.cors.apply_cors(move res, headers)
 }
 
 fn require_user(req: view http.Request, s: view Settings) -> std.Result<store.UserRow, http.Response> needs { std.sys.Net, std.sys.Dns, std.sys.Clock, std.sys.Env, std.sys.Random, sql.Db } {

@@ -12,10 +12,7 @@ pub fn pg_opt_text(raw: str) -> pg.Param {
     if raw.is_empty() { pg.Param.null() } else { pg.Param.text(raw) }
 }
 
-fn body_string(req: view http.Request) -> str {
-    let span = req.body_span
-    std.bytes.to_str(req.rx.view_of()[span.off..span.off + span.len]) ?? ""
-}
+fn body_string(req: view http.Request) -> str { blood_api_lib.request.body_string(req) }
 
 fn field(body: str, name: str) -> str {
     json_string_field(body, name) ?? ""
@@ -153,13 +150,7 @@ fn percent_encode(raw: str) -> str {
     out
 }
 
-fn query_param(query: str, name: str) -> str {
-    let needle = "$name="
-    for pair in query.split("&") {
-        if pair.starts_with(needle) { return percent_decode(pair[needle.len()..pair.len()].clone()) }
-    }
-    ""
-}
+fn query_param(query: str, name: str) -> str { blood_api_lib.request.query_param(query, name) }
 
 
 /// Reject control bytes and CR/LF in redirect state before URL interpolation.
@@ -173,21 +164,7 @@ fn safe_state(state: str) -> str {
     percent_encode(state)
 }
 
-fn percent_decode(raw: str) -> str {
-    let b: [u8] = raw
-    let out = std.bytes.Bytes.new()
-    let i = 0u64
-    while i < b.len() {
-        if b[i] == 37u8 && i + 2u64 < b.len() {
-            let hex = raw[i + 1u64..i + 3u64]
-            let byte = try { std.enc.hex_decode_vec(hex)? } catch { _ => Vec.new<u8>() }
-            if byte.len() == 1u64 { out.push_byte(byte[0u64]); i = i + 3u64; continue }
-        }
-        if b[i] == 43u8 { out.push_byte(32u8) } else { out.push_byte(b[i]) }
-        i += 1u64
-    }
-    std.bytes.to_str(out.view_of()) ?? raw
-}
+fn percent_decode(raw: str) -> str { blood_api_lib.request.percent_decode(raw) }
 
 fn handle_token(settings: core.Settings, mut req: http.Request, now: i64) -> http.Response needs { sql.Db, std.sys.Clock, std.sys.Env, std.sys.Random, AppConfig } fails { sql.Error, std.os.Errno } {
     if rate_ok(settings, "oauth", mut req)? is .Some(answer) { return answer }

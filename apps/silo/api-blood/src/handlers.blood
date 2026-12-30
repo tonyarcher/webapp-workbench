@@ -1,9 +1,6 @@
 namespace silo_api_blood
 
-fn body_string(req: view http.Request) -> str {
-    let span = req.body_span
-    std.bytes.to_str(req.rx.view_of()[span.off..span.off + span.len]) ?? ""
-}
+fn body_string(req: view http.Request) -> str { blood_api_lib.request.body_string(req) }
 
 fn feed_json(r: store.FeedRow) -> str {
     "{\"id\":\"${blood_api_lib.json.json_escape(r.id)}\",\"xmlUrl\":\"${blood_api_lib.json.json_escape(r.xml_url)}\",\"siteUrl\":${interests.json_opt(r.site_url)},\"title\":\"${blood_api_lib.json.json_escape(r.title)}\",\"icon\":${interests.json_opt(r.icon)},\"addedAt\":null,\"sourceKind\":\"${blood_api_lib.json.json_escape(r.source_kind)}\",\"pageUrl\":${interests.json_opt(r.page_url)}}"

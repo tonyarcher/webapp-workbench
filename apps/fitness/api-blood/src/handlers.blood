@@ -3,10 +3,7 @@ namespace fitness_api_blood
 fn json_response(status: u16, move body: str) -> http.Response { blood_api_lib.json.json_response(status, move body) }
 fn err(status: u16, message: str) -> http.Response { blood_api_lib.json.err_status(status, message) }
 
-fn body_string(req: view http.Request) -> str {
-    let span = req.body_span
-    std.bytes.to_str(req.rx.view_of()[span.off.to_u64()..(span.off.to_u64() + span.len.to_u64())]) ?? ""
-}
+fn body_string(req: view http.Request) -> str { blood_api_lib.request.body_string(req) }
 
 fn query_string(req: view http.Request) -> str {
     let target_len = req.head.target.len.to_u64()
@@ -18,19 +15,7 @@ fn query_string(req: view http.Request) -> str {
     }
 }
 
-fn query_param(query: str, name: str) -> str {
-    let q = if query.starts_with("?") { query[1u64..query.len()].clone() } else { query.clone() }
-    for pair in q.split("&") {
-        let eq = try { pair.find("=")? } catch { std.NotFound { .. } => blood_api_lib.json.NOT_FOUND_INDEX }
-        if eq == blood_api_lib.json.NOT_FOUND_INDEX {
-            if pair == name { return "" }
-        } else {
-            let k = pair[0u64..eq].clone()
-            if k == name { return pair[(eq + 1u64)..pair.len()].clone() }
-        }
-    }
-    ""
-}
+fn query_param(query: str, name: str) -> str { blood_api_lib.request.query_param_opt(query, name) ?? "" }
 
 fn clamp_limit(raw: str) -> i64 {
     if raw.is_empty() { return 2000i64 }

@@ -1,23 +1,6 @@
 namespace https_proxy
 
-fn json_escape(raw: str) -> str {
-    let b: [u8] = raw
-    let out = std.bytes.Bytes.new()
-    for i in 0..b.len() {
-        let x = b[i]
-        if x == 34u8 { out.push_str("\\\"") }
-        else if x == 92u8 { out.push_str("\\\\") }
-        else if x == 10u8 { out.push_str("\\n") }
-        else if x == 13u8 { out.push_str("\\r") }
-        else if x == 9u8 { out.push_str("\\t") }
-        else if x <= 31u8 {
-            let h = std.enc.hex_str_in([x], std.enc.Case.Lower)
-            out.push_str("\\u00")
-            out.push_str(h)
-        } else { out.push_byte(x) }
-    }
-    std.bytes.to_str(out.view_of()) ?? ""
-}
+fn json_escape(raw: str) -> str { blood_api_lib.json.json_escape(raw) }
 
 fn json_string_field(src: str, key: str) -> str {
     blood_api_lib.json.json_string_field(src, key)
