@@ -279,16 +279,18 @@ function postgresDsn(db) {
     );
 }
 
-// Each plugin is a database (or service) that the stack owns but that has no
-// Blood migration directory. Add a plugin here to include it in schema docs
-// without touching the discovery logic.
-// Each plugin is a database (or service) that the stack owns but that has no
-// Blood migration directory. Add a plugin here to include it in schema docs
-// without touching the discovery logic.
-const SCHEMA_DOC_PLUGINS = {
-    forgejo: { dsn: 'postgres', dbName: 'forgejo', label: 'Forgejo git/wiki' },
-    lemmy: { dsn: 'postgres', dbName: 'lemmy', label: 'Lemmy' },
-};
+// Plugin list: one JSON entry per database (or service) that the stack owns
+// but that has no Blood migration directory. Keep this file free of hardcoded
+// DB names by loading it from deploy/schema-docs-plugins.json when present.
+const SCHEMA_DOC_PLUGINS = (() => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const pluginFile = join(root, 'deploy', 'schema-docs-plugins.json');
+    if (fs.existsSync(pluginFile)) {
+        return JSON.parse(fs.readFileSync(pluginFile, 'utf8'));
+    }
+    return {};
+})();
 
 function discoverSchemaDatabases() {
     // Fall back to the explicit env override first.
