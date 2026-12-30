@@ -118,34 +118,35 @@ fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Post, "/folders", R_FOLDERS_POST)?
 }
 
+// OPTIONS route ids use the 1000+ range so they cannot collide with data route ids.
 fn add_options_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
-    b.add(.Options, "/healthz", 100u32)?
-    b.add(.Options, "/readyz", 101u32)?
-    b.add(.Options, "/", 102u32)?
-    b.add(.Options, "/settings", 110u32)?
-    b.add(.Options, "/view-settings", 111u32)?
-    b.add(.Options, "/library/folders", 120u32)?
-    b.add(.Options, "/library/feeds", 121u32)?
-    b.add(.Options, "/library/counts", 122u32)?
-    b.add(.Options, "/library", 123u32)?
-    b.add(.Options, "/articles/stats", 140u32)?
-    b.add(.Options, "/articles", 141u32)?
-    b.add(.Options, "/articles/state", 142u32)?
-    b.add(.Options, "/articles/read-before", 143u32)?
-    b.add(.Options, "/articles/read-all", 144u32)?
-    b.add(.Options, "/articles/home", 145u32)?
-    b.add(.Options, "/boards", 170u32)?
-    b.add(.Options, "/bundles", 176u32)?
-    b.add(.Options, "/notes", 180u32)?
-    b.add(.Options, "/opml", 150u32)?
-    b.add(.Options, "/feeds", 160u32)?
-    b.add(.Options, "/folders", 130u32)?
-    b.add(.Options, "/alerts", 172u32)?
-    b.add(.Options, "/clusters", 190u32)?
-    b.add(.Options, "/affinity", 191u32)?
-    b.add(.Options, "/corrections", 192u32)?
-    b.add(.Options, "/saved-articles", 173u32)?
-    b.add(.Options, "/sync", 175u32)?
+    b.add(.Options, "/healthz", 1000u32)?
+    b.add(.Options, "/readyz", 1001u32)?
+    b.add(.Options, "/", 1002u32)?
+    b.add(.Options, "/settings", 1003u32)?
+    b.add(.Options, "/view-settings", 1004u32)?
+    b.add(.Options, "/library/folders", 1005u32)?
+    b.add(.Options, "/library/feeds", 1006u32)?
+    b.add(.Options, "/library/counts", 1007u32)?
+    b.add(.Options, "/library", 1008u32)?
+    b.add(.Options, "/articles/stats", 1009u32)?
+    b.add(.Options, "/articles", 1010u32)?
+    b.add(.Options, "/articles/state", 1011u32)?
+    b.add(.Options, "/articles/read-before", 1012u32)?
+    b.add(.Options, "/articles/read-all", 1013u32)?
+    b.add(.Options, "/articles/home", 1014u32)?
+    b.add(.Options, "/boards", 1015u32)?
+    b.add(.Options, "/bundles", 1016u32)?
+    b.add(.Options, "/notes", 1017u32)?
+    b.add(.Options, "/opml", 1018u32)?
+    b.add(.Options, "/feeds", 1019u32)?
+    b.add(.Options, "/folders", 1020u32)?
+    b.add(.Options, "/alerts", 1021u32)?
+    b.add(.Options, "/clusters", 1022u32)?
+    b.add(.Options, "/affinity", 1023u32)?
+    b.add(.Options, "/corrections", 1024u32)?
+    b.add(.Options, "/saved-articles", 1025u32)?
+    b.add(.Options, "/sync", 1026u32)?
 }
 
 layer Api.App: http.App needs { AppConfig, sql.Db, std.sys.Clock, std.sys.Stdio, std.sys.Random, std.sys.Env, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.TlsRoots } {

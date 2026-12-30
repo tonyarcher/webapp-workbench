@@ -33,7 +33,7 @@ files in that tree rather than a table that would go stale.
 npm install        # installs all workspaces and builds the library dists
 npm run build      # builds every workspace
 npm test           # runs every workspace's tests
-npm run build:blood      # Blood native binaries (via build.blood)
+npm run build:blood      # Blood native binaries (via scripts/build-blood.mjs)
 ```
 
 Install the Blood toolchain (0.0.27) from https://github.com/anomalyco/blood/releases
@@ -43,7 +43,7 @@ Everything that can build on a host, JS workspaces and Blood APIs together:
 
 ```sh
 (cd apps && blood check && blood lint && blood test)
-npm run build:wasm       # opt-in WASI preview1 .wasm artifacts (build.blood)
+npm run build:wasm       # opt-in WASI preview1 .wasm artifacts (scripts/build-blood.mjs)
 npm run build                 # JS workspaces
 ```
 

@@ -73,7 +73,7 @@ Library `prepare` scripts build `dist/` on install. After changing a package, re
 | Lint APIs                     | `blood lint` (JS relies on `npm run typecheck` and `npm run format:check`)                                                                                        |
 | Dev server (one app)          | `npm run dev:<app>` for any app with a UI or an API (for example `dev:baseball`, `dev:times-up`). The full set is the `dev:*` scripts in the root `package.json`. |
 | Build (entry point)           | `npm run build:blood` (Blood native) and `npm run build` (JS with `APP_BASE_PATH`)                                                                                |
-| Build everything, one command | `npm run build:blood`, `npm run build:wasm`, `npm run build`; all driven by `build.blood` / `scripts/build-js.mjs`                                                |
+| Build everything, one command | `npm run build:blood`, `npm run build:wasm`, `npm run build`; all driven by `scripts/build-blood.mjs` / `scripts/build-js.mjs`                                    |
 | Deploy compose stack          | `npm run deploy` (publishes assets + compose up --build; build artifacts first)                                                                                   |
 | Format everything             | `npm run format` (biome format --write). Check only: `npm run format:check`.                                                                                      |
 | Verify changed code           | `npm run verify` (`--changed`, `--fix`, `--strict`, `--module=<path,...>`); `git push` runs the pre-push gate and CI runs full checks.                            |
@@ -376,9 +376,9 @@ or a shared logging workspace until a second language needs the same code.
   `blood test`, and `blood lint` after edits.
 - Policy limits live in `blood-policy.json` (500 lines/file, 30 lines/function,
   10 branches/function, 10 files/dir, 90% coverage floors).
-- Native binaries are built by the top-level Blood script `blood run build.blood`
+- Native binaries are built by `scripts/build-blood.mjs`
   (`npm run build:blood`), deriving paths from `apps.json.nativeBinaries`.
-- WASI preview1 `.wasm` artifacts use `blood run build.blood -- --wasm`
+- WASI preview1 `.wasm` artifacts use `scripts/build-blood.mjs --wasm`
   (`npm run build:wasm`);
   five packages (`user`, `silo`, `eightball`, `sloan` api-blood, and
   `https-proxy`) are excluded until Blood's WASI linker resolves

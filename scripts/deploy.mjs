@@ -1,5 +1,4 @@
-// Deploy driver replacing the Gradle deploy task: render gateway config,
-// generate the launcher catalog, publish static assets to S3, then compose up.
+// Deploy driver: render gateway config, publish static assets to S3, then compose up.
 // Usage: bun scripts/deploy.mjs [--down | --status]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -17,8 +16,27 @@ if (existsSync(envFile)) {
     }
 }
 
+const STORE_CONTAINER = 'deploy-seaweedfs-1';
+const AWS_CLI_MAX_ATTEMPTS = 1;
+const ERROR_SNIPPET_CHARS = 1000;
+const ENGINE_DISTRO = 'Ubuntu';
+
+/** Single-quote a POSIX shell argument so credentials and paths with quotes survive. */
+function shQuote(value) {
+    return "'" + value.replace(/'/g, "'\\''") + "'";
+}
+
+function output(command, args, extraEnv = {}) {
+    return spawnSync(command, args, {
+        cwd: root,
+        encoding: 'utf8',
+        env: { ...env, ...extraEnv },
+    });
+}
+
 function run(command, args, extraEnv = {}) {
     const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', env: { ...env, ...extraEnv } });
+    if (result.error) throw new Error(`${command}: ${result.error.message}`);
     if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
@@ -36,6 +54,40 @@ const args = process.argv.slice(2);
 const down = args.includes('--down');
 const status = args.includes('--status');
 const confPath = join(root, 'deploy', 'nginx', 'default.conf');
+
+// On Windows the Docker Engine runs inside a Linux VM, where published ports
+// bind to that VM's loopback rather than Windows loopback. Run compose and the
+// S3 publish on the engine host so the AWS CLI reaches the store locally.
+const engineRoot = root.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, drive) => '/mnt/' + drive.toLowerCase());
+function engineShell(script, inherit = false, extraEnv = {}) {
+    const encoded = Buffer.from(script, 'utf8').toString('base64');
+    const command = `echo ${encoded} | base64 -d | bash`;
+    const spawnEnv = { ...env, ...extraEnv };
+    if (inherit)
+        return spawnSync('wsl', ['-d', ENGINE_DISTRO, '--', 'bash', '-lc', command], {
+            cwd: root,
+            stdio: 'inherit',
+            env: spawnEnv,
+        });
+    return spawnSync('wsl', ['-d', ENGINE_DISTRO, '--', 'bash', '-lc', command], {
+        cwd: root,
+        encoding: 'utf8',
+        env: spawnEnv,
+    });
+}
+
+function dockerAvailable() {
+    return output('docker', ['info', '--format', '{{.ServerVersion}}']).status === 0;
+}
+
+function composeInEngine(composeAction) {
+    const result = engineShell(
+        `cd '${engineRoot}' && docker compose -f deploy/docker-compose.yml ${composeAction}`,
+        true,
+    );
+    if (result.error) throw new Error('engine host: ' + result.error.message);
+    if (result.status !== 0) process.exit(result.status ?? 1);
+}
 
 function checkGateway() {
     if (!env.S3_BUCKET) throw new Error('S3_BUCKET is required (set it in deploy/.env)');
@@ -87,17 +139,73 @@ function distDirOf(app) {
     return null;
 }
 
-function publishAssets() {
+// Seed the local SeaweedFS IAM identity and wait until its S3 gateway is
+// ready. Uses the same engine host mechanism as compose, before any publish.
+function seedAndWaitForStoreInEngine(engineIsRemote) {
+    const script = `set -euo pipefail
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    if docker exec '${STORE_CONTAINER}' test -f /tmp/seaweedfs-s3.json; then break; fi
+    sleep 2
+done
+docker exec '${STORE_CONTAINER}' test -f /tmp/seaweedfs-s3.json
+docker exec -i '${STORE_CONTAINER}' weed shell -master=127.0.0.1:9333 -filer=127.0.0.1:8888 << 'EOF'
+s3.iam.import -file /tmp/seaweedfs-s3.json -apply
+EOF
+docker restart '${STORE_CONTAINER}' >/dev/null
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    if printf "GET / HTTP/1.0\r\n\r\n" | nc -w 3 127.0.0.1 8333 | grep -q "HTTP/"; then exit 0; fi
+    sleep 2
+done
+echo "SeaweedFS S3 gateway did not become ready" >&2
+exit 1`;
+    // Poll the S3 gateway inside the container so it works for both local and
+    // tunneled DOCKER_HOST engines without needing a host port binding.
+    const readyScript = script.replace(
+        `printf "GET / HTTP/1.0\r\n\r\n" | nc -w 3 127.0.0.1 8333 | grep -q "HTTP/"`,
+        `docker exec '${STORE_CONTAINER}' nc -w 3 127.0.0.1 8333 < /dev/null | grep -q "HTTP/"`,
+    );
+    const result = engineIsRemote
+        ? engineShell(readyScript)
+        : spawnSync('bash', ['-lc', readyScript], { cwd: root, encoding: 'utf8', env });
+    if (result.status !== 0) {
+        throw new Error(
+            'failed to seed or reach SeaweedFS: ' + (result.stderr || result.stdout || '').slice(-ERROR_SNIPPET_CHARS),
+        );
+    }
+}
+
+function publishAssets(engineIsRemote) {
     if (!env.S3_BUCKET) throw new Error('S3_BUCKET is required');
     const bucket = env.S3_BUCKET;
     const endpoint = env.S3_ENDPOINT || '';
     const prefix = (env.S3_PREFIX || '').replace(/^\/+|\/+$/g, '');
-    const useMc = endpoint && env.S3_ACCESS_KEY && env.S3_SECRET_KEY && !hasTool('aws');
-    if (!useMc && !hasTool('aws')) {
+    const directAws = hasTool('aws');
+    const useMc = endpoint && env.S3_ACCESS_KEY && env.S3_SECRET_KEY && !directAws;
+    if (!useMc && !directAws) {
         throw new Error(
             'no S3 publish tool on PATH: install the AWS CLI (`aws`) or set S3_ENDPOINT + S3_ACCESS_KEY/S3_SECRET_KEY for `mc`',
         );
     }
+    const appKeys = [];
+    for (const app of catalog.apps) {
+        const dist = distDirOf(app);
+        if (!dist || !app.basePath) continue;
+        const key = (prefix ? prefix + '/' : '') + app.basePath.replace(/^\/+|\/+$/g, '');
+        const nativeDist = engineIsRemote
+            ? dist.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, drive) => '/mnt/' + drive.toLowerCase())
+            : dist;
+        appKeys.push({ dist: nativeDist, key });
+    }
+    if (useMc && engineIsRemote) {
+        throw new Error('mc fallback cannot reach the engine loopback port on Windows; install the AWS CLI on PATH');
+    }
+    const awsArgs = endpoint ? ['--endpoint-url', endpoint] : [];
+    const awsEnv = {
+        AWS_ACCESS_KEY_ID: env.S3_ACCESS_KEY || '',
+        AWS_SECRET_ACCESS_KEY: env.S3_SECRET_KEY || '',
+        AWS_DEFAULT_REGION: env.S3_REGION || 'us-east-1',
+        AWS_MAX_ATTEMPTS: String(AWS_CLI_MAX_ATTEMPTS),
+    };
     if (useMc) {
         const scheme = /^https?:\/\//.test(endpoint) ? endpoint.match(/^https?:/)[0] + '//' : 'https://';
         const hostEnv = {
@@ -105,35 +213,76 @@ function publishAssets() {
                 scheme + env.S3_ACCESS_KEY + ':' + env.S3_SECRET_KEY + '@' + endpoint.replace(/^https?:\/\//, ''),
         };
         run('mc', ['mb', '--ignore-existing', 'workbench/' + bucket], hostEnv);
-        for (const app of catalog.apps) {
-            const dist = distDirOf(app);
-            if (!dist || !app.basePath) continue;
-            const key = (prefix ? prefix + '/' : '') + app.basePath.replace(/^\/+|\/+$/g, '');
-            run('mc', ['mirror', '--overwrite', '--remove', dist, 'workbench/' + bucket + '/' + key], hostEnv);
+        for (const entry of appKeys) {
+            run(
+                'mc',
+                ['mirror', '--overwrite', '--remove', entry.dist, 'workbench/' + bucket + '/' + entry.key],
+                hostEnv,
+            );
         }
-    } else {
-        const awsArgs = endpoint ? ['--endpoint-url', endpoint] : [];
-        const mb = spawnSync('aws', ['s3', 'mb', 's3://' + bucket, ...awsArgs], { cwd: root, stdio: 'ignore' });
-        if (mb.status !== 0) {
-            // mb fails when the bucket already exists; the sync below proceeds.
+        return;
+    }
+    if (engineIsRemote) {
+        const awsPath = spawnSync('where', ['aws'], { encoding: 'utf8' }).stdout.split('\n')[0]?.trim();
+        if (!awsPath) throw new Error('aws CLI not found on Windows PATH');
+        const awsInEngine = awsPath
+            .replace(/\\/g, '/')
+            .replace(/^([A-Za-z]):/, (_, drive) => '/mnt/' + drive.toLowerCase());
+        const quotedArgs = [];
+        for (let i = 0; i < awsArgs.length; i += 2) {
+            quotedArgs.push(shQuote(awsArgs[i]), shQuote(awsArgs[i + 1]));
         }
-        for (const app of catalog.apps) {
-            const dist = distDirOf(app);
-            if (!dist || !app.basePath) continue;
-            const key = (prefix ? prefix + '/' : '') + app.basePath.replace(/^\/+|\/+$/g, '');
-            run('aws', ['s3', 'sync', dist, 's3://' + bucket + '/' + key, '--delete', ...awsArgs]);
+        const endpointSuffix = quotedArgs.length ? ' ' + quotedArgs.join(' ') : '';
+        const lines = [
+            'set -euo pipefail',
+            `'${awsInEngine}' s3 mb ${shQuote('s3://' + bucket)}${endpointSuffix} >/dev/null 2>&1 || true`,
+        ];
+        for (const entry of appKeys) {
+            lines.push(
+                `'${awsInEngine}' s3 sync ${shQuote(entry.dist)} ${shQuote('s3://' + bucket + '/' + entry.key)} --delete${endpointSuffix}`,
+            );
         }
+        const result = engineShell(lines.join('\n'), true, awsEnv);
+        if (result.status !== 0) process.exit(result.status ?? 1);
+        return;
+    }
+    const mb = output('aws', ['s3', 'mb', 's3://' + bucket, ...awsArgs], awsEnv);
+    void mb;
+    for (const entry of appKeys) {
+        const sync = output(
+            'aws',
+            ['s3', 'sync', entry.dist, 's3://' + bucket + '/' + entry.key, '--delete', ...awsArgs],
+            awsEnv,
+        );
+        if (sync.status !== 0) {
+            throw new Error(
+                'S3 publish failed: ' + (sync.stderr || sync.stdout || '').slice(-ERROR_SNIPPET_CHARS).trim(),
+            );
+        }
+        process.stdout.write(sync.stdout || '');
     }
 }
 
-if (!down && !status) {
-    checkGateway();
-    publishAssets();
+if (import.meta.main) {
+    const engineIsRemote = process.platform === 'win32' && !env.DOCKER_HOST && !dockerAvailable();
+    const composeAction = down ? 'down' : status ? 'ps' : 'up -d --build';
+    if (!down && !status) {
+        checkGateway();
+    }
+    if (engineIsRemote) {
+        if (!down && !status) {
+            console.log('Docker Engine not on Windows npipe; starting the engine compose stack...');
+            composeInEngine('up -d --build');
+            seedAndWaitForStoreInEngine(true);
+            publishAssets(true);
+        } else {
+            composeInEngine(composeAction);
+        }
+    } else if (!down && !status) {
+        run('docker', ['compose', '-f', 'deploy/docker-compose.yml', 'up', '-d', '--build']);
+        seedAndWaitForStoreInEngine(false);
+        publishAssets(false);
+    } else {
+        run('docker', ['compose', '-f', 'deploy/docker-compose.yml', ...composeAction.split(' ')]);
+    }
 }
-
-run('docker', [
-    'compose',
-    '-f',
-    'deploy/docker-compose.yml',
-    ...(down ? ['down'] : status ? ['ps'] : ['up', '-d', '--build']),
-]);

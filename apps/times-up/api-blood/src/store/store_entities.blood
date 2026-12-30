@@ -1,0 +1,127 @@
+namespace times_up_api_blood.store
+
+// Corpus signals available without an external NER call: byline authors and
+// headline topic phrases from the reader's subscribed feeds. Mute/forget
+// remain per-reader rows in entity_mutes (V58).
+
+pub const MAX_MENTION_SCAN: i64 = 1000i64
+
+@derive(sql.Row, Eq, Show)
+pub struct EntityMentionRow {
+    pub entity_key: str
+    pub article_id: str
+    pub mention_count: i64
+    pub published_ms: i64
+    pub feed_id: str
+    pub feed_title: str
+    pub title: str
+    pub link: Option<str>
+    pub author: Option<str>
+    pub summary: Option<str>
+    pub hot: f64
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct EntityMuteRow {
+    pub entity_key: str
+    pub forgotten: bool
+}
+
+pub const MENTION_SELECT: str = "SELECT em.entity_key, em.article_id, em.mention_count,
+        (EXTRACT(EPOCH FROM a.published_at) * 1000)::bigint AS published_ms,
+        a.feed_id::text AS feed_id, COALESCE(f.title, '') AS feed_title,
+        a.title, a.link, a.author, a.summary, a.hot
+ FROM entity_mentions em
+ JOIN articles a ON a.id = em.article_id
+ LEFT JOIN feeds f ON f.id = a.feed_id
+ WHERE em.user_id = $1::uuid"
+
+pub const SCOPED_ARTICLES: str = "SELECT a.id, a.feed_id, a.title, a.link, a.author, a.summary, a.hot, a.published_at
+ FROM articles a
+ WHERE a.feed_id IN (
+     SELECT feed_id FROM subscriptions WHERE user_id = $1::uuid
+     UNION
+     SELECT feed_id FROM sources WHERE user_id = $1::uuid AND feed_id IS NOT NULL
+ )"
+
+pub fn list_entity_mutes(user_id: str) -> Vec<EntityMuteRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<EntityMuteRow>(
+        "SELECT entity_key, forgotten FROM entity_mutes WHERE user_id = $1::uuid",
+        [sql.text(user_id)],
+    )?
+}
+
+pub fn list_entity_mentions(user_id: str) -> Vec<EntityMentionRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<EntityMentionRow>(
+        "${MENTION_SELECT} ORDER BY a.published_at DESC, em.entity_key LIMIT $2",
+        [sql.text(user_id), sql.int(MAX_MENTION_SCAN)],
+    )?
+}
+
+pub fn list_entity_own_mentions(user_id: str, entity_key: str) -> Vec<EntityMentionRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<EntityMentionRow>(
+        "${MENTION_SELECT} AND em.entity_key = $2 ORDER BY a.published_at DESC LIMIT $3",
+        [sql.text(user_id), sql.text(entity_key), sql.int(MAX_MENTION_SCAN)],
+    )?
+}
+
+pub fn list_entity_related_mentions(user_id: str, entity_key: str) -> Vec<EntityMentionRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<EntityMentionRow>(
+        "${MENTION_SELECT} AND em.article_id IN (
+            SELECT article_id FROM entity_mentions WHERE user_id = $1::uuid AND entity_key = $2
+         ) ORDER BY a.published_at DESC LIMIT 500",
+        [sql.text(user_id), sql.text(entity_key)],
+    )?
+}
+
+pub const WORD_STOP_LIST: str = "'about','after','again','against','because','before','being','between','could','every',
+    'first','from','great','having','into','just','later','might','more','most','much','news','only','other',
+    'over','really','right','said','same','should','since','still','such','their','them','then','there','these',
+    'they','thing','think','those','through','today','under','very','what','when','where','which','while',
+    'would','year','years','your'"
+
+pub const CORPUS_HITS_SQL: str = "WITH scoped AS (${SCOPED_ARTICLES}),
+ author_hits AS (
+     SELECT 'author:' || lower(btrim(s.author)) AS entity_key, s.id
+     FROM scoped s
+     WHERE s.author IS NOT NULL AND length(btrim(s.author)) > 1
+ ),
+ word_hits AS (
+     SELECT DISTINCT 'topic:' || lower(w.word) AS entity_key, s.id
+     FROM scoped s,
+          LATERAL regexp_split_to_table(lower(s.title), '[^a-z0-9]+') AS w(word)
+     WHERE length(w.word) >= 4 AND lower(w.word) NOT IN (${WORD_STOP_LIST})
+ ),
+ hits AS (
+     SELECT entity_key, id FROM author_hits
+     UNION ALL
+     SELECT entity_key, id FROM word_hits
+ )
+ SELECT h.entity_key, h.id AS article_id, 1::bigint AS mention_count,
+        (EXTRACT(EPOCH FROM s.published_at) * 1000)::bigint AS published_ms,
+        s.feed_id::text AS feed_id, COALESCE(f.title, '') AS feed_title,
+        s.title, s.link, s.author, s.summary, s.hot
+ FROM hits h
+ JOIN scoped s ON s.id = h.id
+ LEFT JOIN feeds f ON f.id = s.feed_id
+ ORDER BY s.published_at DESC, h.entity_key
+ LIMIT $2"
+
+pub fn reader_entity_mentions(user_id: str) -> Vec<EntityMentionRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<EntityMentionRow>(CORPUS_HITS_SQL, [sql.text(user_id), sql.int(MAX_MENTION_SCAN)])?
+}
+
+pub fn insert_entity_mentions(user_id: str, rows: Vec<EntityMentionRow>) -> i64 needs { sql.Db } fails { sql.Error } {
+    let count = 0i64
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let _ = sql.exec(
+            "INSERT INTO entity_mentions (user_id, entity_key, article_id, mention_count)
+             VALUES ($1::uuid, $2, $3, $4)
+             ON CONFLICT (user_id, entity_key, article_id) DO UPDATE SET mention_count = EXCLUDED.mention_count",
+            [sql.text(user_id), sql.text(row.entity_key), sql.text(row.article_id), sql.int(row.mention_count)],
+        )?
+        count = count + 1i64
+    }
+    count
+}

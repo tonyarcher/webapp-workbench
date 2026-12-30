@@ -5,15 +5,18 @@ namespace times_up_api_blood
 
 fn handle_entity_mutation(user_id: str, path: str, method: http.Method) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
     if path == "/entities" {
-        if method == .Get { return .Some(blood_api_lib.json.json_response(200u16, "{\"entities\":[]}")) }
+        if method == .Get { return .Some(handle_entities_get(user_id)?) }
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
     if path.starts_with("/entities/") {
         let rest = path[10u64..path.len()].clone()
-        let key = if rest.ends_with("/mute") { rest[0u64..(rest.len() - 5u64)].clone() } else if rest.ends_with("/forget") { rest[0u64..(rest.len() - 7u64)].clone() } else { rest }
+        let suffix = if rest.ends_with("/mute") { "/mute" } else if rest.ends_with("/forget") { "/forget" } else { "" }
+        if !suffix.is_empty() && method == .Get { return .Some(blood_api_lib.json.err_status(405u16, "method not allowed")) }
+        let bare = if !suffix.is_empty() { rest[0u64..(rest.len() - suffix.len())].clone() } else { rest }
+        let key = blood_api_lib.request.percent_decode(bare)
         if key.is_empty() || key.contains("/") { return .None }
-        if method == .Get { return .Some(blood_api_lib.json.err_status(404u16, "entity not found")) }
+        if suffix.is_empty() && method == .Get { return .Some(handle_entity_dossier_get(user_id, key)?) }
         if path.ends_with("/mute") {
             if method == .Post { times_up_api_blood.store.mute_entity(user_id, key)?; let out = "{\"entityKey\":\""; out.push(blood_api_lib.json.json_escape(key)); out.push("\",\"muted\":true,\"forgotten\":false}"); return .Some(blood_api_lib.json.json_response(200u16, out)) }
             if method == .Delete { times_up_api_blood.store.unmute_entity(user_id, key)?; return .Some(blood_api_lib.json.json_response(200u16, "{\"ok\":true}")) }
@@ -203,10 +206,10 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
-    let stub = handle_missing_stubs(user_id, path, method)?
-    if stub is .Some(_) { return stub }
     let ent = handle_entity_mutation(user_id, path, method)?
     if ent is .Some(_) { return ent }
+    let stub = handle_missing_stubs(user_id, path, method)?
+    if stub is .Some(_) { return stub }
     handle_highlights_mutation(user_id, path, method, req)?
 }
 

@@ -1,0 +1,166 @@
+namespace times_up_api_blood
+fn sample_mention(move key: str, move article_id: str, feed_id: str, published_ms: i64) -> times_up_api_blood.store.EntityMentionRow {
+    times_up_api_blood.store.EntityMentionRow {
+        entity_key: key,
+        article_id: article_id,
+        mention_count: 1i64,
+        published_ms: published_ms,
+        feed_id: feed_id.clone(),
+        feed_title: "Example Feed",
+        title: "Sample story",
+        link: .None,
+        author: .None,
+        summary: .None,
+        hot: 1.0,
+    }
+}
+
+fn entities_contains(hits: Vec<str>, target: str) -> bool {
+    let found = for i in 0..hits.len() {
+        if hits[i] == target { break true }
+    } else { false }
+    found
+}
+
+test "corpus entity hits use the provenance key shape" {
+    let hits = corpus_entity_hits("Central Bank Raises Rates Again", .Some("  Reuters  "))
+    assert hits.len() == 5u64
+    assert hits[0] == "author:reuters"
+    assert entities_contains(hits, "topic:central")
+    assert entities_contains(hits, "topic:bank")
+    assert entities_contains(hits, "topic:raises")
+    assert entities_contains(hits, "topic:rates")
+    assert !entities_contains(hits, "topic:again")
+}
+
+test "corpus entity hits skip short words and stop words" {
+    let hits = corpus_entity_hits("The News Today About Their Future", .None)
+    assert hits.len() == 1u64
+    assert hits[0] == "topic:future"
+}
+
+test "entity key parsing round-trips kind and label" {
+    assert entity_key_kind("author:reuters") == "author"
+    assert entity_key_label("author:reuters") == "reuters"
+    assert entity_key_kind("topic:climate") == "topic"
+    assert entity_key_label("topic:climate") == "climate"
+    assert entity_key_from_label("author", "  Jane Doe ") == "author:jane doe"
+}
+
+test "totals count mentions, distinct sources, and exact first/last seen" {
+    let rows: Vec<times_up_api_blood.store.EntityMentionRow> = [
+        sample_mention("author:reuters", "a1", "f1", 1700000000000i64),
+        sample_mention("author:reuters", "a2", "f1", 1700100000000i64),
+        sample_mention("author:reuters", "a3", "f2", 1699900000000i64),
+    ]
+    let totals = totals_for_rows(rows.clone(), Vec.new())
+    assert totals.len() == 1u64
+    assert totals[0].mention_count == 3i64
+    assert totals[0].source_count == 2i64
+    assert totals[0].first_seen_ms == 1699900000000i64
+    assert totals[0].last_seen_ms == 1700100000000i64
+}
+
+test "mute and forget flags apply per reader" {
+    let rows: Vec<times_up_api_blood.store.EntityMentionRow> = [sample_mention("author:reuters", "a1", "f1", 1700000000000i64)]
+    let mutes: Vec<times_up_api_blood.store.EntityMuteRow> = [
+        times_up_api_blood.store.EntityMuteRow { entity_key: "author:reuters", forgotten: true },
+        times_up_api_blood.store.EntityMuteRow { entity_key: "author:absent", forgotten: false },
+    ]
+    let totals = totals_for_rows(rows, mutes)
+    assert totals.len() == 1u64
+    assert totals[0].muted
+    assert totals[0].forgotten
+    assert !qualifies_for_index(totals[0])
+}
+
+test "index thresholds differ for authors and topics" {
+    let author = EntityTotals {
+        key: "author:reuters", mention_count: 5i64, source_count: 1i64,
+        first_seen_ms: 0i64, last_seen_ms: 0i64, kind: "author", label: "reuters",
+        muted: false, forgotten: false, source_ids: ["f1"],
+    }
+    let topic = EntityTotals {
+        key: "topic:climate", mention_count: 5i64, source_count: 1i64,
+        first_seen_ms: 0i64, last_seen_ms: 0i64, kind: "topic", label: "climate",
+        muted: false, forgotten: false, source_ids: ["f1"],
+    }
+    assert qualifies_for_index(author)
+    assert !qualifies_for_index(topic)
+}
+
+test "month bucket formats civil year and month" {
+    assert month_bucket(1700000000000i64) == "2023-11"
+    assert month_bucket(1704067200000i64) == "2024-01"
+}
+
+test "index json uses the entities envelope and escapes labels" {
+    let entry = EntityTotals {
+        key: "author:A\"B", mention_count: 12i64, source_count: 3i64,
+        first_seen_ms: 1000i64, last_seen_ms: 2000i64, kind: "author", label: "A\"B",
+        muted: true, forgotten: false, source_ids: ["f1", "f2", "f3"],
+    }
+    let json = entities_index_json([entry], 100i64)
+    assert json == "{\"entities\":[{\"key\":\"author:A\\\"B\",\"kind\":\"author\",\"label\":\"A\\\"B\",\"mentionCount\":12,\"sourceCount\":3,\"firstSeen\":1000,\"lastSeen\":2000,\"muted\":true}]}"
+}
+
+test "dossier json includes key stories, timeline, and related entities" {
+    let rows: Vec<times_up_api_blood.store.EntityMentionRow> = [
+        sample_mention("author:reuters", "a1", "f1", 1700000000000i64),
+        sample_mention("topic:climate", "a1", "f1", 1700000000000i64),
+        sample_mention("author:reuters", "a2", "f2", 1704067200000i64),
+    ]
+    let own_rows: Vec<times_up_api_blood.store.EntityMentionRow> = [
+        sample_mention("author:reuters", "a1", "f1", 1700000000000i64),
+        sample_mention("author:reuters", "a2", "f2", 1704067200000i64),
+    ]
+    let totals = totals_for_rows(own_rows.clone(), Vec.new())
+    let related_rows: Vec<times_up_api_blood.store.EntityMentionRow> = [
+        sample_mention("topic:climate", "a1", "f1", 1700000000000i64),
+    ]
+    let json = entity_dossier_json("author:reuters", totals, own_rows, related_rows, Vec.new())
+    assert json.contains("\"key\":\"author:reuters\"")
+    assert json.contains("\"mentionCount\":2")
+    assert !json.contains("\"feedTitle\":\"f1\"")
+    assert json.contains("\"feedTitle\":\"Example Feed\"")
+    assert json.contains("\"keyStories\":[")
+    assert json.contains("\"key\":\"topic:climate\"")
+
+}
+
+test "months_json walks distinct calendar months in order" {
+    let rows: Vec<times_up_api_blood.store.EntityMentionRow> = [
+        sample_mention("author:reuters", "a1", "f1", 1704067200000i64),
+        sample_mention("author:reuters", "a2", "f1", 1701388800000i64),
+        sample_mention("author:reuters", "a3", "f1", 1698796800000i64),
+    ]
+    let months = months_json_for_test(rows, 1704067200000i64)
+    assert months.find("[{")? == 0u64
+    assert months.ends_with("]")
+    assert !months.contains("[,{")
+    assert months.contains("2023-11")
+    assert months.contains("2023-12")
+    assert months.contains("2024-01")
+}
+
+
+
+test "related_json excludes muted and forgotten entities" {
+    let rows: Vec<times_up_api_blood.store.EntityMentionRow> = [
+        sample_mention("author:reuters", "a2", "f2", 1700100000000i64),
+        sample_mention("topic:climate", "a1", "f1", 1700000000000i64),
+        sample_mention("topic:secret", "a1", "f1", 1700000000000i64),
+    ]
+    let mutes: Vec<times_up_api_blood.store.EntityMuteRow> = [
+        times_up_api_blood.store.EntityMuteRow { entity_key: "topic:secret", forgotten: true },
+    ]
+    let totals = totals_for_rows(rows.clone(), mutes.clone())
+    let json = entity_dossier_json("author:reuters", totals, Vec.new(), rows, mutes)
+    assert json != "null"
+    let related = related_json_for_test(rows, "author:reuters", Vec.new())
+    let filtered = related_json_for_test(rows, "author:reuters", [times_up_api_blood.store.EntityMuteRow { entity_key: "topic:secret", forgotten: true }])
+    assert related.contains("topic:climate")
+    assert related.contains("topic:secret")
+    assert filtered.contains("topic:climate")
+    assert filtered.len() < related.len()
+}

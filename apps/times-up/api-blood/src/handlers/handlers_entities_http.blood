@@ -1,0 +1,31 @@
+namespace times_up_api_blood
+
+fn refresh_entity_catalog(user_id: str, mutes: Vec<times_up_api_blood.store.EntityMuteRow>) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let fetched = times_up_api_blood.store.reader_entity_mentions(user_id)?
+    let _ = times_up_api_blood.store.insert_entity_mentions(user_id, fetched.clone())?
+    let stored = times_up_api_blood.store.list_entity_mentions(user_id)?
+    let live = times_up_api_blood.totals_for_rows(stored, mutes.clone())
+    let discovered = times_up_api_blood.totals_for_rows(fetched, mutes)
+    let merged = times_up_api_blood.merge_entity_totals(live, discovered)
+    blood_api_lib.json.json_response(200u16, times_up_api_blood.entities_index_json(merged, MAX_INDEX_ENTRIES))
+}
+
+fn handle_entities_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let mutes = times_up_api_blood.store.list_entity_mutes(user_id)?
+    refresh_entity_catalog(user_id, mutes)?
+}
+
+fn handle_entity_dossier_get(user_id: str, key: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let mutes = times_up_api_blood.store.list_entity_mutes(user_id)?
+    let discovered = times_up_api_blood.store.reader_entity_mentions(user_id)?
+    let _ = times_up_api_blood.store.insert_entity_mentions(user_id, discovered)?
+    let stored = times_up_api_blood.store.list_entity_mentions(user_id)?
+    let totals = times_up_api_blood.totals_for_rows(stored.clone(), mutes.clone())
+    let own_rows = times_up_api_blood.store.list_entity_own_mentions(user_id, key)?
+    let related_rows = times_up_api_blood.store.list_entity_related_mentions(user_id, key)?
+    let body = times_up_api_blood.entity_dossier_json(key, totals, own_rows, related_rows, mutes)
+    if body == "null" { return blood_api_lib.json.err_status(404u16, "entity not found") }
+    blood_api_lib.json.json_response(200u16, body)
+}
+
+namespace times_up_api_blood

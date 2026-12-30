@@ -173,9 +173,9 @@ jobs:
                   cd apps
                   blood check && blood lint && blood test
             - name: Build native Blood binaries
-              run: blood run build.blood
+              run: bun scripts/build-blood.mjs
             - name: Build WASI preview1 artifacts (opt-in)
-              run: blood run build.blood -- --wasm
+              run: bun scripts/build-blood.mjs --wasm
 
     verify:
         name: Verify (formatters and linters)

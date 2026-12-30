@@ -1,0 +1,373 @@
+namespace times_up_api_blood
+
+// Corpus-derived entity index and dossiers (M2). Pure helpers keep the
+// aggregation, mute/forget rules, and JSON shapes directly unit-testable.
+
+pub const MIN_AUTHOR_MENTIONS: i64 = 5i64
+pub const MIN_TOPIC_MENTIONS: i64 = 10i64
+pub const MAX_INDEX_ENTRIES: i64 = 100i64
+pub const KEY_STORIES_LIMIT: i64 = 5i64
+pub const RECENT_MENTIONS_LIMIT: i64 = 20i64
+pub const RELATED_LIMIT: i64 = 10i64
+pub const MONTH_BUCKETS: i64 = 12i64
+pub const MIN_WORD_LEN: u64 = 4u64
+
+pub struct EntityTotals {
+    pub key: str
+    pub mention_count: i64
+    pub source_count: i64
+    pub first_seen_ms: i64
+    pub last_seen_ms: i64
+    pub kind: str
+    pub label: str
+    pub muted: bool
+    pub forgotten: bool
+    pub source_ids: Vec<str>
+}
+
+fn btrim(raw: str) -> str {
+    let bytes: [u8] = raw
+    let start = 0u64
+    let end = bytes.len()
+    let left = start
+    let right = end
+    let l = left
+    let r = right
+    while l < r && (bytes[l] == 32u8 || bytes[l] == 9u8 || bytes[l] == 10u8 || bytes[l] == 13u8) { l = l + 1u64 }
+    while r > l && (bytes[r - 1u64] == 32u8 || bytes[r - 1u64] == 9u8 || bytes[r - 1u64] == 10u8 || bytes[r - 1u64] == 13u8) { r = r - 1u64 }
+    raw[l..r].clone()
+}
+
+// Corpus keys are lowercase and never JSON-escaped; escaping happens only
+// when rendering a JSON string value.
+pub fn entity_key_from_label(kind: str, label: str) -> str {
+    let clean = btrim(std.text.lower(label))
+    if kind == "topic" { "topic:${clean}" } else { "author:${clean}" }
+}
+
+pub fn entity_key_label(key: str) -> str {
+    if key.starts_with("author:") { return key[7u64..key.len()].clone() }
+    if key.starts_with("topic:") { return key[6u64..key.len()].clone() }
+    key.clone()
+}
+
+pub fn entity_key_kind(key: str) -> str {
+    if key.starts_with("author:") { return "author" }
+    if key.starts_with("topic:") { return "topic" }
+    "topic"
+}
+
+fn split_headline_words(title: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    let lowered = std.text.lower(title)
+    let bytes: [u8] = lowered
+    loop (cursor: u64 = 0u64, pos: u64 = 0u64) {
+        if pos > bytes.len() { break out }
+        let sep = pos == bytes.len() || !((bytes[pos] >= 97u8 && bytes[pos] <= 122u8) || (bytes[pos] >= 48u8 && bytes[pos] <= 57u8))
+        if sep && pos > cursor && pos - cursor >= MIN_WORD_LEN {
+            let word = lowered[cursor..pos].clone()
+            if !seen_word(out, word) { out.push(word) }
+        }
+        let next_cursor = if sep { pos + 1u64 } else { cursor }
+        continue(next_cursor, pos + 1u64)
+    }
+}
+
+fn seen_word(words: Vec<str>, word: str) -> bool {
+    let found = for i in 0..words.len() {
+        if words[i] == word { break true }
+    } else { false }
+    found
+}
+
+pub const STOP_WORDS: Vec<str> = ["about","after","again","against","because","before","being","between","could","every",
+    "first","from","great","having","into","just","later","might","more","most","much","news","only",
+    "other","over","really","right","said","same","should","since","still","such","their","them",
+    "then","there","these","they","thing","think","those","through","today","under","very","what",
+    "when","where","which","while","would","year","years","your"]
+
+fn is_stop_word(word: str) -> bool {
+    let found = for i in 0..STOP_WORDS.len() {
+        if STOP_WORDS[i] == word { break true }
+    } else { false }
+    found
+}
+
+// One (entity_key, article_id) pair per distinct article mention, matching the
+// SQL extraction in store_entities.blood.
+pub fn corpus_entity_hits(title: str, author: Option<str>) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    match author {
+        .Some(raw) => {
+            let label = btrim(std.text.lower(raw))
+            if label.len() > 1u64 { out.push("author:${label}") }
+        },
+        .None => (),
+    }
+    let words = split_headline_words(title)
+    for i in 0..words.len() {
+        let word = words[i]
+        if !is_stop_word(word) { out.push("topic:${word}") }
+    }
+    out
+}
+
+fn index_of_key(entries: Vec<EntityTotals>, key: str) -> i64 {
+    let found = -1i64
+    for i in 0..entries.len() {
+        let candidate = entries[i].key.clone()
+        if candidate == key { let at = i.to_i64(); found = at; break }
+    }
+    found
+}
+
+fn index_of_source(sources: Vec<str>, feed_id: str) -> bool {
+    let found = for i in 0..sources.len() {
+        if sources[i] == feed_id { break true }
+    } else { false }
+    found
+}
+
+fn empty_totals(key: str, row: times_up_api_blood.store.EntityMentionRow) -> EntityTotals {
+    EntityTotals {
+        key: key.clone(),
+        mention_count: 1i64,
+        source_count: 1i64,
+        first_seen_ms: row.published_ms,
+        last_seen_ms: row.published_ms,
+        kind: entity_key_kind(key),
+        label: entity_key_label(key),
+        muted: false,
+        forgotten: false,
+        source_ids: [row.feed_id.clone()],
+    }
+}
+
+fn add_row_to_totals(mut entries: Vec<EntityTotals>, row: times_up_api_blood.store.EntityMentionRow) {
+    let at = index_of_key(entries, row.entity_key.clone())
+    if at < 0i64 { entries.push(empty_totals(row.entity_key.clone(), row)); return }
+    for entry in mut entries {
+        if entry.key == row.entity_key {
+            entry.mention_count = entry.mention_count + 1i64
+            if row.published_ms < entry.first_seen_ms { entry.first_seen_ms = row.published_ms }
+            if row.published_ms > entry.last_seen_ms { entry.last_seen_ms = row.published_ms }
+            if !index_of_source(entry.source_ids, row.feed_id.clone()) {
+                entry.source_ids.push(row.feed_id.clone())
+                entry.source_count = entry.source_ids.len().to_i64()
+            }
+            break
+        }
+    }
+}
+
+fn apply_mutes(mut entries: Vec<EntityTotals>, mutes: Vec<times_up_api_blood.store.EntityMuteRow>) {
+    for i in 0..mutes.len() {
+        let mute = mutes[i]
+        for entry in mut entries {
+            if entry.key == mute.entity_key {
+                entry.muted = true
+                entry.forgotten = mute.forgotten
+                break
+            }
+        }
+    }
+}
+
+pub fn totals_for_rows(rows: Vec<times_up_api_blood.store.EntityMentionRow>, mutes: Vec<times_up_api_blood.store.EntityMuteRow>) -> Vec<EntityTotals> {
+    let entries: Vec<EntityTotals> = Vec.new()
+    for i in 0..rows.len() { add_row_to_totals(mut entries, rows[i].clone()) }
+    apply_mutes(mut entries, mutes)
+    entries
+}
+
+pub fn merge_entity_totals(live: Vec<EntityTotals>, discovered: Vec<EntityTotals>) -> Vec<EntityTotals> {
+    let out: Vec<EntityTotals> = Vec.new()
+    for i in 0..live.len() {
+        let item = live[i]
+        let at = index_of_key(discovered, item.key.clone())
+        if at >= 0i64 { out.push(discovered[at.to_u64()].clone()) }
+        else { out.push(item.clone()) }
+    }
+    for i in 0..discovered.len() {
+        let item = discovered[i]
+        if index_of_key(out, item.key.clone()) < 0i64 { out.push(item.clone()) }
+    }
+    out
+}
+
+pub fn qualifies_for_index(entry: EntityTotals) -> bool {
+    let threshold = if entry.kind == "author" { MIN_AUTHOR_MENTIONS } else { MIN_TOPIC_MENTIONS }
+    entry.mention_count >= threshold && !entry.forgotten
+}
+
+// Civil date from days since 1970-01-01 (Howard Hinnant algorithm).
+pub fn month_bucket(month_ms: i64) -> str {
+    let epoch_days = month_ms / 86400000i64
+    let z = epoch_days + 719468i64
+    let era = if z >= 0i64 { z / 146097i64 } else { (z - 146096i64) / 146097i64 }
+    let doe = z - era * 146097i64
+    let yoe = (doe - doe / 1460i64 + doe / 36524i64 - doe / 146096i64) / 365i64
+    let y = yoe + era * 400i64
+    let doy = doe - (365i64 * yoe + yoe / 4i64 - yoe / 100i64)
+    let mp = (5i64 * doy + 2i64) / 153i64
+    let m = if mp < 10i64 { mp + 3i64 } else { mp - 9i64 }
+    let year = if m <= 2i64 { y + 1i64 } else { y }
+    let suffix = if m < 10i64 { "0" } else { "" }
+    "${std.text.show(year)}-${suffix}${std.text.show(m)}"
+}
+
+// Day in the civil calendar corresponding to the first of a month.
+// Howard Hinnant's days_from_civil algorithm, shifted by 719468.
+fn month_start_day(month_ms: i64) -> i64 {
+    let days = month_ms / 86400000i64
+    let z = days + 719468i64
+    let era = if z >= 0i64 { z / 146097i64 } else { (z - 146096i64) / 146097i64 }
+    let doe = z - era * 146097i64
+    let yoe = (doe - doe / 1460i64 + doe / 36524i64 - doe / 146096i64) / 365i64
+    let y = yoe + era * 400i64
+    let doy = doe - (365i64 * yoe + yoe / 4i64 - yoe / 100i64)
+    let mp = (5i64 * doy + 2i64) / 153i64
+    let m = if mp < 10i64 { mp + 3i64 } else { mp - 9i64 }
+    let year = if m <= 2i64 { y + 1i64 } else { y }
+    let march_offset = if m > 2i64 { m - 3i64 } else { m + 9i64 }
+    (365i64 * (year - (if m <= 2i64 { 1i64 } else { 0i64 }))
+        + (year - (if m <= 2i64 { 1i64 } else { 0i64 })) / 4i64
+        - (year - (if m <= 2i64 { 1i64 } else { 0i64 })) / 100i64
+        + (year - (if m <= 2i64 { 1i64 } else { 0i64 })) / 400i64
+        + (153i64 * march_offset + 2i64) / 5i64)
+        - 719468i64
+}
+
+fn json_bool(value: bool) -> str {
+    if value { "true" } else { "false" }
+}
+
+fn entry_json(entry: EntityTotals, comma: str) -> str {
+    let key = blood_api_lib.json.json_escape(entry.key)
+    let label = blood_api_lib.json.json_escape(entry.label)
+    "${comma}{\"key\":\"${key}\",\"kind\":\"${entry.kind}\",\"label\":\"${label}\",\"mentionCount\":${std.text.show(entry.mention_count)},\"sourceCount\":${std.text.show(entry.source_count)},\"firstSeen\":${std.text.show(entry.first_seen_ms)},\"lastSeen\":${std.text.show(entry.last_seen_ms)},\"muted\":${json_bool(entry.muted)}}"
+}
+
+pub fn entities_index_json(entries: Vec<EntityTotals>, limit: i64) -> str {
+    let out = "{\"entities\":["
+    let count = 0i64
+    for i in 0..entries.len() {
+        if count >= limit { break }
+        let entry = entries[i]
+        if !qualifies_for_index(entry) { continue }
+        let comma = if count == 0i64 { "" } else { "," }
+        out.push(entry_json(entry, comma))
+        count = count + 1i64
+    }
+    out.push("]}")
+    out
+}
+
+pub fn dossier_article_json(row: times_up_api_blood.store.EntityMentionRow, comma: str) -> str {
+    let article_id = blood_api_lib.json.json_escape(row.article_id)
+    let title = blood_api_lib.json.json_escape(row.title)
+    let link = match row.link {
+        .Some(v) => { let escaped = blood_api_lib.json.json_escape(v); "\"${escaped}\"" },
+        .None => "null",
+    }
+    let feed_title = blood_api_lib.json.json_escape(row.feed_title)
+    "${comma}{\"articleId\":\"${article_id}\",\"title\":\"${title}\",\"link\":${link},\"feedTitle\":\"${feed_title}\",\"publishedAt\":${std.text.show(row.published_ms)}}"
+}
+
+fn article_list_json(rows: Vec<times_up_api_blood.store.EntityMentionRow>, limit: i64, mut seen: Vec<str>) -> str {
+    let out = "["
+    let count = 0i64
+    for i in 0..rows.len() {
+        if count >= limit { break }
+        let row = rows[i]
+        if index_of_source(seen, row.article_id.clone()) { continue }
+        seen.push(row.article_id.clone())
+        let comma = if count == 0i64 { "" } else { "," }
+        out.push(dossier_article_json(row, comma))
+        count = count + 1i64
+    }
+    out.push("]")
+    out
+}
+
+fn sorted_by_hot(move rows: Vec<times_up_api_blood.store.EntityMentionRow>) -> Vec<times_up_api_blood.store.EntityMentionRow> {
+    let out = rows
+    for i in 0..out.len() {
+        for j in (i + 1u64)..out.len() {
+            if out[j].hot > out[i].hot {
+                let tmp = out[i].clone()
+                out[i] = out[j].clone()
+                out[j] = tmp
+            }
+        }
+    }
+    out
+}
+
+pub fn months_json_for_test(rows: Vec<times_up_api_blood.store.EntityMentionRow>, last_seen_ms: i64) -> str {
+    months_json(rows, last_seen_ms)
+}
+
+fn months_json(rows: Vec<times_up_api_blood.store.EntityMentionRow>, last_seen_ms: i64) -> str {
+    let out = "["
+    // Step back one calendar month at a time from the newest bucket, then
+    // reverse into chronological order for the timeline UI.
+    let buckets: Vec<str> = Vec.new()
+    loop (day: i64 = month_start_day(last_seen_ms), step: i64 = 0i64) {
+        if step >= MONTH_BUCKETS { break buckets }
+        let label = month_bucket(day * 86400000i64)
+        let count = 0i64
+        for r in 0..rows.len() {
+            if month_bucket(rows[r].published_ms) == label { count = count + 1i64 }
+        }
+        buckets.push("{\"month\":\"${label}\",\"count\":${std.text.show(count)}}")
+        continue(month_start_day((day - 1i64) * 86400000i64), step + 1i64)
+    }
+    let i = buckets.len()
+    loop (index: i64 = i.to_i64() - 1i64, first: bool = true) {
+        if index < 0i64 { out.push("]"); break out }
+        let comma = if first { "" } else { "," }
+        out.push(comma)
+        out.push(buckets[index.to_u64()].clone())
+        continue(index - 1i64, false)
+    }
+}
+pub fn related_json_for_test(rows: Vec<times_up_api_blood.store.EntityMentionRow>, entity_key: str, mutes: Vec<times_up_api_blood.store.EntityMuteRow>) -> str {
+    related_json(rows, entity_key, mutes)
+}
+
+fn related_json(rows: Vec<times_up_api_blood.store.EntityMentionRow>, entity_key: str, mutes: Vec<times_up_api_blood.store.EntityMuteRow>) -> str {
+    let counts = totals_for_rows(rows, mutes)
+    let out = "["
+    let count = 0i64
+    for i in 0..counts.len() {
+        if count >= RELATED_LIMIT { break }
+        let entry = counts[i]
+        if entry.key == entity_key || entry.forgotten || entry.muted { continue }
+        let comma = if count == 0i64 { "" } else { "," }
+        let key = blood_api_lib.json.json_escape(entry.key)
+        let label = blood_api_lib.json.json_escape(entry.label)
+        out.push("${comma}{\"key\":\"${key}\",\"kind\":\"${entry.kind}\",\"label\":\"${label}\",\"count\":${std.text.show(entry.mention_count)}}")
+        count = count + 1i64
+    }
+    out.push("]")
+    out
+}
+
+pub fn entity_dossier_json(key: str, totals: Vec<EntityTotals>, own_rows: Vec<times_up_api_blood.store.EntityMentionRow>, related_rows: Vec<times_up_api_blood.store.EntityMentionRow>, mutes: Vec<times_up_api_blood.store.EntityMuteRow>) -> str {
+    let at = index_of_key(totals, key)
+    if at < 0i64 { return "null" }
+    let entry = totals[at.to_u64()]
+    if entry.forgotten { return "null" }
+    let escaped_key = blood_api_lib.json.json_escape(key)
+    let label = blood_api_lib.json.json_escape(entry.label)
+    let hot = sorted_by_hot(own_rows.clone())
+    let seen_stories: Vec<str> = []
+    let key_stories = article_list_json(hot, KEY_STORIES_LIMIT, mut seen_stories)
+    let seen_recent: Vec<str> = []
+    let recent = article_list_json(own_rows, RECENT_MENTIONS_LIMIT, mut seen_recent)
+    let months = months_json(own_rows, entry.last_seen_ms)
+    let related = related_json(related_rows, key, mutes)
+    let muted = json_bool(entry.muted)
+    "{\"key\":\"${escaped_key}\",\"kind\":\"${entry.kind}\",\"label\":\"${label}\",\"mentionCount\":${std.text.show(entry.mention_count)},\"sourceCount\":${std.text.show(entry.source_count)},\"firstSeen\":${std.text.show(entry.first_seen_ms)},\"lastSeen\":${std.text.show(entry.last_seen_ms)},\"muted\":${muted},\"keyStories\":${key_stories},\"recentMentions\":${recent},\"mentionsByMonth\":${months},\"related\":${related},\"openQuestions\":[]}"
+}

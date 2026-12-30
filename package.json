@@ -45,8 +45,8 @@
         "test:scripts:changed": "git diff --check && bun -e \"const s=require('node:child_process');if(s.spawnSync('blood',['--version'],{stdio:'ignore'}).status!==0)process.exit(0);for(const v of ['check','lint','test']){const r=s.spawnSync('blood',[v],{cwd:'apps',stdio:'inherit'});if(r.status)process.exit(r.status)}\"",
         "verify:changed": "bun scripts/verify.mjs --changed",
         "verify:fix": "bun scripts/verify.mjs --fix",
-        "build:blood": "blood run build.blood",
-        "build:wasm": "blood run build.blood -- --wasm"
+        "build:blood": "bun scripts/build-blood.mjs",
+        "build:wasm": "bun scripts/build-blood.mjs --wasm"
     },
     "engines": {
         "node": ">=24",
