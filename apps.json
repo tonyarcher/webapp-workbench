@@ -18,7 +18,8 @@
         "calendar-sync-api": "apps/calendar-sync/api-blood/build/calendar-sync-api-blood",
         "radio-api": "apps/radio-station/api-blood/build/radio-api-blood",
         "times-up-api": "apps/times-up/api-blood/build/times-up-api-blood",
-        "times-up-jobs-blood": "apps/times-up/jobs-blood/build/times-up-jobs-blood"
+        "times-up-jobs-blood": "apps/times-up/jobs-blood/build/times-up-jobs-blood",
+        "https-proxy": "apps/https-proxy/build/https-proxy"
     },
     "apiJars": {},
     "apiRoutes": {

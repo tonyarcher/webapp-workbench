@@ -173,20 +173,9 @@ jobs:
                   cd apps
                   blood check && blood lint && blood test
             - name: Build native Blood binaries
-              run: |
-                  set -eu
-                  node -e '
-                    const fs=require("fs"),cp=require("child_process");
-                    const out=Object.values(JSON.parse(fs.readFileSync("apps.json","utf8")).nativeBinaries);
-                    out.push("apps/https-proxy/build/https-proxy");
-                    for(const path of out){
-                      const dir=path.substring(0,path.indexOf("/build/"));
-                      const name=path.substring(path.lastIndexOf("/")+1);
-                      const r=cp.spawnSync("blood",["build","-o","build/"+name],{cwd:dir,stdio:"inherit"});
-                      if(r.status)process.exit(r.status);
-                    }'
-            - name: Build WASI preview1 artifacts (opt-in)
               run: blood run build.blood
+            - name: Build WASI preview1 artifacts (opt-in)
+              run: blood run build.blood -- --wasm
 
     verify:
         name: Verify (formatters and linters)

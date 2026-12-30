@@ -72,9 +72,9 @@ Library `prepare` scripts build `dist/` on install. After changing a package, re
 | Typecheck all                 | `npm run typecheck`                                                                                                                                               |
 | Lint APIs                     | `blood lint` (JS relies on `npm run typecheck` and `npm run format:check`)                                                                                        |
 | Dev server (one app)          | `npm run dev:<app>` for any app with a UI or an API (for example `dev:baseball`, `dev:times-up`). The full set is the `dev:*` scripts in the root `package.json`. |
-| Build (entry point)           | `npm run build:blood` (native Blood binaries) and `npm run build` (JS)                                                                                            |
-| Build everything, one command | `npm run build:blood && npm run build`; Blood toolchain 0.0.26 on PATH                                                                                            |
-| Deploy compose stack          | `npm run deploy` (native Blood build + docker compose up --build)                                                                                                 |
+| Build (entry point)           | `npm run build:blood` (Blood native) and `npm run build` (JS with `APP_BASE_PATH`)                                                                                |
+| Build everything, one command | `npm run build:blood`, `npm run build:wasm`, `npm run build`; all driven by `build.blood` / `scripts/build-js.mjs`                                                |
+| Deploy compose stack          | `npm run deploy` (publishes assets + compose up --build; build artifacts first)                                                                                   |
 | Format everything             | `npm run format` (biome format --write). Check only: `npm run format:check`.                                                                                      |
 | Verify changed code           | `npm run verify` (`--changed`, `--fix`, `--strict`, `--module=<path,...>`); `git push` runs the pre-push gate and CI runs full checks.                            |
 
@@ -376,9 +376,10 @@ or a shared logging workspace until a second language needs the same code.
   `blood test`, and `blood lint` after edits.
 - Policy limits live in `blood-policy.json` (500 lines/file, 30 lines/function,
   10 branches/function, 10 files/dir, 90% coverage floors).
-- Native binaries are the default build target (`npm run build:blood`).
-- WASI preview1 `.wasm` artifacts are built by the top-level Blood script
-  `blood run build.blood` (also available as `npm run build:wasm`);
+- Native binaries are built by the top-level Blood script `blood run build.blood`
+  (`npm run build:blood`), deriving paths from `apps.json.nativeBinaries`.
+- WASI preview1 `.wasm` artifacts use `blood run build.blood -- --wasm`
+  (`npm run build:wasm`);
   five packages (`user`, `silo`, `eightball`, `sloan` api-blood, and
   `https-proxy`) are excluded until Blood's WASI linker resolves
   `__wasi_clock_time_get` / `close`.
@@ -430,7 +431,7 @@ Before commit: staged files must not include `.env` / `.env.*` except `.env.exam
 ## Git and monorepo rules
 
 - Gitflow (lite): `develop` is the default branch, the integration line, and the deploy line — feature branches come off `develop`, PR back into it, and deploys build from `develop`. Do not merge to `main`; it is retired and receives no merges.
-- Work in the main checkout (`C:\Users\tony\projects\webapp-workbench` on this machine); branch there. Do not create git worktrees. On a fresh clone run `npm install`, install Blood 0.0.26, then `npm run build:blood` before `npm run deploy`. `deploy/.env` stays in the tree, untracked (never commit it).
+- Work in the main checkout (`C:\Users\tony\projects\webapp-workbench` on this machine); branch there. Do not create git worktrees. On a fresh clone run `npm install`, install Blood 0.0.26, then `npm run build:blood && npm run build && npm run deploy`. `deploy/.env` stays in the tree, untracked (never commit it).
 - Do not edit root `package.json` workspace globs without checking every app still installs.
 - Do not reintroduce per-app `package-lock.json` files; the root lockfile is authoritative.
 - Keep `deploy/` at the repo root; compose build contexts assume the repo root.

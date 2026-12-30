@@ -22,7 +22,7 @@ SPAs and their APIs. It is designed to run on a remote Ubuntu host with Docker
 
 All app Dockerfiles use the repo root as the build context (`context: ..` in
 compose). TypeScript and Blood compile on the host (`npm run build` and
-`npm run build:blood`), and the images copy `dist/` or host-built binaries.
+`blood build` per package), and the images copy `dist/` or host-built binaries.
 Each app container listens on port `3000` internally and the gateway strips
 the prefix. Never run `tsc`, Vite, or `blood` inside Docker.
 
@@ -101,11 +101,11 @@ bun scripts/deploy.mjs --status
 bun scripts/deploy.mjs --down
 ```
 
-`bun scripts/deploy.mjs` builds Blood native binaries and JS workspaces on
-the host (with `APP_BASE_PATH` for subpath SPAs; WASI `.wasm` is opt-in via
-`npm run build:wasm`), regenerates `deploy/hello/apps.json`, publishes
-`dist/` to the object store, and runs compose. Images do not run `tsc`,
-Vite, or `blood`.
+`bun scripts/deploy.mjs` regenerates `deploy/hello/apps.json`, publishes
+`dist/` to the object store, and runs compose. Build artifacts (Blood native
+binaries via `npm run build:blood`, WASI `.wasm` via `npm run build:wasm`, and JS
+`dist/` via `npm run build`) must already exist on the host. Images do not run
+`tsc`, Vite, or `blood`.
 
 The gateway listens on port `80` (plus `443` when `TLS_HOSTS` is set — see
 HTTPS below). Visit `http://<host>/` for the hello page; the app subpaths are

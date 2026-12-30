@@ -1,6 +1,6 @@
-// Top-level Blood build script: compile WASI preview1 .wasm artifacts.
+// Top-level Blood build script: native binaries by default, --wasm for WASI preview1.
 // Package list derives from apps.json.nativeBinaries (the deployable Blood packages).
-// Run from the repo root: blood run build.blood
+// Run from the repo root: blood run build.blood [--wasm]
 namespace build_wasm
 
 fn is_wasi_unsupported(dir: str) -> bool {
@@ -30,26 +30,43 @@ fn package_name(dir: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, s
     fail std.Malformed { at: 0 }
 }
 
-fn build_wasm_for(dir: str) -> u8 needs { std.sys.Host } fails { std.sys.IoError, std.sys.Nonzero, std.Malformed } {
-    let name = package_name(dir)?
+fn native_name(path: str) -> str fails { std.NotFound } {
+    let start = std.text.rfind(path, "/")?
+    path[start + 1..path.len()].clone()
+}
+
+fn build_for(path: str, wasm: bool, name: str) -> u8 needs { std.sys.Host } fails { std.sys.IoError, std.sys.Nonzero, std.NotFound, std.Malformed } {
+    let i = std.text.find(path, "/build/")?
+    let dir = path[0..i].clone()
+    if wasm && is_wasi_unsupported(dir) { return 0 }
     let cmd = std.sys.command("blood")
     cmd.args.push("build")
-    cmd.args.push("--target")
-    cmd.args.push("wasm32-wasip1")
-    cmd.args.push("--release")
+    if wasm {
+        cmd.args.push("--target")
+        cmd.args.push("wasm32-wasip1")
+        cmd.args.push("--release")
+    }
     cmd.args.push("-o")
     let out = "build/"
-    out.push(name)
-    out.push(".wasm")
+    if wasm {
+        out.push(name)
+        out.push(".wasm")
+    } else {
+        out.push(native_name(path)?)
+    }
     cmd.args.push(out)
     cmd.cwd = dir.clone()
     let result = std.sys.Process.run(cmd)?
-    let msg = "build wasm: $dir\n"
+    let msg = "built: $path\n"
     std.sys.Stdio.write_out(std.bytes.of_str(msg).view_of())?
     0
 }
 
 pub fn main() -> u8 needs { std.sys.Host } fails { std.sys.IoError, std.sys.Nonzero, std.Malformed, std.json.Bad, std.NotFound } {
+    let wasm = false
+    for arg in std.os.args() {
+        if arg == "--wasm" { wasm = true }
+    }
     let catalog = std.sys.Fs.read_text("apps.json")?
     let cursor = std.json.Cursor.new(std.bytes.of_str(catalog).view_of())
     let root = match cursor.get_field("nativeBinaries")? {
@@ -61,14 +78,11 @@ pub fn main() -> u8 needs { std.sys.Host } fails { std.sys.IoError, std.sys.Nonz
         match field {
             .Some(f) => {
                 let path = std.json.Cursor.as_str(f.value)?
-                let found = try { std.text.find(path, "/build/")? } catch { std.NotFound { .. } => 0 }
-                if found > 0 {
-                    let dir = path[0..found].clone()
-                    if !is_wasi_unsupported(dir) {
-                        let status = build_wasm_for(dir)?
-                        if status != 0 { return status }
-                    }
-                }
+                let idx = try { std.text.find(path, "/build/")? } catch { std.NotFound { .. } => 0 }
+                let pkgDir = if idx > 0 { path[0..idx].clone() } else { path.clone() }
+                let name = package_name(pkgDir)?
+                let status = build_for(path, wasm, name)?
+                if status != 0 { return status }
                 continue
             }
             .None => break(0),
