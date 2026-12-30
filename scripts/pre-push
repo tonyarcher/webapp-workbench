@@ -3,6 +3,6 @@
 # Install: cp scripts/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
 set -eu
 cd "$(git rev-parse --show-toplevel)"
-node scripts/verify.mjs --changed
+bun scripts/verify.mjs --changed
 bun run test
 bun run build

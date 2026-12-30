@@ -67,7 +67,7 @@ Every static app is served by the gateway from an S3-compatible object store, so
 renders the gateway config. The per-app UI containers are gone, so there is no
 same-origin fallback.
 
-`node scripts/deploy.mjs` creates the bucket, mirrors each app's `dist/` into it, then
+`bun scripts/deploy.mjs` creates the bucket, mirrors each app's `dist/` into it, then
 writes the rendered document over `index.html`. It needs the AWS CLI or `mc` on
 PATH, plus credentials (`S3_ACCESS_KEY`/`S3_SECRET_KEY`, or the standard AWS
 env/profile).
@@ -97,11 +97,11 @@ one place.
 
 ```sh
 npm run deploy              # build all artifacts, render gateway, publish assets, compose up
-node scripts/deploy.mjs --status
-node scripts/deploy.mjs --down
+bun scripts/deploy.mjs --status
+bun scripts/deploy.mjs --down
 ```
 
-`node scripts/deploy.mjs` builds Blood native binaries and JS workspaces on
+`bun scripts/deploy.mjs` builds Blood native binaries and JS workspaces on
 the host (with `APP_BASE_PATH` for subpath SPAs; WASI `.wasm` is opt-in via
 `npm run build:wasm`), regenerates `deploy/hello/apps.json`, publishes
 `dist/` to the object store, and runs compose. Images do not run `tsc`,
@@ -191,7 +191,7 @@ is pushed through the Docker client to the remote daemon, so you can drive a
 remote server from WSL or any machine.
 
 Set `DOCKER_HOST` (or an SSH tunnel on `127.0.0.1:2375`) to target the remote engine.
-`node scripts/deploy.mjs` honours `DOCKER_HOST` and never starts a tunnel itself.
+`bun scripts/deploy.mjs` honours `DOCKER_HOST` and never starts a tunnel itself.
 The same tunnel must also carry the object store for a remote publish — see
 **The object store (required)** above.
 

@@ -239,7 +239,7 @@ jobs:
               env:
                   GITHUB_TOKEN: ${{ github.token }}
                   TOOL_DIR: ${{ runner.temp }}/ci-tools
-              run: node scripts/install-linters.mjs "$TOOL_DIR"
+              run: bun scripts/install-linters.mjs "$TOOL_DIR"
             - name: Add binary linters to PATH
               env:
                   TOOL_DIR: ${{ runner.temp }}/ci-tools
@@ -260,7 +260,7 @@ jobs:
                   Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser -AllowClobber
 
             - name: Run verify
-              run: node scripts/verify.mjs --strict
+              run: bun scripts/verify.mjs --strict
             - name: Run tests and build
               run: |
                   set -eu

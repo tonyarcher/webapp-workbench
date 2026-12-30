@@ -1,5 +1,5 @@
 // Install binary security scanners (gitleaks, osv-scanner) for CI verify.
-// Usage: node scripts/install-linters.mjs <tool-dir>
+// Usage: bun scripts/install-linters.mjs <tool-dir>
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const EXECUTABLE_MODE = 0o755;
 const SPECIAL_CHARS = /[.+^$()|[\]\\{}]/g;
 const dir = process.argv[2];
-if (!dir) throw new Error('usage: node scripts/install-linters.mjs <tool-dir>');
+if (!dir) throw new Error('usage: bun scripts/install-linters.mjs <tool-dir>');
 mkdirSync(dir, { recursive: true });
 
 /** Resolve the newest release asset URL for a glob pattern via the GitHub API. */

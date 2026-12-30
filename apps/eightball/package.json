@@ -5,7 +5,7 @@
     "type": "module",
     "scripts": {
         "dev": "vite",
-        "build": "tsc --noEmit && vite build && node scripts/util/stamp-sw.mjs",
+        "build": "tsc --noEmit && vite build && bun scripts/util/stamp-sw.mjs",
         "test": "bun run test:unit && bun run test:dom",
         "test:unit": "bun scripts/smoke.ts && bun scripts/db-smoke.ts && bun scripts/query-smoke.ts",
         "test:dom": "wtr --coverage",

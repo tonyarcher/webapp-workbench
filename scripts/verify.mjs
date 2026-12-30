@@ -1,5 +1,5 @@
 // Verification driver restoring the useful Gradle verify flags without Gradle.
-// Usage: node scripts/verify.mjs [--changed] [--fix] [--strict] [--module=<path,...>]
+// Usage: bun scripts/verify.mjs [--changed] [--fix] [--strict] [--module=<path,...>]
 //   --changed: scope checks to files changed vs HEAD (plus untracked files)
 //   --module:  scope to comma-separated paths (intersected with --changed if both)
 //   --fix:     write formatting fixes instead of only checking

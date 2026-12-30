@@ -1,6 +1,6 @@
 // Deploy driver replacing the Gradle deploy task: render gateway config,
 // generate the launcher catalog, publish static assets to S3, then compose up.
-// Usage: node scripts/deploy.mjs [--down | --status | --no-build]
+// Usage: bun scripts/deploy.mjs [--down | --status | --no-build]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -75,7 +75,7 @@ function checkGateway() {
     if (!rendered.includes('location ^~ /') || !rendered.includes('/assets/')) {
         throw new Error(
             'deploy/nginx/default.conf is missing app locations or asset routes. ' +
-                'Restore it from the last deploy before running node scripts/deploy.mjs.',
+                'Restore it from the last deploy before running bun scripts/deploy.mjs.',
         );
     }
     const launcher = [{ id: 'gateway', label: 'Gateway', path: '/' }];

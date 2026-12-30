@@ -86,6 +86,11 @@ Native binaries are built for every Blood package with `blood build`; five packa
 `npm run build:wasm` because WASI linking fails under Blood 0.0.26
 (`__wasi_clock_time_get` / `close` undefined).
 
+Blood builds run in the repo (not the home directory). Deploy artifacts are produced
+in each Blood package's `build/` directory (paths in `apps.json.nativeBinaries`) and
+are copied from there by `deploy/*/Dockerfile`. Use bun as the base runtime for all
+scripts.
+
 `apps/baseball` runs @web/test-runner in real Chromium for its widget tests and
 Playwright on `:5199` (`headless: true`) for e2e. Fresh machine: `npx playwright install`.
 A stale Vite process on 5199 hangs baseball e2e — kill it first.

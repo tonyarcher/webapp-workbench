@@ -84,7 +84,7 @@ unset `S3_BUCKET` fails the deploy rather than falling back.
   `.env.example`). `S3_BUCKET` is required: the gateway serves every static app
   from the store, so an unset bucket fails the deploy rather than falling back
   to a container that no longer exists.
-- `node scripts/deploy.mjs` creates the bucket first (`mc mb --ignore-existing`, or
+- `bun scripts/deploy.mjs` creates the bucket first (`mc mb --ignore-existing`, or
   `aws s3 mb`), then mirrors each static app's `dist/` into it with
   `aws s3 sync --delete`, adding `--endpoint-url $S3_ENDPOINT` only when it is
   set (SeaweedFS / an S3-compatible cloud); real AWS sends none, and it then
