@@ -35,6 +35,7 @@ function inlineCssPlugin() {
 }
 
 export default {
+    concurrency: 1,
     port: 8004,
     files: 'test/**/*.test.ts',
     nodeResolve: true,

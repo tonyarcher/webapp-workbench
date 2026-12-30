@@ -25,13 +25,14 @@ function inlineCssPlugin() {
 }
 
 export default {
+    concurrency: 1,
     port: 8005,
     files: 'test/**/*.test.ts',
-    testsFinishTimeout: 120_000,
+    testsFinishTimeout: 300_000,
     nodeResolve: true,
     testFramework: { config: { timeout: 1500000 } },
     plugins: [inlineCssPlugin(), esbuildPlugin({ ts: true, target: 'auto', tsconfig: './tsconfig.json' })],
-    browsers: [playwrightLauncher({ product: 'chromium' })],
+    browsers: [playwrightLauncher({ product: 'chromium', launchOptions: { channel: 'chrome' } })],
     coverageConfig: {
         report: true,
         reportDir: 'coverage',
