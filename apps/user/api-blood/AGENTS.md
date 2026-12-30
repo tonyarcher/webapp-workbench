@@ -1,7 +1,7 @@
 # Blood identity API (`user-api`)
 
 Blood implementation of the workbench identity API, replacing the former
-Kotlin `user-api` in place at `/user-api/`. Uses the existing Postgres
+Blood `user-api` in place at `/user-api/`. Uses the existing Postgres
 database `users` with the same 23-migration schema.
 
 **Pre-alpha warning:** Blood 0.0.28's `tls.Unaudited`, `crypto.Unaudited`, and `pkg/jwt` are unaudited.

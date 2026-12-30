@@ -28,7 +28,7 @@ Docker Compose reverse-proxy stack. Workflow and monorepo rules: repo-root
   keeps the npm tree off the daemon. Do not move `deploy/` or change the contexts
   without checking that every image still builds.
 - App images listen on `3000` internally. The gateway publishes host `80`
-  always, and `443` **even with TLS off** — free the host port or drop the
+  always, and `443` **even with TLS off** Ã¢ÂÂ free the host port or drop the
   mapping if something else holds 443.
 - `pgdata` is not migrated across a Postgres **major** bump: the stack will not
   start, and postgres says so plainly (`database files are incompatible with
@@ -60,14 +60,14 @@ preload setting changes.
 
 OAuth redirect URIs live in the `oauth_redirect_uris` table, and WebAuthn
 origins come from `WEBAUTHN_ORIGINS`. If the origin is not localhost or
-127.0.0.1, add matching redirect rows for it — **do not expect the API to
+127.0.0.1, add matching redirect rows for it Ã¢ÂÂ **do not expect the API to
 derive them from the environment.**
 
 ## S3 object store (every static app)
 
 Every static app's assets live in an S3-compatible object store that the gateway
 nginx fronts on **both** hosts: the subpaths on the API origin and the asset
-origin. The per-app UI containers are gone, so the store is **required** — an
+origin. The per-app UI containers are gone, so the store is **required** Ã¢ÂÂ an
 unset `S3_BUCKET` fails the deploy rather than falling back.
 
 - The document is the store's `index.html`, rendered by the publish step: the
@@ -97,7 +97,7 @@ unset `S3_BUCKET` fails the deploy rather than falling back.
   there is no second store image to keep in sync. Either path needs a live
   store and credentials, so neither is exercised by a local check.
 - The published set is every catalog app with a `basePath` and a JavaScript
-  workspace — read `apps.json` rather than trusting a list here. Serving is
+  workspace Ã¢ÂÂ read `apps.json` rather than trusting a list here. Serving is
   same-origin through the gateway proxy, so `user-web` (SameSite=Lax session
   cookie, origin-absolute `/user-api/` calls) works from the store unchanged.
   The JVM APIs ship no `dist/` and are not published.
@@ -111,10 +111,10 @@ unset `S3_BUCKET` fails the deploy rather than falling back.
   `/assets/*`, the document, and the PWA files (`sw.js`, the web manifest, the
   icons) all come from the store. The document location carries a CSP
   (`default-src 'self'`, `script-src 'self'`, `style-src 'self'
-'unsafe-inline'` — every client ships inline styles, see S3Csp —
+'unsafe-inline'` Ã¢ÂÂ every client ships inline styles, see S3Csp Ã¢ÂÂ
   `img-src 'self'` data: https:), plus `connect-src` each API-backed app's
   own origin.
-  There is no SPA fallback — only the base path serves the document — so a
+  There is no SPA fallback Ã¢ÂÂ only the base path serves the document Ã¢ÂÂ so a
   hash-routed app works as-is and a history-routed app needs a fallback added
   before it can move. A local SeaweedFS store (replacing MinIO, whose images no
   longer pull), reachable on a loopback-only host port so the host's AWS CLI can
@@ -123,7 +123,7 @@ unset `S3_BUCKET` fails the deploy rather than falling back.
   gateway rejects signed requests unless an identity is configured, so compose
   copies the inline `seaweedfs_s3` config to `/tmp/seaweedfs-s3.json` at run
   from `S3_ACCESS_KEY`/`S3_SECRET_KEY` (identity `workbench`, actions
-  `Admin,Read,Write,List,Tagging`) — the config shape lives in compose, the
+  `Admin,Read,Write,List,Tagging`) Ã¢ÂÂ the config shape lives in compose, the
   secret never lands in an image. The S3 gateway listens on `8333` in-container
   and is published loopback-only on host `9000`
   (`S3_ENDPOINT=http://127.0.0.1:9000`); the gateway reaches it on the compose
@@ -132,7 +132,7 @@ unset `S3_BUCKET` fails the deploy rather than falling back.
   load-bearing: the asset-origin nginx proxies `/assets/*` to the store with a
   plain `proxy_pass`, which sends no AWS signature, so without anonymous read
   every asset would answer 403. The store is loopback-only and holds public
-  assets, so that is the intended exposure — but it is why the identity cannot be
+  assets, so that is the intended exposure Ã¢ÂÂ but it is why the identity cannot be
   dropped. The host port is `STORE_HOST_PORT`-overridable. A remote deploy
   forwards the store to `STORE_TUNNEL_PORT` (default 19000, distinct from the
   local store's 9000) and rewrites `S3_ENDPOINT` to that tunnel port, so a
@@ -146,27 +146,27 @@ unset `S3_BUCKET` fails the deploy rather than falling back.
 **Asset-origin account rows:** the asset origin is a new browser origin, so each
 app served from it needs an `oauth_redirect_uris` row for its client (the app
 root on that origin, `<asset origin>/<basePath>`) and an entry in
-`WEBAUTHN_ORIGINS` — add both, as with any non-localhost origin. When TLS is on,
+`WEBAUTHN_ORIGINS` Ã¢ÂÂ add both, as with any non-localhost origin. When TLS is on,
 `ASSETS_HOST` joins the minted leaf's SANs automatically; a provided cert
 (`TLS_CERT_FILE`) must cover it too, or the deploy warns.
 
 ## Schema docs
 
 The `tbls` schema docs document every
-Postgres database with [tbls](https://github.com/k1LoW/tbls) — the actively
+Postgres database with [tbls](https://github.com/k1LoW/tbls) Ã¢ÂÂ the actively
 maintained single-binary replacement for SchemaSpy, whose upstream has been
-quiet since 2023 — renders one static HTML page per database, and syncs the
+quiet since 2023 Ã¢ÂÂ renders one static HTML page per database, and syncs the
 site to the object store under <S3_PREFIX>/schema-docs/. The gateway serves
 it at /schemas/ on the API origin only; the hello page links it as Schemas.
 
 - Regenerate with `tbls` (on PATH; POSTGRES_HOST must
-  reach the database — on the host that means a published loopback port or a
+  reach the database Ã¢ÂÂ on the host that means a published loopback port or a
   tunnel, since generation no longer runs inside the compose network). The
   deploy task also runs it automatically after any deploy that includes an
   API service when POSTGRES_HOST is set (migrations may have run;
   SCHEMA_DOCS_AUTO=0 disables), warning instead of failing when generation
-  fails or no host is configured. The graph explorer is a Kotlin/JS Compose
-  app (apps/schema-docs/explorer) published with the site.
+  fails or no host is configured. The graph explorer is a browser-side JavaScript bundle
+  (apps/schema-docs/explorer) published with the site.
 - The database list is SCHEMA_DOCS_DATABASES (see deploy/.env.example); tbls
   reads catalogs only, but it connects with the shared POSTGRES_USER
   credentials, so run it only against a stack whose Postgres you would let a
@@ -179,7 +179,7 @@ it at /schemas/ on the API origin only; the hello page links it as Schemas.
   (GET /me/access?app=schema-docs).
   Signed-out visitors go to /auth/?return=/schemas/; signed-in users without
   a grant get 403. Grants are data (app_access rows in the users database),
-  managed on the accounts admin screen at /auth/ — itself gated by the
+  managed on the accounts admin screen at /auth/ Ã¢ÂÂ itself gated by the
   admin role on the user-web app. Bootstrap the first admin by SQL
   (see deploy/.env.example). Unset (the default) keeps /schemas/ public
   like every other static app.
@@ -198,4 +198,4 @@ build cache before touching either.
 
 `deploy/.env` is created from `deploy/.env.example` and is gitignored. Compose
 interpolates `${POSTGRES_*}` from it at **run** time, as a project-directory
-`.env` — never as an image `COPY`. Never commit it.
+`.env` Ã¢ÂÂ never as an image `COPY`. Never commit it.

@@ -1,4 +1,4 @@
-// Verification driver restoring the useful Gradle verify flags without Gradle.
+// Verification driver: Biome, Blood check/lint/test, policy checker, typecheck, security scans.
 // Usage: bun scripts/verify.mjs [--changed] [--fix] [--strict] [--module=<path,...>]
 //   --changed: scope checks to files changed vs HEAD (plus untracked files)
 //   --module:  scope to comma-separated paths (intersected with --changed if both)

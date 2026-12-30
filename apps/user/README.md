@@ -8,9 +8,9 @@ have the halves.
   `/user-api/` prefix, so one code path works behind the gateway and under the
   Vite dev proxy.
 - The API is the IdP every other app authenticates against. It stores accounts
-  and auth only and **must stay cloneable to its own repo** — never add another
+  and auth only and **must stay cloneable to its own repo** â never add another
   product's tables to it.
-- Register other apps as OAuth clients in database rows, not in Kotlin.
+- Register other apps as OAuth clients in database rows, not in code.
 
 Run both halves with `npm run build:blood && npm run build && npm run deploy`. The per-workspace dev and test
 scripts are in each half's `package.json`.

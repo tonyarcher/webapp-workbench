@@ -3,7 +3,7 @@
 The `times-up` workspace powers Times Up.
 
 Times Up is a private feed reader. The UI stores reading state in IndexedDB;
-feeds are fetched through the Kotlin API. `AGENTS.md` has the engineering rules.
+feeds are fetched through the Blood API. `AGENTS.md` has the engineering rules.
 
 ## Getting started
 
@@ -25,29 +25,29 @@ npm run preview    # serve the build at http://localhost:4173
 ```
 
 If 4173 is already taken by another app, `vite preview` picks the next free port
-(e.g. 4174) — use that URL for the steps below.
+(e.g. 4174) â use that URL for the steps below.
 
 - **Chrome / Edge**: open http://localhost:4173, then use the install icon in the address
-  bar if offered (or `⋮` → _Install Times Up_). It launches from the Start menu /
+  bar if offered (or `â®` â _Install Times Up_). It launches from the Start menu /
   taskbar, runs in its own window, and works offline once loaded.
 - **Firefox**: open the app in the browser; desktop Firefox doesn't offer the manifest
   install flow.
 
 Notes:
 
-- Installability requires a secure context — use `http://localhost` or HTTPS.
+- Installability requires a secure context â use `http://localhost` or HTTPS.
 - `npm run build` generates `dist/sw.js` from `scripts/sw.template.js`, precaching
-  every hashed bundle automatically — no cache-version constant to bump by hand, and
+  every hashed bundle automatically â no cache-version constant to bump by hand, and
   fresh installs work fully offline on the first relaunch.
 - Offline you get the app shell plus everything already stored in IndexedDB; feed
   syncing and article images still need a network.
-- **Platform limits.** iOS Safari has no install prompt: use Share → Add to Home
+- **Platform limits.** iOS Safari has no install prompt: use Share â Add to Home
   Screen, and web push only works in the installed home-screen app (iOS 16.4+).
   The app-icon badge needs the Badge API (Chromium); elsewhere Times Up draws
   the count over the favicon. Periodic background sync needs browser permission
   and only runs about every 12 hours; because sign-in access tokens live
   15 minutes, closed-tab refresh usually happens on a push wake shortly after
-  a session instead — the open tab's foreground sync loop stays authoritative.
+  a session instead â the open tab's foreground sync loop stays authoritative.
 - If you change the icon design, update the icon files in
   `apps/times-up/app/public/` (`favicon.svg`, `icon-192.png`, `icon-512.png`).
 
@@ -58,7 +58,7 @@ sorted by hot, newest, or oldest with infinite scroll, an unread-only filter,
 mark-all-read, and starring; inline article reading; a settings dialog for theme
 (light, dark grey, lights-out OLED), adding a feed, and OPML import and export;
 a Daily Brief in the sidebar; and a per-article summarize button. Ranking is
-local — syndication and feed-reported comment counts drive a hot sort, with no
+local â syndication and feed-reported comment counts drive a hot sort, with no
 external ranking API.
 
 ## AI summaries

@@ -1,6 +1,6 @@
 # Times Up overview
 
-Times Up is a private feed reader and daily briefing app. It combines a global feed pool with per-user reading state, learned article metadata, weighted interests, and extractive Jev judgments. The product is a web app first: installable PWA, responsive reader UI, and a separately deployed Kotlin API.
+Times Up is a private feed reader and daily briefing app. It combines a global feed pool with per-user reading state, learned article metadata, weighted interests, and extractive Jev judgments. The product is a web app first: installable PWA, responsive reader UI, and a separately deployed Blood API.
 
 Read `FEATURES.md` for the shipped feature inventory. Open product work lives in GitHub issues labeled `times-up` and `moonshot`.
 
@@ -66,7 +66,7 @@ Read `FEATURES.md` for the shipped feature inventory. Open product work lives in
 
 ### API: `api/`
 
-- Kotlin and Spring Boot.
+- Blood (native binary).
 - Postgres with JPA entities and versioned Flyway migrations.
 - One global feed row per URL, fetched once. Subscriptions, folders, article state, affinity, interests, and promotions are per user.
 - JSON request/response API. Data routes require `X-Api-Version: 1`; probes and OAuth routes remain unversioned.
@@ -154,9 +154,9 @@ curl -k https://thinkpad.lan/times-up/
 
 ## Documentation map
 
-- `README.md` — entry points and quick commands.
-- `FEATURES.md` — shipped feature inventory and partial-feature follow-ups.
-- `PORTABLE_INTERESTS.md` — interest archive/report schema and conflict rules.
-- `DB_SCALE_PLAN.md` — storage architecture, measurements, and scale triggers.
-- `AGENTS.md`, `app/AGENTS.md`, `api-blood/AGENTS.md` — enforceable project rules.
-- GitHub issues labeled `times-up` and `moonshot` — unfinished product work.
+- `README.md` Ã¢ÂÂ entry points and quick commands.
+- `FEATURES.md` Ã¢ÂÂ shipped feature inventory and partial-feature follow-ups.
+- `PORTABLE_INTERESTS.md` Ã¢ÂÂ interest archive/report schema and conflict rules.
+- `DB_SCALE_PLAN.md` Ã¢ÂÂ storage architecture, measurements, and scale triggers.
+- `AGENTS.md`, `app/AGENTS.md`, `api-blood/AGENTS.md` Ã¢ÂÂ enforceable project rules.
+- GitHub issues labeled `times-up` and `moonshot` Ã¢ÂÂ unfinished product work.

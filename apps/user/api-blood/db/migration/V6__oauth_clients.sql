@@ -1,4 +1,4 @@
--- OAuth client ACL lives in tables, not in Kotlin. Seed is local gateway
+-- OAuth client ACL lives in tables, not in code. Seed is local gateway
 -- defaults. Add rows for other hosts instead of hardcoding product lists.
 
 CREATE TABLE oauth_clients (

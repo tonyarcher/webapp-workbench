@@ -200,7 +200,7 @@ fn handle_token(settings: core.Settings, mut req: http.Request, now: i64) -> htt
     if grant == "refresh_token" {
         let raw = query_param(form, "refresh_token")
         // The refresh token is a single-use capability; client_id comes from the
-        // stored row (matching the former Kotlin rotateRefresh), so public PKCE
+        // stored row (matching the former rotateRefresh), so public PKCE
         // clients need not resend it on rotation.
         let tok = match store.take_refresh(blood_api_lib.security.sha256_hex(raw), now)? {
             .Ok(row) => row,

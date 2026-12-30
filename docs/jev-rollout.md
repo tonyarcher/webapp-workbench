@@ -5,13 +5,13 @@ Smart uses for decision models in this monorepo. One rule first.
 ## Ground rules (copy from `times-up-api`)
 
 - Key arrives only via `TYPESAFE_API_KEY` in untracked `deploy/.env`.
-- Key never leaves the Kotlin API. No browser calls. Lit stays on `console`.
+- Key never leaves the API. No browser calls. Lit stays on `console`.
 - One batched `/v1/systemone` call. Thresholds live in code.
 - Missing or malformed per-item answers fall back per item. List failure falls back for the batch.
 - Quota is consume-before-call. `429` propagates. Never log titles or payloads.
 - Cache scored rows with `scored_at` and `model` so review reads no model calls.
 
-## Phase 1 — done now
+## Phase 1 â done now
 
 ### RSS spam screen (`apps/times-up/api-blood`)
 
@@ -31,9 +31,9 @@ track: `_explicit` noul and `_fit` score. Missing answers fall back per track
 to the `explicit` column. Generate stays deterministic. Safety is annotation
 only until a wired endpoint consumes it.
 
-## Phase 2 — calendar done, rest next
+## Phase 2 â calendar done, rest next
 
-### Calendar match endpoint (`apps/calendar-sync/api`) — done
+### Calendar match endpoint (`apps/calendar-sync/api`) â done
 
 Same `ai` package plus per-user `ai_quota` table (`V3__ai_quota.sql`).
 `MatchProvider` resolves exact normalized-title matches in code. Remaining
@@ -45,9 +45,9 @@ quota only when `AI_PROVIDER=decision` with a key, and falls back to exact
 matches on any model failure. The backend applies the same `https`-only key
 rule as radio. Never persists events. `src/core` stays pure.
 
-## Phase 2 — done: fitness and sloan
+## Phase 2 â done: fitness and sloan
 
-### Fitness import check (`apps/fitness/api`) — done
+### Fitness import check (`apps/fitness/api`) â done
 
 Same `ai` package plus per-user `ai_quota` table (`V3__ai_quota.sql`).
 `PlausibilityProvider` scores each submitted sample against recent history
@@ -58,7 +58,7 @@ validates shape and metric first, consumes quota only when `AI_PROVIDER=decision
 with a key, falls back to code verdicts on any model failure, and never persists
 anything. Never logs payloads.
 
-### Sloan order intent (`apps/sloan/api`) — done
+### Sloan order intent (`apps/sloan/api`) â done
 
 Same `ai` package plus per-user `ai_quota` table (`V3__ai_quota.sql`).
 `OrderParseProvider` asks intent (noul) plus side (`buy`, `sell`, `unknown`)
@@ -69,7 +69,7 @@ token that is not an order word; first standalone integer outside decimals).
 code-only extraction on any failure. Nothing here executes a trade: the trade
 form confirms every slot through the existing `POST /orders` validation.
 
-## Phase 3 — later
+## Phase 3 â later
 
 - `eightball` and `clipstack` moderation and rerank. Needs a server
   endpoint first. Keep the deterministic `classifyPost` rules until then.

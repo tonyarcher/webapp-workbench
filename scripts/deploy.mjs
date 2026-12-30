@@ -93,7 +93,7 @@ function checkGateway() {
     if (!env.S3_BUCKET) throw new Error('S3_BUCKET is required (set it in deploy/.env)');
     const rendered = existsSync(confPath) ? readFileSync(confPath, 'utf8') : '';
     // The per-app locations, asset-origin server block, and schema-docs
-    // location were rendered by the old Gradle deploy task and depend on
+    // location are rendered by the gateway task and depend on
     // S3/ASSETS_HOST/TLS. Never overwrite a working config with an empty
     // rendering; stop with a clear error when it is missing.
     if (!rendered.includes('location ^~ /') || !rendered.includes('/assets/')) {

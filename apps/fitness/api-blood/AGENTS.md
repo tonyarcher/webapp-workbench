@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Fitness **API service** as a Blood package (`package.blood` + `.blood` files),
-replacing the former Kotlin `fitness-api` at `/fitness/api/`. Own process, own
+replacing the former `fitness-api` at `/fitness/api/`. Own process, own
 image, own `fitness` database. Identity is `user-api` (JWT `sub`).
 
 - Do not put fitness tables in `user-api`.

@@ -157,7 +157,7 @@ fn render_check_verdicts(candidates: Vec<CheckCandidate>, invalid_ids: Vec<str>,
     let out = std.bytes.Bytes.new()
     out.push_str("{\"checks\":[")
     let first = true
-    // invalid first? Kotlin preserves original ordering by building invalid by indices and merging. Easier to emit by id order s0..sN.
+    // invalid first? The previous implementation preserved original ordering by building invalid by indices and merging. Easier to emit by id order s0..sN.
     // We'll emit by scanning indices up to candidates+invalid count.
     let total = candidates.len() + invalid_ids.len()
     let idx = 0u64

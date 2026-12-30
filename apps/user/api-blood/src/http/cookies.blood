@@ -51,7 +51,7 @@ pub fn ok_json(move body: str) -> http.Response {
     blood_api_lib.json.json_response(200u16, move body)
 }
 
-/// Set-Cookie line matching the Kotlin API's cookie policy.
+/// Set-Cookie line matching the API's cookie policy.
 pub fn cookie_line(name: str, value: str, http_only: bool, secure: bool, max_age: u64) -> str {
     let opts = http.CookieOptions { http_only: http_only, secure: secure, same_site: http.SameSite.Lax, path: "/", max_age: .Some(max_age) }
     http.Cookie.format(name, value, opts) ?? ""

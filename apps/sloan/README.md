@@ -3,18 +3,18 @@
 A personal "what-if" / paper-trading simulator. Pick a starting cash amount and a game start date,
 then simulate buying and selling stocks and crypto **at specific points in time** in two modes:
 
-- **Backdated** — place a trade dated in the past; it fills at that trading day's close.
-- **Scheduled** — place a trade for a future timestamp; the server scheduler executes it when that
+- **Backdated** â place a trade dated in the past; it fills at that trading day's close.
+- **Scheduled** â place a trade for a future timestamp; the server scheduler executes it when that
   time arrives, at the then-current quote.
 
 The app graphs **portfolio performance over time** (cash + holdings valued at each day's close).
-Individual stock charts aren't built in — the app links out to Yahoo Finance (TradingView embeds
+Individual stock charts aren't built in â the app links out to Yahoo Finance (TradingView embeds
 planned later).
 
 Built with web components: **Vite** static SPA, hash router plus **TanStack QueryClient**,
 hand-rolled tables, and **Lit** custom elements for all UI.
 Persistence is Postgres (`stock` database) behind `apps/sloan/api`
-(Kotlin); price data comes from that API (Yahoo Finance).
+(Blood); price data comes from that API (Yahoo Finance).
 
 ## Requirements
 

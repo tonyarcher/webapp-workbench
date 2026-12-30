@@ -1,6 +1,6 @@
 namespace user_api_blood
 
-/// Argon2id (OWASP parameters), identical to the Kotlin hasher's parameters.
+/// Argon2id (OWASP parameters), identical to the previous hasher's parameters.
 pub fn hash_password(password: str) -> str needs { std.sys.Random } fails { std.os.Errno, std.crypto.Argon2Error } {
     let salt = std.sys.Random.bytes(16u64)?
     let hash = std.crypto.argon2id(password, salt.view_of(), 19456u32, 2u32, 1u32, 32u64)?
