@@ -186,12 +186,7 @@ jobs:
                       if(r.status)process.exit(r.status);
                     }'
             - name: Build WASI preview1 artifacts (opt-in)
-              run: |
-                  set -eu
-                  for pkg in fitness/api-blood calendar-sync/api-blood radio-station/api-blood times-up/api-blood times-up/jobs-blood; do
-                      name=$(awk -F'"' '/^[[:space:]]*name: / { print $2; exit }' "apps/$pkg/package.blood")
-                      (cd "apps/$pkg" && blood build --target wasm32-wasip1 --release -o "build/$name.wasm")
-                  done
+              run: blood run build.blood
 
     verify:
         name: Verify (formatters and linters)

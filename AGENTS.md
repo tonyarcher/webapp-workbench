@@ -372,7 +372,8 @@ or a shared logging workspace until a second language needs the same code.
 - Policy limits live in `blood-policy.json` (500 lines/file, 30 lines/function,
   10 branches/function, 10 files/dir, 90% coverage floors).
 - Native binaries are the default build target (`npm run build:blood`).
-- WASI preview1 `.wasm` artifacts are opt-in with `npm run build:wasm`;
+- WASI preview1 `.wasm` artifacts are built by the top-level Blood script
+  `blood run build.blood` (also available as `npm run build:wasm`);
   five packages (`user`, `silo`, `eightball`, `sloan` api-blood, and
   `https-proxy`) are excluded until Blood's WASI linker resolves
   `__wasi_clock_time_get` / `close`.

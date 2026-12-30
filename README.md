@@ -43,7 +43,7 @@ Everything that can build on a host, JS workspaces and Blood APIs together:
 
 ```sh
 (cd apps && blood check && blood lint && blood test)
-npm run build:wasm       # opt-in WASI preview1 .wasm artifacts
+blood run build.blood    # opt-in WASI preview1 .wasm artifacts (top-level Blood script)
 npm run build                 # JS workspaces
 ```
 
