@@ -279,6 +279,39 @@ function postgresDsn(db) {
     );
 }
 
+function discoverSchemaDatabases() {
+    // Fall back to the explicit env override first.
+    const override = (env.SCHEMA_DOCS_DATABASES || '').trim();
+    if (override)
+        return override
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+
+    // Otherwise discover from the Blood migration directories, which are the
+    // source of truth for which databases the stack owns.
+    const dbs = new Set();
+    function walk(dir) {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const full = join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (entry.name.startsWith('V1__') || entry.name.endsWith('__schema.sql')) {
+                // First migration file in each db/migration dir names the owner.
+                const parent = path.basename(path.dirname(full));
+                if (parent === 'migration') {
+                    const apiDir = path.basename(path.dirname(path.dirname(path.dirname(full))));
+                    const dbName = apiDir.replace(/-api$/, '').replace(/-/g, '_');
+                    dbs.add(dbName);
+                }
+            }
+        }
+    }
+    walk(join(root, 'apps'));
+    // forgejo is a Docker-only database with no Blood migration.
+    dbs.add('forgejo');
+    return [...dbs];
+}
+
 function generateSchemaDocs() {
     if (env.SCHEMA_DOCS_AUTO === '0') return;
     if (!hasTool('tbls')) return;
