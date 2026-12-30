@@ -26,12 +26,6 @@ fn normalize_title(s: str) -> str {
 struct MatchItem { uid: str, title: str }
 struct MatchPair { id: str, trakt_uid: str, trakt_title: str, netflix_uid: str, netflix_title: str }
 
-fn contains_str(items: view Vec<str>, needle: str) -> bool {
-    let i = 0u64
-    while i < items.len() { if items[i] == needle { return true }; i = i + 1u64 }
-    false
-}
-
 fn json_boolish_true(s: str) -> bool { s == "true" }
 
 fn build_match_payload(model: str, pairs: view Vec<MatchPair>) -> str {
@@ -129,7 +123,7 @@ pub fn handle_match_suggest(mut req: http.Request, s: view Settings) -> http.Res
         if tnorm.is_empty() { ti = ti + 1u64; continue }
         let ni = 0u64
         while ni < netflix.len() {
-            if contains_str(matched_netflix, netflix[ni].uid.clone()) { ni = ni + 1u64; continue }
+            if matched_netflix.contains(netflix[ni].uid.clone()) { ni = ni + 1u64; continue }
             let nnorm = normalize_title(netflix[ni].title.clone())
             if !nnorm.is_empty() && nnorm == tnorm {
                 if !first { out.push_str(",") }
@@ -150,10 +144,10 @@ pub fn handle_match_suggest(mut req: http.Request, s: view Settings) -> http.Res
         let remaining = Vec.new<MatchPair>()
         let a = 0u64
         while a < trakt.len() {
-            if contains_str(matched_trakt, trakt[a].uid.clone()) { a = a + 1u64; continue }
+            if matched_trakt.contains(trakt[a].uid.clone()) { a = a + 1u64; continue }
             let b = 0u64
             while b < netflix.len() {
-                if contains_str(matched_netflix, netflix[b].uid.clone()) { b = b + 1u64; continue }
+                if matched_netflix.contains(netflix[b].uid.clone()) { b = b + 1u64; continue }
                 let id = "p${std.text.show(a)}_${std.text.show(b)}"
                 remaining.push(MatchPair { id, trakt_uid: trakt[a].uid.clone(), trakt_title: trakt[a].title.clone(), netflix_uid: netflix[b].uid.clone(), netflix_title: netflix[b].title.clone() })
                 if remaining.len() >= 20u64 { break }

@@ -47,15 +47,15 @@ jobs:
                   path: |
                       ~/.blood
                       ~/.cache/blood
-                  key: blood-0.0.27-v2-${{ runner.os }}-${{ runner.arch }}
+                  key: blood-0.0.28-v2-${{ runner.os }}-${{ runner.arch }}
             - name: Install Blood toolchain
               if: steps.cache-blood.outputs.cache-hit != 'true'
               run: |
-                  mkdir -p "$HOME/.blood/toolchains/v0.0.27" "$HOME/.blood/bin"
-                  curl -fsSL -o /tmp/blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
-                  echo "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a  /tmp/blood.tar.gz" | sha256sum -c -
-                  tar -xzf /tmp/blood.tar.gz -C "$HOME/.blood/toolchains/v0.0.27"
-                  ln -sfn toolchains/v0.0.27 "$HOME/.blood/default"
+                  mkdir -p "$HOME/.blood/toolchains/v0.0.28" "$HOME/.blood/bin"
+                  curl -fsSL -o /tmp/blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz
+                  echo "6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  /tmp/blood.tar.gz" | sha256sum -c -
+                  tar -xzf /tmp/blood.tar.gz -C "$HOME/.blood/toolchains/v0.0.28"
+                  ln -sfn toolchains/v0.0.28 "$HOME/.blood/default"
                   ln -sfn ../default/blood "$HOME/.blood/bin/blood"
                   ln -sfn ../default/blood-dev "$HOME/.blood/bin/blood-dev"
             - name: Add Blood to PATH
@@ -145,15 +145,15 @@ jobs:
                   path: |
                       ~/.blood
                       ~/.cache/blood
-                  key: blood-0.0.27-v2-${{ runner.os }}-${{ runner.arch }}
+                  key: blood-0.0.28-v2-${{ runner.os }}-${{ runner.arch }}
             - name: Install Blood toolchain
               if: steps.cache-blood.outputs.cache-hit != 'true'
               run: |
-                  mkdir -p "$HOME/.blood/toolchains/v0.0.27" "$HOME/.blood/bin"
-                  curl -fsSL -o /tmp/blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
-                  echo "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a  /tmp/blood.tar.gz" | sha256sum -c -
-                  tar -xzf /tmp/blood.tar.gz -C "$HOME/.blood/toolchains/v0.0.27"
-                  ln -sfn toolchains/v0.0.27 "$HOME/.blood/default"
+                  mkdir -p "$HOME/.blood/toolchains/v0.0.28" "$HOME/.blood/bin"
+                  curl -fsSL -o /tmp/blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz
+                  echo "6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  /tmp/blood.tar.gz" | sha256sum -c -
+                  tar -xzf /tmp/blood.tar.gz -C "$HOME/.blood/toolchains/v0.0.28"
+                  ln -sfn toolchains/v0.0.28 "$HOME/.blood/default"
                   ln -sfn ../default/blood "$HOME/.blood/bin/blood"
                   ln -sfn ../default/blood-dev "$HOME/.blood/bin/blood-dev"
             - name: Add Blood to PATH

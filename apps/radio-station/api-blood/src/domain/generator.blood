@@ -40,17 +40,13 @@ pub fn default_weights() -> Weights {
     Weights { hit_gravity: 70i64, gold_leak: 15i64, temperature: 40i64, separation: 60i64, power_orbit_min: 90i64 }
 }
 
-fn clamp_i64(v: i64, min: i64, max: i64) -> i64 {
-    if v < min { min } else if v > max { max } else { v }
-}
-
 pub fn canonicalize_weights(hit_gravity: i64, gold_leak: i64, temperature: i64, separation: i64, power_orbit_min: i64) -> Weights {
     Weights {
-        hit_gravity: clamp_i64(hit_gravity, 0i64, 100i64),
-        gold_leak: clamp_i64(gold_leak, 0i64, 100i64),
-        temperature: clamp_i64(temperature, 0i64, 100i64),
-        separation: clamp_i64(separation, 0i64, 100i64),
-        power_orbit_min: clamp_i64(power_orbit_min, 60i64, 150i64),
+        hit_gravity: std.num.clamp(hit_gravity, 0i64, 100i64),
+        gold_leak: std.num.clamp(gold_leak, 0i64, 100i64),
+        temperature: std.num.clamp(temperature, 0i64, 100i64),
+        separation: std.num.clamp(separation, 0i64, 100i64),
+        power_orbit_min: std.num.clamp(power_orbit_min, 60i64, 150i64),
     }
 }
 

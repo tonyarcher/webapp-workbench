@@ -25,23 +25,10 @@ pub struct EntityTotals {
     pub source_ids: Vec<str>
 }
 
-fn btrim(raw: str) -> str {
-    let bytes: [u8] = raw
-    let start = 0u64
-    let end = bytes.len()
-    let left = start
-    let right = end
-    let l = left
-    let r = right
-    while l < r && (bytes[l] == 32u8 || bytes[l] == 9u8 || bytes[l] == 10u8 || bytes[l] == 13u8) { l = l + 1u64 }
-    while r > l && (bytes[r - 1u64] == 32u8 || bytes[r - 1u64] == 9u8 || bytes[r - 1u64] == 10u8 || bytes[r - 1u64] == 13u8) { r = r - 1u64 }
-    raw[l..r].clone()
-}
-
 // Corpus keys are lowercase and never JSON-escaped; escaping happens only
 // when rendering a JSON string value.
 pub fn entity_key_from_label(kind: str, label: str) -> str {
-    let clean = btrim(std.text.lower(label))
+    let clean = std.text.lower(label.trim())
     if kind == "topic" { "topic:${clean}" } else { "author:${clean}" }
 }
 
@@ -99,7 +86,7 @@ pub fn corpus_entity_hits(title: str, author: Option<str>) -> Vec<str> {
     let out: Vec<str> = Vec.new()
     match author {
         .Some(raw) => {
-            let label = btrim(std.text.lower(raw))
+            let label = std.text.lower(raw.trim())
             if label.len() > 1u64 { out.push("author:${label}") }
         },
         .None => (),

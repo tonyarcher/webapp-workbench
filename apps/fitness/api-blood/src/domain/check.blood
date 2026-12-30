@@ -163,7 +163,7 @@ fn render_check_verdicts(candidates: Vec<CheckCandidate>, invalid_ids: Vec<str>,
     let idx = 0u64
     while idx < total {
         let id = "s${std.text.show(idx)}"
-        let is_invalid = contains_str(invalid_ids, id.clone())
+        let is_invalid = invalid_ids.contains(id.clone())
         if is_invalid {
             if !first { out.push_str(",") }
             out.push_str(verdict_json(id, false, false, "code"))
@@ -194,12 +194,6 @@ fn render_check_verdicts(candidates: Vec<CheckCandidate>, invalid_ids: Vec<str>,
     }
     out.push_str("]}")
     std.bytes.to_str(out.view_of()) ?? "{\"checks\":[]}"
-}
-
-fn contains_str(items: view Vec<str>, needle: str) -> bool {
-    let i = 0u64
-    while i < items.len() { if items[i] == needle { return true }; i = i + 1u64 }
-    false
 }
 
 fn find_candidate(items: view Vec<CheckCandidate>, id: str) -> Option<CheckCandidate> {
