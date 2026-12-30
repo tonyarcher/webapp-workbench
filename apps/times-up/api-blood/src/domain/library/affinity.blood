@@ -1,0 +1,11 @@
+namespace times_up_api_blood
+
+fn handle_affinity_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    let article_id = blood_api_lib.json.json_string_field(body, "articleId")
+    let amount = blood_api_lib.json.json_f64_field(body, "amount")
+    if article_id.is_empty() { return blood_api_lib.json.err_status(400u16, "articleId is required") }
+    if !times_up_api_blood.store.article_is_owned(user_id, article_id)? { return blood_api_lib.json.err_status(404u16, "article not found") }
+    times_up_api_blood.store.record_affinity(user_id, article_id, amount)?
+    blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+}

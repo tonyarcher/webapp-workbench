@@ -1,0 +1,47 @@
+namespace times_up_api_blood
+
+fn view_settings_storage_key(view_kind: str, view_id: str) -> str {
+    if view_kind == "all" || view_kind == "default" { view_kind.clone() } else { "${view_kind}:${view_id}" }
+}
+
+
+
+fn parse_view_settings_key(key: str) -> (str, str) {
+    if key == "all" || key == "default" { return (key.clone(), "") }
+    let i = try { key.find(":")? } catch { std.NotFound { .. } => return (key.clone(), "") }
+    (key[0u64..i].clone(), key[(i + 1u64)..key.len()].clone())
+}
+
+fn handle_view_settings_put(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    if body == "__INVALID_UTF8__" { return blood_api_lib.json.err_status(400u16, "invalid body") }
+    let settings_raw = match blood_api_lib.request.json_object_after_key(body, "settings") {
+        .Some(v) => v,
+        .None => return blood_api_lib.json.err_status(400u16, "settings object is required"),
+    }
+    let entries = blood_api_lib.request.json_object_entries(settings_raw)
+    for i in 0..entries.len() {
+        let (k, v) = entries[i].clone()
+        let (kind, id) = parse_view_settings_key(k)
+        times_up_api_blood.store.upsert_view_setting(user_id, kind, id, v)?
+    }
+    handle_view_settings_get(user_id)?
+}
+fn handle_view_settings_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_view_settings(user_id)?
+    let body = "{\"settings\":{"
+    let first = true
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let trimmed = row.settings.trim()
+        if trimmed.is_empty() || trimmed == "null" { continue }
+        let valid = try { let _ = std.json.format_pretty(trimmed)?; true } catch { std.json.Bad { .. } => false }
+        if !valid { continue }
+        let comma = if first { "" } else { "," }
+        first = false
+        let key = blood_api_lib.json.json_escape(view_settings_storage_key(row.view_kind, row.view_id))
+        body = "${body}${comma}\"${key}\":${trimmed}"
+    }
+    body = "${body}}"
+    blood_api_lib.json.json_response(200u16, body)
+}

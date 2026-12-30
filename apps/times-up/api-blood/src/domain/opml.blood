@@ -1,0 +1,42 @@
+namespace times_up_api_blood
+
+fn xml_escape(raw: str) -> str {
+    raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
+}
+
+fn opml_outline(row: times_up_api_blood.store.FeedRow, indent: str) -> str {
+    let text = xml_escape(row.title)
+    let url = xml_escape(row.xml_url)
+    let site = xml_escape(row.site_url)
+    "${indent}<outline type=\"rss\" text=\"${text}\" title=\"${text}\" xmlUrl=\"${url}\" htmlUrl=\"${site}\"/>"
+}
+
+fn handle_opml_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let folders = times_up_api_blood.store.list_folders(user_id)?
+    let feeds = times_up_api_blood.store.list_feeds(user_id)?
+    let memberships = times_up_api_blood.store.list_feed_folders(user_id)?
+    let in_folder: Vec<str> = Vec.new()
+    for i in 0..memberships.len() { in_folder.push(memberships[i].feed_id.clone()) }
+    let body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n<head><title>Times Up Export</title></head>\n<body>"
+    let xml = body
+    for i in 0..feeds.len() {
+        let f = feeds[i]
+        let found = for j in 0..in_folder.len() { if in_folder[j] == f.id { break true } } else { false }
+        if !found { xml = "${xml}\n${opml_outline(f, "  ")}" }
+    }
+    for i in 0..folders.len() {
+        let folder = folders[i]
+        let title = xml_escape(folder.title)
+        xml = "${xml}\n  <outline text=\"${title}\" title=\"${title}\">"
+        for j in 0..feeds.len() {
+            let f = feeds[j]
+            let member = for k in 0..memberships.len() {
+                if memberships[k].feed_id == f.id && memberships[k].folder_id == folder.id { break true }
+            } else { false }
+            if member { xml = "${xml}\n${opml_outline(f, "    ")}" }
+        }
+        xml = "${xml}\n  </outline>"
+    }
+    xml = "${xml}\n</body>\n</opml>"
+    http.Response.text(200u16, xml).with_content_type("text/xml; charset=utf-8")
+}

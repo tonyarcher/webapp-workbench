@@ -1,0 +1,152 @@
+namespace times_up_api_blood
+
+fn handle_library_folders_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let folders = times_up_api_blood.store.list_folders(user_id)?
+    let saved = times_up_api_blood.store.list_saved_searches(user_id)?
+    let body = "{\"folders\":["
+    let first = true
+    for i in 0..folders.len() {
+        let row = folders[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        let id = blood_api_lib.json.json_escape(row.id)
+        let title = blood_api_lib.json.json_escape(row.title)
+        let created = row.created_at_ms
+        let sort = row.sort_order
+        body = "${body}${comma}{\"id\":\"${id}\",\"title\":\"${title}\",\"createdAt\":${created},\"sortOrder\":${sort}}"
+    }
+    body = "${body}],\"savedSearches\":["
+    first = true
+    for i in 0..saved.len() {
+        let row = saved[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        let id = blood_api_lib.json.json_escape(row.id)
+        let title = blood_api_lib.json.json_escape(row.title)
+        let query = blood_api_lib.json.json_escape(row.query)
+        let scope_kind = blood_api_lib.json.json_escape(row.scope_kind)
+        let scope_id = match row.scope_id { .Some(v) => { let sid = blood_api_lib.json.json_escape(v); "\"${sid}\"" }, .None => "null" }
+        let sort = row.sort_order
+        let created = row.created_at_ms
+        let alert = if row.alert { "true" } else { "false" }
+        let alert_push = if row.alert_push { "true" } else { "false" }
+        body = "${body}${comma}{\"id\":\"${id}\",\"title\":\"${title}\",\"query\":\"${query}\",\"scopeKind\":\"${scope_kind}\",\"scopeId\":${scope_id},\"sortOrder\":${sort},\"createdAt\":${created},\"unread\":0,\"alert\":${alert},\"alertPush\":${alert_push}}"
+    }
+    body = "${body}]}"
+    blood_api_lib.json.json_response(200u16, body)
+}
+
+fn feed_health(last_error: Option<str>, failures: i32, last_fetched_at_ms: Option<i64>, now_ms: i64) -> str {
+    if failures >= 2 { return "unreachable" }
+    let has_error = match last_error { .Some(_) => true, .None => false }
+    if has_error { return "stale" }
+    match last_fetched_at_ms {
+        .Some(fetched) => if now_ms - fetched > 604800000i64 { "stale" } else { "ok" },
+        .None => "ok",
+    }
+}
+
+fn handle_library_feeds_get(user_id: str) -> http.Response needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let now_ms = blood_api_lib.time.now_ms()
+    let feeds = times_up_api_blood.store.list_feeds(user_id)?
+    let sync_rows = times_up_api_blood.store.list_feed_sync(user_id)?
+    let memberships = times_up_api_blood.store.list_feed_folders(user_id)?
+    let body = "{\"feeds\":["
+    let first = true
+    for i in 0..feeds.len() {
+        let feed = feeds[i]
+        let folder_ids: Vec<str> = Vec.new()
+        for j in 0..memberships.len() {
+            if memberships[j].feed_id == feed.id { folder_ids.push(memberships[j].folder_id.clone()) }
+        }
+        let sync: Option<times_up_api_blood.store.FeedSyncRow> = .None
+        for j in 0..sync_rows.len() {
+            if sync_rows[j].feed_id == feed.id { sync = .Some(sync_rows[j].clone()) }
+        }
+        let comma = if first { "" } else { "," }
+        first = false
+        let item = feed_row_json(feed, folder_ids, 0i64, sync, now_ms)
+        body = "${body}${comma}${item}"
+    }
+    body = "${body}]}"
+    blood_api_lib.json.json_response(200u16, body)
+}
+
+fn handle_library_counts_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let unread_rows = times_up_api_blood.store.list_unread_counts(user_id)?
+    let body = "{\"counts\":{"
+    let first = true
+    for i in 0..unread_rows.len() {
+        let row = unread_rows[i]
+        if row.cnt <= 0i64 { continue }
+        let comma = if first { "" } else { "," }
+        first = false
+        let id = blood_api_lib.json.json_escape(row.feed_id)
+        let cnt = row.cnt
+        body = "${body}${comma}\"${id}\":${cnt}"
+    }
+    body = "${body}},\"savedSearchCounts\":{}}"
+    blood_api_lib.json.json_response(200u16, body)
+}
+
+fn handle_library_get(user_id: str) -> http.Response needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let now_ms = blood_api_lib.time.now_ms()
+    let folder_rows = times_up_api_blood.store.list_folders(user_id)?
+    let saved = times_up_api_blood.store.list_saved_searches(user_id)?
+    let feeds = times_up_api_blood.store.list_feeds(user_id)?
+    let sync_rows = times_up_api_blood.store.list_feed_sync(user_id)?
+    let memberships = times_up_api_blood.store.list_feed_folders(user_id)?
+    let unread_rows = times_up_api_blood.store.list_unread_counts(user_id)?
+    let body = "{\"folders\":["
+    let first = true
+    for i in 0..folder_rows.len() {
+        let row = folder_rows[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        let id = blood_api_lib.json.json_escape(row.id)
+        let title = blood_api_lib.json.json_escape(row.title)
+        let created = row.created_at_ms
+        let sort = row.sort_order
+        body = "${body}${comma}{\"id\":\"${id}\",\"title\":\"${title}\",\"createdAt\":${created},\"sortOrder\":${sort}}"
+    }
+    body = "${body}],\"feeds\":["
+    first = true
+    for i in 0..feeds.len() {
+        let feed = feeds[i]
+        let folder_ids: Vec<str> = Vec.new()
+        for j in 0..memberships.len() {
+            if memberships[j].feed_id == feed.id { folder_ids.push(memberships[j].folder_id.clone()) }
+        }
+        let unread = 0i64
+        for j in 0..unread_rows.len() {
+            if unread_rows[j].feed_id == feed.id { unread = unread_rows[j].cnt }
+        }
+        let sync: Option<times_up_api_blood.store.FeedSyncRow> = .None
+        for j in 0..sync_rows.len() {
+            if sync_rows[j].feed_id == feed.id { sync = .Some(sync_rows[j].clone()) }
+        }
+        let comma = if first { "" } else { "," }
+        first = false
+        let item = feed_row_json(feed, folder_ids, unread, sync, now_ms)
+        body = "${body}${comma}${item}"
+    }
+    body = "${body}],\"savedSearches\":["
+    first = true
+    for i in 0..saved.len() {
+        let row = saved[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        let id = blood_api_lib.json.json_escape(row.id)
+        let title = blood_api_lib.json.json_escape(row.title)
+        let query = blood_api_lib.json.json_escape(row.query)
+        let scope_kind = blood_api_lib.json.json_escape(row.scope_kind)
+        let scope_id = match row.scope_id { .Some(v) => { let sid = blood_api_lib.json.json_escape(v); "\"${sid}\"" }, .None => "null" }
+        let sort = row.sort_order
+        let created = row.created_at_ms
+        let alert = if row.alert { "true" } else { "false" }
+        let alert_push = if row.alert_push { "true" } else { "false" }
+        body = "${body}${comma}{\"id\":\"${id}\",\"title\":\"${title}\",\"query\":\"${query}\",\"scopeKind\":\"${scope_kind}\",\"scopeId\":${scope_id},\"sortOrder\":${sort},\"createdAt\":${created},\"unread\":0,\"alert\":${alert},\"alertPush\":${alert_push}}"
+    }
+    body = "${body}]}"
+    blood_api_lib.json.json_response(200u16, body)
+}

@@ -1,3 +1,5 @@
+namespace times_up_api_blood
+
 fn parse_feed_ids(body: str) -> std.Result<Vec<str>, http.Response> {
     if !blood_api_lib.request.has_json_key(body, "feedIds") {
         return .Err(blood_api_lib.json.err_status(400u16, "invalid feed id"))
@@ -19,8 +21,6 @@ fn parse_feed_ids(body: str) -> std.Result<Vec<str>, http.Response> {
         .None => .Err(blood_api_lib.json.err_status(400u16, "invalid feed id")),
     }
 }
-namespace times_up_api_blood
-
 fn handle_articles_read_before_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
     let body = body_string(req)
     if body == "__INVALID_UTF8__" { return blood_api_lib.json.err_status(400u16, "invalid body") }

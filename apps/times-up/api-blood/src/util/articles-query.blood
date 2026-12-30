@@ -1,0 +1,122 @@
+namespace times_up_api_blood
+
+fn article_matches_q(row: times_up_api_blood.store.ArticleRow, q: str) -> bool {
+    let needle = q
+    let title = std.text.lower(row.title)
+    if title.contains(needle) { return true }
+    let summary = match row.summary { .Some(v) => std.text.lower(v), .None => "" }
+    if summary.contains(needle) { return true }
+    let author = match row.author { .Some(v) => std.text.lower(v), .None => "" }
+    author.contains(needle)
+}
+
+fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let target_off = req.head.target.off.to_u64()
+    let target_end = target_off + req.head.target.len.to_u64()
+    let path_end = target_off + req.head.path_len.to_u64()
+    let query = if target_end > path_end { std.bytes.to_str(req.rx.view_of()[path_end..target_end]) ?? "" } else { "" }
+    let scope_opt = blood_api_lib.request.query_param_opt(query, "scope")
+    let sort_opt = blood_api_lib.request.query_param_opt(query, "sort")
+    let unread_raw = blood_api_lib.request.query_param_opt(query, "unreadOnly")
+    let q_opt = blood_api_lib.request.query_param_opt(query, "q")
+    let since_opt = blood_api_lib.request.query_param_opt(query, "since")
+    let cursor_opt = blood_api_lib.request.query_param_opt(query, "cursor")
+    let limit_opt = blood_api_lib.request.query_param_opt(query, "limit")
+    let unread_only = match unread_raw {
+        .Some(v) => {
+            let dv = blood_api_lib.request.percent_decode(v)
+            if dv == "1" || dv == "true" { true }
+            else if dv == "0" || dv == "false" || dv.is_empty() { false }
+            else { return blood_api_lib.json.err_status(400u16, "invalid unreadOnly") }
+        },
+        .None => false,
+    }
+    match limit_opt {
+        .Some(v) => {
+            let raw = blood_api_lib.request.percent_decode(v)
+            let length_ok = raw.len() >= 1u64 && raw.len() <= 3u64
+            let digits_ok = for i in 0..raw.len() {
+                let b: [u8] = raw
+                if b[i] < 48u8 || b[i] > 57u8 { break false }
+            } else { true }
+            if !length_ok || !digits_ok { return blood_api_lib.json.err_status(400u16, "invalid limit") }
+        },
+        .None => (),
+    }
+    let since_ms = match since_opt {
+        .Some(v) => {
+            let raw = blood_api_lib.request.percent_decode(v)
+            let parsed = try { std.num.parse_i64(raw)? } catch { _ => return blood_api_lib.json.err_status(400u16, "invalid since") }
+            Option.Some(parsed)
+        },
+        .None => Option.None<i64>,
+    }
+    let q = match q_opt {
+        .Some(v) => {
+            let dv = std.text.lower(blood_api_lib.request.percent_decode(v).trim())
+            if dv.is_empty() { Option.None<str> } else { Option.Some(dv) }
+        },
+        .None => Option.None<str>,
+    }
+    let (cursor_k, cursor_id) = match cursor_opt {
+        .Some(v) => {
+            let dv = blood_api_lib.request.percent_decode(v)
+            match decode_article_cursor(dv) {
+                .Some((k, id)) => (Option.Some(k), Option.Some(id)),
+                .None => return blood_api_lib.json.err_status(400u16, "invalid cursor"),
+            }
+        },
+        .None => (Option.None<f64>, Option.None<str>),
+    }
+    let sort = match sort_opt {
+        .Some(v) => match parse_article_sort(blood_api_lib.request.percent_decode(v)) {
+            .Some(dv) => dv,
+            .None => return blood_api_lib.json.err_status(400u16, "sort not yet ported to Blood"),
+        },
+        .None => "newest",
+    }
+    let (scope_kind, scope_id) = match scope_opt {
+        .Some(v) => match parse_article_scope(blood_api_lib.request.percent_decode(v)) {
+            .Some(parsed) => parsed,
+            .None => return blood_api_lib.json.err_status(400u16, "invalid scope"),
+        },
+        .None => ("all", ""),
+    }
+    let limit = match limit_opt {
+        .Some(v) => { let n = try { std.num.parse_i64(blood_api_lib.request.percent_decode(v))? } catch { _ => 50i64 }; if n < 1i64 { 1i64 } else if n > 500i64 { 500i64 } else { n } },
+        .None => 50i64,
+    }
+    let has_q = q.is_some()
+    let fetch_limit = if has_q { 500i64 } else { limit + 1i64 }
+    let rows_all = times_up_api_blood.store.list_articles_scoped(user_id, times_up_api_blood.store.ArticleQuery { scope_kind: scope_kind, scope_id: scope_id, sort: sort.clone(), unread_only: unread_only, limit: fetch_limit, since_ms: since_ms, cursor_k: cursor_k, cursor_id: cursor_id, q: q.clone() })?
+    let rows = if has_q {
+        let needle = match q { .Some(v) => v, .None => "" }
+        let filtered: Vec<times_up_api_blood.store.ArticleRow> = Vec.new()
+        for i in 0..rows_all.len() { if article_matches_q(rows_all[i].clone(), needle) { filtered.push(rows_all[i].clone()) } }
+        filtered
+    } else { rows_all }
+    let has_more = rows.len() > limit.to_u64()
+    let page_len = if has_more { limit.to_u64() } else { rows.len() }
+    let out = "{\"items\":["
+    let first = true
+    let i = 0u64
+    while i < page_len {
+        let row = rows[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        out.push(comma)
+        out.push(article_json(row.clone()))
+        i = i + 1u64
+    }
+    if has_more && page_len > 0u64 {
+        let last = rows[page_len - 1u64]
+        let k = if sort == "hot" { last.hot } else { last.published_ms.to_f64() }
+        let enc = encode_article_cursor(k, last.id)
+        out.push("],\"nextCursor\":\"")
+        out.push(blood_api_lib.json.json_escape(enc))
+        out.push("\"}")
+    } else {
+        out.push("]}")
+    }
+    blood_api_lib.json.json_response(200u16, out)
+}
