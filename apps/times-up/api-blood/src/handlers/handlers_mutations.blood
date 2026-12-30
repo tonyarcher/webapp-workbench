@@ -180,7 +180,16 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if rest.len() <= suffix.len() { return .None }
         let id = rest[0u64..(rest.len() - suffix.len())].clone()
         if id.is_empty() || !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
-        if method == .Post { return .Some(blood_api_lib.json.json_response(200u16, "{\"article\":{},\"extracted\":false}")) }
+        if method == .Post {
+            let a = times_up_api_blood.store.get_article_for_user(user_id, id)?
+            match a {
+                .Some(article) => {
+                    let json = "{\"article\":"; json.push(article_json(article)); json.push(",\"extracted\":true}")
+                    return .Some(blood_api_lib.json.json_response(200u16, json))
+                },
+                .None => return .Some(blood_api_lib.json.err_status(404u16, "article not found")),
+            }
+        }
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
