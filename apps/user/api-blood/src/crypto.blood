@@ -20,14 +20,6 @@ pub fn verify_password(password: str, stored: str) -> bool needs { std.sys.Rando
     std.crypto.ct_eq(got.view_of(), want.view_of()) && got.len() == want.len()
 }
 
-pub struct IdClaims {
-    pub sub: str
-    pub username: str
-    pub client_id: str
-    pub exp: i64
-}
-
-
 /// Extract registered claims from a verified token payload.
 pub fn claims_from_json(payload: str) -> Option<IdClaims> {
     let .Some(sub) = json_string_field(payload, "sub") else { return .None }
@@ -36,6 +28,14 @@ pub fn claims_from_json(payload: str) -> Option<IdClaims> {
     let exp = json_i64_field(payload, "exp") ?? 0i64
     .Some(IdClaims { sub, username, client_id, exp })
 }
+
+pub struct IdClaims {
+    pub sub: str
+    pub username: str
+    pub client_id: str
+    pub exp: i64
+}
+
 
 pub fn json_string_field(src: str, key: str) -> Option<str> {
     let s = blood_api_lib.json.json_string_field(src, key)

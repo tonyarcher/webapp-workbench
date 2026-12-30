@@ -41,7 +41,7 @@ fn bearer_claims(req: http.Request, now: i64) -> Option<IdClaims> needs { std.sy
     let payload_bytes = try { std.enc.base64_decode_vec(payload_b64, std.enc.Base64.UrlNoPad)? } catch { _ => return .None }
     let payload = try { std.bytes.to_str(payload_bytes.view_of())? } catch { _ => return .None }
     let claims = claims_from_json(payload)?
-    if claims.exp <= now || claims.sub.is_empty() { return .None }
+    if claims.exp <= now || !blood_api_lib.jwt.is_uuid(claims.sub) { return .None }
     .Some(claims)
 }
 

@@ -90,8 +90,7 @@ fn parse_int(s: str, a: u64, b: u64) -> Option<i64> {
 
 fn parse_date(raw: str, fallback: i64) -> i64 {
     let s = raw.trim()
-    if s.len() < 19u64 { return fallback }
-    if s[4u64..5u64] == "-" && s[7u64..8u64] == "-" && s[10u64..11u64] == "T" {
+    if s.len() >= 19u64 && s[4u64..5u64] == "-" && s[7u64..8u64] == "-" && s[10u64..11u64] == "T" {
         let year = match parse_int(s, 0u64, 4u64) { .Some(v) => v, .None => return fallback }
         let month = match parse_int(s, 5u64, 7u64) { .Some(v) => v, .None => return fallback }
         let day = match parse_int(s, 8u64, 10u64) { .Some(v) => v, .None => return fallback }
@@ -103,14 +102,37 @@ fn parse_date(raw: str, fallback: i64) -> i64 {
         let secs = civil_days(year, month, day) * 86400i64 + hour * 3600i64 + min * 60i64 + sec - offset_secs
         return secs * 1000i64 + iso_millis(s)
     }
+    // http.parse_date accepts HTTP-dates (GMT); strip a numeric RFC-822
+    // offset (+HHMM / -HHMM), parse as GMT, then apply the offset delta.
+    let (base_s, offset_secs) = split_rfc822_offset(s)
+    match http.parse_date("${base_s} GMT") {
+        .Some(ts) => ts.ns / 1_000_000i64 - offset_secs * 1000i64,
+        .None => fallback,
+    }
+}
+
+/// Split a trailing RFC-822 zone off a date string; returns (base_without_zone, offset_secs).
+fn split_rfc822_offset(s: str) -> (str, i64) {
     let parts = s.split(" ")
-    let year = rfc822_year(parts)
-    let month = rfc822_month(parts)
-    let day = rfc822_day(parts)
-    let (hour, min, sec) = rfc822_time(parts)
-    if year < 1970i64 || month < 1i64 || month > 12i64 || day < 1i64 || day > days_in_month(year, month) || hour < 0i64 { return fallback }
-    let total = civil_days(year, month, day) * 86400i64 + hour * 3600i64 + min * 60i64 + sec - rfc822_offset(parts)
-    total * 1000i64
+    let n = parts.len()
+    if n < 2u64 { return (s.clone(), 0i64) }
+    let zone = parts[n - 1u64].trim()
+    let offset = 0i64
+    if zone.len() == 5u64 && (zone.starts_with("+") || zone.starts_with("-")) {
+        let oh = match parse_int(zone, 1u64, 3u64) { .Some(v) => v, .None => return (s.clone(), 0i64) }
+        let om = match parse_int(zone, 3u64, 5u64) { .Some(v) => v, .None => return (s.clone(), 0i64) }
+        offset = (oh * 3600i64 + om * 60i64) * (if zone.starts_with("+") { 1i64 } else { -1i64 })
+    } else if zone != "GMT" && zone != "UTC" && zone != "UT" && zone != "Z" {
+        return (s.clone(), 0i64)
+    }
+    let cut = s.len()
+    let i = 0u64
+    while i < s.len() {
+        let p = try { s.find_from(" ", i)? } catch { std.NotFound { .. } => break }
+        cut = p
+        i = p + 1u64
+    }
+    (s[0u64..cut].trim().clone(), offset)
 }
 
 fn iso_millis(s: str) -> i64 {
@@ -137,59 +159,6 @@ fn iso_offset(s: str) -> Option<i64> {
     Option.Some((oh * 3600i64 + om * 60i64) * (if sign == "-" { -1i64 } else { 1i64 }))
 }
 
-fn rfc822_year(parts: Vec<str>) -> i64 {
-    for i in 0..parts.len() {
-        let p = parts[i].trim()
-        if p.len() == 4u64 && is_digits(p, 0u64, 4u64) { return parse_int(p, 0u64, 4u64) ?? 0i64 }
-    }
-    0i64
-}
-
-fn rfc822_day(parts: Vec<str>) -> i64 {
-    for i in 0..parts.len() {
-        let p = parts[i].trim()
-        if p.len() == 3u64 && is_digits(p, 0u64, 2u64) && p[2u64..3u64] == "," { return parse_int(p, 0u64, 2u64) ?? 0i64 }
-        if p.len() == 2u64 && is_digits(p, 0u64, 2u64) { return parse_int(p, 0u64, 2u64) ?? 0i64 }
-    }
-    0i64
-}
-
-fn rfc822_month(parts: Vec<str>) -> i64 {
-    let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-    for i in 0..parts.len() {
-        let low = parts[i].trim().lower()
-        for m in 0..12u64 { if months[m] == low { return m.to_i64() + 1i64 } }
-    }
-    0i64
-}
-
-fn rfc822_time(parts: Vec<str>) -> (i64, i64, i64) {
-    for i in 0..parts.len() {
-        let p = parts[i].trim()
-        if p.contains(":") {
-            let nums = p.split(":")
-            if nums.len() >= 2u64 {
-                let h = try { std.num.parse_i64(nums[0u64])? } catch { _ => 0i64 }
-                let m = try { std.num.parse_i64(nums[1u64])? } catch { _ => 0i64 }
-                let s = if nums.len() >= 3u64 { try { std.num.parse_i64(nums[2u64])? } catch { _ => 0i64 } } else { 0i64 }
-                return (h, m, s)
-            }
-        }
-    }
-    (-1i64, 0i64, 0i64)
-}
-
-fn rfc822_offset(parts: Vec<str>) -> i64 {
-    for i in 0..parts.len() {
-        let p = parts[i].trim()
-        if p.len() == 5u64 && (p.starts_with("+") || p.starts_with("-")) {
-            let oh = try { std.num.parse_i64(p[1u64..3u64].clone())? } catch { _ => 0i64 }
-            let om = try { std.num.parse_i64(p[3u64..5u64].clone())? } catch { _ => 0i64 }
-            return (oh * 3600i64 + om * 60i64) * (if p.starts_with("-") { -1i64 } else { 1i64 })
-        }
-    }
-    0i64
-}
 
 fn link_href(block: str) -> str {
     let at = try { block.find("<link")? } catch { std.NotFound { .. } => return "" }
@@ -254,4 +223,6 @@ test "parse_date ISO and RFC-822" {
     assert parse_date("2025-07-31T08:30:00+0500", 0i64) == 1753932600000i64
     assert parse_date("2025-07-31T08:30:00.123+02:00", 0i64) == 1753943400123i64
     assert parse_date("2025-07-31T08:30:00+XX:00", 123i64) == 123i64
+    assert parse_date("Wed, 30 Jul 2025 10:00:00 +0000", 0i64) == 1753869600000i64
+    assert parse_date("Wed, 30 Jul 2025 05:00:00 -0500", 0i64) == 1753869600000i64
 }

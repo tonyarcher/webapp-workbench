@@ -11,44 +11,6 @@ pub fn handle_profile_get(_req: view http.Request, _s: view Settings) -> http.Re
     }
 }
 
-fn json_string_or_null(src: str, key: str) -> Option<str> {
-    let needle = "\"${key}\":\""
-    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return .None }
-    let start = at + needle.len()
-    let b: [u8] = src
-    let i = start
-    while i < b.len() {
-        if b[i] == 34u8 { return .Some(src[start..i].clone()) }
-        i += 1u64
-    }
-    .None
-}
-
-fn json_f64_or_null(src: str, key: str) -> Option<f64> {
-    let needle = "\"${key}\":"
-    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return .None }
-    let rest = src[(at + needle.len())..src.len()].clone()
-    let trimmed = rest.trim()
-    if trimmed.starts_with("null") { return .None }
-    // read until delimiter
-    let b: [u8] = trimmed
-    let end = 0u64
-    while end < b.len() {
-        let c = b[end]
-        let ok = (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8
-        if !ok { break }
-        end += 1u64
-    }
-    if end == 0u64 { return .None }
-    let n = try { std.num.parse_f64(trimmed[0u64..end].trim())? } catch { _ => return .None }
-    .Some(n)
-}
-
-fn json_i32_or_null(src: str, key: str) -> Option<i32> {
-    let v = json_f64_or_null(src, key)
-    match v { .Some(n) => .Some(n.to_i32()), .None => .None }
-}
-
 pub fn handle_profile_put(mut req: http.Request, _s: view Settings) -> http.Response needs { sql.Db } {
     let raw = body_string(req)
     if raw.trim().is_empty() { return err(400u16, "missing body") }
@@ -72,36 +34,27 @@ pub fn handle_profile_put(mut req: http.Request, _s: view Settings) -> http.Resp
     json_response(200u16, profile_json(ProfileJsonArgs { sex, birth_year, height_m, display_unit, squat, bench, deadlift, press }))
 }
 
-fn json_string_or_empty(src: str, key: str) -> str {
-    let needle = "\"${key}\":\""
-    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return "" }
-    let start = at + needle.len()
-    let b: [u8] = src
-    let i = start
-    while i < b.len() {
-        if b[i] == 92u8 { i += 2u64; continue }
-        if b[i] == 34u8 { return src[start..i].clone() }
-        i += 1u64
-    }
-    ""
+fn json_string_or_null(src: str, key: str) -> Option<str> {
+    let s = blood_api_lib.json.json_string_field(src, key)
+    if s.is_empty() || !blood_api_lib.request.has_json_key(src, key) { .None } else { .Some(s) }
 }
 
-fn json_f64_or(src: str, key: str, fallback: f64) -> f64 {
-    let needle = "\"${key}\":"
-    let at = try { src.find(needle)? } catch { std.NotFound { .. } => return fallback }
-    let rest = src[(at + needle.len())..src.len()].clone()
-    let trimmed = rest.trim()
-    if trimmed.starts_with("null") { return fallback }
-    let b: [u8] = trimmed
-    let end = 0u64
-    while end < b.len() {
-        let c = b[end]
-        let ok = (c >= 48u8 && c <= 57u8) || c == 46u8 || c == 45u8 || c == 101u8 || c == 69u8 || c == 43u8
-        if !ok { break }
-        end += 1u64
+fn json_f64_or_null(src: str, key: str) -> Option<f64> {
+    if !json_number_present(src, key) { return .None }
+    .Some(blood_api_lib.json.json_f64_field(src, key))
+}
+
+fn json_i32_or_null(src: str, key: str) -> Option<i32> {
+    match json_f64_or_null(src, key) {
+        .Some(v) => .Some(v.to_i64().to_i32()),
+        .None => .None,
     }
-    if end == 0u64 { return fallback }
-    try { std.num.parse_f64(trimmed[0u64..end].trim())? } catch { _ => fallback }
+}
+
+fn json_string_or_empty(src: str, key: str) -> str { blood_api_lib.json.json_string_field(src, key) }
+
+fn json_f64_or(src: str, key: str, fallback: f64) -> f64 {
+    match json_f64_or_null(src, key) { .Some(v) => v, .None => fallback }
 }
 
 fn json_number_present(src: str, key: str) -> bool {
