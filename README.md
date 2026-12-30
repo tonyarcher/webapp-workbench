@@ -36,7 +36,7 @@ npm test           # runs every workspace's tests
 npm run build:blood      # Blood native binaries (via build.blood)
 ```
 
-Install the Blood toolchain (0.0.26) from https://github.com/anomalyco/blood/releases
+Install the Blood toolchain (0.0.27) from https://github.com/anomalyco/blood/releases
 and put `$HOME/.blood/bin` on PATH. CI installs and caches the same release.
 
 Everything that can build on a host, JS workspaces and Blood APIs together:
@@ -48,9 +48,9 @@ npm run build                 # JS workspaces
 ```
 
 Five packages (`user`, `silo`, `eightball`, `sloan` api-blood, and `https-proxy`)
-are excluded from `npm run build:wasm` because WASI linking fails under Blood 0.0.26
-with undefined `__wasi_clock_time_get` / `close` symbols. Native builds for those
-packages still build natively with `blood build` in the package directory.
+are excluded from `npm run build:wasm` because Blood 0.0.27's `wasm32-wasip1` target
+does not link syscalls (the emitted modules import only `proc_exit` and exit 1).
+Native builds for those packages still build with `blood build` in the package directory.
 
 Per-app dev servers are `npm run dev:<app>`. The full set is the `dev:*` scripts
 in the root `package.json`; read that rather than a list here.

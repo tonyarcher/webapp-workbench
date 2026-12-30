@@ -19,7 +19,7 @@ Times Up product: reader UI (`app`) plus Blood JSON API (`api-blood`) and jobs r
 
 ## Local dev breadcrumbs
 
-- **Local Docker, not dev server, for verification.** Use `npm run deploy`. A fresh clone needs `npm install` and Blood 0.0.26 on PATH. `deploy/.env` stays untracked; never commit it.
+- **Local Docker, not dev server, for verification.** Use `npm run deploy`. A fresh clone needs `npm install` and Blood 0.0.27 on PATH. `deploy/.env` stays untracked; never commit it.
 - **Port 9000 conflict (WSL/ssh forward):** set `STORE_HOST_PORT=19000` and `S3_ENDPOINT=http://127.0.0.1:19000` when deploying locally, otherwise S3 sync/gateway can miss assets (504 from gateway to seaweedfs).
 - **Dev server only for quick iteration:** `npm run dev:times-up` (proxies `/api` to 3001, `/user-api` to 3004). Do not use it as final UI verification.
 - **Seed data:** `node apps/times-up/scripts/seed_dev.ts` (see script header for env/usage). Idempotent; safe for local dev DB only.

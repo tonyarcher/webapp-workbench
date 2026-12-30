@@ -1,11 +1,11 @@
 // Feed poll worker: fetches due feeds and inserts new articles.
 namespace times_up_jobs_blood.worker
 
-fn http_get(url: str) -> Option<str> needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.sys.Dns, std.tasks.Tasks } {
+fn http_get(url: str) -> Option<str> needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.sys.Dns, std.tasks.Tasks, tls.Tls } {
     blood_api_lib.https_client.https_get_json(url)
 }
 
-fn poll_once_locked(service: str, min_level: str) -> i64 needs { sql.Db, std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.sys.Dns, std.tasks.Tasks, std.sys.Stdio, blood_api_lib.cache.Cache } fails { sql.Error, std.sys.IoError } {
+fn poll_once_locked(service: str, min_level: str) -> i64 needs { sql.Db, std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.sys.Dns, std.tasks.Tasks, std.sys.Stdio, blood_api_lib.cache.Cache, tls.Tls } fails { sql.Error, std.sys.IoError } {
     let feeds = times_up_jobs_blood.store.due_feeds(20i64)?
     let now = blood_api_lib.time.now_ms()
     let ok = 0i64
@@ -40,7 +40,7 @@ fn poll_once_locked(service: str, min_level: str) -> i64 needs { sql.Db, std.sys
     ok
 }
 
-pub fn poll_once(service: str, min_level: str) -> i64 needs { sql.Db, std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.sys.Dns, std.tasks.Tasks, std.sys.Stdio, blood_api_lib.cache.Cache } fails { sql.Error, std.sys.IoError } {
+pub fn poll_once(service: str, min_level: str) -> i64 needs { sql.Db, std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, std.sys.Dns, std.tasks.Tasks, std.sys.Stdio, blood_api_lib.cache.Cache, tls.Tls } fails { sql.Error, std.sys.IoError } {
     let lock_key = "times-up:jobs:poll-lock"
     if !blood_api_lib.cache.Cache.acquire_lock(lock_key, 300i64) {
         let _ = blood_api_lib.log.emit_log(service, min_level, "info", "poll skipped lock", "")?

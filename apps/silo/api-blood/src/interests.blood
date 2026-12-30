@@ -83,7 +83,7 @@ pub fn json_opt_f64(v: Option<f64>) -> str {
 /// Returns "" on success or a 400 validation message.
 /// Uses one direct Postgres connection with BEGIN/COMMIT/ROLLBACK so a
 /// mid-operation failure never leaves a partially replaced context.
-pub fn replace_context(user_id: str, body: str, pg_cfg: pg.Config) -> str needs { sql.Db, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots } fails { sql.Error, pg.Error, std.sys.IoError } {
+pub fn replace_context(user_id: str, body: str, pg_cfg: pg.Config) -> str needs { sql.Db, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, crypto.Crypto, tls.Tls } fails { sql.Error, pg.Error, std.sys.IoError } {
     if body.len() > silo_api_blood.domain.MAX_SNAPSHOT_BYTES { return "interest context snapshot too large" }
     let interests_arr = blood_api_lib.json.json_array_field(body, "interests")
     let mutes_arr = blood_api_lib.json.json_array_field(body, "mutedKeys")

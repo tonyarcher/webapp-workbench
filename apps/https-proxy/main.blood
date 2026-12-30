@@ -146,7 +146,7 @@ fn handle_fetch(body: str) -> (u16, str) needs { http.Call, std.sys.Dns } {
 }
 
 pub fn main() fails { std.sys.IoError, std.os.Errno, http.ClientError } {
-    provide { std.sys.Host, std.tasks.PoolTasks, http.DnsLookup, http.Client.Live, http.Call.FromClient } {
+    provide { std.sys.Host, tls.Unaudited, crypto.Unaudited, std.tasks.PoolTasks, http.DnsLookup, http.Client.Live, http.Call.FromClient } {
         let port_raw = std.sys.Env.var("PORT") ?? "3100"
         let port = (try { std.num.parse_u64(port_raw.trim())? } catch { _ => 3100u64 }).to_u16()
         let listener = http.listen_on(http.ANY_ADDR, port)?

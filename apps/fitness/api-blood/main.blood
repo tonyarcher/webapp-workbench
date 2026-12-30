@@ -11,7 +11,7 @@ layer AppConfig.Fixed(move s: Settings, move pgc: pg.Config): AppConfig {
 }
 
 pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Error, pg.Error, std.Malformed } {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, tls.Unaudited, crypto.Unaudited } {
         let settings = settings_from_env()
         let signals = std.sys.Signals.open([.Int, .Term])?
         defer signals.close() ?? ()

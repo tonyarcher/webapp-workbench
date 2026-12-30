@@ -3,6 +3,8 @@ Package {
     version: "0.1.0"
     entry: "sloan_api_blood.main"
     deps: [
+        Dep { name: "crypto", source: .Blood, caps: [] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
         Dep { name: "blood_crypto", source: .Path { path: "../../blood-crypto" } }
         Dep { name: "blood_api_lib", source: .Path { path: "../../blood-api-lib" }, caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio] }
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }

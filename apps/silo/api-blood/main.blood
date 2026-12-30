@@ -22,7 +22,7 @@ layer AppConfig.Fixed(move s: Settings, move k: str, move pgc: pg.Config): AppCo
 }
 
 pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Error, pg.Error, std.Malformed } {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, tls.Unaudited, crypto.Unaudited } {
         let key = env_signing_key()?
         let settings = settings_from_env()
         let pg_cfg = pg.Config.from_url(settings.database_url)?

@@ -1,7 +1,7 @@
 namespace user_api_blood
 
 pub fn main() fails { std.sys.IoError, http.RouteConflict, std.os.Errno, sql.Error, pg.Error, std.Malformed } {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, tls.Unaudited, crypto.Unaudited } {
         let key = signing_key()?
         let settings = app_settings()?
         let db_url = settings.database_url

@@ -20,7 +20,7 @@ pub fn valid_db_name(name: str) -> bool {
 /// Create the database if missing. Only the validated database name is
 /// interpolated into CREATE DATABASE; all checks use bound parameters.
 pub fn ensure_database(url: str, application_name: str) -> bool
-    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots }
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, crypto.Crypto, tls.Tls }
     fails { pg.Error, std.Malformed } {
     let cfg = pg.Config.from_url(url)?
     if !valid_db_name(cfg.database) { return false }
@@ -45,7 +45,7 @@ pub fn ensure_database(url: str, application_name: str) -> bool
 /// per file. Adopts existing Flyway-managed databases via flyway_schema_history
 /// so no migration is re-applied on existing data.
 pub fn migrate(dir: str, pg_cfg: pg.Config, max_version: u64, advisory_key: i64) -> u64
-    needs { sql.Db, std.sys.Fs, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots }
+    needs { sql.Db, std.sys.Fs, std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, crypto.Crypto, tls.Tls }
     fails { sql.Error, std.sys.IoError, pg.Error, std.Malformed } {
     let _ = sql.exec("CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())", [])?
     let conn = pg.connect(pg_cfg)?

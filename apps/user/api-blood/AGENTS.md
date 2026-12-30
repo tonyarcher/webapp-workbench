@@ -4,7 +4,7 @@ Blood implementation of the workbench identity API, replacing the former
 Kotlin `user-api` in place at `/user-api/`. Uses the existing Postgres
 database `users` with the same 23-migration schema.
 
-**Pre-alpha warning:** Blood 0.0.26's `std.crypto` and `pkg/jwt` are unaudited.
+**Pre-alpha warning:** Blood 0.0.27's `tls.Unaudited`, `crypto.Unaudited`, and `pkg/jwt` are unaudited.
 This service is an experiment behind the gateway; do not move live OAuth
 clients to it until the crypto is audited.
 
@@ -27,14 +27,14 @@ clients to it until the crypto is audited.
 
 ## Build and verification
 
-Host Linux (WSL2 Ubuntu) has Blood 0.0.26 installed at `~/.blood/bin/blood`
+Host Linux (WSL2 Ubuntu) has Blood 0.0.27 installed at `~/.blood/bin/blood`
 with Clang 18. From the repo root:
 
 - Tests and E2E checks for this service use BloodScript (`.blood` test blocks
   with `blood test`), not `.mjs` / Node scratch scripts.
 - `blood check && blood test && blood lint && blood build -o build/user-api-blood`
   from `apps/user/api-blood` builds the native binary. This package is currently
-  skipped by `npm run build:wasm` because WASI linking fails under Blood 0.0.26,
+  skipped by `npm run build:wasm` because Blood 0.0.27's `wasm32-wasip1` target does not link syscalls,
   but its native binary is built by `npm run build:blood`.
 - Deploy with `npm run deploy`.
 - At boot the service creates `users` if missing and applies `db/migration/V1..V23`
