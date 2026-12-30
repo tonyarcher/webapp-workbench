@@ -44,8 +44,8 @@
         "dev:user-web": "bun run --cwd apps/user/app dev",
         "dev:user-api": "bun run --cwd apps/user/api dev",
         "deploy": "node scripts/deploy.mjs",
-        "test:scripts": "git diff --check && node -e \"const s=require('node:child_process');if(s.spawnSync('blood',['--version'],{stdio:'ignore'}).status!==0)process.exit(0);for(const v of ['check','lint','test']){const r=s.spawnSync('blood',[v],{cwd:'apps',stdio:'inherit'});if(r.status)process.exit(r.status)}\"",
-        "test:scripts:changed": "git diff --check && node -e \"const s=require('node:child_process');if(s.spawnSync('blood',['--version'],{stdio:'ignore'}).status!==0)process.exit(0);for(const v of ['check','lint','test']){const r=s.spawnSync('blood',[v],{cwd:'apps',stdio:'inherit'});if(r.status)process.exit(r.status)}\"",
+        "test:scripts": "git diff --check && bun -e \"const s=require('node:child_process');if(s.spawnSync('blood',['--version'],{stdio:'ignore'}).status!==0)process.exit(0);for(const v of ['check','lint','test']){const r=s.spawnSync('blood',[v],{cwd:'apps',stdio:'inherit'});if(r.status)process.exit(r.status)}\"",
+        "test:scripts:changed": "git diff --check && bun -e \"const s=require('node:child_process');if(s.spawnSync('blood',['--version'],{stdio:'ignore'}).status!==0)process.exit(0);for(const v of ['check','lint','test']){const r=s.spawnSync('blood',[v],{cwd:'apps',stdio:'inherit'});if(r.status)process.exit(r.status)}\"",
         "verify:changed": "node scripts/verify.mjs --changed",
         "verify:fix": "node scripts/verify.mjs --fix"
     },
