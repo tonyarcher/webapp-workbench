@@ -25,6 +25,7 @@ function inlineCssPlugin() {
 }
 
 export default {
+    port: 8005,
     files: 'test/**/*.test.ts',
     testsFinishTimeout: 120_000,
     nodeResolve: true,

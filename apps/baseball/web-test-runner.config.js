@@ -23,6 +23,7 @@ function inlineCssPlugin() {
 }
 
 export default {
+    port: 8001,
     files: 'test/**/*.test.ts',
     nodeResolve: true,
     plugins: [inlineCssPlugin(), esbuildPlugin({ ts: true, target: 'auto', tsconfig: './tsconfig.json' })],
