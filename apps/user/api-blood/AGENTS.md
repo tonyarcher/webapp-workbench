@@ -32,9 +32,10 @@ with Clang 18. From the repo root:
 
 - Tests and E2E checks for this service use BloodScript (`.blood` test blocks
   with `blood test`), not `.mjs` / Node scratch scripts.
-- `./gradlew buildBlood` runs `blood check`, `blood test`, and
-  `blood build -o apps/user/api-blood/build/user-api-blood`.
-- Deploy with `./gradlew deploy -Pargs="local user-api"`.
+- `blood check && blood test && blood lint && blood build -o build/user-api-blood`
+  from `apps/user/api-blood` builds the native binary. This package is currently
+  skipped by `node scripts/build.mjs` because WASI linking fails under Blood 0.0.26.
+- Deploy with `npm run deploy`.
 - At boot the service creates `users` if missing and applies `db/migration/V1..V23`
   in order, tracked in `schema_migrations`. `MIGRATIONS_DIR` must be an absolute
   path to the directory holding those files (compose sets `/app/db/migration`).

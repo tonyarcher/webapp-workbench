@@ -11,9 +11,8 @@ SPAs and their APIs. It is designed to run on a remote Ubuntu host with Docker
   still binds the host port — if yours is taken, comment out the `443:443`
   mapping (or stop the other listener) before `up`.
 - `nginx/default.conf.template` — **the gateway config, and the only place
-  routes are defined.** `./gradlew deploy` renders it to `nginx/default.conf`
-  (gitignored, never edit it) on every run; a direct `docker compose` needs a
-  `./gradlew deploy -Pargs="status"` first.
+  routes are defined.** Render it to `nginx/default.conf` (gitignored, never
+  edit it) for deployment; a direct `docker compose` needs that file present.
 - `hello/index.html` — static hello-world page copied into the `gateway` image
   and served at the root `/`.
 - `gateway/` — Dockerfile for the gateway image, built from the `deploy/`
@@ -22,10 +21,10 @@ SPAs and their APIs. It is designed to run on a remote Ubuntu host with Docker
   `nginx.conf`. `ls deploy/` is the list; it is not written down here.
 
 All app Dockerfiles use the repo root as the build context (`context: ..` in
-compose). TypeScript and Kotlin compile on the host through Gradle
-(`./gradlew buildAll`; `./gradlew deploy` runs it first), and the images copy
-`dist/` or boot jars. Each app container listens on port `3000` internally and
-the gateway strips the prefix. Never run `tsc`, Vite, or Gradle inside Docker.
+compose). TypeScript and Blood compile on the host (`npm run build` and
+`node scripts/build.mjs`), and the images copy `dist/` or host-built binaries.
+Each app container listens on port `3000` internally and the gateway strips
+the prefix. Never run `tsc`, Vite, or `blood` inside Docker.
 
 ## Routes
 
@@ -47,23 +46,18 @@ service worker, and long-lived immutable caching for hashed `/assets/`.
 
 ## Build and run
 
-From the repo root, use the deploy task. It rebuilds images and starts
-the stack, and it picks a Docker engine automatically (see below):
+From the repo root, build the artifacts and start the stack:
 
 ```sh
-./gradlew deploy        # gradlew.bat on Windows
-npm run deploy         # same entry point
+npm run deploy
 ```
 
-Useful flags:
+Useful commands:
 
 ```sh
-./gradlew deploy -Pargs="local"            # force the local Docker engine
-./gradlew deploy -Pargs="remote"           # force the SSH-tunneled remote engine
-./gradlew deploy -Pargs="no-build"         # start without rebuilding images
-./gradlew deploy -Pargs="build-only"       # build images only
-./gradlew deploy -Pargs="status"           # docker compose ps
-./gradlew deploy -Pargs="down"             # stop and remove the stack
+docker compose -f deploy/docker-compose.yml ps      # status
+docker compose -f deploy/docker-compose.yml down    # stop and remove
+docker compose -f deploy/docker-compose.yml build   # build images only
 ```
 
 ## The object store (required)
@@ -73,7 +67,7 @@ Every static app is served by the gateway from an S3-compatible object store, so
 renders the gateway config. The per-app UI containers are gone, so there is no
 same-origin fallback.
 
-`gradle deploy` creates the bucket, mirrors each app's `dist/` into it, then
+`node scripts/deploy.mjs` creates the bucket, mirrors each app's `dist/` into it, then
 writes the rendered document over `index.html`. It needs the AWS CLI or `mc` on
 PATH, plus credentials (`S3_ACCESS_KEY`/`S3_SECRET_KEY`, or the standard AWS
 env/profile).
@@ -86,7 +80,7 @@ publish runs there and not in a container:
   store first, because the publish runs before `compose up`:
   `docker compose -f deploy/docker-compose.yml up -d --build seaweedfs`
 - **Remote engine** — the store binds the remote's loopback, so forward it
-  through the same tunnel (`./gradlew tunnel -Paction=up` forwards it on `9000`
+  through the same tunnel (`ssh -N -L 9000:127.0.0.1:9000 user@remote-host` forwards it on `9000`
   by default) and point `S3_ENDPOINT` at `http://127.0.0.1:9000`.
 
 The two contend for host port `9000`: a local deploy needs that port free, or
@@ -102,20 +96,16 @@ the monorepo as the build context, and tunnel vs local Docker lives in
 one place.
 
 ```sh
-./gradlew deploy -Pargs="apps/times-up" -Papps=apps/times-up    # rebuild + publish the UI and roll out the API
-./gradlew deploy -Pargs="baseball" -Papps=baseball           # also accepted: baseball-tracker
-./gradlew deploy -Pargs="lemmy sloan" -Papps=lemmy,sloan
-./gradlew deploy -Pargs="remote times-up" -Papps=times-up
-./gradlew deploy -Pargs="build-only lemmy" -Papps=lemmy
+npm run deploy              # build all artifacts, render gateway, publish assets, compose up
+node scripts/deploy.mjs --status
+node scripts/deploy.mjs --down
 ```
 
-App names, short aliases, and folder forms are resolved from `apps.json`; an
-unknown name fails with the list of valid ones.
-
-`./gradlew deploy` compiles TypeScript on the host (Vite / tsc, with
-`APP_BASE_PATH` for subpath SPAs) then copies `dist/` into nginx images.
-`./gradlew buildAll -Papps=times-up` is the same host compile without Docker — useful as a
-typecheck before a tunnel upload. Images do not run `tsc` or Vite.
+`node scripts/deploy.mjs` runs `node scripts/build.mjs --all` on the host
+(Vite / tsc with `APP_BASE_PATH` for subpath SPAs, plus Blood native and WASI
+binaries), renders `deploy/nginx/default.conf` and `deploy/hello/apps.json`,
+publishes `dist/` to the object store, then runs compose. Images do not run
+`tsc`, Vite, or `blood`.
 
 The gateway listens on port `80` (plus `443` when `TLS_HOSTS` is set — see
 HTTPS below). Visit `http://<host>/` for the hello page; the app subpaths are
@@ -200,12 +190,8 @@ mounts), and each app build uses a build context from the repo root. All of it
 is pushed through the Docker client to the remote daemon, so you can drive a
 remote server from WSL or any machine.
 
-`./gradlew deploy` targets the remote engine by default: before it builds anything, it
-probes the tunnel on `127.0.0.1:2375` (and the object-store forward when a
-publish will run) and starts it itself when either is down. When the tunnel
-cannot come up it stops before building — it never falls through to a surprise
-local deploy. Override with `--local`, `DEPLOY_TARGET`, or `DOCKER_HOST`.
-Inspect or manage the tunnel with `./gradlew tunnel -Paction=up|down|status`.
+Set `DOCKER_HOST` (or an SSH tunnel on `127.0.0.1:2375`) to target the remote engine.
+`node scripts/deploy.mjs` honours `DOCKER_HOST` and never starts a tunnel itself.
 The same tunnel must also carry the object store for a remote publish — see
 **The object store (required)** above.
 
@@ -214,7 +200,7 @@ The same tunnel must also carry the object store for a remote publish — see
 # The entry point also detects this tunnel without setting DOCKER_HOST.
 ssh -N -L 2375:/var/run/docker.sock user@remote-host
 
-./gradlew deploy -Pargs="remote"
+DOCKER_HOST=tcp://127.0.0.1:2375 npm run deploy
 ```
 
 `DOCKER_TUNNEL` changes the tunnel URL (default `tcp://127.0.0.1:2375`). A
@@ -244,7 +230,7 @@ docker compose -f deploy/docker-compose.yml up -d postgres
 
 Deploy `user-api` first so its Flyway migration renames the OAuth client,
 redirect paths, and refresh-token client ids. Then recreate the gateway and
-deploy both Times Up halves with `./gradlew deploy -Pargs="gateway apps/times-up" -Papps=gateway,apps/times-up`.
+deploy both Times Up halves with `npm run deploy`.
 Rename `PUBLIC_API_BASE` to
 `TIMES_UP_API_BASE` in `deploy/.env`; the legacy key remains accepted during the
 transition and its `/rss-reader/api` path is rewritten. The API accepts legacy
@@ -300,7 +286,7 @@ SeaweedFS (S3); git repos and wikis live in the `forgejo-data` volume.
     (e.g. `10.13.13.1`) or `0.0.0.0` behind a firewall, or VPN clients
     cannot reach SSH.
 
-3. Deploy: `./gradlew deploy -Pargs="forgejo gateway" -Papps=forgejo,gateway`. Forgejo migrates its database on
+3. Deploy: `npm run deploy`. Forgejo migrates its database on
    first boot (`INSTALL_LOCK` is true for a headless install: env seeds
    `app.ini`, so no web-installer step is needed).
 4. Create the first local admin (headless install has no web installer), then

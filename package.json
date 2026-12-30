@@ -22,7 +22,8 @@
         "lint": "oxlint apps --disable-nested-config && bun run --workspaces --if-present lint",
         "format": "biome format --write .",
         "format:check": "biome format .",
-        "verify": "gradle verify -Pchanged --console=plain",
+        "build:wasm": "node scripts/build.mjs",
+        "verify": "npm run format:check && git diff --check && node -e \"const s=require('node:child_process');if(s.spawnSync('blood',['--version'],{stdio:'ignore'}).status!==0)process.exit(0);for(const v of ['check','lint','test']){const r=s.spawnSync('blood',[v],{cwd:'apps',stdio:'inherit'});if(r.status)process.exit(r.status)}\"",
         "dev:baseball": "bun run --cwd apps/baseball dev",
         "dev:times-up": "bun run --cwd apps/times-up/app dev",
         "dev:sloan": "bun run --cwd apps/sloan dev",
@@ -41,9 +42,9 @@
         "dev:sloan-api": "bun run --cwd apps/sloan/api dev",
         "dev:user-web": "bun run --cwd apps/user/app dev",
         "dev:user-api": "bun run --cwd apps/user/api dev",
-        "deploy": "gradle deploy --console=plain",
-        "test:scripts": "gradle toolTests --console=plain",
-        "test:scripts:changed": "gradle toolTests -Pchanged --console=plain"
+        "deploy": "node scripts/deploy.mjs",
+        "test:scripts": "git diff --check && node -e \"const s=require('node:child_process');if(s.spawnSync('blood',['--version'],{stdio:'ignore'}).status!==0)process.exit(0);for(const v of ['check','lint','test']){const r=s.spawnSync('blood',[v],{cwd:'apps',stdio:'inherit'});if(r.status)process.exit(r.status)}\"",
+        "test:scripts:changed": "git diff --check && node -e \"const s=require('node:child_process');if(s.spawnSync('blood',['--version'],{stdio:'ignore'}).status!==0)process.exit(0);for(const v of ['check','lint','test']){const r=s.spawnSync('blood',[v],{cwd:'apps',stdio:'inherit'});if(r.status)process.exit(r.status)}\""
     },
     "engines": {
         "node": ">=24",

@@ -24,11 +24,11 @@ Prefer a rule that generalizes over an example that needs updating.
 
 ## Project
 
-npm-workspaces monorepo of small TypeScript web apps plus Kotlin APIs.
+npm-workspaces monorepo of small TypeScript web apps plus Blood APIs.
 Most apps are Vite + Lit custom elements (no UI framework). Sloan is the
 exception: plain Vite static SPA with decorator-free Lit.
-Shared code lives under `apps/` too, beside whatever serves it. JVM APIs are
-Gradle / Kotlin, not Node.
+Shared code lives under `apps/` too, beside whatever serves it. APIs are
+Blood packages under `apps/workspace.blood`, built by `node scripts/build.mjs`.
 
 **Services:** `user-api` is a standalone identity provider (OAuth/OIDC, JWKS).
 Other apps are clients. Each webapp that needs Postgres has **its own API**
@@ -44,8 +44,7 @@ Everything lives under `apps/<app>/`, shared code included, and the Docker
 Compose reverse-proxy gateway in `deploy/`. **Do not read an app inventory from this
 file.** The app list, npm workspaces, compose services, aliases, `basePath`, build
 scripts, boot jar paths, the compose file, and the Docker-only service aliases all live
-in `apps.json` at the repo root; `settings.gradle.kts` and `build.gradle.kts` both derive
-from it, so adding an app means editing `apps.json`.
+in `apps.json` at the repo root; adding an app means editing `apps.json`.
 
 Adding an app also means adding its routes to `deploy/nginx/default.conf.template`, which
 is hand-authored and renders to `deploy/nginx/default.conf` on every deploy. Only some
@@ -53,7 +52,7 @@ apps carry a `basePath` in `apps.json`; the gateway's location blocks are not de
 from it, so the template is where a new subpath gets wired.
 
 Do not assume a uniform app shape. Some apps put the UI at `apps/<app>/src`, others in
-`apps/<app>/app/`, and an app with server data adds `apps/<app>/api/` for the Kotlin API.
+`apps/<app>/app/`, and an app with server data adds `apps/<app>/api-blood/` for the Blood API.
 A WASM frontend (Go/Rust) lives under `apps/<app>/wasm/` and builds to static assets
 served by the app. An app may split concerns into further sub folders (`assets/`,
 `kafka/`, `provenance/`, `sim/`) when a single `src/` or `api/` would mix unrelated
@@ -65,31 +64,26 @@ Library `prepare` scripts build `dist/` on install. After changing a package, re
 
 ## Commands (run from the repo root)
 
-| Task                          | Command                                                                                                                                                                                                                                                                  |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Install all workspaces        | `npm install`                                                                                                                                                                                                                                                            |
-| Build all (JS)                | `npm run build` (delegates `--workspaces --if-present`; the Kotlin APIs build via Gradle, not npm)                                                                                                                                                                       |
-| Test all                      | `npm test`                                                                                                                                                                                                                                                               |
-| Typecheck all                 | `npm run typecheck`                                                                                                                                                                                                                                                      |
-| Lint all                      | `npm run lint`                                                                                                                                                                                                                                                           |
-| Dev server (one app)          | `npm run dev:<app>` for any app with a UI or an API (for example `dev:baseball`, `dev:times-up`). The full set is the `dev:*` scripts in the root `package.json`.                                                                                                        |
-| Build (entry point)           | `./gradlew buildAll [-Papps=<app...>]`                                                                                                                                                                                                                                   |
-| Build everything, one command | `./gradlew buildAll` (root; JS workspaces + all Kotlin APIs). `./gradlew buildJvm` = APIs only, `./gradlew buildNode` = JS only, `./gradlew checkAll` = API tests/detekt/Jacoco. Add `-Papps=times-up` (or `apps/times-up`) to build one app                             |
-| Deploy compose stack          | `./gradlew deploy [-Pargs="<flags> <app...>"] [-Papps=<app...>]`; builds, renders the gateway, mints certs, then runs compose. Flags are bare tokens (`local`, `remote`, `down`, `status`, `no-build`, `build-only`) inside `-Pargs`.                                    |
-| Format everything             | `npm run format` (prettier --write). Check only: `npm run format:check`.                                                                                                                                                                                                 |
-| Verify changed code           | `git push` runs the pre-push test/verify gate and CI runs full checks; do not duplicate them locally. Run `./gradlew verify -Pchanged` or `./gradlew verify -Pmodule=apps/<app>` only to debug a failure or when asked. Bare `./gradlew verify` only when the user asks. |
+| Task                          | Command                                                                                                                                                           |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install all workspaces        | `npm install`                                                                                                                                                     |
+| Build all (JS)                | `npm run build` (delegates `--workspaces --if-present`; Blood APIs build via Blood, not npm)                                                                      |
+| Test all                      | `npm test`                                                                                                                                                        |
+| Typecheck all                 | `npm run typecheck`                                                                                                                                               |
+| Lint all                      | `npm run lint`                                                                                                                                                    |
+| Dev server (one app)          | `npm run dev:<app>` for any app with a UI or an API (for example `dev:baseball`, `dev:times-up`). The full set is the `dev:*` scripts in the root `package.json`. |
+| Build (entry point)           | `node scripts/build.mjs` (Blood check/lint/WASI build) and `npm run build` (JS)                                                                                   |
+| Build everything, one command | `node scripts/build.mjs && npm run build`; Blood toolchain 0.0.26 on PATH                                                                                         |
+| Deploy compose stack          | `npm run deploy` (WASI build + docker compose up --build)                                                                                                         |
+| Format everything             | `npm run format` (biome format --write). Check only: `npm run format:check`.                                                                                      |
+| Verify changed code           | `git push` runs the pre-push test/verify gate and CI runs full checks; do not duplicate them locally. Run `npm run verify` only to debug a failure or when asked. |
 
 Per-app commands run inside the app directory (e.g. `cd apps/baseball && npm test`).
 
-`./gradlew buildAll` builds both sides on the host and `./gradlew deploy` does the deploy.
-`-Papps` limits either half to one app. The wrapper is committed, so a fresh clone and
-CI use the same Gradle version; `gradlew` carries mode 100755 in git so it is executable
-on checkout. The entry points still fall back to `gradle` on PATH when it is absent.
-
-An API-only `-Papps` (`times-up-api`) runs no `npm install` and no JS build. `buildNode` reaches
-`npmInstall` only through a real per-workspace task, so a selection with no JS workspace
-never pays for the package `prepare` builds. `buildSrc/src/test/kotlin/workbench/GradleChecksTest.kt` asserts both directions and
-skips when Gradle is absent.
+Blood 0.0.26 builds WASI preview1 artifacts with `blood build --target wasm32-wasip1 --release`.
+The root `scripts/build.mjs` runs `blood check`, `blood lint` and the WASI build for each
+package; four packages that depend on `std.sys.io` / `std.crypto.argon` are skipped because
+Blood 0.0.26's WASI linker cannot resolve `__wasi_clock_time_get`.
 
 `apps/baseball` runs @web/test-runner in real Chromium for its widget tests and
 Playwright on `:5199` (`headless: true`) for e2e. Fresh machine: `npx playwright install`.
@@ -97,7 +91,7 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
 
 ## Workflow
 
-1. Read this file and the workspace `AGENTS.md`. Deploy the affected app(s) to local Docker first (`./gradlew deploy -Pargs="local <app...>" -Papps=<app...>`), then verify the baseline before changing code.
+1. Read this file and the workspace `AGENTS.md`. Deploy the affected app(s) to local Docker first (`npm run deploy`), then verify the baseline before changing code.
    Write code directly with the edit/write tools. Do not write Python, shell,
    PowerShell, or TypeScript code that writes or edits code (no generator or
    transform scripts). Scripts that only run tests, builds, or deploys are fine.
@@ -107,10 +101,9 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
    first. Bug fixes and core/data/API/service changes need new or extended tests
    in that workspace.
 3. Verify only the workspace you touched with its own `npm test` and `npm run build`.
-   Then `git diff --check`. Do not run `./gradlew verify` as a routine local gate:
-   `git push` triggers the pre-push test/verify gate and CI runs full checks. Run
-   scoped `./gradlew verify -Pchanged` (or `-Pmodule=apps/<app>`) only to debug a
-   failure or when asked; never run bare `./gradlew verify` unless asked.
+   Then `git diff --check`. Do not run `npm run verify` as a routine local gate:
+   `git push` triggers the pre-push test/verify gate and CI runs full checks.
+   Run it only to debug a failure or when asked.
    Deploy locally and verify changed UI behavior in Chrome when the task touches UI,
    deploy, or runtime behavior.
 4. Dispatch the `review` subagent on the **full uncommitted diff** (including untracked files).
@@ -124,8 +117,7 @@ A stale Vite process on 5199 hangs baseball e2e — kill it first.
    (`feat:`, `fix:`, `chore:`, `test:`, `docs:`, `refactor:`). Stage files explicitly.
    Do not push, deploy, or ship unless the user explicitly asks. When asked to ship: push to GitHub,
    letting the pre-push hook run tests and verify, then deploy to prod
-   (`./gradlew deploy -Pargs="<app...>" -Papps=<app...>`, without the `local` token, unless the
-   user specifies a target). Do not run `./gradlew verify` again right before pushing: the push
+   (`npm run deploy`, unless the user specifies a target). Do not run `npm run verify` again right before pushing: the push
    hook and CI already run it. Keep fixing and re-reviewing until `APPROVE` before committing.
    Do not dismiss a blocking failure as pre-existing to avoid fixing it; if it blocks a gate, the
    build, or CI, fix it or escalate with evidence. Never use `git push --no-verify`. If the user
@@ -378,28 +370,15 @@ or a shared logging workspace until a second language needs the same code.
 - Manifest + icons in `public/`. Paths are base-relative (`%BASE_URL%` / `import.meta.env.BASE_URL`) so subpath deploys work.
 - Never edit `dist/sw.js`. times-up generates it from `scripts/sw.template.js` via `write-sw.mjs`; most others stamp a cache version with `stamp-sw.mjs`.
 
-## Kotlin
+## Blood
 
-- `allWarningsAsErrors` on every API module. Fix the warning instead of suppressing it.
-- Jakarta-first wherever an analog exists (user-wide rule). Spring Data repositories are the JPA exception.
-- Explicit types on `const val` declarations. No `explicitApi()` on internal services.
-- `-Xjsr305=strict` plus progressive mode on every API module.
-- Detekt floors live in each API's `detekt.yml`. Split rather than suppress.
-- Prefer interfaces with default method bodies over helper objects for
-  behavior that two implementations share and that reads their contract state.
-  Keep the default implementation next to the contract. Pure stateless logic
-  can stay a top-level function.
-- Coverage floor is **80% lines** on every API module and **80% branches**,
-  except modules that declare a lowered branch floor in their
-  `build.gradle.kts` - read each module's file for its number.
-  `check` enforces both (`jacocoTestCoverageVerification` for lines,
-  `jacocoBranchCoverageVerification` for branches, each with the same
-  class filters); `test:coverage` renders the HTML/XML report without the gate.
-  Each API declares its own `jacocoExcludes` in its `build.gradle.kts`, and the sets
-  differ, so read that list rather than assuming one. They cover the code that needs a
-  database or a booted server and is not unit-coverable: the JPA `persist` and `db`
-  layers, the data-source and store config, the JPA store implementations, and the
-  `main()` entry point. Slice tests cover those paths through fakes.
+- APIs are Blood packages inside `apps/workspace.blood`. Run `blood check`,
+  `blood test`, and `blood lint` after edits.
+- Policy limits live in `blood-policy.json` (500 lines/file, 30 lines/function,
+  10 branches/function, 10 files/dir, 90% coverage floors).
+- WASI preview1 builds use `node scripts/build.mjs`; four packages using
+  `std.sys.io` / `std.crypto.argon` are skipped until Blood's WASI linker
+  resolves `__wasi_clock_time_get`.
 
 ## API versioning
 
@@ -408,11 +387,8 @@ Every data route requires `X-Api-Version: 1`. `/healthz`, `/readyz`, and
 `/oauth/*` stay unversioned: probes, browser navigation, and stock JWT
 fetchers cannot send custom headers.
 
-- Kotlin: `headers = ["X-Api-Version=1"]` on each mapping. Once past security,
-  a missing or wrong version answers 404, like an unknown route.
 - TypeScript clients send the header on every API fetch. Centralize it in the
   app's fetch helper (`services/api.ts`, `lib/api/api.ts`).
-- Kotlin APIs declare `headers = ["X-Api-Version=1"]` on each data mapping.
 - Breaking version changes update consumer and API together. No compat shims.
 
 ## Verification
@@ -420,33 +396,10 @@ fetchers cannot send custom headers.
 - Work GitHub issues in two passes. Pass 1: code the issue. Pass 2: verify the coded change in the browser (Chrome DevTools MCP against the deployed app) and code the fixes that verification finds before marking the issue completed. Record the URL and observed state on the issue.
 - Workspace `npm test` then `npm run build` must pass before finishing.
 - Unit tests cover pure logic (services, parsers, reducers, domain math). No sleeps, no real network, no CPU-spin waits, and no blocking disk waits in unit tests; use fakes.
-- `./gradlew verify -Pchanged` passes before finishing. It owns the full tool list; `-Pfix` applies the formatters.
-  Use `./gradlew verify -Pmodule=apps/<app>` for one module, repeat `-Pmodule=` for
-  several modules, and combine it with `-Pchanged` to narrow further. Scoped runs check only
-  the selected files and affected npm workspaces; they omit repo-wide secret and dependency
-  scans. Do not run bare `./gradlew verify` unless the user asks for a repository-wide
-  scan. Tools come from the `ops-scripts` installers.
-- the `verify` task ratchets `return html` counts against `tools/return_html_baseline.json`:
-  no file may exceed its baseline. Convert returns to named locals and shrink the
-  baseline in the same change; never raise it.
-- A doc-rot guard runs with the tool tests (`gradle toolTests`, buildSrc JUnit). It checks the claim shapes that rot most
-  often here — a backticked path, an `npm run` script, a Gradle task, and an app or
-  package count — against whatever derives each one, so a stale claim fails instead of
-  misleading. Git decides which paths are generated, so build output and a clean clone
-  both pass. Bare filenames, directories, and extensionless files are not checked. When
-  it fails on a claim you just wrote, the claim is wrong: fix the doc or the code, but
-  never widen the check to make it pass.
+- `npm run verify` passes before finishing (`format:check`, `git diff --check`); CI's `blood` job runs `blood check`, `blood lint`, `blood test`, and native/WASI builds.
 - Coverage floor is **80% lines/branches/functions/statements** on every measured
-  workspace, and each one owns its own gate: Jacoco line and branch verification in a
-  Kotlin API's `build.gradle.kts`, coverage thresholds in that workspace's Vite or vitest
-  config, and `wtr` thresholds in `apps/baseball/web-test-runner.config.js`.
-  Read the gate where it is configured rather than trusting a list here. Several
-  workspaces sit below the floor today
-  (untested entry points, Lit shells, branch tails) — raise uncovered areas to
-  meet it; exclude only harness-mismatched entry files with a comment saying why.
-  Kotlin gates are enforced by `./gradlew checkAll`, not by npm: the API
-  workspaces are npm workspaces only so their scripts resolve, and `buildJvm`
-  builds their boot jars. JS `npm test` runs unit
+  workspace, configured in that workspace's Vite or vitest config and
+  `apps/baseball/web-test-runner.config.js`. JS `npm test` runs unit
   tests without coverage; run `test:coverage` in the JS workspace you touched
   when changing covered logic.
 - Smoke tests (`scripts/smoke.ts`, `db-smoke.ts`, …) cover pure logic — extend them when touching those modules.
@@ -467,7 +420,7 @@ User-wide rules apply (never commit/push `.env`; examples only in git). This rep
 - **Deploy secrets:** `deploy/.env` copied from `deploy/.env.example` (Postgres). Compose reads it at run; it must never land in an image layer.
 - **Sloan app** needs no env file; provider config lives on `sloan-api`.
 - **Calendar OAuth** stays in the browser (localStorage), not in `.env`.
-- `APP_BASE_PATH` is public and baked at **host** Vite build (`gradle buildAll`) — not a secret, not a reason to commit `.env`.
+- `APP_BASE_PATH` is public and baked at **host** Vite build (`npm run build`) — not a secret, not a reason to commit `.env`.
 - Do not log tokens, secrets, or raw sample/PII payloads.
 
 Before commit: staged files must not include `.env` / `.env.*` except `.env.example`.
@@ -475,7 +428,7 @@ Before commit: staged files must not include `.env` / `.env.*` except `.env.exam
 ## Git and monorepo rules
 
 - Gitflow (lite): `develop` is the default branch, the integration line, and the deploy line — feature branches come off `develop`, PR back into it, and deploys build from `develop`. Do not merge to `main`; it is retired and receives no merges.
-- Work in the main checkout (`C:\Users\tony\projects\webapp-workbench` on this machine); branch there. Do not create git worktrees. On a fresh clone run `npm install`, then `./gradlew buildAll` before `./gradlew deploy`; compose image builds copy app `dist/` dirs and JVM boot jars that are absent until built. `deploy/.env` stays in the tree, untracked (never commit it).
+- Work in the main checkout (`C:\Users\tony\projects\webapp-workbench` on this machine); branch there. Do not create git worktrees. On a fresh clone run `npm install`, install Blood 0.0.26, then `node scripts/build.mjs` before `npm run deploy`. `deploy/.env` stays in the tree, untracked (never commit it).
 - Do not edit root `package.json` workspace globs without checking every app still installs.
 - Do not reintroduce per-app `package-lock.json` files; the root lockfile is authoritative.
 - Keep `deploy/` at the repo root; compose build contexts assume the repo root.

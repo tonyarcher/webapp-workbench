@@ -6,7 +6,7 @@ Root AGENTS.md covers workflow, git, and monorepo rules.
 - `src/apps-button.ts` — `wb-apps-button`, the upper-right apps launcher.
   Vanilla DOM with shadow DOM, no Lit: consumers include vanilla apps
   (eightball, clipstack) and Lit apps alike. It reads the catalog rendered
-  from `apps.json` at `/apps.json` (buildSrc `GatewaySupport.kt`) and the
+  from `apps.json` at `/apps.json` and the
   signed-in user's launcher meta on user-api (filter text + pinned ids).
 - `src/catalog.ts` and `src/meta.ts` are pure and smoke-tested; keep DOM
   out of them. `client/` next door stays headless — the DOM lives here.

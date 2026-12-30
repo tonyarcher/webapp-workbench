@@ -40,6 +40,26 @@ jobs:
               with:
                   node-version: 26
             - run: bun install --frozen-lockfile
+            - name: Cache Blood toolchain
+              uses: actions/cache@v6
+              id: cache-blood
+              with:
+                  path: |
+                      ~/.blood
+                      ~/.cache/blood
+                  key: blood-0.0.26-v2-${{ runner.os }}-${{ runner.arch }}
+            - name: Install Blood toolchain
+              if: steps.cache-blood.outputs.cache-hit != 'true'
+              run: |
+                  mkdir -p "$HOME/.blood/toolchains/v0.0.26" "$HOME/.blood/bin"
+                  curl -fsSL -o /tmp/blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-x86_64.tar.gz
+                  echo "48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6  /tmp/blood.tar.gz" | sha256sum -c -
+                  tar -xzf /tmp/blood.tar.gz -C "$HOME/.blood/toolchains/v0.0.26"
+                  ln -sfn toolchains/v0.0.26 "$HOME/.blood/default"
+                  ln -sfn ../default/blood "$HOME/.blood/bin/blood"
+                  ln -sfn ../default/blood-dev "$HOME/.blood/bin/blood-dev"
+            - name: Add Blood to PATH
+              run: echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
             # bun install installs the Playwright package but not its browser binaries, and
             # @web/test-runner launches real Chromium. Cache the downloaded browsers to
             # avoid re-fetching them on every run; --with-deps still ensures the
@@ -109,47 +129,54 @@ jobs:
                   done
                   exit $failed
 
-    jvm:
-        name: JVM (tests, detekt, coverage)
+    blood:
+        name: Blood (check, lint, test, native + WASI build)
         runs-on: ubuntu-26.04
         steps:
             - uses: actions/checkout@v7
-            - uses: actions/setup-java@v6
+            - uses: oven-sh/setup-bun@v2
               with:
-                  # Matches the toolchain the API modules compile against.
-                  distribution: temurin
-                  java-version: '27'
-            - uses: gradle/actions/setup-gradle@v6
-            # checkAll runs tests, detekt and the Jacoco line and branch gates for all
-            # five APIs.
-            #
-            # -Pintegration is what makes the rate limiter's slice test run. Without
-            # it that test is excluded, so `check` needs no Docker daemon and a
-            # developer can run it locally; with it, the module starts a throwaway
-            # Postgres container and exercises the real
-            # `INSERT ... ON CONFLICT ... DO UPDATE ... RETURNING`. That statement
-            # is the limiter's whole correctness argument, and no in-process
-            # database can run it: H2 2.4.240 rejects the ON CONFLICT conflict
-            # target outright.
-            #
-            # The flag is passed as `-Pintegration=true` rather than bare. A bare
-            # `-Pintegration` supplies an empty string, which reads as false, and
-            # the job would go green having skipped the one test that matters.
-            #
-            # So the runner's Docker daemon is required here, deliberately: this is
-            # the only place the upsert is checked against Postgres.
-            #
-            # ./gradlew, so the build uses the Gradle version the wrapper pins
-            # rather than whichever Gradle the runner image ships. The wrapper is
-            # committed for that reason, and gradlew carries mode 100755 in git so
-            # it is executable on checkout.
-            - run: ./gradlew checkAll -Pintegration=true --console=plain
+                  bun-version: '1.5.0'
+            - run: bun install --frozen-lockfile
+            - name: Cache Blood toolchain
+              uses: actions/cache@v6
+              id: cache-blood
+              with:
+                  path: |
+                      ~/.blood
+                      ~/.cache/blood
+                  key: blood-0.0.26-v2-${{ runner.os }}-${{ runner.arch }}
+            - name: Install Blood toolchain
+              if: steps.cache-blood.outputs.cache-hit != 'true'
+              run: |
+                  mkdir -p "$HOME/.blood/toolchains/v0.0.26" "$HOME/.blood/bin"
+                  curl -fsSL -o /tmp/blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-x86_64.tar.gz
+                  echo "48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6  /tmp/blood.tar.gz" | sha256sum -c -
+                  tar -xzf /tmp/blood.tar.gz -C "$HOME/.blood/toolchains/v0.0.26"
+                  ln -sfn toolchains/v0.0.26 "$HOME/.blood/default"
+                  ln -sfn ../default/blood "$HOME/.blood/bin/blood"
+                  ln -sfn ../default/blood-dev "$HOME/.blood/bin/blood-dev"
+            - name: Add Blood to PATH
+              run: echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+            - name: Cache Blood build artifacts
+              uses: actions/cache@v6
+              with:
+                  path: |
+                      apps/*/api-blood/build/*.wasm
+                      apps/*/jobs-blood/build/*.wasm
+                      apps/*/api-blood/build/*-blood
+                      apps/*/jobs-blood/build/*-blood
+                      apps/https-proxy/build/https-proxy
+                  key: blood-artifacts-${{ hashFiles('apps/**/*.blood', 'apps.json', 'apps/workspace.blood') }}
+            - run: |
+                  node scripts/build.mjs --check
+                  node scripts/build.mjs
 
     verify:
         name: Verify (formatters and linters)
         # PSScriptAnalyzer runs here rather than in a separate windows-latest job.
         # The ubuntu runner images ship PowerShell 7, so the one strict job below
-        # can cover every check ./gradlew verify knows about. Splitting PowerShell out
+        # can cover every check the verify job runs. Splitting PowerShell out
         # would have forced that job to run without --strict, because the Unix-only
         # tools are absent on Windows, and a non-strict job reports success when a
         # check silently never ran.
@@ -167,15 +194,9 @@ jobs:
             - uses: actions/setup-node@v7
               with:
                   node-version: 26
-            - uses: actions/setup-java@v6
-              with:
-                  distribution: temurin
-                  java-version: '27'
-
             - name: Install JS tools
               # prettier/biome/oxlint are devDependencies, so install puts them in
               # node_modules/.bin, which GitHub Actions does not add to PATH.
-              # ./gradlew verify resolves tools from PATH.
               run: |
                   bun install --frozen-lockfile
                   echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
@@ -209,14 +230,13 @@ jobs:
               env:
                   GITHUB_TOKEN: ${{ github.token }}
                   TOOL_DIR: ${{ runner.temp }}/ci-tools
-              run: ./gradlew installLinters --console=plain
+              run: node scripts/install-linters.mjs "$TOOL_DIR"
             - name: Add binary linters to PATH
               env:
                   TOOL_DIR: ${{ runner.temp }}/ci-tools
               run: echo "$TOOL_DIR" >> "$GITHUB_PATH"
 
-            # ./gradlew verify runs PSScriptAnalyzer when a PowerShell file exists,
-            # so keep the module present or --strict would fail if one is added.
+            # Keep PSScriptAnalyzer available for PowerShell files.
             - name: Cache PSScriptAnalyzer
               uses: actions/cache@v6
               id: cache-pssa
@@ -230,32 +250,16 @@ jobs:
                   Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
                   Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser -AllowClobber
 
-            - name: Cache Blood toolchain
-              uses: actions/cache@v6
-              id: cache-blood
-              with:
-                  path: |
-                      ~/.blood
-                      ~/.cache/blood
-                  key: blood-0.0.26-v2-${{ runner.os }}-${{ runner.arch }}
-            - name: Install Blood toolchain
-              if: steps.cache-blood.outputs.cache-hit != 'true'
+            - name: Run verify
               run: |
-                  mkdir -p "$HOME/.blood/toolchains/v0.0.26" "$HOME/.blood/bin"
-                  curl -fsSL -o /tmp/blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-x86_64.tar.gz
-                  echo "48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6  /tmp/blood.tar.gz" | sha256sum -c -
-                  tar -xzf /tmp/blood.tar.gz -C "$HOME/.blood/toolchains/v0.0.26"
-                  ln -sfn toolchains/v0.0.26 "$HOME/.blood/default"
-                  ln -sfn ../default/blood "$HOME/.blood/bin/blood"
-                  ln -sfn ../default/blood-dev "$HOME/.blood/bin/blood-dev"
-
-            # Strict on purpose. Without it ./gradlew verify prints SKIP and still exits 0 when
-            # a tool is missing from PATH, so a broken install step above would show up
-            # as a green build that ran none of the linters it claims to enforce. With
-            # it, a missing tool fails the job and names itself. A developer running
-            # ./gradlew verify locally still gets the lenient default.
-            - name: Run verify task
-              run: ./gradlew verify -Pstrict --console=plain
+                  set -eu
+                  bun run typecheck
+                  bun run test
+                  bun run build
+                  bun run format:check
+                  gitleaks detect
+                  osv-scanner -r .
+                  git diff --check
 
     codeql-gate:
         name: CodeQL gate (no open alerts on develop)

@@ -11,4 +11,4 @@ covers workflow, git, and monorepo rules.
   Do not copy them elsewhere.
 - Until the UI sends a `user-api` JWT, the API falls back to a legacy local user
   id so the existing screen keeps working. Do not remove that path.
-- Work on both halves together: `./gradlew deploy -Pargs="apps/fitness" -Papps=apps/fitness`, `./gradlew buildAll -Papps=apps/fitness`.
+- Work on both halves together: `node scripts/build.mjs`, `npm run build`, `npm run deploy`.
