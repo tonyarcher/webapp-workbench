@@ -94,6 +94,7 @@ function checkGateway() {
     const rendered = existsSync(confPath) ? readFileSync(confPath, 'utf8') : '';
     // The per-app locations, asset-origin server block, and schema-docs
     // location are rendered by the gateway task and depend on
+    // (schema-docs generation now runs via tbls in generateSchemaDocs)
     // S3/ASSETS_HOST/TLS. Never overwrite a working config with an empty
     // rendering; stop with a clear error when it is missing.
     if (!rendered.includes('location ^~ /') || !rendered.includes('/assets/')) {
@@ -262,11 +263,48 @@ function publishAssets(engineIsRemote) {
     }
 }
 
+function postgresDsn(db) {
+    return (
+        'postgres://' +
+        (env.POSTGRES_USER || 'rss') +
+        ':' +
+        (env.POSTGRES_PASSWORD || 'rss') +
+        '@' +
+        (env.POSTGRES_HOST || '127.0.0.1') +
+        ':' +
+        (env.POSTGRES_HOST_PORT || '15432') +
+        '/' +
+        db +
+        '?sslmode=disable'
+    );
+}
+
+function generateSchemaDocs() {
+    if (env.SCHEMA_DOCS_AUTO === '0') return;
+    if (!hasTool('tbls')) return;
+    const databases = (env.SCHEMA_DOCS_DATABASES || 'times_up,stock,calendar,radio,silo,fitness,users,forgejo')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    const outDir = join(root, 'deploy', 'schema-docs-out');
+    mkdirSync(outDir, { recursive: true });
+    for (const db of databases) {
+        const result = spawnSync(
+            'tbls',
+            ['doc', '--dsn', postgresDsn(db), '--format', 'html', '--output', join(outDir, db)],
+            { cwd: root, stdio: 'inherit', env },
+        );
+        if (result.error) throw new Error('tbls: ' + result.error.message);
+        if (result.status !== 0) process.exit(result.status ?? 1);
+    }
+}
+
 if (import.meta.main) {
     const engineIsRemote = process.platform === 'win32' && !env.DOCKER_HOST && !dockerAvailable();
     const composeAction = down ? 'down' : status ? 'ps' : 'up -d --build';
     if (!down && !status) {
         checkGateway();
+        generateSchemaDocs();
     }
     if (engineIsRemote) {
         if (!down && !status) {
