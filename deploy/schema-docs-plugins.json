@@ -1,0 +1,10 @@
+{
+    "forgejo": {
+        "dsn": "postgres",
+        "dbName": "forgejo"
+    },
+    "lemmy": {
+        "dsn": "postgres",
+        "dbName": "lemmy"
+    }
+}
