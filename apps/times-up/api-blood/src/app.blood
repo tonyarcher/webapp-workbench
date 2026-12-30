@@ -73,8 +73,7 @@ fn add_core_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Put, "/view-settings", R_VIEW_SETTINGS_PUT)?
 }
 
-fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
-    add_core_routes(mut b)?
+fn add_library_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Get, "/library/folders", R_LIBRARY_FOLDERS_GET)?
     b.add(.Get, "/library/feeds", R_LIBRARY_FEEDS_GET)?
     b.add(.Get, "/library/counts", R_LIBRARY_COUNTS_GET)?
@@ -99,6 +98,11 @@ fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Get, "/editions", R_EDITIONS_LIST)?
     b.add(.Get, "/editions/latest", R_EDITIONS_LATEST)?
     b.add(.Post, "/editions/build", R_EDITIONS_BUILD)?
+}
+
+fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+    add_core_routes(mut b)?
+    add_library_routes(mut b)?
     b.add(.Post, "/boards", R_BOARDS_POST)?
     b.add(.Post, "/feeds", R_FEEDS_POST)?
     b.add(.Get, "/alerts", R_ALERTS_GET)?
