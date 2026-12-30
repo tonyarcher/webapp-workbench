@@ -1,0 +1,33 @@
+namespace times_up_api_blood
+
+fn bundles_has_id(catalog: str, id: str) -> bool {
+    let needle = "\"id\":\""
+    needle.push(id)
+    needle.push("\"")
+    catalog.contains(needle)
+}
+
+test "bundle catalog lists all known bundle ids" {
+    let catalog = bundle_catalog_json()
+    assert bundles_has_id(catalog, "tech-essentials")
+    assert bundles_has_id(catalog, "world-news")
+    assert bundles_has_id(catalog, "science")
+    assert bundles_has_id(catalog, "developer")
+}
+
+test "bundle_json_by_id returns known bundles and none for unknown" {
+    let tech = bundle_json_by_id("tech-essentials")
+    let world = bundle_json_by_id("world-news")
+    let science = bundle_json_by_id("science")
+    let dev = bundle_json_by_id("developer")
+    let missing = bundle_json_by_id("nope")
+    assert tech is .Some(_)
+    assert world is .Some(_)
+    assert science is .Some(_)
+    assert dev is .Some(_)
+    assert missing is .None
+    match tech { .Some(v) => assert v.contains("\"id\":\"tech-essentials\""), .None => assert false }
+    match world { .Some(v) => assert v.contains("\"id\":\"world-news\""), .None => assert false }
+    match science { .Some(v) => assert v.contains("\"id\":\"science\""), .None => assert false }
+    match dev { .Some(v) => assert v.contains("\"id\":\"developer\""), .None => assert false }
+}
