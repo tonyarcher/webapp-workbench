@@ -8,7 +8,7 @@
         "build": "tsc --noEmit && vite build && bun scripts/util/stamp-sw.mjs",
         "test": "bun run test:unit && bun run test:dom",
         "test:unit": "bun scripts/smoke.ts && bun scripts/db-smoke.ts && bun scripts/query-smoke.ts",
-        "test:dom": "wtr --coverage",
+        "test:dom": "wtr --port 8003 --coverage",
         "verify": "bun run build && bun run test",
         "test:e2e": "playwright test"
     },

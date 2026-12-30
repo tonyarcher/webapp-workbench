@@ -9,7 +9,7 @@
         "preview": "vite preview",
         "test:unit": "bun scripts/write-version-history.mjs && bun scripts/smoke.ts && bun scripts/api/smoke-bundles.ts && bun scripts/db/db-smoke.ts",
         "test": "bun run test:unit && bun run test:browser",
-        "test:browser": "wtr",
+        "test:browser": "wtr --port 8004",
         "typecheck": "bun scripts/write-version-history.mjs && tsc --noEmit -p tsconfig.test.json",
         "test:e2e": "playwright test"
     },

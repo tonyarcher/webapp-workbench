@@ -21,7 +21,7 @@
         "typecheck": "tsc --noEmit",
         "test": "bun run test:unit && bun run test:dom",
         "test:unit": "bun scripts/smoke.ts",
-        "test:dom": "wtr --coverage",
+        "test:dom": "wtr --port 8005 --coverage",
         "prepare": "bun run build"
     },
     "devDependencies": {
