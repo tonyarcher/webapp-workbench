@@ -279,6 +279,13 @@ function postgresDsn(db) {
     );
 }
 
+// Each plugin is a database (or service) that the stack owns but that has no
+// Blood migration directory. Add a plugin here to include it in schema docs
+// without touching the discovery logic.
+const SCHEMA_DOC_PLUGINS = {
+    forgejo: { dsn: 'postgres', dbName: 'forgejo' },
+};
+
 function discoverSchemaDatabases() {
     // Fall back to the explicit env override first.
     const override = (env.SCHEMA_DOCS_DATABASES || '').trim();
@@ -307,8 +314,9 @@ function discoverSchemaDatabases() {
         }
     }
     walk(join(root, 'apps'));
-    // forgejo is a Docker-only database with no Blood migration.
-    dbs.add('forgejo');
+    for (const plugin of Object.keys(SCHEMA_DOC_PLUGINS)) {
+        dbs.add(plugin);
+    }
     return [...dbs];
 }
 
