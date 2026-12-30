@@ -282,8 +282,12 @@ function postgresDsn(db) {
 // Each plugin is a database (or service) that the stack owns but that has no
 // Blood migration directory. Add a plugin here to include it in schema docs
 // without touching the discovery logic.
+// Each plugin is a database (or service) that the stack owns but that has no
+// Blood migration directory. Add a plugin here to include it in schema docs
+// without touching the discovery logic.
 const SCHEMA_DOC_PLUGINS = {
-    forgejo: { dsn: 'postgres', dbName: 'forgejo' },
+    forgejo: { dsn: 'postgres', dbName: 'forgejo', label: 'Forgejo git/wiki' },
+    lemmy: { dsn: 'postgres', dbName: 'lemmy', label: 'Lemmy' },
 };
 
 function discoverSchemaDatabases() {
