@@ -519,3 +519,67 @@ fn handle_interests_sources(user_id: str) -> http.Response needs { sql.Db } fail
     out.push("]}")
     blood_api_lib.json.json_response(200u16, out)
 }
+
+
+fn strip_html_tags(raw: str) -> str {
+    let b: [u8] = raw
+    let buf = std.bytes.Bytes.new()
+    let in_tag = false
+    for i in 0..b.len() {
+        if b[i] == 60u8 { in_tag = true; continue }
+        if b[i] == 62u8 { in_tag = false; continue }
+        if !in_tag { buf.push_byte(b[i]) }
+    }
+    std.bytes.to_str(buf.view_of()) ?? ""
+}
+
+fn unescape_html(raw: str) -> str {
+    raw.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'")
+}
+
+fn split_sentences(text: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    let b: [u8] = text
+    let start = 0u64
+    let i = 0u64
+    while i < b.len() {
+        if b[i] == 46u8 || b[i] == 33u8 || b[i] == 63u8 {
+            if i + 1u64 < b.len() && (b[i + 1u64] == 32u8 || b[i + 1u64] == 10u8 || b[i + 1u64] == 13u8) {
+                let sentence = text[start..(i + 1u64)].trim().clone()
+                if !sentence.is_empty() { out.push(sentence) }
+                start = i + 1u64
+            }
+        }
+        i = i + 1u64
+    }
+    if start < b.len() {
+        let sentence = text[start..b.len()].trim().clone()
+        if !sentence.is_empty() { out.push(sentence) }
+    }
+    out
+}
+
+fn handle_ai_summarize(req: http.Request) -> http.Response {
+    let body = body_string(req)
+    let title = blood_api_lib.json.json_string_field(body, "title")
+    let text = blood_api_lib.json.json_string_field(body, "text")
+    let length = blood_api_lib.json.json_string_field(body, "length")
+    let cap = if length == "brief" { 2i64 } else if length == "deep" { 6i64 } else { 4i64 }
+    let plain = unescape_html(strip_html_tags(text))
+    let sentences = split_sentences(plain)
+    let out = ""
+    let count = 0i64
+    for i in 0..sentences.len() {
+        if count >= cap { break }
+        if sentences[i].len() >= 20u64 {
+            if !out.is_empty() { out.push(" ") }
+            out.push(sentences[i])
+            count = count + 1i64
+        }
+    }
+    if out.is_empty() && sentences.len() > 0u64 {
+        out = sentences[0].clone()
+    }
+    let escaped = blood_api_lib.json.json_escape(out)
+    let out = "{\"summary\":\""; out.push(escaped); out.push("\"}"); blood_api_lib.json.json_response(200u16, out)
+}
