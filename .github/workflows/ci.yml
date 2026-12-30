@@ -260,15 +260,12 @@ jobs:
                   Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser -AllowClobber
 
             - name: Run verify
+              run: node scripts/verify.mjs --strict
+            - name: Run tests and build
               run: |
                   set -eu
-                  bun run typecheck
                   bun run test
                   bun run build
-                  bun run format:check
-                  gitleaks detect
-                  osv-scanner -r .
-                  git diff --check
 
     codeql-gate:
         name: CodeQL gate (no open alerts on develop)

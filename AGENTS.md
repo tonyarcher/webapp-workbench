@@ -76,7 +76,7 @@ Library `prepare` scripts build `dist/` on install. After changing a package, re
 | Build everything, one command | `npm run build:blood && npm run build`; Blood toolchain 0.0.26 on PATH                                                                                            |
 | Deploy compose stack          | `npm run deploy` (native Blood build + docker compose up --build)                                                                                                 |
 | Format everything             | `npm run format` (biome format --write). Check only: `npm run format:check`.                                                                                      |
-| Verify changed code           | `git push` runs the pre-push test/verify gate and CI runs full checks; do not duplicate them locally. Run `npm run verify` only to debug a failure or when asked. |
+| Verify changed code           | `npm run verify` (`--changed`, `--fix`, `--strict`, `--module=<path,...>`); `git push` runs the pre-push gate and CI runs full checks.                            |
 
 Per-app commands run inside the app directory (e.g. `cd apps/baseball && npm test`).
 
@@ -394,7 +394,7 @@ fetchers cannot send custom headers.
 - Work GitHub issues in two passes. Pass 1: code the issue. Pass 2: verify the coded change in the browser (Chrome DevTools MCP against the deployed app) and code the fixes that verification finds before marking the issue completed. Record the URL and observed state on the issue.
 - Workspace `npm test` then `npm run build` must pass before finishing.
 - Unit tests cover pure logic (services, parsers, reducers, domain math). No sleeps, no real network, no CPU-spin waits, and no blocking disk waits in unit tests; use fakes.
-- `npm run verify` passes before finishing (`format:check`, `git diff --check`); CI's `blood` job runs `blood check`, `blood lint`, `blood test`, and native/WASI builds.
+- `npm run verify` passes before finishing (Biome, Blood check/lint/test, typecheck, security scans, `git diff --check`); `--changed` scopes to changed files, `--fix` applies formatting, `--strict` requires every tool, `--module=<path,...>` scopes to paths.
 - Coverage floor is **80% lines/branches/functions/statements** on every measured
   workspace, configured in that workspace's Vite or vitest config and
   `apps/baseball/web-test-runner.config.js`. JS `npm test` runs unit

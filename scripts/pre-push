@@ -3,11 +3,6 @@
 # Install: cp scripts/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
 set -eu
 cd "$(git rev-parse --show-toplevel)"
-git diff --check
-if command -v blood >/dev/null 2>&1; then
-    (cd apps && blood check && blood lint && blood test)
-fi
-bun run typecheck
+node scripts/verify.mjs --changed
 bun run test
 bun run build
-bun run format:check

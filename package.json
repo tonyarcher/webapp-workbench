@@ -24,7 +24,7 @@
         "build:blood": "node scripts/deploy.mjs --build-blood",
         "build:wasm": "node scripts/deploy.mjs --build-blood --wasm",
         "build:wasi": "node scripts/deploy.mjs --build-blood --wasi",
-        "verify": "npm run format:check && git diff --check && node -e \"const s=require('node:child_process');if(s.spawnSync('blood',['--version'],{stdio:'ignore'}).status!==0)process.exit(0);for(const v of ['check','lint','test']){const r=s.spawnSync('blood',[v],{cwd:'apps',stdio:'inherit'});if(r.status)process.exit(r.status)}\"",
+        "verify": "node scripts/verify.mjs",
         "dev:baseball": "bun run --cwd apps/baseball dev",
         "dev:times-up": "bun run --cwd apps/times-up/app dev",
         "dev:sloan": "bun run --cwd apps/sloan dev",
@@ -45,7 +45,9 @@
         "dev:user-api": "bun run --cwd apps/user/api dev",
         "deploy": "node scripts/deploy.mjs",
         "test:scripts": "git diff --check && node -e \"const s=require('node:child_process');if(s.spawnSync('blood',['--version'],{stdio:'ignore'}).status!==0)process.exit(0);for(const v of ['check','lint','test']){const r=s.spawnSync('blood',[v],{cwd:'apps',stdio:'inherit'});if(r.status)process.exit(r.status)}\"",
-        "test:scripts:changed": "git diff --check && node -e \"const s=require('node:child_process');if(s.spawnSync('blood',['--version'],{stdio:'ignore'}).status!==0)process.exit(0);for(const v of ['check','lint','test']){const r=s.spawnSync('blood',[v],{cwd:'apps',stdio:'inherit'});if(r.status)process.exit(r.status)}\""
+        "test:scripts:changed": "git diff --check && node -e \"const s=require('node:child_process');if(s.spawnSync('blood',['--version'],{stdio:'ignore'}).status!==0)process.exit(0);for(const v of ['check','lint','test']){const r=s.spawnSync('blood',[v],{cwd:'apps',stdio:'inherit'});if(r.status)process.exit(r.status)}\"",
+        "verify:changed": "node scripts/verify.mjs --changed",
+        "verify:fix": "node scripts/verify.mjs --fix"
     },
     "engines": {
         "node": ">=24",
