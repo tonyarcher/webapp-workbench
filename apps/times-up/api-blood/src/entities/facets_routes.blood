@@ -1,0 +1,13 @@
+namespace times_up_api_blood
+
+pub fn handle_facets_get(user_id: str, query: str) -> http.Response needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let text = match blood_api_lib.request.query_param_opt(query, "q") {
+        .Some(v) => blood_api_lib.request.percent_decode(v),
+        .None => "",
+    }
+    let terms = facet_base_terms(text)
+    let rows = query_facet_articles(user_id)?
+    let now_ms = blood_api_lib.time.now_ms()
+    let (scanned, truncated, dimensions) = build_facet_dimensions(rows, terms, now_ms)
+    blood_api_lib.json.json_response(200u16, facets_response_json(scanned, truncated, dimensions))
+}

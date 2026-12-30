@@ -1,0 +1,270 @@
+namespace times_up_api_blood
+
+// Faceted exploration (#110, L3). Counts are computed over the base-text scan
+// of the reader's corpus; facet operators are stripped from the text query so
+// counts describe the expandable base set. One active value per dimension.
+
+
+pub const FACET_SCAN_CAP: i64 = 5000i64
+pub const FACET_OPERATORS: Vec<str> = ["feed","folder","author","topic","is","has","len","after","before","sort","scope"]
+pub const FACET_OPERATOR_COUNT: u64 = 11u64
+pub const FACET_TOP_VALUES: u64 = 12u64
+pub const FACET_DATE_DIMS: Vec<str> = ["today","week","month","older"]
+pub const FACET_LENGTH_DIMS: Vec<str> = ["short","medium","long"]
+
+pub struct FacetValue {
+    pub value: str
+    pub label: str
+    pub count: u64
+}
+
+pub struct FacetDimension {
+    pub key: str
+    pub label: str
+    pub values: Vec<FacetValue>
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct FacetArticleRow {
+    pub id: str
+    pub feed_id: str
+    pub feed_title: str
+    pub folder_title: str
+    pub author: Option<str>
+    pub title: str
+    pub summary: Option<str>
+    pub excerpt: Option<str>
+    pub published_ms: i64
+    pub read: bool
+    pub starred: bool
+    pub popularity: f64
+    pub image: Option<str>
+}
+
+// Strip operator:value pairs before collecting base text terms. Quoted
+// operator values may contain spaces (e.g. author:"Jane Doe"); consume up to
+// the closing quote so their words never leak into the text scan.
+pub fn facet_base_terms(query: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    let lowered = std.text.lower(query)
+    let text = lowered.clone()
+    let bytes: [u8] = text
+    loop (pos: u64 = 0u64) {
+        if pos >= bytes.len() { break out }
+        let wstart = loop (p: u64 = pos) {
+            if p >= bytes.len() || !is_space(bytes[p]) { break p }
+            continue(p + 1u64)
+        }
+        if wstart >= bytes.len() { break out }
+        let wend = loop (p: u64 = wstart) {
+            if p >= bytes.len() || is_space(bytes[p]) { break p }
+            continue(p + 1u64)
+        }
+        let token = text[wstart..wend].clone()
+        let colon = try { token.find(":")? } catch { std.NotFound { .. } => token.len() }
+        if colon < token.len() && facet_operator_word(token[0u64..colon].clone()) {
+            let quote_byte = if colon + 1u64 < token.len() { token.byte(colon + 1u64) } else { 0u8 }
+            let is_quoted = quote_byte == 34u8 || quote_byte == 39u8
+            let next_pos = if is_quoted {
+                let closed = try { token.find_from(std.bytes.to_str([quote_byte]) ?? "", colon + 2u64)? } catch { std.NotFound { .. } => 0u64 }
+                if closed > 0u64 { wend } else { skip_until_quote(text, wend, quote_byte) }
+            } else { wend }
+            continue(next_pos)
+        }
+        out.push(token)
+        continue(wend)
+    }
+}
+
+fn skip_until_quote(text: str, start: u64, quote: u8) -> u64 {
+    let bytes: [u8] = text
+    loop (pos: u64 = start) {
+        if pos >= bytes.len() { break pos }
+        if bytes[pos] == quote { break pos + 1u64 }
+        continue(pos + 1u64)
+    }
+}
+
+fn is_space(byte: u8) -> bool {
+    byte == 32u8 || byte == 9u8 || byte == 10u8 || byte == 13u8
+}
+
+fn facet_operator_word(word: str) -> bool {
+    let found = for i in 0..FACET_OPERATOR_COUNT {
+        if FACET_OPERATORS[i] == word { break true }
+    } else { false }
+    found
+}
+
+pub fn facet_date_bucket(published_ms: i64, now_ms: i64) -> str {
+    let day_ms = 86400000i64
+    let today = (now_ms / day_ms) * day_ms
+    if published_ms >= today { "today" }
+    else if published_ms >= today - 6i64 * day_ms { "week" }
+    else if published_ms >= today - 29i64 * day_ms { "month" }
+    else { "older" }
+}
+
+pub fn facet_length_bucket(excerpt: Option<str>, summary: Option<str>) -> str {
+    let chars = match excerpt {
+        .Some(v) => v.len(),
+        .None => match summary { .Some(v) => v.len(), .None => 0u64 },
+    }
+    if chars < 400u64 { "short" }
+    else if chars < 1600u64 { "medium" }
+    else { "long" }
+}
+
+fn index_of_value(values: Vec<FacetValue>, value: str) -> i64 {
+    let found = -1i64
+    for i in 0..values.len() {
+        if values[i].value == value { let at = i.to_i64(); found = at; break }
+    }
+    found
+}
+
+fn add_value(mut values: Vec<FacetValue>, value: str, label: str) {
+    add_count(mut values, value, label, 1u64)
+}
+
+fn add_count(mut values: Vec<FacetValue>, value: str, label: str, amount: u64) {
+    let at = index_of_value(values, value.clone())
+    if at >= 0i64 { values[at.to_u64()].count = values[at.to_u64()].count + amount }
+    else { values.push(FacetValue { value: value.clone(), label: label.clone(), count: amount }) }
+}
+
+fn top_values(values: Vec<FacetValue>) -> Vec<FacetValue> {
+    let out: Vec<FacetValue> = Vec.new()
+    let src = values.clone()
+    loop (picked: u64 = 0u64) {
+        if picked >= FACET_TOP_VALUES || picked >= src.len() { break out }
+        let best = loop (j: u64 = picked + 1u64, best: u64 = picked) {
+            if j >= src.len() { break best }
+            let next = if src[j].count > src[best].count { j } else { best }
+            continue(j + 1u64, next)
+        }
+        out.push(src[best].clone())
+        let first = src[picked].clone()
+        src[picked] = src[best].clone()
+        src[best] = first
+        continue(picked + 1u64)
+    }
+}
+
+fn dimension_json(dim: FacetDimension) -> str {
+    let key = blood_api_lib.json.json_escape(dim.key)
+    let label = blood_api_lib.json.json_escape(dim.label)
+    let out = "{\"key\":\"${key}\",\"label\":\"${label}\",\"values\":["
+    let first = true
+    for i in 0..dim.values.len() {
+        let v = dim.values[i]
+        let value = blood_api_lib.json.json_escape(v.value)
+        let vlabel = blood_api_lib.json.json_escape(v.label)
+        let comma = if first { "" } else { "," }
+        first = false
+        out.push("${comma}{\"value\":\"${value}\",\"label\":\"${vlabel}\",\"count\":${std.text.show(v.count)}}")
+    }
+    out.push("]}")
+    out
+}
+
+pub fn facets_response_json(total_scanned: u64, truncated: bool, dimensions: Vec<FacetDimension>) -> str {
+    let trunc = if truncated { "true" } else { "false" }
+    let out = "{\"totalScanned\":${std.text.show(total_scanned)},\"truncated\":${trunc},\"dimensions\":["
+    let first = true
+    for i in 0..dimensions.len() {
+        let comma = if first { "" } else { "," }
+        first = false
+        out.push(comma)
+        out.push(dimension_json(dimensions[i].clone()))
+    }
+    out.push("]}")
+    out
+}
+
+fn topic_words(title: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    let lowered = std.text.lower(title)
+    let bytes: [u8] = lowered
+    loop (cursor: u64 = 0u64, pos: u64 = 0u64) {
+        if pos > bytes.len() { break out }
+        let sep = pos == bytes.len() || !((bytes[pos] >= 97u8 && bytes[pos] <= 122u8) || (bytes[pos] >= 48u8 && bytes[pos] <= 57u8))
+        if sep && pos > cursor && pos - cursor >= 5u64 {
+            let word = lowered[cursor..pos].clone()
+            if !facet_operator_word(word) && !is_facet_stop(word) { out.push(word) }
+        }
+        let next = if sep { pos + 1u64 } else { cursor }
+        continue(next, pos + 1u64)
+    }
+}
+
+fn is_facet_stop(word: str) -> bool {
+    let stops = ["about","after","again","because","before","being","between","could","every","first","from","great","having","into","just","later","might","more","most","much","news","only","other","over","really","right","said","same","should","since","still","such","their","them","then","there","these","they","thing","think","those","through","today","under","very","what","when","where","which","while","would","year","years","your"]
+    let found = for i in 0..stops.len() {
+        if stops[i] == word { break true }
+    } else { false }
+    found
+}
+
+fn base_matches(row: FacetArticleRow, terms: Vec<str>) -> bool {
+    if terms.len() == 0u64 { return true }
+    let hay = std.text.lower(row.title)
+    let summary = match row.summary { .Some(v) => std.text.lower(v), .None => "" }
+    let author = match row.author { .Some(v) => std.text.lower(v), .None => "" }
+    for i in 0..terms.len() {
+        let term = std.text.lower(terms[i])
+        if !hay.contains(term) && !summary.contains(term) && !author.contains(term) { return false }
+    }
+    true
+}
+
+pub fn build_facet_dimensions(rows: Vec<FacetArticleRow>, terms: Vec<str>, now_ms: i64) -> (u64, bool, Vec<FacetDimension>) {
+    let feed: Vec<FacetValue> = Vec.new()
+    let folder: Vec<FacetValue> = Vec.new()
+    let author: Vec<FacetValue> = Vec.new()
+    let topic: Vec<FacetValue> = Vec.new()
+    let date: Vec<FacetValue> = Vec.new()
+    let state: Vec<FacetValue> = Vec.new()
+    let media: Vec<FacetValue> = Vec.new()
+    let signal: Vec<FacetValue> = Vec.new()
+    let length: Vec<FacetValue> = Vec.new()
+    for i in 0..FACET_DATE_DIMS.len() { add_count(mut date, FACET_DATE_DIMS[i], FACET_DATE_DIMS[i], 0u64) }
+    add_count(mut state, "unread", "Unread", 0u64)
+    add_count(mut state, "read", "Read", 0u64)
+    add_count(mut state, "starred", "Starred", 0u64)
+    add_count(mut media, "image", "Has image", 0u64)
+    add_count(mut signal, "popular", "Popular", 0u64)
+    for i in 0..FACET_LENGTH_DIMS.len() { add_count(mut length, FACET_LENGTH_DIMS[i], FACET_LENGTH_DIMS[i], 0u64) }
+    let scanned = 0u64
+    for i in 0..rows.len() {
+        let row = rows[i]
+        if !base_matches(row.clone(), terms) { continue }
+        scanned = scanned + 1u64
+        if !row.feed_title.is_empty() { add_value(mut feed, row.feed_id.clone(), row.feed_title.clone()) }
+        if !row.folder_title.is_empty() { add_value(mut folder, row.folder_title.clone(), row.folder_title.clone()) }
+        match row.author {
+            .Some(v) => add_value(mut author, v.clone(), v),
+            .None => (),
+        }
+        let words = topic_words(row.title.clone())
+        for w in 0..words.len() { add_value(mut topic, words[w].clone(), words[w].clone()) }
+        add_value(mut date, facet_date_bucket(row.published_ms, now_ms), facet_date_bucket(row.published_ms, now_ms))
+        if row.read { add_value(mut state, "read", "Read") } else { add_value(mut state, "unread", "Unread") }
+        if row.starred { add_value(mut state, "starred", "Starred") }
+        if row.image.is_some() { add_value(mut media, "image", "Has image") }
+        if row.popularity >= 4.0 { add_value(mut signal, "popular", "Popular") }
+        let len = facet_length_bucket(row.excerpt.clone(), row.summary.clone())
+        add_value(mut length, len.clone(), len)
+    }
+    let dimensions: Vec<FacetDimension> = Vec.new()
+    dimensions.push(FacetDimension { key: "feed", label: "Feed", values: top_values(feed) })
+    dimensions.push(FacetDimension { key: "folder", label: "Folder", values: top_values(folder) })
+    dimensions.push(FacetDimension { key: "author", label: "Author", values: top_values(author) })
+    dimensions.push(FacetDimension { key: "topic", label: "Topic", values: top_values(topic) })
+    dimensions.push(FacetDimension { key: "date", label: "Date", values: date })
+    dimensions.push(FacetDimension { key: "state", label: "State", values: state })
+    dimensions.push(FacetDimension { key: "media", label: "Media", values: media })
+    dimensions.push(FacetDimension { key: "signal", label: "Signal", values: signal })
+    dimensions.push(FacetDimension { key: "length", label: "Length", values: length })
+    (scanned, rows.len().to_i64() >= FACET_SCAN_CAP, dimensions)
+}

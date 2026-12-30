@@ -72,7 +72,14 @@ fn handle_interest_mutation(user_id: str, path: str, method: http.Method, req: h
     }
     .None
 }
-fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
+fn query_string_of(req: view http.Request) -> str {
+    let target_off = req.head.target.off.to_u64()
+    let target_end = target_off + req.head.target.len.to_u64()
+    let path_end = target_off + req.head.path_len.to_u64()
+    if target_end > path_end { std.bytes.to_str(req.rx.view_of()[path_end..target_end]) ?? "" } else { "" }
+}
+
+fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db, std.sys.Clock } fails { sql.Error } {
     if path == "/folders/reorder" {
         if method == .Post { return .Some(handle_folders_reorder(user_id, req)?) }
         if method == .Options { return .Some(http.Response.status(204u16)) }
@@ -138,7 +145,7 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
-    if path.starts_with("/articles/") && !path.ends_with("/highlights") && !path.contains("/highlights/") && !path.ends_with("/excerpt") && path != "/articles/stats" && path != "/articles/state" && path != "/articles/read-before" && path != "/articles/read-all" && path != "/articles/home" {
+    if path.starts_with("/articles/") && !path.ends_with("/highlights") && !path.contains("/highlights/") && !path.ends_with("/excerpt") && path != "/articles/stats" && path != "/articles/state" && path != "/articles/read-before" && path != "/articles/read-all" && path != "/articles/home" && path != "/articles/facets" {
         let id = path[10u64..path.len()].clone()
         if id.is_empty() || id.contains("/") { return .None }
         if method == .Get { return .Some(handle_article_get(user_id, id)?) }
@@ -208,7 +215,8 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
     }
     let ent = handle_entity_mutation(user_id, path, method)?
     if ent is .Some(_) { return ent }
-    let stub = handle_missing_stubs(user_id, path, method)?
+    let query = query_string_of(req)
+    let stub = handle_missing_stubs(user_id, path, method, query)?
     if stub is .Some(_) { return stub }
     handle_highlights_mutation(user_id, path, method, req)?
 }

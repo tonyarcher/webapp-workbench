@@ -1,0 +1,120 @@
+namespace times_up_api_blood
+
+fn facet_row(title: str, feed: str, feed_title: str, published_ms: i64) -> FacetArticleRow {
+    FacetArticleRow {
+        id: "a1", feed_id: feed.clone(), feed_title: feed_title.clone(), folder_title: "News",
+        author: .Some("reuters"), title: title.clone(), summary: .None, excerpt: .Some("short excerpt"),
+        published_ms: published_ms, read: false, starred: false, popularity: 1.0, image: .None,
+    }
+}
+
+test "facet_base_terms strips operators and keeps plain text" {
+    let terms = facet_base_terms("batteries feed:\"Phys.org\" after:2026-12-20 is:unread")
+    assert terms.len() == 1u64
+    assert terms[0] == "batteries"
+}
+
+test "facet_base_terms returns empty for only operators" {
+    let terms = facet_base_terms("feed:\"Phys.org\" has:image topic:climate")
+    assert terms.is_empty()
+}
+
+test "facet_date_bucket partitions by age" {
+    let now = 1700000000000i64
+    assert facet_date_bucket(now, now) == "today"
+    assert facet_date_bucket(now - 3i64 * 86400000i64, now) == "week"
+    assert facet_date_bucket(now - 15i64 * 86400000i64, now) == "month"
+    assert facet_date_bucket(now - 90i64 * 86400000i64, now) == "older"
+}
+
+test "facet_length_bucket uses excerpt length" {
+    assert facet_length_bucket(.Some("short"), .None) == "short"
+    assert facet_length_bucket(.Some("x".repeat(600u64)), .None) == "medium"
+    assert facet_length_bucket(.Some("x".repeat(2000u64)), .None) == "long"
+}
+
+test "build_facet_dimensions counts all nine dimensions" {
+    let now = 1700000000000i64
+    let rows: Vec<FacetArticleRow> = [
+        facet_row("Battery breakthrough", "f1", "Phys.org", now),
+        facet_row("Battery recycling", "f1", "Phys.org", now - 10i64 * 86400000i64),
+        facet_row("Solar power gains", "f2", "Reuters", now - 90i64 * 86400000i64),
+    ]
+    let (scanned, truncated, dims) = build_facet_dimensions(rows, ["battery"], now)
+    assert scanned == 2u64
+    assert !truncated
+    assert dims.len() == 9u64
+    assert dims[0].key == "feed"
+    assert dims[0].values.len() == 1u64
+    assert dims[0].values[0].count == 2u64
+    assert dims[4].key == "date"
+    assert dims[7].key == "signal"
+}
+
+test "facets_response_json emits the expected envelope" {
+    let values: Vec<FacetValue> = [FacetValue { value: "f1", label: "Phys.org", count: 2u64 }]
+    let dims: Vec<FacetDimension> = [FacetDimension { key: "feed", label: "Feed", values: values }]
+    let json = facets_response_json(2u64, false, dims)
+    assert json.starts_with("{\"totalScanned\":2,\"truncated\":false,\"dimensions\":[{\"key\":\"feed\"")
+    assert json.ends_with("]}")
+}
+
+test "top_values returns distinct highest-count values" {
+    let values: Vec<FacetValue> = [
+        FacetValue { value: "low", label: "Low", count: 1u64 },
+        FacetValue { value: "top", label: "Top", count: 5u64 },
+        FacetValue { value: "mid", label: "Mid", count: 4u64 },
+    ]
+    let ranked = top_values(values)
+    assert ranked.len() == 3u64
+    assert ranked[0].value == "top"
+    assert ranked[1].value == "mid"
+    assert ranked[2].value == "low"
+}
+
+test "seeded dimensions start at zero counts" {
+    let now = 1700000000000i64
+    let rows: Vec<FacetArticleRow> = []
+    let (scanned, truncated, dims) = build_facet_dimensions(rows, [], now)
+    assert scanned == 0u64
+    assert !truncated
+    let date = dims[4]
+    for i in 0..date.values.len() { assert date.values[i].count == 0u64 }
+    let state = dims[5]
+    for i in 0..state.values.len() { assert state.values[i].count == 0u64 }
+}
+
+test "base matching requires all terms in title summary or author" {
+    let row = facet_row("Solar power", "f1", "Phys.org", 1700000000000i64)
+    assert base_matches(row.clone(), ["solar"])
+    assert base_matches(row.clone(), ["solar", "power"])
+    let miss = base_matches(row, ["solar", "battery"])
+    assert !miss
+}
+
+test "quoted operator values are stripped without leaving value tokens" {
+    let terms = facet_base_terms("batteries feed:\"Phys.org\" after:2026-12-20 is:unread")
+    assert terms.len() == 1u64
+    assert terms[0] == "batteries"
+}
+
+test "quoted operator values with spaces do not leak text terms" {
+    let terms = facet_base_terms("author:\"Jane Doe\" batteries")
+    assert terms.len() == 1u64
+    assert terms[0] == "batteries"
+}
+
+test "bare operator words remain text terms" {
+    let terms = facet_base_terms("what is climate")
+    assert terms.len() == 3u64
+    assert terms[0] == "what"
+    assert terms[1] == "is"
+    assert terms[2] == "climate"
+}
+
+test "non-ASCII text terms are preserved" {
+    let terms = facet_base_terms("café batteries")
+    assert terms.len() == 2u64
+    assert terms[0] == "café"
+    assert terms[1] == "batteries"
+}

@@ -1,0 +1,27 @@
+namespace times_up_api_blood
+
+pub fn query_facet_articles(user_id: str) -> Vec<times_up_api_blood.FacetArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<times_up_api_blood.FacetArticleRow>(
+        "SELECT a.id, a.feed_id::text AS feed_id,
+                COALESCE(f.title, '') AS feed_title,
+                COALESCE(ff.folder_titles, '') AS folder_title,
+                a.author, a.title, a.summary, a.excerpt,
+                (EXTRACT(EPOCH FROM a.published_at) * 1000)::bigint AS published_ms,
+                COALESCE(s.read, false) AS read,
+                COALESCE(s.starred, false) AS starred,
+                a.popularity, a.image
+         FROM articles a
+         JOIN subscriptions sub ON sub.feed_id = a.feed_id AND sub.user_id = $1::uuid
+         LEFT JOIN feeds f ON f.id = a.feed_id
+         LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid
+         LEFT JOIN (
+             SELECT ff.feed_id, string_agg(DISTINCT fo.title, ', ' ORDER BY fo.title) AS folder_titles
+             FROM folder_feeds ff JOIN folders fo ON fo.id = ff.folder_id
+             WHERE fo.user_id = $1::uuid
+             GROUP BY ff.feed_id
+         ) ff ON ff.feed_id = a.feed_id
+         ORDER BY a.published_at DESC, a.id DESC
+         LIMIT $2",
+        [sql.text(user_id), sql.int(FACET_SCAN_CAP)],
+    )?
+}
