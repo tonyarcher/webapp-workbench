@@ -1,4 +1,4 @@
-# Blood native runtime. Built on the Linux host (gradle buildBlood); the image
+# Blood native runtime. Built on the Linux host (npm run build:blood); the image
 # carries only the stripped native binary, SQL migrations, and glibc + CA certs.
 FROM gcr.io/distroless/base-debian12:nonroot
 WORKDIR /app

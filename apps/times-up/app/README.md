@@ -48,8 +48,8 @@ Notes:
   and only runs about every 12 hours; because sign-in access tokens live
   15 minutes, closed-tab refresh usually happens on a push wake shortly after
   a session instead — the open tab's foreground sync loop stays authoritative.
-- If you change the icon design, update the glyph geometry in
-  `buildSrc/src/main/kotlin/TimesUpIcons.kt` and run `./gradlew makeTimesUpIcons`.
+- If you change the icon design, update the icon files in
+  `apps/times-up/app/public/` (`favicon.svg`, `icon-192.png`, `icon-512.png`).
 
 ## Features
 

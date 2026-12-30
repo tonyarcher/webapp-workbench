@@ -1,6 +1,6 @@
 /**
  * The gateway app catalog as the apps launcher reads it: the JSON rendered
- * from apps.json at /apps.json (see GatewaySupport.kt in buildSrc). Pure
+ * from apps.json at /apps.json. Pure
  * parsing and filtering, no DOM, so it is smoke-testable in Node.
  */
 

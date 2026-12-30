@@ -17,7 +17,7 @@ export default defineConfig({
     },
     base: './',
     // The gateway proxies this path in deploy (see S3_META_PROXY in
-    // buildSrc/src/main/kotlin/S3Support.kt); mirror it in dev so slide
+    // deploy/nginx/default.conf.template); mirror it in dev so slide
     // metadata renders locally. TikTok serves the watch page to a plain
     // request, only without CORS.
     server: {

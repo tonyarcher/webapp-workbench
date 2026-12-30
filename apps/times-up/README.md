@@ -80,4 +80,4 @@ Call `tools/list` for the live catalog (24 tools: library, articles, interests, 
 
 ## Run
 
-Use `./gradlew deploy -Pargs="apps/times-up" -Papps=apps/times-up` for both halves. Dev and test scripts live in each half's `package.json`; the API's canonical check is Gradle, not npm.
+Use `npm run build:blood && npm run build && npm run deploy` for both halves. Dev and test scripts live in each half's `package.json`; the API's canonical check is `blood check && blood test && blood lint`, not npm.

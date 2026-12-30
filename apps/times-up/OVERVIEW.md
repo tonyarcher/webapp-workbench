@@ -138,10 +138,10 @@ Jev is the only decision model. It classifies, scores, triages, and selects exis
 From the repository root:
 
 ```sh
-./gradlew buildAll -Papps=apps/times-up
-./gradlew deploy -Pargs="remote apps/times-up" -Papps=apps/times-up
-./gradlew verify -Pmodule=apps/times-up
-./gradlew checkAll -Papps=times-up-api
+npm run build:blood
+npm run build
+npm run deploy
+bun scripts/verify.mjs --module=apps/times-up
 ```
 
 Production probes:
