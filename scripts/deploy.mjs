@@ -201,8 +201,7 @@ function publishAssets(engineIsRemote) {
     }
     const awsArgs = endpoint ? ['--endpoint-url', endpoint] : [];
     const awsEnv = {
-        AWS_ACCESS_KEY_ID: env.S3_ACCESS_KEY || '',
-        AWS_SECRET_ACCESS_KEY: env.S3_SECRET_KEY || '',
+        ...env,
         AWS_DEFAULT_REGION: env.S3_REGION || 'us-east-1',
         AWS_MAX_ATTEMPTS: String(AWS_CLI_MAX_ATTEMPTS),
     };

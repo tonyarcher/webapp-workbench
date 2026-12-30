@@ -372,10 +372,17 @@ or a shared logging workspace until a second language needs the same code.
 
 ## Blood
 
-- APIs are Blood packages inside `apps/workspace.blood`. Run `blood check`,
-  `blood test`, and `blood lint` after edits.
-- Policy limits live in `blood-policy.json` (500 lines/file, 30 lines/function,
-  10 branches/function, 10 files/dir, 90% coverage floors).
+- APIs are Blood packages. Run `blood check`, `blood test`, and `blood lint`
+  after edits, and `tools/blood-policy` against `blood-policy.json` on every
+  verification run.
+- `blood-policy.json` is enforced by `tools/blood-policy`, not advisory:
+  500 lines/file, 30 lines/function, 10 branches/function, 10 files/dir,
+  90% coverage floors, no `let mut`, no interpolated SQL, no secret logging.
+  Split code before hitting a limit; never widen a limit to dodge a finding.
+- Organize Blood source by domain, not by mechanical layer. Name files after
+  the domain they own (`domain/boards.blood`, `db/articles.blood`); do not
+  create `handlers*`, `store_*`, or grab-bag files. Every folder shares the
+  package namespace, so moving a function needs no import change.
 - Native binaries are built by `scripts/build-blood.mjs`
   (`npm run build:blood`), deriving paths from `apps.json.nativeBinaries`.
 - WASI preview1 `.wasm` artifacts use `scripts/build-blood.mjs --wasm`

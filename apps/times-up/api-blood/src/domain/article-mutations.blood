@@ -1,0 +1,194 @@
+namespace times_up_api_blood
+
+fn handle_articles_state_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    if !blood_api_lib.request.has_json_key(body, "updates") { return blood_api_lib.json.err_status(400u16, "updates array is required") }
+    let arr = blood_api_lib.request.json_array_after_key(body, "updates")
+    let arr_text = match arr { .Some(v) => v, .None => return blood_api_lib.json.err_status(400u16, "updates array is required") }
+    let updates = blood_api_lib.json.json_objects(arr_text)
+    if updates.len() > 500 { return blood_api_lib.json.err_status(400u16, "too many updates") }
+    let updated = 0i64
+    for i in 0..updates.len() {
+        let obj = updates[i]
+        let id = blood_api_lib.json.json_string_field(obj, "id")
+        if id.is_empty() { continue }
+        let has_read = obj.contains("\"read\":true") || obj.contains("\"read\":false")
+        let has_starred = obj.contains("\"starred\":true") || obj.contains("\"starred\":false")
+        if !has_read && !has_starred { continue }
+        if !times_up_api_blood.store.article_is_owned(user_id, id)? { continue }
+        let read = if !has_read { Option.None<bool> } else { Option.Some(obj.contains("\"read\":true")) }
+        let starred = if !has_starred { Option.None<bool> } else { Option.Some(obj.contains("\"starred\":true")) }
+        times_up_api_blood.store.upsert_article_state(user_id, id, read, starred)?
+        updated = updated + 1i64
+    }
+    blood_api_lib.json.json_response(200u16, "{\"ok\":true,\"updated\":${updated}}")
+}
+
+
+
+fn handle_articles_read_all_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    if body == "__INVALID_UTF8__" { return blood_api_lib.json.err_status(400u16, "invalid body") }
+    if body.contains("\\") { return blood_api_lib.json.err_status(400u16, "invalid body") }
+    let trimmed = body.trim()
+    if trimmed.is_empty() || trimmed == "{}" {
+        times_up_api_blood.store.mark_read_all(user_id)?
+        return blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+    }
+    if body.contains("feedIds") { return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+    if body.contains("feedId") {
+        if !blood_api_lib.request.has_json_key(body, "feedId") { return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+        let feed_id = match blood_api_lib.request.json_string_after_key(body, "feedId") { .Some(v) => v, .None => return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+        if !blood_api_lib.jwt.is_uuid(feed_id) { return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+        if times_up_api_blood.store.is_subscribed(user_id, feed_id)? {
+            times_up_api_blood.store.mark_read_all_feed(user_id, feed_id)?
+        }
+        return blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+    }
+    if body.contains("feed") { return blood_api_lib.json.err_status(400u16, "invalid feed id") }
+    blood_api_lib.json.err_status(400u16, "invalid body")
+}
+
+fn handle_articles_home_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let body = body_string(req)
+    let unread_only = body.contains("\"unreadOnly\":true")
+    let rows = times_up_api_blood.store.home_candidates(user_id, unread_only, 200i64)?
+    let folders = times_up_api_blood.store.list_folders(user_id)?
+    let body_out = "{\"generatedAt\":${blood_api_lib.time.now_ms()},\"sections\":["
+    let first = true
+    for i in 0..folders.len() {
+        let folder = folders[i]
+        let picked: Vec<times_up_api_blood.store.ArticleRow> = Vec.new()
+        for j in 0..rows.len() {
+            if rows[j].folder_id == folder.id && picked.len() < 10u64 {
+                let a = times_up_api_blood.store.get_article_for_user(user_id, rows[j].article_id)?
+                match a { .Some(row) => picked.push(row), .None => () }
+            }
+        }
+        if picked.len() == 0u64 { continue }
+        let comma = if first { "" } else { "," }
+        first = false
+        let fid = blood_api_lib.json.json_escape(folder.id)
+        let title = blood_api_lib.json.json_escape(folder.title)
+        body_out = "${body_out}${comma}{\"folderId\":\"${fid}\",\"title\":\"${title}\",\"matched\":0,\"articles\":["
+        let first_a = true
+        for k in 0..picked.len() {
+            let comma_a = if first_a { "" } else { "," }
+            first_a = false
+            let item = article_json(picked[k].clone())
+            body_out = "${body_out}${comma_a}${item}"
+        }
+        body_out = "${body_out}]}"
+    }
+    body_out = "${body_out}]}"
+    blood_api_lib.json.json_response(200u16, body_out)
+}
+
+fn handle_feeds_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let body = body_string(req)
+    let url = blood_api_lib.json.json_string_field(body, "url").trim().clone()
+    if url.is_empty() { return blood_api_lib.json.err_status(400u16, "url is required") }
+    if !url.starts_with("http://") && !url.starts_with("https://") {
+        return blood_api_lib.json.err_status(400u16, "Invalid feed URL (must be http/https)")
+    }
+    let folder_ids: Vec<str> = Vec.new()
+    if blood_api_lib.request.has_json_key(body, "folderIds") {
+        let arr = blood_api_lib.request.json_array_after_key(body, "folderIds")
+        let raw = match arr { .Some(v) => v, .None => return blood_api_lib.json.err_status(400u16, "Unknown folder in folderIds") }
+        if !raw.trim().is_empty() {
+            let ids = blood_api_lib.json.json_strings(raw)
+            for i in 0..ids.len() {
+                if !blood_api_lib.jwt.is_uuid(ids[i]) { return blood_api_lib.json.err_status(400u16, "Unknown folder in folderIds") }
+            }
+            for i in 0..ids.len() { folder_ids.push(ids[i].clone()) }
+        }
+    }
+    let owned = times_up_api_blood.store.list_owned_folder_ids(user_id, folder_ids.clone())?
+    if owned.len() != folder_ids.len() { return blood_api_lib.json.err_status(400u16, "Unknown folder in folderIds") }
+    let parsed = try { std.url.parse_view(url)? } catch { std.Malformed { .. } => return blood_api_lib.json.err_status(400u16, "Invalid feed URL (must be http/https)") }
+    let title = parsed.host.to_owned()
+    if title.is_empty() { return blood_api_lib.json.err_status(400u16, "Invalid feed URL (must be http/https)") }
+    let existing = times_up_api_blood.store.find_feed_by_xml_url(url)?
+    let feed_id = match existing { .Some(id) => id, .None => times_up_api_blood.store.create_feed(url, title)? }
+    times_up_api_blood.store.ensure_subscription(user_id, feed_id)?
+    for i in 0..folder_ids.len() {
+        times_up_api_blood.store.add_feed_membership_returning(folder_ids[i], feed_id)?
+    }
+    times_up_api_blood.store.ensure_feed_sync(feed_id)?
+    let rows = times_up_api_blood.store.list_feeds(user_id)?
+    for i in 0..rows.len() {
+        if rows[i].id == feed_id { return blood_api_lib.json.json_response(200u16, feed_row_json(rows[i].clone(), folder_ids, 0i64, Option.None<times_up_api_blood.store.FeedSyncRow>, blood_api_lib.time.now_ms())) }
+    }
+    blood_api_lib.json.err_status(404u16, "Feed not found")
+}
+
+fn handle_opml_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let body = body_string(req)
+    if body == "__INVALID_UTF8__" { return blood_api_lib.json.err_status(400u16, "xml string is required") }
+    let xml = blood_api_lib.json.json_string_field(body, "xml")
+    if xml.is_empty() { return blood_api_lib.json.err_status(400u16, "xml string is required") }
+    // Minimal OPML 2.0 outline scanner: track folder stack, extract xmlUrl/title/htmlUrl.
+    let lines = xml.lines()
+    let folder_stack: Vec<str> = Vec.new()
+    let added_feeds = 0i64
+    let added_folders = 0i64
+    let subscribed = 0i64
+    let skipped = 0i64
+    for i in 0..lines.len() {
+        let line = lines[i].trim()
+        if line.starts_with("</outline>") {
+            if folder_stack.len() > 0u64 { let _ = try { folder_stack.pop()?.len() } catch { std.NotFound { .. } => 0u64 } }
+            continue
+        }
+        if !line.starts_with("<outline") { continue }
+        let xml_url = xml_attr(line, "xmlUrl")
+        if xml_url.is_empty() {
+            if line.ends_with("/>") { continue }
+            let title = xml_attr(line, "title")
+            let text = if title.is_empty() { xml_attr(line, "text") } else { title }
+            if !text.is_empty() { folder_stack.push(text.clone()) }
+            continue
+        }
+        if !xml_url.starts_with("http://") && !xml_url.starts_with("https://") { skipped = skipped + 1i64; continue }
+        let parsed = try { std.url.parse_view(xml_url)? } catch { std.Malformed { .. } => { skipped = skipped + 1i64; continue } }
+        let host = parsed.host.to_owned()
+        if host.is_empty() { skipped = skipped + 1i64; continue }
+        let title = xml_attr(line, "title")
+        let feed_title = if title.is_empty() { host } else { title }
+        let site_url = xml_attr(line, "htmlUrl")
+        let existing = times_up_api_blood.store.find_feed_by_xml_url(xml_url)?
+        let feed_id = match existing {
+            .Some(id) => id,
+            .None => { added_feeds = added_feeds + 1i64; times_up_api_blood.store.create_feed_with_site(xml_url, feed_title, site_url)? },
+        }
+        if !times_up_api_blood.store.is_subscribed(user_id, feed_id)? {
+            times_up_api_blood.store.ensure_subscription(user_id, feed_id)?
+            subscribed = subscribed + 1i64
+        }
+        times_up_api_blood.store.ensure_feed_sync(feed_id)?
+        for j in 0..folder_stack.len() {
+            let (folder_id, created) = times_up_api_blood.store.ensure_folder_created(user_id, folder_stack[j])?
+            if created { added_folders = added_folders + 1i64 }
+            times_up_api_blood.store.add_feed_membership_returning(folder_id, feed_id)?
+        }
+    }
+    let folders = times_up_api_blood.store.list_folders(user_id)?
+    let feeds = times_up_api_blood.store.list_feeds(user_id)?
+    let body = "{\"addedFeeds\":${added_feeds},\"addedFolders\":${added_folders},\"subscribedFeeds\":${subscribed},\"skippedFeeds\":${skipped},\"folders\":["
+    let out = body
+    let first = true
+    for i in 0..folders.len() {
+        let comma = if first { "" } else { "," }
+        first = false
+        out = "${out}${comma}${folder_row_json(folders[i].clone())}"
+    }
+    out = "${out}],\"feeds\":["
+    first = true
+    for i in 0..feeds.len() {
+        let comma = if first { "" } else { "," }
+        first = false
+        out = "${out}${comma}${feed_row_json(feeds[i].clone(), Vec.new<str>(), 0i64, Option.None<times_up_api_blood.store.FeedSyncRow>, 0i64)}"
+    }
+    out = "${out}]}"
+    blood_api_lib.json.json_response(200u16, out)
+}

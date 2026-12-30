@@ -46,6 +46,7 @@ local.properties
 deploy/hello/apps.json
 
 # Blood API build outputs
+tools/blood-policy/build/
 apps/*/api-blood/build/
 apps/*/jobs-blood/build/
 apps/https-proxy/build/

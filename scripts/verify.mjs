@@ -71,9 +71,21 @@ if (scope.length) {
     run('bunx', ['biome', ...formatArgs, '.']);
 }
 
-// 2. Blood check/lint/test when available (the CI `blood` job always runs these).
+// 2. Blood check/lint/test and the repo's own Blood policy checker.
+// The policy checker is built from tools/blood-policy; its binary is gitignored.
+const POLICY_CHECKER = join(root, 'tools', 'blood-policy', 'build', 'blood-policy-check');
+function buildBloodPolicyChecker() {
+    const out = spawnSync('blood', ['build', '-o', 'build/blood-policy-check'], {
+        cwd: join(root, 'tools', 'blood-policy'),
+        stdio: 'inherit',
+    });
+    if (out.error) throw new Error('blood-policy build: ' + out.error.message);
+    if (out.status !== 0) process.exit(out.status ?? 1);
+}
 if (hasTool('blood')) {
     for (const verb of ['check', 'lint', 'test']) run('blood', [verb], join(root, 'apps'));
+    buildBloodPolicyChecker();
+    run(process.platform === 'win32' ? POLICY_CHECKER + '.exe' : POLICY_CHECKER, ['apps', 'blood-policy.json']);
 }
 
 // 3. TypeScript typecheck when JS files are in scope.
