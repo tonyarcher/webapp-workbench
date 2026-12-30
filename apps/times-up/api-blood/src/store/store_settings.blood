@@ -239,3 +239,24 @@ pub fn create_edition(user_id: str, window_hours: i64) -> str needs { sql.Db } f
     )?
     rows[0].id.clone()
 }
+
+
+@derive(sql.Row, Eq, Show)
+pub struct SourceRow {
+    pub id: str
+    pub label: str
+    pub key: str
+    pub host: Option<str>
+    pub feed_id: Option<str>
+    pub resolved: bool
+    pub validated: bool
+    pub confidence: f64
+    pub created_at_ms: i64
+}
+
+pub fn list_sources(user_id: str) -> Vec<SourceRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<SourceRow>(
+        "SELECT id::text AS id, label, key, host, feed_id::text AS feed_id, resolved, validated, confidence, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms FROM sources WHERE user_id = $1::uuid ORDER BY created_at DESC",
+        [sql.text(user_id)],
+    )?
+}

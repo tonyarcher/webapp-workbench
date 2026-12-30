@@ -492,3 +492,30 @@ fn handle_interests_feedback(user_id: str, req: http.Request) -> http.Response n
     if interest_key.is_empty() { return blood_api_lib.json.err_status(400u16, "interestKey is required") }
     blood_api_lib.json.json_response(200u16, "{\"newWeight\":1.0}")
 }
+
+
+fn handle_interests_sources(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_sources(user_id)?
+    let out = "{\"sources\":["
+    let first = true
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        let id = blood_api_lib.json.json_escape(row.id)
+        let label = blood_api_lib.json.json_escape(row.label)
+        let key = blood_api_lib.json.json_escape(row.key)
+        let host = match row.host { .Some(v) => { let e = blood_api_lib.json.json_escape(v); let q = "\""; q.push(e); q.push("\""); q }, .None => "null" }
+        let feed_id = match row.feed_id { .Some(v) => { let e = blood_api_lib.json.json_escape(v); let q = "\""; q.push(e); q.push("\""); q }, .None => "null" }
+        let item = comma.clone()
+        item.push("{\"id\":\""); item.push(id); item.push("\",\"label\":\""); item.push(label); item.push("\",\"key\":\""); item.push(key)
+        item.push("\",\"host\":"); item.push(host); item.push(",\"feedId\":"); item.push(feed_id)
+        item.push(",\"resolved\":"); item.push(if row.resolved { "true" } else { "false" })
+        item.push(",\"validated\":"); item.push(if row.validated { "true" } else { "false" })
+        item.push(",\"confidence\":"); item.push(std.text.show(row.confidence))
+        item.push(",\"createdAt\":"); item.push(std.text.show(row.created_at_ms)); item.push("}")
+        out.push(item)
+    }
+    out.push("]}")
+    blood_api_lib.json.json_response(200u16, out)
+}
