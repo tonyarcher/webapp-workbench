@@ -42,6 +42,15 @@ fn handle_bundle_mutation(path: str, method: http.Method, user_id: str, req: htt
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
+    if path.starts_with("/bundles/") && path.ends_with("/opml") {
+        let rest = path[9u64..path.len()].clone()
+        let suffix = "/opml"
+        if rest.len() <= suffix.len() { return .None }
+        let id = rest[0u64..(rest.len() - suffix.len())].clone()
+        if id.is_empty() || id.contains("/") { return .None }
+        if method == .Get { return .Some(handle_bundles_opml(id)) }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed")) }
     if path.starts_with("/bundles/") {
         let id = path[9u64..path.len()].clone()
         if id.is_empty() || id.contains("/") { return .None }

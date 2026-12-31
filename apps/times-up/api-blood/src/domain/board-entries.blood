@@ -176,6 +176,37 @@ fn handle_bundles_get(id: str) -> http.Response {
     }
 }
 
+fn bundle_xml_escape(raw: str) -> str {
+    raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+}
+
+pub fn bundle_opml(raw: str) -> str {
+    let (entries, _) = bundle_feed_entries(raw)
+    let out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><opml version=\"2.0\"><body>"
+    for i in 0..entries.len() {
+        let e = entries[i]
+        out.push("<outline type=\"rss\" text=\"")
+        out.push(bundle_xml_escape(e.title))
+        out.push("\" title=\"")
+        out.push(bundle_xml_escape(e.title))
+        out.push("\" xmlUrl=\"")
+        out.push(bundle_xml_escape(e.xml_url))
+        out.push("\" htmlUrl=\"")
+        out.push(bundle_xml_escape(e.site_url))
+        out.push("\"/>")
+    }
+    out.push("</body></opml>")
+    out
+}
+
+fn handle_bundles_opml(id: str) -> http.Response {
+    let bundle = bundle_json_by_id(id)
+    match bundle {
+        .Some(raw) => http.Response.text(200u16, bundle_opml(raw)).with_content_type("text/xml; charset=utf-8"),
+        .None => blood_api_lib.json.err_status(404u16, "bundle not found"),
+    }
+}
+
 fn import_bundle_feed(user_id: str, xml_url: str, title: str, site_url: str) -> (bool, bool) needs { sql.Db } fails { sql.Error } {
     let existing = times_up_api_blood.store.find_feed_by_xml_url(xml_url)?
     let added = existing.is_none()

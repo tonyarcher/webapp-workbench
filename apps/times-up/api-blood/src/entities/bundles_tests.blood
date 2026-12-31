@@ -55,3 +55,17 @@ test "bundle_feed_entries skips invalid urls and falls back to host title" {
     assert entries[0u64].title == "example.com"
     assert entries[0u64].site_url == "https://example.com"
 }
+
+test "bundle_opml renders OPML outlines for bundle feeds" {
+    let raw = bundle_json_by_id("tech-essentials")
+    match raw {
+        .Some(json) => {
+            let opml = bundle_opml(json)
+            assert opml.contains("<opml version=\"2.0\">")
+            assert opml.contains("xmlUrl=\"https://feeds.arstechnica.com/arstechnica/index\"")
+            assert opml.contains("text=\"Ars Technica\"")
+            assert opml.contains("</opml>")
+        },
+        .None => assert false,
+    }
+}
