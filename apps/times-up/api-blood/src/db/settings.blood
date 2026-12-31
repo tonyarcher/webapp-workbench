@@ -131,18 +131,18 @@ pub fn list_editions(user_id: str, limit: i64) -> Vec<EditionRow> needs { sql.Db
     )?
 }
 
-pub fn get_edition(user_id: str, edition_id: str) -> Option<EditionRow> needs { sql.Db } fails { sql.Error } {
+pub fn latest_ready_edition(user_id: str) -> Option<EditionRow> needs { sql.Db } fails { sql.Error } {
     let rows = sql.query_as<EditionRow>(
-        "SELECT id::text AS id, (EXTRACT(EPOCH FROM window_start) * 1000)::bigint AS window_start_ms, (EXTRACT(EPOCH FROM window_end) * 1000)::bigint AS window_end_ms, status, body, model, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms FROM editions WHERE user_id = $1::uuid AND id = $2::uuid LIMIT 1",
-        [sql.text(user_id), sql.text(edition_id)],
+        "SELECT id::text AS id, (EXTRACT(EPOCH FROM window_start) * 1000)::bigint AS window_start_ms, (EXTRACT(EPOCH FROM window_end) * 1000)::bigint AS window_end_ms, status, body, model, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms FROM editions WHERE user_id = $1::uuid AND status = 'ready' ORDER BY created_at DESC LIMIT 1",
+        [sql.text(user_id)],
     )?
     if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
 }
 
-pub fn latest_edition(user_id: str) -> Option<EditionRow> needs { sql.Db } fails { sql.Error } {
+pub fn get_edition(user_id: str, edition_id: str) -> Option<EditionRow> needs { sql.Db } fails { sql.Error } {
     let rows = sql.query_as<EditionRow>(
-        "SELECT id::text AS id, (EXTRACT(EPOCH FROM window_start) * 1000)::bigint AS window_start_ms, (EXTRACT(EPOCH FROM window_end) * 1000)::bigint AS window_end_ms, status, body, model, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms FROM editions WHERE user_id = $1::uuid ORDER BY created_at DESC LIMIT 1",
-        [sql.text(user_id)],
+        "SELECT id::text AS id, (EXTRACT(EPOCH FROM window_start) * 1000)::bigint AS window_start_ms, (EXTRACT(EPOCH FROM window_end) * 1000)::bigint AS window_end_ms, status, body, model, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint AS created_at_ms FROM editions WHERE user_id = $1::uuid AND id = $2::uuid LIMIT 1",
+        [sql.text(user_id), sql.text(edition_id)],
     )?
     if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
 }

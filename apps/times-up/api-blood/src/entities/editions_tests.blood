@@ -1,0 +1,75 @@
+namespace times_up_api_blood
+
+fn edition_sample_row(move status: str, move body: str) -> times_up_api_blood.store.EditionRow {
+    times_up_api_blood.store.EditionRow {
+        id: "11111111-1111-4111-8111-111111111111",
+        window_start_ms: 1700000000000i64,
+        window_end_ms: 1700864000000i64,
+        status: status,
+        body: .Some(body),
+        model: .Some("decision"),
+        created_at_ms: 1700864000000i64,
+    }
+}
+
+test "edition windowHours defaults to 24 and stays within 1..168" {
+    let default = parse_edition_int_opt(.None, EDITION_DEFAULT_WINDOW_HOURS, EDITION_MIN_WINDOW_HOURS, EDITION_MAX_WINDOW_HOURS)
+    match default { .Some(v) => assert v == 24i64, .None => assert false }
+    let accepted = parse_edition_int_opt(.Some("168"), EDITION_DEFAULT_WINDOW_HOURS, EDITION_MIN_WINDOW_HOURS, EDITION_MAX_WINDOW_HOURS)
+    match accepted { .Some(v) => assert v == 168i64, .None => assert false }
+    let too_high = parse_edition_int_opt(.Some("169"), EDITION_DEFAULT_WINDOW_HOURS, EDITION_MIN_WINDOW_HOURS, EDITION_MAX_WINDOW_HOURS)
+    assert too_high is .None
+    let too_low = parse_edition_int_opt(.Some("0"), EDITION_DEFAULT_WINDOW_HOURS, EDITION_MIN_WINDOW_HOURS, EDITION_MAX_WINDOW_HOURS)
+    assert too_low is .None
+}
+
+test "edition sectionCount defaults to 12 and rejects malformed values" {
+    let default = parse_edition_int_opt(.None, EDITION_DEFAULT_SECTIONS, 1i64, EDITION_MAX_SECTIONS)
+    match default { .Some(v) => assert v == 12i64, .None => assert false }
+    let accepted = parse_edition_int_opt(.Some("3"), EDITION_DEFAULT_SECTIONS, 1i64, EDITION_MAX_SECTIONS)
+    match accepted { .Some(v) => assert v == 3i64, .None => assert false }
+    assert parse_edition_int_opt(.Some("abc"), EDITION_DEFAULT_SECTIONS, 1i64, EDITION_MAX_SECTIONS) is .None
+    assert parse_edition_int_opt(.Some("13"), EDITION_DEFAULT_SECTIONS, 1i64, EDITION_MAX_SECTIONS) is .None
+}
+
+test "edition limit accepts 1-3 digits and clamps to 500" {
+    match parse_edition_limit_opt(.None) { .Some(v) => assert v == 50i64, .None => assert false }
+    match parse_edition_limit_opt(.Some("5")) { .Some(v) => assert v == 5i64, .None => assert false }
+    match parse_edition_limit_opt(.Some("999")) { .Some(v) => assert v == 500i64, .None => assert false }
+    assert parse_edition_limit_opt(.Some("1000")) is .None
+    assert parse_edition_limit_opt(.Some("12a")) is .None
+}
+
+test "edition list JSON uses the editions envelope" {
+    let json = edition_meta_list_json(Vec.new<times_up_api_blood.store.EditionRow>())
+    assert json == "{\"editions\":[]}"
+    let rows: Vec<times_up_api_blood.store.EditionRow> = [edition_sample_row("ready", "{}")]
+    let filled = edition_meta_list_json(rows)
+    assert filled.contains("\"id\":\"11111111-1111-4111-8111-111111111111\"")
+    assert filled.contains("\"windowHours\":24")
+    assert filled.contains("\"status\":\"ready\"")
+}
+
+test "edition detail JSON unwraps sections tiers and opinion from body" {
+    let envelope = "{\"sections\":[{\"title\":\"Top story\"}],\"tiers\":{\"minute\":[{\"id\":\"t1\"}]},\"opinion\":{\"text\":\"Lead with care\"}}"
+    let json = edition_json(edition_sample_row("ready", envelope))
+    assert json.contains("\"generatedAt\":1700864000000")
+    assert json.contains("\"windowHours\":24")
+    assert json.contains("\"status\":\"ready\"")
+    assert json.contains("\"model\":\"decision\"")
+    assert json.contains("\"opinion\":\"Lead with care\"")
+    assert json.contains("\"sections\":[{\"title\":\"Top story\"}]")
+    assert json.contains("\"tiers\":{\"minute\":[{\"id\":\"t1\"}]}")
+}
+
+test "edition detail JSON defaults missing body fields" {
+    let json = edition_json(edition_sample_row("building", "{}"))
+    assert json.contains("\"opinion\":null")
+    assert json.contains("\"sections\":[]")
+    assert json.contains("\"tiers\":{\"minute\":[],\"five\":[],\"deep\":[]}")
+}
+
+test "registered route ids are unique" {
+    assert all_route_ids().len() > 0u64
+    assert route_ids_unique()
+}

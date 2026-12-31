@@ -191,14 +191,12 @@ fn handle_cluster_mutation(path: str, method: http.Method) -> Option<http.Respon
 fn handle_missing_stubs(user_id: str, path: str, method: http.Method, query: str) -> Option<http.Response> needs { sql.Db, std.sys.Clock } fails { sql.Error } {
     if method != .Get && method != .Options { return .None }
     if method == .Options {
-        if path == "/articles/facets" || path == "/bundles" || path == "/editions" || path == "/editions/latest" || path == "/ai/status" || path == "/admin/feeds/ops" || path == "/admin/feeds/ops/summary" || path == "/admin/feeds/moved" { return .Some(http.Response.status(204u16)) }
+        if path == "/articles/facets" || path == "/bundles" || path == "/ai/status" || path == "/admin/feeds/ops" || path == "/admin/feeds/ops/summary" || path == "/admin/feeds/moved" { return .Some(http.Response.status(204u16)) }
     }
     if method == .Get {
         if path == "/articles/facets" { return .Some(handle_facets_get(user_id, query)?) }
         if path == "/numbers" { return .Some(blood_api_lib.json.json_response(200u16, "{\"numbers\":[],\"disagreements\":[]}")) }
         if path == "/bundles" { return .Some(handle_bundles_list()) }
-        if path == "/editions" { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
-        if path == "/editions/latest" { return .Some(blood_api_lib.json.err_status(404u16, "not found")) }
         if path == "/ai/status" { return .Some(blood_api_lib.json.json_response(200u16, "{\"available\":false}")) }
         if path == "/admin/feeds/ops" { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
         if path == "/admin/feeds/ops/summary" { return .Some(blood_api_lib.json.json_response(200u16, "{\"ok\":true}")) }

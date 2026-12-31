@@ -95,22 +95,7 @@ fn handle_boards_reorder(user_id: str, req: http.Request) -> http.Response needs
 
 fn handle_edition_list(user_id: str, limit: i64) -> http.Response needs { sql.Db } fails { sql.Error } {
     let rows = times_up_api_blood.store.list_editions(user_id, limit)?
-    let out = "{\"editions\":[ "
-    let first = true
-    for i in 0..rows.len() {
-        let row = rows[i]
-        let comma = if first { "" } else { "," }
-        first = false
-        let id = blood_api_lib.json.json_escape(row.id)
-        let generated = row.created_at_ms
-        let window_hours = ((row.window_end_ms - row.window_start_ms) / 3600000i64)
-        out.push(comma)
-        out.push("{\"id\":\""); out.push(id); out.push("\",\"generatedAt\":"); out.push(std.text.show(generated))
-        out.push(",\"windowHours\":"); out.push(std.text.show(window_hours))
-        out.push(",\"status\":\""); out.push(row.status); out.push("\"}")
-    }
-    out.push("]}")
-    blood_api_lib.json.json_response(200u16, out)
+    blood_api_lib.json.json_response(200u16, edition_meta_list_json(rows))
 }
 
 fn handle_edition_get(user_id: str, id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
@@ -118,15 +103,15 @@ fn handle_edition_get(user_id: str, id: str) -> http.Response needs { sql.Db } f
     let row = times_up_api_blood.store.get_edition(user_id, id)?
     match row {
         .Some(r) => blood_api_lib.json.json_response(200u16, edition_json(r)),
-        .None => blood_api_lib.json.err_status(404u16, "not found"),
+        .None => blood_api_lib.json.err_status(404u16, "no such edition"),
     }
 }
 
 fn handle_edition_latest(user_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
-    let row = times_up_api_blood.store.latest_edition(user_id)?
+    let row = times_up_api_blood.store.latest_ready_edition(user_id)?
     match row {
         .Some(r) => blood_api_lib.json.json_response(200u16, edition_json(r)),
-        .None => blood_api_lib.json.err_status(404u16, "not found"),
+        .None => blood_api_lib.json.err_status(404u16, "no edition yet"),
     }
 }
 fn handle_article_body_stub(user_id: str, path: str, method: http.Method) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {

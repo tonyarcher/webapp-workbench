@@ -30,7 +30,7 @@ Cutover landed: Kotlin `apps/times-up/api` deleted; `times-up-api` now runs
 - Newsletters: inbound email parsing, subscription management.
 - MCP: protocol server, tool registration.
 - ActivityPub/AtProtocol connectors: resolve/fetch/normalize/ingest.
-- Editions: build/latest/get/list (interest-based article selection).
+- Editions: list/latest/get and build queue are ported; AI section generation and summarization remain.
 - Entities: mute/forget/mute list.
 - Bundles: import/export OPML.
 - Interests: import/export, promotion, resolver.

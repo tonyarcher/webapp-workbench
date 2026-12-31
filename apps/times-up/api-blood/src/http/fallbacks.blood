@@ -45,10 +45,36 @@ fn handle_corrections_get(user_id: str, hours: i64, limit: i64) -> http.Response
     blood_api_lib.json.json_response(200u16, out)
 }
 
-fn edition_json(row: times_up_api_blood.store.EditionRow) -> str {
+fn edition_body_sections(body: str) -> str {
+    match blood_api_lib.request.json_array_after_key(body, "sections") {
+        .Some(inner) => { let out = "["; out.push(inner); out.push("]"); out },
+        .None => "[]",
+    }
+}
+
+fn edition_body_tiers(body: str) -> str {
+    match blood_api_lib.request.json_object_after_key(body, "tiers") {
+        .Some(inner) => { let out = "{"; out.push(inner); out.push("}"); out },
+        .None => "{\"minute\":[],\"five\":[],\"deep\":[]}",
+    }
+}
+
+fn edition_body_opinion(body: str) -> str {
+    let obj = blood_api_lib.request.json_object_after_key(body, "opinion")
+    let text = match obj {
+        .Some(inner) => { let wrapped = "{"; let wrapped2 = "${wrapped}${inner}}"; blood_api_lib.json.json_string_field(wrapped2, "text") },
+        .None => blood_api_lib.request.json_string_after_key(body, "opinion") ?? "",
+    }
+    if text.is_empty() { "null" } else { let escaped = blood_api_lib.json.json_escape(text); "\"${escaped}\"" }
+}
+
+pub fn edition_json(row: times_up_api_blood.store.EditionRow) -> str {
     let id = blood_api_lib.json.json_escape(row.id)
     let body = match row.body { .Some(v) => v, .None => "{}" }
     let model = match row.model { .Some(v) => { let e = blood_api_lib.json.json_escape(v); let q = "\""; q.push(e); q.push("\""); q }, .None => "null" }
+    let sections = edition_body_sections(body)
+    let tiers = edition_body_tiers(body)
+    let opinion = edition_body_opinion(body)
     let window_hours = ((row.window_end_ms - row.window_start_ms) / 3600000i64)
     let generated = row.created_at_ms
     let out = "{\"id\":\""
@@ -56,7 +82,9 @@ fn edition_json(row: times_up_api_blood.store.EditionRow) -> str {
     out.push(",\"windowHours\":"); out.push(std.text.show(window_hours))
     out.push(",\"status\":\""); out.push(row.status); out.push("\"")
     out.push(",\"model\":"); out.push(model)
-    out.push(",\"sections\":"); out.push(body)
+    out.push(",\"opinion\":"); out.push(opinion)
+    out.push(",\"sections\":"); out.push(sections)
+    out.push(",\"tiers\":"); out.push(tiers)
     out.push("}")
     out
 }

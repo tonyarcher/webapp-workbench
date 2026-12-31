@@ -1,5 +1,78 @@
 namespace times_up_api_blood
 
+const EDITION_MIN_WINDOW_HOURS: i64 = 1i64
+const EDITION_MAX_WINDOW_HOURS: i64 = 168i64
+const EDITION_DEFAULT_WINDOW_HOURS: i64 = 24i64
+const EDITION_DEFAULT_SECTIONS: i64 = 12i64
+const EDITION_MAX_SECTIONS: i64 = 12i64
+const EDITION_DEFAULT_LIMIT: i64 = 50i64
+const EDITION_MAX_LIMIT: i64 = 500i64
+
+pub fn parse_edition_int_opt(raw_opt: Option<str>, default: i64, min: i64, max: i64) -> Option<i64> {
+    match raw_opt {
+        .None => Option.Some(default),
+        .Some(encoded) => {
+            let raw = blood_api_lib.request.percent_decode(encoded)
+            let parsed = try { Option.Some(std.num.parse_i64(raw)?) } catch { _ => Option.None<i64> }
+            match parsed {
+                .Some(n) => if n < min || n > max { Option.None<i64> } else { Option.Some(n) },
+                .None => Option.None<i64>,
+            }
+        },
+    }
+}
+
+pub fn parse_edition_limit_opt(raw_opt: Option<str>) -> Option<i64> {
+    match raw_opt {
+        .None => Option.Some(EDITION_DEFAULT_LIMIT),
+        .Some(encoded) => parse_edition_limit_text(blood_api_lib.request.percent_decode(encoded)),
+    }
+}
+
+fn parse_edition_limit_text(raw: str) -> Option<i64> {
+    if raw.len() < 1u64 || raw.len() > 3u64 { return Option.None<i64> }
+    for i in 0..raw.len() {
+        let chars: [u8] = raw
+        if chars[i] < 48u8 || chars[i] > 57u8 { return Option.None<i64> }
+    }
+    let n = try { std.num.parse_i64(raw)? } catch { _ => return Option.None<i64> }
+    if n < 1i64 { Option.Some(1i64) } else if n > EDITION_MAX_LIMIT { Option.Some(EDITION_MAX_LIMIT) } else { Option.Some(n) }
+}
+
+pub fn edition_meta_list_json(rows: Vec<times_up_api_blood.store.EditionRow>) -> str {
+    let out = "{\"editions\":["
+    let first = true
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let comma = if first { "" } else { "," }
+        first = false
+        let id = blood_api_lib.json.json_escape(row.id)
+        let generated = row.created_at_ms
+        let window_hours = ((row.window_end_ms - row.window_start_ms) / 3600000i64)
+        out.push(comma)
+        out.push("{\"id\":\"")
+        out.push(id)
+        out.push("\",\"generatedAt\":")
+        out.push(std.text.show(generated))
+        out.push(",\"windowHours\":")
+        out.push(std.text.show(window_hours))
+        out.push(",\"status\":\"")
+        out.push(row.status)
+        out.push("\"}")
+    }
+    out.push("]}")
+    out
+}
+
+pub fn handle_edition_list_from_req(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let query = query_string_of(req)
+    let limit = match parse_edition_limit_opt(blood_api_lib.request.query_param_opt(query, "limit")) {
+        .Some(n) => n,
+        .None => return blood_api_lib.json.err_status(400u16, "invalid limit"),
+    }
+    handle_edition_list(user_id, limit)?
+}
+
 fn handle_article_cluster(article_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
     if !blood_api_lib.jwt.is_uuid(article_id) { return blood_api_lib.json.err_status(400u16, "invalid article id") }
     let cluster = times_up_api_blood.store.find_cluster_for_article(article_id)?
@@ -19,17 +92,21 @@ fn handle_article_cluster(article_id: str) -> http.Response needs { sql.Db } fai
 }
 
 
-fn handle_edition_build(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
-    let target_off = req.head.target.off.to_u64()
-    let target_end = target_off + req.head.target.len.to_u64()
-    let path_end = target_off + req.head.path_len.to_u64()
-    let query = if target_end > path_end { std.bytes.to_str(req.rx.view_of()[path_end..target_end]) ?? "" } else { "" }
-    let window_hours = match blood_api_lib.request.query_param_opt(query, "windowHours") {
-        .Some(v) => { let n = try { std.num.parse_i64(v)? } catch { _ => 24i64 }; if n < 1i64 { 24i64 } else if n > 168i64 { 168i64 } else { n } },
-        .None => 24i64,
+pub fn handle_edition_build(user_id: str, req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let query = query_string_of(req)
+    let window_hours = match parse_edition_int_opt(blood_api_lib.request.query_param_opt(query, "windowHours"), EDITION_DEFAULT_WINDOW_HOURS, EDITION_MIN_WINDOW_HOURS, EDITION_MAX_WINDOW_HOURS) {
+        .Some(n) => n,
+        .None => return blood_api_lib.json.err_status(400u16, "invalid windowHours"),
     }
+    let section_count = match parse_edition_int_opt(blood_api_lib.request.query_param_opt(query, "sectionCount"), EDITION_DEFAULT_SECTIONS, 1i64, EDITION_MAX_SECTIONS) {
+        .Some(n) => n,
+        .None => return blood_api_lib.json.err_status(400u16, "invalid sectionCount"),
+    }
+    let _ = section_count
     let id = times_up_api_blood.store.create_edition(user_id, window_hours)?
-    let out = "{\"id\":\""; out.push(blood_api_lib.json.json_escape(id)); out.push("\",\"status\":\"building\"}")
+    let out = "{\"id\":\""
+    out.push(blood_api_lib.json.json_escape(id))
+    out.push("\",\"status\":\"building\"}")
     blood_api_lib.json.json_response(200u16, out)
 }
 

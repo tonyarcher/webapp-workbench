@@ -53,6 +53,7 @@ pub const R_INTERESTS_ADD: u32 = 100u32
 pub const R_INTERESTS_EDIT: u32 = 101u32
 pub const R_INTERESTS_FORGET: u32 = 102u32
 pub const R_INTERESTS_MERGE: u32 = 103u32
+pub const R_INTERESTS_POST: u32 = 104u32
 pub const R_EDITIONS_LIST: u32 = 95u32
 pub const R_EDITIONS_LATEST: u32 = 96u32
 pub const R_EDITIONS_GET: u32 = 97u32
@@ -90,7 +91,7 @@ fn add_library_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Get, "/bundles", R_BUNDLES_GET)?
     b.add(.Get, "/notes", R_NOTES_GET)?
     b.add(.Get, "/interests", R_INTERESTS_LIST)?
-    b.add(.Post, "/interests", R_INTERESTS_ADD)?
+    b.add(.Post, "/interests", R_INTERESTS_POST)?
     b.add(.Post, "/interests/edit", R_INTERESTS_EDIT)?
     b.add(.Post, "/interests/add", R_INTERESTS_ADD)?
     b.add(.Post, "/interests/forget", R_INTERESTS_FORGET)?
@@ -116,6 +117,37 @@ fn add_data_routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
     b.add(.Post, "/saved-articles", R_SAVED_ARTICLES_POST)?
     b.add(.Post, "/sync", R_SYNC_POST)?
     b.add(.Post, "/folders", R_FOLDERS_POST)?
+}
+
+pub fn data_route_ids() -> Vec<u32> {
+    [R_HEALTHZ, R_READYZ, R_ROOT, R_SETTINGS_GET, R_SETTINGS_PUT, R_VIEW_SETTINGS_GET, R_VIEW_SETTINGS_PUT,
+     R_LIBRARY_FOLDERS_GET, R_LIBRARY_FEEDS_GET, R_LIBRARY_COUNTS_GET, R_LIBRARY_GET, R_ARTICLES_STATS_GET,
+     R_ARTICLES_LIST_GET, R_ARTICLES_STATE_POST, R_ARTICLES_READ_BEFORE_POST, R_ARTICLES_READ_ALL_POST,
+     R_ARTICLES_HOME_POST, R_OPML_GET, R_OPML_POST, R_BOARDS_GET, R_BUNDLES_GET, R_NOTES_GET, R_INTERESTS_LIST,
+     R_INTERESTS_POST, R_INTERESTS_EDIT, R_INTERESTS_ADD, R_INTERESTS_FORGET, R_INTERESTS_MERGE,
+     R_EDITIONS_LIST, R_EDITIONS_LATEST, R_EDITIONS_BUILD, R_BOARDS_POST, R_FEEDS_POST, R_ALERTS_GET,
+     R_FRONT_PAGE_GET, R_CLUSTERS_GET, R_AFFINITY_POST, R_AI_SUMMARIZE, R_AI_HIGHLIGHTS, R_CORRECTIONS_GET,
+     R_SAVED_ARTICLES_GET, R_SAVED_ARTICLES_POST, R_SYNC_POST, R_FOLDERS_POST]
+}
+
+pub fn all_route_ids() -> Vec<u32> {
+    let ids = data_route_ids()
+    let option_id = 1000u32
+    while option_id <= 1026u32 {
+        ids.push(option_id)
+        option_id = option_id + 1u32
+    }
+    ids
+}
+
+pub fn route_ids_unique() -> bool {
+    let ids = all_route_ids()
+    for i in 0..ids.len() {
+        for j in 0..i {
+            if ids[i] == ids[j] { return false }
+        }
+    }
+    true
 }
 
 // OPTIONS route ids use the 1000+ range so they cannot collide with data route ids.
@@ -212,11 +244,12 @@ fn dispatch(settings: Settings, mut req: http.Request, path: str) -> http.Respon
         R_BUNDLES_GET => handle_bundles_list(),
         R_NOTES_GET => handle_notes_get(user_id)?,
         R_INTERESTS_LIST => handle_interests_list(user_id)?,
+        R_INTERESTS_POST => handle_interests_add(user_id, req)?,
         R_INTERESTS_ADD => handle_interests_add(user_id, req)?,
         R_INTERESTS_EDIT => handle_interests_edit(user_id, req)?,
         R_INTERESTS_FORGET => handle_interests_forget(user_id, req)?,
         R_INTERESTS_MERGE => handle_interests_merge(user_id, req)?,
-        R_EDITIONS_LIST => handle_edition_list(user_id, 10i64)?,
+        R_EDITIONS_LIST => handle_edition_list_from_req(user_id, req)?,
         R_EDITIONS_LATEST => handle_edition_latest(user_id)?,
         R_EDITIONS_BUILD => handle_edition_build(user_id, req)?,
         R_EDITIONS_GET => handle_edition_get(user_id, path[10u64..path.len()].clone())?,

@@ -172,11 +172,6 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
-    if path == "/editions/build" {
-        if method == .Post { return .Some(blood_api_lib.json.err_status(501u16, "edition build not ported")) }
-        if method == .Options { return .Some(http.Response.status(204u16)) }
-        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
-    }
     if path.starts_with("/ai/highlights/") {
         let id = path[15u64..path.len()].clone()
         if id.is_empty() || !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
