@@ -134,11 +134,7 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if method == .Get {
             let ex = times_up_api_blood.store.get_article_excerpt(user_id, id)?
             match ex {
-                .Some(v) => {
-                    let excerpt_val = match v { .Some(s) => s, .None => "" }
-                    let json = if excerpt_val.is_empty() { "{\"excerpt\":null}" } else { let e = blood_api_lib.json.json_escape(excerpt_val); "{\"excerpt\":\"[object Object]\"}" }
-                    return .Some(blood_api_lib.json.json_response(200u16, json))
-                },
+                .Some(v) => return .Some(blood_api_lib.json.json_response(200u16, excerpt_json(v))),
                 .None => return .Some(blood_api_lib.json.err_status(404u16, "article not found")),
             }
         }
@@ -312,4 +308,17 @@ fn handle_feed_set_folders(user_id: str, feed_id: str, req: http.Request) -> htt
     if owned.len() != ids.len() { return blood_api_lib.json.err_status(400u16, "Unknown folder in folderIds") }
     times_up_api_blood.store.replace_feed_memberships(user_id, feed_id, ids)?
     blood_api_lib.json.json_response(200u16, "{\"ok\":true}")
+}
+
+pub fn excerpt_json(excerpt: Option<str>) -> str {
+    let val = match excerpt { .Some(s) => s, .None => "" }
+    if val.is_empty() { return "{\"excerpt\":null}" }
+    "{\"excerpt\":\"${blood_api_lib.json.json_escape(val)}\"}"
+}
+
+test "excerpt_json renders the escaped excerpt text" {
+    let json = excerpt_json(Option.Some("Climate \"plan\" 2026"))
+    assert json.contains("Climate \\\"plan\\\" 2026")
+    assert !json.contains("[object Object]")
+    assert excerpt_json(Option.None<str>) == "{\"excerpt\":null}"
 }

@@ -258,9 +258,15 @@ pub struct HomeCandidateRow {
     pub was_read: bool
 }
 
+const HOME_CANDIDATE_WINDOW_DAYS: i64 = 3i64
+
+fn home_window_clause() -> str {
+    " AND a.published_at >= now() - interval '${std.text.show(HOME_CANDIDATE_WINDOW_DAYS)} days'"
+}
+
 pub fn home_candidates(user_id: str, unread_only: bool, limit: i64) -> Vec<HomeCandidateRow> needs { sql.Db } fails { sql.Error } {
     let filter = if unread_only { "AND COALESCE(s.read, false) = false" } else { "" }
-    let q = "SELECT ff.folder_id::text AS folder_id, a.id AS article_id, a.title AS title, a.hot, COALESCE(s.read, false) AS was_read FROM folder_feeds ff JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid JOIN articles a ON a.feed_id = ff.feed_id LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid WHERE 1=1 ${filter} ORDER BY a.published_at DESC, a.id DESC LIMIT $2"
+    let q = "SELECT ff.folder_id::text AS folder_id, a.id AS article_id, a.title AS title, a.hot, COALESCE(s.read, false) AS was_read FROM folder_feeds ff JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid JOIN articles a ON a.feed_id = ff.feed_id${home_window_clause()} LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid WHERE 1=1 ${filter} ORDER BY a.published_at DESC, a.id DESC LIMIT $2"
     sql.query_as<HomeCandidateRow>(q, [sql.text(user_id), sql.int(limit)])?
 }
 pub fn list_starred_articles(user_id: str, limit: i64) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
@@ -379,4 +385,8 @@ pub fn find_cluster_for_article(article_id: str) -> Option<ArticleClusterRow> ne
         [sql.text(article_id)],
     )?
     if rows.len() > 0 { .Some(rows[0].clone()) } else { .None }
+}
+
+test "home_window_clause bounds candidate queries to recent days" {
+    assert home_window_clause() == " AND a.published_at >= now() - interval '3 days'"
 }

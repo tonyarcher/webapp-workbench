@@ -62,10 +62,8 @@ export async function loadSearchPageAction(host: PageHost, gen: number): Promise
 export async function loadSinglePageAction(host: PageHost, gen: number): Promise<void> {
     const feedId = host.view.kind === 'feed' ? host.view.id : undefined;
     const lookup = lookupFromFeeds(host.library.data?.feeds);
-    if (host.view.kind === 'all' && host.sort === 'hot') {
-        await loadFeedSetPageAction(host, host.library.data?.feeds ?? [], gen);
-        return;
-    }
+    // All/hot is one bounded keyset query (20/50/100 rows), not a per-feed
+    // fan-out over every subscription.
     const res = await fetchSinglePage(
         feedId,
         host.cursors,

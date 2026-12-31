@@ -156,11 +156,9 @@ async function loadPageSource(host: LoadingHost, gen: number): Promise<void> {
 }
 
 /**
- * The loader depends on library feed membership in two views: a folder
- * (its feeds) and All/Hot (every feed). `fetchLibrary()` paints feeds
- * after folders, so the first load can run against an empty set. Reload
- * when the set changes, or the view stays empty until something else
- * resets it.
+ * The loader waits on the library for folder views (to know which feeds to
+ * query) and for All/Hot (to build the feed-to-folder lookup used by
+ * folder-scoped mute rules). All/Hot itself uses one bounded aggregate query.
  */
 export function feedSetKey(host: LoadingHost): string {
     if (host.view.kind === 'folder' || host.view.kind === 'interesting') {
@@ -198,17 +196,7 @@ export function refreshFeedSetKey(host: LoadingHost): void {
 export function canLoadMore(host: LoadingHost): boolean {
     if (host.view.kind === 'search') return false;
     if (host.items.length >= host.pageSize) return false;
-    if (
-        host.view.kind === 'feed' ||
-        host.view.kind === 'folder' ||
-        host.view.kind === 'interesting' ||
-        (host.view.kind === 'all' && host.sort !== 'hot')
-    ) {
-        return host.hasMoreSingle;
-    }
-    const feeds = host.library.data?.feeds ?? [];
-    if (!feeds.length) return false;
-    return feeds.some((f) => host.feedHasMore.get(f.id) !== false);
+    return host.hasMoreSingle;
 }
 
 export function retryLibrary(): void {
