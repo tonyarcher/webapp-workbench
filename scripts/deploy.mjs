@@ -283,64 +283,35 @@ function postgresDsn(db) {
 // but that has no Blood migration directory. Keep this file free of hardcoded
 // DB names by loading it from deploy/schema-docs-plugins.json when present.
 const SCHEMA_DOC_PLUGINS = (() => {
-    const fs = require('node:fs');
-    const path = require('node:path');
     const pluginFile = join(root, 'deploy', 'schema-docs-plugins.json');
-    if (fs.existsSync(pluginFile)) {
-        return JSON.parse(fs.readFileSync(pluginFile, 'utf8'));
+    if (existsSync(pluginFile)) {
+        return JSON.parse(readFileSync(pluginFile, 'utf8'));
     }
     return {};
 })();
 
-function discoverSchemaDatabases() {
-    // Fall back to the explicit env override first.
-    const override = (env.SCHEMA_DOCS_DATABASES || '').trim();
-    if (override)
-        return override
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean);
-
-    // Otherwise discover from the Blood migration directories, which are the
-    // source of truth for which databases the stack owns.
-    const dbs = new Set();
-    function walk(dir) {
-        for (const entry of readdirSync(dir, { withFileTypes: true })) {
-            const full = join(dir, entry.name);
-            if (entry.isDirectory()) walk(full);
-            else if (entry.name.startsWith('V1__') || entry.name.endsWith('__schema.sql')) {
-                // First migration file in each db/migration dir names the owner.
-                const parent = path.basename(path.dirname(full));
-                if (parent === 'migration') {
-                    const apiDir = path.basename(path.dirname(path.dirname(path.dirname(full))));
-                    const dbName = apiDir.replace(/-api$/, '').replace(/-/g, '_');
-                    dbs.add(dbName);
-                }
-            }
-        }
-    }
-    walk(join(root, 'apps'));
-    for (const plugin of Object.keys(SCHEMA_DOC_PLUGINS)) {
-        dbs.add(plugin);
-    }
-    return [...dbs];
-}
-
 function generateSchemaDocs() {
     if (env.SCHEMA_DOCS_AUTO === '0') return;
     if (!hasTool('tbls')) return;
-    const databases = (env.SCHEMA_DOCS_DATABASES || 'times_up,stock,calendar,radio,silo,fitness,users,forgejo')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+    const defaultDatabases = 'times_up,stock,calendar,radio,silo,fitness,users,forgejo';
+    const pluginDatabases = Object.keys(SCHEMA_DOC_PLUGINS);
+    const source = (env.SCHEMA_DOCS_DATABASES || [defaultDatabases, ...pluginDatabases].join(',')).trim();
+    const databases = [
+        ...new Set(
+            source
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean),
+        ),
+    ];
     const outDir = join(root, 'deploy', 'schema-docs-out');
     mkdirSync(outDir, { recursive: true });
     for (const db of databases) {
-        const result = spawnSync(
-            'tbls',
-            ['doc', '--dsn', postgresDsn(db), '--format', 'html', '--output', join(outDir, db)],
-            { cwd: root, stdio: 'inherit', env },
-        );
+        const result = spawnSync('tbls', ['doc', postgresDsn(db), join(outDir, db), '--force', '--rm-dist'], {
+            cwd: root,
+            stdio: 'inherit',
+            env,
+        });
         if (result.error) throw new Error('tbls: ' + result.error.message);
         if (result.status !== 0) process.exit(result.status ?? 1);
     }
