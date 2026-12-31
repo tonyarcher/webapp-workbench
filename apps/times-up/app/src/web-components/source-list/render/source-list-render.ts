@@ -25,7 +25,7 @@ import {
     toggleAutoHideAction,
 } from '../interaction/source-list-actions';
 import { append, el } from './source-list-dom';
-import { type IconKind, icon, menuIcon } from './source-list-icons';
+import { type IconKind, menuIcon } from './source-list-icons';
 import {
     closeFeedListMenuAction,
     closeFolderMenuAction,
@@ -244,7 +244,7 @@ function folderOpenButton(folder: Folder, unread: number, onSelect: (folder: Fol
     });
     const label = el('span', 'label', folder.title);
     label.title = folder.title;
-    append(button, icon('folder'), label);
+    append(button, label);
     if (unread > 0) append(button, el('span', 'badge', unread));
     return button;
 }
