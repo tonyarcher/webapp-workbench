@@ -176,9 +176,74 @@ fn handle_bundles_get(id: str) -> http.Response {
     }
 }
 
-fn handle_bundles_import(id: str, _user_id: str, _req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
-    if bundle_json_by_id(id) is .None { return blood_api_lib.json.err_status(404u16, "bundle not found") }
-    blood_api_lib.json.err_status(501u16, "bundle import not ported")
+fn import_bundle_feed(user_id: str, xml_url: str, title: str, site_url: str) -> (bool, bool) needs { sql.Db } fails { sql.Error } {
+    let existing = times_up_api_blood.store.find_feed_by_xml_url(xml_url)?
+    let added = existing.is_none()
+    let feed_id = match existing {
+        .Some(fid) => fid,
+        .None => times_up_api_blood.store.create_feed_with_site(xml_url, title, site_url)?,
+    }
+    let subscribed_now = !times_up_api_blood.store.is_subscribed(user_id, feed_id)?
+    if subscribed_now { times_up_api_blood.store.ensure_subscription(user_id, feed_id)? }
+    times_up_api_blood.store.ensure_feed_sync(feed_id)?
+    (added, subscribed_now)
+}
+
+pub struct BundleFeedEntry {
+    pub xml_url: str
+    pub title: str
+    pub site_url: str
+}
+
+pub fn bundle_feed_entries(raw: str) -> (Vec<BundleFeedEntry>, i64) {
+    let arr = blood_api_lib.json.json_array_field(raw, "feeds")
+    let feeds = blood_api_lib.json.json_objects(arr)
+    let out: Vec<BundleFeedEntry> = Vec.new()
+    let skipped = 0i64
+    for i in 0..feeds.len() {
+        let f = feeds[i]
+        let xml_url = blood_api_lib.json.json_string_field(f, "xmlUrl")
+        if !xml_url.starts_with("http://") && !xml_url.starts_with("https://") { skipped = skipped + 1i64; continue }
+        let parsed = try { std.url.parse_view(xml_url)? } catch { std.Malformed { .. } => { skipped = skipped + 1i64; continue } }
+        let host = parsed.host.to_owned()
+        if host.is_empty() { skipped = skipped + 1i64; continue }
+        let title = blood_api_lib.json.json_string_field(f, "title")
+        let feed_title = if title.is_empty() { host } else { title }
+        out.push(BundleFeedEntry { xml_url: xml_url, title: feed_title, site_url: blood_api_lib.json.json_string_field(f, "htmlUrl") })
+    }
+    (out, skipped)
+}
+
+fn handle_bundles_import(id: str, user_id: str, _req: http.Request) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let bundle = bundle_json_by_id(id)
+    let raw = match bundle { .Some(v) => v, .None => return blood_api_lib.json.err_status(404u16, "bundle not found") }
+    let (entries, skipped) = bundle_feed_entries(raw)
+    let added_feeds = 0i64
+    let subscribed = 0i64
+    for i in 0..entries.len() {
+        let e = entries[i]
+        let (added, subscribed_now) = import_bundle_feed(user_id, e.xml_url, e.title, e.site_url)?
+        if added { added_feeds = added_feeds + 1i64 }
+        if subscribed_now { subscribed = subscribed + 1i64 }
+    }
+    let folders = times_up_api_blood.store.list_folders(user_id)?
+    let rows = times_up_api_blood.store.list_feeds(user_id)?
+    let out = "{\"addedFeeds\":${added_feeds},\"addedFolders\":0,\"subscribedFeeds\":${subscribed},\"skippedFeeds\":${skipped},\"folders\":["
+    let first = true
+    for i in 0..folders.len() {
+        let comma = if first { "" } else { "," }
+        first = false
+        out = "${out}${comma}${folder_row_json(folders[i].clone())}"
+    }
+    out = "${out}],\"feeds\":["
+    first = true
+    for i in 0..rows.len() {
+        let comma = if first { "" } else { "," }
+        first = false
+        out = "${out}${comma}${feed_row_json(rows[i].clone(), Vec.new<str>(), 0i64, Option.None<times_up_api_blood.store.FeedSyncRow>, 0i64)}"
+    }
+    out = "${out}]}"
+    blood_api_lib.json.json_response(200u16, out)
 }
 
 fn interest_json(row: times_up_api_blood.store.InterestRow) -> str {

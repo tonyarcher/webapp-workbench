@@ -31,3 +31,27 @@ test "bundle_json_by_id returns known bundles and none for unknown" {
     match science { .Some(v) => assert v.contains("\"id\":\"science\""), .None => assert false }
     match dev { .Some(v) => assert v.contains("\"id\":\"developer\""), .None => assert false }
 }
+
+test "bundle_feed_entries parses known bundle feeds" {
+    let raw = bundle_json_by_id("tech-essentials")
+    match raw {
+        .Some(json) => {
+            let (entries, skipped) = bundle_feed_entries(json)
+            assert entries.len() == 5u64
+            assert skipped == 0i64
+            assert entries[0u64].xml_url == "https://feeds.arstechnica.com/arstechnica/index"
+            assert entries[0u64].title == "Ars Technica"
+            assert entries[0u64].site_url == "https://arstechnica.com"
+        },
+        .None => assert false,
+    }
+}
+
+test "bundle_feed_entries skips invalid urls and falls back to host title" {
+    let raw = "{\"feeds\":[{\"title\":\"\",\"xmlUrl\":\"https://example.com/feed.xml\",\"htmlUrl\":\"https://example.com\"},{\"title\":\"Bad\",\"xmlUrl\":\"ftp://example.com/feed.xml\"},{\"title\":\"Broken\",\"xmlUrl\":\"not a url\"}]}"
+    let (entries, skipped) = bundle_feed_entries(raw)
+    assert entries.len() == 1u64
+    assert skipped == 2i64
+    assert entries[0u64].title == "example.com"
+    assert entries[0u64].site_url == "https://example.com"
+}
