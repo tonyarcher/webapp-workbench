@@ -205,7 +205,6 @@ fn handle_missing_stubs(user_id: str, path: str, method: http.Method, query: str
         if body_stub is .Some(_) { return body_stub }
         if path.starts_with("/feeds/") && path.ends_with("/similar") { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
         if path.starts_with("/feeds/") && path.ends_with("/source") { return .Some(blood_api_lib.json.err_status(404u16, "not found")) }
-        if path.starts_with("/articles/") && path.ends_with("/cluster") { return .Some(blood_api_lib.json.err_status(404u16, "not found")) }
         if path.starts_with("/bundles/") && path.ends_with("/opml") { return .Some(http.Response.text(200u16, "<?xml version=\"1.0\"?><opml version=\"2.0\"><body/></opml>").with_content_type("text/xml; charset=utf-8")) }
         if path.starts_with("/bundles/") { return .Some(blood_api_lib.json.err_status(404u16, "not found")) }
     }

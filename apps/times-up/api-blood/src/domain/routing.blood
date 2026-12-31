@@ -141,6 +141,16 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }
+    if path.starts_with("/articles/") && path.ends_with("/cluster") {
+        let rest = path[10u64..path.len()].clone()
+        let suffix = "/cluster"
+        if rest.len() <= suffix.len() { return .None }
+        let id = rest[0u64..(rest.len() - suffix.len())].clone()
+        if id.is_empty() || id.contains("/") { return .None }
+        if !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
+        if method == .Get { return .Some(handle_article_cluster(id)?) }
+        if method == .Options { return .Some(http.Response.status(204u16)) }
+        return .Some(blood_api_lib.json.err_status(405u16, "method not allowed")) }
     if path.starts_with("/articles/") && !path.ends_with("/highlights") && !path.contains("/highlights/") && !path.ends_with("/excerpt") && path != "/articles/stats" && path != "/articles/state" && path != "/articles/read-before" && path != "/articles/read-all" && path != "/articles/home" && path != "/articles/facets" {
         let id = path[10u64..path.len()].clone()
         if id.is_empty() || id.contains("/") { return .None }
@@ -196,6 +206,7 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
     }
     let cluster = handle_cluster_mutation(path, method)
     if cluster is .Some(_) { return cluster }
+
     if path == "/highlights" {
         if method == .Get {
             let r = handle_highlights_mutation(user_id, path, method, req)?

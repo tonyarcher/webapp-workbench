@@ -73,20 +73,22 @@ pub fn handle_edition_list_from_req(user_id: str, req: http.Request) -> http.Res
     handle_edition_list(user_id, limit)?
 }
 
+pub fn article_cluster_json(c: times_up_api_blood.store.ArticleClusterRow) -> str {
+    let id = blood_api_lib.json.json_escape(c.id)
+    let label = blood_api_lib.json.json_escape(c.label)
+    let out = "{\"id\":\""; out.push(id); out.push("\",\"label\":\""); out.push(label)
+    out.push("\",\"memberCount\":"); out.push(std.text.show(c.member_count))
+    out.push(",\"growthRate\":"); out.push(std.text.show(c.growth_rate))
+    out.push(",\"firstSeen\":"); out.push(std.text.show(c.first_seen_ms))
+    out.push(",\"lastSeen\":"); out.push(std.text.show(c.last_seen_ms)); out.push("}")
+    out
+}
+
 fn handle_article_cluster(article_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
     if !blood_api_lib.jwt.is_uuid(article_id) { return blood_api_lib.json.err_status(400u16, "invalid article id") }
     let cluster = times_up_api_blood.store.find_cluster_for_article(article_id)?
     match cluster {
-        .Some(c) => {
-            let id = blood_api_lib.json.json_escape(c.id)
-            let label = blood_api_lib.json.json_escape(c.label)
-            let out = "{\"id\":\""; out.push(id); out.push("\",\"label\":\""); out.push(label)
-            out.push("\",\"memberCount\":"); out.push(std.text.show(c.member_count))
-            out.push(",\"growthRate\":"); out.push(std.text.show(c.growth_rate))
-            out.push(",\"firstSeen\":"); out.push(std.text.show(c.first_seen_ms))
-            out.push(",\"lastSeen\":"); out.push(std.text.show(c.last_seen_ms)); out.push("}")
-            blood_api_lib.json.json_response(200u16, out)
-        },
+        .Some(c) => blood_api_lib.json.json_response(200u16, article_cluster_json(c)),
         .None => blood_api_lib.json.err_status(404u16, "not found"),
     }
 }
@@ -125,4 +127,21 @@ fn handle_front_page_get(user_id: str) -> http.Response needs { sql.Db, std.sys.
     }
     body.push("]}")
     blood_api_lib.json.json_response(200u16, body)
+}
+
+test "article_cluster_json renders cluster fields" {
+    let row = times_up_api_blood.store.ArticleClusterRow {
+        id: "c1",
+        label: "Climate deal",
+        member_count: 7i32,
+        growth_rate: 1.5,
+        first_seen_ms: 100i64,
+        last_seen_ms: 200i64,
+    }
+    let json = article_cluster_json(row)
+    assert json.contains("\"id\":\"c1\"")
+    assert json.contains("Climate deal")
+    assert json.contains("\"memberCount\":7")
+    assert json.contains("\"firstSeen\":100")
+    assert json.contains("\"lastSeen\":200")
 }
