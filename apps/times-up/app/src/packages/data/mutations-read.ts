@@ -3,6 +3,22 @@ import { queueOrReport } from '../../services/syncing/outbox';
 import { articlesApi } from '../../services/api';
 import { markArticlesRead, markArticlesUnread } from '../../db/db';
 
+/**
+ * Require a real persistence acknowledgement from POST /articles/state.
+ * A stubbed or partial response must not leave the optimistic read paint
+ * standing as if the server had recorded it.
+ */
+export async function commitArticleState(
+    updates: Array<{ id: string; read?: boolean; starred?: boolean }>,
+): Promise<void> {
+    const res = await articlesApi.updateState(updates);
+    const persisted = res?.updated ?? 0;
+    if (!res?.ok || persisted < updates.length) {
+        await invalidateArticles();
+        throw new Error(`article state not persisted (${persisted}/${updates.length})`);
+    }
+}
+
 /** Best-effort local mirror of a read flip so offline stats keep readAt. */
 async function stampLocalRead(work: Promise<unknown>): Promise<void> {
     try {
@@ -22,7 +38,7 @@ async function stampLocalRead(work: Promise<unknown>): Promise<void> {
 export async function markShownRead(articleIds: string[]): Promise<boolean> {
     for (const id of articleIds) updateArticlesInCache(id, { read: 1 });
     try {
-        await articlesApi.updateState(articleIds.map((id) => ({ id, read: true })));
+        await commitArticleState(articleIds.map((id) => ({ id, read: true })));
         await stampLocalRead(markArticlesRead(articleIds));
     } catch (err) {
         console.error('markShownRead failed', err);
@@ -38,6 +54,7 @@ export async function markShownRead(articleIds: string[]): Promise<boolean> {
         await stampLocalRead(markArticlesRead(articleIds));
     }
     bustCounts();
+    await invalidateArticles();
     await invalidateLibrary();
     await invalidateFrontPage();
     return true;
@@ -47,7 +64,7 @@ export async function markShownUnread(articleIds: string[]): Promise<boolean> {
     if (!articleIds.length) return true;
     for (const id of articleIds) updateArticlesInCache(id, { read: 0 });
     try {
-        await articlesApi.updateState(articleIds.map((id) => ({ id, read: false })));
+        await commitArticleState(articleIds.map((id) => ({ id, read: false })));
         await stampLocalRead(markArticlesUnread(articleIds));
     } catch (err) {
         console.error('markShownUnread failed', err);
@@ -63,6 +80,7 @@ export async function markShownUnread(articleIds: string[]): Promise<boolean> {
         await stampLocalRead(markArticlesUnread(articleIds));
     }
     bustCounts();
+    await invalidateArticles();
     await invalidateLibrary();
     await invalidateFrontPage();
     return true;

@@ -1,0 +1,256 @@
+namespace times_up_api_blood
+
+// Port of the browser Interesting model (interesting-words.ts) so the aggregate
+// home endpoint and sidebar badges share one deterministic scoring algorithm.
+pub const INTERESTING_DEFAULT_STRICTNESS: i64 = 50i64
+pub const INTERESTING_MIN_WORD_LEN: u64 = 3u64
+pub const INTERESTING_SMALL_BATCH: u64 = 10u64
+pub const INTERESTING_KEEP_NUM: i64 = 9i64
+pub const INTERESTING_KEEP_DEN: i64 = 1000i64
+pub const INTERESTING_MIN_SCORE_SPAN: f64 = 1.5
+
+pub const INTERESTING_STOP_WORDS: Vec<str> = ["the","a","an","and","or","of","to","in","on","for","with","at","by",
+    "from","as","is","are","was","were","be","been","it","its","this","that","these","those","you","your",
+    "we","our","he","she","they","their","his","her","but","not","no","so","if","then","than","too","very",
+    "can","will","just","about","into","over","after","before","up","out","off","vs","according","said",
+    "says","would","could","may","might","also","still","amid","report","reported","more","most","many",
+    "much","such","how","what","when","where","who","why","which","while"]
+
+pub struct WordWeight {
+    pub word: str
+    pub weight: f64
+}
+
+pub struct ScoredCandidate {
+    pub id: str
+    pub title: str
+    pub score: f64
+    pub was_read: bool
+}
+
+pub fn is_interesting_stop(word: str) -> bool {
+    let found = for i in 0..INTERESTING_STOP_WORDS.len() {
+        if INTERESTING_STOP_WORDS[i] == word { break true }
+    } else { false }
+    found
+}
+
+pub fn extract_interesting_words(title: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    let lowered = std.text.lower(title)
+    let bytes: [u8] = lowered
+    loop (cursor: u64 = 0u64, pos: u64 = 0u64) {
+        if pos > bytes.len() { break out }
+        let sep = pos == bytes.len() || !((bytes[pos] >= 97u8 && bytes[pos] <= 122u8))
+        if sep && pos > cursor && pos - cursor >= INTERESTING_MIN_WORD_LEN {
+            let word = lowered[cursor..pos].clone()
+            if !is_interesting_stop(word) { out.push(word) }
+        }
+        let next = if sep { pos + 1u64 } else { cursor }
+        continue(next, pos + 1u64)
+    }
+}
+
+pub fn word_weight(words: Vec<WordWeight>, word: str) -> f64 {
+    let found = 0.0
+    for i in 0..words.len() {
+        if words[i].word == word { found = words[i].weight; break }
+    }
+    found
+}
+
+pub fn interesting_score(title: str, words: Vec<WordWeight>) -> f64 {
+    let tokens = extract_interesting_words(title)
+    if tokens.len() == 0u64 { return 0.0 }
+    let sum = 0.0
+    for i in 0..tokens.len() {
+        sum = sum + word_weight(words, tokens[i])
+    }
+    sum / tokens.len().to_f64()
+}
+
+pub fn clamp_interesting_strictness(value: i64) -> i64 {
+    if value < 0i64 { return 0i64 }
+    if value > 100i64 { return 100i64 }
+    value
+}
+
+/// Match the browser's Math.round for fractional strictness (33.6 -> 34).
+pub fn round_clamp_strictness(value: f64) -> i64 {
+    clamp_interesting_strictness((value + 0.5).to_i64())
+}
+
+pub fn strictness_min_score(strictness: i64) -> f64 {
+    (clamp_interesting_strictness(strictness).to_f64() / 100.0) * INTERESTING_MIN_SCORE_SPAN
+}
+
+// ceil(N * (1 - s * 0.9 / 100)) == N - floor(N * s * 9 / 1000)
+pub fn strictness_keep(strictness: i64, positives: u64) -> u64 {
+    let s = clamp_interesting_strictness(strictness)
+    let dropped = (positives.to_i64() * s * INTERESTING_KEEP_NUM) / INTERESTING_KEEP_DEN
+    let kept = positives.to_i64() - dropped
+    if kept < 1i64 { return 1u64 }
+    kept.to_u64()
+}
+
+pub fn positive_scored(candidates: Vec<ScoredCandidate>, words: Vec<WordWeight>) -> Vec<ScoredCandidate> {
+    let out: Vec<ScoredCandidate> = Vec.new()
+    for i in 0..candidates.len() {
+        let score = interesting_score(candidates[i].title, words)
+        if score > 0.0 {
+            out.push(ScoredCandidate { id: candidates[i].id.clone(), title: candidates[i].title.clone(), score: score, was_read: candidates[i].was_read })
+        }
+    }
+    out
+}
+
+fn better(left: ScoredCandidate, right: ScoredCandidate) -> bool {
+    if left.score != right.score { return left.score > right.score }
+    left.id < right.id
+}
+
+fn sort_scored(items: Vec<ScoredCandidate>) -> Vec<ScoredCandidate> {
+    let remaining = Vec.new<ScoredCandidate>()
+    for i in 0..items.len() { remaining.push(items[i].clone()) }
+    let sorted: Vec<ScoredCandidate> = Vec.new()
+    while remaining.len() > 0u64 {
+        let best = 0u64
+        for i in 1u64..remaining.len() {
+            if better(remaining[i].clone(), remaining[best].clone()) { best = i }
+        }
+        sorted.push(remaining[best].clone())
+        let next: Vec<ScoredCandidate> = Vec.new()
+        for i in 0..remaining.len() {
+            if i != best { next.push(remaining[i].clone()) }
+        }
+        remaining = next
+    }
+    sorted
+}
+
+pub fn select_interesting_ids(candidates: Vec<ScoredCandidate>, words: Vec<WordWeight>, strictness: i64) -> Vec<str> {
+    let positives = sort_scored(positive_scored(candidates, words))
+    let out: Vec<str> = Vec.new()
+    if positives.len() <= INTERESTING_SMALL_BATCH {
+        for i in 0..positives.len() { out.push(positives[i].id.clone()) }
+        return out
+    }
+    let s = clamp_interesting_strictness(strictness)
+    let floor = strictness_min_score(s)
+    let qualified: Vec<ScoredCandidate> = Vec.new()
+    for i in 0..positives.len() {
+        if positives[i].score >= floor { qualified.push(positives[i].clone()) }
+    }
+    let keep = strictness_keep(s, positives.len())
+    let picked: Vec<bool> = Vec.new()
+    for i in 0..qualified.len() { picked.push(false) }
+    for _ in 0..keep {
+        let best = -1i64
+        for i in 0..qualified.len() {
+            if picked[i] { continue }
+            if best < 0i64 || better(qualified[i].clone(), qualified[best.to_u64()].clone()) { best = i.to_i64() }
+        }
+        if best < 0i64 { break }
+        picked[best.to_u64()] = true
+        out.push(qualified[best.to_u64()].id.clone())
+    }
+    out
+}
+
+test "extract_interesting_words matches contract token cases" {
+    assert extract_interesting_words("The Climate, 2026!").len() == 1u64
+    assert extract_interesting_words("The Climate, 2026!")[0u64] == "climate"
+    assert extract_interesting_words("A short climate plan").len() == 3u64
+    assert extract_interesting_words("Up vs Down").len() == 1u64
+    assert extract_interesting_words("Up vs Down")[0u64] == "down"
+    assert extract_interesting_words("!!!").len() == 0u64
+}
+
+test "interesting_score matches contract score cases" {
+    let climate: Vec<WordWeight> = [WordWeight { word: "climate", weight: 2.0 }]
+    assert interesting_score("The Climate, 2026!", climate) == 2.0
+    assert interesting_score("climate climate", climate) == 2.0
+    assert interesting_score("A short climate plan", climate) > 0.66
+    assert interesting_score("A short climate plan", climate) < 0.67
+    assert interesting_score("Local markets", climate) == 0.0
+    let good_bad: Vec<WordWeight> = [WordWeight { word: "good", weight: 2.0 }, WordWeight { word: "bad", weight: -1.0 }]
+    assert interesting_score("good bad", good_bad) == 0.5
+}
+
+fn alpha_candidates() -> Vec<ScoredCandidate> {
+    let out: Vec<ScoredCandidate> = Vec.new()
+    for i in 1u64..13u64 {
+        let suffix = if i < 10u64 { "0${i}" } else { "${i}" }
+        out.push(ScoredCandidate { id: "b${suffix}", title: "alpha", score: 0.0, was_read: false })
+    }
+    out
+}
+
+test "select_interesting_ids keeps every positive in small batches" {
+    let words: Vec<WordWeight> = [WordWeight { word: "climate", weight: 2.0 }]
+    let batch: Vec<ScoredCandidate> = [
+        ScoredCandidate { id: "a3", title: "A short climate plan", score: 0.0, was_read: false },
+        ScoredCandidate { id: "a1", title: "The Climate, 2026!", score: 0.0, was_read: false },
+        ScoredCandidate { id: "a2", title: "climate climate", score: 0.0, was_read: false },
+        ScoredCandidate { id: "a4", title: "Local markets", score: 0.0, was_read: false },
+    ]
+    let picked = select_interesting_ids(batch, words, 50i64)
+    assert picked.len() == 3u64
+    assert picked[0u64] == "a1"
+    assert picked[1u64] == "a2"
+    assert picked[2u64] == "a3"
+}
+
+test "select_interesting_ids honors strictness keep fraction" {
+    let words: Vec<WordWeight> = [WordWeight { word: "alpha", weight: 2.0 }]
+    assert select_interesting_ids(alpha_candidates(), words, 50i64).len() == 7u64
+    assert select_interesting_ids(alpha_candidates(), words, 100i64).len() == 2u64
+    assert select_interesting_ids(alpha_candidates(), words, 0i64).len() == 12u64
+}
+
+test "strictness helpers clamp and keep at least one" {
+    assert clamp_interesting_strictness(-5i64) == 0i64
+    assert clamp_interesting_strictness(150i64) == 100i64
+    assert strictness_min_score(50i64) > 0.74
+    assert strictness_min_score(50i64) < 0.76
+    assert strictness_keep(100i64, 1u64) == 1u64
+}
+
+test "round_clamp_strictness matches contract clamp cases" {
+    assert round_clamp_strictness(150.0) == 100i64
+    assert round_clamp_strictness(-5.0) == 0i64
+    assert round_clamp_strictness(33.6) == 34i64
+    assert round_clamp_strictness(50.0) == 50i64
+}
+
+test "select_interesting_ids filters zero and negative scores" {
+    let words: Vec<WordWeight> = [
+        WordWeight { word: "good", weight: 2.0 },
+        WordWeight { word: "bad", weight: -1.0 },
+        WordWeight { word: "zero", weight: 0.0 },
+    ]
+    let batch: Vec<ScoredCandidate> = [
+        ScoredCandidate { id: "c1", title: "good bad", score: 0.0, was_read: false },
+        ScoredCandidate { id: "c2", title: "good", score: 0.0, was_read: false },
+        ScoredCandidate { id: "c3", title: "bad", score: 0.0, was_read: false },
+        ScoredCandidate { id: "c4", title: "zero", score: 0.0, was_read: false },
+        ScoredCandidate { id: "c5", title: "good good bad", score: 0.0, was_read: false },
+    ]
+    let picked = select_interesting_ids(batch, words, 50i64)
+    assert picked.len() == 3u64
+    assert picked[0u64] == "c2"
+    assert picked[1u64] == "c5"
+    assert picked[2u64] == "c1"
+}
+
+test "keep fraction uses all positives, not just qualified above floor" {
+    let words: Vec<WordWeight> = [WordWeight { word: "alpha", weight: 2.0 }]
+    let out: Vec<ScoredCandidate> = Vec.new()
+    for i in 0u64..20u64 {
+        let title = if i < 15u64 { "alpha" } else { "alpha local markets" }
+        out.push(ScoredCandidate { id: "p${i}", title: title, score: 0.0, was_read: false })
+    }
+    let picked = select_interesting_ids(out, words, 50i64)
+    // 20 positives (15 strong, 5 scoring 2/3 < 0.75 floor); keep ceil(20 * 0.55) = 11 from 15 qualified.
+    assert picked.len() == 11u64
+}

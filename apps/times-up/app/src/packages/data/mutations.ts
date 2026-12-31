@@ -36,6 +36,7 @@ import {
 import { STAR_WORD_WEIGHT } from '../../services/interests/interesting-words';
 import { queueOrReport } from '../../services/syncing/outbox';
 import { markAllRead as markAllReadDb, markReadBefore as markReadBeforeDb, setArticleRead } from '../../db/db';
+import { commitArticleState } from './mutations-read';
 
 /** Best-effort local mirror of a read flip so offline stats keep readAt. */
 async function stampLocalRead(work: Promise<unknown>): Promise<void> {
@@ -278,7 +279,7 @@ export async function markArticleRead(articleId: string): Promise<boolean> {
     void articlesApi.recordAffinity(articleId, 1).catch(() => {});
     // Awaited so a subsequent unread-only refetch can't race this write.
     try {
-        await articlesApi.updateState([{ id: articleId, read: true }]);
+        await commitArticleState([{ id: articleId, read: true }]);
         await stampLocalRead(setArticleRead(articleId, 1));
     } catch (err) {
         console.error('markArticleRead failed', err);
@@ -300,21 +301,22 @@ export async function markArticleRead(articleId: string): Promise<boolean> {
         await stampLocalRead(setArticleRead(articleId, 1));
     }
     bustCounts();
+    await invalidateArticles();
     await invalidateLibrary();
     await invalidateFrontPage();
     return true;
 }
 
 /**
- * Persist the read flag when a reader opens an article, without clearing cached
- * article pages. The caller broadcasts `article-read` so open lists patch the
+ * Persist the read flag when a reader opens an article. The caller broadcasts `article-read` so open lists patch the
  * row in place; the row stays visible until the next refresh.
  */
 export async function markArticleReadOnOpen(articleId: string): Promise<boolean> {
     try {
-        await articlesApi.updateState([{ id: articleId, read: true }]);
+        await commitArticleState([{ id: articleId, read: true }]);
         void articlesApi.recordAffinity(articleId, 1).catch(() => {});
         await stampLocalRead(setArticleRead(articleId, 1));
+        await invalidateArticles();
         return true;
     } catch (err) {
         console.error('markArticleReadOnOpen failed', err);
@@ -331,7 +333,7 @@ export async function markArticleReadOnOpen(articleId: string): Promise<boolean>
 export async function markArticleUnread(articleId: string): Promise<boolean> {
     updateArticlesInCache(articleId, { read: 0 });
     try {
-        await articlesApi.updateState([{ id: articleId, read: false }]);
+        await commitArticleState([{ id: articleId, read: false }]);
         await stampLocalRead(setArticleRead(articleId, 0));
     } catch (err) {
         console.error('markArticleUnread failed', err);
@@ -351,6 +353,7 @@ export async function markArticleUnread(articleId: string): Promise<boolean> {
         await stampLocalRead(setArticleRead(articleId, 0));
     }
     bustCounts();
+    await invalidateArticles();
     await invalidateLibrary();
     await invalidateFrontPage();
     return true;
@@ -363,7 +366,8 @@ export async function markArticleUnread(articleId: string): Promise<boolean> {
 export async function toggleStar(articleId: string, nowStarred: boolean): Promise<boolean> {
     updateArticlesInCache(articleId, { starred: nowStarred });
     try {
-        await articlesApi.updateState([{ id: articleId, starred: nowStarred }]);
+        await commitArticleState([{ id: articleId, starred: nowStarred }]);
+        await invalidateArticles();
     } catch (err) {
         console.error('toggleStar failed', err);
         if (
@@ -389,6 +393,7 @@ export async function toggleStar(articleId: string, nowStarred: boolean): Promis
     // The seeded likes list is now stale either way: a star must reach the
     // model before its 5-minute TTL, and an unstar must stop seeding a word.
     invalidateStarredTitles();
+    await invalidateArticles();
     await invalidateFrontPage();
     return true;
 }
@@ -401,7 +406,7 @@ export async function toggleStar(articleId: string, nowStarred: boolean): Promis
 export async function bulkStar(items: Array<{ id: string; title: string }>): Promise<boolean> {
     for (const item of items) updateArticlesInCache(item.id, { starred: true });
     try {
-        await articlesApi.updateState(items.map((item) => ({ id: item.id, starred: true })));
+        await commitArticleState(items.map((item) => ({ id: item.id, starred: true })));
     } catch (err) {
         console.error('bulkStar failed', err);
         const queued = await queueOrReport(
@@ -421,6 +426,7 @@ export async function bulkStar(items: Array<{ id: string; title: string }>): Pro
         if (teach) adjustWordMap(item.title, STAR_WORD_WEIGHT, item.id);
     }
     invalidateStarredTitles();
+    await invalidateArticles();
     await invalidateFrontPage();
     return true;
 }

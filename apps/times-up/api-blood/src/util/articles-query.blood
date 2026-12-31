@@ -88,6 +88,11 @@ fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response n
     }
     let has_q = q.is_some()
     let fetch_limit = if has_q { 500i64 } else { limit + 1i64 }
+    let q_text = match q { .Some(v) => v, .None => "" }
+    if q_text == "is:starred" {
+        let starred = times_up_api_blood.store.list_starred_articles(user_id, fetch_limit)?
+        return blood_api_lib.json.json_response(200u16, "{\"items\":[${starred_json(starred)}],\"nextCursor\":null}")
+    }
     let rows_all = times_up_api_blood.store.list_articles_scoped(user_id, times_up_api_blood.store.ArticleQuery { scope_kind: scope_kind, scope_id: scope_id, sort: sort.clone(), unread_only: unread_only, limit: fetch_limit, since_ms: since_ms, cursor_k: cursor_k, cursor_id: cursor_id, q: q.clone() })?
     let rows = if has_q {
         let needle = match q { .Some(v) => v, .None => "" }
@@ -119,4 +124,13 @@ fn handle_articles_query_get(user_id: str, req: http.Request) -> http.Response n
         out.push("]}")
     }
     blood_api_lib.json.json_response(200u16, out)
+}
+
+fn starred_json(rows: Vec<times_up_api_blood.store.ArticleRow>) -> str {
+    let out = std.bytes.Bytes.new()
+    for i in 0..rows.len() {
+        if i > 0u64 { out.push_byte(44u8) }
+        out.push_str(article_json(rows[i].clone()))
+    }
+    std.bytes.to_str(out.view_of()) ?? ""
 }

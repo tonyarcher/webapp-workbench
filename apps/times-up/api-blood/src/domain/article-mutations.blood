@@ -51,6 +51,9 @@ fn handle_articles_read_all_post(user_id: str, req: http.Request) -> http.Respon
 
 fn handle_articles_home_post(user_id: str, req: http.Request) -> http.Response needs { sql.Db, std.sys.Clock } fails { sql.Error } {
     let body = body_string(req)
+    if blood_api_lib.json.json_string_field(body, "mode") == "interesting" {
+        return blood_api_lib.json.json_response(200u16, interesting_home_json(body, user_id)?)
+    }
     let unread_only = body.contains("\"unreadOnly\":true")
     let rows = times_up_api_blood.store.home_candidates(user_id, unread_only, 200i64)?
     let folders = times_up_api_blood.store.list_folders(user_id)?

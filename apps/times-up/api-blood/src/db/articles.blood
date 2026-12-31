@@ -253,14 +253,19 @@ pub fn mark_read_before_feed(user_id: str, feed_id: str, cutoff_ms: i64) -> () n
 pub struct HomeCandidateRow {
     pub folder_id: str
     pub article_id: str
+    pub title: str
     pub hot: f64
     pub was_read: bool
 }
 
 pub fn home_candidates(user_id: str, unread_only: bool, limit: i64) -> Vec<HomeCandidateRow> needs { sql.Db } fails { sql.Error } {
     let filter = if unread_only { "AND COALESCE(s.read, false) = false" } else { "" }
-    let q = "SELECT ff.folder_id::text AS folder_id, a.id AS article_id, a.hot, COALESCE(s.read, false) AS was_read FROM folder_feeds ff JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid JOIN articles a ON a.feed_id = ff.feed_id LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid WHERE 1=1 ${filter} ORDER BY a.published_at DESC, a.id DESC LIMIT $2"
+    let q = "SELECT ff.folder_id::text AS folder_id, a.id AS article_id, a.title AS title, a.hot, COALESCE(s.read, false) AS was_read FROM folder_feeds ff JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid JOIN articles a ON a.feed_id = ff.feed_id LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid WHERE 1=1 ${filter} ORDER BY a.published_at DESC, a.id DESC LIMIT $2"
     sql.query_as<HomeCandidateRow>(q, [sql.text(user_id), sql.int(limit)])?
+}
+pub fn list_starred_articles(user_id: str, limit: i64) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
+    let q = "${article_select()} WHERE COALESCE(s.starred, false) = true AND (EXISTS (SELECT 1 FROM subscriptions sub WHERE sub.user_id = $1::uuid AND sub.feed_id = a.feed_id) OR EXISTS (SELECT 1 FROM sources src WHERE src.user_id = $1::uuid AND src.feed_id = a.feed_id)) ORDER BY a.published_at DESC, a.id DESC LIMIT $2"
+    sql.query_as<ArticleRow>(q, [sql.text(user_id), sql.int(limit)])?
 }
 
 

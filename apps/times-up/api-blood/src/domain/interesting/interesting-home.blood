@@ -1,0 +1,236 @@
+namespace times_up_api_blood
+
+const HOME_DEFAULT_CANDIDATES: i64 = 200i64
+const HOME_MAX_CANDIDATES: i64 = 1000i64
+const HOME_DEFAULT_PER_FOLDER: i64 = 10i64
+const HOME_MAX_PER_FOLDER: i64 = 200i64
+
+pub struct HomeRequest {
+    pub mode: str
+    pub unread_only: bool
+    pub word_map: Vec<WordWeight>
+    pub strictness: i64
+    pub strictness_by_folder: Vec<(str, i64)>
+    pub excluded: Vec<str>
+    pub candidate_limit: i64
+    pub per_folder: i64
+}
+
+fn int_field(body: str, key: str, default: i64) -> i64 {
+    let needle = "\"${key}\":"
+    let at = try { body.find(needle)? } catch { std.NotFound { .. } => return default }
+    let rest = body[at + needle.len()..body.len()].clone()
+    let end = rest.len()
+    for i in 0..rest.len() {
+        let c = rest.byte(i)
+        if c == 44u8 || c == 125u8 || c == 32u8 || c == 10u8 { end = i; break }
+    }
+    try { std.num.parse_i64(rest[0u64..end].trim())? } catch { _ => default }
+}
+
+fn strictness_field(body: str, key: str, default: i64) -> i64 {
+    let needle = "\"${key}\":"
+    let at = try { body.find(needle)? } catch { std.NotFound { .. } => return default }
+    let rest = body[at + needle.len()..body.len()].clone()
+    let end = rest.len()
+    for i in 0..rest.len() {
+        let c = rest.byte(i)
+        if c == 44u8 || c == 125u8 || c == 32u8 || c == 10u8 { end = i; break }
+    }
+    let raw = try { std.num.parse_f64(rest[0u64..end].trim())? } catch { _ => return default }
+    round_clamp_strictness(raw)
+}
+
+fn bounded_int(body: str, key: str, default: i64, max: i64) -> i64 {
+    let raw = int_field(body, key, default)
+    if raw <= 0i64 { return default }
+    if raw > max { return max }
+    raw
+}
+
+fn parse_word_map(body: str) -> Vec<WordWeight> {
+    let out: Vec<WordWeight> = Vec.new()
+    let raw = blood_api_lib.request.json_object_after_key(body, "wordMap")
+    match raw {
+        .Some(obj) => {
+            for entry in blood_api_lib.request.json_object_entries(obj) {
+                let pair = entry.clone()
+                let weight = try { std.num.parse_f64(pair.1)? } catch { _ => continue }
+                out.push(WordWeight { word: pair.0, weight: weight })
+            }
+        },
+        .None => (),
+    }
+    out
+}
+
+fn parse_strictness_map(body: str) -> Vec<(str, i64)> {
+    let out: Vec<(str, i64)> = Vec.new()
+    let raw = blood_api_lib.request.json_object_after_key(body, "strictnessByFolder")
+    match raw {
+        .Some(obj) => {
+            for entry in blood_api_lib.request.json_object_entries(obj) {
+                let pair = entry.clone()
+                let value = try { std.num.parse_f64(pair.1)? } catch { _ => continue }
+                out.push((pair.0, round_clamp_strictness(value)))
+            }
+        },
+        .None => (),
+    }
+    out
+}
+
+fn parse_excluded(body: str) -> Vec<str> {
+    let arr = blood_api_lib.json.json_array_field(body, "excludedFolderIds")
+    if arr.is_empty() { return Vec.new<str>() }
+    blood_api_lib.json.json_strings(arr)
+}
+
+pub fn parse_home_request(body: str) -> HomeRequest {
+    HomeRequest {
+        mode: blood_api_lib.json.json_string_field(body, "mode"),
+        unread_only: blood_api_lib.json.json_bool_field(body, "unreadOnly"),
+        word_map: parse_word_map(body),
+        strictness: strictness_field(body, "strictness", INTERESTING_DEFAULT_STRICTNESS),
+        strictness_by_folder: parse_strictness_map(body),
+        excluded: parse_excluded(body),
+        candidate_limit: bounded_int(body, "candidateLimit", HOME_DEFAULT_CANDIDATES, HOME_MAX_CANDIDATES),
+        per_folder: bounded_int(body, "perFolder", HOME_DEFAULT_PER_FOLDER, HOME_MAX_PER_FOLDER),
+    }
+}
+
+fn contains_id(ids: Vec<str>, target: str) -> bool {
+    let found = for i in 0..ids.len() {
+        if ids[i] == target { break true }
+    } else { false }
+    found
+}
+
+fn strictness_for(req: HomeRequest, folder_id: str) -> i64 {
+    let found = req.strictness
+    for i in 0..req.strictness_by_folder.len() {
+        if req.strictness_by_folder[i].0 == folder_id {
+            found = req.strictness_by_folder[i].1
+            break
+        }
+    }
+    clamp_interesting_strictness(found)
+}
+
+fn candidates_for_folder(rows: Vec<times_up_api_blood.store.HomeCandidateRow>, folder_id: str, unread_only: bool) -> Vec<ScoredCandidate> {
+    let out: Vec<ScoredCandidate> = Vec.new()
+    for i in 0..rows.len() {
+        if rows[i].folder_id != folder_id { continue }
+        if unread_only && rows[i].was_read { continue }
+        out.push(ScoredCandidate {
+            id: rows[i].article_id.clone(),
+            title: rows[i].title.clone(),
+            score: 0.0,
+            was_read: rows[i].was_read,
+        })
+    }
+    out
+}
+
+fn unread_selected(ids: Vec<str>, rows: Vec<times_up_api_blood.store.HomeCandidateRow>) -> u64 {
+    let count = 0u64
+    for i in 0..ids.len() {
+        for j in 0..rows.len() {
+            if rows[j].article_id == ids[i] && !rows[j].was_read { count = count + 1u64; break }
+        }
+    }
+    count
+}
+
+fn section_json(user_id: str, folder: times_up_api_blood.store.FolderRow, ids: Vec<str>, matched: u64, limit: i64) -> str needs { sql.Db } fails { sql.Error } {
+    let items: Vec<str> = Vec.new()
+    for i in 0..ids.len() {
+        if items.len().to_i64() >= limit { break }
+        let row = times_up_api_blood.store.get_article_for_user(user_id, ids[i])?
+        match row {
+            .Some(article) => items.push(article_json(article)),
+            .None => (),
+        }
+    }
+    "{\"folderId\":\"${blood_api_lib.json.json_escape(folder.id)}\",\"title\":\"${blood_api_lib.json.json_escape(folder.title)}\",\"matched\":${matched},\"articles\":${blood_api_lib.json.json_array_raw(items)}}"
+}
+
+pub fn interesting_sections_json(sections: Vec<str>, generated_at_ms: i64) -> str {
+    "{\"generatedAt\":${generated_at_ms},\"sections\":${blood_api_lib.json.json_array_raw(sections)}}"
+}
+
+pub fn interesting_home_json(body: str, user_id: str) -> str needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+    let req = parse_home_request(body)
+    let rows = times_up_api_blood.store.home_candidates(user_id, false, req.candidate_limit)?
+    let folders = times_up_api_blood.store.list_folders(user_id)?
+    let sections: Vec<str> = Vec.new()
+    for i in 0..folders.len() {
+        if contains_id(req.excluded, folders[i].id) { continue }
+        let candidates = candidates_for_folder(rows, folders[i].id, req.unread_only)
+        let picked = select_interesting_ids(candidates, req.word_map, strictness_for(req, folders[i].id))
+        let matched = unread_selected(picked, rows)
+        sections.push(section_json(user_id, folders[i].clone(), picked, matched, req.per_folder)?)
+    }
+    interesting_sections_json(sections, blood_api_lib.time.now_ms())
+}
+
+test "parse_home_request decodes word map, strictness and limits" {
+    let body = "{\"mode\":\"interesting\",\"wordMap\":{\"climate\":2,\"energy\":-1},\"strictness\":40,\"strictnessByFolder\":{\"f1\":80},\"excludedFolderIds\":[\"f2\"],\"candidateLimit\":300,\"perFolder\":5}"
+    let req = parse_home_request(body)
+    assert req.mode == "interesting"
+    assert req.word_map.len() == 2u64
+    assert word_weight(req.word_map, "climate") == 2.0
+    assert word_weight(req.word_map, "energy") == -1.0
+    assert req.strictness == 40i64
+    assert strictness_for(req, "f1") == 80i64
+    assert strictness_for(req, "f3") == 40i64
+    assert contains_id(req.excluded, "f2")
+    assert req.candidate_limit == 300i64
+    assert req.per_folder == 5i64
+    assert !req.unread_only
+}
+
+test "parse_home_request rounds fractional strictness and clamps bounds" {
+    let req = parse_home_request("{\"mode\":\"interesting\",\"strictness\":33.6,\"strictnessByFolder\":{\"f1\":12.6}}")
+    assert req.strictness == 34i64
+    assert strictness_for(req, "f1") == 13i64
+    let defaults = parse_home_request("{\"mode\":\"interesting\"}")
+    assert defaults.candidate_limit == HOME_DEFAULT_CANDIDATES
+    assert defaults.per_folder == HOME_DEFAULT_PER_FOLDER
+    assert defaults.strictness == INTERESTING_DEFAULT_STRICTNESS
+    assert defaults.word_map.len() == 0u64
+    let huge = parse_home_request("{\"candidateLimit\":99999,\"perFolder\":99999,\"strictness\":-3,\"unreadOnly\":true}")
+    assert huge.candidate_limit == HOME_MAX_CANDIDATES
+    assert huge.per_folder == HOME_MAX_PER_FOLDER
+    assert huge.strictness == 0i64
+    assert huge.unread_only
+}
+
+test "candidates_for_folder honors folder and unread_only filter" {
+    let row1 = times_up_api_blood.store.HomeCandidateRow {
+        folder_id: "f1", article_id: "a1", title: "Climate plan", hot: 1.0, was_read: false,
+    }
+    let row2 = times_up_api_blood.store.HomeCandidateRow {
+        folder_id: "f1", article_id: "a2", title: "Climate read", hot: 1.0, was_read: true,
+    }
+    let row3 = times_up_api_blood.store.HomeCandidateRow {
+        folder_id: "f2", article_id: "a3", title: "Climate other", hot: 1.0, was_read: false,
+    }
+    let rows: Vec<times_up_api_blood.store.HomeCandidateRow> = [row1, row2, row3]
+    let all = candidates_for_folder(rows, "f1", false)
+    assert all.len() == 2u64
+    let unread = candidates_for_folder(rows, "f1", true)
+    assert unread.len() == 1u64
+    assert unread[0u64].id == "a1"
+    let ids: Vec<str> = Vec.new()
+    for i in 0..unread.len() { ids.push(unread[i].id.clone()) }
+    assert unread_selected(ids, rows) == 1u64
+}
+
+test "interesting_sections_json emits one flat sections array" {
+    let sections: Vec<str> = ["{\"folderId\":\"f1\",\"matched\":2,\"articles\":[]}"]
+    let json = interesting_sections_json(sections, 42i64)
+    assert json.contains("\"generatedAt\":42")
+    assert json.contains("\"sections\":[{\"folderId\":\"f1\"")
+    assert !json.contains("\"sections\":[[")
+}
