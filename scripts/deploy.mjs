@@ -290,9 +290,16 @@ const SCHEMA_DOC_PLUGINS = (() => {
     return {};
 })();
 
-function generateSchemaDocs() {
+function generateSchemaDocs(engineIsRemote) {
     if (env.SCHEMA_DOCS_AUTO === '0') return;
     if (!hasTool('tbls')) return;
+    // The WSL engine publishes Postgres on its own loopback, which a Windows
+    // tbls.exe cannot reach even when launched from inside WSL (Windows binaries
+    // use the Windows network stack). Skip docs regeneration on that engine path.
+    if (engineIsRemote) {
+        console.log('Schema docs skipped: WSL engine loopback is not reachable from Windows tbls.');
+        return;
+    }
     const defaultDatabases = 'times_up,stock,calendar,radio,silo,fitness,users,forgejo';
     const pluginDatabases = Object.keys(SCHEMA_DOC_PLUGINS);
     const source = (env.SCHEMA_DOCS_DATABASES || [defaultDatabases, ...pluginDatabases].join(',')).trim();
@@ -322,7 +329,7 @@ if (import.meta.main) {
     const composeAction = down ? 'down' : status ? 'ps' : 'up -d --build';
     if (!down && !status) {
         checkGateway();
-        generateSchemaDocs();
+        generateSchemaDocs(engineIsRemote);
     }
     if (engineIsRemote) {
         if (!down && !status) {
