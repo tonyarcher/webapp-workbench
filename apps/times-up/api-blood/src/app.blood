@@ -49,7 +49,10 @@ pub const R_SAVED_ARTICLES_POST: u32 = 74u32
 pub const R_SYNC_POST: u32 = 75u32
 pub const R_NOTES_GET: u32 = 80u32
 pub const R_INTERESTS_LIST: u32 = 99u32
-pub const R_INTERESTS_ADD: u32 = 100u32
+// Blood's Linux HTTP runtime claims route id 100 internally (verified on the
+// prod Linux binary: 100 duplicates, 101 and 199 do not). Avoid id 100 to
+// prevent DuplicateRouteId at startup.
+pub const R_INTERESTS_ADD: u32 = 200u32
 pub const R_INTERESTS_EDIT: u32 = 101u32
 pub const R_INTERESTS_FORGET: u32 = 102u32
 pub const R_INTERESTS_MERGE: u32 = 103u32

@@ -73,3 +73,9 @@ test "registered route ids are unique" {
     assert all_route_ids().len() > 0u64
     assert route_ids_unique()
 }
+
+test "registered route ids avoid the Linux runtime route id 100" {
+    for id in all_route_ids() {
+        assert id != 100u32
+    }
+}
