@@ -1,7 +1,7 @@
 // Deploy driver: render gateway config, publish static assets to S3, then compose up.
 // Usage: bun scripts/deploy.mjs [--down | --status]
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -92,6 +92,24 @@ function composeInEngine(composeAction) {
 function checkGateway() {
     if (!env.S3_BUCKET) throw new Error('S3_BUCKET is required (set it in deploy/.env)');
     const rendered = existsSync(confPath) ? readFileSync(confPath, 'utf8') : '';
+    // Exact-location aliases ending in /index.html make nginx's default
+    // `index index.html` append a second index.html (500 on app roots), while
+    // directory aliases make nginx look under its default root (404). Serve the
+    // baked document directly with try_files instead.
+    const normalized = rendered
+        .replace(
+            /^(\s*)try_files \/usr\/share\/nginx\/assets\/apps\/([^/\s]+)\/index\.html =404;\r?$/gm,
+            '$1root /usr/share/nginx/assets;\n$1try_files /apps/$2/index.html =404;',
+        )
+        .replace(
+            /^(\s*)alias \/usr\/share\/nginx\/assets\/apps\/([^/\s]+)\/;\r?$/gm,
+            '$1root /usr/share/nginx/assets;\n$1try_files /apps/$2/index.html =404;',
+        )
+        .replace(
+            /^(\s*)alias (\/usr\/share\/nginx\/assets\/apps\/([^/\s]+)\/index\.html);\r?$/gm,
+            '$1root /usr/share/nginx/assets;\n$1try_files /apps/$3/index.html =404;',
+        );
+    if (normalized !== rendered) writeFileSync(confPath, normalized);
     // The per-app locations, asset-origin server block, and schema-docs
     // location are rendered by the gateway task and depend on
     // (schema-docs generation now runs via tbls in generateSchemaDocs)
@@ -140,9 +158,56 @@ function distDirOf(app) {
     return null;
 }
 
+const TUNNEL_READY_ATTEMPTS = 12;
+const TUNNEL_READY_INTERVAL_MS = 2000;
+const ATOMIC_WAIT_BYTES = 4;
+
+/** Seed SeaweedFS IAM and wait for its S3 gateway over a tunneled DOCKER_HOST. */
+function seedAndWaitForStoreInTunnel() {
+    const dockerExec = (args, input) =>
+        spawnSync('docker', ['exec', ...(input === undefined ? [] : ['-i']), STORE_CONTAINER, ...args], {
+            cwd: root,
+            encoding: 'utf8',
+            env,
+            ...(input === undefined ? {} : { input }),
+        });
+    const waitUntil = (check, label) => {
+        for (let attempt = 0; attempt < TUNNEL_READY_ATTEMPTS; attempt++) {
+            if (check()) return;
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(ATOMIC_WAIT_BYTES)), 0, 0, TUNNEL_READY_INTERVAL_MS);
+        }
+        throw new Error(label);
+    };
+    waitUntil(() => dockerExec(['test', '-f', '/tmp/seaweedfs-s3.json']).status === 0, 'SeaweedFS config missing');
+    const iam = dockerExec(
+        ['weed', 'shell', '-master=127.0.0.1:9333', '-filer=127.0.0.1:8888'],
+        's3.iam.import -file /tmp/seaweedfs-s3.json -apply\n',
+    );
+    if (iam.status !== 0) {
+        throw new Error(
+            'failed to import SeaweedFS IAM: ' + (iam.stderr || iam.stdout || '').slice(-ERROR_SNIPPET_CHARS),
+        );
+    }
+    const restarted = spawnSync('docker', ['restart', STORE_CONTAINER], { cwd: root, encoding: 'utf8', env });
+    if (restarted.status !== 0) throw new Error('failed to restart SeaweedFS');
+    waitUntil(
+        () =>
+            (dockerExec(['nc', '-w', '3', '127.0.0.1', '8333'], 'GET / HTTP/1.0\r\n\r\n').stdout || '').includes(
+                'HTTP/',
+            ),
+        'SeaweedFS S3 gateway did not become ready',
+    );
+}
+
 // Seed the local SeaweedFS IAM identity and wait until its S3 gateway is
 // ready. Uses the same engine host mechanism as compose, before any publish.
 function seedAndWaitForStoreInEngine(engineIsRemote) {
+    // Git Bash docker ignores DOCKER_HOST, so drive the tunneled engine
+    // directly from Node instead of through bash -lc.
+    if (env.DOCKER_HOST && !engineIsRemote) {
+        seedAndWaitForStoreInTunnel();
+        return;
+    }
     const script = `set -euo pipefail
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
     if docker exec '${STORE_CONTAINER}' test -f /tmp/seaweedfs-s3.json; then break; fi
@@ -324,12 +389,54 @@ function generateSchemaDocs(engineIsRemote) {
     }
 }
 
+/**
+ * Stage built assets for the gateway image. Nginx rewrites /<app>/assets/<file>
+ * to /apps/<app>/<file>, so dist/ and dist/assets/ are flattened into one
+ * directory per app under deploy/assets/apps/.
+ */
+function stageLocalAssets() {
+    const assetsRoot = join(root, 'deploy', 'assets', 'apps');
+    for (const app of catalog.apps) {
+        const dist = distDirOf(app);
+        if (!dist || !app.basePath) continue;
+        const key = app.basePath.replace(/^\/+|\/+$/g, '');
+        const target = join(assetsRoot, key);
+        rmSync(target, { recursive: true, force: true });
+        mkdirSync(target, { recursive: true });
+        for (const entry of readdirSync(dist, { withFileTypes: true })) {
+            if (entry.isDirectory()) {
+                if (entry.name === 'assets') cpSync(join(dist, 'assets'), target, { recursive: true, force: true });
+            } else {
+                cpSync(join(dist, entry.name), join(target, entry.name), { force: true });
+            }
+        }
+        // Vite emits root-relative /assets/... links; the gateway serves each
+        // app under its basePath, so prefix those links in the document.
+        const indexPath = join(target, 'index.html');
+        if (existsSync(indexPath)) {
+            const base = app.basePath.endsWith('/') ? app.basePath : `${app.basePath}/`;
+            const renderedIndex = readFileSync(indexPath, 'utf8').replace(
+                /((?:src|href)=")\/(assets\/|favicon\.svg|icon-\d+\.png|manifest\.webmanifest|sw\.js)/g,
+                `$1${base}$2`,
+            );
+            writeFileSync(indexPath, renderedIndex);
+        }
+    }
+    const docs = join(root, 'deploy', 'schema-docs-out');
+    const docsTarget = join(assetsRoot, 'schema-docs');
+    if (existsSync(docs)) {
+        rmSync(docsTarget, { recursive: true, force: true });
+        cpSync(docs, docsTarget, { recursive: true, force: true });
+    }
+}
+
 if (import.meta.main) {
     const engineIsRemote = process.platform === 'win32' && !env.DOCKER_HOST && !dockerAvailable();
     const composeAction = down ? 'down' : status ? 'ps' : 'up -d --build';
     if (!down && !status) {
         checkGateway();
         generateSchemaDocs(engineIsRemote);
+        stageLocalAssets();
     }
     if (engineIsRemote) {
         if (!down && !status) {

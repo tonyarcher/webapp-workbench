@@ -7,4 +7,5 @@ FROM nginx:1.30.9-alpine
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY gateway/certs/ /etc/nginx/certs/
 COPY hello/ /usr/share/nginx/hello/
+COPY assets/ /usr/share/nginx/assets/
 EXPOSE 80 443

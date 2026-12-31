@@ -56,3 +56,5 @@ apps/schema-docs/explorer/build/
 apps/schema-docs/explorer/.gradle/
 apps/schema-docs/explorer/.kotlin/
 apps/schema-docs/explorer/kotlin-js-store/
+deploy/assets/
+deploy/schema-docs-out/
