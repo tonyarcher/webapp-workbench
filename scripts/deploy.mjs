@@ -389,6 +389,20 @@ function generateSchemaDocs(engineIsRemote) {
     }
 }
 
+/** Render the #app-config origins baked into an API-backed app's index.html. */
+function renderedAppConfig(app) {
+    const publicOrigin = (env.PUBLIC_ORIGIN || '').replace(/\/+$/, '');
+    const route = Object.entries(catalog.apiRoutes || {}).find(([, info]) => info.path === `${app.basePath}api/`);
+    if (!publicOrigin || !route) return null;
+    const [service] = route;
+    const override = env[`${service.replace(/-/g, '_').toUpperCase()}_API_BASE`];
+    const apiBase = override || `${publicOrigin}${app.basePath}api`;
+    const identityBase = (env.OAUTH_PUBLIC_BASE || `${publicOrigin}/user-api`).replace(
+        '${PUBLIC_ORIGIN}',
+        publicOrigin,
+    );
+    return JSON.stringify({ apiBase, identityBase });
+}
 /**
  * Stage built assets for the gateway image. Nginx rewrites /<app>/assets/<file>
  * to /apps/<app>/<file>, so dist/ and dist/assets/ are flattened into one
@@ -411,15 +425,33 @@ function stageLocalAssets() {
             }
         }
         // Vite emits root-relative /assets/... links; the gateway serves each
-        // app under its basePath, so prefix those links in the document.
+        // app under its basePath, so prefix those links in the document and
+        // fill in the runtime API/identity origins for API-backed apps.
+        const base = app.basePath.endsWith('/') ? app.basePath : `${app.basePath}/`;
         const indexPath = join(target, 'index.html');
         if (existsSync(indexPath)) {
-            const base = app.basePath.endsWith('/') ? app.basePath : `${app.basePath}/`;
-            const renderedIndex = readFileSync(indexPath, 'utf8').replace(
+            let renderedIndex = readFileSync(indexPath, 'utf8').replace(
                 /((?:src|href)=")\/(assets\/|favicon\.svg|icon-\d+\.png|manifest\.webmanifest|sw\.js)/g,
                 `$1${base}$2`,
             );
+            const config = renderedAppConfig(app);
+            if (config) {
+                renderedIndex = renderedIndex.replace(
+                    /(<script id="app-config" type="application\/json">)[\s\S]*?(<\/script>)/,
+                    `$1${config}$2`,
+                );
+            }
             writeFileSync(indexPath, renderedIndex);
+        }
+        // The generated service worker precaches root-relative /assets/... paths;
+        // prefix them with basePath so the SW cache matches gateway routes.
+        const swPath = join(target, 'sw.js');
+        if (existsSync(swPath)) {
+            const renderedSw = readFileSync(swPath, 'utf8').replace(
+                /(")\/(assets\/|manifest\.webmanifest|favicon\.svg|icon-\d+\.png)/g,
+                `$1${base}$2`,
+            );
+            writeFileSync(swPath, renderedSw);
         }
     }
     const docs = join(root, 'deploy', 'schema-docs-out');
