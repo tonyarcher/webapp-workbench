@@ -1,0 +1,74 @@
+namespace times_up_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct FeedOpsRow {
+    pub feed_id: str
+    pub title: str
+    pub xml_url: str
+    pub last_fetched_at_ms: Option<i64>
+    pub last_error: Option<str>
+    pub consecutive_failures: i64
+    pub next_attempt_at_ms: Option<i64>
+    pub has_etag: bool
+    pub has_last_modified: bool
+    pub paused: bool
+    pub moved_to_url_present: bool
+    pub article_count: i64
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct FeedOpsTotals {
+    pub total_feeds: i64
+    pub paused_count: i64
+    pub failing_count: i64
+    pub moved_count: i64
+}
+
+const FEED_OPS_SCAN_CAP: i64 = 500i64
+
+/// One bounded scan of the shared feed pool, oldest fetches first.
+pub fn list_feed_ops(limit: i64) -> Vec<FeedOpsRow> needs { sql.Db } fails { sql.Error } {
+    let cap = if limit < 1i64 { 1i64 } else if limit > FEED_OPS_SCAN_CAP { FEED_OPS_SCAN_CAP } else { limit }
+    sql.query_as<FeedOpsRow>(
+        "SELECT f.id::text AS feed_id, f.title, f.xml_url, (EXTRACT(EPOCH FROM fs.last_fetched_at) * 1000)::bigint AS last_fetched_at_ms, fs.last_error, COALESCE(fs.consecutive_failures, 0)::bigint AS consecutive_failures, (EXTRACT(EPOCH FROM fs.next_attempt_at) * 1000)::bigint AS next_attempt_at_ms, COALESCE(fs.etag, '') <> '' AS has_etag, COALESCE(fs.last_modified, '') <> '' AS has_last_modified, COALESCE(fs.paused, false) AS paused, COALESCE(fs.moved_to_url, '') <> '' AS moved_to_url_present, (SELECT COUNT(*)::bigint FROM articles a WHERE a.feed_id = f.id) AS article_count FROM feeds f LEFT JOIN feed_sync fs ON fs.feed_id = f.id ORDER BY fs.last_fetched_at ASC NULLS FIRST, f.id ASC LIMIT $1",
+        [sql.int(cap)],
+    )?
+}
+
+pub fn feed_ops_totals() -> Option<FeedOpsTotals> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<FeedOpsTotals>(
+        "SELECT COUNT(*)::bigint AS total_feeds, COUNT(*) FILTER (WHERE COALESCE(fs.paused, false))::bigint AS paused_count, COUNT(*) FILTER (WHERE COALESCE(fs.consecutive_failures, 0) > 0 OR COALESCE(fs.last_error, '') <> '')::bigint AS failing_count, COUNT(*) FILTER (WHERE COALESCE(fs.moved_to_url, '') <> '')::bigint AS moved_count FROM feeds f LEFT JOIN feed_sync fs ON fs.feed_id = f.id",
+        [],
+    )?
+}
+
+test "feed ops scan cap bounds the query" {
+    assert FEED_OPS_SCAN_CAP == 500i64
+}
+/// Point lookup for an explicitly requested feed id (bounded by caller).
+pub fn get_feed_ops(feed_id: str) -> Option<FeedOpsRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<FeedOpsRow>(
+        "SELECT f.id::text AS feed_id, f.title, f.xml_url, (EXTRACT(EPOCH FROM fs.last_fetched_at) * 1000)::bigint AS last_fetched_at_ms, fs.last_error, COALESCE(fs.consecutive_failures, 0)::bigint AS consecutive_failures, (EXTRACT(EPOCH FROM fs.next_attempt_at) * 1000)::bigint AS next_attempt_at_ms, COALESCE(fs.etag, '') <> '' AS has_etag, COALESCE(fs.last_modified, '') <> '' AS has_last_modified, COALESCE(fs.paused, false) AS paused, COALESCE(fs.moved_to_url, '') <> '' AS moved_to_url_present, (SELECT COUNT(*)::bigint FROM articles a WHERE a.feed_id = f.id) AS article_count FROM feeds f LEFT JOIN feed_sync fs ON fs.feed_id = f.id WHERE f.id = $1::uuid",
+        [sql.text(feed_id)],
+    )?
+}
+
+/// Moved feeds are selected in SQL before LIMIT so recent fetches are not missed.
+pub fn list_moved_feed_ops(limit: i64) -> Vec<FeedOpsRow> needs { sql.Db } fails { sql.Error } {
+    let cap = if limit < 1i64 { 1i64 } else if limit > FEED_OPS_SCAN_CAP { FEED_OPS_SCAN_CAP } else { limit }
+    sql.query_as<FeedOpsRow>(
+        "SELECT f.id::text AS feed_id, f.title, f.xml_url, (EXTRACT(EPOCH FROM fs.last_fetched_at) * 1000)::bigint AS last_fetched_at_ms, fs.last_error, COALESCE(fs.consecutive_failures, 0)::bigint AS consecutive_failures, (EXTRACT(EPOCH FROM fs.next_attempt_at) * 1000)::bigint AS next_attempt_at_ms, COALESCE(fs.etag, '') <> '' AS has_etag, COALESCE(fs.last_modified, '') <> '' AS has_last_modified, COALESCE(fs.paused, false) AS paused, COALESCE(fs.moved_to_url, '') <> '' AS moved_to_url_present, (SELECT COUNT(*)::bigint FROM articles a WHERE a.feed_id = f.id) AS article_count FROM feeds f JOIN feed_sync fs ON fs.feed_id = f.id WHERE COALESCE(fs.moved_to_url, '') <> '' ORDER BY fs.last_fetched_at ASC NULLS FIRST, f.id ASC LIMIT $1",
+        [sql.int(cap)],
+    )?
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct SubjectRow { pub subject: str }
+
+pub fn user_subject(user_id: str) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    let row = sql.query_opt<SubjectRow>("SELECT subject FROM users WHERE id = $1::uuid", [sql.text(user_id)])?
+    match row {
+        .Some(v) => .Some(v.subject),
+        .None => Option.None<str>,
+    }
+}

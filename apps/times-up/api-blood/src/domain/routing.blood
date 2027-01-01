@@ -88,7 +88,7 @@ fn query_string_of(req: view http.Request) -> str {
     if target_end > path_end { std.bytes.to_str(req.rx.view_of()[path_end..target_end]) ?? "" } else { "" }
 }
 
-fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Request) -> Option<http.Response> needs { sql.Db, std.sys.Clock, std.sys.Env } fails { sql.Error, std.sys.IoError } {
     if path == "/folders/reorder" {
         if method == .Post { return .Some(handle_folders_reorder(user_id, req)?) }
         if method == .Options { return .Some(http.Response.status(204u16)) }

@@ -188,7 +188,7 @@ fn handle_cluster_mutation(path: str, method: http.Method) -> Option<http.Respon
     .None
 }
 
-fn handle_missing_stubs(user_id: str, path: str, method: http.Method, query: str) -> Option<http.Response> needs { sql.Db, std.sys.Clock } fails { sql.Error } {
+fn handle_missing_stubs(user_id: str, path: str, method: http.Method, query: str) -> Option<http.Response> needs { sql.Db, std.sys.Clock, std.sys.Env } fails { sql.Error, std.sys.IoError } {
     if method != .Get && method != .Options { return .None }
     if method == .Options {
         if path == "/articles/facets" || path == "/bundles" || path == "/ai/status" || path == "/admin/feeds/ops" || path == "/admin/feeds/ops/summary" || path == "/admin/feeds/moved" { return .Some(http.Response.status(204u16)) }
@@ -198,12 +198,21 @@ fn handle_missing_stubs(user_id: str, path: str, method: http.Method, query: str
         if path == "/numbers" { return .Some(blood_api_lib.json.json_response(200u16, "{\"numbers\":[],\"disagreements\":[]}")) }
         if path == "/bundles" { return .Some(handle_bundles_list()) }
         if path == "/ai/status" { return .Some(blood_api_lib.json.json_response(200u16, "{\"available\":false}")) }
-        if path == "/admin/feeds/ops" { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
-        if path == "/admin/feeds/ops/summary" { return .Some(blood_api_lib.json.json_response(200u16, "{\"ok\":true}")) }
-        if path == "/admin/feeds/moved" { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
+        if path.starts_with("/admin/feeds/") {
+            if !times_up_api_blood.admin.user_is_admin(user_id)? {
+                return .Some(blood_api_lib.json.err_status(404u16, "not found"))
+            }
+            if path == "/admin/feeds/ops" { return .Some(times_up_api_blood.admin.handle_admin_feed_ops(query)?) }
+            if path == "/admin/feeds/ops/summary" { return .Some(times_up_api_blood.admin.handle_admin_feed_ops_summary(query)?) }
+            if path == "/admin/feeds/moved" { return .Some(times_up_api_blood.admin.handle_admin_feeds_moved()?) }
+        }
         let body_stub = handle_article_body_stub(user_id, path, method)?
         if body_stub is .Some(_) { return body_stub }
-        if path.starts_with("/feeds/") && path.ends_with("/similar") { return .Some(blood_api_lib.json.json_response(200u16, "{\"items\":[]}")) }
+        if path.starts_with("/feeds/") && path.ends_with("/similar") && path.len() > 15u64 {
+            let rest = path[7u64..(path.len() - 8u64)].clone()
+            if rest.is_empty() || rest.contains("/") { return .None }
+            return .Some(times_up_api_blood.discover.handle_similar_feeds(rest)?)
+        }
         if path.starts_with("/feeds/") && path.ends_with("/source") { return .Some(blood_api_lib.json.err_status(404u16, "not found")) }
         if path.starts_with("/bundles/") { return .Some(blood_api_lib.json.err_status(404u16, "not found")) }
     }

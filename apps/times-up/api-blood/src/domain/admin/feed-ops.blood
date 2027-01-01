@@ -1,0 +1,146 @@
+namespace times_up_api_blood.admin
+
+pub const FEED_OPS_DEFAULT_LIMIT: i64 = 50i64
+pub const FEED_OPS_STALEST_LIMIT: i64 = 20i64
+pub const FEED_OPS_MAX_IDS: u64 = 100u64
+
+/// Authority from an untrusted feed URL, with any userinfo stripped so
+/// embedded feed credentials never reach the operator UI.
+pub fn host_of(xml_url: str) -> str {
+    let at = try { xml_url.find("://")? } catch { std.NotFound { .. } => return "" }
+    let rest = xml_url[at + 3u64..xml_url.len()]
+    let end = rest.len()
+    let b: [u8] = rest
+    let i = 0u64
+    while i < b.len() {
+        let c = b[i]
+        if c == 47u8 || c == 63u8 || c == 35u8 { end = i; break }
+        i += 1u64
+    }
+    let authority = rest[0u64..end]
+    let clean = try {
+        let amp = authority.rfind("@")?
+        authority[amp + 1u64..authority.len()].clone()
+    } catch { std.NotFound { .. } => authority.clone() }
+    let host = std.text.lower(clean.clone())
+    if host.starts_with("www.") { host[4u64..host.len()].clone() } else { host }
+}
+
+pub fn feed_ops_json(row: times_up_api_blood.store.FeedOpsRow) -> str {
+    let id = blood_api_lib.json.json_escape(row.feed_id)
+    let title = blood_api_lib.json.json_escape(row.title)
+    let host = blood_api_lib.json.json_escape(host_of(row.xml_url))
+    let error = match row.last_error { .Some(v) => "\"${blood_api_lib.json.json_escape(v)}\"", .None => "null" }
+    let fetched = match row.last_fetched_at_ms { .Some(v) => std.text.show(v), .None => "null" }
+    let next_attempt = match row.next_attempt_at_ms { .Some(v) => std.text.show(v), .None => "null" }
+    "{\"feedId\":\"$id\",\"title\":\"$title\",\"host\":\"$host\",\"lastFetchedAt\":$fetched,\"lastError\":$error,\"consecutiveFailures\":${std.text.show(row.consecutive_failures)},\"nextAttemptAt\":$next_attempt,\"hasEtag\":${std.text.show(row.has_etag)},\"hasLastModified\":${std.text.show(row.has_last_modified)},\"paused\":${std.text.show(row.paused)},\"movedToUrlPresent\":${std.text.show(row.moved_to_url_present)},\"articleCount\":${std.text.show(row.article_count)}}"
+}
+
+pub fn has_id_param(query: str) -> bool {
+    blood_api_lib.request.query_param_opt(query, "ids").is_some()
+}
+
+pub fn parse_id_filter(query: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let .Some(value) = blood_api_lib.request.query_param_opt(query, "ids") else { return out }
+    let decoded = blood_api_lib.request.percent_decode(value)
+    let parts = decoded.split(",")
+    for i in 0..parts.len() {
+        let id = parts[i].trim().clone()
+        if blood_api_lib.jwt.is_uuid(id) && !contains_str(out, id) {
+            out.push(id.clone())
+            if out.len() >= FEED_OPS_MAX_IDS { break }
+        }
+    }
+    out
+}
+
+pub fn is_admin_subject(subject: str, env_value: str) -> bool {
+    if subject.is_empty() || env_value.trim().is_empty() { return false }
+    let parts = env_value.split(",")
+    for i in 0..parts.len() {
+        if parts[i].trim() == subject { return true }
+    }
+    false
+}
+
+pub fn user_is_admin(user_id: str) -> bool needs { sql.Db, std.sys.Env } fails { sql.Error, std.sys.IoError } {
+    let allowed = std.sys.Env.var("TIMES_UP_ADMIN_SUBJECTS") ?? ""
+    let .Some(subject) = times_up_api_blood.store.user_subject(user_id)? else { return false }
+    is_admin_subject(subject, allowed)
+}
+
+fn contains_str(items: Vec<str>, value: str) -> bool {
+    for i in 0..items.len() { if items[i] == value { return true } }
+    false
+}
+
+fn rows_json(rows: Vec<times_up_api_blood.store.FeedOpsRow>) -> str {
+    let out = ""
+    for i in 0..rows.len() {
+        if i > 0u64 { out = "${out}," }
+        out = "${out}${feed_ops_json(rows[i].clone())}"
+    }
+    out
+}
+
+pub fn handle_admin_feed_ops(query: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    if has_id_param(query) {
+        let ids = parse_id_filter(query)
+        let rows = Vec.new<times_up_api_blood.store.FeedOpsRow>()
+        for i in 0..ids.len() {
+            let .Some(row) = times_up_api_blood.store.get_feed_ops(ids[i])? else { continue }
+            rows.push(row)
+        }
+        return blood_api_lib.json.json_response(200u16, "{\"feeds\":[${rows_json(rows)}]}")
+    }
+    let rows = times_up_api_blood.store.list_feed_ops(FEED_OPS_DEFAULT_LIMIT)?
+    blood_api_lib.json.json_response(200u16, "{\"feeds\":[${rows_json(rows)}]}")
+}
+
+pub fn handle_admin_feed_ops_summary(query: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let limit_raw = blood_api_lib.request.query_param_opt(query, "limit")
+    let limit = match limit_raw {
+        .Some(v) => {
+            let parsed = try { std.num.parse_i64(blood_api_lib.request.percent_decode(v))? } catch { _ => FEED_OPS_STALEST_LIMIT }
+            if parsed < 1i64 { FEED_OPS_STALEST_LIMIT } else if parsed > times_up_api_blood.store.FEED_OPS_SCAN_CAP { times_up_api_blood.store.FEED_OPS_SCAN_CAP } else { parsed }
+        },
+        .None => FEED_OPS_STALEST_LIMIT,
+    }
+    let stalest = times_up_api_blood.store.list_feed_ops(limit)?
+    let total = match times_up_api_blood.store.feed_ops_totals()? {
+        .Some(t) => t,
+        .None => times_up_api_blood.store.FeedOpsTotals { total_feeds: 0i64, paused_count: 0i64, failing_count: 0i64, moved_count: 0i64 },
+    }
+    blood_api_lib.json.json_response(200u16, "{\"totalFeeds\":${std.text.show(total.total_feeds)},\"pausedCount\":${std.text.show(total.paused_count)},\"failingCount\":${std.text.show(total.failing_count)},\"movedCount\":${std.text.show(total.moved_count)},\"stalest\":[${rows_json(stalest)}]}")
+}
+
+pub fn handle_admin_feeds_moved() -> http.Response needs { sql.Db } fails { sql.Error } {
+    let rows = times_up_api_blood.store.list_moved_feed_ops(FEED_OPS_DEFAULT_LIMIT)?
+    blood_api_lib.json.json_response(200u16, "{\"items\":[${rows_json(rows)}]}")
+}
+
+test "host_of strips userinfo and keeps plain authority" {
+    assert host_of("https://www.Example.COM/rss?a=1") == "example.com"
+    assert host_of("https://user:pass@example.com/feed.xml") == "example.com"
+    assert host_of("http://a@b@example.org:8080/feed") == "example.org:8080"
+    assert host_of("http://[::1]:8080/feed.xml") == "[::1]:8080"
+    assert host_of("http://127.0.0.1:8080/feed.xml") == "127.0.0.1:8080"
+    assert host_of("not-a-url") == ""
+}
+
+test "parse_id_filter keeps only uuids" {
+    let ids = parse_id_filter("ids=9352f2aa-073d-4498-af32-45b656f0b8c5,bad,9352f2aa-073d-4498-af32-45b656f0b8c5")
+    assert ids.len() == 1u64
+    assert ids[0] == "9352f2aa-073d-4498-af32-45b656f0b8c5"
+    assert has_id_param("ids=bad")
+    assert parse_id_filter("ids=bad").len() == 0u64
+    assert !has_id_param("")
+}
+
+test "admin subject gate parses comma-separated ids" {
+    let allowed = " 9352f2aa-073d-4498-af32-45b656f0b8c5 , d8dd98a5-3739-4d4e-8223-7809c104a1d6 "
+    assert is_admin_subject("9352f2aa-073d-4498-af32-45b656f0b8c5", allowed)
+    assert !is_admin_subject("7d4031a3-a939-429e-a9f8-e141d26a91aa", allowed)
+    assert !is_admin_subject("9352f2aa-073d-4498-af32-45b656f0b8c5", "")
+}

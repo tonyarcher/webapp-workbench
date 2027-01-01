@@ -1,0 +1,33 @@
+namespace times_up_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct SimilarFeedRow {
+    pub feed_id: str
+    pub title: str
+    pub xml_url: str
+    pub co_readers: i64
+}
+
+/// Feeds most often subscribed alongside this one across the shared pool.
+pub fn similar_feeds(feed_id: str, limit: i64) -> Vec<SimilarFeedRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<SimilarFeedRow>(
+        "SELECT f2.id::text AS feed_id, f2.title, f2.xml_url, COUNT(DISTINCT s1.user_id)::bigint AS co_readers FROM subscriptions s1 JOIN subscriptions s2 ON s2.user_id = s1.user_id AND s2.feed_id <> s1.feed_id JOIN feeds f2 ON f2.id = s2.feed_id WHERE s1.feed_id = $1::uuid GROUP BY f2.id, f2.title, f2.xml_url ORDER BY co_readers DESC, f2.title ASC LIMIT $2",
+        [sql.text(feed_id), sql.int(limit)],
+    )?
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct FeedTitleRow { pub title: str }
+
+pub fn feed_title(feed_id: str) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    let row = sql.query_opt<FeedTitleRow>("SELECT title FROM feeds WHERE id = $1::uuid", [sql.text(feed_id)])?
+    match row {
+        .Some(v) => .Some(v.title),
+        .None => Option.None<str>,
+    }
+}
+
+test "similar feed row shape" {
+    let row = SimilarFeedRow { feed_id: "a", title: "A", xml_url: "https://example.com/a", co_readers: 3i64 }
+    assert row.co_readers == 3i64
+}

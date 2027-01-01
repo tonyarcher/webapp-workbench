@@ -140,6 +140,7 @@ services:
             TIMES_UP_POLLER_ENABLED: ${TIMES_UP_POLLER_ENABLED:-false}
             TIMES_UP_JOBS_ENABLED: ${TIMES_UP_JOBS_ENABLED:-false}
             TIMES_UP_MIGRATE_ENABLED: ${TIMES_UP_MIGRATE_ENABLED:-true}
+            TIMES_UP_ADMIN_SUBJECTS: ${TIMES_UP_ADMIN_SUBJECTS:-}
         depends_on:
             postgres:
                 condition: service_healthy

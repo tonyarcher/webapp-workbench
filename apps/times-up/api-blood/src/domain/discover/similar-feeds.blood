@@ -1,0 +1,34 @@
+namespace times_up_api_blood.discover
+
+pub const SIMILAR_FEEDS_LIMIT: i64 = 12i64
+
+pub fn similar_feed_json(row: times_up_api_blood.store.SimilarFeedRow) -> str {
+    let id = blood_api_lib.json.json_escape(row.feed_id)
+    let title = blood_api_lib.json.json_escape(row.title)
+    let xml_url = blood_api_lib.json.json_escape(row.xml_url)
+    let reason = if row.co_readers > 1i64 { "${std.text.show(row.co_readers)} readers also follow this feed" } else { "one reader also follows this feed" }
+    "{\"feedId\":\"$id\",\"title\":\"$title\",\"xmlUrl\":\"$xml_url\",\"coReaders\":${std.text.show(row.co_readers)},\"reasons\":[\"${blood_api_lib.json.json_escape(reason)}\"]}"
+}
+
+pub fn handle_similar_feeds(feed_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    if !blood_api_lib.jwt.is_uuid(feed_id) {
+        return blood_api_lib.json.err_status(400u16, "invalid feed id")
+    }
+    let .Some(title) = times_up_api_blood.store.feed_title(feed_id)? else {
+        return blood_api_lib.json.err_status(404u16, "feed not found")
+    }
+    let rows = times_up_api_blood.store.similar_feeds(feed_id, SIMILAR_FEEDS_LIMIT)?
+    let out = "{\"feedId\":\"${blood_api_lib.json.json_escape(feed_id)}\",\"feedTitle\":\"${blood_api_lib.json.json_escape(title)}\",\"recommendations\":["
+    let items = ""
+    for i in 0..rows.len() {
+        if i > 0u64 { items = "${items}," }
+        items = "${items}${similar_feed_json(rows[i].clone())}"
+    }
+    blood_api_lib.json.json_response(200u16, "${out}${items}]}")
+}
+
+test "similar_feed_json carries co-read count and reason" {
+    let row = times_up_api_blood.store.SimilarFeedRow { feed_id: "a", title: "A & B", xml_url: "https://example.com/a", co_readers: 2i64 }
+    assert similar_feed_json(row).contains("\"coReaders\":2")
+    assert similar_feed_json(times_up_api_blood.store.SimilarFeedRow { feed_id: "a", title: "A", xml_url: "u", co_readers: 1i64 }).contains("one reader")
+}
