@@ -52,7 +52,9 @@ captureInstallPrompt();
 // caches and fetch handlers cannot hide responses.
 if ('serviceWorker' in navigator) {
     // Only unregister Times Up's own scope: other apps share this origin.
-    const ownScope = new URL(import.meta.env.BASE_URL, location.href).href;
+    // Derive it from the bundle URL, since the publish step rewrites /assets
+    // under the /times-up/ subpath after Vite has baked BASE_URL as '/'.
+    const ownScope = new URL('../', import.meta.url).href;
     void navigator.serviceWorker
         .getRegistrations()
         .then((registrations) =>
