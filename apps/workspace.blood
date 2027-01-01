@@ -1,6 +1,6 @@
 Workspace {
     members: ["user/api-blood", "silo/api-blood", "eightball/api-blood", "sloan/api-blood", "fitness/api-blood", "calendar-sync/api-blood", "radio-station/api-blood", "times-up/api-blood", "times-up/jobs-blood", "https-proxy", "blood-crypto", "blood-api-lib"]
-    toolchain: "0.0.29"
+    toolchain: "0.0.30"
     grants: [
         Grant { source: .Blood, via: ["http", "schedule"], caps: [.Clock] }
         Grant { source: .Blood, via: ["http", "tls.io"], caps: [.Fs, .Net] }

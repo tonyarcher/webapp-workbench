@@ -2,7 +2,7 @@
 // Package list derives from apps.json.nativeBinaries (the deployable Blood packages).
 // Usage: bun scripts/build-blood.mjs [--wasm]
 // Replaces build.blood because blood run build.blood fails with std.sys.IoError
-// under Blood 0.0.29 when spawning child compilers from a script context.
+// under Blood 0.0.30 when spawning child compilers from a script context.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -12,7 +12,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const catalog = JSON.parse(readFileSync(join(root, 'apps.json'), 'utf8'));
 const wasm = process.argv.includes('--wasm');
 
-// Blood 0.0.29's wasm32-wasip1 target does not link syscalls (modules import
+// Blood 0.0.30's wasm32-wasip1 target does not link syscalls (modules import
 // only proc_exit and exit 1), so these packages are opt-in artifacts only.
 const wasiBlocked = new Set([
     'apps/user/api-blood',
