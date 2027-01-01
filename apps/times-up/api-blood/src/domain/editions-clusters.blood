@@ -85,7 +85,7 @@ pub fn article_cluster_json(c: times_up_api_blood.store.ArticleClusterRow) -> st
 }
 
 fn handle_article_cluster(article_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
-    if !blood_api_lib.jwt.is_uuid(article_id) { return blood_api_lib.json.err_status(400u16, "invalid article id") }
+    if !is_article_id(article_id) { return blood_api_lib.json.err_status(400u16, "invalid article id") }
     let cluster = times_up_api_blood.store.find_cluster_for_article(article_id)?
     match cluster {
         .Some(c) => blood_api_lib.json.json_response(200u16, article_cluster_json(c)),

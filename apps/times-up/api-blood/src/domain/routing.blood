@@ -119,7 +119,7 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         let suffix = "/provenance"
         if rest.len() <= suffix.len() { return .None }
         let id = rest[0u64..(rest.len() - suffix.len())].clone()
-        if id.is_empty() || id.contains("/") || !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
+        if id.is_empty() || id.contains("/") || !is_article_id(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
         if method == .Get { let out = "{\"articleId\":\""; out.push(blood_api_lib.json.json_escape(id)); out.push("\",\"sources\":[]}"); return .Some(blood_api_lib.json.json_response(200u16, out)) }
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
@@ -129,7 +129,7 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         let suffix = "/image"
         if rest.len() <= suffix.len() { return .None }
         let id = rest[0u64..(rest.len() - suffix.len())].clone()
-        if id.is_empty() || id.contains("/") || !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
+        if id.is_empty() || id.contains("/") || !is_article_id(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
         if method == .Post { return .Some(blood_api_lib.json.json_response(200u16, "{\"ok\":true}")) }
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
@@ -156,7 +156,7 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if rest.len() <= suffix.len() { return .None }
         let id = rest[0u64..(rest.len() - suffix.len())].clone()
         if id.is_empty() || id.contains("/") { return .None }
-        if !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
+        if !is_article_id(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
         if method == .Get { return .Some(handle_article_cluster(id)?) }
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed")) }
@@ -189,7 +189,7 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
     }
     if path.starts_with("/ai/highlights/") {
         let id = path[15u64..path.len()].clone()
-        if id.is_empty() || !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
+        if id.is_empty() || !is_article_id(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
         if method == .Get { return .Some(blood_api_lib.json.json_response(200u16, "{\"available\":false,\"excerpts\":[]}")) }
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
@@ -199,7 +199,7 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         let suffix = "/extract"
         if rest.len() <= suffix.len() { return .None }
         let id = rest[0u64..(rest.len() - suffix.len())].clone()
-        if id.is_empty() || !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
+        if id.is_empty() || !is_article_id(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
         if method == .Post {
             let a = times_up_api_blood.store.get_article_for_user(user_id, id)?
             match a {

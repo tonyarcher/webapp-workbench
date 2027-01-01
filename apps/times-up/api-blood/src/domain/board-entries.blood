@@ -117,13 +117,13 @@ fn handle_edition_latest(user_id: str) -> http.Response needs { sql.Db } fails {
 fn handle_article_body_stub(user_id: str, path: str, method: http.Method) -> Option<http.Response> needs { sql.Db } fails { sql.Error } {
     if path.starts_with("/articles/") && path.ends_with("/body.raw") {
         let id = path[10u64..(path.len() - 8u64)].clone()
-        if id.is_empty() || !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
+        if id.is_empty() || !is_article_id(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
         let body = times_up_api_blood.store.get_article_body(user_id, id)?
         match body { .Some(v) => return .Some(http.Response.text(200u16, (match v { .Some(t) => t, .None => "" }).clone())), .None => return .Some(blood_api_lib.json.err_status(404u16, "article not found")) }
     }
     if path.starts_with("/articles/") && path.ends_with("/body") {
         let id = path[10u64..(path.len() - 5u64)].clone()
-        if id.is_empty() || !blood_api_lib.jwt.is_uuid(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
+        if id.is_empty() || !is_article_id(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
         let body = times_up_api_blood.store.get_article_body(user_id, id)?
         match body {
             .Some(v) => {

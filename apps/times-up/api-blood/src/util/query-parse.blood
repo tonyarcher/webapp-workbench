@@ -1,5 +1,22 @@
 namespace times_up_api_blood
 
+// Article ids are 64-char hex digests, not dashed UUIDs.
+pub fn is_article_id(raw: str) -> bool {
+    let b: [u8] = raw
+    if b.len() != 64u64 { return false }
+    for i in 0..b.len() {
+        let c = b[i]
+        let hex = (c >= 48u8 && c <= 57u8) || (c >= 97u8 && c <= 102u8) || (c >= 65u8 && c <= 70u8)
+        if !hex { return false }
+    }
+    true
+}
+
+test "is_article_id accepts 64-hex digests and rejects uuids" {
+    assert is_article_id("b7b605c168fbebddee839ee0a103090bab2394650ace652d75254fcaa750e106")
+    assert !is_article_id("9352f2aa-073d-4498-af32-45b656f0b8c5")
+    assert !is_article_id("short")
+}
 
 fn parse_article_scope(raw: str) -> Option<(str, str)> {
     if raw == "all" || raw.is_empty() { return .Some(("all", "")) }
