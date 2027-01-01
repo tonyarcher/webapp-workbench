@@ -1,21 +1,78 @@
 // Shared ES256 Bearer JWT verification against a remote JWKS document.
 namespace blood_api_lib.jwt
 
+@derive(std.Json)
+struct TokenClaims {
+    iss: Option<str> = .None
+    sub: Option<str> = .None
+    aud: Option<jwt.Audience> = .None
+    exp: Option<i64> = .None
+    nbf: Option<i64> = .None
+    iat: Option<i64> = .None
+    preferred_username: Option<str> = .None
+}
+
+fn token_claims(token: str) -> Option<TokenClaims> {
+    let parts = token.split(".")
+    let .Some(payload_b64) = parts.get_view(1u64) else { return Option.None<TokenClaims> }
+    let bytes = try { std.enc.base64_decode_vec(payload_b64, std.enc.Base64.UrlNoPad)? } catch { _ => return Option.None<TokenClaims> }
+    let text = try { std.bytes.to_str(bytes.view_of())? } catch { _ => return Option.None<TokenClaims> }
+    let decoded = try { std.json.decode<TokenClaims>(text)? } catch { _ => return Option.None<TokenClaims> }
+    .Some(decoded)
+}
+
+fn token_signature_parts(token: str) -> Option<(str, Vec<u8>)> {
+    let b: [u8] = token
+    let dot1 = b.len()
+    let dot2 = b.len()
+    for i in 0..b.len() {
+        if b[i] == 46u8 {
+            if dot1 == b.len() { dot1 = i } else if dot2 == b.len() { dot2 = i; break }
+        }
+    }
+    if dot1 == b.len() || dot2 == b.len() { return Option.None<(str, Vec<u8>)> }
+    let sig = try { std.enc.base64_decode_vec(b[dot2 + 1u64..b.len()], std.enc.Base64.UrlNoPad)? } catch { _ => return Option.None<(str, Vec<u8>)> }
+    .Some((token[0u64..dot2].clone(), sig))
+}
+
+fn verified_claims(token: str, x_hex: str, y_hex: str, issuer: str, now_secs: i64) -> Option<TokenClaims> {
+    let header = try { jwt.peek_raw_header_with(token)? } catch { _ => return Option.None<TokenClaims> }
+    if header.alg != "ES256" { return Option.None<TokenClaims> }
+    let .Some((signing_input, sig)) = token_signature_parts(token) else { return Option.None<TokenClaims> }
+    let input: [u8] = signing_input
+    if !blood_crypto.jws.verify_es256_bytes(input, sig.view_of(), x_hex, y_hex) { return Option.None<TokenClaims> }
+    let .Some(claims) = token_claims(token) else { return Option.None<TokenClaims> }
+    // jwt.Algorithm has no ES256 variant; validate_claims checks claims only
+    // (not allowed_algorithms), and header.alg == "ES256" is enforced above.
+    let validation = jwt.Validation.new(jwt.Algorithm.HS256, now_secs)
+    validation.issuer = .Some(issuer.clone())
+    validation.audience = jwt.Validation.AudiencePolicy.Any
+    let std_claims = jwt.Claims {
+        iss: claims.iss.clone(),
+        sub: claims.sub.clone(),
+        aud: claims.aud.clone(),
+        exp: claims.exp,
+        nbf: claims.nbf,
+        iat: claims.iat,
+        jti: .None,
+    }
+    let ok = try { jwt.validate_claims(std_claims, validation)? } catch { _ => return Option.None<TokenClaims> }
+    .Some(claims)
+}
+
+fn audience_matches(claims: TokenClaims, audience: str, legacy_audience: str) -> bool {
+    let .Some(actual) = claims.aud else { return false }
+    if actual.contains(audience.clone()) { return true }
+    !legacy_audience.is_empty() && actual.contains(legacy_audience.clone())
+}
+
 /// Verify an ES256 JWT using a resolved (x, y) P-256 public point.
 /// Checks signature, issuer, expiry, audience, and UUID subject.
 pub fn verify_es256_claims(token: str, x_hex: str, y_hex: str, issuer: str, audience: str, legacy_audience: str, now_secs: i64) -> Option<str> {
-    if !blood_crypto.jws.verify_es256(token, x_hex, y_hex) { return Option.None<str> }
-    let parts = token.split(".")
-    let .Some(payload_b64) = parts.get_view(1u64) else { return .None }
-    let bytes = try { std.enc.base64_decode_vec(payload_b64, std.enc.Base64.UrlNoPad)? } catch { _ => return .None }
-    let payload = try { std.bytes.to_str(bytes.view_of())? } catch { _ => return .None }
-    if blood_api_lib.json.json_string_field(payload, "iss") != issuer { return .None }
-    let exp = blood_api_lib.json.json_i64_field(payload, "exp")
-    if exp <= now_secs { return .None }
-    let aud = blood_api_lib.json.json_string_field(payload, "aud")
-    if aud != audience && (legacy_audience.is_empty() || aud != legacy_audience) { return .None }
-    let sub = blood_api_lib.json.json_string_field(payload, "sub")
-    if !is_uuid(sub) { return .None }
+    let .Some(claims) = verified_claims(token, x_hex, y_hex, issuer, now_secs) else { return Option.None<str> }
+    if !audience_matches(claims, audience, legacy_audience) { return Option.None<str> }
+    let .Some(sub) = claims.sub else { return Option.None<str> }
+    if !is_uuid(sub) { return Option.None<str> }
     .Some(sub)
 }
 
@@ -97,19 +154,11 @@ pub fn jwks_public_key(jwks_json: str, kid: str) -> Option<(str, str)> {
 
 /// Decode payload and return (subject, preferred_username) when valid.
 pub fn verify_es256_identity(token: str, x_hex: str, y_hex: str, issuer: str, audience: str, legacy_audience: str, now_secs: i64) -> Option<(str, str)> {
-    if !blood_crypto.jws.verify_es256(token, x_hex, y_hex) { return Option.None<(str, str)> }
-    let parts = token.split(".")
-    let .Some(payload_b64) = parts.get_view(1u64) else { return .None }
-    let bytes = try { std.enc.base64_decode_vec(payload_b64, std.enc.Base64.UrlNoPad)? } catch { _ => return .None }
-    let payload = try { std.bytes.to_str(bytes.view_of())? } catch { _ => return .None }
-    if blood_api_lib.json.json_string_field(payload, "iss") != issuer { return .None }
-    let exp = blood_api_lib.json.json_i64_field(payload, "exp")
-    if exp <= now_secs { return .None }
-    let aud = blood_api_lib.json.json_string_field(payload, "aud")
-    if aud != audience && (legacy_audience.is_empty() || aud != legacy_audience) { return .None }
-    let sub = blood_api_lib.json.json_string_field(payload, "sub")
-    if !is_uuid(sub) { return .None }
-    let username = blood_api_lib.json.json_string_field(payload, "preferred_username")
+    let .Some(claims) = verified_claims(token, x_hex, y_hex, issuer, now_secs) else { return Option.None<(str, str)> }
+    if !audience_matches(claims, audience, legacy_audience) { return Option.None<(str, str)> }
+    let .Some(sub) = claims.sub else { return Option.None<(str, str)> }
+    if !is_uuid(sub) { return Option.None<(str, str)> }
+    let username = match claims.preferred_username { .Some(v) => v, .None => "" }
     .Some((sub, username))
 }
 
@@ -189,4 +238,77 @@ test "jwks coords round-trip through verify_es256_identity" {
     }
     let bad = verify_es256_identity(token, x, y, "https://issuer", "times-up", "", 2000000001i64)
     match bad { .None => (), .Some(_) => assert false }
+}
+
+const TEST_SCALAR: str = "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721"
+const TEST_SUB: str = "f48f8aad-1d10-4733-93e7-8cc6c3210bec"
+
+fn test_point() -> (str, str) {
+    let key = blood_crypto.p256.public_key(std.bigint.BigInt.parse_radix(TEST_SCALAR, 16u32) ?? std.bigint.BigInt.zero())
+    (std.bigint.BigInt.to_str_radix(key.x, 16u32), std.bigint.BigInt.to_str_radix(key.y, 16u32))
+}
+
+fn test_token(payload: str) -> str {
+    blood_crypto.jws.sign_es256("k1", TEST_SCALAR, payload)
+}
+
+test "verify_es256_identity accepts real user-api payload with extra claims" {
+    let (x, y) = test_point()
+    let payload = "{\"iss\":\"https://issuer\",\"sub\":\"${TEST_SUB}\",\"aud\":\"times-up\",\"iat\":1900000000,\"exp\":2000000000,\"preferred_username\":\"tony\",\"name\":\"tony\",\"nonce\":\"abc\",\"mcp_client_id\":\"cli\",\"mcp_writes\":true}"
+    let token = test_token(payload)
+    match verify_es256_identity(token, x, y, "https://issuer", "times-up", "", 1950000000i64) {
+        .Some((sub, name)) => {
+            assert sub == TEST_SUB
+            assert name == "tony"
+        },
+        .None => assert false,
+    }
+}
+
+test "verify_es256_claims rejects issuer, expiry, audience, subject and signature failures" {
+    let (x, y) = test_point()
+    let base = "{\"iss\":\"https://issuer\",\"sub\":\"${TEST_SUB}\",\"aud\":\"times-up\",\"exp\":2000000000}"
+    let token = test_token(base)
+    assert verify_es256_claims(token, x, y, "https://issuer", "times-up", "", 1950000000i64) is .Some(_)
+    assert verify_es256_claims(token, x, y, "https://other", "times-up", "", 1950000000i64) is .None
+    assert verify_es256_claims(token, x, y, "https://issuer", "times-up", "", 2000000001i64) is .None
+    assert verify_es256_claims(token, x, y, "https://issuer", "other", "", 1950000000i64) is .None
+    assert verify_es256_claims(token, x, y, "https://issuer", "times-up", "legacy", 1950000000i64) is .Some(_)
+
+    let legacy = test_token("{\"iss\":\"https://issuer\",\"sub\":\"${TEST_SUB}\",\"aud\":\"legacy\",\"exp\":2000000000}")
+    assert verify_es256_claims(legacy, x, y, "https://issuer", "times-up", "legacy", 1950000000i64) is .Some(_)
+
+    let multi = test_token("{\"iss\":\"https://issuer\",\"sub\":\"${TEST_SUB}\",\"aud\":[\"other\",\"times-up\"],\"exp\":2000000000}")
+    assert verify_es256_claims(multi, x, y, "https://issuer", "times-up", "", 1950000000i64) is .Some(_)
+
+    let missing_exp = test_token("{\"iss\":\"https://issuer\",\"sub\":\"${TEST_SUB}\",\"aud\":\"times-up\"}")
+    assert verify_es256_claims(missing_exp, x, y, "https://issuer", "times-up", "", 1950000000i64) is .None
+    let missing_iss = test_token("{\"sub\":\"${TEST_SUB}\",\"aud\":\"times-up\",\"exp\":2000000000}")
+    assert verify_es256_claims(missing_iss, x, y, "https://issuer", "times-up", "", 1950000000i64) is .None
+    let bad_sub = test_token("{\"iss\":\"https://issuer\",\"sub\":\"not-a-uuid\",\"aud\":\"times-up\",\"exp\":2000000000}")
+    assert verify_es256_claims(bad_sub, x, y, "https://issuer", "times-up", "", 1950000000i64) is .None
+    let num_sub = test_token("{\"iss\":\"https://issuer\",\"sub\":42,\"aud\":\"times-up\",\"exp\":2000000000}")
+    assert verify_es256_claims(num_sub, x, y, "https://issuer", "times-up", "", 1950000000i64) is .None
+    let missing_name = test_token("{\"iss\":\"https://issuer\",\"sub\":\"${TEST_SUB}\",\"aud\":\"times-up\",\"exp\":2000000000}")
+    match verify_es256_identity(missing_name, x, y, "https://issuer", "times-up", "", 1950000000i64) {
+        .Some((sub, name)) => { assert sub == TEST_SUB; assert name == "" },
+        .None => assert false,
+    }
+
+    let tampered = "${token}x"
+    assert verify_es256_claims(tampered, x, y, "https://issuer", "times-up", "", 1950000000i64) is .None
+    assert verify_es256_claims("garbage", x, y, "https://issuer", "times-up", "", 1950000000i64) is .None
+}
+
+test "verify_es256_claims rejects non-ES256 header algorithm" {
+    let (x, y) = test_point()
+    let head = std.enc.base64_str("{\"alg\":\"HS256\",\"typ\":\"JWT\",\"kid\":\"k1\"}", std.enc.Base64.UrlNoPad)
+    let payload = std.enc.base64_str("{\"iss\":\"https://issuer\",\"sub\":\"${TEST_SUB}\",\"aud\":\"times-up\",\"exp\":2000000000}", std.enc.Base64.UrlNoPad)
+    let signing_input = "${head}.${payload}"
+    let scalar = std.bigint.BigInt.parse_radix(TEST_SCALAR, 16u32) ?? std.bigint.BigInt.zero()
+    let sig = blood_crypto.p256.sign_digest(scalar, std.crypto.sha256(signing_input))
+    let sig_b64 = std.enc.base64_str(sig.view_of(), std.enc.Base64.UrlNoPad)
+    let token = "${signing_input}.${sig_b64}"
+    assert blood_crypto.jws.verify_es256_bytes(signing_input, sig.view_of(), x, y)
+    assert verify_es256_claims(token, x, y, "https://issuer", "times-up", "", 1950000000i64) is .None
 }

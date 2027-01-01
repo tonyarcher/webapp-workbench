@@ -1,13 +1,16 @@
 namespace times_up_api_blood
 
-fn xml_escape(raw: str) -> str {
-    raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
+// Escape an XML attribute value with Blood's stdlib xml package.
+pub fn xml_attr_escape(raw: str) -> str {
+    let out = std.bytes.Bytes.new()
+    xml.escape_attr(mut out, raw)
+    std.bytes.to_str(out.view_of()) ?? ""
 }
 
 fn opml_outline(row: times_up_api_blood.store.FeedRow, indent: str) -> str {
-    let text = xml_escape(row.title)
-    let url = xml_escape(row.xml_url)
-    let site = xml_escape(row.site_url)
+    let text = xml_attr_escape(row.title)
+    let url = xml_attr_escape(row.xml_url)
+    let site = xml_attr_escape(row.site_url)
     "${indent}<outline type=\"rss\" text=\"${text}\" title=\"${text}\" xmlUrl=\"${url}\" htmlUrl=\"${site}\"/>"
 }
 
@@ -26,7 +29,7 @@ fn handle_opml_get(user_id: str) -> http.Response needs { sql.Db } fails { sql.E
     }
     for i in 0..folders.len() {
         let folder = folders[i]
-        let title = xml_escape(folder.title)
+        let title = xml_attr_escape(folder.title)
         xml = "${xml}\n  <outline text=\"${title}\" title=\"${title}\">"
         for j in 0..feeds.len() {
             let f = feeds[j]

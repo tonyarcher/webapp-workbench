@@ -176,9 +176,6 @@ fn handle_bundles_get(id: str) -> http.Response {
     }
 }
 
-fn bundle_xml_escape(raw: str) -> str {
-    raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
-}
 
 pub fn bundle_opml(raw: str) -> str {
     let (entries, _) = bundle_feed_entries(raw)
@@ -186,13 +183,13 @@ pub fn bundle_opml(raw: str) -> str {
     for i in 0..entries.len() {
         let e = entries[i]
         out.push("<outline type=\"rss\" text=\"")
-        out.push(bundle_xml_escape(e.title))
+        out.push(xml_attr_escape(e.title))
         out.push("\" title=\"")
-        out.push(bundle_xml_escape(e.title))
+        out.push(xml_attr_escape(e.title))
         out.push("\" xmlUrl=\"")
-        out.push(bundle_xml_escape(e.xml_url))
+        out.push(xml_attr_escape(e.xml_url))
         out.push("\" htmlUrl=\"")
-        out.push(bundle_xml_escape(e.site_url))
+        out.push(xml_attr_escape(e.site_url))
         out.push("\"/>")
     }
     out.push("</body></opml>")

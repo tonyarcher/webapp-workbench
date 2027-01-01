@@ -335,7 +335,7 @@ fn check_test_coverage(cfg_path: str, limit: u64, mut findings: Vec<Finding>) ->
         findings.push(Finding { path: pkg.clone(), line: 0u64, rule: "test_coverage" })
     }
 }
-// Jacoco-style static counters over the checker package. Blood 0.0.28 has no
+// Jacoco-style static counters over the checker package. Blood 0.0.29 has no
 // runtime coverage instrumentation, so these are source-level approximations:
 // a function's lines/branches/instructions count as covered when a test calls it.
 struct CoverageLimits {

@@ -8,7 +8,7 @@ Cutover landed: Kotlin `apps/times-up/api` deleted; `times-up-api` now runs
 
 - 2026-12-28: Phase 2 scaffold `60432c08`, auth gate `19778404`, settings/view-settings/
   library/folder/feed/OPML/boards/board-entry/board-share/notes/highlights/article slices,
-  shared request helpers, tx helper, Blood 0.0.28, opt-in WASI artifact, jobs runner.
+  shared request helpers, tx helper, Blood 0.0.29, opt-in WASI artifact, jobs runner.
 - Cutover: Kotlin API deleted, `apiJars` now optional, migrations enabled by default
   (`TIMES_UP_MIGRATE_ENABLED=true`), Docker context updated.
 

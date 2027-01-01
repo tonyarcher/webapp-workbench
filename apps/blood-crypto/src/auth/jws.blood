@@ -22,6 +22,13 @@ pub fn sign_es256(kid: str, private_scalar_hex: str, payload_json: [u8]) -> str 
     "$signing_input.$sig_b64"
 }
 
+/// Verify an ES256 signature over raw signing-input bytes against (x, y) point.
+pub fn verify_es256_bytes(signing_input: [u8], signature: [u8], x_hex: str, y_hex: str) -> bool {
+    if signature.len() != 64u64 { return false }
+    let point = blood_crypto.p256.point_from_coords(x_hex, y_hex)
+    blood_crypto.p256.verify_digest(point, std.crypto.sha256(signing_input), signature)
+}
+
 /// Verify an ES256 compact JWS against a public key point in hex coordinates.
 pub fn verify_es256(token: str, x_hex: str, y_hex: str) -> bool {
     let b: [u8] = token
@@ -36,12 +43,8 @@ pub fn verify_es256(token: str, x_hex: str, y_hex: str) -> bool {
     let head = std.enc.base64_decode_vec(b[0u64..dot1], std.enc.Base64.UrlNoPad) ?? Vec.new<u8>()
     let head_str = std.bytes.to_str(head.view_of()) ?? ""
     if !head_str.contains("\"alg\":\"ES256\"") { return false }
-    let signing_input = token[0u64..dot2]
-    let sig_b64 = b[dot2 + 1u64..b.len()]
-    let sig = std.enc.base64_decode_vec(sig_b64, std.enc.Base64.UrlNoPad) ?? Vec.new<u8>()
-    if sig.len() != 64u64 { return false }
-    let point = blood_crypto.p256.point_from_coords(x_hex, y_hex)
-    blood_crypto.p256.verify_digest(point, std.crypto.sha256(signing_input), sig.view_of())
+    let sig = std.enc.base64_decode_vec(b[dot2 + 1u64..b.len()], std.enc.Base64.UrlNoPad) ?? Vec.new<u8>()
+    verify_es256_bytes(token[0u64..dot2], sig.view_of(), x_hex, y_hex)
 }
 
 /// Public JWK for a P-256 key.

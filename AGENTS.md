@@ -80,7 +80,7 @@ Library `prepare` scripts build `dist/` on install. After changing a package, re
 
 Per-app commands run inside the app directory (e.g. `cd apps/baseball && npm test`).
 
-Blood 0.0.28 emits WASI preview1 artifacts with `blood build --target wasm32-wasip1 --release`.
+Blood 0.0.29 emits WASI preview1 artifacts with `blood build --target wasm32-wasip1 --release`.
 Native binaries are built for every Blood package with `blood build`; five packages
 (`user`, `silo`, `eightball`, `sloan` api-blood, and `https-proxy`) are excluded from
 `npm run build:wasm` because Blood's `wasm32-wasip1` target does not link syscalls
@@ -438,7 +438,7 @@ Before commit: staged files must not include `.env` / `.env.*` except `.env.exam
 ## Git and monorepo rules
 
 - Gitflow (lite): `develop` is the default branch, the integration line, and the deploy line — feature branches come off `develop`, PR back into it, and deploys build from `develop`. Do not merge to `main`; it is retired and receives no merges.
-- Work in the main checkout (`C:\Users\tony\projects\webapp-workbench` on this machine); branch there. Do not create git worktrees. On a fresh clone run `npm install`, install Blood 0.0.28, then `npm run build:blood && npm run build && npm run deploy`. `deploy/.env` stays in the tree, untracked (never commit it).
+- Work in the main checkout (`C:\Users\tony\projects\webapp-workbench` on this machine); branch there. Do not create git worktrees. On a fresh clone run `npm install`, install Blood 0.0.29, then `npm run build:blood && npm run build && npm run deploy`. `deploy/.env` stays in the tree, untracked (never commit it).
 - Do not edit root `package.json` workspace globs without checking every app still installs.
 - Do not reintroduce per-app `package-lock.json` files; the root lockfile is authoritative.
 - Keep `deploy/` at the repo root; compose build contexts assume the repo root.
