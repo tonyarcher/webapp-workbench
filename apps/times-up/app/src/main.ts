@@ -47,6 +47,8 @@ applyReaderMode(loadReaderMode());
 void recomputeHotIfNeeded().catch(() => {});
 captureInstallPrompt();
 
+const OLD_SW_RELOAD_KEY = 'times-up:old-sw-reload';
+
 // The app no longer uses a service worker: all API calls go straight to the
 // network. Unregister any worker left over from an earlier build so stale
 // caches and fetch handlers cannot hide responses.
@@ -55,21 +57,41 @@ if ('serviceWorker' in navigator) {
     // Derive it from the bundle URL, since the publish step rewrites /assets
     // under the /times-up/ subpath after Vite has baked BASE_URL as '/'.
     const ownScope = new URL('../', import.meta.url).href;
-    void navigator.serviceWorker
+    // Await the unregister before reloading: otherwise the navigation starts
+    // with the old registration still active and stays controlled.
+    await navigator.serviceWorker
         .getRegistrations()
         .then((registrations) =>
             Promise.all(registrations.filter((r) => r.scope === ownScope).map((r) => r.unregister())),
         )
         .catch(() => {});
+    // A controlled tab keeps running the old fetch handler until it reloads;
+    // reload once so its cached responses cannot mask the live API.
+    const controller = navigator.serviceWorker.controller;
+    if (controller?.scriptURL.includes('/sw.js') && controller.scriptURL.startsWith(ownScope)) {
+        try {
+            if (sessionStorage.getItem(OLD_SW_RELOAD_KEY) !== '1') {
+                sessionStorage.setItem(OLD_SW_RELOAD_KEY, '1');
+                window.location.reload();
+            }
+        } catch {
+            // Storage blocked; the unregister still applies on the next load.
+        }
+    }
 }
-// Clear credential/sync stashes left by the old service worker.
+// Clear caches left by the old service worker, preserving the user's saved
+// offline pack (times-up-offline-pack) and other apps' caches.
 if (typeof caches !== 'undefined') {
     void caches
         .keys()
         .then((keys) =>
             Promise.all(
                 keys
-                    .filter((key) => key === 'times-up-bg-auth' || key === 'times-up-bg-sync')
+                    .filter(
+                        (key) =>
+                            key !== 'times-up-offline-pack' &&
+                            (key.startsWith('times-up-') || key.startsWith('rss-reader-')),
+                    )
                     .map((key) => caches.delete(key)),
             ),
         )
