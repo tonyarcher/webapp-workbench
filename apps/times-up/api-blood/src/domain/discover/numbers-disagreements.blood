@@ -1,0 +1,143 @@
+namespace times_up_api_blood.discover
+
+pub struct ClusterHit {
+    pub cluster_id: str
+    pub label: str
+    pub unit: str
+    pub value: f64
+    pub article_id: str
+    pub feed_id: str
+    pub feed_title: str
+}
+
+pub fn cluster_hits(hits: Vec<NumberHit>) -> Vec<ClusterHit> needs { sql.Db } fails { sql.Error } {
+    let out = Vec.new<ClusterHit>()
+    for i in 0..hits.len() {
+        let hit = hits[i].clone()
+        let .Some(cluster) = times_up_api_blood.store.cluster_for_article(hit.article_id)? else { continue }
+        let feed = match hit.feed_title { .Some(v) => v.clone(), .None => "" }
+        out.push(ClusterHit {
+            cluster_id: cluster.cluster_id.clone(),
+            label: cluster.label.clone(),
+            unit: hit.unit.clone(),
+            value: hit.value,
+            article_id: hit.article_id.clone(),
+            feed_id: match hit.feed_id { .Some(v) => v.clone(), .None => "" },
+            feed_title: feed,
+        })
+    }
+    out
+}
+
+fn distinct_values(rows: Vec<ClusterHit>) -> Vec<f64> {
+    let out = Vec.new<f64>()
+    for i in 0..rows.len() {
+        let v = rows[i].value
+        if !contains_f64(out, v) { out.push(v) }
+    }
+    let sorted = Vec.new<f64>()
+    for i in 0..out.len() {
+        let v = out[i]
+        let at = 0u64
+        while at < sorted.len() && sorted[at] < v { at += 1u64 }
+        if at >= sorted.len() { sorted.push(v) } else {
+            let tail = Vec.new<f64>()
+            for j in at..sorted.len() { tail.push(sorted[j]) }
+            let head = Vec.new<f64>()
+            for j in 0..at { head.push(sorted[j]) }
+            head.push(v)
+            for j in 0..tail.len() { head.push(tail[j]) }
+            sorted = head
+        }
+    }
+    sorted
+}
+
+fn contains_f64(items: Vec<f64>, value: f64) -> bool {
+    for i in 0..items.len() { if items[i] == value { return true } }
+    false
+}
+
+fn distinct_strings(values: Vec<str>) -> Vec<str> {
+    let out = Vec.new<str>()
+    for i in 0..values.len() {
+        if !values[i].is_empty() && !contains_str(out, values[i]) { out.push(values[i].clone()) }
+    }
+    out
+}
+
+fn contains_str(items: Vec<str>, value: str) -> bool {
+    for i in 0..items.len() { if items[i] == value { return true } }
+    false
+}
+
+fn group_for(rows: Vec<ClusterHit>, key: str) -> Vec<ClusterHit> {
+    let out = Vec.new<ClusterHit>()
+    for i in 0..rows.len() {
+        let row = rows[i].clone()
+        if "${row.cluster_id}|${row.unit}" == key { out.push(row) }
+    }
+    out
+}
+
+fn value_entry_json(group: Vec<ClusterHit>, value: f64) -> str {
+    let articles = Vec.new<str>()
+    let feeds = Vec.new<str>()
+    for i in 0..group.len() {
+        if group[i].value == value {
+            articles.push(group[i].article_id.clone())
+            feeds.push(group[i].feed_title.clone())
+        }
+    }
+    "{\"value\":${std.text.show(value)},\"articleIds\":${json_string_array(distinct_strings(articles))},\"feedTitles\":${json_string_array(distinct_strings(feeds))}}"
+}
+
+fn json_string_array(items: Vec<str>) -> str {
+    let out = ""
+    for i in 0..items.len() {
+        if i > 0u64 { out = "${out}," }
+        out = "${out}\"${blood_api_lib.json.json_escape(items[i])}\""
+    }
+    "[${out}]"
+}
+
+pub fn disagreements_json(rows: Vec<ClusterHit>) -> str {
+    let keys = Vec.new<str>()
+    for i in 0..rows.len() {
+        let key = "${rows[i].cluster_id}|${rows[i].unit}"
+        if !contains_str(keys, key) { keys.push(key) }
+    }
+    let out = ""
+    let count = 0u64
+    for i in 0..keys.len() {
+        let group = group_for(rows, keys[i])
+        let values = distinct_values(group)
+        if values.len() < 2u64 { continue }
+        let feed_ids = Vec.new<str>()
+        for j in 0..group.len() { feed_ids.push(group[j].feed_id.clone()) }
+        if distinct_strings(feed_ids).len() < 2u64 { continue }
+        let entries = ""
+        for j in 0..values.len() {
+            if j > 0u64 { entries = "${entries}," }
+            entries = "${entries}${value_entry_json(group, values[j])}"
+        }
+        if count > 0u64 { out = "${out}," }
+        out = "${out}{\"clusterId\":\"${blood_api_lib.json.json_escape(group[0].cluster_id)}\",\"label\":\"${blood_api_lib.json.json_escape(group[0].label)}\",\"unit\":\"${blood_api_lib.json.json_escape(group[0].unit)}\",\"values\":[${entries}]}"
+        count += 1u64
+    }
+    "[${out}]"
+}
+
+test "disagreements_json needs distinct values and feeds" {
+    let a = ClusterHit { cluster_id: "c1", label: "Storm", unit: "USD", value: 10.0, article_id: "a1", feed_id: "f1", feed_title: "Same Title" }
+    let b = ClusterHit { cluster_id: "c1", label: "Storm", unit: "USD", value: 20.0, article_id: "a2", feed_id: "f2", feed_title: "Same Title" }
+    let c = ClusterHit { cluster_id: "c1", label: "Storm", unit: "USD", value: 10.0, article_id: "a3", feed_id: "f1", feed_title: "Same Title" }
+    let one = disagreements_json([a.clone(), b.clone(), c.clone()])
+    assert one.contains("\"clusterId\":\"c1\"")
+    assert one.contains("\"value\":10.0")
+    assert one.contains("\"value\":20.0")
+    assert disagreements_json([a.clone(), c.clone()]) == "[]"
+    assert disagreements_json([a.clone(), ClusterHit { cluster_id: "c1", label: "Storm", unit: "USD", value: 99.0, article_id: "a4", feed_id: "f1", feed_title: "Same Title" }]) == "[]"
+    let same_title_other_feed = ClusterHit { cluster_id: "c1", label: "Storm", unit: "USD", value: 20.0, article_id: "a5", feed_id: "f3", feed_title: "Same Title" }
+    assert disagreements_json([a.clone(), same_title_other_feed]).contains("\"value\":20.0")
+}

@@ -1,0 +1,136 @@
+namespace times_up_api_blood.discover
+
+pub const NUMBERS_DEFAULT_HOURS: i64 = 72i64
+pub const NUMBERS_DEFAULT_LIMIT: i64 = 50i64
+pub const NUMBERS_MAX_LIMIT: i64 = 200i64
+pub const NUMBERS_SCAN_CAP: i64 = 600i64
+
+pub struct NumberHit {
+    pub evidence_id: str
+    pub article_id: str
+    pub title: str
+    pub feed_id: Option<str>
+    pub link: Option<str>
+    pub feed_title: Option<str>
+    pub published_ms: i64
+    pub raw: str
+    pub value: f64
+    pub unit: str
+    pub sentence: str
+}
+
+pub fn canonical_unit(currency: str, suffix: str) -> str {
+    let cur = std.text.lower(currency.trim())
+    if cur == "$" || cur == "usd" { return "USD" }
+    if cur == "€" || cur == "eur" { return "EUR" }
+    if cur == "£" || cur == "gbp" { return "GBP" }
+    let low = std.text.lower(suffix.trim())
+    if low == "%" || low == "percent" { return "%" }
+    if low == "points" || low == "point" { return "point" }
+    if low == "years" || low == "year" { return "year" }
+    if low == "days" || low == "day" { return "day" }
+    ""
+}
+
+pub fn scale_of(suffix: str) -> f64 {
+    let low = std.text.lower(suffix.trim())
+    if low == "thousand" { 1000.0 } else if low == "million" { 1000000.0 } else if low == "billion" { 1000000000.0 } else if low == "trillion" { 1000000000000.0 } else { 1.0 }
+}
+
+pub fn parse_figure(move row: times_up_api_blood.store.NumberRawRow) -> Option<NumberHit> {
+    let cur = match row.currency { .Some(v) => v, .None => "" }
+    let suf = match row.suffix { .Some(v) => v, .None => "" }
+    let unit = canonical_unit(cur, suf)
+    if cur.trim().is_empty() && suf.trim().is_empty() { return .None }
+    let digits = row.digits.replace(",", "")
+    let base = try { std.num.parse_f64(digits)? } catch { _ => return .None }
+    let value = base * scale_of(suf)
+    if !value.is_finite() { return .None }
+    .Some(NumberHit {
+        evidence_id: row.evidence_id,
+        article_id: row.article_id,
+        title: row.title,
+        feed_id: row.feed_id,
+        link: row.link,
+        feed_title: row.feed_title,
+        published_ms: row.published_ms,
+        raw: row.raw,
+        value: value,
+        unit: unit,
+        sentence: row.sentence,
+    })
+}
+
+pub fn number_hit_json(hit: NumberHit) -> str {
+    let evidence = blood_api_lib.json.json_escape(hit.evidence_id)
+    let article = blood_api_lib.json.json_escape(hit.article_id)
+    let title = blood_api_lib.json.json_escape(hit.title)
+    let link = match hit.link { .Some(v) => "\"${blood_api_lib.json.json_escape(v)}\"", .None => "null" }
+    let feed = match hit.feed_title { .Some(v) => "\"${blood_api_lib.json.json_escape(v)}\"", .None => "null" }
+    let raw = blood_api_lib.json.json_escape(hit.raw)
+    let unit = blood_api_lib.json.json_escape(hit.unit)
+    let sentence = blood_api_lib.json.json_escape(hit.sentence)
+    "{\"evidenceId\":\"$evidence\",\"articleId\":\"$article\",\"title\":\"$title\",\"link\":$link,\"feedTitle\":$feed,\"publishedAt\":${std.text.show(hit.published_ms)},\"raw\":\"$raw\",\"value\":${std.text.show(hit.value)},\"unit\":\"$unit\",\"sentence\":\"$sentence\"}"
+}
+
+pub fn hits_json(hits: Vec<NumberHit>) -> str {
+    let out = ""
+    for i in 0..hits.len() {
+        if i > 0u64 { out = "${out}," }
+        out = "${out}${number_hit_json(hits[i].clone())}"
+    }
+    out
+}
+
+fn parse_bound(query: str, key: str, default: i64, min: i64, max: i64) -> i64 {
+    let .Some(v) = blood_api_lib.request.query_param_opt(query, key) else { return default }
+    let parsed = try { std.num.parse_i64(blood_api_lib.request.percent_decode(v))? } catch { _ => return default }
+    if parsed < min { min } else if parsed > max { max } else { parsed }
+}
+
+pub fn handle_numbers_get(user_id: str, query: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let hours = parse_bound(query, "hours", NUMBERS_DEFAULT_HOURS, 1i64, 720i64)
+    let limit = parse_bound(query, "limit", NUMBERS_DEFAULT_LIMIT, 1i64, NUMBERS_MAX_LIMIT)
+    let rows = times_up_api_blood.store.recent_figure_rows(user_id, hours, NUMBERS_SCAN_CAP)?
+    let hits = Vec.new<NumberHit>()
+    for i in 0..rows.len() {
+        let .Some(hit) = parse_figure(rows[i].clone()) else { continue }
+        if !has_hit(hits, hit.evidence_id, hit.value, hit.unit) { hits.push(hit) }
+        if hits.len() >= limit.to_u64() { break }
+    }
+    let disputes = disagreements_json(cluster_hits(hits)?)
+    blood_api_lib.json.json_response(200u16, "{\"numbers\":[${hits_json(hits)}],\"disagreements\":${disputes}}")
+}
+
+fn has_hit(hits: Vec<NumberHit>, evidence_id: str, value: f64, unit: str) -> bool {
+    for i in 0..hits.len() {
+        if hits[i].evidence_id == evidence_id && hits[i].value == value && hits[i].unit == unit { return true }
+    }
+    false
+}
+
+test "canonical_unit normalizes currency and scale" {
+    assert canonical_unit("$", "") == "USD"
+    assert canonical_unit("eur", "") == "EUR"
+    assert canonical_unit("", "percent") == "%"
+    assert canonical_unit("", "points") == "point"
+    assert canonical_unit("", "billion") == ""
+    assert scale_of("million") == 1000000.0
+    assert scale_of("") == 1.0
+}
+
+test "parse_figure skips bare numbers and scales values" {
+    let bare = times_up_api_blood.store.NumberRawRow { evidence_id: "e1", article_id: "a1", title: "A", feed_id: .Some("f1"), link: .None, feed_title: .None, published_ms: 1i64, sentence: "12 items", raw: "12", currency: .None, digits: "12", suffix: .None }
+    assert parse_figure(bare) is .None
+    let fig = times_up_api_blood.store.NumberRawRow { evidence_id: "e2", article_id: "a2", title: "B", feed_id: .Some("f2"), link: .None, feed_title: .None, published_ms: 2i64, sentence: "$1.2 billion", raw: "$1.2 billion", currency: .Some("$"), digits: "1.2", suffix: .Some("billion") }
+    match parse_figure(fig) {
+        .Some(hit) => { assert hit.value == 1200000000.0; assert hit.unit == "USD" },
+        .None => assert false,
+    }
+    // 1e306 is finite, but scaling by thousand overflows f64 to infinity.
+    let huge = "1"
+    let i = 0u64
+    while i < 306u64 { huge = "${huge}0"; i += 1u64 }
+    let overflow = times_up_api_blood.store.NumberRawRow { evidence_id: "e3", article_id: "a3", title: "C", feed_id: .Some("f3"), link: .None, feed_title: .None, published_ms: 3i64, sentence: huge.clone(), raw: huge.clone(), currency: .None, digits: huge, suffix: .Some("thousand") }
+    assert parse_figure(overflow) is .None
+}

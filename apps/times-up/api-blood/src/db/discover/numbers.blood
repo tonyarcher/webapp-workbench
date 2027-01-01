@@ -1,0 +1,39 @@
+namespace times_up_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct NumberRawRow {
+    pub evidence_id: str
+    pub article_id: str
+    pub title: str
+    pub feed_id: Option<str>
+    pub link: Option<str>
+    pub feed_title: Option<str>
+    pub published_ms: i64
+    pub sentence: str
+    pub raw: str
+    pub currency: Option<str>
+    pub digits: str
+    pub suffix: Option<str>
+}
+
+/// Bounded scan of stored figure evidence over the reader's subscribed feeds.
+/// SQL extracts candidate matches; Blood canonicalizes units and scales.
+pub fn recent_figure_rows(user_id: str, hours: i64, limit: i64) -> Vec<NumberRawRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<NumberRawRow>(
+        "SELECT e.id::text AS evidence_id, a.id AS article_id, a.title, f.id::text AS feed_id, a.link, f.title AS feed_title, (EXTRACT(EPOCH FROM a.published_at) * 1000)::bigint AS published_ms, e.evidence_text AS sentence, trim(m[0]) AS raw, nullif(trim(coalesce(m[1], '')), '') AS currency, m[2] AS digits, nullif(lower(trim(coalesce(m[3], ''))), '') AS suffix FROM article_evidence e JOIN articles a ON a.id = e.article_id JOIN subscriptions s ON s.feed_id = a.feed_id AND s.user_id = $1::uuid LEFT JOIN feeds f ON f.id = a.feed_id CROSS JOIN LATERAL regexp_matches(e.evidence_text, '([$$]|€|£|USD|EUR|GBP)?[[:space:]]*([0-9]{1,3}(?:,[0-9]{3})+(?:[.][0-9]+)?|[0-9]+(?:[.][0-9]+)?)[[:space:]]*(%|percent|million|billion|trillion|thousand|points?|years?|days?)?', 'gi') AS m WHERE e.kind = 'figure' AND a.published_at >= now() - ($2::int * interval '1 hour') ORDER BY a.published_at DESC, e.id ASC LIMIT $3",
+        [sql.text(user_id), sql.int(hours), sql.int(limit)],
+    )?
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct ClusterLabelRow {
+    pub cluster_id: str
+    pub label: str
+}
+
+pub fn cluster_for_article(article_id: str) -> Option<ClusterLabelRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<ClusterLabelRow>(
+        "SELECT m.cluster_id, c.label FROM topic_cluster_members m JOIN topic_clusters c ON c.id = m.cluster_id WHERE m.article_id = $1 LIMIT 1",
+        [sql.text(article_id)],
+    )?
+}
