@@ -48,6 +48,103 @@ fn bearer_claims(req: http.Request, now: i64) -> Option<IdClaims> needs { std.sy
 fn me_body(user: store.UserRow, passkey_count: u64) -> str {
     "{\"id\":\"${user.id}\",\"username\":\"${user.username}\",\"totpEnabled\":false,\"passkeyCount\":$passkey_count}"
 }
+/// Session cookie first, OAuth bearer second: hosted apps (times-up, sloan)
+/// call /me with their access token and have no user-api session cookie.
+fn request_user(req: http.Request, now: i64) -> Option<store.UserRow> needs { sql.Db, std.sys.Env } fails { sql.Error, std.os.Errno, std.sys.IoError } {
+    let .Some(user) = session_user(req, now)? else {
+        let .Some(claims) = bearer_claims(req, now)? else { return .None }
+        return store.find_user_by_id(claims.sub)?
+    }
+    .Some(user)
+}
+
+pub fn valid_app_slug(slug: str) -> bool {
+    if slug.is_empty() || slug.len() > 64u64 { return false }
+    let b: [u8] = slug
+    if b[0] == 45u8 || b[b.len() - 1u64] == 45u8 { return false }
+    let prev = 45u8
+    for i in 0..b.len() {
+        let c = b[i]
+        let alnum = (c >= 97u8 && c <= 122u8) || (c >= 48u8 && c <= 57u8)
+        if !alnum && c != 45u8 { return false }
+        if c == 45u8 && prev == 45u8 { return false }
+        prev = c
+    }
+    true
+}
+
+pub fn parse_pinned_ids(raw: str) -> Vec<str> {
+    let items = blood_api_lib.json.json_strings(raw)
+    let out = Vec.new<str>()
+    for i in 0..items.len() {
+        let slug = items[i]
+        if valid_app_slug(slug) && !vec_contains(out, slug) {
+            out.push(slug.clone())
+            if out.len() >= 32u64 { break }
+        }
+    }
+    out
+}
+
+fn vec_contains(items: Vec<str>, value: str) -> bool {
+    for i in 0..items.len() { if items[i] == value { return true } }
+    false
+}
+
+/// Cap at 100 bytes without cutting a multi-byte UTF-8 character in half.
+fn clean_apps_filter(raw: str) -> str {
+    if raw.len() <= 100u64 { return raw.clone() }
+    let b: [u8] = raw
+    let end = 100u64
+    while end > 0u64 && b[end] >= 128u8 && b[end] <= 191u8 { end -= 1u64 }
+    raw[0..end].clone()
+}
+
+fn meta_json(row: Option<store.MetaRow>) -> str {
+    let .Some(meta) = row else { return "{\"appsFilter\":\"\",\"appsPinned\":[]}" }
+    let filter = blood_api_lib.json.json_escape(meta.apps_filter)
+    let parts = meta.apps_pinned.split(",")
+    let count = 0u64
+    let arr = ""
+    for i in 0..parts.len() {
+        let slug = parts[i]
+        if valid_app_slug(slug) {
+            if count > 0u64 { arr = "${arr}," }
+            arr = "${arr}\"${slug}\""
+            count += 1u64
+        }
+    }
+    "{\"appsFilter\":\"$filter\",\"appsPinned\":[$arr]}"
+}
+
+fn me_body_with_meta(user: store.UserRow) -> str needs { sql.Db } fails { sql.Error } {
+    let id = blood_api_lib.json.json_escape(user.id)
+    let name = blood_api_lib.json.json_escape(user.username)
+    let meta = meta_json(store.load_profile_meta(user.id)?)
+    "{\"id\":\"$id\",\"username\":\"$name\",\"totpEnabled\":false,\"passkeyCount\":0,\"meta\":$meta}"
+}
+
+pub fn handle_me(req: http.Request, now: i64) -> http.Response needs { sql.Db, std.sys.Env } fails { sql.Error, std.os.Errno, std.sys.IoError } {
+    let .Some(user) = request_user(req, now)? else {
+        return err_json(401u16, "unauthorized", "not signed in")
+    }
+    ok_json(me_body_with_meta(user)?)
+}
+
+pub fn handle_me_meta(req: http.Request, now: i64) -> http.Response needs { sql.Db, std.sys.Env } fails { sql.Error, std.os.Errno, std.sys.IoError } {
+    let .Some(user) = request_user(req, now)? else {
+        return err_json(401u16, "unauthorized", "not signed in")
+    }
+    let body = body_string(req)
+    let pinned = parse_pinned_ids(blood_api_lib.json.json_array_field(body, "appsPinned"))
+    let joined = ""
+    for i in 0..pinned.len() {
+        if i > 0u64 { joined = "${joined}," }
+        joined = "${joined}${pinned[i]}"
+    }
+    let _ = store.save_profile_meta(user.id, clean_apps_filter(field(body, "appsFilter")), joined)?
+    ok_json("{\"ok\":true}")
+}
 
 fn handle_register(settings: core.Settings, mut req: http.Request, now: i64) -> http.Response needs { sql.Db, std.sys.Random, std.sys.Clock, std.sys.Env } fails { sql.Error, std.os.Errno } {
     if rate_ok(settings, "register", mut req)? is .Some(answer) { return answer }
@@ -227,5 +324,21 @@ fn handle_userinfo(req: http.Request, now: i64) -> http.Response needs { std.sys
     let sub = blood_api_lib.json.json_escape(claims.sub)
     let name = blood_api_lib.json.json_escape(claims.username)
     blood_api_lib.json.json_response(200u16, "{\"sub\":\"$sub\",\"preferred_username\":\"$name\",\"name\":\"$name\"}")
+}
+test "launcher profile meta parsing" {
+    assert valid_app_slug("times-up")
+    assert !valid_app_slug("Times Up")
+    assert !valid_app_slug("-times-up")
+    assert !valid_app_slug("times--up")
+    assert !valid_app_slug("")
+    let ids = parse_pinned_ids("[\"times-up\",\"../evil\",\"times-up\",\"sloan\"]")
+    assert ids.len() == 2u64
+    assert ids[0] == "times-up"
+    assert ids[1] == "sloan"
+    assert clean_apps_filter("abcdef") == "abcdef"
+    assert clean_apps_filter("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").len() == 100u64
+    assert meta_json(Option.None<store.MetaRow>) == "{\"appsFilter\":\"\",\"appsPinned\":[]}"
+    let row = store.MetaRow { apps_filter: "news", apps_pinned: "times-up,sloan,../bad" }
+    assert meta_json(.Some(row)) == "{\"appsFilter\":\"news\",\"appsPinned\":[\"times-up\",\"sloan\"]}"
 }
 

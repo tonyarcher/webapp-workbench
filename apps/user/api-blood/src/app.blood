@@ -85,10 +85,8 @@ fn route(settings: core.Settings, mut req: http.Request, path: str) -> http.Resp
             blood_api_lib.json.json_response(200u16, "{\"csrf\":\"$token\"}")
                 .with_added_header("Set-Cookie", web.csrf_cookie(token, settings.cookie_secure))
         },
-        web.R_ME => match session_user(req, now)? {
-            .Some(user) => ok_json(me_body(user, 0u64)),
-            .None => err_json(401u16, "unauthorized", "not signed in"),
-        },
+        web.R_ME => handle_me(req, now)?,
+        web.R_ME_META => handle_me_meta(req, now)?,
         web.R_REGISTER => handle_register(settings, mut req, now)?,
         web.R_LOGIN => handle_login(settings, mut req, now)?,
         web.R_LOGOUT => handle_logout(settings, req)?,

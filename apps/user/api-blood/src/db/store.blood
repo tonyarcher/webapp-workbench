@@ -87,6 +87,17 @@ pub fn load_signing_keys() -> Vec<str> needs { sql.Db } fails { sql.Error } {
 pub struct KeyRow { pub kid: str, pub jwk: str }
 
 @derive(sql.Row, Eq, Show)
+pub struct MetaRow { pub apps_filter: str, pub apps_pinned: str }
+
+pub fn load_profile_meta(user_id: str) -> Option<MetaRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<MetaRow>("SELECT apps_filter, apps_pinned FROM user_profile_meta WHERE user_id = $1::uuid", [sql.text(user_id)])?
+}
+
+pub fn save_profile_meta(user_id: str, apps_filter: str, apps_pinned: str) -> i64 needs { sql.Db } fails { sql.Error } {
+    sql.exec("INSERT INTO user_profile_meta (user_id, apps_filter, apps_pinned) VALUES ($1::uuid, $2, $3) ON CONFLICT (user_id) DO UPDATE SET apps_filter = EXCLUDED.apps_filter, apps_pinned = EXCLUDED.apps_pinned, updated_at = now()", [sql.text(user_id), sql.text(apps_filter), sql.text(apps_pinned)])?
+}
+
+@derive(sql.Row, Eq, Show)
 pub struct AuthCodeRow {
     pub user_id: str
     pub code_challenge: str
