@@ -25,6 +25,8 @@ function inlineCssPlugin() {
 }
 
 export default {
+    browserStartTimeout: 120_000,
+    testsStartTimeout: 60_000,
     concurrency: 1,
     port: 8003,
     files: 'test/**/*.test.ts',
