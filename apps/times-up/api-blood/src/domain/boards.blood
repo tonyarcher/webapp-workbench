@@ -213,7 +213,11 @@ fn handle_missing_stubs(user_id: str, path: str, method: http.Method, query: str
             if rest.is_empty() || rest.contains("/") { return .None }
             return .Some(times_up_api_blood.discover.handle_similar_feeds(rest)?)
         }
-        if path.starts_with("/feeds/") && path.ends_with("/source") { return .Some(blood_api_lib.json.err_status(404u16, "not found")) }
+        if path.starts_with("/feeds/") && path.ends_with("/source") && path.len() > 14u64 {
+            let rest = path[7u64..(path.len() - 7u64)].clone()
+            if rest.is_empty() || rest.contains("/") { return .None }
+            return .Some(times_up_api_blood.discover.handle_source_info(user_id, rest)?)
+        }
         if path.starts_with("/bundles/") { return .Some(blood_api_lib.json.err_status(404u16, "not found")) }
     }
     .None

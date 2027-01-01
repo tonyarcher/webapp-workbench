@@ -1,0 +1,22 @@
+namespace times_up_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct SourceInfoRow {
+    pub feed_id: str
+    pub connector_id: Option<str>
+    pub connector_version: Option<str>
+    pub source_kind: str
+    pub last_run_at: Option<str>
+    pub last_error: Option<str>
+    pub next_attempt_at: Option<str>
+    pub consecutive_failures: i64
+    pub blocked_by_robots_at: Option<str>
+}
+
+/// Poll bookkeeping and connector provenance for one subscribed feed.
+pub fn source_info(user_id: str, feed_id: str) -> Option<SourceInfoRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<SourceInfoRow>(
+        "SELECT f.id::text AS feed_id, f.connector_id, f.connector_version, f.source_kind, to_char(fs.last_fetched_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"') AS last_run_at, fs.last_error, to_char(fs.next_attempt_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"') AS next_attempt_at, COALESCE(fs.consecutive_failures, 0)::bigint AS consecutive_failures, to_char(fs.blocked_by_robots_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"') AS blocked_by_robots_at FROM feeds f JOIN subscriptions s ON s.feed_id = f.id AND s.user_id = $1::uuid LEFT JOIN feed_sync fs ON fs.feed_id = f.id WHERE f.id = $2::uuid LIMIT 1",
+        [sql.text(user_id), sql.text(feed_id)],
+    )?
+}

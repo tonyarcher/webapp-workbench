@@ -1,0 +1,38 @@
+namespace times_up_api_blood.discover
+
+/// Capability flags for the default poll connector (P12 source-info view).
+pub const CAPABILITIES_JSON: str = "{\"supportsPush\":false,\"supportsAuth\":false,\"supportsIncremental\":true,\"bestEffort\":true}"
+
+pub fn source_info_json(row: times_up_api_blood.store.SourceInfoRow) -> str {
+    let id = blood_api_lib.json.json_escape(row.feed_id)
+    let connector_id = match row.connector_id { .Some(v) => "\"${blood_api_lib.json.json_escape(v)}\"", .None => "null" }
+    let version = match row.connector_version { .Some(v) => "\"${blood_api_lib.json.json_escape(v)}\"", .None => "null" }
+    let kind = blood_api_lib.json.json_escape(row.source_kind)
+    let last_run = match row.last_run_at { .Some(v) => "\"${blood_api_lib.json.json_escape(v)}\"", .None => "null" }
+    let last_error = match row.last_error { .Some(v) => "\"${blood_api_lib.json.json_escape(v)}\"", .None => "null" }
+    let next_attempt = match row.next_attempt_at { .Some(v) => "\"${blood_api_lib.json.json_escape(v)}\"", .None => "null" }
+    let blocked = match row.blocked_by_robots_at { .Some(v) => "\"${blood_api_lib.json.json_escape(v)}\"", .None => "null" }
+    "{\"feedId\":\"$id\",\"connectorId\":$connector_id,\"connectorVersion\":$version,\"sourceKind\":\"$kind\",\"lastRunAt\":$last_run,\"lastError\":$last_error,\"nextAttemptAt\":$next_attempt,\"consecutiveFailures\":${std.text.show(row.consecutive_failures)},\"blockedByRobotsAt\":$blocked,\"capabilities\":${CAPABILITIES_JSON}}"
+}
+
+pub fn handle_source_info(user_id: str, feed_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    if !blood_api_lib.jwt.is_uuid(feed_id) {
+        return blood_api_lib.json.err_status(404u16, "Feed not found")
+    }
+    let .Some(row) = times_up_api_blood.store.source_info(user_id, feed_id)? else {
+        return blood_api_lib.json.err_status(404u16, "Feed not found")
+    }
+    blood_api_lib.json.json_response(200u16, source_info_json(row))
+}
+
+test "source_info_json emits ISO timestamps and capabilities" {
+    let row = times_up_api_blood.store.SourceInfoRow {
+        feed_id: "9352f2aa-073d-4498-af32-45b656f0b8c5", connector_id: .Some("rss"), connector_version: .Some("1"),
+        source_kind: "rss", last_run_at: .Some("2026-12-31T12:00:00.000Z"), last_error: .None,
+        next_attempt_at: .None, consecutive_failures: 2i64, blocked_by_robots_at: .None,
+    }
+    let json = source_info_json(row)
+    assert json.contains("\"lastRunAt\":\"2026-12-31T12:00:00.000Z\"")
+    assert json.contains("\"consecutiveFailures\":2")
+    assert json.contains("\"supportsIncremental\":true")
+}
