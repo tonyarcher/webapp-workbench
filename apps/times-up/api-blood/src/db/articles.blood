@@ -91,6 +91,21 @@ pub fn list_articles(user_id: str, limit: i64) -> Vec<ArticleRow> needs { sql.Db
     list_articles_scoped(user_id, ArticleQuery { scope_kind: "all", scope_id: "", sort: "newest", unread_only: false, limit: limit, since_ms: .None, cursor_k: .None, cursor_id: .None, q: .None })?
 }
 
+/// Order plus bound LIMIT placeholder, so the requested page size is a
+/// parameter, not a literal placeholder index.
+fn order_limit(sort: str, index: i64) -> str {
+    let dollar = "$"
+    let order = if sort == "hot" || sort == "need" { " ORDER BY a.hot DESC, a.published_at DESC, a.id DESC" } else if sort == "oldest" { " ORDER BY a.published_at ASC, a.id ASC" } else { " ORDER BY a.published_at DESC, a.id DESC" }
+    "${order} LIMIT ${dollar}${std.text.show(index)}"
+}
+
+test "order_limit binds the limit parameter once" {
+    let hot = order_limit("hot", 2i64)
+    assert hot == " ORDER BY a.hot DESC, a.published_at DESC, a.id DESC LIMIT $2"
+    assert !hot.contains("LIMIT LIMIT")
+    assert order_limit("oldest", 4i64).ends_with("LIMIT $4")
+    assert order_limit("newest", 6i64).ends_with("LIMIT $6")
+}
 fn cursor_clause(sort: str, has_cursor: bool, p_k: i64, p_id: i64) -> str {
     if !has_cursor { return "" }
     let k = std.text.show(p_k)
@@ -124,7 +139,6 @@ pub fn list_articles_scoped(user_id: str, q: ArticleQuery) -> Vec<ArticleRow> ne
     let cursor_k = match q.cursor_k { .Some(v) => v, .None => 0.0 }
     let cursor_id = match q.cursor_id { .Some(v) => v, .None => "" }
     let where_unread = if unread_only { " AND COALESCE(s.read,false) = false" } else { "" }
-    let order = if sort == "hot" || sort == "need" { " ORDER BY a.hot DESC, a.published_at DESC, a.id DESC" } else if sort == "oldest" { " ORDER BY a.published_at ASC, a.id ASC" } else { " ORDER BY a.published_at DESC, a.id DESC" }
     if scope_kind == "feed" {
         match since_ms {
             .Some(since) => {
@@ -132,7 +146,7 @@ pub fn list_articles_scoped(user_id: str, q: ArticleQuery) -> Vec<ArticleRow> ne
                 let p_id = 5i64
                 let p_limit = if has_cursor { 6i64 } else { 4i64 }
                 let where_cursor = cursor_clause(sort, has_cursor, p_k, p_id)
-                let qsql = "${article_select()} WHERE a.feed_id = $2::uuid${where_unread} AND a.published_at >= to_timestamp($3::double precision / 1000.0)${where_cursor}${order} LIMIT ${std.text.show(p_limit)}"
+                let qsql = "${article_select()} WHERE a.feed_id = $2::uuid${where_unread} AND a.published_at >= to_timestamp($3::double precision / 1000.0)${where_cursor}${order_limit(sort, p_limit)}"
                 if has_cursor { return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.text(scope_id), sql.int(since), sql.text(std.text.show(cursor_k)), sql.text(cursor_id), sql.int(limit)])? }
                 return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.text(scope_id), sql.int(since), sql.int(limit)])?
             },
@@ -141,7 +155,7 @@ pub fn list_articles_scoped(user_id: str, q: ArticleQuery) -> Vec<ArticleRow> ne
                 let p_id = 4i64
                 let p_limit = if has_cursor { 5i64 } else { 3i64 }
                 let where_cursor = cursor_clause(sort, has_cursor, p_k, p_id)
-                let qsql = "${article_select()} WHERE a.feed_id = $2::uuid${where_unread}${where_cursor}${order} LIMIT ${std.text.show(p_limit)}"
+                let qsql = "${article_select()} WHERE a.feed_id = $2::uuid${where_unread}${where_cursor}${order_limit(sort, p_limit)}"
                 if has_cursor { return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.text(scope_id), sql.text(std.text.show(cursor_k)), sql.text(cursor_id), sql.int(limit)])? }
                 return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.text(scope_id), sql.int(limit)])?
             },
@@ -154,7 +168,7 @@ pub fn list_articles_scoped(user_id: str, q: ArticleQuery) -> Vec<ArticleRow> ne
                 let p_id = 5i64
                 let p_limit = if has_cursor { 6i64 } else { 4i64 }
                 let where_cursor = cursor_clause(sort, has_cursor, p_k, p_id)
-                let qsql = "${article_select()} JOIN folder_feeds ff ON ff.feed_id = a.feed_id AND ff.folder_id = $2::uuid JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid WHERE true${where_unread} AND a.published_at >= to_timestamp($3::double precision / 1000.0)${where_cursor}${order} LIMIT ${std.text.show(p_limit)}"
+                let qsql = "${article_select()} JOIN folder_feeds ff ON ff.feed_id = a.feed_id AND ff.folder_id = $2::uuid JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid WHERE true${where_unread} AND a.published_at >= to_timestamp($3::double precision / 1000.0)${where_cursor}${order_limit(sort, p_limit)}"
                 if has_cursor { return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.text(scope_id), sql.int(since), sql.text(std.text.show(cursor_k)), sql.text(cursor_id), sql.int(limit)])? }
                 return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.text(scope_id), sql.int(since), sql.int(limit)])?
             },
@@ -163,7 +177,7 @@ pub fn list_articles_scoped(user_id: str, q: ArticleQuery) -> Vec<ArticleRow> ne
                 let p_id = 4i64
                 let p_limit = if has_cursor { 5i64 } else { 3i64 }
                 let where_cursor = cursor_clause(sort, has_cursor, p_k, p_id)
-                let qsql = "${article_select()} JOIN folder_feeds ff ON ff.feed_id = a.feed_id AND ff.folder_id = $2::uuid JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid WHERE true${where_unread}${where_cursor}${order} LIMIT ${std.text.show(p_limit)}"
+                let qsql = "${article_select()} JOIN folder_feeds ff ON ff.feed_id = a.feed_id AND ff.folder_id = $2::uuid JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid WHERE true${where_unread}${where_cursor}${order_limit(sort, p_limit)}"
                 if has_cursor { return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.text(scope_id), sql.text(std.text.show(cursor_k)), sql.text(cursor_id), sql.int(limit)])? }
                 return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.text(scope_id), sql.int(limit)])?
             },
@@ -175,7 +189,7 @@ pub fn list_articles_scoped(user_id: str, q: ArticleQuery) -> Vec<ArticleRow> ne
             let p_id = 4i64
             let p_limit = if has_cursor { 5i64 } else { 3i64 }
             let where_cursor = cursor_clause(sort, has_cursor, p_k, p_id)
-            let qsql = "${article_select()} WHERE true${where_unread} AND a.published_at >= to_timestamp($2::double precision / 1000.0)${where_cursor}${order} LIMIT ${std.text.show(p_limit)}"
+            let qsql = "${article_select()} WHERE true${where_unread} AND a.published_at >= to_timestamp($2::double precision / 1000.0)${where_cursor}${order_limit(sort, p_limit)}"
             if has_cursor { return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.int(since), sql.text(std.text.show(cursor_k)), sql.text(cursor_id), sql.int(limit)])? }
             sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.int(since), sql.int(limit)])?
         },
@@ -184,7 +198,7 @@ pub fn list_articles_scoped(user_id: str, q: ArticleQuery) -> Vec<ArticleRow> ne
             let p_id = 3i64
             let p_limit = if has_cursor { 4i64 } else { 2i64 }
             let where_cursor = cursor_clause(sort, has_cursor, p_k, p_id)
-            let qsql = "${article_select()} WHERE true${where_unread}${where_cursor}${order} LIMIT ${std.text.show(p_limit)}"
+            let qsql = "${article_select()} WHERE true${where_unread}${where_cursor}${order_limit(sort, p_limit)}"
             if has_cursor { return sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.text(std.text.show(cursor_k)), sql.text(cursor_id), sql.int(limit)])? }
             sql.query_as<ArticleRow>(qsql, [sql.text(user_id), sql.int(limit)])?
         },
