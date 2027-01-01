@@ -101,7 +101,6 @@ pub fn handle_numbers_get(user_id: str, query: str) -> http.Response needs { sql
     let disputes = disagreements_json(cluster_hits(hits)?)
     blood_api_lib.json.json_response(200u16, "{\"numbers\":[${hits_json(hits)}],\"disagreements\":${disputes}}")
 }
-
 fn has_hit(hits: Vec<NumberHit>, evidence_id: str, value: f64, unit: str) -> bool {
     for i in 0..hits.len() {
         if hits[i].evidence_id == evidence_id && hits[i].value == value && hits[i].unit == unit { return true }
