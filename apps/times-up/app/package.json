@@ -5,7 +5,7 @@
     "type": "module",
     "scripts": {
         "dev": "bun scripts/write-version-history.mjs && vite",
-        "build": "bun scripts/write-version-history.mjs && tsc --noEmit && vite build && bun scripts/write-sw.mjs",
+        "build": "bun scripts/write-version-history.mjs && tsc --noEmit && vite build",
         "preview": "vite preview",
         "test:unit": "bun scripts/write-version-history.mjs && bun scripts/smoke.ts && bun scripts/api/smoke-bundles.ts && bun scripts/db/db-smoke.ts",
         "test": "bun run test:unit && bun run test:browser",

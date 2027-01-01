@@ -10,8 +10,7 @@
 // never carries an article title, body, URL, token, or user id: the reader
 // opens the rows in the app to see what matched.
 //
-// Server Web Push (F3, services/web-push.ts) covers closed tabs on subscribed
-// devices; this module covers the open-tab foreground.
+// This module covers notifications while the app is open.
 
 import { alertsApi } from '../api/system/api-alerts';
 import { PollingNotifier } from '../polling-notifier';

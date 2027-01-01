@@ -121,8 +121,6 @@ import type {
     AdminPromotionOps,
     AdminPruneApplyResult,
     AdminPrunePreviewResult,
-    AdminPushOpsResult,
-    AdminPushTestSendResult,
     AdminSearchOpsResult,
     AdminSettingPreview,
     AdminSettingRow,
@@ -354,14 +352,6 @@ export class SourcesApi extends ApiDomain {
     }
     adminSearchOps(): Promise<AdminSearchOpsResult> {
         return this.get('/admin/search/ops');
-    }
-
-    adminPushOps(): Promise<AdminPushOpsResult> {
-        return this.get('/admin/push/ops');
-    }
-
-    adminPushTestSend(): Promise<AdminPushTestSendResult> {
-        return this.post('/admin/push/test-send', {});
     }
 
     adminAuditTimeline(actionPrefix?: string, actor?: string, dayPart?: string): Promise<AdminAuditTimelineResult> {

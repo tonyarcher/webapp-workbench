@@ -36,8 +36,7 @@ The JSON API is `apps/times-up/api-blood` and the jobs runner is `apps/times-up/
 - Writes go to the database first, then the cache is updated or invalidated.
 - Feed URLs are untrusted. Never pass one to `unsafeHTML`, `href`, or `img`
   without sanitising it.
-- Never edit `dist/sw.js`. This app generates it with `write-sw.mjs` from
-  `scripts/sw.template.js`, which embeds the hashed asset list.
+- No service worker: all API calls go straight to the network; do not register one.
 - PWA paths are base-relative, or the app breaks under the `/times-up/` subpath.
 
 ## Verification

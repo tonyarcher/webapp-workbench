@@ -14,11 +14,11 @@ const VIEWS: ShortcutHelp[] = [
 const BROWSER_SURFACES: ShortcutHelp[] = [
     {
         keys: 'Install',
-        action: 'Use the browser install option (address-bar icon or menu) where offered; on iPhone and iPad use Share, then Add to Home Screen. Installed apps launch standalone and work offline.',
+        action: 'Use the browser install option (address-bar icon or menu) where offered; on iPhone and iPad use Share, then Add to Home Screen. Installed apps launch standalone.',
     },
     {
         keys: 'Notifications',
-        action: 'Need browser permission and OS support. Alerts arrive in open tabs, and by push on subscribed devices; quiet hours follow the device clock.',
+        action: 'Need browser permission and OS support. Alerts arrive in open tabs; quiet hours follow the device clock.',
     },
     {
         keys: 'App icon',
@@ -26,7 +26,7 @@ const BROWSER_SURFACES: ShortcutHelp[] = [
     },
     {
         keys: 'Background refresh',
-        action: 'Depends on browser Sync APIs and a still-fresh sign-in. Closed tabs refresh only on a push wake or shortly after closing; the open tab keeps its foreground sync loop.',
+        action: 'Feeds refresh when you press Refresh; there is no automatic background sync.',
     },
 ];
 

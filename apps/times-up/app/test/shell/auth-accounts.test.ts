@@ -11,7 +11,6 @@ import {
     removeSavedAccount,
     switchAccount,
 } from '../../src/services/auth';
-import { loadBriefingSchedule, saveBriefingSchedule } from '../../src/services/brief/briefing-schedule';
 import {
     loadInterestingStrictnessMap,
     saveInterestingStrictnessMap,
@@ -105,7 +104,7 @@ describe('auth accounts', () => {
         expect(loadInterestingStrictnessMap()).to.deep.equal({ 'folder-1': 80 });
     });
 
-    it('keeps quiet hours and briefing schedule per account', () => {
+    it('keeps quiet hours per account', () => {
         localStorage.setItem(
             'times-up.auth.accounts',
             JSON.stringify([
@@ -115,17 +114,13 @@ describe('auth accounts', () => {
         );
         localStorage.setItem('times-up.auth.active', 'sub-1');
         saveQuietHours({ enabled: true, startMinute: 1200, endMinute: 420 });
-        saveBriefingSchedule({ enabled: true, morningMinute: 360, eveningMinute: 1080, zone: 'UTC' });
         expect(loadQuietHours().enabled).to.equal(true);
-        expect(loadBriefingSchedule().enabled).to.equal(true);
 
         switchAccount('sub-2');
         expect(loadQuietHours().enabled).to.equal(false);
-        expect(loadBriefingSchedule().enabled).to.equal(false);
 
         switchAccount('sub-1');
         expect(loadQuietHours().enabled).to.equal(true);
-        expect(loadBriefingSchedule().enabled).to.equal(true);
     });
 
     it('alert gates read the signed-in account quiet hours', async () => {

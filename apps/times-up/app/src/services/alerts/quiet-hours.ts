@@ -1,5 +1,5 @@
-// The shared quiet-hours preference (S3). F3 owns the push subscription that
-// reads it; K4 and F1 consume it too, so it lives here rather than in a view.
+// The shared quiet-hours preference (S3), consumed by open-tab alert
+// notifications and shared across devices through settings sync.
 //
 // Minutes are counted from local midnight and compared in local time: a reader
 // on a laptop that travels expects "22:00 to 07:00" to follow the clock, not a
@@ -18,7 +18,7 @@ export interface QuietHours {
     enabled: boolean;
     startMinute: number;
     endMinute: number;
-    /** IANA zone the wall-clock minutes belong to; synced for server push. */
+    /** IANA zone the wall-clock minutes belong to; synced with settings. */
     timeZone?: string;
 }
 

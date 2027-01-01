@@ -59,7 +59,6 @@ export { viewSettingsApi } from './api/view-settings/api-view-settings';
 export type { ViewSettingsDocument } from './api/view-settings/api-view-settings';
 export type {
     AdminAccessResult,
-    AdminAlertOpsRow,
     AdminAuditExportResult,
     AdminAuditTimelineResult,
     AdminBackupObservation,
@@ -77,13 +76,9 @@ export type {
     AdminJobStatus,
     AdminJobsResult,
     AdminLatencyBucket,
-    AdminPlatformCount,
     AdminPromotionOps,
     AdminPruneApplyResult,
     AdminPrunePreviewResult,
-    AdminPushOpsResult,
-    AdminPushTestSendResult,
-    AdminQuietReadback,
     AdminResolverOps,
     AdminSearchOpsResult,
     AdminSearchUsage,

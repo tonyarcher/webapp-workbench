@@ -16,7 +16,7 @@ npm run build      # typecheck + production build
 
 ## Install on Windows
 
-The app is a PWA (manifest + service worker), so Chrome and Edge can install it as a
+The app has a PWA manifest, so Chrome and Edge can install it as a
 standalone desktop app from the browser.
 
 ```bash
@@ -29,25 +29,18 @@ If 4173 is already taken by another app, `vite preview` picks the next free port
 
 - **Chrome / Edge**: open http://localhost:4173, then use the install icon in the address
   bar if offered (or `â®` â _Install Times Up_). It launches from the Start menu /
-  taskbar, runs in its own window, and works offline once loaded.
+  taskbar and runs in its own window.
 - **Firefox**: open the app in the browser; desktop Firefox doesn't offer the manifest
   install flow.
 
 Notes:
 
 - Installability requires a secure context â use `http://localhost` or HTTPS.
-- `npm run build` generates `dist/sw.js` from `scripts/sw.template.js`, precaching
-  every hashed bundle automatically â no cache-version constant to bump by hand, and
-  fresh installs work fully offline on the first relaunch.
-- Offline you get the app shell plus everything already stored in IndexedDB; feed
-  syncing and article images still need a network.
-- **Platform limits.** iOS Safari has no install prompt: use Share â Add to Home
-  Screen, and web push only works in the installed home-screen app (iOS 16.4+).
-  The app-icon badge needs the Badge API (Chromium); elsewhere Times Up draws
-  the count over the favicon. Periodic background sync needs browser permission
-  and only runs about every 12 hours; because sign-in access tokens live
-  15 minutes, closed-tab refresh usually happens on a push wake shortly after
-  a session instead â the open tab's foreground sync loop stays authoritative.
+- There is no service worker: every API call goes straight to the network, and
+  IndexedDB holds local state only.
+- **Platform limits.** iOS Safari has no install prompt: use Share → Add to Home
+  Screen. The app-icon badge needs the Badge API (Chromium); elsewhere Times Up
+  draws the count over the favicon.
 - If you change the icon design, update the icon files in
   `apps/times-up/app/public/` (`favicon.svg`, `icon-192.png`, `icon-512.png`).
 

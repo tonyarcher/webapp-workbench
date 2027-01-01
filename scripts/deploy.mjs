@@ -443,16 +443,6 @@ function stageLocalAssets() {
             }
             writeFileSync(indexPath, renderedIndex);
         }
-        // The generated service worker precaches root-relative /assets/... paths;
-        // prefix them with basePath so the SW cache matches gateway routes.
-        const swPath = join(target, 'sw.js');
-        if (existsSync(swPath)) {
-            const renderedSw = readFileSync(swPath, 'utf8').replace(
-                /(")\/(assets\/|manifest\.webmanifest|favicon\.svg|icon-\d+\.png)/g,
-                `$1${base}$2`,
-            );
-            writeFileSync(swPath, renderedSw);
-        }
     }
     const docs = join(root, 'deploy', 'schema-docs-out');
     const docsTarget = join(assetsRoot, 'schema-docs');

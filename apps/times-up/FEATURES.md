@@ -14,7 +14,7 @@ This document records shipped behavior. Open work is tracked in GitHub issues la
 | Reading          | Article panel, body-on-demand, highlights, provenance, video, speed-read, slideshow, and listen queue. |
 | Organization     | Folders, ignored folders, boards, saved queue, alerts, and focus sessions.                             |
 | Portability      | OPML, JSON/text archives, migration import, interest reports, Markdown citations, and notes exports.   |
-| PWA              | Install prompt, app badge, notifications, quiet hours, background sync, and share target.              |
+| PWA              | Install prompt, app badge, notifications, quiet hours, and share target.                               |
 | MCP              | Authenticated JSON-RPC tools for library, search, articles, provenance, interests, and promotions.     |
 
 ## Shipped feature slices
@@ -53,7 +53,7 @@ This document records shipped behavior. Open work is tracked in GitHub issues la
 | —     | Multi-account switcher: saved sessions per account, per-account local data (IndexedDB and scoped storage), add/switch/sign-out/sign-out-all from the account menu.          | [issue](https://github.com/tonyarcher/webapp-workbench/issues/217)        |
 | E1    | Site-to-feed discovery with safe fetch, candidate previews, and one-tap subscribe.                                                                                          | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/167) |
 | E4    | OPML, library archive, Google News, and local-data migration imports.                                                                                                       | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/168) |
-| F1    | Saved-search keyword alerts, in-app hits, push delivery, and quiet hours.                                                                                                   | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/169) |
+| F1    | Saved-search keyword alerts, in-app hits, and quiet hours.                                                                                                                  | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/169) |
 | F4    | Alerts seed ready focus sessions; sessions put saved rows first.                                                                                                            | —                                                                         |
 | G1    | Markdown citations and locally rendered quote cards.                                                                                                                        | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/170) |
 | G4    | Obsidian, Notion, Bear, and generic Markdown notes exports.                                                                                                                 | [closed issue](https://github.com/tonyarcher/webapp-workbench/issues/171) |
@@ -123,7 +123,7 @@ These slices are usable today. The linked issue tracks only the remaining gap.
 | D3 | OPML/JSON/text archives and interest reports | Stars, boards, notes, and settings in one round-trip | [#90](https://github.com/tonyarcher/webapp-workbench/issues/90) |
 | D4 | Health dashboard and explicit removal | Moved-URL detection, dupe rate, undo, and pre-subscribe preview | [#91](https://github.com/tonyarcher/webapp-workbench/issues/91) |
 | E4 | Core import paths | Remaining common formats and guided before/after reporting | [#96](https://github.com/tonyarcher/webapp-workbench/issues/96) |
-| F1 | Keyword alerts, push, quiet hours | Per-alert channels and cluster-break alerts | [#97](https://github.com/tonyarcher/webapp-workbench/issues/97) |
+| F1 | Keyword alerts, quiet hours | Per-alert channels and cluster-break alerts | [#97](https://github.com/tonyarcher/webapp-workbench/issues/97) |
 | P2 | Alternate/link/common-path discovery | Microformats2 h-feed fallback | [#131](https://github.com/tonyarcher/webapp-workbench/issues/131) |
 | P4 | Conditional GET and backoff | Retry-After and adaptive cadence | [#133](https://github.com/tonyarcher/webapp-workbench/issues/133) |
 | P5 | Watched pages and visual picker | h-feed, pagination caps, polite checks, and health errors | [#134](https://github.com/tonyarcher/webapp-workbench/issues/134) |

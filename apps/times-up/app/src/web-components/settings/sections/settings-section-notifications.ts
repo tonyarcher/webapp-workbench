@@ -1,16 +1,9 @@
 import { checkboxField, el, hint, setFocusKey, statusLine } from '../dom';
-import {
-    STATE_HINT,
-    actionFor,
-    buildBriefingSchedule,
-    buildBrowserSurfaces,
-    buildQuietHours,
-    buildWebPush,
-} from '../notifications';
+import { STATE_HINT, actionFor, buildBrowserSurfaces, buildQuietHours } from '../notifications';
 import type { PanelHost } from '../sections';
 import { SettingsSectionBase } from '../dom';
 
-/** Browser surfaces section: notifications, quiet hours, briefings, push, install. */
+/** Browser surfaces section: notifications, quiet hours, install. */
 export class NotificationsSection extends SettingsSectionBase<PanelHost> {
     // host satisfies the narrower notifications host structurally
     protected readonly title = 'Browser surfaces';
@@ -25,7 +18,7 @@ export class NotificationsSection extends SettingsSectionBase<PanelHost> {
                 host.setNotificationsEnabled(enabled),
             ),
             hint(
-                'Master switch for alerts and breaking stories on all your devices. Per-alert push toggles and quiet hours still apply on top.',
+                'Master switch for alerts and breaking stories on all your devices. Per-alert toggles and quiet hours still apply on top.',
             ),
         ];
         const action = actionFor(host);
@@ -46,8 +39,6 @@ export class NotificationsSection extends SettingsSectionBase<PanelHost> {
             );
         }
         nodes.push(buildQuietHours(host));
-        nodes.push(buildBriefingSchedule(host));
-        if (host.notificationState === 'granted') nodes.push(buildWebPush(host));
         nodes.push(buildBrowserSurfaces(host));
         if (host.notificationStatus) nodes.push(statusLine(host.notificationStatus, host.notificationStatusError));
         return nodes;

@@ -368,7 +368,7 @@ or a shared logging workspace until a second language needs the same code.
 ### PWA
 
 - Manifest + icons in `public/`. Paths are base-relative (`%BASE_URL%` / `import.meta.env.BASE_URL`) so subpath deploys work.
-- Never edit `dist/sw.js`. times-up generates it from `scripts/sw.template.js` via `write-sw.mjs`; most others stamp a cache version with `stamp-sw.mjs`.
+- Most apps stamp a cache version into `dist/sw.js` with `stamp-sw.mjs`; times-up has no service worker.
 
 ## Blood
 

@@ -23,7 +23,6 @@ import { parseAppConfig, setAppConfig } from './services/config';
 import { setActiveAccount } from './db/db';
 import { recomputeHotIfNeeded } from './db/db-query';
 import { captureInstallPrompt } from './services/platform/pwa-install';
-import { shouldReloadOnControllerChange, startSwUpdateChecks } from './services/platform/sw-updates';
 
 // The runtime config must be in place before anything resolves an API or
 // identity URL — including the OAuth callback below. The entry point owns this
@@ -48,39 +47,30 @@ applyReaderMode(loadReaderMode());
 void recomputeHotIfNeeded().catch(() => {});
 captureInstallPrompt();
 
-// PWA install + offline support; registration in dev would fight HMR, so only
-// the production bundle gets the service worker.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-    const hadControllerAtBoot = !!navigator.serviceWorker.controller;
-    const bootedAt = Date.now();
-    let controllerchangeCount = 0;
-    let refreshing = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-        controllerchangeCount += 1;
-        if (
-            !shouldReloadOnControllerChange({
-                hadControllerAtBoot,
-                controllerchangeCount,
-                refreshing,
-                bootedAt,
-                now: Date.now(),
-            })
-        ) {
-            return;
-        }
-        refreshing = true;
-        window.location.reload();
-    });
-    // Back/forward-cache restores can resurrect a frozen page against a
-    // since-deployed build; a restored page reloads once instead of blanking.
-    window.addEventListener('pageshow', (event: PageTransitionEvent) => {
-        if (event.persisted) window.location.reload();
-    });
+// The app no longer uses a service worker: all API calls go straight to the
+// network. Unregister any worker left over from an earlier build so stale
+// caches and fetch handlers cannot hide responses.
+if ('serviceWorker' in navigator) {
+    // Only unregister Times Up's own scope: other apps share this origin.
+    const ownScope = new URL(import.meta.env.BASE_URL, location.href).href;
     void navigator.serviceWorker
-        .register(`${import.meta.env.BASE_URL}sw.js`)
-        // Hash routing never navigates, so check for a new build whenever
-        // the tab returns to the foreground instead.
-        .then(() => startSwUpdateChecks())
+        .getRegistrations()
+        .then((registrations) =>
+            Promise.all(registrations.filter((r) => r.scope === ownScope).map((r) => r.unregister())),
+        )
+        .catch(() => {});
+}
+// Clear credential/sync stashes left by the old service worker.
+if (typeof caches !== 'undefined') {
+    void caches
+        .keys()
+        .then((keys) =>
+            Promise.all(
+                keys
+                    .filter((key) => key === 'times-up-bg-auth' || key === 'times-up-bg-sync')
+                    .map((key) => caches.delete(key)),
+            ),
+        )
         .catch(() => {});
 }
 

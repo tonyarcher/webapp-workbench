@@ -6,8 +6,8 @@
 // to ask. The panel around that button is the explanation the prompt needs.
 //
 // Notifications never carry article text, titles, URLs, tokens, or user ids.
-// This module shows one generic test notification; the alert and briefing
-// payloads stay with the slices that select them.
+// This module shows one generic test notification; the alert payload
+// stays with the slice that selects it.
 
 import { getScopedItem, setScopedItem } from '../account-scope';
 import { scheduleSettingsPush } from './settings-push';
@@ -54,33 +54,9 @@ export async function requestNotificationPermission(): Promise<NotificationState
     }
 }
 
-/** Prefer the service worker when one is registered; some mobile browsers
- *  reject the page constructor outright. Falls back to the page API. */
-async function serviceWorkerRegistration(): Promise<ServiceWorkerRegistration | null> {
-    if (typeof navigator === 'undefined' || !navigator.serviceWorker) return null;
-    try {
-        return (await navigator.serviceWorker.getRegistration()) ?? null;
-    } catch {
-        return null;
-    }
-}
-
-/** Actions declared on every notification the worker shows. The worker handles
- *  them in `notificationclick`; a browser without action support ignores them. */
-const NOTIFICATION_ACTIONS: { action: string; title: string }[] = [
-    { action: 'open', title: 'Open' },
-    { action: 'dismiss', title: 'Dismiss' },
-];
-
-/** `actions` is in the Notifications spec but absent from this DOM lib's type. */
-interface NotificationWithOptions extends NotificationOptions {
-    actions?: { action: string; title: string }[];
-}
-
 /**
- * Show one notification through the service worker when one is registered, and
- * through the page constructor otherwise. Returns false when the browser has
- * not granted permission or refused to display it.
+ * Show one notification through the page Notification API. Returns false when
+ * the browser has not granted permission or refused to display it.
  */
 function notificationIconUrl(): string {
     try {
@@ -98,19 +74,6 @@ export async function showNotification(title: string, options: NotificationOptio
         badge: notificationIconUrl(),
         ...options,
     };
-    const registration = await serviceWorkerRegistration();
-    if (registration) {
-        try {
-            const opts: NotificationWithOptions = {
-                ...withIcon,
-                actions: (options as NotificationWithOptions).actions ?? NOTIFICATION_ACTIONS,
-            };
-            await registration.showNotification(title, opts as NotificationOptions);
-            return true;
-        } catch {
-            // Fall through to the page constructor.
-        }
-    }
     try {
         new api(title, withIcon);
         return true;
@@ -120,9 +83,8 @@ export async function showNotification(title: string, options: NotificationOptio
 }
 
 /**
- * Master switch (account-level, synced): when off, neither the open-tab
- * pollers nor the server dispatcher may notify. Defaults on; only an
- * explicit stored 'false' turns it off.
+ * Master switch (account-level, synced): when off, open-tab pollers must not
+ * notify. Defaults on; only an explicit stored 'false' turns it off.
  */
 export function loadNotificationsEnabled(): boolean {
     try {

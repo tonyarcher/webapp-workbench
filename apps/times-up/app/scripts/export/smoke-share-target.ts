@@ -44,7 +44,7 @@ const manifest = JSON.parse(readFileSync(new URL('../../public/manifest.webmanif
 };
 assert(manifest.name === 'Times Up', 'the installed app uses the Times Up name');
 assert(manifest.share_target?.action === './', 'share target launches the app base URL');
-assert(manifest.share_target?.method === 'GET', 'share target works before the service worker is installed');
+assert(manifest.share_target?.method === 'GET', 'share target works without a service worker');
 assert(manifest.share_target?.params?.['url'] === 'url', 'share target receives the shared URL');
 
 console.log('smoke-share-target: ok');

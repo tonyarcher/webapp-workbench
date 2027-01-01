@@ -171,45 +171,6 @@ export interface AdminSearchOpsResult {
     search: AdminSearchUsage;
     triggers: AdminTriggerReading[];
 }
-export interface AdminPlatformCount {
-    platform: string;
-    count: number;
-}
-export interface AdminAlertOpsRow {
-    id: string;
-    title: string;
-    pushEnabled: boolean;
-    hitCount: number;
-    deliveredBaseline: number;
-}
-export interface AdminQuietReadback {
-    enabled: boolean;
-    startMinute: number;
-    endMinute: number;
-    zoneId: string | null;
-    currentlyQuiet: boolean;
-}
-export interface AdminPushOpsResult {
-    subscriptionTotal: number;
-    subscriptionUsers: number;
-    subscriptionsByPlatform: AdminPlatformCount[];
-    operatorSubscriptions: number;
-    sent30d: number;
-    gone30d: number;
-    failed30d: number;
-    briefingsToday: number;
-    pendingAlerts: number;
-    pendingClusters: number;
-    alerts: AdminAlertOpsRow[];
-    notificationsEnabled: boolean;
-    quietHours: AdminQuietReadback;
-}
-export interface AdminPushTestSendResult {
-    subscriptions: number;
-    sent: number;
-    gone: number;
-    failed: number;
-}
 export interface AdminStorageResult {
     objectStoreEnabled: boolean;
     offloadEnabled: boolean;

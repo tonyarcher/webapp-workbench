@@ -8,8 +8,6 @@ import {
 import { startAppBadge, stopAppBadge } from '../../services/alerts/app-badge';
 import { startAlertNotifications, stopAlertNotifications } from '../../services/alerts/alert-notifications';
 import { startClusterAlerts, stopClusterAlerts } from '../../services/alerts/cluster-alerts';
-import { startBackgroundSync, stopBackgroundSync } from '../../services/syncing/background-sync';
-import { startForegroundSync, stopForegroundSync, triggerForegroundSync } from '../../services/syncing/foreground-sync';
 import { startOutboxSync, stopOutboxSync } from '../../services/syncing/outbox';
 import {
     currentAccountId,
@@ -43,12 +41,7 @@ import {
 } from './app-shell-auth';
 import { flushSettingsPush } from '../../services/alerts/settings-push';
 import { pullSettings } from '../../services/syncing/settings-sync';
-import {
-    autoSyncFeedIds as autoSyncFeedIdsFor,
-    deepActiveElement,
-    handleShellKeyDown,
-    openPalette as openPaletteAction,
-} from './app-shell-keyboard';
+import { deepActiveElement, handleShellKeyDown, openPalette as openPaletteAction } from './app-shell-keyboard';
 import { ShellDom } from './app-shell-render';
 import type { Article, View } from '../../packages/core/types';
 import '../settings-view/settings-view';
@@ -214,8 +207,6 @@ export class AppShell extends HTMLElement {
             startAppBadge();
             startClusterAlerts();
             startAlertNotifications();
-            void startBackgroundSync(triggerForegroundSync);
-            startForegroundSync(this.autoSyncFeedIds);
             startOutboxSync();
             // A reload with a live session must adopt the server map too, not
             // just a fresh sign-in (which pulls via onAuthChanged).
@@ -237,8 +228,6 @@ export class AppShell extends HTMLElement {
         stopAppBadge();
         stopClusterAlerts();
         stopAlertNotifications();
-        void stopBackgroundSync();
-        stopForegroundSync();
         stopOutboxSync();
         this.unsubscribeToasts?.();
         this.unsubscribeToasts = null;
@@ -271,7 +260,6 @@ export class AppShell extends HTMLElement {
         const question = (e as CustomEvent<{ question: string }>).detail.question;
         this.paletteContext?.ask(question);
     };
-    autoSyncFeedIds = (): string[] | undefined => autoSyncFeedIdsFor(this.route);
 
     private onAuthErrorEv = (e: Event) => {
         onAuthError(this as never, e);

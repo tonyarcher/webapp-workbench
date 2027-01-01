@@ -12,7 +12,6 @@ import type {
     ScrapePreview,
     YoutubeResolveResult,
 } from '../../services/api';
-import type { BriefingSchedule } from '../../services/brief/briefing-schedule';
 import type { ShareTarget } from '../../services/export/share';
 import type { ReaderMode } from '../../services/reading/reader-mode';
 import { SettingsSectionBase } from './dom';
@@ -23,7 +22,6 @@ import {
     AdminInterestOpsSection,
     type AdminInterestOpsUiState,
 } from './forms/admin/settings-section-admin-interest-ops';
-import { AdminPushOpsSection, type AdminPushOpsUiState } from './forms/admin/settings-section-admin-push-ops';
 import { AdminSearchOpsSection, type AdminSearchOpsUiState } from './forms/admin/settings-section-admin-search-ops';
 import { AdminBackupSection, type AdminBackupUiState } from './forms/settings-section-admin-backup';
 import { AdminFeedOpsSection, type AdminFeedOpsUiState } from './forms/settings-section-admin-feed-ops';
@@ -144,7 +142,6 @@ export interface PanelHost {
     backup: AdminBackupUiState;
     interestOps: AdminInterestOpsUiState;
     searchOps: AdminSearchOpsUiState;
-    pushOps: AdminPushOpsUiState;
     auditOps: AdminAuditOpsUiState;
     flagsOps: AdminFlagsOpsUiState;
     loadAdminStorage: () => void;
@@ -162,8 +159,6 @@ export interface PanelHost {
     revertAdminFlag: (key: string) => void;
     loadAdminAuditOps: () => void;
     exportAdminAudit: (format: string) => void;
-    loadAdminPushOps: () => void;
-    sendPushTest: () => void;
     loadAdminSearchOps: () => void;
     loadAdminInterestOps: () => void;
     setInterestBatchPaused: (batchId: string, paused: boolean) => void;
@@ -183,17 +178,12 @@ export interface PanelHost {
     notificationStatus: string;
     notificationStatusError: boolean;
     quietHours: QuietHours;
-    briefingSchedule: BriefingSchedule;
     badgeEnabled: boolean;
     notificationsEnabled: boolean;
-    webPushSubscribed: boolean;
     requestNotifications: () => void;
-    enableWebPush: () => void;
-    disableWebPush: () => void;
     sendTest: () => void;
     refreshNotificationState: () => void;
     setQuietHours: (next: QuietHours) => void;
-    setBriefingSchedule: (next: BriefingSchedule) => void;
     setBadgeEnabled: (enabled: boolean) => void;
     setNotificationsEnabled: (enabled: boolean) => void;
     installApp: () => void;
@@ -217,7 +207,6 @@ export const SETTINGS_SECTIONS: Array<SettingsSectionBase<PanelHost>> = [
     new AdminFeedOpsSection(),
     new AdminInterestOpsSection(),
     new AdminSearchOpsSection(),
-    new AdminPushOpsSection(),
     new AdminAuditOpsSection(),
     new AdminFlagsOpsSection(),
     new AdminBackupSection(),

@@ -29,8 +29,6 @@ import { forgetLearning } from '../../services/interests/interesting-settings';
 import { invalidateStarredTitles } from '../../services/interests/interesting-starred';
 import { clearToasts, type ToastNotice } from '../../services/platform/toast';
 import { clearCatchUpUndo } from '../../services/reading/catch-up';
-import { startBackgroundSync, stopBackgroundSync } from '../../services/syncing/background-sync';
-import { startForegroundSync, stopForegroundSync, triggerForegroundSync } from '../../services/syncing/foreground-sync';
 import { startOutboxSync, stopOutboxSync } from '../../services/syncing/outbox';
 import { clearSyncedSettings, pullSettings } from '../../services/syncing/settings-sync';
 
@@ -45,7 +43,6 @@ export interface AppShellAuthHost {
     localDataClearFailed: boolean;
     toasts: ToastNotice[];
     toastTimers: Map<number, ReturnType<typeof setTimeout>>;
-    autoSyncFeedIds: () => string[] | undefined;
 }
 
 const LOCAL_CLEAR_FAILED_KEY = 'times-up.local-data-clear-failed';
@@ -75,19 +72,15 @@ function stopAccountServices(): void {
     clearAlertSnapshot();
     clearClusterSnapshot();
     clearCatchUpUndo();
-    void stopBackgroundSync();
     void clearAppBadge();
-    stopForegroundSync();
     stopOutboxSync();
 }
 
-function startAccountServices(host: AppShellAuthHost): void {
+function startAccountServices(): void {
     startInterestingCountsRefresh();
     startAppBadge();
     startAlertNotifications();
     startClusterAlerts();
-    void startBackgroundSync(triggerForegroundSync);
-    startForegroundSync(host.autoSyncFeedIds);
     startOutboxSync();
 }
 
@@ -132,7 +125,7 @@ export function onAuthChanged(host: AppShellAuthHost): void {
     }
     syncAuthState(host);
     clearToasts();
-    if (host.authed) startAccountServices(host);
+    if (host.authed) startAccountServices();
     else stopAccountServices();
     resyncSettingsAfterAccountSwitch(host);
 }
@@ -168,7 +161,7 @@ export async function switchToAccount(host: AppShellAuthHost, accountId: string)
     clearInMemoryState();
     syncAuthState(host);
     host.authError = '';
-    if (host.authed) startAccountServices(host);
+    if (host.authed) startAccountServices();
     resyncSettingsAfterAccountSwitch(host);
 }
 
@@ -189,7 +182,7 @@ export function signOut(host: AppShellAuthHost): void {
             host.authError = result.ended
                 ? ''
                 : 'Signed out on this device, but the identity service did not confirm it.';
-            startAccountServices(host);
+            startAccountServices();
             resyncSettingsAfterAccountSwitch(host);
             return;
         }

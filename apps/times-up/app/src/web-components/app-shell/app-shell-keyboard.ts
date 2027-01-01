@@ -91,18 +91,6 @@ export function openPalette(host: AppShellKeyboardHost): void {
     host.paletteOpen = true;
 }
 
-export function autoSyncFeedIds(route: View): string[] | undefined {
-    const lib = queryClient.getQueryData(libraryKey) as
-        | { feeds?: Array<{ id: string; folderIds: string[] }> }
-        | undefined;
-    const feeds = lib?.feeds;
-    if (!feeds?.length) return undefined;
-    if (route.kind === 'feed') return feeds.filter((f) => f.id === route.id).map((f) => f.id);
-    if (route.kind === 'folder' || route.kind === 'interesting')
-        return feeds.filter((f) => f.folderIds.includes(route.id)).map((f) => f.id);
-    return undefined;
-}
-
 export function handleShellKeyDown(host: AppShellKeyboardHost, e: KeyboardEvent): void {
     if (isModalOpen()) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {

@@ -71,7 +71,7 @@ export class SavedSearchMenu extends HTMLElement {
             if (this._alert) {
                 const push = document.createElement('button');
                 push.className = 'action';
-                push.textContent = this._alertPush ? 'Push notifications: On' : 'Push notifications: Off';
+                push.textContent = this._alertPush ? 'Alerts: On' : 'Alerts: Off';
                 push.addEventListener('click', () =>
                     this.dispatchEvent(
                         new CustomEvent('toggle-alert-push', {

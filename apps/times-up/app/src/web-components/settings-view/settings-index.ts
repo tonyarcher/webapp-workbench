@@ -129,7 +129,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
         id: 'notification-permission',
         section: 'general',
         label: 'Browser surfaces',
-        keywords: 'notifications alerts briefings permission allow browser test quiet hours install badge app icon',
+        keywords: 'notifications alerts permission allow browser test quiet hours install badge app icon',
         target: '[data-setting="notifications"]',
     },
     {

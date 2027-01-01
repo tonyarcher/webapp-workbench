@@ -2,8 +2,7 @@
  * Browser-rendered source extraction, self-contained and removable as a unit.
  *
  * Deleting this folder plus three touchpoints restores today's behavior
- * (browser feeds fall back to the server scrape fetch): the one guarded call
- * in services/syncing/foreground-sync.ts, the one checkbox in the scrape
+ * (browser feeds fall back to the server scrape fetch): the one checkbox in the scrape
  * settings UI, and the /sources/raw-html plus /feeds/{id}/client-items
  * endpoints (which then go uncalled).
  */

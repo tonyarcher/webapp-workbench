@@ -46,10 +46,10 @@ Read `FEATURES.md` for the shipped feature inventory. Open product work lives in
 
 ### Browser and integration surface
 
-- The PWA captures the install prompt, onboards notification permission, delivers alert and briefing notifications, updates the app icon badge, and routes notification actions.
-- Background sync uses the service worker without a resident browser process.
+- The PWA captures the install prompt, onboards notification permission, delivers in-app alert notifications, and updates the app icon badge.
+- Feeds refresh on manual Refresh; there is no background sync or service worker.
 - Browser settings include quiet hours and platform/privacy controls.
-- OS share-target receiving opens a subscribe-or-save flow before the service worker is installed.
+- OS share-target receiving opens a subscribe-or-save flow.
 - The MCP server exposes read-first library, search, article, provenance, interest, and promotion tools. Write tools require explicit client consent and per-call confirmation.
 
 ## Architecture
@@ -61,7 +61,7 @@ Read `FEATURES.md` for the shipped feature inventory. Open product work lives in
 - `src/services/` holds pure domain logic and API clients.
 - `src/db/` owns IndexedDB persistence and migrations.
 - TanStack Query owns server-cache keys and invalidation.
-- The service worker caches the application shell and supports background sync.
+- All API calls go straight to the network; no service worker intercepts them.
 - User identity comes from `user-api` through OAuth2 Code + PKCE. The client stores tokens locally and clears local data on sign-out or session death.
 
 ### API: `api/`

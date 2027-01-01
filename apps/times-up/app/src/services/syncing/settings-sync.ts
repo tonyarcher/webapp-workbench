@@ -57,12 +57,6 @@ import {
 import { VIEWS_ORDER_KEY, loadViewsOrder, saveViewsOrder } from '../views-order';
 import { BEATS_KEY, loadBeatSettings, parseBeatSettings, saveBeatSettings } from '../beats/beats';
 import { loadQuietHours, localTimeZone, parseQuietHours, saveQuietHours } from '../alerts/quiet-hours';
-import {
-    BRIEFING_SCHEDULE_KEY,
-    loadBriefingSchedule,
-    parseBriefingSchedule,
-    saveBriefingSchedule,
-} from '../brief/briefing-schedule';
 import { NOTIFICATIONS_ENABLED_KEY, loadNotificationsEnabled, saveNotificationsEnabled } from '../alerts/notifications';
 import {
     READING_DEPTH_KEY,
@@ -98,7 +92,6 @@ export const SYNCED_SETTING_KEYS: string[] = [
     'quiet-hours',
     'reading-depth',
     'notifications-enabled',
-    'briefing-schedule',
     'beats',
 ];
 
@@ -154,7 +147,6 @@ export function collectSyncedSettings(): Record<string, unknown> {
         'quiet-hours': quietHoursForSync(),
         'reading-depth': loadReadingDepthSettings(),
         'notifications-enabled': loadNotificationsEnabled(),
-        'briefing-schedule': loadBriefingSchedule(),
         beats: loadBeatSettings(),
     };
 }
@@ -256,11 +248,6 @@ export function applySyncedSettings(map: unknown): string[] {
     if (typeof notificationsEnabled === 'boolean') {
         saveNotificationsEnabled(notificationsEnabled);
         applied.push('notifications-enabled');
-    }
-    const briefingSchedule = map['briefing-schedule'];
-    if (isRecord(briefingSchedule)) {
-        saveBriefingSchedule(parseBriefingSchedule(JSON.stringify(briefingSchedule)));
-        applied.push('briefing-schedule');
     }
     const quiet = map['quiet-hours'];
     if (isRecord(quiet)) {
@@ -375,7 +362,6 @@ export function clearSyncedSettings(): void {
         'times-up:quiet-hours',
         READING_DEPTH_KEY,
         NOTIFICATIONS_ENABLED_KEY,
-        BRIEFING_SCHEDULE_KEY,
         BEATS_KEY,
     ]) {
         try {

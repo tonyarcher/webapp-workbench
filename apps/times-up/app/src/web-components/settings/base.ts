@@ -17,7 +17,6 @@ import type {
     ScrapePreview,
     YoutubeResolveResult,
 } from '../../services/api';
-import { type BriefingSchedule, loadBriefingSchedule } from '../../services/brief/briefing-schedule';
 import type { ShareTarget } from '../../services/export/share';
 import { loadMastodonHost, loadShareTargets } from '../../services/export/share-settings';
 import { loadReaderMode, type ReaderMode } from '../../services/reading/reader-mode';
@@ -39,11 +38,6 @@ import {
     ensureInterestOpsProbed,
     freshAdminInterestOpsState,
 } from './forms/admin/settings-section-admin-interest-ops';
-import {
-    type AdminPushOpsUiState,
-    ensurePushOpsProbed,
-    freshAdminPushOpsState,
-} from './forms/admin/settings-section-admin-push-ops';
 import {
     type AdminSearchOpsUiState,
     ensureSearchOpsProbed,
@@ -110,7 +104,6 @@ export abstract class PanelBase extends HTMLElement {
     declare backup: AdminBackupUiState;
     declare interestOps: AdminInterestOpsUiState;
     declare searchOps: AdminSearchOpsUiState;
-    declare pushOps: AdminPushOpsUiState;
     declare auditOps: AdminAuditOpsUiState;
     declare flagsOps: AdminFlagsOpsUiState;
     declare mastodonHost: string;
@@ -158,8 +151,6 @@ export abstract class PanelBase extends HTMLElement {
     declare notificationStatus: string;
     declare notificationStatusError: boolean;
     declare quietHours: QuietHours;
-    declare briefingSchedule: BriefingSchedule;
-    declare webPushSubscribed: boolean;
     declare badgeEnabled: boolean;
     declare notificationsEnabled: boolean;
 
@@ -191,7 +182,6 @@ export abstract class PanelBase extends HTMLElement {
         defineReactive(this, 'backup', freshAdminBackupState());
         defineReactive(this, 'interestOps', freshAdminInterestOpsState());
         defineReactive(this, 'searchOps', freshAdminSearchOpsState());
-        defineReactive(this, 'pushOps', freshAdminPushOpsState());
         defineReactive(this, 'auditOps', freshAdminAuditOpsState());
         defineReactive(this, 'flagsOps', freshAdminFlagsOpsState());
         defineReactive(this, 'mastodonHost', '');
@@ -239,8 +229,6 @@ export abstract class PanelBase extends HTMLElement {
         defineReactive(this, 'notificationStatus', '');
         defineReactive(this, 'notificationStatusError', false);
         defineReactive(this, 'quietHours', loadQuietHours());
-        defineReactive(this, 'briefingSchedule', loadBriefingSchedule());
-        defineReactive(this, 'webPushSubscribed', false);
         defineReactive(this, 'badgeEnabled', badgeEnabled());
         defineReactive(this, 'notificationsEnabled', loadNotificationsEnabled());
         this.resetState();
@@ -309,7 +297,6 @@ export abstract class PanelBase extends HTMLElement {
         ensureBackupProbed(host);
         ensureInterestOpsProbed(host);
         ensureSearchOpsProbed(host);
-        ensurePushOpsProbed(host);
         ensureAuditOpsProbed(host);
         ensureFlagsOpsProbed(host);
         this.bodyEl.replaceChildren(
@@ -385,7 +372,6 @@ export abstract class PanelBase extends HTMLElement {
         this.notificationStatus = '';
         this.notificationStatusError = false;
         this.quietHours = loadQuietHours();
-        this.briefingSchedule = loadBriefingSchedule();
         this.badgeEnabled = badgeEnabled();
         this.notificationsEnabled = loadNotificationsEnabled();
     }

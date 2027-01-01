@@ -18,10 +18,6 @@ import {
     setInterestBatchPaused as setInterestBatchPausedHost,
     setInterestResolverPaused as setInterestResolverPausedHost,
 } from './forms/admin/settings-section-admin-interest-ops';
-import {
-    loadAdminPushOps as loadAdminPushOpsHost,
-    sendPushTest as sendPushTestHost,
-} from './forms/admin/settings-section-admin-push-ops';
 import { loadAdminSearchOps as loadAdminSearchOpsHost } from './forms/admin/settings-section-admin-search-ops';
 import {
     loadAdminBackup as loadAdminBackupHost,
@@ -95,14 +91,12 @@ export class GeneralView extends ConnectorsPanel {
     skipFeedMoved = (feedId: string): void => void skipFeedMovedHost(this, feedId);
     previewFeedBulkRemove = (): void => void previewFeedBulkRemoveHost(this);
     applyFeedBulkRemove = (): void => void applyFeedBulkRemoveHost(this);
-    loadAdminPushOps = (): void => void loadAdminPushOpsHost(this);
     loadAdminFlagsOps = (): void => void loadAdminFlagsOpsHost(this);
     previewAdminFlag = (key: string): void => void previewAdminFlagHost(this, key);
     applyAdminFlag = (key: string): void => void applyAdminFlagHost(this, key);
     revertAdminFlag = (key: string): void => void revertAdminFlagHost(this, key);
     loadAdminAuditOps = (): void => void loadAdminAuditOpsHost(this);
     exportAdminAudit = (format: string): void => void exportAdminAuditHost(this, format);
-    sendPushTest = (): void => void sendPushTestHost(this);
     loadAdminSearchOps = (): void => void loadAdminSearchOpsHost(this);
     loadAdminInterestOps = (): void => void loadAdminInterestOpsHost(this);
     setInterestBatchPaused = (batchId: string, paused: boolean): void =>
