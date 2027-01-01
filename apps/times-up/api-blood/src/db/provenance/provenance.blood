@@ -1,0 +1,46 @@
+namespace times_up_api_blood.store
+
+@derive(sql.Row, Eq, Show)
+pub struct ProvArticleRow {
+    pub id: str
+    pub feed_id: str
+    pub feed_title: str
+    pub norm_link: Option<str>
+    pub author: Option<str>
+    pub source_kind: Option<str>
+    pub connector_id: Option<str>
+    pub connector_version: Option<str>
+    pub fetch_mode: Option<str>
+    pub canonical_url: Option<str>
+    pub source_url: Option<str>
+    pub fetched_ms: i64
+}
+
+/// Only articles the reader may already open are visible through provenance.
+pub fn provenance_article(user_id: str, article_id: str) -> Option<ProvArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_opt<ProvArticleRow>("SELECT a.id, a.feed_id::text AS feed_id, COALESCE(f.title, '') AS feed_title, a.norm_link, a.author, a.source_kind, a.connector_id, a.connector_version, a.fetch_mode, a.canonical_url, a.source_url, (EXTRACT(EPOCH FROM a.fetched_at) * 1000)::bigint AS fetched_ms FROM articles a JOIN subscriptions s ON s.feed_id = a.feed_id AND s.user_id = $1::uuid LEFT JOIN feeds f ON f.id = a.feed_id WHERE a.id = $2 LIMIT 1", [sql.text(user_id), sql.text(article_id)])?
+}
+
+/// Same canonical story carried by up to five other subscribed feeds.
+pub fn provenance_other_sources(user_id: str, norm_link: str, article_id: str) -> Vec<ProvArticleRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<ProvArticleRow>("SELECT a.id, a.feed_id::text AS feed_id, COALESCE(f.title, '') AS feed_title, a.norm_link, a.author, a.source_kind, a.connector_id, a.connector_version, a.fetch_mode, a.canonical_url, a.source_url, (EXTRACT(EPOCH FROM a.fetched_at) * 1000)::bigint AS fetched_ms FROM articles a JOIN subscriptions s ON s.feed_id = a.feed_id AND s.user_id = $1::uuid LEFT JOIN feeds f ON f.id = a.feed_id WHERE a.norm_link = $2 AND a.id <> $3 ORDER BY a.fetched_at ASC LIMIT 5", [sql.text(user_id), sql.text(norm_link), sql.text(article_id)])?
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct EvidenceRow {
+    pub id: str
+    pub article_id: str
+    pub kind: str
+    pub evidence_text: str
+}
+
+pub fn provenance_evidence(article_id: str) -> Vec<EvidenceRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<EvidenceRow>("SELECT id, article_id, kind, evidence_text FROM article_evidence WHERE article_id = $1 ORDER BY kind ASC, id ASC", [sql.text(article_id)])?
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct TopicKeyRow { pub topic_key: str }
+
+pub fn provenance_topics(article_id: str) -> Vec<TopicKeyRow> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<TopicKeyRow>("SELECT topic_key FROM article_topics WHERE article_id = $1 ORDER BY topic_key ASC", [sql.text(article_id)])?
+}

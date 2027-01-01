@@ -120,7 +120,7 @@ fn try_manual_route(user_id: str, path: str, method: http.Method, req: http.Requ
         if rest.len() <= suffix.len() { return .None }
         let id = rest[0u64..(rest.len() - suffix.len())].clone()
         if id.is_empty() || id.contains("/") || !is_article_id(id) { return .Some(blood_api_lib.json.err_status(400u16, "invalid article id")) }
-        if method == .Get { let out = "{\"articleId\":\""; out.push(blood_api_lib.json.json_escape(id)); out.push("\",\"sources\":[]}"); return .Some(blood_api_lib.json.json_response(200u16, out)) }
+        if method == .Get { return .Some(times_up_api_blood.provenance.handle_provenance_get(user_id, id)?) }
         if method == .Options { return .Some(http.Response.status(204u16)) }
         return .Some(blood_api_lib.json.err_status(405u16, "method not allowed"))
     }

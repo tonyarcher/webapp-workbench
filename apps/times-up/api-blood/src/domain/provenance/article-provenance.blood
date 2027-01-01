@@ -1,0 +1,138 @@
+namespace times_up_api_blood.provenance
+
+pub const MAX_LINKED_ENTITIES: u64 = 8u64
+pub const TOPIC_PREFIX: str = "phrase:"
+
+fn opt_json(raw: Option<str>) -> str {
+    match raw {
+        .Some(v) => "\"${blood_api_lib.json.json_escape(v)}\"",
+        .None => "null",
+    }
+}
+
+pub fn source_json(row: times_up_api_blood.store.ProvArticleRow) -> str {
+    "{\"articleId\":\"${blood_api_lib.json.json_escape(row.id)}\",\"feedId\":\"${blood_api_lib.json.json_escape(row.feed_id)}\",\"feedTitle\":\"${blood_api_lib.json.json_escape(row.feed_title)}\",\"sourceKind\":${opt_json(row.source_kind)},\"connectorId\":${opt_json(row.connector_id)},\"connectorVersion\":${opt_json(row.connector_version)},\"fetchMode\":${opt_json(row.fetch_mode)},\"canonicalUrl\":${opt_json(row.canonical_url)},\"sourceUrl\":${opt_json(row.source_url)},\"fetchedAt\":${std.text.show(row.fetched_ms)}}"
+}
+
+pub fn evidence_json(row: times_up_api_blood.store.EvidenceRow) -> str {
+    "{\"id\":\"${blood_api_lib.json.json_escape(row.id)}\",\"articleId\":\"${blood_api_lib.json.json_escape(row.article_id)}\",\"kind\":\"${blood_api_lib.json.json_escape(row.kind)}\",\"text\":\"${blood_api_lib.json.json_escape(row.evidence_text)}\"}"
+}
+
+pub fn row_array<T: std.Clone>(rows: Vec<T>, render: fn(T) -> str) -> str {
+    let out = ""
+    for i in 0..rows.len() {
+        if i > 0u64 { out = "${out}," }
+        out = "${out}${render(rows[i].clone())}"
+    }
+    "[${out}]"
+}
+
+fn valid_topic(key: str) -> str {
+    let stripped = if key.starts_with(TOPIC_PREFIX) { key[TOPIC_PREFIX.len()..key.len()].clone() } else { key.clone() }
+    if stripped.starts_with("link:") || stripped.contains("://") { return "" }
+    stripped
+}
+
+fn contains_str(items: Vec<str>, value: str) -> bool {
+    for i in 0..items.len() { if items[i] == value { return true } }
+    false
+}
+
+pub fn entities_json(author: Option<str>, topics: Vec<times_up_api_blood.store.TopicKeyRow>) -> str {
+    let out = ""
+    let labels = Vec.new<str>()
+    let count = 0u64
+    let name = match author { .Some(v) => v.trim().clone(), .None => "" }
+    if !name.is_empty() {
+        out = "{\"key\":\"author:${blood_api_lib.json.json_escape(name)}\",\"kind\":\"author\",\"label\":\"${blood_api_lib.json.json_escape(name)}\"}"
+        count = 1u64
+    }
+    for i in 0..topics.len() {
+        let label = valid_topic(topics[i].topic_key)
+        if label.is_empty() || contains_str(labels, label) { continue }
+        if count >= MAX_LINKED_ENTITIES { break }
+        if count > 0u64 { out = "${out}," }
+        out = "${out}{\"key\":\"topic:${blood_api_lib.json.json_escape(label)}\",\"kind\":\"topic\",\"label\":\"${blood_api_lib.json.json_escape(label)}\"}"
+        labels.push(label)
+        count += 1u64
+    }
+    "[${out}]"
+}
+
+pub fn provenance_body_json(
+    move article: times_up_api_blood.store.ProvArticleRow,
+    quotes: Vec<times_up_api_blood.store.EvidenceRow>,
+    figures: Vec<times_up_api_blood.store.EvidenceRow>,
+    topics: Vec<times_up_api_blood.store.TopicKeyRow>,
+    other: Vec<times_up_api_blood.store.ProvArticleRow>,
+) -> str {
+    "{\"articleId\":\"${blood_api_lib.json.json_escape(article.id)}\",\"source\":${source_json(article.clone())},\"quotes\":${row_array(quotes, evidence_json)},\"figures\":${row_array(figures, evidence_json)},\"entities\":${entities_json(article.author, topics)},\"otherSources\":${row_array(other, source_json)}}"
+}
+
+pub fn handle_provenance_get(user_id: str, article_id: str) -> http.Response needs { sql.Db } fails { sql.Error } {
+    let .Some(article) = times_up_api_blood.store.provenance_article(user_id, article_id)? else {
+        return blood_api_lib.json.err_status(404u16, "article not found")
+    }
+    let evidence = times_up_api_blood.store.provenance_evidence(article.id)?
+    let quotes = Vec.new<times_up_api_blood.store.EvidenceRow>()
+    let figures = Vec.new<times_up_api_blood.store.EvidenceRow>()
+    for i in 0..evidence.len() {
+        if evidence[i].kind == "quote" { quotes.push(evidence[i].clone()) }
+        else if evidence[i].kind == "figure" { figures.push(evidence[i].clone()) }
+    }
+    let other = match article.norm_link {
+        .Some(link) => if !link.trim().is_empty() { times_up_api_blood.store.provenance_other_sources(user_id, link, article.id)? } else { Vec.new<times_up_api_blood.store.ProvArticleRow>() },
+        .None => Vec.new<times_up_api_blood.store.ProvArticleRow>(),
+    }
+    let topics = times_up_api_blood.store.provenance_topics(article.id)?
+    blood_api_lib.json.json_response(200u16, provenance_body_json(article, quotes, figures, topics, other))
+}
+
+fn sample_article() -> times_up_api_blood.store.ProvArticleRow {
+    times_up_api_blood.store.ProvArticleRow {
+        id: "a1", feed_id: "f1", feed_title: "Feed", norm_link: .None, author: .Some("Jane Doe"),
+        source_kind: .Some("rss"), connector_id: .None, connector_version: .None, fetch_mode: .None,
+        canonical_url: .None, source_url: .None, fetched_ms: 123i64,
+    }
+}
+
+test "valid_topic strips phrase before rejecting link keys" {
+    assert valid_topic("phrase:climate") == "climate"
+    assert valid_topic("phrase:link:example.com") == ""
+    assert valid_topic("link:example.com") == ""
+    assert valid_topic("https://example.com") == ""
+    assert valid_topic("energy") == "energy"
+}
+
+test "entities_json caps and dedupes linked entities" {
+    let topics = Vec.new<times_up_api_blood.store.TopicKeyRow>()
+    let i = 0u64
+    while i < 12u64 {
+        topics.push(times_up_api_blood.store.TopicKeyRow { topic_key: "phrase:topic-${std.text.show(i)}" })
+        i += 1u64
+    }
+    let deduped = Vec.new<times_up_api_blood.store.TopicKeyRow>()
+    deduped.push(times_up_api_blood.store.TopicKeyRow { topic_key: "phrase:energy" })
+    deduped.push(times_up_api_blood.store.TopicKeyRow { topic_key: "energy" })
+    let deduped_json = entities_json(.Some("Jane Doe"), deduped)
+    assert deduped_json.contains("\"key\":\"author:Jane Doe\"")
+    assert deduped_json.contains("\"key\":\"topic:energy\"")
+    assert !deduped_json.contains("\"key\":\"topic:energy\",\"kind\":\"topic\",\"label\":\"energy\"},{\"key\":\"topic:energy\"")
+    let json = entities_json(.None, topics)
+    assert json.contains("\"kind\":\"topic\"")
+    assert json.contains("topic-7")
+    assert !json.contains("topic-8")
+    let author_and_topics = entities_json(.Some("Jane Doe"), topics)
+    assert author_and_topics.contains("topic-6")
+    assert !author_and_topics.contains("topic-7")
+}
+
+test "provenance_body_json emits flat arrays and nullable source fields" {
+    let quote = times_up_api_blood.store.EvidenceRow { id: "e1", article_id: "a1", kind: "quote", evidence_text: "verbatim" }
+    let body = provenance_body_json(sample_article(), [quote.clone()], Vec.new<times_up_api_blood.store.EvidenceRow>(), Vec.new<times_up_api_blood.store.TopicKeyRow>(), Vec.new<times_up_api_blood.store.ProvArticleRow>())
+    assert body.contains("\"quotes\":[{\"id\":\"e1\"")
+    assert body.contains("\"figures\":[]")
+    assert body.contains("\"otherSources\":[]")
+    assert body.contains("\"connectorId\":null")
+    assert body.contains("\"entities\":[{\"key\":\"author:Jane Doe\"")
+}
