@@ -1,46 +1,50 @@
 # Times Up API: Kotlin -> Blood migration
 
-Cutover landed: Kotlin `apps/times-up/api` deleted; `times-up-api` now runs
+Cutover landed: Kotlin `apps/times-up/api` deleted; `times-up-api` runs
 `apps/times-up/api-blood/build/times-up-api-blood` at `/times-up/api/`, with
-`apps/times-up/jobs-blood` as the separate jobs runner and Valkey in compose.
+`apps/times-up/jobs-blood` as the separate jobs runner. Blood toolchain is 0.0.30.
 
 ## History
 
 - 2026-12-28: Phase 2 scaffold `60432c08`, auth gate `19778404`, settings/view-settings/
   library/folder/feed/OPML/boards/board-entry/board-share/notes/highlights/article slices,
-  shared request helpers, tx helper, Blood 0.0.29, opt-in WASI artifact, jobs runner.
+  shared request helpers, tx helper, opt-in WASI artifact, jobs runner.
 - Cutover: Kotlin API deleted, `apiJars` now optional, migrations enabled by default
   (`TIMES_UP_MIGRATE_ENABLED=true`), Docker context updated.
+- 2027-01-01: Blood 0.0.30 upgrade (`2480ddf6`), service worker removal, article LIMIT fix,
+  user-api Bearer `/me` + `/me/meta`, and #737 slice ports: admin feed ops + similar feeds
+  (`603bf3e0`), `/numbers` + disagreements (`ce1a5da2`, `60156b91`), `/feeds/{id}/source`
+  (`f64d8441`), article provenance (`03ad0617`), config-driven `/ai/status`.
 
 ## Remaining work
 
-### High-value API improvements
+### Ported (close out the old backlog)
 
-- Implement real SQL cursor pagination (currently in-memory overfetch).
-- Implement full article search (ILIKE on title/summary/author is done; trigram ranking, operators, and windowed search remain).
-- Implement `sort=oldest` and `sort=need` (need window + in-memory ranking).
-- Add `since` windowing to all scopes (currently only newest).
-- Implement `unreadOnly` properly in all scopes.
-- Port `q` search operators (AND/OR/quoted phrases) and search metrics.
+- Bound SQL cursor pagination, all four sort modes (`hot`, `newest`, `oldest`, `need`),
+  `since` windowing, and `unreadOnly` across scopes are implemented in `db/articles.blood`.
+- Bundles list/get/import/OPML, editions list/latest/get/build, article cluster,
+  image/body/excerpt/provenance, admin feed ops, similar feeds, source info, and numbers
+  are implemented in Blood.
+- Server AI is a documented product decision: `/ai/status` reports `available:false` by
+  default; `/ai/summarize` and `/ai/highlights` stay unported while the reader uses the
+  on-device model. `TIMES_UP_AI_ENABLED=true` is default-deny without those routes.
 
 ### Complex slices (require external services or large domain logic)
 
-- AI: status/summarize/highlights (decision model backend, candidate extraction, quota).
+- AI: `/ai/summarize`, `/ai/highlights`, decision-model backend, candidate extraction, quota.
 - Push: VAPID/JWT, WebPush delivery, briefing schedules, quiet hours, dispatchers.
 - Newsletters: inbound email parsing, subscription management.
 - MCP: protocol server, tool registration.
 - ActivityPub/AtProtocol connectors: resolve/fetch/normalize/ingest.
-- Editions: list/latest/get and build queue are ported; AI section generation and summarization remain.
+- Editions: AI section generation and summarization.
 - Entities: mute/forget/mute list.
-- Bundles: import/export OPML.
 - Interests: import/export, promotion, resolver.
 - Activities: activity feed, timeline.
-- Admin: feeds ops, storage pruning, backup, audit, flags, jobs control.
-- Clusters: real topic clustering (currently stubbed).
+- Admin: storage pruning, backup, audit, flags, jobs control.
+- Clusters: real topic clustering (stored clusters are read; generation remains).
 
-### Cache (Valkey) — blocking review findings
+### Cache (Valkey) — review findings still open
 
-- Release lock properly (fixed: added release_lock).
 - RESP framing: loop recv until complete frame; handle split reads, >4KB values, CRLF in values, error replies.
 - Add BloodScript tests for cache (parse_host_port, RESP encoding/decoding, lock-held, network-fail-open).
 - API read-through cache usage (jobs fill keys; API does not read them yet).
@@ -51,29 +55,10 @@ Cutover landed: Kotlin `apps/times-up/api` deleted; `times-up-api` now runs
 - Add BloodScript contract tests for API (settings, articles, highlights, saved-searches, affinity).
 - Add BloodScript unit tests for cache (RESP, URL parsing).
 - Add BloodScript tests for auth (JWT verification stages).
-- Run `blood test` in CI for all Blood packages.
-
-### Bug fixes
-
-- Mark-read UI: no server request observed; needs browser console/network evidence. Possibly client-side exception or outbox queue failure.
-
-### Migration doc hygiene
-
-- Keep this file updated as slices are ported or stubbed.
-- Track which slices are stubs vs. real implementations.
-
-## Cache (Valkey) — current state
-
-- Shared `blood_api_lib.cache.Cache` service with `ValkeyCache` (RESP over TCP) and
-  `LocalCache` (no-op) in `apps/blood-api-lib/src/cache.blood`.
-- `times-up-jobs-blood` provides Valkey when `VALKEY_URL` is set, acquires a poll lock,
-  and writes per-feed/last-poll cache keys after ingestion.
-- **Review blockers**: RESP framing (single recv, no size cap, CRLF truncation),
-  no tests, lock release fixed but error swallowing remains, connection-per-call cost.
+- Keep `blood test` running in CI for all Blood packages.
 
 ## Notes
 
-- All changes deployed to WSL Docker host (times-up-api, times-up-jobs-blood).
-- Many uncommitted changes (file splits, cache, jobs, API fixes).
-- Review gate not fully satisfied (cache review blocking, API review blocking).
-- User explicitly requested commit/push/deploy without review APPROVE (override).
+- Run `blood check && blood test && blood lint && blood build` per package plus
+  `tools/blood-policy/build/blood-policy-check apps blood-policy.json`.
+- Deploy Linux ELF binaries built on WSL 0.0.30 with `npm run deploy`.

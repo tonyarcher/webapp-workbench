@@ -197,7 +197,7 @@ fn handle_missing_stubs(user_id: str, path: str, method: http.Method, query: str
         if path == "/articles/facets" { return .Some(handle_facets_get(user_id, query)?) }
         if path == "/numbers" { return .Some(times_up_api_blood.discover.handle_numbers_get(user_id, query)?) }
         if path == "/bundles" { return .Some(handle_bundles_list()) }
-        if path == "/ai/status" { return .Some(blood_api_lib.json.json_response(200u16, "{\"available\":false}")) }
+        if path == "/ai/status" { return .Some(times_up_api_blood.ai.handle_ai_status()?) }
         if path.starts_with("/admin/feeds/") {
             if !times_up_api_blood.admin.user_is_admin(user_id)? {
                 return .Some(blood_api_lib.json.err_status(404u16, "not found"))

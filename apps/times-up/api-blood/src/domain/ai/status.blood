@@ -1,0 +1,40 @@
+namespace times_up_api_blood.ai
+
+pub const AI_DEFAULT_MODEL: str = "jev-latest"
+
+/// Server AI is parked: the reader uses the browser's on-device model, and
+/// /ai/summarize + /ai/highlights are not ported to Blood. Enabling the flag
+/// without those routes would advertise an unusable provider, so availability
+/// is default-deny until the server AI slice lands.
+pub fn ai_available(enabled: str, provider: str, key: str) -> bool {
+    enabled.trim().lower() == "true" && provider.trim().lower() == "decision" && !key.trim().is_empty()
+}
+
+pub fn ai_status_json(available: bool, provider: str, model: str) -> str {
+    "{\"available\":${std.text.show(available)},\"provider\":\"${blood_api_lib.json.json_escape(provider)}\",\"model\":\"${blood_api_lib.json.json_escape(model)}\"}"
+}
+
+pub fn ai_model(raw: str) -> str {
+    let trimmed = raw.trim()
+    if trimmed.is_empty() { AI_DEFAULT_MODEL.clone() } else { trimmed.clone() }
+}
+
+pub fn handle_ai_status() -> http.Response needs { std.sys.Env } fails { std.sys.IoError } {
+    let enabled = std.sys.Env.var("TIMES_UP_AI_ENABLED") ?? ""
+    let provider = (std.sys.Env.var("AI_PROVIDER") ?? "").trim().lower().clone()
+    let model = ai_model(std.sys.Env.var("TYPESAFE_MODEL") ?? "")
+    let key = std.sys.Env.var("TYPESAFE_API_KEY") ?? ""
+    let available = ai_available(enabled, provider, key)
+    blood_api_lib.json.json_response(200u16, ai_status_json(available, provider, model))
+}
+
+test "ai_available is default-deny and never advertises unported routes" {
+    assert !ai_available("", "decision", "secret")
+    assert !ai_available("true", "decision", "")
+    assert !ai_available("true", "other", "secret")
+    assert ai_available("true", "DECISION", "secret")
+    assert ai_model("") == "jev-latest"
+    assert ai_model("   ") == "jev-latest"
+    assert ai_model("  custom-model  ") == "custom-model"
+    assert ai_status_json(false, "", "jev-latest") == "{\"available\":false,\"provider\":\"\",\"model\":\"jev-latest\"}"
+}

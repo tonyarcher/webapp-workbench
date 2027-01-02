@@ -141,6 +141,10 @@ services:
             TIMES_UP_JOBS_ENABLED: ${TIMES_UP_JOBS_ENABLED:-false}
             TIMES_UP_MIGRATE_ENABLED: ${TIMES_UP_MIGRATE_ENABLED:-true}
             TIMES_UP_ADMIN_SUBJECTS: ${TIMES_UP_ADMIN_SUBJECTS:-}
+            AI_PROVIDER: ${AI_PROVIDER:-}
+            TYPESAFE_MODEL: ${TYPESAFE_MODEL:-jev-latest}
+            TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+            TIMES_UP_AI_ENABLED: ${TIMES_UP_AI_ENABLED:-false}
         depends_on:
             postgres:
                 condition: service_healthy
