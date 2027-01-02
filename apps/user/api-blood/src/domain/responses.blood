@@ -342,3 +342,37 @@ test "launcher profile meta parsing" {
     assert meta_json(.Some(row)) == "{\"appsFilter\":\"news\",\"appsPinned\":[\"times-up\",\"sloan\"]}"
 }
 
+
+/// Extract and decode the `app` parameter from a request target for /me/access.
+pub fn access_app_from_target(target: str) -> str {
+    let at = try { target.find("?")? } catch { std.NotFound { .. } => return "" }
+    let query = target[at + 1u64..target.len()].clone()
+    match blood_api_lib.request.query_param_opt(query, "app") {
+        .Some(v) => blood_api_lib.request.percent_decode(v),
+        .None => "",
+    }
+}
+
+/// Per-app access grant checked by the gateway's auth_request before serving
+/// login-protected docs (/schemas/ behind SCHEMA_DOCS_REQUIRE_LOGIN).
+pub fn handle_me_access(req: http.Request, now: i64) -> http.Response needs { sql.Db, std.sys.Env } fails { sql.Error, std.os.Errno, std.sys.IoError } {
+    let .Some(user) = request_user(req, now)? else {
+        return err_json(401u16, "unauthorized", "not signed in")
+    }
+    let target_off = req.head.target.off.to_u64()
+    let target_end = target_off + req.head.target.len.to_u64()
+    let target = std.bytes.to_str(req.rx.view_of()[target_off..target_end]) ?? ""
+    let app = access_app_from_target(target)
+    if app.is_empty() || !store.has_app_access(user.id, app)? {
+        return err_json(403u16, "forbidden", "app access denied")
+    }
+    ok_json("{\"ok\":true}")
+}
+
+test "access_app_from_target decodes app and rejects missing values" {
+    assert access_app_from_target("/me/access?app=schema-docs") == "schema-docs"
+    assert access_app_from_target("/me/access?foo=1&app=schema%2Ddocs") == "schema-docs"
+    assert access_app_from_target("/me/access?app=") == ""
+    assert access_app_from_target("/me/access?other=schema-docs") == ""
+    assert access_app_from_target("/me/access") == ""
+}

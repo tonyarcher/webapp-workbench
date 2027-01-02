@@ -157,3 +157,10 @@ test "database name validation" {
     assert blood_api_lib.db.valid_db_name("users;DROP") == false
     assert blood_api_lib.db.valid_db_name("") == false
 }
+pub fn has_app_access(user_id: str, app: str) -> bool needs { sql.Db } fails { sql.Error } {
+    let hit = sql.scalar_opt<i64>(
+        "SELECT 1 FROM app_access WHERE user_id = $1::uuid AND app = $2 LIMIT 1",
+        [sql.text(user_id), sql.text(app)],
+    )?
+    hit.is_some()
+}

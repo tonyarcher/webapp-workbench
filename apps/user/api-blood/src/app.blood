@@ -87,6 +87,7 @@ fn route(settings: core.Settings, mut req: http.Request, path: str) -> http.Resp
         },
         web.R_ME => handle_me(req, now)?,
         web.R_ME_META => handle_me_meta(req, now)?,
+        web.R_ME_ACCESS => handle_me_access(req, now)?,
         web.R_REGISTER => handle_register(settings, mut req, now)?,
         web.R_LOGIN => handle_login(settings, mut req, now)?,
         web.R_LOGOUT => handle_logout(settings, req)?,

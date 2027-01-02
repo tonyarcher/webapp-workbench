@@ -48,9 +48,9 @@ limits (Postgres-backed), Argon2id passwords, lockout, sessions, OAuth2
 Authorization Code + PKCE S256, confidential client secrets, ES256 JWT/JWKS,
 OIDC discovery, `/oauth/userinfo`, refresh rotation, and `/healthz`,
 `/readyz`, `/`, `/csrf`, `/me` (cookie and OAuth bearer), `/me/meta`,
-`/register`, `/login`, `/logout`, `/oauth/*`.
+`/me/access`, `/register`, `/login`, `/logout`, `/oauth/*`.
 
 Remaining for full parity with `apps/user/api`: TOTP/backup codes, passkeys,
-Fediverse login, MCP client registration, `/me/access`, `/admin/app-access`,
+Fediverse login, MCP client registration, `/admin/app-access`,
 and the `/external/fediverse/*` routes. The route table already declares them;
 their handlers return 401 until implemented.
