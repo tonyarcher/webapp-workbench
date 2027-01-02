@@ -32,7 +32,11 @@ export function checkGateway(ctx) {
         )
         .replace(
             /(location \/schemas\/ \{\r?\n\s*root \/usr\/share\/nginx\/assets;\r?\n)\s*try_files \/apps\/schema-docs\/index\.html =404;/g,
-            '$1rewrite ^/schemas/(.*)$ /apps/schema-docs/$1 break;\n        try_files $uri =404;',
+            '$1rewrite ^/schemas/(.*)$ /apps/schema-docs/$1 break;\n        try_files $uri $uri/index.html =404;',
+        )
+        .replace(
+            /(location \/schemas\/ \{[^}]*?)\n\s*try_files \$uri =404;/g,
+            '$1\n        try_files $uri $uri/index.html =404;',
         );
     if (normalized !== rendered) writeFileSync(ctx.confPath, normalized);
     if (!normalized.includes('location ^~ /') || !normalized.includes('/assets/')) {
