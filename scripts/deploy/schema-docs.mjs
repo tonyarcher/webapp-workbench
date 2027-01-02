@@ -1,7 +1,9 @@
-// tbls schema docs generation and root index for /schemas/.
+// Generate tbls schema docs and stage them with the apps/schema-docs renderer.
+
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { renderDbPage, renderRootIndex } from '../../apps/schema-docs/render.mjs';
 
 export function createSchemaDocs(ctx, shell) {
     // Plugin list: one JSON entry per database (or service) that the stack owns
@@ -26,88 +28,20 @@ export function createSchemaDocs(ctx, shell) {
         );
     }
 
-    const PAGE_STYLE =
-        'body{font-family:system-ui,sans-serif;max-width:56rem;margin:3rem auto;padding:0 1rem;line-height:1.6;color:var(--text,#1b1f27);background:var(--bg,#fff)}' +
-        'a{color:#2563eb}li{margin:.3rem 0}details{border-bottom:1px solid #dde3ec;padding:.4rem 0}summary{cursor:pointer;font-weight:600}' +
-        'code{background:#f1f5f9;padding:.1rem .3rem;border-radius:3px}th,td{text-align:left;padding:.2rem .6rem}';
-
-    function htmlPage(title, body) {
-        return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(title)}</title>
-<style>${PAGE_STYLE}</style>
-</head>
-<body>
-${body}
-</body>
-</html>
-`;
-    }
-
-    function escapeHtml(value) {
-        return String(value).replace(
-            /[&<>"']/g,
-            (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char],
-        );
-    }
-
-    /** Build a navigable HTML page from tbls' schema.json for one database. */
-    function writeDbIndex(dbDir, dbName) {
-        const jsonFile = join(dbDir, 'schema.json');
-        let tables = [];
-        if (existsSync(jsonFile)) {
-            const schema = JSON.parse(readFileSync(jsonFile, 'utf8'));
-            tables = Array.isArray(schema.tables) ? schema.tables : [];
-        }
-        const rows = tables
-            .map((table) => {
-                const name = String(table.name || '');
-                const short = name.includes('.') ? name.slice(name.indexOf('.') + 1) : name;
-                const columns = Array.isArray(table.columns) ? table.columns : [];
-                const cols = columns
-                    .map(
-                        (column) =>
-                            `<tr><td><code>${escapeHtml(column.name)}</code></td><td>${escapeHtml(column.type)}</td><td>${column.nullable ? 'nullable' : 'not null'}</td></tr>`,
-                    )
-                    .join('\n');
-                const links = [
-                    existsSync(join(dbDir, `${name}.md`))
-                        ? `<a href="./${encodeURIComponent(name)}.md">markdown</a>`
-                        : '',
-                    existsSync(join(dbDir, `${name}.svg`))
-                        ? `<a href="./${encodeURIComponent(name)}.svg">diagram</a>`
-                        : '',
-                ]
-                    .filter(Boolean)
-                    .join(' · ');
-                return `<details id="${escapeHtml(short)}"><summary><a href="#${escapeHtml(short)}">${escapeHtml(name)}</a> <small>(${columns.length} columns)</small></summary><p>${links}</p><table><thead><tr><th>Column</th><th>Type</th><th>Null</th></tr></thead><tbody>${cols}</tbody></table></details>`;
-            })
-            .join('\n');
-        const top = [
-            `<p><a href="../">← All databases</a> · <a href="./README.md">README</a> · <a href="./schema.json">schema.json</a> · <a href="./schema.svg">ER diagram</a></p>`,
-            `<h1>${escapeHtml(dbName)} schema</h1>`,
-            `<p>${tables.length} tables</p>`,
-        ].join('\n');
-        writeFileSync(
-            join(dbDir, 'index.html'),
-            htmlPage(`${dbName} schema`, `${top}\n${rows || '<p>No tables found.</p>'}`),
-        );
-    }
-
-    /** Root index for /schemas/ linking to every generated per-database document. */
+    /** Root index for /schemas/ plus one interactive HTML page per database. */
     function writeSchemaDocsIndex(target) {
         const names = readdirSync(target, { withFileTypes: true })
             .filter((entry) => entry.isDirectory() && /^[a-z0-9_-]+$/.test(entry.name))
             .map((entry) => entry.name)
             .sort();
-        for (const name of names) writeDbIndex(join(target, name), name);
-        const body = names.length
-            ? `<ul>\n${names.map((name) => `<li><a href="./${name}/index.html">${name}</a></li>`).join('\n')}\n</ul>`
-            : '<p>No schema docs generated yet. Run a deploy with tbls and POSTGRES_HOST configured.</p>';
-        writeFileSync(join(target, 'index.html'), htmlPage('Schema docs', `<h1>Schema docs</h1>\n${body}`));
+        for (const name of names) {
+            const dbDir = join(target, name);
+            const jsonFile = join(dbDir, 'schema.json');
+            const schema = existsSync(jsonFile) ? JSON.parse(readFileSync(jsonFile, 'utf8')) : {};
+            const artifacts = new Set(readdirSync(dbDir));
+            writeFileSync(join(dbDir, 'index.html'), renderDbPage(name, schema, artifacts));
+        }
+        writeFileSync(join(target, 'index.html'), renderRootIndex(names));
     }
 
     function generateSchemaDocs(engineIsRemote) {

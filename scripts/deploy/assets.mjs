@@ -95,6 +95,7 @@ export function createAssets(ctx) {
         mkdirSync(docsTarget, { recursive: true });
         if (existsSync(docs)) cpSync(docs, docsTarget, { recursive: true, force: true });
         writeSchemaDocsIndex(docsTarget);
+        cpSync(join(ctx.root, 'apps', 'schema-docs', 'explorer.js'), join(docsTarget, 'explorer.js'), { force: true });
     }
 
     return { distDirOf, renderedAppConfig, stageLocalAssets };
