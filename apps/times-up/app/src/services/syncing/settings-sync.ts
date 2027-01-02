@@ -56,6 +56,7 @@ import {
 } from '../brief/today-settings';
 import { VIEWS_ORDER_KEY, loadViewsOrder, saveViewsOrder } from '../views-order';
 import { BEATS_KEY, loadBeatSettings, parseBeatSettings, saveBeatSettings } from '../beats/beats';
+import { MUTE_RULES_KEY, loadMuteRules, parseMuteRules, saveMuteRules } from '../filters/mute-rules';
 import { loadQuietHours, localTimeZone, parseQuietHours, saveQuietHours } from '../alerts/quiet-hours';
 import { NOTIFICATIONS_ENABLED_KEY, loadNotificationsEnabled, saveNotificationsEnabled } from '../alerts/notifications';
 import {
@@ -89,6 +90,7 @@ export const SYNCED_SETTING_KEYS: string[] = [
     'today-settings',
     'hide-read-by-folder',
     'ignored-folders',
+    'mute-rules',
     'quiet-hours',
     'reading-depth',
     'notifications-enabled',
@@ -144,6 +146,7 @@ export function collectSyncedSettings(): Record<string, unknown> {
         'today-settings': loadTodaySettings(),
         'hide-read-by-folder': loadHideReadByFolder(),
         'ignored-folders': loadIgnoredFolders(),
+        'mute-rules': loadMuteRules(),
         'quiet-hours': quietHoursForSync(),
         'reading-depth': loadReadingDepthSettings(),
         'notifications-enabled': loadNotificationsEnabled(),
@@ -234,6 +237,11 @@ export function applySyncedSettings(map: unknown): string[] {
         saveIgnoredFolders(ignored);
         applied.push('ignored-folders');
     }
+    const muteRules = map['mute-rules'];
+    if (Array.isArray(muteRules)) {
+        saveMuteRules(parseMuteRules(muteRules));
+        applied.push('mute-rules');
+    }
     const readingDepth = map['reading-depth'];
     if (isRecord(readingDepth)) {
         saveReadingDepthSettings(parseReadingDepthSettings(readingDepth));
@@ -315,6 +323,7 @@ export async function pullSettings(): Promise<void> {
                 window.dispatchEvent(new CustomEvent('view-settings-changed'));
             }
             if (applied.includes('today-settings')) window.dispatchEvent(new CustomEvent('today-settings-changed'));
+            if (applied.includes('mute-rules')) window.dispatchEvent(new CustomEvent('mute-rules-changed'));
             window.dispatchEvent(new CustomEvent('settings-synced'));
         }
     } catch (err) {
@@ -359,6 +368,7 @@ export function clearSyncedSettings(): void {
         TODAY_SETTINGS_KEY,
         HIDE_READ_KEY,
         IGNORED_KEY,
+        MUTE_RULES_KEY,
         'times-up:quiet-hours',
         READING_DEPTH_KEY,
         NOTIFICATIONS_ENABLED_KEY,

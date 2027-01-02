@@ -266,8 +266,12 @@ pub fn mark_read_before_feed(user_id: str, feed_id: str, cutoff_ms: i64) -> () n
 @derive(sql.Row, Eq, Show)
 pub struct HomeCandidateRow {
     pub folder_id: str
+    pub feed_id: str
     pub article_id: str
     pub title: str
+    pub author: Option<str>
+    pub link: Option<str>
+    pub summary: Option<str>
     pub hot: f64
     pub was_read: bool
 }
@@ -280,7 +284,7 @@ fn home_window_clause() -> str {
 
 pub fn home_candidates(user_id: str, unread_only: bool, limit: i64) -> Vec<HomeCandidateRow> needs { sql.Db } fails { sql.Error } {
     let filter = if unread_only { "AND COALESCE(s.read, false) = false" } else { "" }
-    let q = "SELECT ff.folder_id::text AS folder_id, a.id AS article_id, a.title AS title, a.hot, COALESCE(s.read, false) AS was_read FROM folder_feeds ff JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid JOIN articles a ON a.feed_id = ff.feed_id${home_window_clause()} LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid WHERE 1=1 ${filter} ORDER BY a.published_at DESC, a.id DESC LIMIT $2"
+    let q = "SELECT ff.folder_id::text AS folder_id, a.feed_id::text AS feed_id, a.id AS article_id, a.title AS title, a.author, a.link, a.summary, a.hot, COALESCE(s.read, false) AS was_read FROM folder_feeds ff JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid JOIN articles a ON a.feed_id = ff.feed_id${home_window_clause()} LEFT JOIN article_state s ON s.article_id = a.id AND s.user_id = $1::uuid WHERE 1=1 ${filter} ORDER BY a.published_at DESC, a.id DESC LIMIT $2"
     sql.query_as<HomeCandidateRow>(q, [sql.text(user_id), sql.int(limit)])?
 }
 pub fn list_starred_articles(user_id: str, limit: i64) -> Vec<ArticleRow> needs { sql.Db } fails { sql.Error } {
@@ -403,4 +407,18 @@ pub fn find_cluster_for_article(article_id: str) -> Option<ArticleClusterRow> ne
 
 test "home_window_clause bounds candidate queries to recent days" {
     assert home_window_clause() == " AND a.published_at >= now() - interval '3 days'"
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct FeedFolderPair {
+    pub feed_id: str
+    pub folder_id: str
+}
+
+/// Every folder a subscribed feed belongs to, for exact mute scope evaluation.
+pub fn feed_folder_pairs(user_id: str) -> Vec<FeedFolderPair> needs { sql.Db } fails { sql.Error } {
+    sql.query_as<FeedFolderPair>(
+        "SELECT ff.feed_id::text AS feed_id, ff.folder_id::text AS folder_id FROM folder_feeds ff JOIN folders fo ON fo.id = ff.folder_id AND fo.user_id = $1::uuid",
+        [sql.text(user_id)],
+    )?
 }

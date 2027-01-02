@@ -117,11 +117,19 @@ fn strictness_for(req: HomeRequest, folder_id: str) -> i64 {
     clamp_interesting_strictness(found)
 }
 
-fn candidates_for_folder(rows: Vec<times_up_api_blood.store.HomeCandidateRow>, folder_id: str, unread_only: bool) -> Vec<ScoredCandidate> {
+fn candidates_for_folder(rows: Vec<times_up_api_blood.store.HomeCandidateRow>, folder_id: str, unread_only: bool, rules: Vec<times_up_api_blood.store.MuteRule>, feed_folders: Vec<times_up_api_blood.store.FeedFolderPair>) -> Vec<ScoredCandidate> {
     let out: Vec<ScoredCandidate> = Vec.new()
     for i in 0..rows.len() {
         if rows[i].folder_id != folder_id { continue }
         if unread_only && rows[i].was_read { continue }
+        let author = match rows[i].author { .Some(v) => v, .None => "" }
+        let link = match rows[i].link { .Some(v) => v, .None => "" }
+        let summary = match rows[i].summary { .Some(v) => v, .None => "" }
+        let folders = Vec.new<str>()
+        for j in 0..feed_folders.len() {
+            if feed_folders[j].feed_id == rows[i].feed_id { folders.push(feed_folders[j].folder_id.clone()) }
+        }
+        if times_up_api_blood.filters.is_muted_candidate(rules, rows[i].title, summary, author, link, folders) { continue }
         out.push(ScoredCandidate {
             id: rows[i].article_id.clone(),
             title: rows[i].title.clone(),
@@ -163,10 +171,12 @@ pub fn interesting_home_json(body: str, user_id: str) -> str needs { sql.Db, std
     let req = parse_home_request(body)
     let rows = times_up_api_blood.store.home_candidates(user_id, false, req.candidate_limit)?
     let folders = times_up_api_blood.store.list_folders(user_id)?
+    let mute_rules = times_up_api_blood.store.load_mute_rules(user_id)?
+    let feed_folders = times_up_api_blood.store.feed_folder_pairs(user_id)?
     let sections: Vec<str> = Vec.new()
     for i in 0..folders.len() {
         if contains_id(req.excluded, folders[i].id) { continue }
-        let candidates = candidates_for_folder(rows, folders[i].id, req.unread_only)
+        let candidates = candidates_for_folder(rows, folders[i].id, req.unread_only, mute_rules, feed_folders)
         let picked = select_interesting_ids(candidates, req.word_map, strictness_for(req, folders[i].id))
         let matched = unread_selected(picked, rows)
         sections.push(section_json(user_id, folders[i].clone(), picked, matched, req.per_folder)?)
@@ -208,18 +218,18 @@ test "parse_home_request rounds fractional strictness and clamps bounds" {
 
 test "candidates_for_folder honors folder and unread_only filter" {
     let row1 = times_up_api_blood.store.HomeCandidateRow {
-        folder_id: "f1", article_id: "a1", title: "Climate plan", hot: 1.0, was_read: false,
+        folder_id: "f1", feed_id: "fd1", article_id: "a1", title: "Climate plan", author: .None, link: .None, summary: .None, hot: 1.0, was_read: false,
     }
     let row2 = times_up_api_blood.store.HomeCandidateRow {
-        folder_id: "f1", article_id: "a2", title: "Climate read", hot: 1.0, was_read: true,
+        folder_id: "f1", feed_id: "fd1", article_id: "a2", title: "Climate read", author: .None, link: .None, summary: .None, hot: 1.0, was_read: true,
     }
     let row3 = times_up_api_blood.store.HomeCandidateRow {
-        folder_id: "f2", article_id: "a3", title: "Climate other", hot: 1.0, was_read: false,
+        folder_id: "f2", feed_id: "fd1", article_id: "a3", title: "Climate other", author: .None, link: .None, summary: .None, hot: 1.0, was_read: false,
     }
     let rows: Vec<times_up_api_blood.store.HomeCandidateRow> = [row1, row2, row3]
-    let all = candidates_for_folder(rows, "f1", false)
+    let all = candidates_for_folder(rows, "f1", false, Vec.new<times_up_api_blood.store.MuteRule>(), Vec.new<times_up_api_blood.store.FeedFolderPair>())
     assert all.len() == 2u64
-    let unread = candidates_for_folder(rows, "f1", true)
+    let unread = candidates_for_folder(rows, "f1", true, Vec.new<times_up_api_blood.store.MuteRule>(), Vec.new<times_up_api_blood.store.FeedFolderPair>())
     assert unread.len() == 1u64
     assert unread[0u64].id == "a1"
     let ids: Vec<str> = Vec.new()
@@ -233,4 +243,16 @@ test "interesting_sections_json emits one flat sections array" {
     assert json.contains("\"generatedAt\":42")
     assert json.contains("\"sections\":[{\"folderId\":\"f1\"")
     assert !json.contains("\"sections\":[[")
+}
+test "candidates_for_folder excludes muted titles before scoring" {
+    let rules = times_up_api_blood.store.parse_mute_rules("[{\"id\":\"r1\",\"terms\":[\"spam\"],\"match\":\"title\",\"mode\":\"plain\",\"enabled\":true,\"scope\":{\"kind\":\"all\",\"folderIds\":[]}}]")
+    let good = times_up_api_blood.store.HomeCandidateRow {
+        folder_id: "f1", feed_id: "fd1", article_id: "a1", title: "Climate plan", author: .None, link: .None, summary: .None, hot: 1.0, was_read: false,
+    }
+    let muted = times_up_api_blood.store.HomeCandidateRow {
+        folder_id: "f1", feed_id: "fd1", article_id: "a2", title: "SPAM alert", author: .None, link: .None, summary: .None, hot: 1.0, was_read: false,
+    }
+    let kept = candidates_for_folder([good, muted], "f1", false, rules, Vec.new<times_up_api_blood.store.FeedFolderPair>())
+    assert kept.len() == 1u64
+    assert kept[0].title == "Climate plan"
 }

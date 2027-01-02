@@ -1,0 +1,70 @@
+namespace times_up_api_blood.store
+
+pub struct MuteRule {
+    pub terms: Vec<str>
+    pub match_kind: str
+    pub mode: str
+    pub enabled: bool
+    pub scope_kind: str
+    pub folder_ids: Vec<str>
+}
+
+/// Parse the synced `mute-rules` setting (client-normalized JSON array).
+pub fn parse_mute_rules(raw: str) -> Vec<MuteRule> {
+    let out = Vec.new<MuteRule>()
+    let objects = blood_api_lib.json.json_objects(raw)
+    for i in 0..objects.len() {
+        let obj = objects[i]
+        // The client drops rules with no id or no terms; keep exact parity.
+        if blood_api_lib.json.json_string_field(obj, "id").is_empty() { continue }
+        let terms = blood_api_lib.json.json_strings(blood_api_lib.json.json_array_field(obj, "terms"))
+        if terms.len() == 0u64 { continue }
+        let scope_raw = blood_api_lib.request.json_object_after_key(obj, "scope")
+        let scope_kind = match scope_raw {
+            .Some(s) => match blood_api_lib.json.json_string_field(s, "kind") {
+                "folders" => "folders",
+                _ => "all",
+            },
+            .None => "all",
+        }
+        let folder_ids = match scope_raw {
+            .Some(s) => blood_api_lib.json.json_strings(blood_api_lib.json.json_array_field(s, "folderIds")),
+            .None => Vec.new<str>(),
+        }
+        // Client defaults `enabled` to true when absent.
+        let enabled = match blood_api_lib.request.json_key_value_start(obj, "enabled") {
+            .Some(_) => blood_api_lib.json.json_bool_field(obj, "enabled"),
+            .None => true,
+        }
+        out.push(MuteRule {
+            terms: terms,
+            match_kind: blood_api_lib.json.json_string_field(obj, "match"),
+            mode: blood_api_lib.json.json_string_field(obj, "mode"),
+            enabled: enabled,
+            scope_kind: scope_kind,
+            folder_ids: folder_ids,
+        })
+    }
+    out
+}
+
+/// Mute rules synced by the reader's devices for this account.
+pub fn load_mute_rules(user_id: str) -> Vec<MuteRule> needs { sql.Db } fails { sql.Error } {
+    let raw = sql.scalar_opt<str>(
+        "SELECT value::text FROM user_settings WHERE user_id = $1::uuid AND setting_key = 'mute-rules' LIMIT 1",
+        [sql.text(user_id)],
+    )?
+    match raw {
+        .Some(v) => parse_mute_rules(v),
+        .None => Vec.new<MuteRule>(),
+    }
+}
+
+test "parse_mute_rules reads terms and folder scope" {
+    let rules = parse_mute_rules("[{\"id\":\"r1\",\"terms\":[\"spam\"],\"match\":\"title\",\"mode\":\"plain\",\"enabled\":true,\"scope\":{\"kind\":\"folders\",\"folderIds\":[\"f1\"]}}]")
+    assert rules.len() == 1u64
+    assert rules[0].terms.len() == 1u64
+    assert rules[0].match_kind == "title"
+    assert rules[0].scope_kind == "folders"
+    assert rules[0].folder_ids[0] == "f1"
+}

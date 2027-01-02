@@ -6,6 +6,7 @@ import {
     filterMutedArticles,
     isMutedArticle,
     loadMuteRules,
+    parseMuteRules,
     parseMuteTerms,
     peekMuteUndo,
     previewMutedArticles,
@@ -15,6 +16,12 @@ import {
     type MuteRule,
 } from '../../src/services/filters/mute-rules';
 import type { Article } from '../../src/packages/core/types';
+import {
+    cancelSettingsPush,
+    hasPendingSettingsPush,
+    hasUnsyncedSettingsChange,
+    withSettingsPushSuppressed,
+} from '../../src/services/alerts/settings-push';
 
 const PREVIEW_TOTAL_COUNT = 3;
 
@@ -146,3 +153,39 @@ function article(id: string, feedId: string, title: string, summary = '', conten
 }
 
 console.log('smoke-mute: ok');
+
+{
+    const parsed = parseMuteRules([
+        {
+            id: 'r1',
+            terms: [' sponsor ', 'SPONSOR', ''],
+            match: 'title',
+            mode: 'pattern',
+            scope: { kind: 'folders', folderIds: ['f1', 'f1'] },
+        },
+        { id: '', terms: ['dropped'] },
+        { terms: [] },
+        { bad: true },
+    ]);
+    assert(parsed.length === 1, 'parseMuteRules drops invalid and empty-id rules');
+    assert(parsed[0]!.terms.join('|') === 'sponsor', 'parseMuteRules trims and dedupes terms');
+    assert(parsed[0]!.match === 'title' && parsed[0]!.mode === 'pattern', 'parseMuteRules keeps match and mode');
+    assert(
+        parsed[0]!.scope.kind === 'folders' && (parsed[0]!.scope as { folderIds: string[] }).folderIds.length === 1,
+        'parseMuteRules dedupes scope folders',
+    );
+
+    const priorWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = globalThis;
+    try {
+        withSettingsPushSuppressed(() => saveMuteRules(parsed));
+        assert(!hasUnsyncedSettingsChange(), 'suppressed save does not schedule a push');
+        saveMuteRules(parsed);
+        assert(hasUnsyncedSettingsChange(), 'saveMuteRules schedules a settings push');
+        assert(hasPendingSettingsPush(), 'a debounced push timer is pending');
+        cancelSettingsPush();
+    } finally {
+        if (priorWindow === undefined) delete (globalThis as { window?: unknown }).window;
+        else (globalThis as { window?: unknown }).window = priorWindow;
+    }
+}

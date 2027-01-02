@@ -1,5 +1,6 @@
 import type { Article } from '../../packages/core/types';
 import { getScopedItem, setScopedItem } from '../account-scope';
+import { scheduleSettingsPush } from '../alerts/settings-push';
 
 const BASE36_RADIX = 36;
 const RANDOM_ID_END_INDEX = 8;
@@ -21,7 +22,7 @@ export interface MuteRule {
 
 export type FeedFolderLookup = ReadonlyMap<string, readonly string[]> | Record<string, readonly string[]>;
 
-const MUTE_RULES_KEY = 'times-up:mute-rules';
+export const MUTE_RULES_KEY = 'times-up:mute-rules';
 
 let muteUndoSnapshot: MuteRule[] | null = null;
 
@@ -88,26 +89,30 @@ function normalizeScope(scope: unknown): MuteScope {
     return { kind: 'all' };
 }
 
+/** Normalize untrusted stored or synced mute rule data. */
+export function parseMuteRules(parsed: unknown): MuteRule[] {
+    if (!Array.isArray(parsed)) return [];
+    const out: MuteRule[] = [];
+    for (const item of parsed) {
+        if (typeof item !== 'object' || item === null) continue;
+        const row = item as Record<string, unknown>;
+        const id = typeof row['id'] === 'string' ? row['id'] : '';
+        const terms = normalizeTerms(row['terms']);
+        const match = isMuteMatch(row['match']) ? row['match'] : 'either';
+        const mode = isMuteMode(row['mode']) ? row['mode'] : 'plain';
+        const enabled = row['enabled'] !== false;
+        const scope = normalizeScope(row['scope']);
+        if (!id || terms.length === 0) continue;
+        out.push({ id, terms, match, mode, enabled, scope });
+    }
+    return out;
+}
+
 export function loadMuteRules(): MuteRule[] {
     try {
         const raw = getScopedItem(MUTE_RULES_KEY);
         if (!raw) return [];
-        const parsed = JSON.parse(raw) as unknown;
-        if (!Array.isArray(parsed)) return [];
-        const out: MuteRule[] = [];
-        for (const item of parsed) {
-            if (typeof item !== 'object' || item === null) continue;
-            const row = item as Record<string, unknown>;
-            const id = typeof row['id'] === 'string' ? row['id'] : '';
-            const terms = normalizeTerms(row['terms']);
-            const match = isMuteMatch(row['match']) ? row['match'] : 'either';
-            const mode = isMuteMode(row['mode']) ? row['mode'] : 'plain';
-            const enabled = row['enabled'] !== false;
-            const scope = normalizeScope(row['scope']);
-            if (!id || terms.length === 0) continue;
-            out.push({ id, terms, match, mode, enabled, scope });
-        }
-        return out;
+        return parseMuteRules(JSON.parse(raw) as unknown);
     } catch {
         return [];
     }
@@ -119,6 +124,7 @@ export function saveMuteRules(rules: MuteRule[]): void {
     } catch {
         // storage unavailable; rules just won't persist
     }
+    scheduleSettingsPush();
 }
 
 export function createMuteRuleId(): string {

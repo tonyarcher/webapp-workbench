@@ -1,3 +1,4 @@
+import { loadMuteRules, saveMuteRules } from '../../src/services/filters/mute-rules';
 // Synced UI settings: the account-owned map that follows the reader across
 // devices. Unknown keys and wrong-shaped values never reach storage.
 import {
@@ -93,6 +94,17 @@ const applied = applySyncedSettings({
     'default-view-settings': { listView: 'headline', sort: 'oldest' },
 });
 assert(applied.length === VALID_SETTING_KEY_COUNT, 'every valid key applies');
+
+{
+    const rule = { id: 'r1', terms: ['sponsor'], match: 'title', mode: 'plain', enabled: true, scope: { kind: 'all' } };
+    const appliedRules = applySyncedSettings({ 'mute-rules': [rule, { bad: true }, { id: '', terms: ['dropped'] }] });
+    assert(appliedRules.includes('mute-rules'), 'mute-rules applies from a settings pull');
+    const collected = collectSyncedSettings()['mute-rules'] as Array<{ id: string }>;
+    assert(collected.length === 1 && collected[0]!.id === 'r1', 'synced mute rules are normalized and deduped');
+    const rejected = applySyncedSettings({ 'mute-rules': { not: 'an array' } });
+    assert(!rejected.includes('mute-rules'), 'wrong-shaped mute-rules are ignored');
+    saveMuteRules([]);
+}
 assert(loadInterestingShadow()['f1'] === true, 'shadow applies');
 assert(!('f2' in loadInterestingShadow()), 'non-true shadow entries are dropped');
 assert(loadInterestingOrder().join(',') === 'f1', 'interesting order applies');
@@ -159,6 +171,7 @@ saveSidebarSections({});
 
 // ---- sign-out clearing drops every synced key ----
 saveInterestingShadow({ f1: true });
+saveMuteRules([{ id: 'r1', terms: ['sponsor'], match: 'title', mode: 'plain', enabled: true, scope: { kind: 'all' } }]);
 clearSyncedSettings();
 for (const key of [
     'times-up:interesting-shadow',
@@ -173,10 +186,12 @@ for (const key of [
     'times-up:today-settings',
     'times-up:hide-read-by-folder',
     'times-up:ignored-folders',
+    'times-up:mute-rules',
     'times-up:quiet-hours',
 ]) {
     assert(!mem.has(key), `clearing removes ${key}`);
 }
+assert(loadMuteRules().length === 0, 'sign-out clears synced mute rules');
 assert(loadInterestingShadow()['f1'] !== true, 'cleared shadow reads back empty');
 
 // ---- a local change during a pull must not be clobbered by the stale response ----

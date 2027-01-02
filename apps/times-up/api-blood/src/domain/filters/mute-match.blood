@@ -1,0 +1,133 @@
+namespace times_up_api_blood.filters
+
+const GLOB_PATTERN_MAX: u64 = 64u64
+const GLOB_TEXT_MAX: u64 = 1024u64
+const GLOB_STEP_CAP: u64 = 4096u64
+
+/// Bounded '*' / '?' wildcard match, linear on typical patterns with no regex backtracking.
+pub fn glob_match(text: str, pattern: str) -> bool {
+    let t = std.text.lower(text.clone())
+    let p = std.text.lower("*${pattern}*")
+    if p.len() > GLOB_PATTERN_MAX || t.len() > GLOB_TEXT_MAX { return false }
+    let ti = 0u64
+    let pi = 0u64
+    let star_p = -1i64
+    let star_t = 0u64
+    let steps = 0u64
+    while steps < GLOB_STEP_CAP && ti < t.len() {
+        steps += 1u64
+        if pi < p.len() && (p.byte(pi) == 63u8 || p.byte(pi) == t.byte(ti)) {
+            ti += 1u64
+            pi += 1u64
+        } else if pi < p.len() && p.byte(pi) == 42u8 {
+            star_p = pi.to_i64()
+            star_t = ti
+            pi += 1u64
+        } else if star_p >= 0i64 {
+            star_t += 1u64
+            ti = star_t
+            pi = star_p.to_u64() + 1u64
+        } else {
+            return false
+        }
+    }
+    while pi < p.len() && p.byte(pi) == 42u8 { pi += 1u64 }
+    pi == p.len()
+}
+
+fn contains_str(items: Vec<str>, value: str) -> bool {
+    for i in 0..items.len() { if items[i] == value { return true } }
+    false
+}
+
+/// Match the client's new URL(link).hostname.toLowerCase(): keep `www.`,
+/// drop userinfo, port, path, query and fragment.
+fn domain_of(link: str) -> str {
+    let at = try { link.find("://")? } catch { std.NotFound { .. } => return std.text.lower(link.trim()) }
+    let rest = link[at + 3u64..link.len()]
+    let end = rest.len()
+    let b: [u8] = rest
+    let i = 0u64
+    while i < b.len() {
+        let c = b[i]
+        if c == 47u8 || c == 63u8 || c == 35u8 { end = i; break }
+        i += 1u64
+    }
+    let authority = rest[0u64..end]
+    let no_user = try {
+        let amp = authority.rfind("@")?
+        authority[amp + 1u64..authority.len()].clone()
+    } catch { std.NotFound { .. } => authority.clone() }
+    let colon = try { no_user.find(":")? } catch { std.NotFound { .. } => no_user.len() }
+    std.text.lower(no_user[0u64..colon])
+}
+
+fn term_matches(term: str, haystack: str, mode: str) -> bool {
+    let needle = std.text.lower(term.trim())
+    if needle.is_empty() { return false }
+    if mode == "pattern" { glob_match(haystack, needle) } else { haystack.contains(needle) }
+}
+
+fn folder_in_scope(rule: times_up_api_blood.store.MuteRule, feed_folders: Vec<str>) -> bool {
+    for i in 0..rule.folder_ids.len() {
+        if contains_str(feed_folders, rule.folder_ids[i]) { return true }
+    }
+    false
+}
+
+pub fn rule_mutes(rule: times_up_api_blood.store.MuteRule, title: str, summary: str, author: str, link: str, feed_folders: Vec<str>) -> bool {
+    if !rule.enabled { return false }
+    if rule.scope_kind == "folders" && !folder_in_scope(rule, feed_folders) { return false }
+    let t = std.text.lower(title)
+    let body = std.text.lower(summary)
+    let haystack = if rule.match_kind == "title" { t }
+        else if rule.match_kind == "body" { body }
+        else if rule.match_kind == "author" { std.text.lower(author) }
+        else if rule.match_kind == "domain" { domain_of(link) }
+        else { "${t} ${body}" }
+    for i in 0..rule.terms.len() {
+        if term_matches(rule.terms[i], haystack, rule.mode) { return true }
+    }
+    false
+}
+
+pub fn is_muted_candidate(
+    rules: Vec<times_up_api_blood.store.MuteRule>,
+    title: str,
+    summary: str,
+    author: str,
+    link: str,
+    feed_folders: Vec<str>,
+) -> bool {
+    for i in 0..rules.len() {
+        if rule_mutes(rules[i], title, summary, author, link, feed_folders) { return true }
+    }
+    false
+}
+
+test "glob_match handles plain and wildcard patterns" {
+    assert glob_match("Breaking: Climate Bill", "breaking*climate")
+    assert glob_match("climate", "cl?mate")
+    assert !glob_match("weather", "cl?mate")
+    assert !glob_match("anything", "spam*")
+}
+
+test "rule_mutes checks match kind and folder scope" {
+    let rule = times_up_api_blood.store.MuteRule {
+        terms: ["spam"],
+        match_kind: "title",
+        mode: "plain",
+        enabled: true,
+        scope_kind: "folders",
+        folder_ids: ["f1"],
+    }
+    assert rule_mutes(rule, "SPAM alert", "", "", "", ["f1"])
+    assert !rule_mutes(rule, "SPAM alert", "", "", "", ["f2"])
+    assert !rule_mutes(rule, "Real news", "spam", "", "", ["f1"])
+    assert rule_mutes(rule, "SPAM alert", "", "", "", ["f2", "f1"])
+    let domain_rule = times_up_api_blood.store.MuteRule {
+        terms: ["www.example.com"], match_kind: "domain", mode: "plain", enabled: true, scope_kind: "all", folder_ids: [],
+    }
+    assert domain_of("https://user:pass@www.example.com:443/news?a=1") == "www.example.com"
+    assert rule_mutes(domain_rule, "", "", "", "https://user:pass@www.example.com:443/news?a=1", [])
+}
