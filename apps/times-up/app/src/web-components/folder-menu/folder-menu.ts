@@ -6,6 +6,7 @@ export class FolderMenu extends HTMLElement {
     private _open = false;
     private _anchor: { x: number; y: number } | null = null;
     private _unreadOnly = false;
+    private _ignored = false;
     private root: HTMLDivElement | null = null;
 
     get folder() {
@@ -34,6 +35,13 @@ export class FolderMenu extends HTMLElement {
     }
     set unreadOnly(v) {
         this._unreadOnly = v;
+        this.paint();
+    }
+    get ignored() {
+        return this._ignored;
+    }
+    set ignored(v) {
+        this._ignored = v;
         this.paint();
     }
 
@@ -79,6 +87,17 @@ export class FolderMenu extends HTMLElement {
             toggleUnread.appendChild(cb);
             toggleUnread.appendChild(document.createTextNode(' Hide read'));
             actions.appendChild(toggleUnread);
+            const toggleIgnored = document.createElement('label');
+            toggleIgnored.className = 'action';
+            const ignoreBox = document.createElement('input');
+            ignoreBox.type = 'checkbox';
+            ignoreBox.checked = this._ignored;
+            ignoreBox.addEventListener('change', () =>
+                this.dispatchEvent(new CustomEvent('ignore', { bubbles: true, composed: true })),
+            );
+            toggleIgnored.appendChild(ignoreBox);
+            toggleIgnored.appendChild(document.createTextNode(' Exclude from analytics & training'));
+            actions.appendChild(toggleIgnored);
             const del = document.createElement('button');
             del.className = 'action danger';
             del.textContent = 'Delete folder';
